@@ -1,0 +1,18 @@
+---
+import { Bookmark } from '@lucide/astro'
+const { entry } = Astro.locals.starlightRoute
+const { data } = entry
+---
+
+<div class="doc-title">
+  <h1 id="_top" data-pagefind-meta="title">
+    {data.title}
+  </h1>
+  {data.uid && (
+    <button data-bookmark={data.uid} aria-pressed="false">
+      <Bookmark size={18} />
+      <span>收藏</span>
+    </button>
+  )}
+</div>
+{data.reviewed && <div class="doc-meta">最近核验　{data.reviewed}</div>}

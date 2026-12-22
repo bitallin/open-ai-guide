@@ -1,0 +1,39 @@
+---
+import Header from './Header.astro'
+import Theme from './Theme.astro'
+import '../styles/site.css'
+import { url, repo } from '../lib/catalog'
+const {
+  title,
+  description = '面向学生与开发者的中文 LLM 与 Agent 技术学习指南。浏览知识地图、岗位学习路线与一手学习资源。',
+} = Astro.props
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} | Open AI Guide</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="icon" href={url('logo.svg')} type="image/svg+xml" />
+    <Theme />
+  </head>
+  <body class="hub">
+    <a class="jump" href="#main">
+      跳到正文
+    </a>
+    <header class="site-head">
+      <Header />
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <footer class="wrap hub-foot">
+      <span>Open AI Guide</span>
+      <a href={url('guide/contribute/')}>参与贡献</a>
+      <a href={repo + '/issues'}>问题反馈</a>
+    </footer>
+  </body>
+</html>

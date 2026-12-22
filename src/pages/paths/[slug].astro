@@ -1,0 +1,88 @@
+---
+import Prerequisites from '../../components/Prerequisites.astro'
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
+import { routes, total, sections, routeSidebar, repo } from '../../lib/catalog'
+export function getStaticPaths() {
+  return routes.map((r) => ({ params: { slug: r.slug }, props: { r } }))
+}
+const { r } = Astro.props
+const hours = total(r)
+const headings = [
+  { depth: 2, slug: 'plan', text: '阶段计划' },
+  { depth: 2, slug: 'review', text: '进阶与自测' },
+  { depth: 2, slug: 'resources', text: '推荐资料' },
+]
+const uid = 'path.' + r.slug
+---
+
+<StarlightPage
+  sidebar={routeSidebar}
+  frontmatter={{
+    title: r.title + ' · 学习路线',
+    description: r.summary,
+    uid,
+    editUrl: repo + '/edit/main/src/data/routes.json',
+  }}
+  headings={headings}
+>
+  <p class="lead">{r.summary}</p>
+  <div class="planner" data-pagefind-ignore>
+    <label>
+      每周投入{' '}
+      <select id="weekly">
+        {[3, 5, 6, 8, 10, 12, 15, 20].map((h) => (
+          <option selected={h === 6} value={h}>
+            {h} 小时
+          </option>
+        ))}
+      </select>
+    </label>
+    <strong>
+      共 {hours} 小时 · 约{' '}
+      <output id="weeks" data-hours={hours}>
+        {Math.ceil(hours / 6)}
+      </output>{' '}
+      周
+    </strong>
+  </div>
+  <Prerequisites ids={r.domains} />
+  <h2 id="plan">阶段计划</h2>
+  <ol class="timeline">
+    {r.stages.map((s, i) => (
+      <li>
+        <div class="step-head">
+          阶段 {i + 1} · {s.hours} 小时
+        </div>
+        <div class="ref-links">
+          {s.topics.map((id) => {
+            const t = sections.find((t) => t.id === id)!
+            return <a href={t.href}>{t.title}</a>
+          })}
+        </div>
+        <p>{s.goal}</p>
+        <label class="gate" data-pagefind-ignore>
+          <input type="checkbox" data-stage={uid} value={s.key} />
+          已独立完成阶段目标
+        </label>
+      </li>
+    ))}
+  </ol>
+  <h2 id="review">进阶与自测</h2>
+  <p>{r.next}</p>
+  <h2 id="resources">推荐资料</h2>
+  <ul>
+    {r.sources.map((s) => (
+      <li>
+        <a href={s.url}>{s.title}</a>
+      </li>
+    ))}
+  </ul>
+</StarlightPage>
+<script>
+  const weekly = document.querySelector<HTMLSelectElement>('#weekly')!
+  const weeks = document.querySelector<HTMLOutputElement>('#weeks')!
+  weekly.addEventListener(
+    'change',
+    () => (weeks.value = String(Math.ceil(Number(weeks.dataset.hours) / Number(weekly.value)))),
+  )
+</script>

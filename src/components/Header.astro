@@ -1,0 +1,105 @@
+---
+import { Search, Sun, Moon, Bookmark, Menu, X } from '@lucide/astro'
+import { url, repo, base, links } from '../lib/catalog'
+
+const path = Astro.url.pathname.slice(base.length + 1)
+---
+
+<div class="topline" data-pagefind-ignore>
+  <a class="brand" href={url()}>
+    <img src={url('logo.svg')} width="34" height="34" alt="" />
+    Open AI Guide
+  </a>
+  <nav class="main-nav" aria-label="主导航">
+    {links.map(([name, href]) => (
+      <a
+        href={url(href)}
+        aria-current={(href ? path.startsWith(href.split('/')[0] + '/') : !path) ? 'page' : undefined}
+      >
+        {name}
+      </a>
+    ))}
+  </nav>
+  <div class="tools">
+    <button class="find" aria-keyshortcuts="Control+k Meta+k" data-search>
+      <Search size={18} />
+      <span class="search-label">搜索文档</span>
+      <kbd aria-hidden="true">⌘ K</kbd>
+    </button>
+    <a class="tool" aria-label="学习记录" title="学习记录" href={url('library/')}>
+      <Bookmark size={20} />
+    </a>
+    <button class="tool" data-theme-switch aria-label="切换深浅主题" title="切换深浅主题">
+      <Moon size={20} class="moon" />
+      <Sun size={21} class="sun" />
+    </button>
+    <span class="divider"></span>
+    <a
+      class="tool github"
+      aria-label="GitHub 仓库"
+      href={repo}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+        <path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.26.8-.58v-2.2c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.09-.73.09-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .1-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.3-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.49 5.92.43.37.82 1.1.82 2.23v3.25c0 .32.21.7.83.58A12 12 0 0 0 12 .3Z" />
+      </svg>
+    </a>
+    <details class="mobile-nav">
+      <summary aria-label="主导航菜单">
+        <Menu size={22} />
+      </summary>
+      <nav>
+        {links.map(([name, href]) => (
+          <a href={url(href)}>{name}</a>
+        ))}
+        <a href={url('library/')}>学习记录</a>
+        <a href={repo}>GitHub</a>
+      </nav>
+    </details>
+  </div>
+</div>
+<dialog id="search" aria-label="全站搜索" data-base={url()}>
+  <div class="query-line">
+    <Search />
+    <input
+      type="search"
+      placeholder="搜索知识、路线和文档"
+      aria-label="搜索关键词"
+      autocomplete="off"
+      autofocus
+    />
+    <button aria-label="关闭搜索">
+      <X size={20} />
+    </button>
+  </div>
+  <div class="result-filter" role="group" aria-label="搜索范围">
+    {['全部', '知识地图', '学习路线', '使用指南'].map((kind, i) => (
+      <button aria-pressed={i === 0 ? 'true' : 'false'}>{kind}</button>
+    ))}
+  </div>
+  <div id="search-status" role="status"></div>
+  <div id="hits"></div>
+  <div class="search-help">↑ ↓ 选择　 Enter 打开　 Esc 关闭</div>
+</dialog>
+<script>
+  import '../lib/search'
+  import '../lib/progress'
+  if (!/Mac|iPhone|iPad/.test(navigator.userAgent))
+    document.querySelector('.find kbd')!.textContent = 'Ctrl K'
+  document.querySelector('[data-theme-switch]')?.addEventListener('click', () => {
+    const root = document.documentElement
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark'
+    root.dataset.theme = next
+    try {
+      localStorage.setItem('starlight-theme', next)
+    } catch {}
+  })
+  const menu = document.querySelector<HTMLDetailsElement>('.mobile-nav')!
+  document.addEventListener('click', (e) => {
+    if (!menu.contains(e.target as Node)) menu.open = false
+  })
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') menu.open = false
+  })
+</script>

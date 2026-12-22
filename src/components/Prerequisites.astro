@@ -1,0 +1,72 @@
+---
+import { domain, learn } from '../lib/catalog'
+interface Props {
+  ids: string[]
+}
+const { ids } = Astro.props
+// Each shared prerequisite appears once, even when several targets depend on it.
+const levels = new Map<string, number>()
+function place(id: string, ancestors: string[] = []): number {
+  if (ancestors.includes(id)) throw Error('Cycle: ' + [...ancestors, id].join(' -> '))
+  if (levels.has(id)) return levels.get(id)!
+  const parents = domain(id).requires
+  const level = parents.length
+    ? 1 + Math.max(...parents.map((parent) => place(parent, [...ancestors, id])))
+    : 0
+  levels.set(id, level)
+  return level
+}
+ids.forEach((id) => place(id))
+const cols = Array.from({ length: Math.max(...levels.values()) + 1 }, (_, level) =>
+  Array.from(levels)
+    .filter(([, n]) => n === level)
+    .map(([id]) => domain(id)),
+)
+const height = Math.max(...cols.map((col) => col.length)) * 62
+const width = cols.length * 164 - 32
+const point = (x: number, y: number) => [x * 164, height / 2 + (y - (cols[x].length - 1) / 2) * 62]
+const nodes = cols.flatMap((col, x) => col.map((d, y) => ({ d, xy: point(x, y) })))
+---
+
+<details class="dependencies" data-pagefind-ignore>
+  <summary>查看知识依赖图</summary>
+  <p>连线从先修领域通向后续领域。点击节点查看主题。</p>
+  <svg class="branch" viewBox={`0 0 ${width} ${height}`} role="group" aria-label="先修与后续领域">
+    {nodes.map(({ d, xy: [x, y] }) =>
+      d.requires.map((id) => {
+        const [px, py] = nodes.find((n) => n.d.id === id)!.xy
+        return (
+          <path
+            d={
+              x - px > 164
+                ? `M${px + 132} ${py} h10 V${height - 3} H${x - 12} V${y} H${x}`
+                : `M${px + 132} ${py} C${px + 155} ${py} ${x - 23} ${y} ${x} ${y}`
+            }
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            opacity=".58"
+          />
+        )
+      }),
+    )}
+    {nodes.map(({ d, xy: [x, y] }) => (
+      <g transform={`translate(${x} ${y})`}>
+        <a href={learn(d)} aria-label={d.title}>
+          <rect y="-21" x="1" width="130" height="42" rx="8" />
+          <text x="66" y="5" text-anchor="middle" font-size={d.title.length > 11 ? 12 : 14}>
+            {d.title}
+          </text>
+        </a>
+      </g>
+    ))}
+  </svg>
+  <ul class="branch-list">
+    {nodes.map(({ d }) => (
+      <li>
+        <a href={learn(d)}>{d.title}</a>
+        {d.requires.length > 0 && ' · 先学' + d.requires.map((id) => domain(id).title).join('、')}
+      </li>
+    ))}
+  </ul>
+</details>

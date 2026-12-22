@@ -1,0 +1,76 @@
+# 站点维护指南
+
+工程使用 Astro 7、Starlight、TypeScript 与 Pagefind。运行环境为 Node.js 24（至少 24.14）和 npm，锁文件一并提交。站点构建产物在 `dist/`，不要手改或提交。项目没有运行时数据库、模型密钥或付费服务。
+
+## 从哪里改
+
+| 目的 | 源文件 | 自动更新范围 |
+| --- | --- | --- |
+| 修改知识领域、先修、主题 | [domains.json](src/data/domains.json) | 领域卡片、侧栏、主题锚点、先修关系、路线依赖图、搜索 |
+| 调整路线阶段与推荐资料 | [routes.json](src/data/routes.json) | 路线列表、阶段时间线、时间估算、资源索引和反向链接 |
+| 增补中文别名 | [aliases.json](src/data/aliases.json) | 从主题 ID 定位到章节。路线用其自身的 aliases，文章用 frontmatter |
+| 编写使用指南 | [guide/](src/content/docs/guide/) | 文章、侧栏、本文目录、上下篇、全文搜索和收藏 |
+| 修改导航和页面布局 | [catalog.ts](src/lib/catalog.ts)、[组件](src/components/)、[样式](src/styles/site.css) | 首页与 Starlight 阅读页共享标题栏、主题和检索 |
+| 调整检索 | [rank.mjs](src/lib/rank.mjs)、[search.ts](src/lib/search.ts)、[测试查询](tests/queries.json) | 标题和别名排序、Pagefind 补充、同一页面去重 |
+| 调整 CI 或验收 | [verify.yml](.github/workflows/verify.yml)、[tests/](tests/) | 根路径与项目路径的构建、静态和浏览器测试 |
+
+第一阶段设计稿保留当时的取舍。读者站点只从 `src/` 构建，文档正文和导航数据均不读取 `docs/design/`。不要把设计稿、未完成章节或内部测试夹具作为学习内容发布。
+
+## 本地开发与验收
+
+```bash
+npm ci
+npm run dev
+```
+
+开发时可搜索目录、主题和别名。生产全文检索必须先构建。每次更改文章后重新构建再跑测试，避免验证旧的 dist。
+
+```bash
+npm run check
+npm run build
+npm test
+npx playwright install chromium
+npm run test:browser
+npm run preview
+```
+
+有可用 Chromium 时可以跳过浏览器下载，通过环境变量 `CHROMIUM_PATH` 指向可执行文件。浏览器测试自行启动和关闭 Astro 预览，截图保存在忽略的 `output/playwright/`。预览含主题、收藏、搜索、导入导出。清空记录、导入等测试在隔离浏览器上下文内进行。
+
+GitHub Pages 项目路径复验时，在以上构建、测试和预览命令中使用相同环境配置，根地址和项目路径分开设置。以下为 POSIX shell 示例，不会启用发布。
+
+```bash
+export SITE_URL=https://bitallin.github.io
+export BASE_PATH=/open-ai-guide/
+npm run build && npm test && npm run test:browser
+npm run preview
+```
+
+切回根路径时取消 BASE_PATH 并重新构建。站内导航通过 url()、learn() 或 route() 生成。Starlight 侧栏配置自身会添加 base，勿重复添加。Markdown 文内优先使用相对链接。静态测试会检查子目录逃逸和片段 ID。托管前确认正式域名、授权和发布决策。
+
+## 内容契约
+
+以 [使用指南](src/content/docs/guide/start.md) 为可运行范例。新文章用 Markdown，确需交互组件再使用 MDX。frontmatter 至少包含以下字段。
+
+```yaml
+uid: guide.example
+title: 清晰的读者问题
+description: 一句话说明能做出的决定或完成的任务。
+reviewed: "2026-12-22"
+aliases: [示例别名]
+requires: [guide.start]
+related: [guide.records]
+next: []
+sidebar:
+  order: 4
+draft: true
+```
+
+- 用真实核验日期，正式发布前去掉 draft。未发布的页面不能作为已发布页面的依赖。文档 ID 不跟标题变动。requires 为硬先修，不允许环。related 可双向，next 给出建议后续。文末链接自动解析三类 ID，文章使用 uid，领域用 learn.加 slug，路线用 path.加 slug。
+- 领域 ID、主题 ID、slug 和阶段 key 保持稳定。一个主题只在所属领域编写一次。多个路线阶段用 topics 引用它。工时必须为正整数，当前路线按课程或指南、研究文献、源码三个位置各填一份 HTTPS 资料。新增领域图标需要同步登记 DomainGrid 的图标表。
+- 浏览器按内容 ID 和阶段 key 保存记录。重排阶段保持 key 不变。若改变验收目标则递增 key 的版本，旧完成记录不再计入新目标。当前未提供跨 slug 迁移界面，确需改址时保留文章 uid，在 Astro redirects 增加旧地址映射，并为变动的生成页 ID 编写记录迁移与回归测试。
+- 公式使用行内美元符或独立双美元符，代码块标语言。图形保留文字等价路径。普通正文无需 JS，MDX、内联 HTML 和新增依赖需作为可执行代码审阅。适用版本、证据和版权见[内容规范](docs/design/07-content.md)。
+- 更新检索词先记录一次未命中的原始查询和预期主题，再核对别名、归一化、标题和正文。只将确实同义的表达列入别名，未收录概念不借别名伪装成已有答案。扩展新栏目时同步核查 catalog.json.ts 中的类别、搜索筛选和侧栏范围。
+
+## 提交检查
+
+说明改动面向的读者、变更来源、受影响页面和复测结果。确认最窄屏无整页横向滚动，暗色正文、公式、代码和焦点清晰，站内链接可达。对照已知正确的内容 ID 验证搜索。外部链接由维护者回查原文、版本和许可，内部链接由 CI 阻断。不要提交密钥、浏览器记录、自动抓取的招聘正文或未获授权的材料。

@@ -1,0 +1,11 @@
+<script is:inline>
+  ;(() => {
+    let theme
+    try {
+      theme = localStorage.getItem('starlight-theme')
+    } catch {}
+    document.documentElement.dataset.theme =
+      (theme === 'light' || theme === 'dark' ? theme : null) ||
+      (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+  })()
+</script>

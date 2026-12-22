@@ -1,0 +1,62 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
+import { domains, domain, route, routes, sidebar, learn, repo } from '../../lib/catalog'
+export function getStaticPaths() {
+  return domains.map((d) => ({ params: { slug: d.slug }, props: { d } }))
+}
+const { d } = Astro.props
+const next = domains.filter((x) => x.requires.includes(d.id))
+const paths = routes.filter((r) => r.domains.includes(d.id))
+const headings = d.sections.map((s) => ({ depth: 2, slug: s.id, text: s.title }))
+---
+
+<StarlightPage
+  sidebar={sidebar}
+  frontmatter={{
+    title: d.title,
+    description: d.summary,
+    uid: 'learn.' + d.slug,
+    editUrl: repo + '/edit/main/src/data/domains.json',
+  }}
+  headings={headings}
+>
+  <p class="lead">{d.summary}</p>
+  {d.requires.length > 0 && (
+    <div class="ref-links">
+      建议先看
+      {d.requires.map((id) => (
+        <a href={learn(domain(id))}>{domain(id).title}</a>
+      ))}
+    </div>
+  )}
+  {d.sections.map((s) => (
+    <section class="topic">
+      <h2 id={s.id}>
+        <a href={'#' + s.id}>{s.title}</a>
+      </h2>
+      <ul>
+        {s.items.map((item) => (
+          <li>{item}</li>
+        ))}
+      </ul>
+    </section>
+  ))}
+  <aside data-pagefind-ignore>
+    {next.length > 0 && (
+      <div class="ref-links">
+        后续领域
+        {next.map((x) => (
+          <a href={learn(x)}>{x.title}</a>
+        ))}
+      </div>
+    )}
+    {paths.length > 0 && (
+      <div class="ref-links">
+        相关路线
+        {paths.map((r) => (
+          <a href={route(r)}>{r.title}</a>
+        ))}
+      </div>
+    )}
+  </aside>
+</StarlightPage>

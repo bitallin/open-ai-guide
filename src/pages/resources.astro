@@ -1,0 +1,31 @@
+---
+import Shell from '../components/Shell.astro'
+import { routes, route } from '../lib/catalog'
+const kinds = ['课程与指南', '研究论文', '源码仓库']
+---
+
+<Shell title="学习资源">
+  <div class="wrap hub-section">
+    <h1>学习资源</h1>
+    <p class="lead">按学习方向查找原始资料。点击方向查看建议阅读顺序与阶段目标。</p>
+    <div class="resource-row resource-head">
+      <span>学习路线</span>
+      {kinds.map((k) => (
+        <span>{k}</span>
+      ))}
+    </div>
+    {routes.map((r) => (
+      <div class="resource-row">
+        <a href={route(r)}>
+          <strong>{r.title}</strong>
+        </a>
+        {r.sources.map((s, i) => (
+          <div>
+            <small>{kinds[i]}</small>
+            <a href={s.url}>{s.title}</a>
+          </div>
+        ))}
+      </div>
+    ))}
+  </div>
+</Shell>

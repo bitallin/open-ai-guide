@@ -1,0 +1,37 @@
+---
+import { getCollection } from 'astro:content'
+import Footer from '@astrojs/starlight/components/Footer.astro'
+import { url, domains, routes, learn, route } from '../lib/catalog'
+const { data } = Astro.locals.starlightRoute.entry
+const groups = [
+  ['先修', data.requires],
+  ['相关', data.related],
+  ['下一步', data.next],
+] as const
+const hasLinks = groups.some(([, ids]) => ids?.length)
+const docs = hasLinks ? await getCollection('docs', ({ data }) => !data.draft) : []
+const addresses = [
+  ...docs.map((d) => ({ uid: d.data.uid, title: d.data.title, href: url(d.id + '/') })),
+  ...domains.map((d) => ({ uid: 'learn.' + d.slug, title: d.title, href: learn(d) })),
+  ...routes.map((r) => ({ uid: 'path.' + r.slug, title: r.title, href: route(r) })),
+]
+---
+
+{hasLinks && (
+  <aside class="sl-markdown-content" data-pagefind-ignore>
+    {groups.map(
+      ([label, ids]) =>
+        ids?.length > 0 && (
+          <div class="ref-links">
+            {label}
+            {ids.map((id) => {
+              const target = addresses.find((a) => a.uid === id)
+              if (!target) throw Error('Unknown content reference: ' + id)
+              return <a href={target.href}>{target.title}</a>
+            })}
+          </div>
+        ),
+    )}
+  </aside>
+)}
+<Footer />
