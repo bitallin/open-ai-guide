@@ -1,12 +1,11 @@
 ---
 import Prerequisites from '../../components/Prerequisites.astro'
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
-import { routes, total, sections, routeSidebar, repo } from '../../lib/catalog'
+import { routes, kinds, topic, routeSidebar, repo } from '../../lib/catalog'
 export function getStaticPaths() {
   return routes.map((r) => ({ params: { slug: r.slug }, props: { r } }))
 }
 const { r } = Astro.props
-const hours = total(r)
 const headings = [
   { depth: 2, slug: 'plan', text: '阶段计划' },
   { depth: 2, slug: 'review', text: '进阶与自测' },
@@ -18,7 +17,7 @@ const uid = 'path.' + r.slug
 <StarlightPage
   sidebar={routeSidebar}
   frontmatter={{
-    title: r.title + ' · 学习路线',
+    title: r.title,
     description: r.summary,
     uid,
     editUrl: repo + '/edit/main/src/data/routes.json',
@@ -26,63 +25,97 @@ const uid = 'path.' + r.slug
   headings={headings}
 >
   <p class="lead">{r.summary}</p>
-  <div class="planner" data-pagefind-ignore>
-    <label>
-      每周投入{' '}
-      <select id="weekly">
-        {[3, 5, 6, 8, 10, 12, 15, 20].map((h) => (
-          <option selected={h === 6} value={h}>
-            {h} 小时
-          </option>
-        ))}
-      </select>
-    </label>
-    <strong>
-      共 {hours} 小时 · 约{' '}
-      <output id="weeks" data-hours={hours}>
-        {Math.ceil(hours / 6)}
-      </output>{' '}
-      周
-    </strong>
+  <p class="starting">
+    <strong>起点自测</strong>
+    {r.entry}
+  </p>
+  <div class="planner" data-pagefind-ignore data-route={uid}>
+    <div class="specialize" role="group" aria-label="选择专项">
+      <span>选择专项</span>
+      {r.focuses.map((f, i) => (
+        <button
+          data-option={f.id}
+          data-hours={r.start.hours + f.hours + r.finish.hours}
+          aria-pressed={i === 0 ? 'true' : 'false'}
+        >
+          {f.label}
+        </button>
+      ))}
+    </div>
+    <div class="estimate">
+      <label>
+        每周投入{' '}
+        <select id="weekly">
+          {[3, 5, 6, 8, 10, 12, 15, 20].map((h) => (
+            <option selected={h === 6} value={h}>
+              {h} 小时
+            </option>
+          ))}
+        </select>
+      </label>
+      <strong aria-live="polite">
+        预计 <span id="hours"></span> 小时 · 约 <output id="weeks"></output> 周
+      </strong>
+    </div>
   </div>
-  <Prerequisites ids={r.domains} />
+  <noscript>
+    <style is:inline>
+      .planner,
+      .gate,
+      [data-bookmark] {
+        display: none !important;
+      }
+    </style>中间阶段任选一个专项。下方列出全部选项及对应资料。
+  </noscript>
+  <Prerequisites r={r} />
   <h2 id="plan">阶段计划</h2>
   <ol class="timeline">
-    {r.stages.map((s, i) => (
-      <li>
-        <div class="step-head">
-          阶段 {i + 1} · {s.hours} 小时
-        </div>
-        <div class="ref-links">
-          {s.topics.map((id) => {
-            const t = sections.find((t) => t.id === id)!
-            return <a href={t.href}>{t.title}</a>
-          })}
-        </div>
-        <p>{s.goal}</p>
-        <label class="gate" data-pagefind-ignore>
-          <input type="checkbox" data-stage={uid} value={s.key} />
-          已独立完成阶段目标
-        </label>
+    {[[r.start], r.focuses, [r.finish]].map((group, i) => (
+      <li data-number={i + 1}>
+        {group.map((s) => (
+          <div data-focus={'id' in s ? s.id : undefined}>
+            <div class="step-head">
+              <span>{s.title}</span>
+              <small>{s.hours} 小时</small>
+            </div>
+            <div class="ref-links">
+              {s.topics.map(topic).map((t) => (
+                <a href={t.href}>{t.title}</a>
+              ))}
+            </div>
+            <p>{s.goal}</p>
+            <label class="gate" data-pagefind-ignore>
+              <input
+                type="checkbox"
+                data-stage={uid}
+                value={s.key}
+                aria-label={'完成阶段 ' + (i + 1) + ' ' + s.title}
+              />
+              已独立完成阶段目标
+            </label>
+          </div>
+        ))}
       </li>
     ))}
   </ol>
   <h2 id="review">进阶与自测</h2>
   <p>{r.next}</p>
-  <h2 id="resources">推荐资料</h2>
-  <ul>
-    {r.sources.map((s) => (
-      <li>
-        <a href={s.url}>{s.title}</a>
-      </li>
+  <div class="prior" data-pagefind-ignore>
+    选学
+    {r.optional.map(topic).map((t) => (
+      <a href={t.href}>{t.title}</a>
     ))}
-  </ul>
+  </div>
+  <h2 id="resources">推荐资料</h2>
+  {r.focuses.map((f) => (
+    <div data-focus={f.id} class="source-list">
+      <strong>{f.label}</strong>
+      {f.sources.map((s, i) => (
+        <div>
+          <span>{kinds[i]}</span>
+          <a href={s.url}>{s.title}</a>
+        </div>
+      ))}
+    </div>
+  ))}
 </StarlightPage>
-<script>
-  const weekly = document.querySelector<HTMLSelectElement>('#weekly')!
-  const weeks = document.querySelector<HTMLOutputElement>('#weeks')!
-  weekly.addEventListener(
-    'change',
-    () => (weeks.value = String(Math.ceil(Number(weeks.dataset.hours) / Number(weekly.value)))),
-  )
-</script>

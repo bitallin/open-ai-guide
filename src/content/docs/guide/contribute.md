@@ -26,9 +26,10 @@ npm ci
 npm run dev
 ```
 
-开发模式适合检查排版和导航。完整的全文检索索引在静态构建时生成。
+开发模式适合检查排版和导航。完整的全文检索索引在静态构建时生成。调整知识目录或路线后，先用以下第一条命令同步设计文档。
 
 ```bash
+npm run docs:sync
 npm run check
 npm run build
 npm test

@@ -1,18 +1,28 @@
 import { defineConfig } from 'astro/config'
+import sitemap from '@astrojs/sitemap'
+import legacy from './src/data/legacy.json' with { type: 'json' }
 import starlight from '@astrojs/starlight'
 import { unified } from '@astrojs/markdown-remark'
 import math from 'remark-math'
 import katex from 'rehype-katex'
 
+const excluded = new Set([
+  'library/',
+  ...Object.entries(legacy)
+    .filter(([id, d]) => id !== d.target)
+    .map(([id]) => id.replace(/^path\./, 'paths/').replace(/^learn\./, 'learn/') + '/'),
+])
+const base = process.env.BASE_PATH || '/'
 export default defineConfig({
   devToolbar: { enabled: false },
   site: process.env.SITE_URL || 'https://bitallin.github.io',
-  base: process.env.BASE_PATH || '/',
+  base,
   trailingSlash: 'always',
   markdown: {
     processor: unified({ remarkPlugins: [math], rehypePlugins: [[katex, { trust: false }]] }),
   },
   integrations: [
+    sitemap({ filter: (page) => !excluded.has(new URL(page).pathname.slice(base.length)) }),
     starlight({
       title: 'Open AI Guide',
       locales: { root: { label: '简体中文', lang: 'zh-CN' } },

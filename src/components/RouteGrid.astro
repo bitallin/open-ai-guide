@@ -1,0 +1,47 @@
+---
+import { ArrowRight, Clock3 } from '@lucide/astro'
+import CatalogIcon from './CatalogIcon.astro'
+import { routes, route, hours, url } from '../lib/catalog'
+const { home = false } = Astro.props
+---
+
+<section class="wrap hub-section">
+  <div class="section-head">
+    {home ? <h2>学习路线</h2> : <h1>学习路线</h1>}
+    {home && (
+      <a class="more" href={url('paths/')}>
+        对比路线 <ArrowRight size={17} />
+      </a>
+    )}
+  </div>
+  {!home && (
+    <p class="lead">先选你想交付的成果，再选一个专项。每条路线有三个阶段，预计工时不含补基础和返工。</p>
+  )}
+  <div class="route-grid">
+    {routes.map((r) => (
+      <article class="path-card">
+        <a href={route(r)} class="domain-title">
+          <CatalogIcon item={r} />
+          {home ? <h3>{r.title}</h3> : <h2>{r.title}</h2>}
+          <ArrowRight class="chev" size={18} />
+        </a>
+        <p>{r.summary}</p>
+        {!home && (
+          <p class="entry">
+            <strong>起点</strong>
+            {r.entry}
+          </p>
+        )}
+        <div class="choices">
+          {r.focuses.map((f) => (
+            <a href={route(r, f.id)}>{f.label}</a>
+          ))}
+          <small>
+            <Clock3 size={15} />
+            {hours(r)} 小时
+          </small>
+        </div>
+      </article>
+    ))}
+  </div>
+</section>

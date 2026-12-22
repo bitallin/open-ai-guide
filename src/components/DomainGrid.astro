@@ -1,80 +1,54 @@
 ---
-import {
-  Sigma,
-  Layers,
-  Database,
-  ChartSpline,
-  SlidersHorizontal,
-  Repeat2,
-  Cpu,
-  Gauge,
-  Blocks,
-  ScanSearch,
-  Bot,
-  Workflow,
-  Server,
-  ClipboardCheck,
-  AudioLines,
-  ShieldCheck,
-  ChevronRight,
-} from '@lucide/astro'
-import { domains, categories, learn } from '../lib/catalog'
-const icons = {
-  Sigma,
-  Layers,
-  Database,
-  ChartSpline,
-  SlidersHorizontal,
-  Repeat2,
-  Cpu,
-  Gauge,
-  Blocks,
-  ScanSearch,
-  Bot,
-  Workflow,
-  Server,
-  ClipboardCheck,
-  AudioLines,
-  ShieldCheck,
-}
+import { ArrowUpRight, ArrowRight, BookOpen } from '@lucide/astro'
+import { core, foundations, learn, url } from '../lib/catalog'
+import CatalogIcon from './CatalogIcon.astro'
 const { home = false } = Astro.props
 ---
 
 <section class="wrap domains" id="map">
   <div class="section-head">
     {home ? <h2>知识地图</h2> : <h1>知识地图</h1>}
-    <div class="filters" role="group" aria-label="按知识领域筛选">
-      {['全部', ...categories].map((label, i) => (
-        <button aria-pressed={i === 0 ? 'true' : 'false'}>{label}</button>
-      ))}
-    </div>
+    {home && (
+      <a class="more" href={url('learn/')}>
+        完整目录 <ArrowRight size={17} />
+      </a>
+    )}
   </div>
-  <div class="cards">
-    {domains.map((d) => {
-      const Icon = icons[d.icon as keyof typeof icons]
-      return (
-        <a href={learn(d)} class="card" data-category={d.category}>
-          <span class:list={['icon-box', d.tone]}>
-            <Icon size={25} stroke-width={1.9} />
-          </span>
-          <div>
-            <h3>{d.title}</h3>
-            <p>{d.keywords}</p>
-          </div>
-          <ChevronRight size={17} class="chev" />
+  {!home && <p class="lead">按问题找到知识点，查看先修和相关路线。五个领域可以独立进入。</p>}
+  <div class:list={[home ? 'shelf' : 'directory']}>
+    {core.map((d) => (
+      <section class="domain">
+        <a class="domain-title" href={learn(d)}>
+          <CatalogIcon item={d} />
+          {home ? <h3>{d.title}</h3> : <h2>{d.title}</h2>}
+          <ArrowUpRight class="chev" size={17} />
         </a>
-      )
-    })}
+        <div class="chapters">
+          {d.chapters.map((c) => (
+            <div>
+              <a class="chapter-link" href={learn(d) + '#' + c.id}>
+                {c.title}
+              </a>
+              {!home && (
+                <div class="topic-links">
+                  {c.topics.map((t) => (
+                    <a href={learn(d) + '#' + t.id}>{t.title}</a>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>
+  <div class="foundation">
+    <a href={learn(foundations)}>
+      <BookOpen size={19} />
+      {foundations.title}
+    </a>
+    {foundations.chapters.map((c) => (
+      <a href={learn(foundations) + '#' + c.id}>{c.title}</a>
+    ))}
   </div>
 </section>
-<script>
-  const filters = document.querySelectorAll<HTMLButtonElement>('.filters button')
-  filters.forEach((button, i) =>
-    button.addEventListener('click', () => {
-      filters.forEach((b) => b.setAttribute('aria-pressed', String(button === b)))
-      document.querySelectorAll<HTMLElement>('[data-category]').forEach((card) => {
-        card.hidden = i > 0 && card.dataset.category !== button.textContent
-      })
-    }),
-  )
-</script>

@@ -59,6 +59,12 @@
 | Anthropic [Agent 模式](https://www.anthropic.com/engineering/building-effective-agents) · [长任务](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents) · [评测](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) | 固定工作流对照动态决策，用进度记录跨会话，按环境终态判分 | 进度文本可能过时，须复查真实状态。单次成功无法说明重试可靠性 |
 | [DataComp-LM](https://arxiv.org/abs/2406.11794) · [LLM-as-a-Judge](https://arxiv.org/abs/2306.05685) | 数据筛选和裁判本身也是实验变量 | 数据实验锁定训练预算，模型评审抽样做人评、换序和分域校准 |
 
+## 目录复审的结论
+
+[CS336](https://cs336.stanford.edu/) 把数据、系统、规模和对齐放进同一个模型构建过程。[CS234](https://web.stanford.edu/class/cs234/) 可作为策略与价值方法的独立理论来源。[CS329A](https://cs329a.stanford.edu/) 则从 Agent 的经验与反馈讨论能力改进。由此保留独立的强化学习知识章，工程学习按目标分流。选择奖励算法、提高 rollout 吞吐和处理工具失败分别进入后训练、系统和应用。
+
+[Seed 招聘目录](https://seed.bytedance.com/zh/career) 仍能看到强化学习岗位用语。结合[岗位样本](02-jobs.md) J03/04/12/17/23，可见岗位职责存在交叉。搜索与排序有独立技术深度，RAG 是检索在生成场景的应用。目录合并是教学取舍，样本不支持推断某个职业已消失。算法研究、评测和多模态保留知识与资料入口。新主线要有独立交付物，不能只凭一个招聘名称新增。
+
 ## 如何推翻当前判断
 
 第二阶段先做导航树测试，让三类目标读者各两人分别找“训练损失异常”“重复写入”“实习作品还缺什么”。记录第一点击、误入路径和退出原因。若多人把“训练系统”误认成“训练算法”，入口改用任务动词并重测。第三阶段安排陌生故障和一周后复答。若能跟做而不能定位问题，先改反馈和练习，再扩展目录。样本只用于发现问题，不能据此宣称学习效率或就业率提升。

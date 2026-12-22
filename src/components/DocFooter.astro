@@ -1,7 +1,7 @@
 ---
 import { getCollection } from 'astro:content'
 import Footer from '@astrojs/starlight/components/Footer.astro'
-import { url, domains, routes, learn, route } from '../lib/catalog'
+import { url, domains, routes, learn, route, chapters, topics } from '../lib/catalog'
 const { data } = Astro.locals.starlightRoute.entry
 const groups = [
   ['先修', data.requires],
@@ -11,6 +11,15 @@ const groups = [
 const hasLinks = groups.some(([, ids]) => ids?.length)
 const docs = hasLinks ? await getCollection('docs', ({ data }) => !data.draft) : []
 const addresses = [
+  ...chapters.map((c) => ({ uid: 'chapter.' + c.id, title: c.title, href: c.href })),
+  ...topics.map((t) => ({ uid: 'topic.' + t.id, title: t.title, href: t.href })),
+  ...routes.flatMap((r) =>
+    r.focuses.map((f) => ({
+      uid: 'focus.' + r.slug + '.' + f.id,
+      title: f.label,
+      href: route(r, f.id),
+    })),
+  ),
   ...docs.map((d) => ({ uid: d.data.uid, title: d.data.title, href: url(d.id + '/') })),
   ...domains.map((d) => ({ uid: 'learn.' + d.slug, title: d.title, href: learn(d) })),
   ...routes.map((r) => ({ uid: 'path.' + r.slug, title: r.title, href: route(r) })),

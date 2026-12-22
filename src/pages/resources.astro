@@ -1,31 +1,40 @@
 ---
 import Shell from '../components/Shell.astro'
-import { routes, route } from '../lib/catalog'
-const kinds = ['课程与指南', '研究论文', '源码仓库']
+import { groups, kinds } from '../lib/catalog'
 ---
 
 <Shell title="学习资源">
   <div class="wrap hub-section">
     <h1>学习资源</h1>
-    <p class="lead">按学习方向查找原始资料。点击方向查看建议阅读顺序与阶段目标。</p>
-    <div class="resource-row resource-head">
-      <span>学习路线</span>
-      {kinds.map((k) => (
-        <span>{k}</span>
+    <p class="lead">按专项查找课程、原始论文和源码。点击每行左侧的名称，回到对应路线或知识点。</p>
+    <nav class="reading-nav">
+      {groups.map((g) => (
+        <a href={'#group-' + g.id}>{g.title}</a>
       ))}
-    </div>
-    {routes.map((r) => (
-      <div class="resource-row">
-        <a href={route(r)}>
-          <strong>{r.title}</strong>
-        </a>
-        {r.sources.map((s, i) => (
-          <div>
-            <small>{kinds[i]}</small>
-            <a href={s.url}>{s.title}</a>
+    </nav>
+    {groups.map((g) => (
+      <section class="reading" id={'group-' + g.id}>
+        <h2>{g.title}</h2>
+        <div class="resource-row resource-head">
+          <span>专项</span>
+          {kinds.map((k) => (
+            <span>{k}</span>
+          ))}
+        </div>
+        {g.rows.map((row) => (
+          <div class="resource-row" id={row.id}>
+            <a href={row.href}>
+              <strong>{row.title}</strong>
+            </a>
+            {row.sources.map((s, j) => (
+              <div>
+                <small>{kinds[j]}</small>
+                <a href={s.url}>{s.title}</a>
+              </div>
+            ))}
           </div>
         ))}
-      </div>
+      </section>
     ))}
   </div>
 </Shell>

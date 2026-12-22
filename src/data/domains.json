@@ -1,751 +1,587 @@
 [
   {
-    "id": "F",
-    "slug": "foundations",
-    "title": "基础知识",
-    "category": "模型与训练",
-    "summary": "数学、编程与机器学习的共同基础。",
-    "icon": "Sigma",
-    "tone": "teal",
-    "keywords": "数学 · Python · PyTorch",
-    "requires": [],
-    "sections": [
-      {
-        "id": "F1",
-        "title": "编程与工具",
-        "items": [
-          "Python 类型、迭代与并发",
-          "Git、测试、依赖",
-          "Linux 进程、文件与权限"
-        ]
-      },
-      {
-        "id": "F2",
-        "title": "数学",
-        "items": [
-          "向量、投影、矩阵乘与分解",
-          "微分、链式法则",
-          "凸性、梯度与约束优化"
-        ]
-      },
-      {
-        "id": "F3",
-        "title": "概率统计",
-        "items": [
-          "条件概率与期望",
-          "似然、熵、KL",
-          "采样与估计、区间与检验"
-        ]
-      },
-      {
-        "id": "F4",
-        "title": "算法与系统",
-        "items": [
-          "复杂度、堆、图、缓存",
-          "C++ 生命周期与内存",
-          "CPU、缓存层次与 I/O"
-        ]
-      },
-      {
-        "id": "F5",
-        "title": "系统接口",
-        "items": [
-          "进程线程、锁与调度",
-          "TCP、HTTP、RPC",
-          "SQL、事务、队列与一致性"
-        ]
-      },
-      {
-        "id": "F6",
-        "title": "机器学习",
-        "items": [
-          "划分与泛化",
-          "线性模型与损失",
-          "MLP、反传、正则",
-          "PyTorch 张量、autograd 与训练循环"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "M",
     "slug": "architecture",
-    "title": "大模型架构",
-    "category": "模型与训练",
-    "summary": "从文本表示到 Transformer，理解模型如何处理上下文。",
-    "icon": "Layers",
+    "title": "模型原理",
+    "icon": "Boxes",
     "tone": "blue",
-    "keywords": "Tokenizer · Attention · MoE",
-    "requires": [
-      "F"
-    ],
-    "sections": [
+    "summary": "从文本如何变成数字开始，沿一次前向计算理解模型怎样预测下一个 token。",
+    "chapters": [
       {
-        "id": "M1",
-        "title": "文字如何变成预测",
-        "items": [
-          "NLP 任务、Unicode 与字节",
-          "BPE、词表与特殊符号",
-          "Embedding 与输出头"
+        "id": "representation",
+        "title": "表示与预测",
+        "question": "输入一句话，模型究竟在预测什么？",
+        "topics": [
+          {
+            "id": "M1",
+            "title": "分词与向量表示",
+            "items": [
+              "NLP 任务、Unicode 与字节",
+              "BPE、词表与特殊符号",
+              "Embedding 与输出头",
+              "条件概率、生成与采样"
+            ],
+            "requires": ["F3"]
+          }
         ]
       },
       {
-        "id": "M2",
-        "title": "如何使用上下文",
-        "items": [
-          "QKV、缩放与 softmax",
-          "多头、因果与 padding mask",
-          "位置编码、RoPE 与外推"
+        "id": "transformer",
+        "title": "Transformer",
+        "question": "当前词能看到哪些位置，又如何组合上下文？",
+        "topics": [
+          {
+            "id": "M2",
+            "title": "注意力与位置编码",
+            "items": ["QKV、缩放与 softmax", "多头、因果与 padding mask", "位置编码、RoPE 与外推"],
+            "requires": ["F2", "M1"]
+          },
+          {
+            "id": "M3",
+            "title": "网络结构与归一化",
+            "items": ["编码器与解码器", "残差、Pre-Norm、RMSNorm", "FFN、SwiGLU、权重共享"],
+            "requires": ["M2", "F6"]
+          }
         ]
       },
       {
-        "id": "M3",
-        "title": "如何搭建网络",
-        "items": [
-          "编码器与解码器",
-          "残差、Pre-Norm、RMSNorm",
-          "FFN、SwiGLU、权重共享"
+        "id": "architectures",
+        "title": "现代架构",
+        "question": "计算预算固定时，怎样容纳更大的模型和更长的上下文？",
+        "topics": [
+          {
+            "id": "M4",
+            "title": "稀疏与长序列架构",
+            "items": [
+              "Dense 与 MoE 路由、均衡",
+              "GQA、MLA",
+              "状态空间、混合架构与长序列",
+              "推理时计算、搜索与验证"
+            ],
+            "requires": ["M3"]
+          }
         ]
       },
       {
-        "id": "M4",
-        "title": "架构选择",
-        "items": [
-          "Dense 与 MoE 路由、均衡",
-          "GQA、MLA",
-          "状态空间、混合架构与长序列"
-        ]
-      },
-      {
-        "id": "M5",
-        "title": "能力与预算",
-        "items": [
-          "Scaling Laws 假设和拟合",
-          "推理时计算、搜索与验证",
-          "记忆、泛化与可解释性"
+        "id": "multimodal",
+        "title": "多模态",
+        "question": "怎样把图像、语音和视频接入同一个模型？",
+        "topics": [
+          {
+            "id": "V1",
+            "title": "视觉、语音与视频",
+            "items": ["图像 patch 与视觉编码", "语音特征、ASR 与流式对话", "视频时序与跨模态对齐"],
+            "requires": ["F2"]
+          },
+          {
+            "id": "V2",
+            "title": "跨模态学习与生成",
+            "items": ["对比学习与视觉指令", "扩散、流匹配与生成", "时空一致性、偏见与人评"],
+            "requires": ["V1", "F6"]
+          },
+          {
+            "id": "V3",
+            "title": "具身与端侧模型",
+            "items": ["具身感知和动作", "仿真到真实的偏差", "端侧与小模型"],
+            "requires": ["V1"]
+          }
         ]
       }
     ]
   },
   {
-    "id": "D",
-    "slug": "data",
-    "title": "数据工程",
-    "category": "模型与训练",
-    "summary": "从原始语料到可追溯、可复用的训练数据。",
-    "icon": "Database",
-    "tone": "violet",
-    "keywords": "数据清洗 · 去重 · 合成数据",
-    "requires": [
-      "F"
-    ],
-    "sections": [
-      {
-        "id": "D1",
-        "title": "来源",
-        "items": [
-          "授权与采集",
-          "解析、语言识别、隐私处理",
-          "清单、血缘、版本与删除"
-        ]
-      },
-      {
-        "id": "D2",
-        "title": "质量",
-        "items": [
-          "精确与近重复",
-          "过滤、抽检和偏差",
-          "按来源切分、防评测污染",
-          "配比和课程采样"
-        ]
-      },
-      {
-        "id": "D3",
-        "title": "监督信号",
-        "items": [
-          "指令与偏好标注",
-          "合成、筛选、争议与一致性",
-          "工具轨迹、环境快照与回放"
-        ]
-      },
-      {
-        "id": "D4",
-        "title": "交付",
-        "items": [
-          "分片、流式读取与 shuffle",
-          "packing 与边界",
-          "数据游标、幂等重跑与质量告警"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "T",
-    "slug": "pretraining",
-    "title": "大模型预训练",
-    "category": "模型与训练",
-    "summary": "理解训练目标，在计算预算内完成稳定训练。",
-    "icon": "ChartSpline",
-    "tone": "orange",
-    "keywords": "训练目标 · 优化器 · 训练稳定性",
-    "requires": [
-      "M",
-      "D"
-    ],
-    "sections": [
-      {
-        "id": "T1",
-        "title": "目标",
-        "items": [
-          "自回归与掩码目标",
-          "移位、忽略标签、有效 token 归约",
-          "验证损失与困惑度"
-        ]
-      },
-      {
-        "id": "T2",
-        "title": "优化",
-        "items": [
-          "初始化、AdamW、学习率与热身",
-          "梯度累积与裁剪",
-          "精度、溢出与数值稳定"
-        ]
-      },
-      {
-        "id": "T3",
-        "title": "规模与可靠性",
-        "items": [
-          "预算估算与试跑",
-          "性能剖析、异常峰值",
-          "检查点、随机状态和恢复验证"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "P",
-    "slug": "alignment",
-    "title": "后训练与对齐",
-    "category": "模型与训练",
-    "summary": "用示例和偏好信号调整模型行为，检查能力回退。",
+    "slug": "training",
+    "title": "数据与训练",
     "icon": "SlidersHorizontal",
-    "tone": "pink",
-    "keywords": "SFT · LoRA · DPO",
-    "requires": [
-      "M"
-    ],
-    "sections": [
+    "tone": "violet",
+    "summary": "沿着数据、目标和参数更新，比较预训练、监督微调和策略优化使用的信号。",
+    "chapters": [
       {
-        "id": "P1",
-        "title": "行为塑造",
-        "items": [
-          "对话模板与回答掩码",
-          "SFT",
-          "PEFT、LoRA 与量化微调",
-          "蒸馏与能力回退"
+        "id": "data",
+        "title": "数据质量",
+        "question": "验证集分数提高，究竟是数据更好，还是答案泄漏了？",
+        "topics": [
+          {
+            "id": "D1",
+            "title": "数据来源与授权",
+            "items": ["授权与采集", "解析、语言识别、隐私处理", "清单、血缘、版本与删除"],
+            "requires": []
+          },
+          {
+            "id": "D2",
+            "title": "清洗、去重与切分",
+            "items": ["精确与近重复", "过滤、抽检和偏差", "按来源切分、防评测污染", "配比和课程采样"],
+            "requires": ["D1"]
+          },
+          {
+            "id": "D3",
+            "title": "标注与合成数据",
+            "items": ["指令与偏好标注", "合成、筛选、争议与一致性", "工具轨迹、环境快照与回放"],
+            "requires": []
+          },
+          {
+            "id": "D4",
+            "title": "分片与数据加载",
+            "items": ["分片、流式读取与 shuffle", "packing 与边界", "数据游标、幂等重跑与质量告警"],
+            "requires": ["F1"]
+          }
         ]
       },
       {
-        "id": "P2",
-        "title": "偏好",
-        "items": [
-          "成对数据、Reward Model 与校准",
-          "RLHF、RLAIF",
-          "DPO 与参考策略、长度偏差"
+        "id": "pretraining",
+        "title": "预训练",
+        "question": "如何在有限的 token 预算内稳定训练并验证恢复结果？",
+        "topics": [
+          {
+            "id": "T1",
+            "title": "预测目标与损失",
+            "items": ["自回归与掩码目标", "移位、忽略标签、有效 token 归约", "验证损失与困惑度"],
+            "requires": ["M1", "F6"]
+          },
+          {
+            "id": "T2",
+            "title": "优化与混合精度",
+            "items": ["初始化、AdamW、学习率与热身", "梯度累积与裁剪", "精度、溢出与数值稳定"],
+            "requires": ["T1"]
+          },
+          {
+            "id": "M5",
+            "title": "规模与计算预算",
+            "items": ["Scaling Laws 假设和拟合", "参数量、token 与算力分配", "记忆、泛化与可解释性"],
+            "requires": ["T1", "E1"]
+          },
+          {
+            "id": "T3",
+            "title": "稳定性与断点恢复",
+            "items": ["小规模试跑与监控", "性能剖析、异常峰值", "检查点、随机状态和恢复验证"],
+            "requires": ["T2", "D4"]
+          }
         ]
       },
       {
-        "id": "P3",
-        "title": "推理与安全",
-        "items": [
-          "过程与结果监督",
-          "拒答与过度拒答",
-          "思考预算、验证器和分布外测试"
+        "id": "alignment",
+        "title": "后训练",
+        "question": "怎样让已有模型适应目标任务，同时检查原有能力是否回退？",
+        "topics": [
+          {
+            "id": "P1",
+            "title": "监督微调与蒸馏",
+            "items": ["对话模板与回答掩码", "SFT", "PEFT、LoRA 与量化微调", "蒸馏与能力回退"],
+            "requires": ["T1"]
+          },
+          {
+            "id": "P2",
+            "title": "偏好优化与对齐",
+            "items": ["成对数据、Reward Model 与校准", "RLHF、RLAIF", "DPO 与参考策略、长度偏差"],
+            "requires": ["P1", "D3"]
+          },
+          {
+            "id": "P3",
+            "title": "推理与行为边界",
+            "items": ["过程与结果监督", "拒答与过度拒答", "思考预算、验证器和分布外测试"],
+            "requires": ["P1"]
+          }
+        ]
+      },
+      {
+        "id": "rl",
+        "title": "强化学习",
+        "question": "没有标准答案时，如何用环境反馈改进策略？",
+        "topics": [
+          {
+            "id": "L1",
+            "title": "序列决策与策略梯度",
+            "items": ["MDP、回报、价值与 Bellman", "探索与信用分配", "策略梯度、基线与 Actor-Critic"],
+            "requires": ["F3", "F2"]
+          },
+          {
+            "id": "L2",
+            "title": "PPO 与 GRPO",
+            "items": ["优势估计、重要性比值", "PPO 裁剪与 KL", "GRPO 组内相对优势与无方差组"],
+            "requires": ["L1"]
+          },
+          {
+            "id": "L3",
+            "title": "可验证奖励与环境",
+            "items": ["RLVR、可执行评分器", "奖励投机与留出反例", "Agent 多轮环境、终止与轨迹过滤"],
+            "requires": ["L1"]
+          }
         ]
       }
     ]
   },
   {
-    "id": "L",
-    "slug": "reinforcement",
-    "title": "强化学习",
-    "category": "模型与训练",
-    "summary": "从奖励和环境反馈中学习决策，检验策略是否有效。",
-    "icon": "Repeat2",
-    "tone": "green",
-    "keywords": "策略梯度 · PPO · GRPO",
-    "requires": [
-      "F"
-    ],
-    "sections": [
-      {
-        "id": "L1",
-        "title": "序列决策",
-        "items": [
-          "MDP、回报、价值与 Bellman",
-          "探索与信用分配",
-          "策略梯度、基线与 Actor-Critic"
-        ]
-      },
-      {
-        "id": "L2",
-        "title": "策略更新",
-        "items": [
-          "优势估计、重要性比值",
-          "PPO 裁剪与 KL",
-          "GRPO 组内相对优势与无方差组"
-        ]
-      },
-      {
-        "id": "L3",
-        "title": "可验证奖励",
-        "items": [
-          "RLVR、可执行评分器",
-          "奖励投机与留出反例",
-          "多轮环境、终止、轨迹过滤"
-        ]
-      },
-      {
-        "id": "L4",
-        "title": "RL 系统",
-        "items": [
-          "rollout、训练、权重同步",
-          "同异步与策略滞后",
-          "环境吞吐与 verl 源码"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "Y",
     "slug": "systems",
-    "title": "AI Infra 与训练系统",
-    "category": "系统工程",
-    "summary": "从算子、通信到集群，定位性能限制。",
+    "title": "AI 系统",
     "icon": "Cpu",
-    "tone": "blue",
-    "keywords": "GPU · CUDA · 分布式训练",
-    "requires": [
-      "F"
-    ],
-    "sections": [
-      {
-        "id": "Y1",
-        "title": "硬件",
-        "items": [
-          "GPU 线程与内存层次",
-          "带宽、算力、Roofline",
-          "精度与测量方法"
-        ]
-      },
-      {
-        "id": "Y2",
-        "title": "算子",
-        "items": [
-          "CUDA、Triton 索引",
-          "矩阵乘、归约与融合",
-          "FlashAttention 的 IO",
-          "编译与算子图"
-        ]
-      },
-      {
-        "id": "Y3",
-        "title": "分布式",
-        "items": [
-          "拓扑与集合通信",
-          "DDP、ZeRO、FSDP",
-          "张量、流水、上下文与专家并行",
-          "重计算"
-        ]
-      },
-      {
-        "id": "Y4",
-        "title": "集群",
-        "items": [
-          "作业与资源调度",
-          "网络、分布式存储和检查点",
-          "慢卡与故障域",
-          "训练框架导读"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "S",
-    "slug": "inference",
-    "title": "推理与部署",
-    "category": "系统工程",
-    "summary": "理解生成、缓存和调度如何影响服务性能。",
-    "icon": "Gauge",
-    "tone": "teal",
-    "keywords": "KV Cache · 量化 · 服务化",
-    "requires": [
-      "Y",
-      "M"
-    ],
-    "sections": [
-      {
-        "id": "S1",
-        "title": "生成",
-        "items": [
-          "解码与采样",
-          "prefill、decode",
-          "KV Cache 容量、分页、共享与失效"
-        ]
-      },
-      {
-        "id": "S2",
-        "title": "引擎",
-        "items": [
-          "连续批处理",
-          "低比特量化与精度",
-          "投机解码",
-          "分离部署、调度与 vLLM 源码"
-        ]
-      },
-      {
-        "id": "S3",
-        "title": "服务",
-        "items": [
-          "流式协议、取消和背压",
-          "负载生成、TTFT、TPOT、尾延迟",
-          "扩缩容、灰度与单位成本"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "A",
-    "slug": "applications",
-    "title": "LLM 应用工程",
-    "category": "Agent 与应用",
-    "summary": "让模型在真实产品约束下可靠地返回结果。",
-    "icon": "Blocks",
     "tone": "orange",
-    "keywords": "提示词 · 结构化输出 · 模型路由",
-    "requires": [
-      "F"
-    ],
-    "sections": [
+    "summary": "从计算、通信和排队时间定位瓶颈。训练、推理和任务执行分别有自己的负载与故障边界。",
+    "chapters": [
       {
-        "id": "A1",
-        "title": "接口",
-        "items": [
-          "模型能力边界、token 计费",
-          "请求、流式响应和超时",
-          "结构化输出与校验"
+        "id": "hardware",
+        "title": "硬件与算子",
+        "question": "一个算子究竟受限于计算量还是数据搬运？",
+        "topics": [
+          {
+            "id": "Y1",
+            "title": "GPU 与性能分析",
+            "items": ["GPU 线程与内存层次", "带宽、算力、Roofline", "精度、性能剖析与测量方法"],
+            "requires": ["F4"]
+          },
+          {
+            "id": "Y2",
+            "title": "CUDA 与 Triton 算子",
+            "items": ["CUDA、Triton 索引", "矩阵乘、归约与融合", "FlashAttention 的 IO", "编译与算子图"],
+            "requires": ["Y1"]
+          }
         ]
       },
       {
-        "id": "A2",
-        "title": "上下文",
-        "items": [
-          "指令、示例与模板版本",
-          "证据优先级、预算与截断",
-          "路由、缓存、回退与用户确认"
+        "id": "distributed",
+        "title": "训练系统",
+        "question": "如何协调多台机器上的计算、通信和采样？",
+        "topics": [
+          {
+            "id": "Y3",
+            "title": "分布式训练与通信",
+            "items": ["拓扑与集合通信", "DDP、ZeRO、FSDP", "张量、流水、上下文与专家并行", "重计算"],
+            "requires": ["F5", "F6"]
+          },
+          {
+            "id": "Y4",
+            "title": "集群调度与容错",
+            "items": ["作业与资源调度", "网络、分布式存储和检查点", "慢卡与故障域", "训练框架导读"],
+            "requires": ["F5"]
+          },
+          {
+            "id": "L4",
+            "title": "RL 采样与权重同步",
+            "items": ["rollout、训练、权重同步", "同异步与策略滞后", "环境吞吐与 verl 源码"],
+            "requires": ["L1", "Y3"]
+          }
         ]
       },
       {
-        "id": "A3",
-        "title": "产品集成",
-        "items": [
-          "需求到验收",
-          "服务边界、租户与数据契约",
-          "交互反馈、上线和交接"
+        "id": "inference",
+        "title": "推理服务",
+        "question": "为什么并发增加后，首个 token 反而来得更慢？",
+        "topics": [
+          {
+            "id": "S1",
+            "title": "生成过程与 KV Cache",
+            "items": ["解码阶段与逐步生成", "prefill、decode", "KV Cache 容量、分页、共享与失效"],
+            "requires": ["M2"]
+          },
+          {
+            "id": "S2",
+            "title": "推理引擎与量化",
+            "items": ["连续批处理", "低比特量化与精度", "投机解码", "分离部署、调度与 vLLM 源码"],
+            "requires": ["S1"]
+          },
+          {
+            "id": "S3",
+            "title": "服务指标与容量",
+            "items": ["流式协议、取消和背压", "负载生成、TTFT、TPOT、尾延迟", "扩缩容、灰度与单位成本"],
+            "requires": ["F5"]
+          }
+        ]
+      },
+      {
+        "id": "runtime",
+        "title": "执行平台",
+        "question": "多租户任务如何隔离资源，并在异常退出后安全回收？",
+        "topics": [
+          {
+            "id": "I1",
+            "title": "沙箱与工作区",
+            "items": ["Runtime、Workspace 生命周期", "容器与虚拟化", "文件系统、密钥、网络与隔离"],
+            "requires": ["F5", "X1"]
+          },
+          {
+            "id": "I2",
+            "title": "任务调度与租约",
+            "items": ["队列、租约、并发配额", "分布式任务、取消与回收", "多租户存储和恢复"],
+            "requires": ["I1"]
+          },
+          {
+            "id": "I3",
+            "title": "可观测性与成本",
+            "items": ["trace、日志脱敏与成本", "SLO、限流和事件响应", "企业身份、审计与平台接口"],
+            "requires": ["F5"]
+          }
         ]
       }
     ]
   },
   {
-    "id": "Q",
-    "slug": "retrieval",
-    "title": "检索与知识库",
-    "category": "Agent 与应用",
-    "summary": "从索引和相关性出发，判断答案是否有证据支撑。",
-    "icon": "ScanSearch",
-    "tone": "violet",
-    "keywords": "RAG · Embedding · Rerank",
-    "requires": [
-      "A"
-    ],
-    "sections": [
-      {
-        "id": "Q1",
-        "title": "索引",
-        "items": [
-          "解析、分块与增量更新",
-          "BM25、向量表示、ANN",
-          "元数据、权限与删除传播"
-        ]
-      },
-      {
-        "id": "Q2",
-        "title": "排序",
-        "items": [
-          "查询重写、混合召回、融合",
-          "Rerank、负例与学习排序",
-          "召回、排名与时延"
-        ]
-      },
-      {
-        "id": "Q3",
-        "title": "生成",
-        "items": [
-          "RAG 证据拼接",
-          "引用核验、冲突与拒答",
-          "区分未召回、未采用和无依据生成"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "G",
-    "slug": "agents",
-    "title": "Agent 原理与开发",
-    "category": "Agent 与应用",
-    "summary": "比较固定流程和自主决策，设计工具与协作边界。",
-    "icon": "Bot",
-    "tone": "teal",
-    "keywords": "工具调用 · 规划 · MCP",
-    "requires": [
-      "A"
-    ],
-    "sections": [
-      {
-        "id": "G1",
-        "title": "何时交出控制权",
-        "items": [
-          "单次调用、Workflow 与 Agent",
-          "ReAct、规划、反馈与反思",
-          "停止与升级"
-        ]
-      },
-      {
-        "id": "G2",
-        "title": "工具与互操作",
-        "items": [
-          "Function Calling 和参数模式",
-          "MCP 客户端与服务端",
-          "Skills 资源",
-          "A2A 任务委派"
-        ]
-      },
-      {
-        "id": "G3",
-        "title": "协作",
-        "items": [
-          "记忆读写与淘汰",
-          "子任务分解、并行与汇合",
-          "Multi-Agent 的通信代价与失败传播"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "H",
-    "slug": "harness",
-    "title": "Agent Harness",
-    "category": "Agent 与应用",
-    "summary": "让长任务能暂停、核对状态并安全地继续。",
+    "slug": "applications",
+    "title": "应用与 Agent",
     "icon": "Workflow",
-    "tone": "blue",
-    "keywords": "执行循环 · 上下文 · 故障恢复",
-    "requires": [
-      "G"
-    ],
-    "sections": [
-      {
-        "id": "H1",
-        "title": "执行循环",
-        "items": [
-          "状态机与事件",
-          "工具注册、权限、确认和预算",
-          "验证器与可追踪反馈"
-        ]
-      },
-      {
-        "id": "H2",
-        "title": "长任务",
-        "items": [
-          "上下文压缩与外部工件",
-          "持久化、幂等、重试与对账",
-          "子代理隔离、交接和恢复"
-        ]
-      },
-      {
-        "id": "H3",
-        "title": "Coding Agent",
-        "items": [
-          "仓库地图、检索、补丁与测试",
-          "Codex 客户端源码",
-          "长任务案例与黑盒边界"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "I",
-    "slug": "runtime",
-    "title": "Agent 运行平台",
-    "category": "系统工程",
-    "summary": "在隔离环境中调度任务，管理成本和资源。",
-    "icon": "Server",
-    "tone": "green",
-    "keywords": "沙箱 · 调度 · 可观测性",
-    "requires": [
-      "Y",
-      "H"
-    ],
-    "sections": [
-      {
-        "id": "I1",
-        "title": "环境",
-        "items": [
-          "Runtime、Workspace 生命周期",
-          "容器与虚拟化",
-          "文件系统、密钥、网络与隔离"
-        ]
-      },
-      {
-        "id": "I2",
-        "title": "执行",
-        "items": [
-          "队列、租约、并发配额",
-          "分布式任务、取消与回收",
-          "多租户存储和恢复"
-        ]
-      },
-      {
-        "id": "I3",
-        "title": "运营",
-        "items": [
-          "trace、日志脱敏与成本",
-          "SLO、限流和事件响应",
-          "企业身份、审计与平台接口"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "E",
-    "slug": "evaluation",
-    "title": "模型与 Agent 评测",
-    "category": "评测与前沿",
-    "summary": "建立可信基线，区分模型进步和测量偏差。",
-    "icon": "ClipboardCheck",
-    "tone": "pink",
-    "keywords": "实验设计 · 基准测试 · 回归",
-    "requires": [
-      "F"
-    ],
-    "sections": [
-      {
-        "id": "E1",
-        "title": "基本实验",
-        "items": [
-          "问题、基线、切分和指标",
-          "消融、重复、区间与误差分类",
-          "泄漏和可复现记录"
-        ]
-      },
-      {
-        "id": "E2",
-        "title": "模型",
-        "items": [
-          "Benchmark 边界",
-          "人评、盲评、一致性",
-          "Judge 校准、位置偏差与无效答案"
-        ]
-      },
-      {
-        "id": "E3",
-        "title": "应用",
-        "items": [
-          "检索与回答分层",
-          "Agent 轨迹与终态、重复成功率",
-          "延迟、成本、可靠性及回归门槛"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "V",
-    "slug": "multimodal",
-    "title": "多模态与生成",
-    "category": "评测与前沿",
-    "summary": "理解不同模态之间的对齐与生成目标。",
-    "icon": "AudioLines",
-    "tone": "violet",
-    "keywords": "视觉 · 语音 · 扩散模型",
-    "requires": [
-      "M"
-    ],
-    "sections": [
-      {
-        "id": "V1",
-        "title": "表征",
-        "items": [
-          "图像 patch 与视觉编码",
-          "语音特征、ASR 与流式对话",
-          "视频时序与跨模态对齐"
-        ]
-      },
-      {
-        "id": "V2",
-        "title": "学习",
-        "items": [
-          "对比学习与视觉指令",
-          "扩散、流匹配与生成",
-          "时空一致性、偏见与人评"
-        ]
-      },
-      {
-        "id": "V3",
-        "title": "研究分支",
-        "items": [
-          "具身感知和动作",
-          "仿真到真实的偏差",
-          "端侧与小模型"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "X",
-    "slug": "safety",
-    "title": "安全与治理",
-    "category": "评测与前沿",
-    "summary": "在数据、模型和工具变更中维护可信边界。",
-    "icon": "ShieldCheck",
     "tone": "teal",
-    "keywords": "隐私 · 可信 AI · AgentOps",
-    "requires": [],
-    "sections": [
+    "summary": "从一次模型调用出发，按需引入外部知识、工具和执行控制，用最终状态验收任务。",
+    "chapters": [
       {
-        "id": "X1",
-        "title": "数据与系统边界",
-        "items": [
-          "隐私、授权、保留与撤回",
-          "不可信输入与最小权限",
-          "审批、审计与应急"
+        "id": "api",
+        "title": "模型接口",
+        "question": "当输出不符合约定，应用怎样发现问题并回退？",
+        "topics": [
+          {
+            "id": "A1",
+            "title": "模型调用与结构化输出",
+            "items": ["模型能力边界、token 计费", "请求、流式响应和超时", "结构化输出与校验"],
+            "requires": ["F1"]
+          },
+          {
+            "id": "A2",
+            "title": "提示与上下文管理",
+            "items": [
+              "指令、示例与模板版本",
+              "证据优先级、预算与截断",
+              "模型路由、缓存、回退与用户确认"
+            ],
+            "requires": ["A1"]
+          },
+          {
+            "id": "A3",
+            "title": "产品集成与交付",
+            "items": ["需求到验收", "服务边界、租户与数据契约", "交互反馈、上线和交接"],
+            "requires": ["A1"]
+          }
         ]
       },
       {
-        "id": "X2",
-        "title": "可信决策",
-        "items": [
-          "鲁棒性、偏差、公平性与校准",
-          "解释方法与因果局限",
-          "人工复核"
+        "id": "retrieval",
+        "title": "检索与 RAG",
+        "question": "回答缺少依据时，怎样分清召回、排序和生成错误？",
+        "topics": [
+          {
+            "id": "Q1",
+            "title": "索引与召回",
+            "items": [
+              "解析、分块与增量更新",
+              "BM25、向量表示与近似最近邻（ANN）",
+              "元数据、权限与删除传播"
+            ],
+            "requires": ["F1"]
+          },
+          {
+            "id": "Q2",
+            "title": "混合检索与重排",
+            "items": ["查询重写、混合召回、融合", "Rerank、负例与学习排序", "召回、排名与时延"],
+            "requires": ["Q1"]
+          },
+          {
+            "id": "Q3",
+            "title": "RAG 与引用核验",
+            "items": ["RAG 证据拼接", "引用核验、冲突与拒答", "区分未召回、未采用和无依据生成"],
+            "requires": ["A2", "Q1"]
+          }
         ]
       },
       {
-        "id": "X3",
-        "title": "变更控制",
-        "items": [
-          "数据、模型、提示与工具版本",
-          "评测门禁、灰度、漂移和回滚",
-          "MLOps、LLMOps、AgentOps 分工"
+        "id": "agents",
+        "title": "工具与决策",
+        "question": "何时用固定流程，何时让模型决定下一步？",
+        "topics": [
+          {
+            "id": "G1",
+            "title": "工作流与 Agent",
+            "items": ["单次调用、Workflow 与 Agent", "ReAct、规划、反馈与反思", "停止与升级"],
+            "requires": ["A1"]
+          },
+          {
+            "id": "G2",
+            "title": "工具调用与协议",
+            "items": [
+              "Function Calling 和参数模式",
+              "MCP 客户端与服务端",
+              "Skills 资源",
+              "A2A 任务委派"
+            ],
+            "requires": ["A1"]
+          },
+          {
+            "id": "G3",
+            "title": "记忆与多智能体",
+            "items": ["记忆读写与淘汰", "子任务分解、并行与汇合", "Multi-Agent 的通信代价与失败传播"],
+            "requires": ["G1"]
+          }
+        ]
+      },
+      {
+        "id": "harness",
+        "title": "执行控制",
+        "question": "工具已经写入但回执丢失，再试一次安全吗？",
+        "topics": [
+          {
+            "id": "H1",
+            "title": "Agent Loop 与权限",
+            "items": ["Agent Harness、状态机与事件", "工具注册、权限、确认和预算", "验证器与可追踪反馈"],
+            "requires": ["G1", "G2", "X1"]
+          },
+          {
+            "id": "H2",
+            "title": "长任务与故障恢复",
+            "items": ["上下文压缩与外部工件", "持久化、幂等、重试与对账", "子代理隔离、交接和恢复"],
+            "requires": ["H1", "F5"]
+          },
+          {
+            "id": "H3",
+            "title": "Coding Agent",
+            "items": ["仓库地图、检索、补丁与测试", "Codex 客户端源码", "长任务案例与黑盒边界"],
+            "requires": ["H2"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "evaluation",
+    "title": "评测与安全",
+    "icon": "ShieldCheck",
+    "tone": "pink",
+    "summary": "先定义成功、失败和不可接受的风险，再决定如何收集证据、评估变更和控制发布。",
+    "chapters": [
+      {
+        "id": "experiment",
+        "title": "实验设计",
+        "question": "怎样判断一次指标变化来自改动本身？",
+        "topics": [
+          {
+            "id": "E1",
+            "title": "基线与对照实验",
+            "items": [
+              "问题、基线、切分和指标",
+              "消融、重复抽样、置信区间与误差分类",
+              "泄漏和可复现记录"
+            ],
+            "requires": []
+          }
+        ]
+      },
+      {
+        "id": "quality",
+        "title": "质量评测",
+        "question": "模型回答合理，用户的任务就一定完成了吗？",
+        "topics": [
+          {
+            "id": "E2",
+            "title": "模型评测与裁判校准",
+            "items": ["Benchmark 边界", "人评、盲评、一致性", "Judge 校准、位置偏差与无效答案"],
+            "requires": ["E1"]
+          },
+          {
+            "id": "E3",
+            "title": "检索与 Agent 评测",
+            "items": ["检索与回答分层", "Agent 轨迹与终态、重复成功率", "延迟、成本、可靠性及回归门槛"],
+            "requires": ["E1"]
+          }
+        ]
+      },
+      {
+        "id": "safety",
+        "title": "安全边界",
+        "question": "模型可以读取什么，哪些操作必须由人确认？",
+        "topics": [
+          {
+            "id": "X1",
+            "title": "隐私与最小权限",
+            "items": ["隐私、授权、保留与撤回", "不可信输入与最小权限", "审批、审计与应急"],
+            "requires": []
+          },
+          {
+            "id": "X2",
+            "title": "可信决策与人工复核",
+            "items": ["鲁棒性、偏差、公平性与校准", "解释方法与因果局限", "人工复核"],
+            "requires": ["E1"]
+          }
+        ]
+      },
+      {
+        "id": "release",
+        "title": "发布与回归",
+        "question": "上线后如何发现退化，并回到上一份可靠版本？",
+        "topics": [
+          {
+            "id": "X3",
+            "title": "版本、灰度与回滚",
+            "items": [
+              "数据、模型、提示与工具版本",
+              "评测门禁、灰度、漂移和回滚",
+              "MLOps、LLMOps、AgentOps 分工"
+            ],
+            "requires": ["E1"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "foundations",
+    "title": "按需补基础",
+    "icon": "BookOpen",
+    "tone": "teal",
+    "summary": "根据路线的起点自测查漏补缺。能独立完成对应任务时，就可以直接进入专业领域。",
+    "chapters": [
+      {
+        "id": "math",
+        "title": "数学与统计",
+        "question": "能否解释梯度方向，并估计一次抽样结果的不确定性？",
+        "topics": [
+          {
+            "id": "F2",
+            "title": "线性代数与优化",
+            "items": ["向量、投影、矩阵乘与分解", "微分、链式法则", "凸性、梯度与约束优化"],
+            "requires": []
+          },
+          {
+            "id": "F3",
+            "title": "概率与统计",
+            "items": ["条件概率与期望", "似然、熵、KL", "采样与估计、区间与检验"],
+            "requires": []
+          }
+        ]
+      },
+      {
+        "id": "python",
+        "title": "Python 与 PyTorch",
+        "question": "能否在新环境中复现一次训练，检查每个张量的形状？",
+        "topics": [
+          {
+            "id": "F1",
+            "title": "编程与工具",
+            "items": ["Python 类型、迭代与并发", "Git、测试、依赖", "Linux 进程、文件与权限"],
+            "requires": []
+          },
+          {
+            "id": "F6",
+            "title": "机器学习与 PyTorch",
+            "items": [
+              "划分与泛化",
+              "线性模型与损失",
+              "MLP、反传、正则",
+              "PyTorch 张量、autograd 与训练循环"
+            ],
+            "requires": ["F1", "F2"]
+          }
+        ]
+      },
+      {
+        "id": "computer",
+        "title": "计算机系统",
+        "question": "请求在何处等待，占用的内存何时释放？",
+        "topics": [
+          {
+            "id": "F4",
+            "title": "算法与内存",
+            "items": ["复杂度、堆、图、缓存", "C++ 生命周期与内存", "CPU、缓存层次与 I/O"],
+            "requires": []
+          },
+          {
+            "id": "F5",
+            "title": "进程与网络",
+            "items": ["进程线程、锁与调度", "TCP、HTTP、RPC", "SQL、事务、队列与一致性"],
+            "requires": []
+          }
         ]
       }
     ]

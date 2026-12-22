@@ -1,6 +1,17 @@
 import { catalog, type Entry } from './client'
+import legacy from '../data/legacy.json'
+import { plan } from './plan'
+const migrated = new Map(
+  Object.entries(legacy).map(([id, item]) => [
+    id,
+    item.target.replace(/^path\.(.+)\?focus=/, 'focus.$1.'),
+  ]),
+)
+const historyRows = Object.entries(legacy).flatMap(([id, item]) =>
+  'stages' in item ? [{ id, title: item.title, keys: item.stages.map((key) => id + ':' + key) }] : [],
+)
 const key = 'guide.progress.v1'
-type Progress = { version: 1; saved: string[]; passed: string[] }
+type Progress = { version: 1; saved: string[]; passed: string[]; selected: Record<string, string> }
 function decode(raw: string): Progress {
   const data = JSON.parse(raw)
   if (
@@ -8,13 +19,19 @@ function decode(raw: string): Progress {
     ![data.saved, data.passed].every((v) => Array.isArray(v) && v.every((x) => typeof x === 'string'))
   )
     throw Error('invalid')
-  return { version: 1, saved: data.saved, passed: data.passed }
+  const selected: Record<string, string> = {}
+  for (const [id, value] of Object.entries(data.selected || {})) {
+    if (/^path\.[a-z-]+$/.test(id) && typeof value === 'string' && /^[a-z-]+$/.test(value))
+      selected[id] = value
+  }
+  const saved: string[] = data.saved.map((id: string) => migrated.get(id) ?? id)
+  return { version: 1, saved: [...new Set(saved)], passed: data.passed, selected }
 }
 function read(): Progress {
   try {
     return decode(localStorage.getItem(key) || '')
   } catch {
-    return { version: 1, saved: [], passed: [] }
+    return { version: 1, saved: [], passed: [], selected: {} }
   }
 }
 let state = read()
@@ -32,9 +49,17 @@ function write() {
   sync()
 }
 function toggle(field: 'saved' | 'passed', id: string) {
+  if (activeRoute && choice) state.selected[activeRoute] = choice()
   state[field] = state[field].includes(id) ? state[field].filter((x) => x !== id) : [...state[field], id]
   write()
 }
+const activeRoute = document.querySelector<HTMLElement>('[data-route]')?.dataset.route
+const choice = activeRoute
+  ? plan((id) => {
+      state.selected[activeRoute] = id
+      write()
+    }, state.selected[activeRoute])
+  : undefined
 const bookmark = document.querySelector<HTMLButtonElement>('[data-bookmark]')
 const steps = document.querySelectorAll<HTMLInputElement>('[data-stage]')
 bookmark?.addEventListener('click', () => toggle('saved', bookmark.dataset.bookmark!))
@@ -56,18 +81,47 @@ function sync() {
 const library = document.querySelector('.library')
 const stages = (item: Entry) => (item.stages || []).map((key) => item.uid + ':' + key)
 async function renderLibrary() {
-  const { entries } = await catalog()
+  const { entries, topics } = await catalog()
   for (const id of ['progress', 'saved']) {
     const panel = document.getElementById(id)!
     panel.replaceChildren()
-    for (const item of entries) {
-      const done = stages(item).filter((s) => state.passed.includes(s)).length
-      if (id === 'saved' ? !state.saved.includes(item.uid) : !done) continue
+    for (const item of id === 'saved' ? [...entries, ...topics] : entries) {
+      const focus = item.focuses?.find((f) => f.id === state.selected[item.uid]) ?? item.focuses?.[0]
+      const applicable = stages(item).filter(
+        (key) => !item.focuses?.some((f) => key === item.uid + ':' + f.key && f !== focus),
+      )
+      const done = applicable.filter((s) => state.passed.includes(s)).length
+      if (
+        id === 'saved'
+          ? !state.saved.includes(item.uid)
+          : !stages(item).some((s) => state.passed.includes(s))
+      )
+        continue
       const link = document.createElement('a')
-      link.href = item.href
+      link.href = item.href + (focus ? '?focus=' + focus.id : '')
       link.textContent =
-        item.title + (id === 'progress' ? ' · ' + done + ' / ' + item.stages?.length : '')
+        item.title +
+        (focus ? ' · ' + focus.label : '') +
+        (id === 'progress' ? ' · ' + done + ' / ' + applicable.length : '')
       panel.append(link)
+      if (id === 'saved' && !entries.includes(item)) {
+        const remove = document.createElement('button')
+        remove.textContent = '取消旧收藏'
+        remove.addEventListener('click', () => toggle('saved', item.uid))
+        panel.append(remove)
+      }
+    }
+    if (id === 'progress') {
+      for (const old of historyRows) {
+        const done = old.keys.flatMap((k, i) => (state.passed.includes(k) ? [i + 1] : []))
+        if (!done.length) continue
+        const target = [...entries, ...topics].find((x) => x.uid === migrated.get(old.id))!
+        const link = document.createElement('a')
+        link.href = target.href
+        link.textContent =
+          '旧版记录 · ' + old.title + ' · 已完成阶段 ' + done.join('、') + '（单独保留）'
+        panel.append(link)
+      }
     }
     if (!panel.childElementCount)
       panel.textContent =
@@ -93,10 +147,14 @@ if (library) {
     try {
       if (f.size > 1000000) throw Error()
       const data = decode(await f.text())
-      const { entries } = await catalog()
-      const known = new Set(entries.flatMap(stages))
+      const { entries, topics } = await catalog()
+      const known = new Set([...entries.flatMap(stages), ...historyRows.flatMap((h) => h.keys)])
+      state.selected = { ...data.selected, ...state.selected }
       state.saved = [
-        ...new Set([...state.saved, ...data.saved.filter((id) => entries.some((e) => e.uid === id))]),
+        ...new Set([
+          ...state.saved,
+          ...data.saved.filter((id) => [...entries, ...topics].some((e) => e.uid === id)),
+        ]),
       ]
       state.passed = [...new Set([...state.passed, ...data.passed.filter((id) => known.has(id))])]
       write()
@@ -108,7 +166,7 @@ if (library) {
   })
   library.querySelector('#clear')!.addEventListener('click', () => {
     if (confirm('清空本机的收藏和学习进度？此操作无法撤销。')) {
-      state = { version: 1, saved: [], passed: [] }
+      state = { version: 1, saved: [], passed: [], selected: {} }
       write()
       message.textContent = '记录已清空。'
     }

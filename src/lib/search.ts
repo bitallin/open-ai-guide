@@ -48,7 +48,7 @@ function paint(rows: Entry[], query: string) {
     const kind = document.createElement('small'),
       title = document.createElement('strong'),
       desc = document.createElement('span')
-    kind.textContent = row.kind
+    kind.textContent = row.context || row.kind
     highlight(title, row.title, query)
     highlight(desc, row.summary, query)
     a.append(kind, title, desc)
@@ -65,8 +65,14 @@ async function search() {
     if (token !== generation) return
     if (!query)
       return paint(
-        entries.filter((x) =>
-          ['learn.architecture', 'learn.agents', 'path.pretraining', 'guide.start'].includes(x.uid),
+        [...entries, ...topics].filter((x) =>
+          [
+            'learn.architecture',
+            'learn.applications',
+            'path.pretraining',
+            'guide.start',
+            'reading.more-E1',
+          ].includes(x.uid),
         ),
         '',
       )
@@ -84,7 +90,7 @@ async function search() {
         for (const doc of docs) {
           const path = new URL(doc.url, location.origin).pathname
           const item = entries.find((x) => x.href === path)
-          if (item && !found.has(item.uid))
+          if (item && ![...found.values()].some((x) => x.href.split(/[?#]/)[0] === path))
             found.set(item.uid, { ...item, summary: doc.excerpt.replace(/<\/?mark>/g, '') })
         }
       } catch {

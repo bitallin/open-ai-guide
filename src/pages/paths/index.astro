@@ -1,24 +1,8 @@
 ---
 import Shell from '../../components/Shell.astro'
-import { routes, route, total } from '../../lib/catalog'
-import { Clock3 } from '@lucide/astro'
+import RouteGrid from '../../components/RouteGrid.astro'
 ---
 
 <Shell title="学习路线">
-  <div class="wrap hub-section">
-    <h1>学习路线</h1>
-    <p class="lead">按你希望负责的任务选择方向。工时为通过先修自测后的练习估算，未包含补课和返工。</p>
-    <div class="cards">
-      {routes.map((r) => (
-        <a class="card path-card" href={route(r)}>
-          <h3>{r.title}</h3>
-          <p>{r.summary.split('。')[0]}。</p>
-          <small>
-            <Clock3 size={16} />
-            {total(r)} 小时 · {r.stages.length} 个阶段
-          </small>
-        </a>
-      ))}
-    </div>
-  </div>
+  <RouteGrid />
 </Shell>

@@ -4,18 +4,23 @@ export function normalize(text) {
     .toLowerCase()
     .replace(/[\s·_-]+/gu, '')
 }
-// Prefer exact names and aliases. Rank a section ahead of a generic mention in a longer page.
+// Job names and "学习路线" are navigation requests. Plain technical terms favor the canonical topic.
 export function rank(rows, query) {
-  const q = normalize(query)
-  if (!q) return []
+  const normalized = normalize(query)
+  if (!normalized) return []
+  const suffix = /(?:学习路线|学习路径|路线|roadmap)$/
+  const intent = suffix.test(normalized) || /工程师$/.test(normalized)
+  const q = normalized.replace(suffix, '') || normalized
   const parts = query.trim().split(/\s+/).map(normalize).filter(Boolean)
+  const seenRoutes = new Set()
   return rows
     .map((row) => {
       const title = normalize(row.title)
       const aliases = row.aliases.map(normalize)
       const body = normalize(row.summary)
-      const terms = [title, ...aliases, body]
-      const score =
+      const terms = [title, ...aliases, body, normalize(row.context || '')]
+      const isPath = row.kind === '学习路线'
+      const match =
         title === q
           ? 100
           : aliases.includes(q)
@@ -31,9 +36,21 @@ export function rank(rows, query) {
                     : parts.length > 1 && parts.every((p) => terms.some((t) => t.includes(p)))
                       ? 48
                       : 0
-      return { row, score }
+      return {
+        row,
+        score:
+          match && match + (intent && isPath ? 60 : isPath ? -8 : row.kind === '学习资源' ? -12 : 0),
+      }
     })
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score)
     .map((item) => item.row)
+    .filter((row) => {
+      // Keep the best matching specialization, without listing the same route for every option.
+      if (row.kind !== '学习路线') return true
+      const route = row.href.split('?')[0]
+      if (seenRoutes.has(route)) return false
+      seenRoutes.add(route)
+      return true
+    })
 }

@@ -1,0 +1,29 @@
+---
+import { redirects, topics } from '../lib/catalog'
+export function getStaticPaths() {
+  return redirects.map(({ path, href, title }) => ({ params: { legacy: path }, props: { href, title } }))
+}
+const { href, title } = Astro.props
+const anchors = Object.fromEntries(topics.map((t) => ['#' + t.id, t.href]))
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={new URL(href.split(/[?#]/)[0], Astro.site)} />
+    <title>前往{title} | Open AI Guide</title>
+    <script define:vars={{ anchors, href }}>
+      location.replace(anchors[location.hash] || href)
+    </script>
+    <noscript>
+      <meta http-equiv="refresh" content={'0; url=' + href} />
+    </noscript>
+  </head>
+  <body>
+    <h1>目录已更新</h1>
+    <a href={href}>前往{title}</a>
+  </body>
+</html>

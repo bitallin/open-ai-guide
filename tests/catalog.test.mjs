@@ -5,6 +5,7 @@ import { load } from 'cheerio'
 import { gzipSync } from 'node:zlib'
 import { validateGraph } from '../src/lib/graph.mjs'
 import { rank } from '../src/lib/rank.mjs'
+import legacy from '../src/data/legacy.json' with { type: 'json' }
 import queries from './queries.json' with { type: 'json' }
 
 const base = process.env.BASE_PATH || '/'
@@ -46,7 +47,7 @@ test('Pagefind Chinese collection, formulas, code and all catalog links', () => 
     JSON.parse(read('pagefind/pagefind-entry.json')).languages['zh-cn'].page_count >= entries.length,
   )
   for (const row of catalog) {
-    const [path, slug] = row.href.slice(base.length).split('#')
+    const [path, slug] = row.href.slice(base.length).split('?')[0].split('#')
     const $ = html.get(path + 'index.html')
     assert.ok($, path)
     if (slug) assert.equal($('#' + slug).length, 1, row.href)
@@ -90,6 +91,37 @@ test('moving a referenced page preserves its ID and graph', () => {
   const moved = entries.map((item) =>
     item.uid === 'guide.start' ? { ...item, href: base + 'guide/new-start/' } : item,
   )
-  validateGraph(moved)
+  validateGraph([...moved, ...topics])
   assert.ok(moved.some((item) => item.requires?.includes('guide.start')))
+})
+
+test('one canonical map, four routes, and no orphaned redirects in the sitemap', () => {
+  const map = html.get('learn/index.html')
+  assert.equal(map('.directory .domain').length, 5)
+  assert.equal(map('.chapter-link').length, 20)
+  assert.equal(map('.foundation a').length, 4)
+  assert.equal(html.get('paths/index.html')('.route-grid .path-card').length, 4)
+  assert.equal(topics.filter((t) => t.uid.startsWith('topic.')).length, 56)
+  const sitemap = read('sitemap-0.xml')
+  for (const [id, item] of Object.entries(legacy)) {
+    const target = item.target.replace(/^path\.(.+)\?focus=/, 'focus.$1.')
+    assert.ok(
+      catalog.some((e) => e.uid === target),
+      id,
+    )
+    if (item.target === id) continue
+    const path = id.replace(/^path\./, 'paths/').replace(/^learn\./, 'learn/') + '/'
+    const page = html.get(path + 'index.html')
+    assert.equal(page('meta[name=robots]').attr('content'), 'noindex')
+    assert.equal(page('a').attr('href'), catalog.find((e) => e.uid === target).href, id)
+    assert.ok(!sitemap.includes(base + path + '</loc>'), path)
+  }
+})
+test('intent distinguishes a concept, a specialty and a route', () => {
+  const rl = rank(catalog, '强化学习').filter((x) => x.kind === '学习路线')
+  assert.deepEqual(
+    rl.map((x) => x.uid),
+    ['focus.alignment.rl'],
+  )
+  for (const [q, id] of Object.entries(queries.intent)) assert.equal(rank(catalog, q)[0]?.uid, id, q)
 })

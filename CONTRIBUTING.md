@@ -6,15 +6,15 @@
 
 | 目的 | 源文件 | 自动更新范围 |
 | --- | --- | --- |
-| 修改知识领域、先修、主题 | [domains.json](src/data/domains.json) | 领域卡片、侧栏、主题锚点、先修关系、路线依赖图、搜索 |
+| 修改领域、章节、知识点与先修 | [domains.json](src/data/domains.json) | 领域卡片、侧栏、主题锚点、先修关系、路线依赖图、搜索 |
 | 调整路线阶段与推荐资料 | [routes.json](src/data/routes.json) | 路线列表、阶段时间线、时间估算、资源索引和反向链接 |
-| 增补中文别名 | [aliases.json](src/data/aliases.json) | 从主题 ID 定位到章节。路线用其自身的 aliases，文章用 frontmatter |
+| 增补中英文检索词 | [aliases.json](src/data/aliases.json) | 从知识点 ID 定位到锚点。路线与专项用其自身的 aliases，文章用 frontmatter |
 | 编写使用指南 | [guide/](src/content/docs/guide/) | 文章、侧栏、本文目录、上下篇、全文搜索和收藏 |
 | 修改导航和页面布局 | [catalog.ts](src/lib/catalog.ts)、[组件](src/components/)、[样式](src/styles/site.css) | 首页与 Starlight 阅读页共享标题栏、主题和检索 |
-| 调整检索 | [rank.mjs](src/lib/rank.mjs)、[search.ts](src/lib/search.ts)、[测试查询](tests/queries.json) | 标题和别名排序、Pagefind 补充、同一页面去重 |
+| 调整检索 | [rank.mjs](src/lib/rank.mjs)、[search.ts](src/lib/search.ts)、[测试查询](tests/queries.json) | 标题和别名排序、Pagefind 补充、按知识点定位、按路线去重 |
 | 调整 CI 或验收 | [verify.yml](.github/workflows/verify.yml)、[tests/](tests/) | 根路径与项目路径的构建、静态和浏览器测试 |
 
-第一阶段设计稿保留当时的取舍。读者站点只从 `src/` 构建，文档正文和导航数据均不读取 `docs/design/`。不要把设计稿、未完成章节或内部测试夹具作为学习内容发布。
+目录与阶段计划在 src/data 中维护。运行 `npm run docs:sync` 更新设计文档 03、04 的标记区，提交时一并带上。测试会拒绝过期快照。读者站点只从 `src/` 构建，文档正文和导航数据均不读取 `docs/design/`。不要把设计稿、未完成章节或内部测试夹具作为学习内容发布。
 
 ## 本地开发与验收
 
@@ -23,7 +23,7 @@ npm ci
 npm run dev
 ```
 
-开发时可搜索目录、主题和别名。生产全文检索必须先构建。每次更改文章后重新构建再跑测试，避免验证旧的 dist。
+修改目录后先运行 `npm run docs:sync`。开发时可搜索目录、主题和别名。生产全文检索必须先构建。每次更改文章后重新构建再跑测试，避免验证旧的 dist。
 
 ```bash
 npm run check
@@ -65,9 +65,9 @@ sidebar:
 draft: true
 ```
 
-- 用真实核验日期，正式发布前去掉 draft。未发布的页面不能作为已发布页面的依赖。文档 ID 不跟标题变动。requires 为硬先修，不允许环。related 可双向，next 给出建议后续。文末链接自动解析三类 ID，文章使用 uid，领域用 learn.加 slug，路线用 path.加 slug。
-- 领域 ID、主题 ID、slug 和阶段 key 保持稳定。一个主题只在所属领域编写一次。多个路线阶段用 topics 引用它。工时必须为正整数，当前路线按课程或指南、研究文献、源码三个位置各填一份 HTTPS 资料。新增领域图标需要同步登记 DomainGrid 的图标表。
-- 浏览器按内容 ID 和阶段 key 保存记录。重排阶段保持 key 不变。若改变验收目标则递增 key 的版本，旧完成记录不再计入新目标。当前未提供跨 slug 迁移界面，确需改址时保留文章 uid，在 Astro redirects 增加旧地址映射，并为变动的生成页 ID 编写记录迁移与回归测试。
+- 用真实核验日期，正式发布前去掉 draft。未发布的页面不能作为已发布页面的依赖。文档 ID 不跟标题变动。requires 为硬先修，不允许环。related 可双向，next 给出建议后续。文末链接自动解析 ID。文章使用 uid，领域与路线用 learn. 或 path. 加 slug，章节、知识点与专项分别用 chapter.transformer、topic.M2、focus.alignment.rl 这类 ID。
+- 章节 ID、知识点 ID、slug 和阶段 key 保持稳定。一个主题只在所属领域编写一次。多个路线阶段用 topics 引用它。工时必须为正整数，当前路线按课程或指南、研究文献、源码三个位置各填一份 HTTPS 资料。领域和路线图标在 CatalogIcon 登记。路线由 start、focuses 和 finish 构成，所有专项各自拥有阶段 key、工时、知识点、验收目标和资料。optional 只关联选学知识点，不参与进度和工时。拓展阅读在 [reading.json](src/data/reading.json)。
+- 浏览器按内容 ID 和阶段 key 保存记录。重排阶段保持 key 不变。若改变验收目标则递增 key 的版本，旧完成记录不再计入新目标。生成页旧址和旧阶段清单在 [legacy.json](src/data/legacy.json)，由静态跳转页和本地记录共享。改址时保留稳定锚点，补上重定向、收藏和进度回归测试。旧版完成项单列展示。
 - 公式使用行内美元符或独立双美元符，代码块标语言。图形保留文字等价路径。普通正文无需 JS，MDX、内联 HTML 和新增依赖需作为可执行代码审阅。适用版本、证据和版权见[内容规范](docs/design/07-content.md)。
 - 更新检索词先记录一次未命中的原始查询和预期主题，再核对别名、归一化、标题和正文。只将确实同义的表达列入别名，未收录概念不借别名伪装成已有答案。扩展新栏目时同步核查 catalog.json.ts 中的类别、搜索筛选和侧栏范围。
 

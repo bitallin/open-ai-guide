@@ -1,7 +1,19 @@
 import { getCollection } from 'astro:content'
-import { domains, routes, learn, route, url, sections } from '../lib/catalog'
+import {
+  domains,
+  routes,
+  learn,
+  route,
+  url,
+  topics,
+  chapters,
+  stages,
+  topic,
+  groups,
+} from '../lib/catalog'
 import { validateGraph } from '../lib/graph.mjs'
 import aliases from '../data/aliases.json'
+import reading from '../data/reading.json'
 
 export async function GET() {
   const docs = await getCollection('docs', ({ data }) => !data.draft)
@@ -12,18 +24,23 @@ export async function GET() {
       href: learn(d),
       kind: '知识地图',
       summary: d.summary,
-      aliases: [d.keywords],
-      requires: d.requires.map((id) => 'learn.' + domains.find((x) => x.id === id)?.slug),
+      aliases: d.slug === 'foundations' ? ['基础知识', '先修课'] : [],
     })),
     ...routes.map((r) => ({
       uid: 'path.' + r.slug,
-      title: r.title + ' · 学习路线',
+      title: r.title,
       href: route(r),
       kind: '学习路线',
       summary: r.summary,
-      aliases: [...(r.aliases || []), ...r.sources.map((s) => s.title)],
-      stages: r.stages.map((s) => s.key),
-      related: r.domains.map((id) => 'learn.' + domains.find((x) => x.id === id)?.slug),
+      aliases: ['学习路线', ...r.aliases],
+      stages: [r.start, ...r.focuses, r.finish].map((s) => s.key),
+      focuses: r.focuses.map((f) => ({ id: f.id, label: f.label, key: f.key })),
+      related: [
+        ...r.optional.map((id) => 'topic.' + id),
+        ...new Set(
+          [r.start, ...r.focuses, r.finish].flatMap((s) => s.topics.map((id) => 'topic.' + id)),
+        ),
+      ],
     })),
     ...docs.map(({ id, data: d }) => {
       if (!d.reviewed || !d.uid || !d.description) throw Error('Missing publication fields: ' + id)
@@ -40,38 +57,68 @@ export async function GET() {
       }
     }),
   ]
-  for (const route of routes) {
-    const keys = new Set(route.stages.map((s) => s.key))
-    if (!route.domains.length || !keys.size || keys.size !== route.stages.length)
-      throw Error('Missing or duplicate stage: ' + route.slug)
-    for (const s of route.stages) {
-      if (!s.topics.length || !s.key || !s.goal || !Number.isInteger(s.hours) || s.hours <= 0)
-        throw Error('Invalid stage: ' + route.slug)
-    }
-    if (
-      route.sources.length !== 3 ||
-      route.sources.some((source) => new URL(source.url).protocol !== 'https:')
-    )
-      throw Error('Expected three HTTPS sources: ' + route.slug)
-  }
-  validateGraph(entries)
-  const ids = new Set(sections.map((s) => s.id))
-  if (ids.size !== sections.length) throw Error('Duplicate topic')
-  for (const id of [
-    ...Object.keys(aliases),
-    ...routes.flatMap((r) => r.stages.flatMap((s) => s.topics)),
-  ]) {
-    if (!ids.has(id)) throw Error('Missing topic: ' + id)
-  }
-  const topics = domains.flatMap((d) =>
-    d.sections.map((s) => ({
-      uid: 'learn.' + d.slug,
+  const nodes = [
+    ...chapters.map((c) => ({
+      uid: 'chapter.' + c.id,
       kind: '知识地图',
-      title: d.title + ' · ' + s.title,
-      href: learn(d) + '#' + s.id,
-      summary: s.items.join(' · '),
-      aliases: aliases[s.id as keyof typeof aliases] || [],
+      title: c.title,
+      context: c.domain,
+      href: c.href,
+      summary: c.question,
+      aliases: [],
     })),
-  )
-  return Response.json({ entries, topics })
+    ...topics.map((t) => ({
+      uid: 'topic.' + t.id,
+      kind: '知识地图',
+      title: t.title,
+      context: t.chapter,
+      href: t.href,
+      summary: t.items.join(' · '),
+      aliases: aliases[t.id as keyof typeof aliases] || [],
+      requires: t.requires.map((id) => 'topic.' + id),
+    })),
+    ...groups.flatMap((g) =>
+      g.rows.map((row) => ({
+        uid: 'reading.' + row.id,
+        kind: '学习资源',
+        title: row.title + ' · 参考资料',
+        href: url('resources/#' + row.id),
+        summary: row.sources.map((s) => s.title).join(' · '),
+        aliases: row.sources.map((s) => s.title),
+      })),
+    ),
+    ...routes.flatMap((r) =>
+      r.focuses.map((f) => ({
+        uid: 'focus.' + r.slug + '.' + f.id,
+        kind: '学习路线',
+        title: r.title + ' · ' + f.label,
+        href: route(r, f.id),
+        summary: f.goal,
+        aliases: [f.label, ...f.aliases],
+      })),
+    ),
+  ]
+  validateGraph([...entries, ...nodes])
+  for (const id of [...Object.keys(aliases), ...reading.map((x) => x.topic)]) topic(id)
+  for (const r of routes) {
+    const all = [r.start, ...r.focuses, r.finish]
+    if (!r.focuses.length || new Set(all.map((s) => s.key)).size !== all.length)
+      throw Error('Invalid stages: ' + r.slug)
+    for (const s of all) {
+      if (!s.topics.length || !s.key || !s.goal || !Number.isInteger(s.hours) || s.hours <= 0)
+        throw Error('Invalid stage: ' + r.slug)
+    }
+    for (const f of r.focuses) {
+      const ids = stages(r, f).flatMap((s) => s.topics)
+      for (const [index, id] of ids.entries()) {
+        if (ids.indexOf(id) !== index || topic(id).requires.some((p) => ids.indexOf(p) > index))
+          throw Error('Repeated or out of order: ' + r.slug + '/' + f.id + '/' + id)
+      }
+    }
+  }
+  for (const { sources } of [...routes.flatMap((r) => r.focuses), ...reading]) {
+    if (sources.length !== 3 || sources.some((s) => !s.title || new URL(s.url).protocol !== 'https:'))
+      throw Error('Expected three HTTPS sources')
+  }
+  return Response.json({ entries, topics: nodes })
 }

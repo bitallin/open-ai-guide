@@ -1,13 +1,12 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
-import { domains, domain, route, routes, sidebar, learn, repo } from '../../lib/catalog'
+import { domains, route, routes, sidebar, topic, repo, url } from '../../lib/catalog'
 export function getStaticPaths() {
   return domains.map((d) => ({ params: { slug: d.slug }, props: { d } }))
 }
 const { d } = Astro.props
-const next = domains.filter((x) => x.requires.includes(d.id))
-const paths = routes.filter((r) => r.domains.includes(d.id))
-const headings = d.sections.map((s) => ({ depth: 2, slug: s.id, text: s.title }))
+const headings = d.chapters.map((c) => ({ depth: 2, slug: c.id, text: c.title }))
+const moves = d.slug === 'architecture' ? { '#M5': topic('M5').href } : {}
 ---
 
 <StarlightPage
@@ -20,43 +19,64 @@ const headings = d.sections.map((s) => ({ depth: 2, slug: s.id, text: s.title })
   }}
   headings={headings}
 >
+  {d.slug === 'architecture' && <script define:vars={{ moves }}>
+    if (moves[location.hash]) location.replace(moves[location.hash])
+  </script>}
   <p class="lead">{d.summary}</p>
-  {d.requires.length > 0 && (
-    <div class="ref-links">
-      建议先看
-      {d.requires.map((id) => (
-        <a href={learn(domain(id))}>{domain(id).title}</a>
-      ))}
-    </div>
-  )}
-  {d.sections.map((s) => (
-    <section class="topic">
-      <h2 id={s.id}>
-        <a href={'#' + s.id}>{s.title}</a>
-      </h2>
-      <ul>
-        {s.items.map((item) => (
-          <li>{item}</li>
+  {d.chapters.map((c, i) => {
+    const ids = c.topics.map((t) => t.id)
+    const paths = routes.flatMap((r) => {
+      if (
+        r.optional.some((id) => ids.includes(id)) &&
+        ![r.start, ...r.focuses, r.finish].some((s) => s.topics.some((id) => ids.includes(id)))
+      )
+        return [{ title: r.title + '（选学）', href: route(r) + '#review' }]
+      if ([r.start, r.finish].some((s) => s.topics.some((id) => ids.includes(id))))
+        return [{ title: r.title, href: route(r) }]
+      return r.focuses
+        .filter((f) => f.topics.some((id) => ids.includes(id)))
+        .map((f) => ({ title: f.label, href: route(r, f.id) }))
+    })
+    return (
+      <section class="topic">
+        <h2 id={c.id}>
+          <a href={'#' + c.id}>
+            <span aria-hidden="true">0{i + 1}</span>
+            {c.title}
+          </a>
+        </h2>
+        <p class="question">{c.question}</p>
+        {c.topics.map((t) => (
+          <div class="concept" id={t.id}>
+            <h3>
+              <a href={'#' + t.id}>{t.title}</a>
+            </h3>
+            <p>{t.items.join(' · ')}</p>
+            {t.requires.length > 0 && (
+              <div class="prior" data-pagefind-ignore>
+                先修
+                {t.requires.map((id) => (
+                  <a href={topic(id).href}>{topic(id).title}</a>
+                ))}
+              </div>
+            )}
+          </div>
         ))}
-      </ul>
-    </section>
-  ))}
+        {paths.length > 0 && (
+          <div class="prior related-paths" data-pagefind-ignore>
+            相关路线
+            {paths.map((p) => (
+              <a href={p.href}>{p.title}</a>
+            ))}
+          </div>
+        )}
+      </section>
+    )
+  })}
   <aside data-pagefind-ignore>
-    {next.length > 0 && (
-      <div class="ref-links">
-        后续领域
-        {next.map((x) => (
-          <a href={learn(x)}>{x.title}</a>
-        ))}
-      </div>
-    )}
-    {paths.length > 0 && (
-      <div class="ref-links">
-        相关路线
-        {paths.map((r) => (
-          <a href={route(r)}>{r.title}</a>
-        ))}
-      </div>
-    )}
+    <div class="ref-links">
+      继续探索 <a href={url('learn/')}>知识地图</a>
+      <a href={url('paths/')}>选择学习路线</a>
+    </div>
   </aside>
 </StarlightPage>
