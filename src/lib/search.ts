@@ -70,6 +70,8 @@ async function search() {
             'learn.architecture',
             'learn.applications',
             'path.pretraining',
+            'train.experiment',
+            'agent.experiment',
             'guide.start',
             'reading.more-E1',
           ].includes(x.uid),

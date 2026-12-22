@@ -38,7 +38,12 @@ export default defineConfig({
       },
       pagination: false,
       editLink: { baseUrl: 'https://github.com/bitallin/open-ai-guide/edit/main/' },
-      sidebar: [{ label: '使用指南', items: [{ autogenerate: { directory: 'guide' } }] }],
+      sidebar: [
+        { label: '全部工程实践', link: '/practice/' },
+        { label: '模型训练', items: [{ autogenerate: { directory: 'practice/train' } }] },
+        { label: 'Agent 工程', items: [{ autogenerate: { directory: 'practice/agent' } }] },
+        { label: '使用指南', items: [{ autogenerate: { directory: 'guide' } }] },
+      ],
     }),
   ],
 })

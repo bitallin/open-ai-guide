@@ -1,0 +1,44 @@
+---
+import ref from '../../labs/reference.json'
+const points = ref['train-17'].overfit_curve
+const x = (i: number) => 36 + (i * 480) / (points.length - 1)
+const y = (n: number) => 164 - n * 36
+---
+
+<figure class="demo sl-not-content" data-pagefind-ignore>
+  <figcaption>
+    单批过拟合 <span>种子 17 · NLL 降低至 {points.at(-1)!.toFixed(3)}</span>
+  </figcaption>
+  <svg
+    viewBox="0 0 540 198"
+    role="img"
+    aria-label={'40 次更新前的损失从 ' + points[0].toFixed(3) + ' 降到 ' + points.at(-1)!.toFixed(3)}
+  >
+    {[0, 1, 2, 3, 4].map((n) => (
+      <>
+        <line x1="36" x2="516" y1={y(n)} y2={y(n)} stroke="var(--line)" />
+        <text x="10" y={y(n) + 5}>
+          {n}
+        </text>
+      </>
+    ))}
+    {[1, 10, 20, 30, 40].map((n) => (
+      <text text-anchor="middle" x={x(n - 1)} y="188">
+        {n}
+      </text>
+    ))}
+    <polyline
+      fill="none"
+      stroke="var(--accent)"
+      stroke-linejoin="round"
+      stroke-width="3"
+      points={points.map((n, i) => x(i) + ',' + y(n)).join(' ')}
+    />
+    {points.map((n, i) => (
+      <circle fill="var(--accent)" cx={x(i)} cy={y(n)} r="2.6">
+        <title>第 {i+1} 次 · {n.toFixed(4)}</title>
+      </circle>
+    ))}
+  </svg>
+  <small>横轴为更新次数，纵轴为更新前的 NLL。数据来自 reference.json。</small>
+</figure>

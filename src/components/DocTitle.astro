@@ -1,9 +1,21 @@
 ---
+import { tracks, formats, lesson } from '../lib/practice'
 import { Bookmark } from '@lucide/astro'
 const { entry } = Astro.locals.starlightRoute
 const { data } = entry
+const track = tracks.find((t) => entry.id?.startsWith('practice/' + t.id + '/'))
+const index = track?.sections.indexOf(entry.id.split('/').pop()!) ?? -1
 ---
 
+{track && (
+  <nav class="lab-progress" aria-label={track.title + '实践章节'} data-pagefind-ignore>
+    {formats.map((f, i) => (
+      <a aria-current={index === i ? 'step' : undefined} href={lesson(track, i)}>
+        0{i + 1} {f}
+      </a>
+    ))}
+  </nav>
+)}
 <div class="doc-title">
   <h1 id="_top" data-pagefind-meta="title">
     {data.title}

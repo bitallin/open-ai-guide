@@ -1,0 +1,98 @@
+---
+uid: train.review
+title: 训练面试与实验报告
+description: 手算变长批次的损失归约，推导 DDP 梯度，审查训练简历中的证据与结论。
+aliases: [训练面试, Q-T01, DDP 损失归约, 训练简历]
+reviewed: "2026-12-22"
+sidebar:
+  order: 4
+  label: "04　训练面试与报告"
+requires: [train.diagnosis]
+related: [topic.T1, topic.Y3]
+next: [focus.pretraining.model]
+---
+
+import Rubric from '../../../../components/Rubric.astro'
+
+以下均为本站自拟模拟题，面向预训练和训练工程方向。先独立写出答案，再展开核对。准备一份自己的日志，面试时允许当场重算。
+
+## Q-T01 · 两个批次的损失应该怎么合并
+
+**基础 · 指标定义。** A 批只有 1 个有效 token，均值为 4。B 批有 9 个，均值为 2。有人把验证损失记为 3。你的报告会写多少？如果第二批包含大量 padding 呢？
+
+<details>
+<summary>核对分母，再追问困惑度</summary>
+
+逐 token 的均值为 $(1\times4+9\times2)/10=2.2$。3 是给两个批次等权，回答了另一个问题。补位不属于有效集合。先累计未归一化损失和有效标签计数，再相除。PPL 为 $e^{2.2}\approx9.03$，也不能把两批的 PPL 直接平均。
+
+追问类别权重。若启用带类别权重的 PyTorch 索引目标交叉熵，要复现它的 mean 语义，应按未忽略目标的权重之和归一化。先写出想估计的量，再决定采用哪种分母。
+
+</details>
+
+## Q-T02 · 两张卡各算均值会得到相同梯度吗
+
+**进阶 · 分布式训练。** 把上面两批放到两张卡。使用默认梯度平均的 DDP，没有额外通信钩子。怎样得到与单卡拼接相同的梯度？
+
+<details>
+<summary>推导每个进程送入 backward 的标量</summary>
+
+第 $r$ 个进程保留可微损失和 $S_r$。对各自有效计数做求和通信得到全局 $N$。一共有 $W$ 个进程，每个进程反传 $W S_r/N$，于是
+
+$$
+\frac1W\sum_r\nabla\frac{W S_r}{N}
+=\frac1N\sum_r\nabla S_r.
+$$
+
+若各自先取局部均值，A 的一个 token 就获得一半权重。若仅除以全局计数又让 DDP 平均，梯度会小 $W$ 倍。某卡全是忽略值时，仍需参与通信并构造连着计算图的零损失。全局为零时所有进程一致跳过更新。本实验单机函数对空批报错，迁移时必须调整。
+
+追问梯度累积。使用整个更新窗口的计数，归一化后再裁剪。验证方法为固定小模型，比较单卡拼接与两进程的逐参数梯度。这里只做推导，CPU 实验未测多卡。参阅 [DDP 的归约说明](https://docs.pytorch.org/docs/2.9/generated/torch.nn.parallel.DistributedDataParallel.html)。
+
+</details>
+
+## Q-T03 · 怎样测试一个看起来正确的实现
+
+**中阶 · 手写代码与源码。** 用七个位置、四个头生成随机输入，写出遮罩测试。面试官接着说“我的实现总是返回零，前缀也不会变”，如何排除？
+
+<details>
+<summary>查看可直接运行的测试片段</summary>
+
+在激活虚拟环境的实验包根目录执行 `python`，粘贴以下代码。
+
+```python
+import torch
+from torch.nn import functional as F
+from lab.training import attend
+
+torch.manual_seed(41)
+q, k, v = torch.randn(3, 2, 4, 7, 16)
+out, weights = attend(q, k, v)
+assert not weights.triu(1).any()
+torch.testing.assert_close(weights.sum(-1), torch.ones_like(weights[..., 0]))
+expected = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+torch.testing.assert_close(out, expected)
+```
+
+只查上三角无法排除全部为零。行和、独立参考输出、端到端扰动分别约束不同错误。再追问把 softmax 改到倒数第二维会怎样，拿一个非对称矩阵比较每行和即可。
+
+</details>
+
+## Q-T04 · 能说模型学会了模运算吗
+
+**进阶 · 项目答辩。** 报告中 valid 的 PPL 很低，novel 却比均匀基线更差。给出一项能推翻自己解释的实验。
+
+<details>
+<summary>区分观察、假设和检验</summary>
+
+可以说已见步长换起点仍有预测优势。若假设模型只偏向见过的增量，就在新的保留步长上记录各增量的概率质量，并与按最后两项求差的程序基线对照。按扰动前后分桶，避免把噪声误判为规则失效。若模型能在未见步长的干净片段上持续预测正确，原假设需要修改。不要根据测试结果反复改任务再称它为盲测。
+
+</details>
+
+## 把实验写成可核验的项目
+
+预训练实习可以突出数据切分、训练目标和对照设计。训练系统方向重点展示恢复边界、吞吐口径和可重放日志。选一条真正做过的主线。投递前把目标 JD 的一条职责对应到一个文件和一个未解决的问题。
+
+- **仓库入口**放环境、准备与复验命令、数据生成规则、依赖版本、测试和一份脱敏结果表。附首个失败断言和修复差异。
+- **简历句式**可用“在〔实际设备〕上重写〔具体模块〕，固定〔有效 token 数〕，通过〔反例〕发现〔错误〕，修复后用〔独立检验〕验证，仍受〔限制〕影响”。只运行参考包就写复现，别把示例数字填成个人成果。
+- **一周后迁移**。让同伴改变一处窗口边界，保留数据来源名。独立检查是否漏算或重复计算目标，给出最小样本和修复测试。
+
+<Rubric track="train" />

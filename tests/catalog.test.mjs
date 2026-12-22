@@ -125,3 +125,46 @@ test('intent distinguishes a concept, a specialty and a route', () => {
   )
   for (const [q, id] of Object.entries(queries.intent)) assert.equal(rank(catalog, q)[0]?.uid, id, q)
 })
+
+test('practice chapters lead to tested labs and return to the corresponding specialty', () => {
+  for (const [track, steps, focus] of [
+    ['train', ['decoder', 'experiment', 'diagnosis', 'review'], 'focus.pretraining.model'],
+    ['agent', ['loop', 'experiment', 'recovery', 'review'], 'focus.applications.harness'],
+  ]) {
+    for (const [index, name] of steps.entries()) {
+      const entry = entries.find((item) => item.uid === track + '.' + name)
+      const $ = html.get(entry.href.slice(base.length) + 'index.html')
+      assert.equal(entry.kind, '工程实践')
+      assert.deepEqual(entry.next, [index < 3 ? track + '.' + steps[index + 1] : focus])
+      assert.equal($('.lab-progress [aria-current=step]').attr('href'), entry.href)
+      assert.equal($('.katex-error').length, 0)
+      if (name === 'experiment')
+        assert.equal($('.kit a').attr('href'), base + 'downloads/guide-labs.zip')
+      if (name === 'review') assert.equal($('main details summary').length, 4)
+      if (name === 'decoder') assert.ok($('math').length > 4)
+    }
+  }
+})
+
+test('the downloadable reference matches the current CPU implementation', async () => {
+  const { createHash } = await import('node:crypto')
+  const ref = JSON.parse(readFileSync('labs/reference.json', 'utf8'))
+  for (const key of ['train-17', 'train-29', 'train-41', 'agent-17']) {
+    const { manifest, report } = ref[key]
+    assert.equal(report.passed, true)
+    for (const [name, hash] of Object.entries(manifest.source)) {
+      const actual = createHash('sha256')
+        .update(readFileSync('labs/lab/' + name))
+        .digest('hex')
+      assert.equal(actual, hash, 'Regenerate and review the reference for ' + key + ': ' + name)
+    }
+    if (key.startsWith('train-')) {
+      assert.equal(report.trained_tokens, ref['train-17'].report.trained_tokens)
+      assert.equal(ref[key].probe.novel.count, 1622)
+    }
+  }
+  assert.deepEqual(
+    readFileSync('dist/downloads/guide-labs.zip'),
+    readFileSync('public/downloads/guide-labs.zip'),
+  )
+})

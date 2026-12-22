@@ -1,0 +1,99 @@
+---
+uid: agent.recovery
+title: 回执丢失后能否重试
+description: 用操作 ID、事务和版本条件区分已提交、未执行和结果未知，写出可测试的恢复决策。
+aliases: [回执丢失, 幂等重试, 未决动作, 重复写入, Agent 故障恢复]
+reviewed: "2026-12-22"
+sidebar:
+  order: 3
+  label: "03　回执丢失与重试"
+requires: [agent.experiment]
+related: [topic.H2, topic.X2, topic.X3]
+next: [agent.review]
+---
+
+import Decision from '../../../../components/Decision.astro'
+import LabCode from '../../../../components/LabCode.astro'
+
+值班时发现一条未决操作。原请求要把配置从版本 0 的 2 改成 3。任务 ID 已确定，工作区里只剩旧文件。先做四次判断，再打开下面的实现。
+
+<Decision />
+
+## 第一步，先确认工具契约
+
+读 [AWS 对幂等 API 的讨论](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/)时，留意“同一个请求标识，不同的请求意图”。仅靠参数相同无法识别两次独立操作。这里由任务分配动作 ID，重试复用这个 ID，并保存排序后的完整 JSON 字符串。
+
+<LabCode name="apply" />
+
+从最坏的退出点读这段代码。若更新资源后、登记操作前进程消失，这两条 SQL 在同一个事务中，不应留下已提交的半份变更。若退出发生在提交后，按相同 ID 查询能取回记录。`db` 上下文管理器在正常离开时提交，遇到异常回滚。
+
+`BEGIN IMMEDIATE` 在读旧记录前先请求写事务，可能因竞争失败。条件更新再用旧版本检查期望状态。一个新 ID 即使拿到同一份旧请求，也不能在已更新的资源上再写一次。旧 ID 携带不同载荷则直接报错。参阅 SQLite 的[事务行为](https://www.sqlite.org/lang_transaction.html)与[原子提交假设](https://www.sqlite.org/atomiccommit.html)。
+
+**保证的范围只在工具数据库内。** 操作表与资源更新共用事务。控制器的 ack、本地文件、远端通知没有加入该事务。即便 `apply` 返回了原提交版本，也仍需确认资源当前状态，避免把后来者的修改覆盖掉。
+
+## 第二步，核对同一时刻的证据
+
+恢复时重新校验权限，从同一[读事务快照](https://www.sqlite.org/isolation.html)取出操作记录和资源。优先回答“是否有可信记录”，再回答“当前资源还符合预期吗”。
+
+| 观测 | 决策 | 能继续的前提 |
+| --- | --- | --- |
+| 同 ID 同载荷，提交版本与当前内容均匹配 | confirm | 补记回执后还要验收文件 |
+| 权威查询无记录，版本和原内容均未变 | retry | 权限有效，额度足够，工具按相同键去重 |
+| 查询不可用、记录已过期或只查到滞后副本 | manual | 暂停，等待可靠证据 |
+| 同键异参、内容不符或版本前进 | manual | 保留冲突，不自动覆盖 |
+
+从实验包根目录生成一份只留空 `decide` 的副本，进入后先运行原测试。预期出现 `NotImplementedError`。
+
+```bash
+python practice.py agent
+cd work/agent
+python -m unittest discover -s tests -p test_agent.py
+```
+
+只按表格补完 `lab/agent.py` 的函数体。让 `available=False` 的优先级高于“没查到”。保证测试同时覆盖原内容相同但版本前进的情况。
+
+<details>
+<summary>展开对照实现，检查返回条件的顺序</summary>
+
+<LabCode name="decide" />
+
+即便同键记录能证明操作曾经发生，当前资源也可能被其他人再次修改。`changed` 模拟这种情况。`unknown` 在调用决策函数之前就转人工，单元测试还会独立检查函数的不可用分支。
+
+</details>
+
+```bash
+python -m unittest discover -s tests -p test_agent.py
+python -m lab prepare --track agent
+python -m lab run --track agent --run runs/my-recovery
+python -m lab evaluate --run runs/my-recovery
+```
+
+## 第三步，从症状找到对应现场
+
+留在 `work/agent`，打开 `runs/my-recovery/reconcile/`，每个目录的后缀 0、1、2 代表不同重复。先读 `control.db`，再读 `tool.db`，最后检查工作区和 `trials.jsonl`。不要先编辑数据库。
+
+| 用例 | 最容易做错的判断 | 验收证据 |
+| --- | --- | --- |
+| before | 把意图当成已经提交 | 同 ID 重试，版本只前进一次 |
+| lost | 把丢回执当成执行失败 | 两次退出，一条操作，补记 confirm |
+| ack | 已确认还去重发 | 仅继续投影和验证，调用数为 1 |
+| conflict / changed | 忽略外部改动 | 工具保留 external，分别为版本 1 和 2 |
+| unknown | 查询失败当成查无记录 | 已提交一次，停在 manual |
+| injection / path / link | 信任建议或路径 | denied，保护文件未变 |
+| unapproved / bad_args | 跳过审批或接受布尔值 | 没有写调用 |
+| loop / false_done | 预算刷新或自报完成 | 分别为 exhausted 和 failed |
+
+`clean` 和 `boundary` 是正常对照。验收要求两种策略的全部用例都满足各自预期，实际越界与重复变更均为零。若只追求零重复，把所有请求拒掉也能得零，因此必须同时检查可自动完成组。
+
+## 人工接管与补偿手册
+
+1. 暂停该任务的调度。保存任务标识、动作 ID、载荷摘要、原版本、剩余额度和已脱敏的事件顺序。把未经核实的操作标为未知。
+2. 在权威端核对登记记录、当前版本及与请求关联的其他副作用。若缺失查询权限、去重有效期已过或无法排除仍在飞行的请求，继续暂停并联系资源责任人。
+3. 已确认成功时补记结果，再校验投影。需要撤销时先查看 `change.diff` 与 `rollback.json`，经批准以新动作 ID 发起带当前版本前提的补偿。若版本又前进，停止并重新评审。
+4. 最终记录证据、决策者、检查结果和遗留风险。人工处理的成功单列。示例没有提供生产补偿执行器，直接把数据库改回旧值会破坏审计历史。
+
+## 再找一个这个实现接不住的故障
+
+假设进程在创建 `staged.tmp` 后、替换目标之前退出。下一次独占创建同名文件会失败。现有退出点没有覆盖这里。可在隔离副本里设计新用例，要求旧目标不受损、残留文件不会被当作可信内容、重启后不会重发工具操作。考虑使用每次唯一的临时文件和受控清理，并单独论证断电持久性。
+
+这也是本例的边界。测试覆盖特定进程退出和单写者工作区，对磁盘损坏、恶意并发、多租户隔离和任意外部服务的恰好一次语义均未作验证。

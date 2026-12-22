@@ -1,4 +1,5 @@
 ---
+import { tracks, lessons } from '../../lib/practice'
 import Prerequisites from '../../components/Prerequisites.astro'
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
 import { routes, kinds, topic, routeSidebar, repo } from '../../lib/catalog'
@@ -6,6 +7,8 @@ export function getStaticPaths() {
   return routes.map((r) => ({ params: { slug: r.slug }, props: { r } }))
 }
 const { r } = Astro.props
+const lab = tracks.find((t) => t.route === r.slug)
+const chapters = (await lessons()).filter((p) => p.track === lab)
 const headings = [
   { depth: 2, slug: 'plan', text: '阶段计划' },
   { depth: 2, slug: 'review', text: '进阶与自测' },
@@ -67,6 +70,18 @@ const uid = 'path.' + r.slug
       }
     </style>中间阶段任选一个专项。下方列出全部选项及对应资料。
   </noscript>
+  {lab && (
+    <div data-focus={lab.focus} class="lab-branch">
+      <strong>配套实践 · {lab.name}</strong>
+      <div>
+        {chapters.map((p) => (
+          <a href={p.href}>
+            {p.index + 1}. {p.format}
+          </a>
+        ))}
+      </div>
+    </div>
+  )}
   <Prerequisites r={r} />
   <h2 id="plan">阶段计划</h2>
   <ol class="timeline">

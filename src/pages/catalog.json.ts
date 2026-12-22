@@ -48,7 +48,7 @@ export async function GET() {
         uid: d.uid,
         title: d.title,
         href: url(id + '/'),
-        kind: '使用指南',
+        kind: id.startsWith('practice/') ? '工程实践' : '使用指南',
         summary: d.description,
         aliases: d.aliases,
         requires: d.requires,

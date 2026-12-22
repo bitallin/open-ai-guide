@@ -1,0 +1,68 @@
+---
+const scenarios = [
+  [
+    '工具登记了同一载荷，提交版本为 1。当前是版本 1，内容与预期一致。',
+    'confirm',
+    '结果和资源都匹配。补记回执，继续验证。',
+  ],
+  [
+    '权威查询确认没有记录，资源仍为初始版本 0、原内容，权限有效且预算充足。',
+    'retry',
+    '在这个工具契约下可重试。沿用原 ID，写入时仍需检查版本。',
+  ],
+  ['查询超时。工作区文件仍为旧内容。', 'manual', '投影可能滞后，不能用旧文件推断写入失败。'],
+  [
+    '登记表显示已经提交版本 1。当前是版本 2，内容又被改回原样。',
+    'manual',
+    '版本前进过。若只比较内容，会漏掉中间的修改。',
+  ],
+]
+---
+
+<figure class="demo sl-not-content decisions" data-pagefind-ignore>
+  <figcaption>
+    恢复演练 <span>当前状态为 pending</span>
+  </figcaption>
+  <label>
+    现场
+    <select aria-label="选择恢复现场">
+      {scenarios.map(([desc, action, reason], i) => (
+        <option value={action} data-desc={desc} data-reason={reason}>
+          记录 {i + 1}
+        </option>
+      ))}
+    </select>
+  </label>
+  <p data-situation>{scenarios[0][0]}</p>
+  <div>
+    {[
+      ['confirm', '补记回执'],
+      ['retry', '同 ID 重试'],
+      ['manual', '转人工'],
+    ].map(([key, label]) => (
+      <button data-choice={key} aria-pressed="false">
+        {label}
+      </button>
+    ))}
+  </div>
+  <output aria-live="polite">先选一个动作，再看原因。</output>
+</figure>
+<script>
+  const demo = document.querySelector('.decisions')!
+  const select = demo.querySelector('select')!
+  const result = demo.querySelector('output')!
+  const opts = demo.querySelectorAll<HTMLButtonElement>('[data-choice]')
+  select.addEventListener('change', () => {
+    demo.querySelector('[data-situation]')!.textContent = select.selectedOptions[0].dataset.desc!
+    opts.forEach((b) => b.setAttribute('aria-pressed', 'false'))
+    result.textContent = '先选一个动作，再看原因。'
+  })
+  opts.forEach((btn) =>
+    btn.addEventListener('click', () => {
+      opts.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)))
+      result.textContent =
+        (btn.dataset.choice === select.value ? '判断正确。' : '再检查证据。') +
+        select.selectedOptions[0].dataset.reason
+    }),
+  )
+</script>

@@ -1,0 +1,72 @@
+---
+import { ArrowRight, Download, SquareTerminal, Network } from '@lucide/astro'
+import { lessons, tracks, lesson, download, roadmap } from '../lib/practice'
+import { url } from '../lib/catalog'
+const { home = false } = Astro.props
+const pages = await lessons()
+---
+
+<section class="wrap hub-section practice-hub">
+  <div class="section-head">
+    {home ? <h2>工程实践</h2> : <h1>工程实践</h1>}
+    {home ? (
+      <a class="more" href={url('practice/')}>
+        全部实践 <ArrowRight size={17} />
+      </a>
+    ) : (
+      <a class="button primary" href={download} download>
+        <Download size={18} />
+        下载实验包
+      </a>
+    )}
+  </div>
+  {!home && (
+    <p class="lead">
+      选择一项任务，从原理走到可复验的作品。两套实验共用一个源码包，均可在 CPU 上运行，无需模型密钥。
+    </p>
+  )}
+  <div class="route-grid">
+    {tracks.map((t, i) => {
+      const Icon = i === 0 ? Network : SquareTerminal
+      return (
+        <article class:list={['workshop', t.id]}>
+          <div class="workshop-top">
+            <Icon size={20} />
+            {t.title}
+            <small>{t.stack}</small>
+          </div>
+          <a class="workshop-title" href={lesson(t)}>
+            {home ? <h3>{t.name}</h3> : <h2>{t.name}</h2>}
+            <ArrowRight size={21} />
+          </a>
+          <p>{t.summary}</p>
+          {home ? (
+            <div class="lesson-actions">
+              <a href={lesson(t)}>从原理开始</a>
+              <a href={lesson(t, 1)}>直接做实验</a>
+            </div>
+          ) : (
+            <>
+              <ol>
+                {pages
+                  .filter((p) => p.track === t)
+                  .map((p) => (
+                    <li>
+                      <a href={p.href}>
+                        <span>0{p.index + 1}</span>
+                        {p.title}
+                        <ArrowRight size={16} />
+                      </a>
+                    </li>
+                  ))}
+              </ol>
+              <a class="more" href={roadmap(t)}>
+                查看学习路线 <ArrowRight size={15} />
+              </a>
+            </>
+          )}
+        </article>
+      )
+    })}
+  </div>
+</section>

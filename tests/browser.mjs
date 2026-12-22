@@ -65,6 +65,45 @@ try {
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await page.waitForURL(/\/paths\/[^/]+\//)
+  await goto('practice/')
+  await snap('practice')
+  await audit()
+  const [kit] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('main [download]').click(),
+  ])
+  assert.equal(kit.suggestedFilename(), 'guide-labs.zip')
+  assert.equal(await kit.failure(), null)
+  await page.locator('.train .workshop-title').click()
+  await page.locator('[data-row="3"]').click()
+  assert.equal(await page.textContent('[data-target]'), '31')
+  assert.equal(await page.locator('.selected.visible').count(), 4)
+  await snap('decoder')
+  await audit()
+  await page.locator('.lab-progress a').nth(1).click()
+  await page.locator('.kit [download]').waitFor()
+  await audit()
+  await page.keyboard.press('Control+k')
+  await page.locator('.result-filter').getByText('工程实践').click()
+  await box.fill('回执丢失')
+  await page.locator('#hits a[href$="/practice/agent/recovery/"]').click()
+  await page.selectOption('.decisions select', { index: 2 })
+  await page.click('[data-choice=retry]')
+  assert.match(await page.textContent('.decisions output'), /再检查/)
+  await page.click('[data-choice=manual]')
+  assert.match(await page.textContent('.decisions output'), /判断正确/)
+  await snap('recovery')
+  await audit()
+  await page.locator('.lab-progress a').last().click()
+  await page.locator('main details summary').first().click()
+  for (const select of await page.locator('.scoring select').all()) await select.selectOption('2')
+  await page.check('.safety input')
+  assert.match(await page.textContent('.scoring output'), /达到独立/)
+  await audit()
+  await goto('paths/applications/?focus=harness')
+  await page.locator('.lab-branch a').first().waitFor()
+  await page.click('[data-option=retrieval]')
+  assert.equal(await page.locator('.lab-branch:visible').count(), 0)
   await goto('learn/reinforcement/#L4')
   await page.waitForURL('**/learn/systems/#L4')
   await goto('learn/architecture/#M5')
@@ -135,6 +174,8 @@ try {
   await goto('')
   await snap('night-home')
   await audit()
+  await goto('practice/train/decoder/')
+  await audit()
   await page.click('[data-theme-switch]')
   for (const width of [320, 390, 768, 1000, 1440]) {
     await page.setViewportSize({ width, height: 840 })
@@ -147,10 +188,18 @@ try {
       'learn/architecture/',
       'guide/start/',
       'resources/',
+      'practice/',
+      'practice/train/decoder/',
+      'practice/train/experiment/',
+      'practice/train/review/',
+      'practice/agent/recovery/',
+      'practice/agent/experiment/',
+      'practice/agent/review/',
     ]) {
       await goto(path)
       if (await page.evaluate(() => document.body.scrollWidth > innerWidth + 1))
         errors.push('overflow ' + width + ' ' + path)
+      if (width === 390 && path === 'practice/train/decoder/') await snap('mobile-decoder')
       if (width === 390 && path === '') {
         await snap('mobile')
         await audit()
@@ -168,6 +217,9 @@ try {
   assert.equal(await staticPage.locator('.timeline li').count(), 3)
   await staticPage.locator('.timeline a').first().click()
   assert.ok(staticPage.url().includes('learn/applications/#A1'))
+  await staticPage.goto(url + 'practice/agent/loop/')
+  await staticPage.locator('.lab-progress a').nth(1).click()
+  await staticPage.locator('.kit [download]').waitFor()
   assert.deepEqual(errors, [])
   console.log('Browser flows and accessibility checks passed:', url)
 } finally {

@@ -62,6 +62,7 @@ export function prerequisites(ids: string[]) {
 export const links = [
   ['知识地图', 'learn/'],
   ['学习路线', 'paths/'],
+  ['工程实践', 'practice/'],
   ['学习资源', 'resources/'],
   ['使用指南', 'guide/start/'],
 ]

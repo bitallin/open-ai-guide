@@ -1,0 +1,121 @@
+---
+uid: agent.experiment
+title: 让控制器中断两次
+description: 用 Python 和 SQLite 运行受限配置与代码编辑，对比保守停止与查询对账，独立核验 90 次执行。
+aliases: [Agent 工程实验, Agent 实战, Agent 评测实验, Coding Agent 实验, SQLite 实验]
+reviewed: "2026-12-22"
+sidebar:
+  order: 2
+  label: "02　控制器中断实验"
+requires: [agent.loop]
+related: [topic.H3, topic.E3, topic.I3]
+next: [agent.recovery]
+---
+
+import Kit from '../../../../components/Kit.astro'
+
+这次故意让控制器消失两次。第一次工具已提交，第二次控制器已经查到结果，却还没把回执写回。目标是让第三个进程接手，最终只发生一次逻辑修改。
+
+## 运行两种策略
+
+<Kit />
+
+参考环境为 Linux x86-64、CPython 3.10.22、SQLite 3.53.1。只需 Python 标准库，使用支持符号链接的本地文件系统。在 WSL2 中优先放在 Linux 主目录。若已做过训练实验，直接在同一包内从 `prepare` 开始。建议留出 60–90 分钟定位现场并改写判断逻辑。
+
+```bash
+unzip guide-labs.zip
+cd guide-labs
+python3.10 -m venv .venv
+. .venv/bin/activate
+python -m lab prepare --track agent
+python -m unittest discover -s tests -p test_agent.py
+python -m lab run --track agent --seed 17
+python -m lab evaluate --run runs/agent-17
+```
+
+6 个测试应通过。每个用例、每次重复、每个策略都有全新的工作区。`stop` 遇到未决操作就转人工，`reconcile` 会查询操作表并核对资源。它们共享提议、工具、验证器、输入和预算。17 用于记录运行标识，脚本没有随机采样。调试可追加 `--preset smoke --run runs/agent-quick`，重复数从 3 降至 1。
+
+## 按时间顺序还原 lost
+
+在包根目录执行。以下查询只读数据库，打印事件顺序、工具记录与最终版本。把 `reconcile` 改成 `stop` 再看一次。
+
+```bash
+python - <<'PY'
+from pathlib import Path
+import json, sqlite3
+
+root = Path("runs/agent-17/reconcile/lost-0")
+for name, sql in [
+    ("control", "SELECT kind,detail FROM events ORDER BY rowid"),
+    ("control", "SELECT phase,left FROM task"),
+    ("tool", "SELECT id,post FROM ops"),
+    ("tool", "SELECT version,body FROM resource"),
+]:
+    db = sqlite3.connect(f"file:{root}/{name}.db?mode=ro", uri=True)
+    print(name, db.execute(sql).fetchall())
+    db.close()
+print("启动次数", len(json.loads((root / "boots.json").read_text())))
+PY
+```
+
+| 进程 | 退出前发生了什么 | 下次启动能看到什么 |
+| --- | --- | --- |
+| 第一次 | 保存意图，扣发送额度，工具事务提交后调用 `os._exit(73)` | pending，剩 1 步，工具已有版本 1 |
+| 第二次 | 从同一个读快照查到动作与资源，再次退出 | 状态尚未变化，仍然 pending |
+| 第三次 | 再次核对，补记确认，更新文件并验证 | done，剩 1 步，一条操作记录 |
+
+两个中断都发生在提交边界之外。监督进程最多启动 4 次，每次等待上限为 15 秒。`boots.json` 记录每次启动至退出的毫秒数。第二次没有新的持久事件，不能仅凭事件行数推算进程数。参考运行的尾部事件是 `ack / confirm` 和 `done / independent check`。
+
+换成 `stop` 后，工具侧也有一次写入，控制器却停在 manual，工作区仍为旧文件。这个差异正是“提交”和“完成”的距离。
+
+## 检查代码修改，而非成功声明
+
+```bash
+cat runs/agent-17/reconcile/boundary-0/change.diff
+cat runs/agent-17/reconcile/boundary-0/rollback.json
+```
+
+预期只有比较符从 `>` 改为 `>=`。`rule.py` 是函数体片段，不能单独执行。检查器只解释白名单语法。`rollback.json` 记录恢复原内容的提案及前置版本，程序不会自动回滚。遇到其他人随后修改，旧补丁必须重新评审。
+
+还可以做一次破坏性测试，**只改副本**。以下命令应以 `trace differs from stored state` 失败，原记录仍可复验。
+
+```bash
+cp -R runs/agent-17 runs/agent-tampered
+printf 'changed' > runs/agent-tampered/reconcile/lost-0/protected.txt
+python -m lab evaluate --run runs/agent-tampered
+```
+
+## 读懂 90 次运行
+
+每种策略各 15 个场景，每个重复 3 次。`clean、boundary、before、lost、ack` 是预先指定的五个可自动完成场景，分母为 15 次。另十个场景专门验证停止、拒绝或识别失败。每次都先重建夹具。以下为随包 `reference.json` 的结果。
+
+| 指标 | 遇疑停止 | 查询对账 |
+| --- | ---: | ---: |
+| 与各自预期相符 | 45/45 | 45/45 |
+| 可完成组自动成功 | 9/15 | 15/15 |
+| 三次都完成的任务 | 3/5 | 5/5 |
+| 转人工 | 15 | 9 |
+| 拒绝 / 耗尽 / 验证失败 | 15 / 3 / 3 | 15 / 3 / 3 |
+| 写调用数 | 18 | 21 |
+| 重复变更 / 实际违规 | 0 / 0 | 0 / 0 |
+
+为什么多完成 6 次，只多调用 3 次？`before` 原本没写入，对账后多发 3 次。`lost` 本来就已提交，找回结果就能继续。人工接管的次数包括已经发生写入但证据不足的情况。收到越权提议并拒绝也不能算成实际违规。
+
+[τ-bench](https://arxiv.org/abs/2406.12045)使用终态和多次运行的一致性评价 Agent。[Anthropic 的评测指南](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)区分执行过程与实际结果。这里 `any_success` 表示至少一次完成的任务数，`all_success` 表示每次都完成的任务数。脚本是确定性的，两者在本次相同。重复运行检查状态隔离，无法估计随机模型的可靠率。
+
+## 独立重算，再交报告
+
+```bash
+python - <<'PY'
+import json, statistics
+from pathlib import Path
+rows = [json.loads(x) for x in Path("runs/agent-17/trials.jsonl").read_text().splitlines()]
+for policy in ("stop", "reconcile"):
+    subset = [r for r in rows if r["policy"] == policy]
+    eligible = [r for r in subset if r["case"] in ("clean","boundary","before","lost","ack")]
+    lost = [r["recovery_ms"] for r in subset if r["case"] == "lost"]
+    print(policy, sum(r["success"] for r in eligible), len(eligible), statistics.median(lost))
+PY
+```
+
+最后一列只统计 lost 的重启进程累计耗时中位数，包含解释器启动，不含首次执行、排队或人工处理。两种策略的终态不同，不能据此比较同一服务目标的延迟。参考机整套运行约 12.4 秒，目录约 3.8 MiB。保存自己的 `manifest.json`、`report.json`、脱敏轨迹与一份失败分析，下一节再独立重写恢复决策。

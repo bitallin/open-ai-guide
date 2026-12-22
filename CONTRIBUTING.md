@@ -1,6 +1,6 @@
 # 站点维护指南
 
-工程使用 Astro 7、Starlight、TypeScript 与 Pagefind。运行环境为 Node.js 24（至少 24.14）和 npm，锁文件一并提交。站点构建产物在 `dist/`，不要手改或提交。项目没有运行时数据库、模型密钥或付费服务。
+工程使用 Astro 7、Starlight、TypeScript 与 Pagefind。运行环境为 Node.js 24（至少 24.14）、npm 与 Python 3（打包实验），锁文件一并提交。站点构建产物在 `dist/`，不要手改或提交。项目没有运行时数据库、模型密钥或付费服务。
 
 ## 从哪里改
 
@@ -9,12 +9,13 @@
 | 修改领域、章节、知识点与先修 | [domains.json](src/data/domains.json) | 领域卡片、侧栏、主题锚点、先修关系、路线依赖图、搜索 |
 | 调整路线阶段与推荐资料 | [routes.json](src/data/routes.json) | 路线列表、阶段时间线、时间估算、资源索引和反向链接 |
 | 增补中英文检索词 | [aliases.json](src/data/aliases.json) | 从知识点 ID 定位到锚点。路线与专项用其自身的 aliases，文章用 frontmatter |
+| 编写工程实践 | [章节](src/content/docs/practice/)、[顺序与专项](src/lib/practice.ts)、[实验](labs/) | 首页、章节、专项、知识点反向引用、检索、下载包和代码摘录 |
 | 编写使用指南 | [guide/](src/content/docs/guide/) | 文章、侧栏、本文目录、上下篇、全文搜索和收藏 |
 | 修改导航和页面布局 | [catalog.ts](src/lib/catalog.ts)、[组件](src/components/)、[样式](src/styles/site.css) | 首页与 Starlight 阅读页共享标题栏、主题和检索 |
 | 调整检索 | [rank.mjs](src/lib/rank.mjs)、[search.ts](src/lib/search.ts)、[测试查询](tests/queries.json) | 标题和别名排序、Pagefind 补充、按知识点定位、按路线去重 |
 | 调整 CI 或验收 | [verify.yml](.github/workflows/verify.yml)、[tests/](tests/) | 根路径与项目路径的构建、静态和浏览器测试 |
 
-目录与阶段计划在 src/data 中维护。运行 `npm run docs:sync` 更新设计文档 03、04 的标记区，提交时一并带上。测试会拒绝过期快照。读者站点只从 `src/` 构建，文档正文和导航数据均不读取 `docs/design/`。不要把设计稿、未完成章节或内部测试夹具作为学习内容发布。
+目录与阶段计划在 src/data 中维护。运行 `npm run docs:sync` 更新设计文档 03、04 的标记区，提交时一并带上。测试会拒绝过期快照。读者站点读取 `src/` 和 `labs/`，文档正文和导航数据均不读取 `docs/design/`。不要把设计稿、未完成章节或内部测试夹具作为学习内容发布。
 
 ## 本地开发与验收
 
@@ -46,6 +47,13 @@ npm run preview
 ```
 
 切回根路径时取消 BASE_PATH 并重新构建。站内导航通过 url()、learn() 或 route() 生成。Starlight 侧栏配置自身会添加 base，勿重复添加。Markdown 文内优先使用相对链接。静态测试会检查子目录逃逸和片段 ID。托管前确认正式域名、授权和发布决策。
+
+## 维护实验与引用
+
+- 工程实践文章用 `train.*` 或 `agent.*` 的固定 uid。顺序在 `practice.ts`，同目录的 sidebar.order 保持一致。requires 指向硬先修，related 中的 topic 自动生成知识点反向入口，next 导向下一篇或返回对应路线专项。
+- 代码片段来自受测模块中成对的 snippet/end 注释。改动时同步检查 [LabCode](src/components/LabCode.astro)、[独立练习生成器](labs/practice.py)、[打包白名单](scripts/package-labs.py)与测试。开发服务器启动时自动打包，修改 Python 后重新执行 `python3 scripts/package-labs.py` 并重启开发服务器。
+- 复验请使用新的解压目录，按[实验说明](labs/README.md)安装依赖，执行 `python -m pytest -q` 与 `python verify.py`。审核 measurements 与原 reference 的差异，保留无提升和失败的结果。若修改实现，须在固定环境重新实测，复核异常断言、文章表格、代码摘要及讲解后再替换 `labs/reference.json`。不要把基线输出当作跨设备逐位相等的保证。
+- 站点的 npm test 会验证章节串联、源码摘要和下载文件。CI 另外解压源码包，先在未装训练依赖时跑 Agent，再运行全套。禁止打包模型权重、运行数据库、编辑中的学生副本或虚拟环境。
 
 ## 内容契约
 

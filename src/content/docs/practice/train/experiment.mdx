@@ -1,0 +1,133 @@
+---
+uid: train.experiment
+title: 在 CPU 上训练小型 GPT
+description: 生成受控序列，验证单批过拟合，运行三个初始化和跨进程恢复，比较同规则与新规则的困惑度。
+aliases: [从零训练 GPT, 训练实验, 单批过拟合, 困惑度, PPL 实验, CPU 训练]
+reviewed: "2026-12-22"
+sidebar:
+  order: 2
+  label: "02　训练小型 GPT"
+requires: [train.decoder]
+related: [topic.D2, topic.D4, topic.T2, topic.E1]
+next: [train.diagnosis]
+---
+
+import Kit from '../../../../components/Kit.astro'
+import Curve from '../../../../components/Curve.astro'
+
+给出 28、2、7，你能推出下一项是 12 吗？数字绕过 30 后从 0 开始，每步加 5。我们要查清模型能否沿着**见过的步长**继续数，以及换一个步长后它会怎样。
+
+[Stanford CS336](https://cs336.stanford.edu/) 将模型实现与数据处理分别设为作业。这里把二者缩到一个可以逐条检查的数据集，省去外部语料与分词器训练。
+
+本节交付一份含基线、切分清单、训练日志和恢复对照的报告。建议留出 90 分钟，主要用来改代码和核对数据。参考实现跑得比手工分析快得多。
+
+## 准备独立环境
+
+<Kit />
+
+参考环境为 Linux x86-64、CPython 3.10.22、PyTorch 2.9.1+cpu、FP32、单线程。Windows 可尝试 WSL2 的 Linux 文件系统。为环境预留至少 2 GiB，另留下载缓存。安装需要网络，之后没有模型下载和 API 请求。已有源码仓库时直接进入 `labs/`，跳过解压和切换目录两行。
+
+```bash
+unzip guide-labs.zip
+cd guide-labs
+python3.10 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m lab prepare --track train
+python -m pytest -q tests/test_training.py
+```
+
+预期 5 个测试通过。若安装器找不到 CPU 包，先核对 `python -V`、`uname -m` 以及 requirements 中的 PyTorch 索引能否访问。所有命令都从包含 `lab/` 的目录执行。
+
+## 为什么先按来源分组
+
+`prepared/train.json` 的每条母序列由起点和步长确定。生成 50 至 63 个数字，在下标 13 扰动一次，末尾加 EOS。局部扰动不改变后面的生成规则。生成器种子 1907 固定。
+
+| 集合 | 步长 | 起点数 | 窗口数 |
+| --- | --- | ---: | ---: |
+| train | 1、3、5 | 每种 25 个 | 150 |
+| valid | 1、3、5 | 每种另留 6 个 | 36 |
+| novel | 7 | 全部 31 个 | 62 |
+
+母序列先分组，再从偏移 0 和 32 各取至多 33 个符号。下标 32 在第一窗作为最后一个目标，在第二窗作为第一个输入。这样不会重复计分，但第二窗看不到更早的前缀。
+
+在 `lab/training.py` 找到 `check_splits`。它分别检查来源 ID 和整窗内容。即使验证集没有同名来源，同一步长的循环移位仍共享许多短片段。因此 valid 只回答在同一规则下换起点的问题。[Lee 等人的去重研究](https://aclanthology.org/2022.acl-long.577/)讨论了真实文本中的训练与验证重合，本练习的完全相等检查覆盖不了近重复。
+
+## 先记住两条，再训练全量
+
+```bash
+python -m lab run --track train --seed 17
+python -m lab evaluate --run runs/train-17
+```
+
+`run` 先跑标签与因果性断言，再取前两个窗口，独立初始化一次，固定学习率重复训练 40 次。每个点为更新前的平均损失。这轮参数会丢弃，正式训练重新初始化。
+
+<Curve />
+
+如果两条都记不住，先检查梯度是否有限、参数是否真的更新、标签是否全被忽略。能记住它们仍不能排除看见答案的错误。接下来关闭参考文件，尝试独立实现。
+
+## 用测试重做关键函数
+
+下面的命令会在新目录生成独立练习，保留签名和原始测试。第一个测试回合**应当失败**，错误里会出现 `NotImplementedError`。保留虚拟环境，不必重新安装依赖。
+
+```bash
+python practice.py train
+cd work/train
+python -m unittest discover -s tests
+```
+
+1. 在 `lab/training.py` 依次补完 `pair`、`attend` 和 `loss_parts`。先用上一页的例子写断言，再运行测试。保留 `broken` 和 `causal` 两个故障入口。
+2. 进阶可重做 `Block.forward` 的拆头和拼头。额外测试长度 7、词表 32 时输出形状为 `(2, 7, 32)`，防止时间轴和词表轴因尺寸相同而混淆。
+3. 测试全部通过后，在这里执行 `python -m lab prepare --track train` 和 `python -m lab run --track train --seed 17`。对照两份报告，保留自己的差异，再用 `cd ../..` 回到包根目录。
+
+每个运行目录只写一次。快速调试时给 run 追加 `--preset smoke --run runs/quick`，把正式训练缩短到 12 步，不要将其指标混入下表。
+
+正式训练固定同一份随机排列，循环取 8 个窗口。每步用有效目标数归一化，反传后把梯度全局范数裁剪到 1，再执行 AdamW 和余弦调度。初始学习率 0.003，权重衰减 0.01，96 步。`grad_norm` 记录裁剪前的值。模型初始化和样本排列分别用独立种子，后者固定为 2718。
+
+## 先预测，再看对照结果
+
+```bash
+for seed in 29 41; do
+  python -m lab run --track train --seed "$seed"
+  python -m lab evaluate --run "runs/train-$seed"
+done
+```
+
+均匀预测给每个符号 1/32 的概率，所以 NLL 为 ln 32，PPL 为 32。另一条基线只统计训练窗口的有效标签，每类加 1 后归一化，不使用上下文。比较前先确认三次的 `trained_tokens` 均为 **21,777**，valid 有 1,023 个目标，novel 有 1,777 个。
+
+| 预测器 | valid NLL | valid PPL | novel NLL | novel PPL |
+| --- | ---: | ---: | ---: | ---: |
+| 均匀分布 | 3.466 | 32.00 | 3.466 | 32.00 |
+| 训练词频 | 3.463 | 31.90 | 3.462 | 31.89 |
+| 初始化 17 | 1.048 | 2.85 | 4.928 | 138.17 |
+| 初始化 29 | 1.024 | 2.78 | 5.038 | 154.12 |
+| 初始化 41 | 1.081 | 2.95 | 4.881 | 131.82 |
+
+**观察。** 三次同规则预测都优于词频基线，在步长 7 上却都比均匀猜测差。PPL 没有词表大小这个上界。只要给正确答案的概率足够低，负对数损失就可以很大。
+
+## 模型到底把概率给了谁
+
+一种解释是模型仍然偏好训练时的三个步长。先写下能推翻它的结果，再读出刚才保存的权重。
+
+```bash
+python probe.py runs/train-17
+```
+
+把当前位置的数字分别加上 1、3、5 后对 31 取余，得到三个候选。对每个位置求这三项的概率和，再对位置取平均，得到 `familiar_mass`。另外单独计算模型给正确答案的平均概率 `correct_mass`。排除窗口首位、从扰动项出发或指向它的转移、EOS 目标和补位。较早位置的扰动仍可能留在上下文里。
+
+| 初始化 17 | 计分位置 | 三个熟悉候选合计 | 正确答案 |
+| --- | ---: | ---: | ---: |
+| 同规则 | 933 | 87.30% | 50.00% |
+| 新规则 | 1,622 | 85.71% | 1.19% |
+
+在同规则组，正确答案属于三个候选之一，最后两列不能相加。在新规则组，正确答案恰好不在其中。另两次初始化在新规则组给熟悉候选的平均概率分别为 86.15% 和 86.77%。这个结果支持模型仍偏好已见步长的解释。它描述的是输出分布，不能确定内部究竟用哪种算法，也不能从平均概率直接还原平均负对数概率。
+
+[困惑度的计算说明](https://huggingface.co/docs/transformers/perplexity)解释了分词和上下文窗口如何影响比较。这里固定词表、开窗和计分方式。若根据 novel 调参，就要再保留一条从未用于选型的规则。
+
+## 保存可复核的证据
+
+- `manifest.json` 记录命令、源码与数据摘要、环境和配置。`fixture.json` 保存该次输入。`report.json` 是结果，`evaluate` 重新读权重和数据计算指标，并比对原报告。
+- `continuous.jsonl` 和 `resumed.jsonl` 记录批次、步时、学习率和梯度。检查第 49 步的样本编号。下一节将故意错开它。
+- `reference.json` 是随包附带的实测记录。参考机限制在四个逻辑 CPU 上，单次训练流程约 4.6–4.9 秒，单个目录约 2.3 MiB。计时不含装包和最终独立评估。`timing.json` 的 Linux 峰值单位是 KiB，父进程与最大子进程分别约 240 MiB，不能据此推断同时占用峰值。
+
+换环境后先对照数据摘要、有效 token 数和指标趋势。[PyTorch 可复现性说明](https://docs.pytorch.org/docs/2.9/notes/randomness.html)列出了跨版本与设备限制。报告原始数值和实际差异，不要把输出改成参考值。

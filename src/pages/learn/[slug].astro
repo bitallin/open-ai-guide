@@ -1,9 +1,11 @@
 ---
+import { lessons } from '../../lib/practice'
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
 import { domains, route, routes, sidebar, topic, repo, url } from '../../lib/catalog'
 export function getStaticPaths() {
   return domains.map((d) => ({ params: { slug: d.slug }, props: { d } }))
 }
+const practice = await lessons()
 const { d } = Astro.props
 const headings = d.chapters.map((c) => ({ depth: 2, slug: c.id, text: c.title }))
 const moves = d.slug === 'architecture' ? { '#M5': topic('M5').href } : {}
@@ -52,6 +54,13 @@ const moves = d.slug === 'architecture' ? { '#M5': topic('M5').href } : {}
               <a href={'#' + t.id}>{t.title}</a>
             </h3>
             <p>{t.items.join(' · ')}</p>
+            {practice
+              .filter((p) => p.related.includes('topic.' + t.id))
+              .map((p) => (
+                <div class="prior" data-pagefind-ignore>
+                  实践<a href={p.href}>{p.title}</a>
+                </div>
+              ))}
             {t.requires.length > 0 && (
               <div class="prior" data-pagefind-ignore>
                 先修

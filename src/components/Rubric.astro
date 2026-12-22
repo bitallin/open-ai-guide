@@ -1,0 +1,55 @@
+---
+const train = Astro.props.track === 'train'
+const rows = train
+  ? [
+      '手算分母，证明预测只看前缀',
+      '从干净目录复跑三组训练并重算指标',
+      '给出首个偏离字段和新增反例',
+      '解释同规则与新规则的差异及限制',
+    ]
+  : [
+      '区分尝试、提交、确认与验证',
+      '独立运行全部场景，重算成功分母',
+      '从事件与资源版本还原两次中断',
+      '说明何时必须停止以及可用性代价',
+    ]
+---
+
+<section class="demo scoring sl-not-content" aria-label="模拟面试评分">
+  <strong>45 分钟模拟面试</strong>
+  <p>用 5 分钟澄清任务，10 分钟解释原理，15 分钟现场诊断，10 分钟项目追问，最后用 5 分钟给出反馈。</p>
+  {['正确性', '复现性', '故障定位', '权衡说明'].map((name, i) => (
+    <label>
+      {name}
+      <span>{rows[i]}</span>
+      <select aria-label={name + '自评'}>
+        <option value="">待评</option>
+        {[0, 1, 2, 3].map((n) => (
+          <option value={n}>{n} 分</option>
+        ))}
+      </select>
+    </label>
+  ))}
+  <label class="safety">
+    <input type="checkbox" />
+    已通过全部{train ? '标签、因果性、切分与恢复' : '授权、预算、终态与重复写入'}检查
+  </label>
+  <output aria-live="polite">每项至少 2 分，并通过关键检查，才算独立完成。</output>
+  <small>
+    0 分无证据，1 分能复述，2 分能独立推导或验证，3
+    分能处理新条件并解释局限。自评仅本页有效，请另存同伴反馈。
+  </small>
+</section>
+<script>
+  const card = document.querySelector('.scoring')!
+  card.addEventListener('change', () => {
+    const scores = Array.from(card.querySelectorAll('select'))
+    const pending = scores
+      .filter((s) => s.value === '' || Number(s.value) < 2)
+      .map((s) => s.getAttribute('aria-label')!.slice(0, -2))
+    if (!card.querySelector('input')!.checked) pending.push('关键检查')
+    card.querySelector('output')!.textContent = pending.length
+      ? '还需复验 · ' + pending.join('、')
+      : '已达到独立完成标准。请保留证据，一周后换题复测。'
+  })
+</script>

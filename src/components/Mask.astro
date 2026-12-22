@@ -1,0 +1,61 @@
+---
+const tokens = [4, 9, 2, 6]
+const targets = [9, 2, 6, 31]
+---
+
+<figure class="demo sl-not-content" data-pagefind-ignore data-mask>
+  <figcaption>
+    因果遮罩 <span>选择预测位置，查看可见前缀</span>
+  </figcaption>
+  <div class="mask-layout">
+    <div class="mask-grid">
+      <span>输入</span>
+      {tokens.map((t) => (
+        <strong>{t}</strong>
+      ))}
+      {tokens.map((_, i) => (
+        <>
+          <button
+            type="button"
+            data-row={i}
+            data-answer={targets[i]}
+            aria-label={'位置 ' + (i + 1)}
+            aria-pressed={i === 1 ? 'true' : 'false'}
+          >
+            {i + 1}
+          </button>
+          {tokens.map((n, j) => (
+            <span class:list={[j <= i ? 'visible' : 'future', { selected: i === 1 }]}>
+              {j <= i ? n : '×'}
+            </span>
+          ))}
+        </>
+      ))}
+    </div>
+    <div class="mask-output" aria-live="polite">
+      <span>已看见</span>
+      <strong data-prefix>4　9</strong>
+      <span>预测目标</span>
+      <strong data-target>2</strong>
+    </div>
+  </div>
+  <small>每行对应一次预测。× 表示被遮挡，格内为 token 编号。</small>
+</figure>
+<script>
+  const grid = document.querySelector<HTMLElement>('[data-mask]')!
+  const keys = grid.querySelectorAll<HTMLButtonElement>('button')
+  keys.forEach((key) =>
+    key.addEventListener('click', () => {
+      keys.forEach((k) => k.setAttribute('aria-pressed', String(k === key)))
+      const i = Number(key.dataset.row)
+      grid
+        .querySelectorAll('.visible,.future')
+        .forEach((el, j) => el.classList.toggle('selected', Math.floor(j / keys.length) === i))
+      grid.querySelector('[data-prefix]')!.textContent = Array.from(
+        grid.querySelectorAll('.visible.selected'),
+        (e) => e.textContent,
+      ).join('　')
+      grid.querySelector('[data-target]')!.textContent = key.dataset.answer!
+    }),
+  )
+</script>

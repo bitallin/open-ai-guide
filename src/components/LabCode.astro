@@ -1,0 +1,16 @@
+---
+import { readFileSync } from 'node:fs'
+import { Code } from '@astrojs/starlight/components'
+interface Props {
+  name: 'shift' | 'loss' | 'attention' | 'apply' | 'decide'
+}
+const { name } = Astro.props
+const source = ['apply', 'decide'].includes(name) ? 'agent' : 'training'
+const file = 'lab/' + source + '.py'
+const lines = readFileSync('labs/' + file, 'utf8').split('\n')
+const start = lines.indexOf('# snippet:' + name),
+  end = lines.indexOf('# end:' + name)
+if (start < 0 || end <= start) throw Error('Missing source region: ' + name)
+---
+
+<Code code={lines.slice(start + 1, end).join('\n')} lang="python" title={file} />
