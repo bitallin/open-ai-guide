@@ -1,0 +1,80 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CatalogIcon from '../../../components/CatalogIcon.astro'
+import StatusBadge from '../../../components/StatusBadge.astro'
+import { domains, topicHref, storyHref, storylineByBranch, pathsForTopic, topic, url, type Domain } from '../../../lib/knowledge'
+import { legacyAnchors } from '../../../lib/catalog'
+export function getStaticPaths() {
+  return domains.map((d) => ({ params: { domain: d.id }, props: { d } }))
+}
+const { d } = Astro.props as { d: Domain }
+const topics = d.branches.flatMap((b) => b.topics)
+const units = topics.reduce((n, t) => n + t.units.length, 0)
+---
+
+<Shell title={d.title} description={d.summary}>
+  <script define:vars={{ anchors: legacyAnchors }}>
+    if (anchors[location.hash]) location.replace(anchors[location.hash])
+  </script>
+  <div class="wrap hub-section domain-page">
+    <Breadcrumbs items={[{ label: '首页', href: url() }, { label: '知识地图', href: url('learn/') }, { label: d.title }]} />
+    <header class="domain-hero">
+      <CatalogIcon item={d} />
+      <div>
+        <p class="eyebrow">知识领域 · {d.branches.length} 个方向</p>
+        <h1>{d.title}</h1>
+        <p class="lead">{d.summary}</p>
+        <p class="domain-question">{d.question}</p>
+        <p class="meta-line">{topics.length} 个知识主题 · {units} 个知识单元 · 理论正文状态：{topics.every((t) => t.status === 'pending') ? '待建设' : '见各主题标记'}</p>
+      </div>
+    </header>
+    <nav class="branch-nav" aria-label="本领域方向">
+      {d.branches.map((b) => <a href={'#' + b.id.split('.')[1]}>{b.title}</a>)}
+    </nav>
+    {d.branches.map((b, bi) => {
+      const story = storylineByBranch.get(b.id)
+      return (
+        <section class="branch-section" id={b.id.split('.')[1]}>
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">方向 {String(bi + 1).padStart(2, '0')}</p>
+              <h2>{b.title}</h2>
+            </div>
+            {story && <a class="more" href={storyHref(story)}>技术演进主线</a>}
+          </div>
+          <p class="branch-q">{b.question}</p>
+          <p class="branch-summary">{b.summary}</p>
+          <div class="topic-grid">
+            {b.topics.map((t) => {
+              const paths = pathsForTopic(t.id)
+              return (
+                <article class="topic-card" id={t.id}>
+                  <div class="topic-card-top">
+                    <a href={topicHref(t.id)}><h3>{t.title}</h3></a>
+                    <StatusBadge status={t.status} />
+                  </div>
+                  <p>{t.summary}</p>
+                  <div class="topic-card-meta">
+                    <span>{t.units.length} 个单元</span>
+                    {t.requires.length > 0 && <span>先修 {t.requires.length}</span>}
+                    {paths.length > 0 && <span>出现在 {paths.length} 条路径</span>}
+                  </div>
+                  {t.requires.length > 0 && (
+                    <div class="chip-row" data-pagefind-ignore>
+                      <small>先修</small>
+                      {t.requires.map((id) => <a href={topicHref(id)}>{topic(id).title}</a>)}
+                    </div>
+                  )}
+                </article>
+              )
+            })}
+          </div>
+        </section>
+      )
+    })}
+    <aside class="ref-links" data-pagefind-ignore>
+      继续探索 <a href={url('storylines/')}>技术演进</a> <a href={url('paths/')}>岗位路径</a> <a href={url('learn/')}>返回知识地图</a>
+    </aside>
+  </div>
+</Shell>

@@ -1,0 +1,148 @@
+# Phase 1 文献调研记录（2026-12-23）
+
+环境说明：本次执行环境无法通过内置 WebSearch/WebFetch 访问外网；改用 `curl`/Python 直接访问 arXiv API 与 arxiv.org、课程官网及官方文档进行核验。下表为 8 个主题簇在 2025-01-01 至 2026-12-23 范围内的 arXiv 检索记录（每簇 15 条），用于发现前沿线索与开放问题；知识体系引用的经典与前沿来源以 `src/data/knowledge/sources.json` 为准，并由子 Agent 对 arXiv ID 与主要文档 URL 做批量核对。检索存在噪声，引用前均已按主题相关性筛选。
+
+
+## agents-harness-infra（15 篇）
+
+- 2026-05-18 · [Code as Agent Harness](https://arxiv.org/abs/2605.18747v1) (`2605.18747v1`)
+- 2026-02-10 · [AutoHarness: improving LLM agents by automatically synthesizing a code harness](https://arxiv.org/abs/2603.03329v1) (`2603.03329v1`)
+- 2026-10-10 · [HarnessNet: Feedback-driven Hierarchical Joint Harness Evolution for Multi-agent Systems](https://arxiv.org/abs/2610.15221v3) (`2610.15221v3`)
+- 2026-06-18 · [When Lower Privileges Suffice: Investigating Over-Privileged Tool Selection in LLM Agents](https://arxiv.org/abs/2606.20023v2) (`2606.20023v2`)
+- 2026-12-06 · [Livelock in the Agent Harness: Delegation-Induced Liveness Failure in LLM Systems](https://arxiv.org/abs/2612.09306v1) (`2612.09306v1`)
+- 2026-10-21 · [JANUS: Agentic Cross-Language Fuzzing Harness Generation for Android Native Libraries](https://arxiv.org/abs/2610.30218v2) (`2610.30218v2`)
+- 2025-08-09 · [Context Engineering for Multi-Agent LLM Code Assistants Using Elicit, NotebookLM, ChatGPT, and Claude Code](https://arxiv.org/abs/2508.08322v1) (`2508.08322v1`)
+- 2026-07-09 · [From Prompts to Contracts: Harness Engineering for Auditable Enterprise LLM Agents](https://arxiv.org/abs/2607.08028v1) (`2607.08028v1`)
+- 2026-11-14 · [Beyond Plain MCP: Do Decision Models and Code Mode Make Tool Use Cheaper and Faster?](https://arxiv.org/abs/2611.19123v1) (`2611.19123v1`)
+- 2025-12-24 · [A Plan Reuse Mechanism for LLM-Driven Agent](https://arxiv.org/abs/2512.21309v2) (`2512.21309v2`)
+- 2025-12-31 · [MCPAgentBench: A Real-world Task Benchmark for Evaluating LLM Agent MCP Tool Use](https://arxiv.org/abs/2512.24565v5) (`2512.24565v5`)
+- 2025-12-10 · [SWEnergy: An Empirical Study on Energy Efficiency in Agentic Issue Resolution Frameworks with SLMs](https://arxiv.org/abs/2512.09543v2) (`2512.09543v2`)
+- 2026-10-23 · [Tool-Calling LLM Agents Under Realistic MCP Faults: Scale Does Not Purchase Fault Tolerance](https://arxiv.org/abs/2610.32555v1) (`2610.32555v1`)
+- 2026-11-01 · [SWE-Trail: History-Guided Trajectory Collection for Coding Agent Training](https://arxiv.org/abs/2611.02074v1) (`2611.02074v1`)
+- 2026-07-15 · [Set-shifting Behavioral Test for Harnessed Agents](https://arxiv.org/abs/2607.13396v2) (`2607.13396v2`)
+
+## agents-multiagent（15 篇）
+
+- 2025-10-15 · [AOAD-MAT: Transformer-based multi-agent deep reinforcement learning model considering agents' order of action decisions](https://arxiv.org/abs/2510.13343v1) (`2510.13343v1`)
+- 2026-02-04 · [Learning the Value Systems of Agents with Preference-based and Inverse Reinforcement Learning](https://arxiv.org/abs/2602.04518v1) (`2602.04518v1`)
+- 2026-04-03 · [From Model-Based Screening to Data-Driven Surrogates: A Multi-Stage Workflow for Exploring Stochastic Agent-Based Models](https://arxiv.org/abs/2604.03350v1) (`2604.03350v1`)
+- 2026-04-19 · [Agentic Social Affordance Framework (ASAF): Agent Identity Design as a Collaboration Interface in Multi-Agent Systems](https://arxiv.org/abs/2606.09832v2) (`2606.09832v2`)
+- 2025-08-09 · [Context Engineering for Multi-Agent LLM Code Assistants Using Elicit, NotebookLM, ChatGPT, and Claude Code](https://arxiv.org/abs/2508.08322v1) (`2508.08322v1`)
+- 2025-02-11 · [Don't Just Demo, Teach Me the Principles: A Principle-Based Multi-Agent Prompting Strategy for Text Classification](https://arxiv.org/abs/2502.07165v1) (`2502.07165v1`)
+- 2026-03-26 · [SEVerA: Verified Synthesis of Self-Evolving Agents](https://arxiv.org/abs/2603.25111v3) (`2603.25111v3`)
+- 2025-12-11 · [CompanionCast: Toward Social Collaboration with Multi-Agent Systems in Shared Experiences](https://arxiv.org/abs/2512.10918v2) (`2512.10918v2`)
+- 2026-09-29 · [Absorbing State Phase Transitions in Multi-Agent Search](https://arxiv.org/abs/2609.38327v2) (`2609.38327v2`)
+- 2025-02-09 · [Preventing Rogue Agents Improves Multi-Agent Collaboration](https://arxiv.org/abs/2502.05986v2) (`2502.05986v2`)
+- 2025-12-02 · [Thucy: An LLM-based Multi-Agent System for Claim Verification across Relational Databases](https://arxiv.org/abs/2512.03278v2) (`2512.03278v2`)
+- 2026-03-12 · [From Control to Foresight: Simulation as a New Paradigm for Human-Agent Collaboration](https://arxiv.org/abs/2603.11677v1) (`2603.11677v1`)
+- 2025-06-03 · [MAEBE: Multi-Agent Emergent Behavior Framework](https://arxiv.org/abs/2506.03053v2) (`2506.03053v2`)
+- 2026-03-16 · [Interference-Aware K-Step Reachable Communication in Multi-Agent Reinforcement Learning](https://arxiv.org/abs/2603.15054v1) (`2603.15054v1`)
+- 2026-02-04 · [SPEAR: An Engineering Case Study of Multi-Agent Coordination for Smart Contract Auditing](https://arxiv.org/abs/2602.04418v3) (`2602.04418v3`)
+
+## apps-rag-prompt（15 篇）
+
+- 2025-06-08 · [AR-RAG: Autoregressive Retrieval Augmentation for Image Generation](https://arxiv.org/abs/2506.06962v3) (`2506.06962v3`)
+- 2026-11-05 · [Domain-specific information retrieval](https://arxiv.org/abs/2611.08228v1) (`2611.08228v1`)
+- 2025-04-07 · [Lightweight and Direct Document Relevance Optimization for Generative Information Retrieval](https://arxiv.org/abs/2504.05181v2) (`2504.05181v2`)
+- 2025-07-20 · [DeRAG: Black-box Adversarial Attacks on Multiple Retrieval-Augmented Generation Applications via Prompt Injection](https://arxiv.org/abs/2507.15042v1) (`2507.15042v1`)
+- 2025-04-28 · [Reconstructing Context: Evaluating Advanced Chunking Strategies for Retrieval-Augmented Generation](https://arxiv.org/abs/2504.19754v1) (`2504.19754v1`)
+- 2025-11-07 · [Engineering the RAG Stack: A Comprehensive Review of the Architecture and Trust Frameworks for Retrieval-Augmented Generation Systems](https://arxiv.org/abs/2601.05264v1) (`2601.05264v1`)
+- 2025-12-30 · [RAGPart & RAGMask: Retrieval-Stage Defenses Against Corpus Poisoning in Retrieval-Augmented Generation](https://arxiv.org/abs/2512.24268v1) (`2512.24268v1`)
+- 2026-01-17 · [Utilizing Metadata for Better Retrieval-Augmented Generation](https://arxiv.org/abs/2601.11863v1) (`2601.11863v1`)
+- 2025-02-01 · [Riddle Me This! Stealthy Membership Inference for Retrieval-Augmented Generation](https://arxiv.org/abs/2502.00306v2) (`2502.00306v2`)
+- 2025-09-30 · [DeepCodeSeek: Real-Time API Retrieval for Context-Aware Code Generation](https://arxiv.org/abs/2509.25716v1) (`2509.25716v1`)
+- 2025-07-31 · [MUST-RAG: MUSical Text Question Answering with Retrieval Augmented Generation](https://arxiv.org/abs/2507.23334v2) (`2507.23334v2`)
+- 2025-03-29 · [DAT: Dynamic Alpha Tuning for Hybrid Retrieval in Retrieval-Augmented Generation](https://arxiv.org/abs/2503.23013v2) (`2503.23013v2`)
+- 2026-02-07 · [IGMiRAG: Intuition-Guided Retrieval-Augmented Generation with Adaptive Mining of In-Depth Memory](https://arxiv.org/abs/2602.07525v1) (`2602.07525v1`)
+- 2026-03-03 · [LLandMark: A Multi-Agent Framework for Landmark-Aware Multimodal Interactive Video Retrieval](https://arxiv.org/abs/2603.02888v1) (`2603.02888v1`)
+- 2026-04-25 · [Lost in Decoding? Reproducing and Stress-Testing the Look-Ahead Prior in Generative Retrieval](https://arxiv.org/abs/2604.23396v1) (`2604.23396v1`)
+
+## core-alignment-rl（15 篇）
+
+- 2026-01-27 · [Group Distributionally Robust Optimization-Driven Reinforcement Learning for LLM Reasoning](https://arxiv.org/abs/2601.19280v1) (`2601.19280v1`)
+- 2025-05-20 · [RLVR-World: Training World Models with Reinforcement Learning](https://arxiv.org/abs/2505.13934v2) (`2505.13934v2`)
+- 2025-06-19 · [GRPO-CARE: Consistency-Aware Reinforcement Learning for Multimodal Reasoning](https://arxiv.org/abs/2506.16141v1) (`2506.16141v1`)
+- 2026-07-20 · [The Open Ant: A Robot Platform for Reinforcement Learning Research](https://arxiv.org/abs/2607.18488v1) (`2607.18488v1`)
+- 2026-02-12 · [Value Bonuses using Ensemble Errors for Exploration in Reinforcement Learning](https://arxiv.org/abs/2602.12375v1) (`2602.12375v1`)
+- 2026-09-30 · [Video Generation Models: A Survey of Post-Training and Alignment](https://arxiv.org/abs/2610.00812v1) (`2610.00812v1`)
+- 2025-06-10 · [SwS: Self-aware Weakness-driven Problem Synthesis in Reinforcement Learning for LLM Reasoning](https://arxiv.org/abs/2506.08989v1) (`2506.08989v1`)
+- 2026-09-19 · [Attributable Post-Rationalization in RAG Citations: A Controlled Reproduction and an RLVR Comparison](https://arxiv.org/abs/2609.23053v1) (`2609.23053v1`)
+- 2026-10-21 · [Flat-RLVR: Sharpness-Aware Reinforcement Learning with Verifiable Rewards for Reasoning Capacity in LLMs](https://arxiv.org/abs/2610.29281v1) (`2610.29281v1`)
+- 2025-04-22 · [Navigating the State of Cognitive Flow: Context-Aware AI Interventions for Effective Reasoning Support](https://arxiv.org/abs/2504.16021v1) (`2504.16021v1`)
+- 2026-08-14 · [CEDAR-GRPO: Process-Aware Reinforcement Learning for General Abductive Reasoning in LLMs](https://arxiv.org/abs/2608.14791v1) (`2608.14791v1`)
+- 2026-12-03 · [Enhancing Reasoning Reliability in LLMs with Tandem Training: Chess as a Model System](https://arxiv.org/abs/2612.06546v1) (`2612.06546v1`)
+- 2025-08-28 · [Pref-GRPO: Pairwise Preference Reward-based GRPO for Stable Text-to-Image Reinforcement Learning](https://arxiv.org/abs/2508.20751v2) (`2508.20751v2`)
+- 2025-06-24 · [Causal-Paced Deep Reinforcement Learning](https://arxiv.org/abs/2507.02910v1) (`2507.02910v1`)
+- 2025-04-29 · [Reinforcement Learning for Reasoning in Large Language Models with One Training Example](https://arxiv.org/abs/2504.20571v3) (`2504.20571v3`)
+
+## core-arch-pretrain（15 篇）
+
+- 2026-01-29 · [MoHETS: Long-term Time Series Forecasting with Mixture-of-Heterogeneous-Experts](https://arxiv.org/abs/2601.21866v3) (`2601.21866v3`)
+- 2025-02-05 · [Scaling Laws for Upcycling Mixture-of-Experts Language Models](https://arxiv.org/abs/2502.03009v2) (`2502.03009v2`)
+- 2026-12-03 · [On the role of Learning Rate in a Mixture-of-Experts ResNets](https://arxiv.org/abs/2612.05919v2) (`2612.05919v2`)
+- 2025-03-05 · [Convergence Rates for Softmax Gating Mixture of Experts](https://arxiv.org/abs/2503.03213v1) (`2503.03213v1`)
+- 2025-03-14 · [StFT: Spatio-temporal Fourier Transformer for Long-term Dynamics Prediction](https://arxiv.org/abs/2503.11899v2) (`2503.11899v2`)
+- 2026-02-02 · [Focus-dLLM: Accelerating Long-Context Diffusion LLM Inference via Confidence-Guided Context Focusing](https://arxiv.org/abs/2602.02159v1) (`2602.02159v1`)
+- 2026-09-01 · [ContextPipe: Database-Inspired Context Assembly for Long-Horizon Agents](https://arxiv.org/abs/2609.00749v1) (`2609.00749v1`)
+- 2026-03-11 · [Task-Conditioned Routing Signatures in Sparse Mixture-of-Experts Transformers](https://arxiv.org/abs/2603.11114v1) (`2603.11114v1`)
+- 2026-09-25 · [Highlight-Then-Summarize: Learning to Compress Evidence for Long-Context Understanding](https://arxiv.org/abs/2609.31382v1) (`2609.31382v1`)
+- 2026-05-07 · [A$^2$RD: Agentic Autoregressive Diffusion for Long Video Consistency](https://arxiv.org/abs/2605.06924v1) (`2605.06924v1`)
+- 2026-12-03 · [Solving One Problem with Another: Linear-Cost Diffusion for Long-Context Language Modeling](https://arxiv.org/abs/2612.05460v2) (`2612.05460v2`)
+- 2026-01-21 · [Mixture-of-Experts Models in Vision: Routing, Optimization, and Generalization](https://arxiv.org/abs/2601.15021v1) (`2601.15021v1`)
+- 2025-03-13 · [Long Context Tuning for Video Generation](https://arxiv.org/abs/2503.10589v1) (`2503.10589v1`)
+- 2025-08-08 · [Efficient Multimodal Streaming Recommendation via Expandable Side Mixture-of-Experts](https://arxiv.org/abs/2508.05993v3) (`2508.05993v3`)
+- 2026-09-30 · [Scaling Laws for Looped Mixture of Experts](https://arxiv.org/abs/2609.40316v1) (`2609.40316v1`)
+
+## core-reasoning-multimodal（15 篇）
+
+- 2025-06-13 · [EasyARC: Evaluating Vision Language Models on True Visual Reasoning](https://arxiv.org/abs/2506.11595v1) (`2506.11595v1`)
+- 2025-03-12 · [Towards Reasoning Era: A Survey of Long Chain-of-Thought for Reasoning Large Language Models](https://arxiv.org/abs/2503.09567v5) (`2503.09567v5`)
+- 2026-01-07 · [DiffCoT: Diffusion-styled Chain-of-Thought Reasoning in LLMs](https://arxiv.org/abs/2601.03559v2) (`2601.03559v2`)
+- 2025-04-22 · [Navigating the State of Cognitive Flow: Context-Aware AI Interventions for Effective Reasoning Support](https://arxiv.org/abs/2504.16021v1) (`2504.16021v1`)
+- 2026-02-12 · [UniT: Unified Multimodal Chain-of-Thought Test-time Scaling](https://arxiv.org/abs/2602.12279v2) (`2602.12279v2`)
+- 2025-08-18 · [Multimodal Chain of Continuous Thought for Latent-Space Reasoning in Vision-Language Models](https://arxiv.org/abs/2508.12587v2) (`2508.12587v2`)
+- 2026-08-17 · [Inference-Time Attention Steering for Vision-Language-Action Driving Models](https://arxiv.org/abs/2608.17095v1) (`2608.17095v1`)
+- 2026-03-31 · [Hierarchical Pre-Training of Vision Encoders with Large Language Model](https://arxiv.org/abs/2604.00086v2) (`2604.00086v2`)
+- 2026-11-01 · [Consolidating Reasoning with Test-Time Training](https://arxiv.org/abs/2611.02104v1) (`2611.02104v1`)
+- 2025-11-25 · [Vision-Language Memory for Spatial Reasoning](https://arxiv.org/abs/2511.20644v2) (`2511.20644v2`)
+- 2025-10-30 · [ThinkMorph: Emergent Properties in Multimodal Interleaved Chain-of-Thought Reasoning](https://arxiv.org/abs/2510.27492v3) (`2510.27492v3`)
+- 2025-05-08 · [Perception, Reason, Think, and Plan: A Survey on Large Multimodal Reasoning Models](https://arxiv.org/abs/2505.04921v2) (`2505.04921v2`)
+- 2026-03-15 · [VLA-Thinker: Boosting Vision-Language-Action Models through Thinking-with-Image Reasoning](https://arxiv.org/abs/2603.14523v1) (`2603.14523v1`)
+- 2025-03-09 · [Vision-R1: Incentivizing Reasoning Capability in Multimodal Large Language Models](https://arxiv.org/abs/2503.06749v4) (`2503.06749v4`)
+- 2025-09-27 · [Training Vision-Language Process Reward Models for Test-Time Scaling in Multimodal Reasoning: Key Insights and Lessons Learned](https://arxiv.org/abs/2509.23250v3) (`2509.23250v3`)
+
+## eval-safety（15 篇）
+
+- 2026-06-29 · [EvalSafetyGap: A Hybrid Survey and Conceptual Framework for LLM Evaluation-Safety Failures](https://arxiv.org/abs/2606.30219v5) (`2606.30219v5`)
+- 2026-08-25 · [Benchmarking LLM Judges for Voice-Agent Evaluation: Reliability, Calibration, and Human Oversight](https://arxiv.org/abs/2608.24314v2) (`2608.24314v2`)
+- 2025-02-10 · [Can LLMs Replace Human Evaluators? An Empirical Study of LLM-as-a-Judge in Software Engineering](https://arxiv.org/abs/2502.06193v3) (`2502.06193v3`)
+- 2025-04-16 · [Reassessing Extractive QA Datasets at Scale: LLM-as-a-Judge and In-Depth Analyses](https://arxiv.org/abs/2504.11972v3) (`2504.11972v3`)
+- 2026-07-20 · [Judge-dependent safety gains and model-specific helpfulness costs of evidence-sufficiency prompting in clinical LLMs](https://arxiv.org/abs/2607.18086v1) (`2607.18086v1`)
+- 2026-05-11 · [RecoAtlas: A Benchmark and RL Environment for LLM Recommendation Agents Optimizing Set-Level Utility](https://arxiv.org/abs/2605.18805v2) (`2605.18805v2`)
+- 2025-04-10 · [Benchmarking Adversarial Robustness to Bias Elicitation in Large Language Models: Scalable Automated Assessment with LLM-as-a-Judge](https://arxiv.org/abs/2504.07887v2) (`2504.07887v2`)
+- 2026-12-03 · [Same Request, Another Script, Opposite Verdicts: LLM Safety Judges on Script-Swapped Jailbreaks](https://arxiv.org/abs/2612.05682v1) (`2612.05682v1`)
+- 2025-11-25 · [On Evaluating LLM Alignment by Evaluating LLMs as Judges](https://arxiv.org/abs/2511.20604v1) (`2511.20604v1`)
+- 2026-01-17 · [AEMA: Verifiable Evaluation Framework for Trustworthy and Controlled Agentic LLM Systems](https://arxiv.org/abs/2601.11903v1) (`2601.11903v1`)
+- 2026-09-01 · [Who Judges the Judges? A Chinese Safety QA Benchmark for Evaluating LLM Responses and Safety Judges](https://arxiv.org/abs/2609.01210v2) (`2609.01210v2`)
+- 2025-08-23 · [ObjexMT: Objective Extraction and Metacognitive Calibration for LLM-as-a-Judge under Multi-Turn Jailbreaks](https://arxiv.org/abs/2508.16889v4) (`2508.16889v4`)
+- 2026-10-02 · [Evaluating LLM-as-a-Judge Beyond Score Alignment: A Psychometric Analysis of Residual Judging Difficulty](https://arxiv.org/abs/2610.02877v1) (`2610.02877v1`)
+- 2026-06-01 · [Benchmarking LLM-as-a-Judge for Long-Form Output Evaluation](https://arxiv.org/abs/2606.01629v4) (`2606.01629v4`)
+- 2026-08-11 · [Benchmarking LLM Judges for Mobile Agent Evaluation](https://arxiv.org/abs/2608.11434v2) (`2608.11434v2`)
+
+## systems-infra（15 篇）
+
+- 2026-04-27 · [PolyKV: A Shared Asymmetrically-Compressed KV Cache Pool for Multi-Agent LLM Inference](https://arxiv.org/abs/2604.24971v1) (`2604.24971v1`)
+- 2026-11-03 · [Hybrid Spark: Adaptive Speculative Decoding That Lets the Content Choose the Drafter](https://arxiv.org/abs/2611.05611v1) (`2611.05611v1`)
+- 2025-02-05 · [QuantSpec: Self-Speculative Decoding with Hierarchical Quantized KV Cache](https://arxiv.org/abs/2502.10424v1) (`2502.10424v1`)
+- 2026-12-08 · [ELIAS: Efficient LLM Inference via Adaptive Speculative Decoding in the Collaborative Edge-Cloud Continuum](https://arxiv.org/abs/2612.13901v1) (`2612.13901v1`)
+- 2026-11-13 · [Callo: Serving Cache-Miss Requests with Speculative Decoding on Invalidated KV under Prefill-Decode Disaggregation](https://arxiv.org/abs/2611.18459v1) (`2611.18459v1`)
+- 2026-12-01 · [Prompt-Based Speculative Decoding for Grammatical Error Correction](https://arxiv.org/abs/2612.01605v1) (`2612.01605v1`)
+- 2026-11-23 · [Faster than FP8 Without FP4 Hardware: 4-bit KV-Cache Decoding on Hopper GPUs](https://arxiv.org/abs/2611.30027v3) (`2611.30027v3`)
+- 2026-11-17 · [Storing the Gemma 4 K=V Cache Once: Exact Global-KV Memory Savings in a Paged Serving Engine with Unchanged Attention Kernels](https://arxiv.org/abs/2611.23035v2) (`2611.23035v2`)
+- 2025-08-25 · [Speculative Safety-Aware Decoding](https://arxiv.org/abs/2508.17739v2) (`2508.17739v2`)
+- 2025-12-11 · [CXL-SpecKV: A Disaggregated FPGA Speculative KV-Cache for Datacenter LLM Serving](https://arxiv.org/abs/2512.11920v1) (`2512.11920v1`)
+- 2026-05-01 · [Component-Aware Self-Speculative Decoding in Hybrid Language Models](https://arxiv.org/abs/2605.01106v1) (`2605.01106v1`)
+- 2026-05-29 · [BudgetDraft: Acceptance-Aware Multi-View Training for Sparse-KV Speculative Decoding](https://arxiv.org/abs/2606.00144v1) (`2606.00144v1`)
+- 2026-06-30 · [From Tensor Buffer to Distributed Memory Hierarchy: A Survey of KV Cache Management for LLM Serving](https://arxiv.org/abs/2607.02574v1) (`2607.02574v1`)
+- 2025-03-01 · [Tutorial Proposal: Speculative Decoding for Efficient LLM Inference](https://arxiv.org/abs/2503.00491v1) (`2503.00491v1`)
+- 2025-01-12 · [Mell: Memory-Efficient Large Language Model Serving via Multi-GPU KV Cache Management](https://arxiv.org/abs/2501.06709v1) (`2501.06709v1`)

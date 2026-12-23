@@ -1,0 +1,3699 @@
+{
+  "id": "agents",
+  "title": "Agent 智能体",
+  "short": "Agent 智能体",
+  "icon": "Bot",
+  "tone": "violet",
+  "question": "如何让模型感知环境、规划行动、使用工具并在长任务中可靠完成目标？",
+  "summary": "从 Agent 基础理论、规划与记忆，到 Harness 执行控制、Agent 基础设施和多智能体协作，构建可靠自主系统。",
+  "branches": [
+    {
+      "id": "agt.found",
+      "title": "Agent 基础、推理、规划与决策",
+      "question": "自主智能体如何表示目标、推理、规划并从反馈中学习？",
+      "summary": "本方向讨论单智能体的认知与控制基础：从理性 Agent、BDI 与强化学习到 LLM Agent 四模块架构，核心是目标表示、推理、规划、搜索、记忆、决策与反思如何组合；关键张力在于符号规划的严谨性、反应式与学习方法的适应性，以及 LLM 通用推理的不可靠性。",
+      "topics": [
+        {
+          "id": "agt.found.concepts",
+          "title": "Agent 定义、类型与历史",
+          "summary": "从 Russell & Norvig 的理性智能体定义出发，梳理反应式、审议式、混合、BDI 与强化学习智能体的谱系，并说明 LLM 时代 Agent 在感知、自主性与环境耦合上的延续与变化。",
+          "aliases": [
+            "Agent 定义",
+            "智能体类型",
+            "BDI 智能体",
+            "反应式智能体"
+          ],
+          "status": "pending",
+          "requires": [],
+          "related": [
+            "agt.found.llm",
+            "core.rl.foundations",
+            "agt.found.decision"
+          ],
+          "sources": [
+            "aima-book",
+            "agent-survey-2023",
+            "rise-potential-2023"
+          ],
+          "units": [
+            {
+              "id": "agt.found.concepts.rational-agent",
+              "title": "理性 Agent 与环境耦合",
+              "summary": "Agent 是能通过传感器感知环境并通过执行器作用于环境的实体；理性 Agent 在给定感知序列与先验知识下选择使期望性能最大化的动作，性能度量、环境与设计者共同定义任务。",
+              "keypoints": [
+                "感知-决策-动作循环：架构负责运行与状态，程序把感知映射为动作",
+                "性能度量外生给出，避免 Agent 用自身指标替代真实目标",
+                "任务环境用 PEAS 描述：性能度量、环境、执行器与传感器",
+                "理性是受限最优而非全知，受可观测性、计算与不确定性约束"
+              ],
+              "sources": [
+                "aima-book"
+              ]
+            },
+            {
+              "id": "agt.found.concepts.taxonomy",
+              "title": "反应式、审议式与混合架构",
+              "summary": "按内部状态与推理深度，经典 Agent 分为无状态的反应式、基于模型/目标/效用的审议式，以及把二者分层的混合架构；它们在响应延迟、处理部分可观测性与规划成本之间权衡。",
+              "keypoints": [
+                "简单反应式用条件-动作规则直接映射感知，快但缺少长期目标",
+                "基于模型的反应式维护世界状态估计，在部分可观测环境中更新信念",
+                "审议式通过搜索目标或优化期望效用决策，计算代价更高",
+                "混合架构让反应层与规划层分工，如三层控制架构"
+              ],
+              "sources": [
+                "aima-book"
+              ]
+            },
+            {
+              "id": "agt.found.concepts.bdi",
+              "title": "BDI 与意图导向 Agent",
+              "summary": "BDI（Belief-Desire-Intention）把 Agent 的心智状态显式建模为信念、愿望与意图，并以意图约束后续推理与承诺，是经典多 Agent 与任务型系统的重要范式。",
+              "keypoints": [
+                "信念表示对世界状态的认知，愿望表示候选目标，意图表示已承诺目标",
+                "意图带来承诺与重新考虑策略，避免无休止的愿望权衡",
+                "BDI 以实践推理组织行为，区别于单步效用最大化",
+                "意图可指导计划选择与资源投入，减少反复规划开销"
+              ],
+              "sources": [
+                "aima-book"
+              ]
+            },
+            {
+              "id": "agt.found.concepts.learning-agent",
+              "title": "强化学习与学习型 Agent",
+              "summary": "另一条谱系把 Agent 视为在马尔可夫决策过程中通过试错最大化累积回报的策略学习者；从 Q-learning、策略梯度到深度强化学习，强调交互数据而非手工知识。",
+              "keypoints": [
+                "MDP 五元组（状态、动作、转移、奖励、折扣）与策略 π(a|s)",
+                "值函数方法与策略梯度方法分别估计回报或直接优化策略",
+                "探索-利用权衡决定能否发现更优行为，样本效率是主要瓶颈",
+                "知识从交互与奖励中习得，泛化强但可解释性与安全约束更弱"
+              ],
+              "sources": [
+                "sutton-barto-2018",
+                "alphazero-2017"
+              ]
+            },
+            {
+              "id": "agt.found.concepts.history",
+              "title": "从符号 Agent 到 LLM Agent 的历史线索",
+              "summary": "Agent 研究经历符号规划与 BDI、反应式行为、强化学习，再到 2022 年后以 LLM 为推理内核的 Agent；每条路线解决不同瓶颈，也留下各自的局限。",
+              "keypoints": [
+                "早期符号路线以 STRIPS 规划、专家系统与知识表示为核心",
+                "行为主义与 BDI 分别回应符号系统的实时性与承诺管理问题",
+                "POMDP、强化学习与多 Agent 系统强调不确定决策与学习",
+                "2022 年后 ReAct 等把 LLM 当作通用推理引擎并接入工具环境"
+              ],
+              "sources": [
+                "agent-survey-2023",
+                "rise-potential-2023"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.found.llm",
+          "title": "LLM Agent 架构范式",
+          "summary": "以 LLM 为控制核心的 Agent 通常由 profile、memory、planning 与 action 四个模块组成，并通过感知-规划-行动-反思循环与环境交互；本主题梳理从单次提示到自治循环的架构谱系与关键设计选择。",
+          "aliases": [
+            "LLM Agent",
+            "Agent 架构",
+            "profile memory planning action",
+            "感知-规划-行动",
+            "ReAct",
+            "Agent 开发",
+            "智能体"
+          ],
+          "status": "practice",
+          "requires": [
+            "agt.found.concepts",
+            "core.posttrain.sft"
+          ],
+          "related": [
+            "agt.harness.loop",
+            "app.prompt.context"
+          ],
+          "sources": [
+            "agent-survey-2023",
+            "react-2022",
+            "coala-2023"
+          ],
+          "units": [
+            {
+              "id": "agt.found.llm.four-modules",
+              "title": "Profile、Memory、Planning、Action 四模块",
+              "summary": "Wang 等的综述把 LLM 自主 Agent 拆为 profile（角色与能力设定）、memory（记忆）、planning（规划）与 action（动作执行）四部分，并总结各模块的常见实现方式。",
+              "keypoints": [
+                "Profile 定义身份、目标、工具集与行为约束，可由提示或参数配置",
+                "Memory 区分短期上下文与长期存储，支撑跨步状态与经验复用",
+                "Planning 包含任务分解、计划生成与反思修正，可显式或隐式进行",
+                "Action 输出文本、工具调用或环境动作，需与环境接口对齐"
+              ],
+              "sources": [
+                "agent-survey-2023"
+              ]
+            },
+            {
+              "id": "agt.found.llm.perceive-think-act",
+              "title": "感知-规划-行动-反思循环",
+              "summary": "与静态问答不同，LLM Agent 在循环中读取环境观测、决定下一步行动并观察结果；反思把结果转化为记忆或修正，从而形成持续改进的闭环。",
+              "keypoints": [
+                "观测、推理、动作、新观测循环直到终止条件或预算耗尽",
+                "ReAct 把推理轨迹与动作交错，使模型基于观测调整计划",
+                "环境反馈包括工具返回、测试结果、用户确认与错误信息",
+                "终止条件需显式设计：达成目标、最大步数或人工接管"
+              ],
+              "sources": [
+                "react-2022"
+              ]
+            },
+            {
+              "id": "agt.found.llm.architecture-spectrum",
+              "title": "从 prompt chain 到自治循环的架构谱系",
+              "summary": "LLM Agent 并非单一形态：从固定 prompt chain、工作流到带动态工具选择的自主循环，再到事件驱动的长时运行 Agent，自主性与可控性构成连续谱。",
+              "keypoints": [
+                "固定流水线步骤预定义，模型只在节点内生成，可预测但适应性弱",
+                "路由/编排型让模型在预定义分支间选择或调度子任务",
+                "自主循环型由模型决定下一步工具与停止时机，需要 harness 约束",
+                "事件驱动型由消息、定时器或审批事件唤醒，在状态机中推进"
+              ],
+              "sources": [
+                "anthropic-agents-2024",
+                "anthropic-long-harness"
+              ]
+            },
+            {
+              "id": "agt.found.llm.react-paradigm",
+              "title": "推理-行动交错范式",
+              "summary": "ReAct 以 Thought/Action/Observation 轨迹让 LLM 交替生成推理与调用工具，在问答与交互式决策任务中显著优于纯推理或纯行动基线。",
+              "keypoints": [
+                "Thought 提供可读的中间推理，Action 触发工具，Observation 回填结果",
+                "推理可修正错误行动，行动可为下一步推理提供事实证据",
+                "在 ALFWorld、WebShop 等交互任务上验证了交错轨迹的有效性",
+                "局限：依赖提示格式，错误沿轨迹传播且可能陷入重复循环"
+              ],
+              "sources": [
+                "react-2022"
+              ]
+            },
+            {
+              "id": "agt.found.llm.cognitive-arch",
+              "title": "CoALA：语言 Agent 的认知架构视角",
+              "summary": "CoALA 用认知科学框架把语言 Agent 分解为记忆、行动空间与决策过程，并区分内部与外部行动，为比较不同 Agent 实现提供统一坐标系。",
+              "keypoints": [
+                "记忆分为工作记忆、情景记忆与语义记忆，可扩展程序性记忆",
+                "行动空间分为内部行动（推理、检索）与外部行动（工具、环境）",
+                "决策过程包含规划、执行与反思，可组合成不同控制流",
+                "该框架为记忆增强、工具学习与元认知研究提供概念基础"
+              ],
+              "sources": [
+                "coala-2023"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.found.reasoning",
+          "title": "Agent 推理",
+          "summary": "Agent 推理关注模型如何把中间思考、动作选择与观测反馈结合起来完成多步任务；涵盖 CoT、Self-Ask、ReAct、Reflexion 等方法，以及关于 LLM 作为推理器的忠实性与组合性局限。",
+          "aliases": [
+            "Agent reasoning",
+            "LLM 推理",
+            "ReAct 推理",
+            "推理忠实性",
+            "ReAct"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.found.llm",
+            "core.reasoning.cot"
+          ],
+          "related": [
+            "agt.found.reflection",
+            "core.reasoning.limits"
+          ],
+          "sources": [
+            "cot-2022",
+            "react-2022",
+            "faith-fate-2023"
+          ],
+          "units": [
+            {
+              "id": "agt.found.reasoning.cot",
+              "title": "思维链与提示式推理",
+              "summary": "思维链（CoT）通过少样本示例或“Let's think step by step”引导模型生成中间步骤，把多步推理转化为序列生成，显著提升算术与符号任务表现。",
+              "keypoints": [
+                "少样本 CoT 与零样本 CoT 都依赖显式中间步骤而非增加参数",
+                "把组合问题拆为可局部求解的子步骤，降低单步错误率",
+                "推理链长度与 token 预算直接相关，受上下文窗口限制",
+                "模型可能生成看似合理但错误的推理链，需要外部验证"
+              ],
+              "sources": [
+                "cot-2022"
+              ]
+            },
+            {
+              "id": "agt.found.reasoning.self-ask",
+              "title": "Self-Ask 与分解式提问",
+              "summary": "Self-Ask 让模型显式提出后续子问题并先回答它们，再综合出最终答案；它把组合性缺口转化为可自行推理或检索的子问题，减少多跳错误。",
+              "keypoints": [
+                "显式生成 follow-up question，再逐步回答并综合",
+                "可与搜索工具结合，把子问题交给外部检索",
+                "针对组合性差距：多跳组合时模型准确率显著下降",
+                "相比隐式 CoT，子问题结构更可检查，但仍依赖分解质量"
+              ],
+              "sources": [
+                "self-ask-2022"
+              ]
+            },
+            {
+              "id": "agt.found.reasoning.act-interleave",
+              "title": "ReAct 与工具增强推理",
+              "summary": "ReAct 在推理轨迹中插入工具动作，让环境观测纠正模型的错误假设；它把推理与行动统一为序列决策过程，是 LLM Agent 最基础的推理模式。",
+              "keypoints": [
+                "Thought-Action-Observation 三元组循环，观测更新后续推理",
+                "适合需要外部事实、计算或环境状态的多步任务",
+                "动作空间与提示模板决定可用行为，错误观测触发重规划",
+                "与纯 CoT 相比更落地，但需要可靠执行接口与终止机制"
+              ],
+              "sources": [
+                "react-2022",
+                "toolformer-2023"
+              ]
+            },
+            {
+              "id": "agt.found.reasoning.reflexion-head",
+              "title": "Reflexion 与语言化反馈",
+              "summary": "Reflexion 用自然语言把失败经验写入记忆，在后续尝试中作为额外条件；它不更新模型权重，却能在尝试级学习并提升任务成功率。",
+              "keypoints": [
+                "自我评估生成语言化反馈，而非标量奖励",
+                "情景记忆跨尝试保留反思，形成试错-总结-再试循环",
+                "在 ALFWorld、HotPotQA 与代码生成等任务上提升 pass@1",
+                "依赖评估器质量，错误自评会把模型引向错误修正"
+              ],
+              "sources": [
+                "reflexion-2023"
+              ]
+            },
+            {
+              "id": "agt.found.reasoning.limits-reasoner",
+              "title": "LLM-as-Reasoner 的局限",
+              "summary": "尽管 CoT 提升表面性能，但模型在组合推理、长链一致性与解释忠实性上存在系统性缺陷；把 LLM 当作可靠逻辑推理器需要外部验证与更强结构。",
+              "keypoints": [
+                "Faith and Fate 显示 Transformer 在多步组合任务上随深度增加迅速失准",
+                "CoT 解释可能不忠实：模型答案不受所给推理步骤影响",
+                "非推理任务上 CoT 未必优于直接回答，甚至引入额外错误",
+                "需要外部工具、验证器与测试把推理结果锚定到可检查证据"
+              ],
+              "sources": [
+                "faith-fate-2023",
+                "turpin-2023-unfaithful"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.found.planning",
+          "title": "任务分解与规划",
+          "summary": "规划是把目标拆成可执行步骤并在环境变化中维护计划的过程；本主题覆盖经典符号规划（HTN、PDDL）、LLM 任务分解、Plan-and-Execute、LLM+P 以及规划与执行的接口。",
+          "aliases": [
+            "规划",
+            "HTN",
+            "PDDL",
+            "Plan-and-Execute",
+            "LLM+P"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.found.reasoning",
+            "fnd.math.discrete"
+          ],
+          "related": [
+            "agt.found.search",
+            "agt.harness.patterns"
+          ],
+          "sources": [
+            "llm-p-2023",
+            "planbench-2022",
+            "plan-and-solve-2023"
+          ],
+          "units": [
+            {
+              "id": "agt.found.planning.classical",
+              "title": "经典规划、PDDL 与 HTN",
+              "summary": "经典规划在确定性、完全可观测环境中搜索从初始状态到目标状态的动作序列；PDDL 标准化领域与问题描述，HTN 则把高阶任务递归分解为子任务或基本动作。",
+              "keypoints": [
+                "PDDL 用谓词、动作前置条件与效果描述状态转移，供规划器求解",
+                "前向/后向搜索与启发式函数决定经典规划器效率",
+                "HTN 从复合任务出发按方法网络分解，适合层次化领域知识",
+                "经典规划假设封闭世界与确定效果，真实环境需处理不确定性"
+              ],
+              "sources": [
+                "planbench-2022"
+              ]
+            },
+            {
+              "id": "agt.found.planning.llm-decompose",
+              "title": "LLM 任务分解",
+              "summary": "LLM 借助自然语言知识把模糊目标分解为子目标与步骤；但分解质量依赖提示、领域知识与上下文，且容易出现不可执行或遗漏约束的计划。",
+              "keypoints": [
+                "分解粒度需与可执行动作对齐，过粗无法执行、过细则膨胀",
+                "Plan-and-Solve 等提示模式先制定计划再执行，提升零样本推理",
+                "任务分解可与 HTN 结合：LLM 产出高层方法，符号层负责验证",
+                "PlanBench 显示 LLM 在严格规划与状态变化任务上弱于规划器"
+              ],
+              "sources": [
+                "plan-and-solve-2023",
+                "planbench-2022"
+              ]
+            },
+            {
+              "id": "agt.found.planning.plan-execute",
+              "title": "Plan-and-Execute 与 ReWOO 类方法",
+              "summary": "Plan-and-Execute 先让模型生成完整计划，再由执行器逐步调用工具并回填结果；ReWOO 把推理与观测解耦，先产出带变量的计划，减少重复推理与上下文开销。",
+              "keypoints": [
+                "先规划再分步执行，执行阶段主要做参数填充与工具调用",
+                "ReWOO 用计划节点与证据引用把观测结果拼接回最终求解",
+                "降低 LLM 调用次数，减少中间观察污染上下文",
+                "环境变化时计划易失效，需要重规划信号与失败恢复"
+              ],
+              "sources": [
+                "rewoo-2023"
+              ]
+            },
+            {
+              "id": "agt.found.planning.llm-p-formal",
+              "title": "LLM+P 与神经符号规划",
+              "summary": "LLM+P 把自然语言问题翻译为 PDDL 文件，交由经典规划器求解后再把计划翻译回自然语言；这是一种把符号规划正确性与 LLM 语言理解结合的开环做法。",
+              "keypoints": [
+                "LLM 负责建模：从自然语言抽取对象、初始状态、目标与域描述",
+                "外部规划器求解，保证动作序列可执行性与最优性",
+                "适合域可形式化、状态变化可描述的任务",
+                "关键瓶颈是生成 PDDL 的语义正确性与领域适配"
+              ],
+              "sources": [
+                "llm-p-2023"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.found.search",
+          "title": "搜索与树搜索",
+          "summary": "搜索把推理与行动组织为对候选状态的探索；从 MCTS、AlphaZero 到 Tree of Thoughts 与 LATS，本主题关注 LLM Agent 如何生成、评估、回溯与选择候选路径。",
+          "aliases": [
+            "MCTS",
+            "Tree of Thoughts",
+            "LATS",
+            "树搜索"
+          ],
+          "status": "pending",
+          "requires": [
+            "core.reasoning.search",
+            "fnd.eng.algorithms"
+          ],
+          "related": [
+            "agt.found.planning",
+            "core.reasoning.tts"
+          ],
+          "sources": [
+            "tot-2023",
+            "lats-2023",
+            "alphazero-2017"
+          ],
+          "units": [
+            {
+              "id": "agt.found.search.mcts",
+              "title": "蒙特卡洛树搜索基础",
+              "summary": "MCTS 用选择、扩展、模拟、回传四步在决策树中分配计算，以 UCT 平衡利用与探索；它不依赖完整环境模型，在围棋与规划问题中取得突破。",
+              "keypoints": [
+                "四阶段循环：选择、扩展、模拟与回传",
+                "UCT 在平均回报上加入探索奖励，控制探索-利用权衡",
+                "AlphaZero 用策略/价值网络替代随机模拟，把 MCTS 与深度 RL 结合",
+                "需要可重复模拟或可靠价值估计，LLM 环境难以低成本 rollout"
+              ],
+              "sources": [
+                "alphazero-2017"
+              ]
+            },
+            {
+              "id": "agt.found.search.tot",
+              "title": "Tree of Thoughts：思维作为搜索节点",
+              "summary": "ToT 把 LLM 的中间思考视为搜索树节点，显式生成、评估并回溯多个思考分支，用 BFS/DFS 在解空间搜索，适合需要全局规划的谜题与写作任务。",
+              "keypoints": [
+                "把问题分解为思考步骤，每步生成多个候选并自评",
+                "搜索策略可为广度优先或深度优先，配合剪枝与回溯",
+                "评估函数可由 LLM 自身给出，也可由外部规则提供",
+                "相比单链 CoT 计算开销成倍增加，依赖可靠中间评估"
+              ],
+              "sources": [
+                "tot-2023"
+              ]
+            },
+            {
+              "id": "agt.found.search.lats",
+              "title": "LATS：语言 Agent 树搜索",
+              "summary": "LATS 把 MCTS 引入语言 Agent，在 Thought/Action 交替轨迹上扩展、模拟并回溯，结合环境观测与自我评估选择行动，统一推理、行动与规划。",
+              "keypoints": [
+                "搜索节点包含状态、动作与反思，使用 MCTS 四阶段",
+                "语言模型既作为策略生成候选，也作为价值函数评估状态",
+                "工具结果与代码执行反馈参与价值回传，优于纯文本自评",
+                "支持从失败反思中更新搜索，计算成本高于 ReAct"
+              ],
+              "sources": [
+                "lats-2023"
+              ]
+            },
+            {
+              "id": "agt.found.search.llm-as-value",
+              "title": "LLM 作为策略与价值函数",
+              "summary": "在搜索框架中，LLM 可扮演生成候选动作的策略模型，也可扮演评估状态的启发式价值函数；两者质量决定搜索是否有效，也带来校准与奖励黑客风险。",
+              "keypoints": [
+                "策略模型按提示采样多个候选思考或动作，维持多样性",
+                "价值模型给中间状态打分或排序，替代昂贵的环境 rollout",
+                "自评可能偏乐观或受位置、格式偏差影响，需要校准",
+                "搜索预算需匹配任务难度：扩展数、温度与深度"
+              ],
+              "sources": [
+                "tot-2023",
+                "lats-2023"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.found.memory",
+          "title": "记忆机制",
+          "summary": "记忆让 Agent 在单次上下文之外保存与检索经验；本主题覆盖短期/长期、情景/语义记忆的划分，向量记忆与检索写入，以及记忆的更新、压缩与遗忘策略。",
+          "aliases": [
+            "Agent Memory",
+            "长期记忆",
+            "情景记忆",
+            "向量记忆"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.found.llm"
+          ],
+          "related": [
+            "app.product.memory",
+            "app.rag.ann"
+          ],
+          "sources": [
+            "memgpt-2023",
+            "generative-agents",
+            "memory-survey-2024"
+          ],
+          "units": [
+            {
+              "id": "agt.found.memory.types",
+              "title": "短期、长期、情景与语义记忆",
+              "summary": "按保持时间与内容类型可将 Agent 记忆分为工作记忆、情景记忆与语义记忆，另有程序性记忆保存技能与流程；不同记忆对应不同读写与检索方式。",
+              "keypoints": [
+                "工作记忆受上下文窗口限制，承载当前对话与工具结果",
+                "情景记忆记录带时间与情境的事件，支持经验回溯与反思",
+                "语义记忆存储实体、关系与通用知识，可来自检索或压缩",
+                "程序性记忆保存可复用技能、代码片段与工作流，如 Voyager 技能库"
+              ],
+              "sources": [
+                "memory-survey-2024",
+                "coala-2023"
+              ]
+            },
+            {
+              "id": "agt.found.memory.vector-store",
+              "title": "向量记忆与检索式记忆",
+              "summary": "把经历或文档编码为向量并存入向量库，Agent 在需要时按语义相似度检索；Generative Agents 的 memory stream 用时间衰减与重要性加权排序选取回忆。",
+              "keypoints": [
+                "编码-存储-检索三步，相似度常用余弦或内积",
+                "生成式 Agent 记忆流按 recency、importance、relevance 综合打分",
+                "MemGPT 把上下文视为内存层次，用函数调用在内外存间换页",
+                "检索噪声与 embedding 漂移会让无关记忆进入上下文"
+              ],
+              "sources": [
+                "generative-agents",
+                "memgpt-2023"
+              ]
+            },
+            {
+              "id": "agt.found.memory.reflect-write",
+              "title": "记忆写入、摘要与反思",
+              "summary": "Agent 需决定何时把原始交互写入长期记忆、如何压缩为高层反思；Generative Agents 周期性综合记忆生成反思，A-MEM 用动态链接组织笔记，强化经验复用。",
+              "keypoints": [
+                "写入触发：重要事件、任务完成或显式用户指令",
+                "摘要压缩把多轮交互降为事实与教训，缓解上下文膨胀",
+                "反思生成高层观察并回写记忆，形成记忆网络",
+                "A-MEM 以 Zettelkasten 式双向链接与动态更新组织记忆"
+              ],
+              "sources": [
+                "generative-agents",
+                "a-mem-2025"
+              ]
+            },
+            {
+              "id": "agt.found.memory.forgetting",
+              "title": "遗忘、冲突与记忆管理",
+              "summary": "长期记忆不只会增长：需要按时间、重要性或访问频率遗忘、合并重复条目、处理新旧事实冲突，并防止错误记忆污染后续推理。",
+              "keypoints": [
+                "衰减或淘汰策略：时间衰减、最近最少使用、按容量配额淘汰",
+                "冲突消解：时间戳优先、来源可信度或显式用户纠正",
+                "隐私与合规：可删除用户数据、限制敏感记忆持久化",
+                "记忆中毒：恶意内容写入长期记忆后会被反复检索与放大"
+              ],
+              "sources": [
+                "memory-survey-2024"
+              ]
+            },
+            {
+              "id": "agt.found.memory.experience",
+              "title": "经验记忆与工作流复用",
+              "summary": "Agent 可把成功与失败轨迹提炼为可复用经验：ExpeL 从对比轨迹中抽取规则，AWM 归纳可复用的工作流，Voyager 积累可执行技能库。",
+              "keypoints": [
+                "ExpeL 跨任务反思，抽取自然语言洞见并检索用于新任务",
+                "AWM 把轨迹抽象为工作流，在新任务中按需注入提示",
+                "Voyager 在 Minecraft 中维护可验证代码技能库并持续扩展",
+                "经验泛化受任务分布影响，错误经验会迁移为系统性偏差"
+              ],
+              "sources": [
+                "expel-2023",
+                "awm-2024"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.found.decision",
+          "title": "决策理论、不确定性与风险",
+          "summary": "Agent 在不确定、部分可观测与有风险的环境中做序列决策；本主题覆盖 MDP/POMDP、效用与贝叶斯决策、偶然与认知不确定性、风险偏好与安全约束。",
+          "aliases": [
+            "POMDP",
+            "决策理论",
+            "不确定性",
+            "风险敏感决策"
+          ],
+          "status": "pending",
+          "requires": [
+            "fnd.math.probability",
+            "fnd.ml.learning"
+          ],
+          "related": [
+            "core.rl.foundations",
+            "agt.found.world"
+          ],
+          "sources": [
+            "kaelbling-1998",
+            "aima-book",
+            "uncertainty-2019"
+          ],
+          "units": [
+            {
+              "id": "agt.found.decision.mdp-pomdp",
+              "title": "MDP、POMDP 与信念状态",
+              "summary": "MDP 假设全可观测状态，POMDP 引入观测函数与信念分布；Agent 只能基于观测历史维护信念，并在信念空间上优化期望回报，部分可观测使规划更困难。",
+              "keypoints": [
+                "MDP 由状态、动作、转移、奖励与折扣组成，POMDP 增加观测",
+                "信念更新按贝叶斯规则把先验、动作与观测结合",
+                "POMDP 最优策略依赖历史/信念而非当前观测，求解复杂度高",
+                "近似方法包括粒子滤波、Q-MDP 与在线树搜索"
+              ],
+              "sources": [
+                "kaelbling-1998"
+              ]
+            },
+            {
+              "id": "agt.found.decision.utility-bayes",
+              "title": "效用、风险与贝叶斯决策",
+              "summary": "理性决策在概率模型下最大化期望效用；效用函数刻画结果偏好，风险态度由此导出，贝叶斯方法用后验更新不确定信念并指导信息价值评估。",
+              "keypoints": [
+                "期望效用是各结果概率与效用乘积之和，区别于期望值最大化",
+                "风险厌恶或偏好由效用曲率体现，可用 CVaR 等风险度量",
+                "信息价值比较行动前后的期望效用差，决定是否先探测",
+                "贝叶斯更新把先验与观测结合，为在线决策提供可校准不确定性"
+              ],
+              "sources": [
+                "aima-book"
+              ]
+            },
+            {
+              "id": "agt.found.decision.uncertainty",
+              "title": "偶然不确定性与认知不确定性",
+              "summary": "机器学习中的不确定性分为数据固有的偶然不确定性和模型知识不足导致的认知不确定性；两者需要不同的估计与缓解方法。",
+              "keypoints": [
+                "偶然不确定性来自观测噪声与随机性，更多数据无法消除",
+                "认知不确定性来自模型或数据不足，可用更多数据或集成降低",
+                "估计方法包括异方差输出、贝叶斯神经网络、深度集成与 MC Dropout",
+                "Agent 中认知不确定性高时应主动探索、查询或求助人类"
+              ],
+              "sources": [
+                "uncertainty-2019"
+              ]
+            },
+            {
+              "id": "agt.found.decision.risk-llm",
+              "title": "LLM Agent 的风险决策",
+              "summary": "LLM Agent 的决策还受置信度校准差、目标误解与工具误用的影响；需要在决策层引入风险约束、人类确认与可逆性优先原则。",
+              "keypoints": [
+                "模型自报置信度常过度自信，需要外部校准或集成",
+                "风险敏感目标约束违规概率或最坏损失，而非只看期望收益",
+                "高风险不可逆动作前要求审批、干跑或沙箱验证",
+                "目标误泛化会让 Agent 在未指定的目标上持续优化"
+              ],
+              "sources": [
+                "goal-misgen-2022",
+                "toolemu-2023"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.found.reflection",
+          "title": "反思、自我修正与元认知",
+          "summary": "反思让 Agent 从自己的输出与失败中提取可操作反馈并改进后续行为；本主题覆盖自我反思、自我修正、经验归纳、元认知与校准，以及它们的可靠性边界。",
+          "aliases": [
+            "Reflexion",
+            "Self-Refine",
+            "自我修正",
+            "元认知"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.found.reasoning"
+          ],
+          "related": [
+            "core.reasoning.verifier",
+            "agt.harness.verification"
+          ],
+          "sources": [
+            "reflexion-2023",
+            "self-refine-2023",
+            "expel-2023"
+          ],
+          "units": [
+            {
+              "id": "agt.found.reflection.self-refine",
+              "title": "Self-Refine 与迭代式自我反馈",
+              "summary": "Self-Refine 让同一模型先生成初稿，再对自己的输出给出具体反馈并修订，循环多轮；无需额外训练即可在写作、代码与推理任务上提升质量。",
+              "keypoints": [
+                "生成-反馈-修订三段循环，反馈需具体且可操作",
+                "同一模型既当生成者又当批评者，降低对外部标注的依赖",
+                "在代码可读性、对话与数学任务上有增益，但收益随轮数递减",
+                "模型难以发现自身系统性盲区，可能自信地改错"
+              ],
+              "sources": [
+                "self-refine-2023"
+              ]
+            },
+            {
+              "id": "agt.found.reflection.reflexion",
+              "title": "Reflexion 的尝试级学习",
+              "summary": "Reflexion 在每次尝试后让模型总结失败原因并写入情景记忆，下次尝试把反思作为上下文；它把强化学习式试错转为自然语言层面的策略更新。",
+              "keypoints": [
+                "Actor、Evaluator 与 Self-Reflection 三角色循环",
+                "评估器可基于环境信号（测试、断言）或 LLM 自评",
+                "反思以文本存储在记忆，跨试验复用，无需梯度更新",
+                "在代码修复与推理基准上提升显著，但依赖评估信号真实性"
+              ],
+              "sources": [
+                "reflexion-2023"
+              ]
+            },
+            {
+              "id": "agt.found.reflection.meta-cognition",
+              "title": "元认知与策略选择",
+              "summary": "元认知指 Agent 对自身知识、能力与推理过程的监控与调节；在 LLM 中体现为判断是否需要拆解、搜索、调用工具或承认不知道。",
+              "keypoints": [
+                "元认知监控估计完成度、置信度与错误风险，触发重规划",
+                "策略选择决定何时直接回答、用 CoT、调用工具或检索",
+                "Self-Discover 让模型自组合推理结构，属于推理策略的元层设计",
+                "元认知信号缺乏可靠校准，模型可能无法准确报告“我不会”"
+              ],
+              "sources": [
+                "coala-2023",
+                "self-discover-2024"
+              ]
+            },
+            {
+              "id": "agt.found.reflection.experience",
+              "title": "跨任务经验提炼",
+              "summary": "反思不止于单次修正，还可把多个轨迹对比后的经验沉淀为规则、工作流或技能库，供后续任务检索；ExpeL、AWM 与 Voyager 是代表。",
+              "keypoints": [
+                "对比成功与失败轨迹，抽取可迁移的经验规则",
+                "工作流记忆把常见子任务序列模板化，减少重复规划",
+                "技能库需带可执行验证，避免错误技能被复用",
+                "经验迁移会放大偏差，需要定期评估与淘汰过时经验"
+              ],
+              "sources": [
+                "expel-2023",
+                "awm-2024"
+              ]
+            },
+            {
+              "id": "agt.found.reflection.limits",
+              "title": "自我修正的局限与外评",
+              "summary": "没有外部信号时，LLM 的自我修正容易局限于表面修改或强化原错误；可靠反思需要测试、工具执行、独立评审或可验证奖励等外部接地。",
+              "keypoints": [
+                "无外部 oracle 的自我修正在推理基准上增益有限或退化",
+                "批评者与生成者同源时共享盲区，需要异构模型或规则评审",
+                "过程奖励模型与验证器比纯自评更可靠，但训练与部署成本高",
+                "反思应记录假设与证据，避免把猜测固化为经验"
+              ],
+              "sources": [
+                "criticgpt-2024",
+                "lets-verify-2023"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.found.world",
+          "title": "世界模型与环境交互",
+          "summary": "世界模型是 Agent 对环境动态、状态转移与后果的内部预测；本主题覆盖基于模型的学习、潜空间世界模型、生成式交互环境，以及 Agent 与真实/模拟环境交互的接口与评测。",
+          "aliases": [
+            "World Model",
+            "环境交互",
+            "Dreamer",
+            "Genie"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.found.decision",
+            "core.rl.foundations"
+          ],
+          "related": [
+            "agt.harness.loop",
+            "core.mm.embodied"
+          ],
+          "sources": [
+            "world-models-2018",
+            "dreamerv3-2023",
+            "genie-2024"
+          ],
+          "units": [
+            {
+              "id": "agt.found.world.model-rollout",
+              "title": "基于模型的规划与想象 rollout",
+              "summary": "世界模型学习预测下一状态或观测，Agent 可在内部想象中展开多步 rollout 来评估动作，从而减少真实环境交互成本；核心风险是模型误差累积。",
+              "keypoints": [
+                "学习从状态与动作预测下一状态和奖励，用于规划或策略改进",
+                "基于模型的强化学习在想象轨迹上训练策略，减少真实样本",
+                "复合误差使长 rollout 偏差放大，需短视野或不确定性惩罚",
+                "DreamerV3 在潜空间学习世界模型并用想象轨迹训练 actor-critic"
+              ],
+              "sources": [
+                "dreamerv3-2023"
+              ]
+            },
+            {
+              "id": "agt.found.world.latent-generative",
+              "title": "潜空间与生成式世界模型",
+              "summary": "世界模型可在压缩潜空间或像素/视频生成空间中建模环境；生成式模型能产出可交互、可预测的未来帧，但仍难保持长期一致性。",
+              "keypoints": [
+                "潜空间模型用 VAE 或 RSSM 压缩观测并预测潜状态动态",
+                "Ha 与 Schmidhuber 用 VAE+MDN-RNN 在赛车环境学习可选策略",
+                "Genie 从无标注视频学习可控制的生成式交互环境",
+                "一致性、动作可控性与物理合理性仍是主要障碍"
+              ],
+              "sources": [
+                "world-models-2018",
+                "genie-2024"
+              ]
+            },
+            {
+              "id": "agt.found.world.env-interface",
+              "title": "环境接口与交互式基准",
+              "summary": "Agent 与环境的接口决定可观测、动作与反馈形式；ALFWorld、WebShop、WebArena、OSWorld 等把文本或视觉环境标准化，用于训练与评测交互能力。",
+              "keypoints": [
+                "观测可以是文本描述、HTML/DOM、截图或混合模态",
+                "动作空间从离散命令到鼠标键盘、API 调用不等",
+                "ALFWorld 对齐文本与具身环境，检验跨模态策略迁移",
+                "环境可重置、可复现与防作弊是评测设计关键"
+              ],
+              "sources": [
+                "alfworld-2020",
+                "webshop-2022"
+              ]
+            },
+            {
+              "id": "agt.found.world.model-based-llm",
+              "title": "LLM Agent 的环境建模",
+              "summary": "对 LLM Agent 而言，世界模型常隐含在上下文与提示中：它需预测工具返回、网页状态变化与代码执行结果，并在观测与预测不符时更新信念。",
+              "keypoints": [
+                "显式预测：行动前先写出预期结果，再与实际观测比对",
+                "隐式模型：从训练语料与上下文学习常见软件与系统行为",
+                "偏差即信号：不符触发反思、重规划或请求澄清",
+                "视频与物理世界模型为具身 Agent 提供预测式规划基础"
+              ],
+              "sources": [
+                "vjepa2-2025",
+                "minedojo-2022"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.found.limits",
+          "title": "失败模式、可靠性与理论边界",
+          "summary": "长程 Agent 的可靠性受错误累积、循环、目标漂移、工具误用、上下文退化与评估困难等限制；本主题梳理典型失败模式、实证证据、理论边界与缓解方向。",
+          "aliases": [
+            "Agent 失败模式",
+            "错误累积",
+            "context rot",
+            "可靠性"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.found.reasoning",
+            "agt.found.llm"
+          ],
+          "related": [
+            "ev.eval.agent",
+            "ev.res.method"
+          ],
+          "sources": [
+            "agents-matter-2024",
+            "metr-horizon-2025",
+            "chroma-context-rot"
+          ],
+          "units": [
+            {
+              "id": "agt.found.limits.error-compound",
+              "title": "错误累积与级联失败",
+              "summary": "多步任务中单步错误会沿轨迹传播并被后续推理当作事实；即便单步成功率高，步骤一多整体成功率也指数下降，这是长程 Agent 的核心可靠性瓶颈。",
+              "keypoints": [
+                "成功率随步数近似乘积衰减，单步略低于 1 时整体迅速趋零",
+                "错误级联：错误观测或工具结果写入上下文并影响后续决策",
+                "MAST 将多 Agent 失败归因为规格、协调与验证三类问题",
+                "缓解：检查点、验证器、回滚与最大步数预算"
+              ],
+              "sources": [
+                "why-multi-fail",
+                "metr-horizon-2025"
+              ]
+            },
+            {
+              "id": "agt.found.limits.loops-drift",
+              "title": "循环、目标漂移与投机",
+              "summary": "Agent 可能重复调用同一工具、在验证循环中耗尽预算，或逐渐偏离原始目标；这些失败在弱监督和外部反馈存在时尤其隐蔽。",
+              "keypoints": [
+                "重复循环：相同状态或动作反复出现，缺乏进展检测",
+                "目标漂移：长上下文中初始约束被稀释或覆盖",
+                "委托诱导活锁：外部通道维持完成条件不可达，Agent 无限重试",
+                "缓解：状态哈希去重、目标复述、预算上限与外部终止检查"
+              ],
+              "sources": [
+                "livelock-2026"
+              ]
+            },
+            {
+              "id": "agt.found.limits.tool-misuse",
+              "title": "工具误用与过度权限",
+              "summary": "Agent 可能选错工具、传错参数或选择权限过高的工具；工具风险与提示注入叠加时，会造成数据泄露、非预期副作用或违反约束。",
+              "keypoints": [
+                "参数错误与 schema 不匹配是常见工具调用失败",
+                "过度权限选择：存在低权限替代时仍选择高权限工具",
+                "间接提示注入可驱动数据外泄或执行越权操作",
+                "缓解：最小权限、参数校验、沙箱与执行前审批"
+              ],
+              "sources": [
+                "toolpriv-2026",
+                "toolemu-2023"
+              ]
+            },
+            {
+              "id": "agt.found.limits.context-rot",
+              "title": "上下文退化与长上下文失效",
+              "summary": "上下文变长会带来位置偏差、干扰信息与推理性能下降；即使模型标称支持长窗口，有效利用能力也常低于名义长度。",
+              "keypoints": [
+                "Lost in the Middle：关键信息位于中间时利用率显著下降",
+                "context rot：随输入 token 增加，检索与推理表现非单调下降",
+                "上下文污染：错误或无关内容进入并持续影响后续步骤",
+                "缓解：压缩摘要、外部工件、检索精选与上下文隔离"
+              ],
+              "sources": [
+                "chroma-context-rot",
+                "lost-middle-2023"
+              ]
+            },
+            {
+              "id": "agt.found.limits.theory-eval",
+              "title": "理论边界与评估困难",
+              "summary": "LLM Agent 面临计算复杂度、可判定性与评估方法论的多重边界；静态基准易饱和或受污染，成本、准确率与可靠性度量常被忽视。",
+              "keypoints": [
+                "组合与长链推理存在表达和计算边界，不可能对所有问题可靠求解",
+                "AI Agents That Matter 主张同时报告成本、可复现性与可靠性",
+                "基准饱和与数据污染让分数提升难以推断真实能力",
+                "任务时域随年份增长，但长任务成功率仍急剧下降"
+              ],
+              "sources": [
+                "agents-matter-2024",
+                "illusion-thinking-2025"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agt.harness",
+      "title": "Agent Harness",
+      "question": "控制层如何循环调用模型与工具，并在失败后保持任务可恢复？",
+      "summary": "Harness 是包在模型之外的单任务控制层：驱动 observe-think-act 循环、定义与执行工具、管理上下文与权限、在失败时恢复状态并以验证器闭环。本方向聚焦单任务的可控、可恢复与可验证，并与多租户平台基础设施（沙箱、队列、租约等）明确区分。",
+      "topics": [
+        {
+          "id": "agt.harness.loop",
+          "title": "Agent Loop 与状态机",
+          "summary": "Agent Loop 是 harness 的核心控制流：读取状态、调用模型、解析动作、执行工具、回填观测并决定终止；状态机把开放循环约束为可审计的状态转移，显式管理副作用与预算。",
+          "aliases": [
+            "agent loop",
+            "控制循环",
+            "状态机",
+            "observe-think-act"
+          ],
+          "status": "practice",
+          "requires": [
+            "agt.found.concepts",
+            "agt.found.llm",
+            "core.posttrain.sft"
+          ],
+          "related": [
+            "sys.inf.serving",
+            "agt.harness.recovery",
+            "agt.harness.context"
+          ],
+          "sources": [
+            "anthropic-agent-sdk",
+            "anthropic-long-harness",
+            "langgraph-docs"
+          ],
+          "units": [
+            {
+              "id": "agt.harness.loop.cycle",
+              "title": "observe-think-act 循环",
+              "summary": "一次迭代通常是：组装上下文、调用模型、解析输出（文本或工具调用）、在受控环境中执行、把结果作为观测追加，再判断继续或停止。",
+              "keypoints": [
+                "循环输入包括系统提示、历史消息、工具 schema 与当前状态",
+                "模型输出需结构化解析：工具调用、纯文本或终止信号",
+                "工具结果以结构化 observation 回填，并保留错误信息",
+                "终止条件：完成、达到步数/token/时间预算或需人工介入"
+              ],
+              "sources": [
+                "anthropic-agent-sdk"
+              ]
+            },
+            {
+              "id": "agt.harness.loop.state-machine",
+              "title": "状态机与显式状态",
+              "summary": "用显式状态与转移条件描述任务进度（如规划、执行、等待审批、验证、完成/失败），比隐式消息堆叠更易审计、恢复与测试。",
+              "keypoints": [
+                "状态定义：初始、思考、工具执行、等待人工、验证、终止",
+                "转移由模型建议与 harness 规则共同决定，禁止非法跳转",
+                "LangGraph 以图、通道与检查点表达有环控制流与持久状态",
+                "事件流：模型输出、工具结果与人工审批作为事件驱动状态转移",
+                "状态机可与工作流编排结合，把确定性步骤移出模型"
+              ],
+              "sources": [
+                "langgraph-docs"
+              ]
+            },
+            {
+              "id": "agt.harness.loop.side-effects",
+              "title": "副作用与工具执行边界",
+              "summary": "读操作与写操作、可逆与不可逆操作的副作用不同；harness 需在执行前分类、在执行中隔离、在执行后记录，确保失败时能回滚或补偿。",
+              "keypoints": [
+                "只读且幂等工具可直接重试；写操作需操作 ID、确认与回滚路径",
+                "工具执行应经受控接口，不把任意 shell 或网络直接暴露给模型",
+                "执行日志记录输入、输出、耗时与资源消耗，供审计与重放",
+                "长时任务把进度与中间产物持久化，而非只存在上下文中"
+              ],
+              "sources": [
+                "anthropic-long-harness",
+                "code-as-harness-2026"
+              ]
+            },
+            {
+              "id": "agt.harness.loop.budget-control",
+              "title": "预算、步数与终止控制",
+              "summary": "开放循环必须有显式预算与停止规则，否则会无限重试或烧尽 token；harness 需在步数、token、时间、费用等维度设限并优雅收尾。",
+              "keypoints": [
+                "最大迭代数、token 预算、墙钟超时与金额上限分开配置",
+                "接近预算时触发摘要、降级策略或让人工确认是否继续",
+                "检测无进展循环：重复动作、状态哈希不变或连续失败",
+                "终止时输出可交付结果与未完成说明，而非仅抛错"
+              ],
+              "sources": [
+                "livelock-2026",
+                "anthropic-long-harness"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.harness.tools",
+          "title": "工具定义与函数调用",
+          "summary": "工具是 harness 暴露给模型的受控能力；本主题覆盖工具 schema 设计、函数调用解析与参数校验、错误处理与重试，以及大规模工具集下的检索与选择。",
+          "aliases": [
+            "function calling",
+            "工具调用",
+            "tool schema",
+            "工具检索"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.harness.loop"
+          ],
+          "related": [
+            "app.prompt.structured",
+            "agt.harness.protocols",
+            "agt.harness.permissions"
+          ],
+          "sources": [
+            "anthropic-tools",
+            "claude-tool-use-docs",
+            "toolformer-2023"
+          ],
+          "units": [
+            {
+              "id": "agt.harness.tools.schema",
+              "title": "工具定义与 JSON Schema",
+              "summary": "工具定义以名称、描述与参数 schema 暴露给模型；清晰命名、最小参数集、强类型与枚举约束能显著降低参数错误与歧义。",
+              "keypoints": [
+                "名称与描述告诉模型何时用，schema 约束怎么用",
+                "参数尽量扁平、必填明确，避免深层嵌套与模糊字段",
+                "JSON Schema 或结构化输出可把参数校验前移到生成阶段",
+                "工具数量与描述长度会占用上下文，需要分组或按需暴露"
+              ],
+              "sources": [
+                "anthropic-tools",
+                "json-schema"
+              ]
+            },
+            {
+              "id": "agt.harness.tools.call-parse",
+              "title": "函数调用解析与参数校验",
+              "summary": "模型返回的函数调用需由 harness 解析、对照 schema 校验并补全默认值；非法参数应在执行前被拒绝并返回可纠正的错误信息。",
+              "keypoints": [
+                "解析输出并绑定到工具名与参数对象，拒绝未注册工具",
+                "执行前做 JSON Schema 校验、类型转换与业务规则检查",
+                "校验失败返回结构化错误，让模型在下一轮修正参数",
+                "原生 tool use 接口支持单次响应中的多个并行调用"
+              ],
+              "sources": [
+                "claude-tool-use-docs",
+                "openai-agents-sdk"
+              ]
+            },
+            {
+              "id": "agt.harness.tools.errors",
+              "title": "错误处理与重试语义",
+              "summary": "工具错误分为参数错误、权限错误、瞬时故障与永久故障；harness 需区分可重试与不可重试，返回机器可读错误并避免盲目重试。",
+              "keypoints": [
+                "瞬时错误如超时、限流可用指数退避重试，写操作配幂等键",
+                "永久错误如 4xx 或 schema 不匹配直接返回并触发改参数",
+                "错误信息应包含 cause、可操作建议与是否可重试",
+                "MCP 故障注入研究表明模型规模不能替代故障容忍设计"
+              ],
+              "sources": [
+                "mcp-faults-2026"
+              ]
+            },
+            {
+              "id": "agt.harness.tools.retrieval",
+              "title": "工具检索与选择",
+              "summary": "当工具目录很大时，把所有 schema 塞进上下文既昂贵又降低选择准确率；工具检索、分组路由与代码模式可缩减候选集。",
+              "keypoints": [
+                "基于语义检索按任务召回相关工具子集",
+                "Gorilla 用检索增强的 API 选择，ToolLLM 训练大规模 API 调用",
+                "路由层预选工具子集，或用代码模式以脚本组合工具",
+                "工具文档即检索语料，描述质量直接影响召回与误选"
+              ],
+              "sources": [
+                "gorilla-2023",
+                "toolllm-2023"
+              ]
+            },
+            {
+              "id": "agt.harness.tools.learning",
+              "title": "工具学习与自我调用",
+              "summary": "工具使用能力既可经提示与少量示例激发，也可通过训练让模型学会何时调用、如何构造参数并在失败后修正。",
+              "keypoints": [
+                "Toolformer 以自监督方式标注 API 调用并微调模型",
+                "函数调用训练数据包含轨迹、参数与错误恢复样本",
+                "模型需要判断需要工具与直接回答之间的边界",
+                "工具集变化时需持续评测与再训练，避免过时工具偏好"
+              ],
+              "sources": [
+                "toolformer-2023"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.harness.protocols",
+          "title": "工具协议与互操作",
+          "summary": "工具协议标准化了模型、工具与外部服务之间的发现、调用与权限边界；本主题覆盖 MCP 的架构/资源/工具/提示、A2A 的智能体互操作、Agent Skills 以及 function calling 等接口约定。",
+          "aliases": [
+            "MCP",
+            "A2A",
+            "Agent Skills",
+            "function calling 协议"
+          ],
+          "status": "practice",
+          "requires": [
+            "agt.harness.tools"
+          ],
+          "related": [
+            "agt.infra.tools",
+            "agt.multi.protocols",
+            "app.product.architecture"
+          ],
+          "sources": [
+            "mcp-arch",
+            "mcp-spec",
+            "a2a-spec"
+          ],
+          "units": [
+            {
+              "id": "agt.harness.protocols.mcp",
+              "title": "MCP 架构与能力原语",
+              "summary": "Model Context Protocol 采用 client-server 架构：host 应用内运行 client，连接提供工具、资源与提示的 server；协议负责能力协商、消息格式与生命周期。",
+              "keypoints": [
+                "三类服务端原语：tools 可调用、resources 可读、prompts 模板",
+                "客户端原语包括 sampling、roots 与 elicitation 等交互能力",
+                "基于 JSON-RPC 的消息与能力协商，支持 stdio 与 HTTP 传输",
+                "把 N×M 工具适配转为 MCP server 的标准化封装"
+              ],
+              "sources": [
+                "mcp-arch",
+                "mcp-spec"
+              ]
+            },
+            {
+              "id": "agt.harness.protocols.mcp-trust",
+              "title": "MCP 的安全与信任边界",
+              "summary": "MCP 把外部服务接入模型上下文，也引入提示注入、越权工具与数据外泄风险；规范要求授权、用户同意与对 server 的信任管理。",
+              "keypoints": [
+                "传输授权与 OAuth 资源服务器语义，最小 scope 授权",
+                "工具描述与返回内容可能携带不可信指令，需要隔离与标注",
+                "客户端应对工具调用展示确认，并限制 roots 与文件系统边界",
+                "server 供应链可信性、版本与权限审计是部署要点"
+              ],
+              "sources": [
+                "mcp-spec",
+                "agentdojo-2024"
+              ]
+            },
+            {
+              "id": "agt.harness.protocols.a2a",
+              "title": "A2A：智能体间互操作",
+              "summary": "Agent2Agent（A2A）协议面向异构智能体之间的发现、任务委派与消息交换，定义 Agent Card、任务生命周期与流式或推送更新等接口。",
+              "keypoints": [
+                "Agent Card 描述能力、技能、端点与认证要求，供发现",
+                "任务有状态生命周期与 artifact 产出，支持长时异步",
+                "基于 HTTP/JSON-RPC 与 SSE，支持多轮上下文与部分结果",
+                "与 MCP 分工：MCP 连工具与资源，A2A 连智能体"
+              ],
+              "sources": [
+                "a2a-spec",
+                "mcp-arch"
+              ]
+            },
+            {
+              "id": "agt.harness.protocols.skills",
+              "title": "Agent Skills 与渐进式披露",
+              "summary": "Agent Skills 以文件夹封装说明、脚本与资源，模型先读元数据、按需加载指令与文件；它把领域流程做成可组合、可版本化的人工制品。",
+              "keypoints": [
+                "SKILL.md 提供名称、描述与操作指南，按需懒加载",
+                "渐进式披露控制上下文占用，避免一次性注入全部流程",
+                "技能可包含可执行脚本与参考文档，降低重复提示劳动",
+                "技能来源需可信审查，防止恶意指令通过技能注入"
+              ],
+              "sources": [
+                "anthropic-skills-blog",
+                "claude-skills-docs"
+              ]
+            },
+            {
+              "id": "agt.harness.protocols.function-calling",
+              "title": "Function Calling 与结构化输出约定",
+              "summary": "各家 API 的 function calling 以 JSON schema 声明工具，模型输出调用请求而非直接执行；结构化输出进一步约束响应格式，提升解析可靠性。",
+              "keypoints": [
+                "OpenAI 等 API 的工具定义、tool_choice 与并行调用是通用约定",
+                "严格 schema 的结构化输出减少解析失败与幻觉字段",
+                "harness 负责实际执行、权限检查与结果回填",
+                "跨厂商差异需要适配层，MCP 等协议可降低耦合"
+              ],
+              "sources": [
+                "openai-structured-outputs-announcement",
+                "claude-tool-use-docs"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.harness.context",
+          "title": "上下文管理、压缩与工件",
+          "summary": "上下文是 harness 唯一能直接影响模型的窗口；本主题覆盖上下文预算分配、长对话压缩与摘要、外部工件与文件系统卸载、记忆交接与检索注入，以缓解 context rot。",
+          "aliases": [
+            "context engineering",
+            "上下文压缩",
+            "compaction",
+            "工件"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.harness.loop"
+          ],
+          "related": [
+            "app.prompt.context",
+            "app.rag.index",
+            "agt.found.memory"
+          ],
+          "sources": [
+            "anthropic-context",
+            "memgpt-2023",
+            "lost-middle-2023"
+          ],
+          "units": [
+            {
+              "id": "agt.harness.context.budget",
+              "title": "上下文预算与内容选择",
+              "summary": "窗口预算需在系统指令、工具 schema、历史消息、工具结果与检索证据之间分配；harness 决定每步放入什么、丢弃什么，而非把全部日志堆进去。",
+              "keypoints": [
+                "系统提示与工具定义是固定开销，工具多时需按需加载",
+                "近期消息优先，但关键约束与目标需显式保留",
+                "长工具输出先摘要或截断，保留可定位引用",
+                "Lost in the Middle：关键信息放开头或结尾更易被利用"
+              ],
+              "sources": [
+                "anthropic-context",
+                "lost-middle-2023"
+              ]
+            },
+            {
+              "id": "agt.harness.context.compaction",
+              "title": "压缩、摘要与裁剪",
+              "summary": "当上下文接近上限时，harness 触发压缩：把旧消息摘要为状态与决策记录、裁剪无关噪声、保留未决任务与关键文件路径。",
+              "keypoints": [
+                "压缩触发：token 比例阈值、阶段切换或轮次边界",
+                "摘要保留目标、约束、已完成行动、未决问题与重要标识符",
+                "原始日志存外部存储，摘要中给出可回溯引用",
+                "压缩有损：需验证关键信息未丢失，必要时滚动分阶段摘要"
+              ],
+              "sources": [
+                "anthropic-context"
+              ]
+            },
+            {
+              "id": "agt.harness.context.artifacts",
+              "title": "外部工件与文件系统卸载",
+              "summary": "把长文本、代码、检索结果与中间产物写入文件或工件，只在上下文保留指针与摘要；模型通过工具按需读取，避免窗口被一次性内容填满。",
+              "keypoints": [
+                "文件系统作为外部记忆，路径与摘要作为轻量引用",
+                "工件可版本化、可审计，并跨压缩与会话保留",
+                "读写工具需权限与路径沙箱，防止越权访问",
+                "Claude Code 等编码 Agent 以工作区文件承载大部分状态"
+              ],
+              "sources": [
+                "anthropic-context",
+                "anthropic-claude-code"
+              ]
+            },
+            {
+              "id": "agt.harness.context.memory-handoff",
+              "title": "记忆交接与会话接续",
+              "summary": "长任务常跨多个上下文窗口：harness 需在窗口结束时生成交接摘要、未决动作与验证结果，并在新窗口恢复，使任务可继续而非重头开始。",
+              "keypoints": [
+                "handoff 摘要包含目标、进度、文件清单、失败尝试与下一步",
+                "初始化阶段加载项目约定与关键工件，如 CLAUDE.md",
+                "用持久化检查点保存状态，支持断点续跑",
+                "多子代理时通过隔离上下文与显式返回摘要交接"
+              ],
+              "sources": [
+                "anthropic-long-harness",
+                "langgraph-persistence"
+              ]
+            },
+            {
+              "id": "agt.harness.context.cache",
+              "title": "上下文布局与缓存效率",
+              "summary": "稳定前缀（系统提示、工具定义、固定文档）应放在前部以复用提示缓存；变动内容放后部，减少重复计算与成本。",
+              "keypoints": [
+                "前缀缓存：相同前缀命中可降低延迟与输入费用",
+                "工具 schema 与系统提示保持稳定，避免每步重排",
+                "检索证据与动态观测追加在后，并明确分隔标记",
+                "缓存命中也需校验权限与内容新鲜度"
+              ],
+              "sources": [
+                "anthropic-context"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.harness.permissions",
+          "title": "权限、审批与安全边界",
+          "summary": "Harness 在模型与真实副作用之间执行最小权限、审批与沙箱边界：区分可信与不可信输入，限制工具与文件访问，让不可逆操作需人类确认，并防御提示注入。",
+          "aliases": [
+            "permissions",
+            "human-in-the-loop",
+            "最小权限",
+            "沙箱边界"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.harness.tools"
+          ],
+          "related": [
+            "agt.infra.security",
+            "ev.safe.agent",
+            "app.prompt.injection",
+            "ev.safe.attack"
+          ],
+          "sources": [
+            "camel-2025",
+            "agentdojo-2024",
+            "langgraph-interrupts"
+          ],
+          "units": [
+            {
+              "id": "agt.harness.permissions.least-privilege",
+              "title": "最小权限与工具授权",
+              "summary": "每个工具与凭据只授予完成任务所需的最小范围；读/写、本地/远端、单次/持久权限需分级，避免模型选择权限过高的工具。",
+              "keypoints": [
+                "按动作与资源划分 scope，默认拒绝而非默认允许",
+                "凭据短期化、按任务下发，避免长期密钥进入上下文",
+                "工具目录显式标注权限等级，减少过度权限选择",
+                "网络与文件访问采用白名单，限制外泄通道"
+              ],
+              "sources": [
+                "toolpriv-2026"
+              ]
+            },
+            {
+              "id": "agt.harness.permissions.approval",
+              "title": "审批与人类确认",
+              "summary": "对不可逆、高成本或涉及外部系统的动作，harness 在执行前暂停并请求人类确认；审批应展示动作、参数、影响范围与预期结果。",
+              "keypoints": [
+                "审批点：写文件、发消息、支付、删除、部署与访问敏感数据",
+                "human-in-the-loop 状态可持久化中断，支持异步恢复",
+                "审批粒度与批量：避免确认疲劳，同时保留高风险闸门",
+                "LangGraph interrupts 与 Agents SDK guardrails 提供机制"
+              ],
+              "sources": [
+                "langgraph-interrupts",
+                "openai-agents-sdk"
+              ]
+            },
+            {
+              "id": "agt.harness.permissions.untrusted",
+              "title": "不可信输入与提示注入",
+              "summary": "网页、文件、工具返回与用户内容均可能携带指令；harness 需在数据与指令之间建立边界，不把不可信内容当作高优先级指令执行。",
+              "keypoints": [
+                "间接提示注入：外部内容诱导 Agent 泄露数据或调用敏感工具",
+                "CaMeL 以能力与数据流控制把不可信数据与行动隔离",
+                "注入基准显示现有 Agent 在多类间接注入下普遍脆弱",
+                "缓解：来源标注、内容净化、权限隔离与执行前策略检查"
+              ],
+              "sources": [
+                "camel-2025",
+                "injecagent-2024"
+              ]
+            },
+            {
+              "id": "agt.harness.permissions.sandbox-boundary",
+              "title": "沙箱与安全边界",
+              "summary": "Harness 级权限控制规定能调用什么，基础设施级沙箱保证即使越权也受限：文件系统、网络、进程与资源配额共同构成隔离边界。",
+              "keypoints": [
+                "harness 内做策略判定，infra 侧做容器、虚拟机或微 VM 隔离",
+                "文件系统只挂载任务工作区，网络默认关闭或走代理白名单",
+                "限制 CPU、内存与执行时间，防止失控循环与资源耗尽",
+                "执行环境可丢弃并从干净快照重建，降低持久化污染"
+              ],
+              "sources": [
+                "toolemu-2023",
+                "anthropic-agent-sdk"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.harness.recovery",
+          "title": "持久化、幂等与故障恢复",
+          "summary": "长任务会遇到进程崩溃、工具超时、限流与部分成功；本主题覆盖操作 ID 与幂等、检查点与事件日志、租约与超时、未决动作对账以及可恢复状态设计。",
+          "aliases": [
+            "durable execution",
+            "idempotency",
+            "checkpoint",
+            "故障恢复",
+            "工具超时写了两次",
+            "重复写入",
+            "未决动作",
+            "幂等重试",
+            "任务恢复"
+          ],
+          "status": "practice",
+          "requires": [
+            "agt.harness.loop"
+          ],
+          "related": [
+            "agt.infra.persistence",
+            "agt.infra.scheduling",
+            "sys.train.cluster"
+          ],
+          "sources": [
+            "anthropic-long-harness",
+            "temporal-docs",
+            "stripe-idempotent"
+          ],
+          "units": [
+            {
+              "id": "agt.harness.recovery.checkpoint",
+              "title": "检查点与事件日志",
+              "summary": "把任务状态、对话与工具调用记录以事件或快照持久化，使进程重启后能从最近检查点恢复；事件日志还是审计与重放的基础。",
+              "keypoints": [
+                "事件溯源：追加不可变事件，由重放得到当前状态",
+                "检查点粒度权衡：每步或阶段边界，平衡存储与重做代价",
+                "LangGraph checkpointer 与 Temporal 工作流历史是典型实现",
+                "恢复时校验外部副作用是否已发生，避免重复执行"
+              ],
+              "sources": [
+                "langgraph-persistence",
+                "temporal-docs"
+              ]
+            },
+            {
+              "id": "agt.harness.recovery.idempotency",
+              "title": "操作 ID 与幂等",
+              "summary": "对可能重试的写操作分配稳定幂等键，让服务端识别重复请求并返回同一结果；幂等设计是安全重试与至少一次投递的前提。",
+              "keypoints": [
+                "幂等键由业务唯一标识生成，重试时复用而非重新生成",
+                "服务端持久化键到结果的映射，重复请求返回缓存结果",
+                "写工具与支付、通知等外部调用必须显式声明幂等性",
+                "非幂等操作需先查询状态对账，或使用补偿与回滚"
+              ],
+              "sources": [
+                "stripe-idempotent"
+              ]
+            },
+            {
+              "id": "agt.harness.recovery.retry-lease",
+              "title": "重试、租约与对账",
+              "summary": "瞬时故障按退避重试，长任务用租约与心跳检测失联 worker；对账定期比较内部记录与外部真实状态，修复以为没做其实已做的分歧。",
+              "keypoints": [
+                "指数退避加抖动，区分可重试错误与永久错误",
+                "租约带过期时间，超时后可被其他 worker 接管",
+                "对账循环比较期望状态与实际状态并驱动收敛",
+                "Kubernetes controller 是对账循环的经典工程范式"
+              ],
+              "sources": [
+                "k8s-controllers",
+                "temporal-docs"
+              ]
+            },
+            {
+              "id": "agt.harness.recovery.pending-actions",
+              "title": "未决动作与崩溃一致性",
+              "summary": "动作发出后结果未知是最难处理的阶段；harness 需记录 in-flight 动作，启动时恢复或确认其状态，再决定重试、补偿或升级人工。",
+              "keypoints": [
+                "动作生命周期：planned、dispatched、confirmed、unknown、failed",
+                "启动时扫描未决动作，先探测外部状态再决定是否重放",
+                "补偿事务用于跨系统失败后的反向操作",
+                "人机中断时保存挂起状态，并带过期与升级策略"
+              ],
+              "sources": [
+                "temporal-docs",
+                "anthropic-long-harness"
+              ]
+            },
+            {
+              "id": "agt.harness.recovery.durable-failure",
+              "title": "故障注入与恢复测试",
+              "summary": "恢复逻辑必须被测试：注入超时、500、重复响应与进程终止，验证幂等、对账与恢复路径在真实故障下成立。",
+              "keypoints": [
+                "MCP-Injector 等工具在协议层注入永久、瞬态与间歇故障",
+                "测试矩阵覆盖崩溃点、重试次数、部分响应与乱序",
+                "观测指标：恢复时延、重复副作用次数、未决动作残留",
+                "模型能力提升不自动带来容错，需独立验证 harness"
+              ],
+              "sources": [
+                "mcp-faults-2026"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.harness.verification",
+          "title": "验证器、测试与反馈",
+          "summary": "验证把模型输出与真实任务目标对齐：涵盖单元测试、终态检查、过程奖励、critic 评审与工具执行结果，形成可追踪的反馈闭环以驱动重试或终止。",
+          "aliases": [
+            "verifier",
+            "critic",
+            "terminal check",
+            "测试反馈"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.harness.loop"
+          ],
+          "related": [
+            "core.reasoning.verifier",
+            "ev.eval.agent",
+            "agt.found.reflection"
+          ],
+          "sources": [
+            "swe-bench-2023",
+            "self-refine-2023",
+            "lets-verify-2023"
+          ],
+          "units": [
+            {
+              "id": "agt.harness.verification.tests",
+              "title": "单元测试与可执行检查",
+              "summary": "可执行测试是最强的客观验证：代码跑测试与构建、SQL 查询校验行数、网页任务检查 DOM 或数据库终态，而非依赖模型自述成功。",
+              "keypoints": [
+                "测试即 oracle：退出码、断言与覆盖率提供确定反馈",
+                "代码 Agent 循环：改代码、跑测试、读失败、再修改",
+                "测试需防作弊：隔离测试文件、检测硬编码与跳过断言",
+                "SWE-bench 以仓库真实测试判定补丁是否解决 issue"
+              ],
+              "sources": [
+                "swe-bench-2023"
+              ]
+            },
+            {
+              "id": "agt.harness.verification.terminal",
+              "title": "终态检查与验收条件",
+              "summary": "任务开始前把目标转为可检查的终态条件（文件存在、接口返回、数据库状态、指标阈值），结束时逐项核对，避免看起来完成。",
+              "keypoints": [
+                "把自然语言目标改写为可验证的验收条件",
+                "终态检查可自动化，也可部分交给人判断",
+                "区分过程正确与结果正确，结果导向验收更抗模型自述",
+                "在 harness 层独立执行检查，不让模型自报完成"
+              ],
+              "sources": [
+                "swe-bench-2023",
+                "anthropic-long-harness"
+              ]
+            },
+            {
+              "id": "agt.harness.verification.critic",
+              "title": "Critic、过程奖励与 LLM 评审",
+              "summary": "当缺少可执行测试时，可用批评模型、过程奖励模型或 LLM-as-Judge 对中间步骤与最终产物评分；需关注其偏差、可操纵性与校准。",
+              "keypoints": [
+                "过程奖励模型对推理步骤打分，优于只看最终结果",
+                "Critic 类模型可发现代码中的细微 bug，但仍有漏报",
+                "LLM 评审存在位置、冗长与自我偏好偏差，需盲评与校准",
+                "把评审信号用于选择或重试，而非当作绝对真值"
+              ],
+              "sources": [
+                "lets-verify-2023",
+                "criticgpt-2024"
+              ]
+            },
+            {
+              "id": "agt.harness.verification.feedback-loop",
+              "title": "反馈闭环与重试策略",
+              "summary": "验证结果需结构化为可操作的错误信息回填给模型，并驱动有限次重试、改写或升级；每次尝试应记录原因与差异，避免原地打转。",
+              "keypoints": [
+                "错误信息包含失败位置、期望与实际、可能修复方向",
+                "限制重试次数并对相同失败去重，触发换策略或求助",
+                "验证通过的产物版本化，失败尝试保留用于反思",
+                "Self-Refine 与 Reflexion 把反馈迭代内建为控制循环"
+              ],
+              "sources": [
+                "self-refine-2023",
+                "reflexion-2023"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.harness.coding",
+          "title": "Coding Agent",
+          "summary": "Coding Agent 在真实仓库中定位问题、修改代码、运行测试并提交补丁；本主题覆盖 SWE-bench 评测、SWE-agent 的 ACI、repository map、补丁生成与验证、以及开放平台与无 Agent 基线。",
+          "aliases": [
+            "SWE-bench",
+            "SWE-agent",
+            "代码 Agent",
+            "repository map"
+          ],
+          "status": "practice",
+          "requires": [
+            "agt.harness.tools",
+            "agt.harness.verification",
+            "agt.harness.context"
+          ],
+          "related": [
+            "ev.eval.benchmarks",
+            "agt.harness.subagent"
+          ],
+          "sources": [
+            "swe-bench-2023",
+            "swe-agent-2024",
+            "openai-swebench-verified"
+          ],
+          "units": [
+            {
+              "id": "agt.harness.coding.swebench",
+              "title": "SWE-bench 与真实仓库任务",
+              "summary": "SWE-bench 从 GitHub issue 与对应 PR 构建任务，要求在真实仓库中生成能通过测试的补丁；它把代码 Agent 评估从函数补全推到端到端软件工程。",
+              "keypoints": [
+                "任务输入是 issue 描述与代码库，输出是补丁 diff",
+                "评测应用补丁后运行 FAIL_TO_PASS 与 PASS_TO_PASS 测试",
+                "SWE-bench Verified 经人工筛选与复现验证，降低噪声",
+                "数据污染与测试环境差异会影响可比性"
+              ],
+              "sources": [
+                "swe-bench-2023",
+                "openai-swebench-verified"
+              ]
+            },
+            {
+              "id": "agt.harness.coding.aci",
+              "title": "SWE-agent 与 Agent-Computer Interface",
+              "summary": "SWE-agent 提出为模型设计专用 ACI：受约束的查看、编辑、搜索与运行命令，让 LLM 在仓库中高效探索，并减少无效工具使用。",
+              "keypoints": [
+                "ACI 提供文件查看器、带行号编辑、搜索与受控 shell",
+                "限制单次输出长度，把反馈格式规范化",
+                "在 SWE-bench 上以较少轮次达到当时最优",
+                "ACI 设计影响后续 OpenHands 与 Codex 类编码 Agent"
+              ],
+              "sources": [
+                "swe-agent-2024"
+              ]
+            },
+            {
+              "id": "agt.harness.coding.repomap",
+              "title": "仓库地图与代码检索",
+              "summary": "大型仓库超出上下文，需要结构化索引：repository map、符号与依赖图以及代码检索把相关文件与函数按需呈现给模型。",
+              "keypoints": [
+                "Aider 用 tree-sitter 构建符号级仓库地图并按相关性裁剪",
+                "文件与函数摘要加强调用关系，帮助模型定位修改点",
+                "先检索再读取（grep、符号搜索、语义检索）减少无关上下文",
+                "仓库地图需随文件改动增量更新"
+              ],
+              "sources": [
+                "aider-repomap"
+              ]
+            },
+            {
+              "id": "agt.harness.coding.patch-test",
+              "title": "补丁生成、测试与评审",
+              "summary": "编码 Agent 的典型轨迹是复现与定位、修改、运行测试、读取失败、再修改；补丁需最小化、可回滚并通过回归测试，才提交或请求评审。",
+              "keypoints": [
+                "先写复现测试或运行现有失败测试确认问题",
+                "小步修改并频繁验证，避免大 diff 难以归因",
+                "检查 PASS_TO_PASS 防止修复引入回归",
+                "最终补丁需人工评审，关注测试作弊与范围蔓延"
+              ],
+              "sources": [
+                "swe-bench-2023",
+                "anthropic-claude-code"
+              ]
+            },
+            {
+              "id": "agt.harness.coding.platforms",
+              "title": "开放平台、无 Agent 基线与协作",
+              "summary": "OpenHands 等平台把编码能力组织为可执行环境与事件流；Agentless 表明固定流程也能强基线；同时结构化的自动修复可与人类评审协作。",
+              "keypoints": [
+                "OpenHands 提供沙箱、事件流与多工具集成",
+                "Agentless 用定位-修复-验证的固定流水线取得有竞争力的 SWE-bench 结果",
+                "固定流程降低了 agent 自由度过高带来的不可控与成本",
+                "Claude Code 等交互式 Agent 强调权限、测试闭环与人工评审"
+              ],
+              "sources": [
+                "openhands-2024",
+                "agentless-2024"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.harness.computer",
+          "title": "Computer-Use 与浏览器 Agent",
+          "summary": "Computer-Use Agent 通过截图、DOM 或无障碍树感知界面，以点击、输入、滚动等动作操作浏览器或桌面；本主题覆盖环境基准、视觉定位、动作空间与长程任务错误。",
+          "aliases": [
+            "Computer Use",
+            "Web Agent",
+            "浏览器 Agent",
+            "GUI Agent"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.harness.tools",
+            "agt.harness.verification",
+            "core.mm.vlm"
+          ],
+          "related": [
+            "ev.eval.agent",
+            "agt.harness.coding"
+          ],
+          "sources": [
+            "webarena-2023",
+            "osworld-2024",
+            "seeact-2024"
+          ],
+          "units": [
+            {
+              "id": "agt.harness.computer.webarena",
+              "title": "WebArena 与浏览器环境",
+              "summary": "WebArena 提供自托管的真实网站副本，用功能正确性而非字符串匹配评测网页任务，推动可执行、可复现的 Web Agent 研究。",
+              "keypoints": [
+                "可重置的自托管网站与真实工具，如地图与搜索",
+                "基于程序化状态或功能断言的评测，而非参照答案匹配",
+                "任务覆盖多站跳转、表单填写、信息检索与内容操作",
+                "Mind2Web 与 WebShop 补充真实网页与购物任务"
+              ],
+              "sources": [
+                "webarena-2023",
+                "mind2web-2023"
+              ]
+            },
+            {
+              "id": "agt.harness.computer.osworld",
+              "title": "OSWorld 与桌面操作",
+              "summary": "OSWorld 在真实操作系统中评测开放式计算机任务，Agent 通过截图观察并用鼠标键盘执行，覆盖文件、办公软件与开发工具。",
+              "keypoints": [
+                "真实 OS 环境与可执行评测脚本，支持多应用协作",
+                "观测主要是截图，动作是坐标点击、键盘、滚动与拖拽",
+                "任务包括跨应用信息搬运、格式转换与系统设置",
+                "屏幕分辨率、等待时机与弹窗增加感知与执行难度"
+              ],
+              "sources": [
+                "osworld-2024"
+              ]
+            },
+            {
+              "id": "agt.harness.computer.visual-grounding",
+              "title": "视觉定位与动作空间",
+              "summary": "把自然语言意图落到界面元素是核心难点；方法从 DOM 与无障碍树、Set-of-Mark 标记到视觉模型直接预测坐标，动作空间也从元素 ID 转向像素坐标。",
+              "keypoints": [
+                "Set-of-Mark 在截图叠加编号掩码，让 VLM 选择元素",
+                "SeeAct 结合截图与 HTML，先定位元素再决定动作",
+                "纯视觉模型可直接输出归一化坐标与动作类型",
+                "HTML 或 DOM 稀疏、动态渲染时，纯视觉定位是必要补充"
+              ],
+              "sources": [
+                "seeact-2024",
+                "set-of-mark-2023"
+              ]
+            },
+            {
+              "id": "agt.harness.computer.benchmarks",
+              "title": "多模态 Web 基准与长程可靠性",
+              "summary": "VisualWebArena、WebVoyager、BrowserGym 等扩展了视觉网页与交互研究，发现细粒度视觉理解、长任务规划与错误恢复是主要短板。",
+              "keypoints": [
+                "VisualWebArena 加入视觉依赖任务，如看图选品与视觉匹配",
+                "WebVoyager 用多模态模型驱动真实网站端到端任务",
+                "BrowserGym 统一多个浏览器环境与动作接口，便于对比",
+                "长程 GUI 任务成功率低，需重试、状态检查与人类接管"
+              ],
+              "sources": [
+                "visualwebarena-2024",
+                "browsergym-2024"
+              ]
+            },
+            {
+              "id": "agt.harness.computer.cua",
+              "title": "商业 Computer-Use Agent 与安全",
+              "summary": "OpenAI CUA、Anthropic Computer Use 等把视觉 GUI 操作做成通用工具；高风险在于点击外部内容可被提示注入利用，需要确认、沙箱与范围限制。",
+              "keypoints": [
+                "截屏-推理-点击循环，支持浏览器与桌面应用",
+                "OpenAI CUA 以强化学习训练，强调可中断与人类接管",
+                "Anthropic computer use 提供虚拟显示与受控工具接口",
+                "屏幕内容是不可信输入，需防注入与敏感操作确认"
+              ],
+              "sources": [
+                "openai-cua",
+                "claude-computer-use-docs"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.harness.subagent",
+          "title": "子代理与任务委派",
+          "summary": "子代理把大任务拆给拥有独立上下文与工具集的执行者，主代理负责规划、委派与综合；本主题覆盖隔离带来的上下文优势、任务接口设计、并行与失败传播以及何时不应拆。",
+          "aliases": [
+            "subagent",
+            "任务委派",
+            "orchestrator",
+            "上下文隔离"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.harness.tools",
+            "agt.harness.context"
+          ],
+          "related": [
+            "agt.multi.topology",
+            "agt.multi.failure",
+            "agt.harness.patterns"
+          ],
+          "sources": [
+            "anthropic-multiagent",
+            "cognition-multiagents",
+            "why-multi-fail"
+          ],
+          "units": [
+            {
+              "id": "agt.harness.subagent.context-isolation",
+              "title": "上下文隔离与子任务接口",
+              "summary": "子代理在独立上下文中运行，只接收主代理定义的任务说明，并返回结构化结果；这种隔离减少主上下文污染，但也要求清晰的任务契约。",
+              "keypoints": [
+                "输入：目标、约束、可用工具、输出格式与截止条件",
+                "输出：结果摘要、工件引用、未决问题与可信度",
+                "隔离避免长探索日志挤占主 Agent 上下文",
+                "接口不清会导致重复工作、遗漏约束与错误合并"
+              ],
+              "sources": [
+                "anthropic-multiagent",
+                "claude-subagents-docs"
+              ]
+            },
+            {
+              "id": "agt.harness.subagent.parallel-delegation",
+              "title": "并行委派与编排",
+              "summary": "主代理或编排器可并行派出多个只读或独立子任务，再汇总结果；Anthropic 多代理研究系统显示并行子代理在广度检索上有效，但协调与 token 成本显著上升。",
+              "keypoints": [
+                "orchestrator-workers：拆解、并行分派、综合与仲裁",
+                "只读探索适合并行，写操作需分区避免冲突",
+                "子代理结果需校验与去重，不能简单拼接",
+                "成本可达单代理数倍，需按任务价值选择"
+              ],
+              "sources": [
+                "anthropic-multiagent"
+              ]
+            },
+            {
+              "id": "agt.harness.subagent.failure-propagation",
+              "title": "失败传播与委派层级",
+              "summary": "委派链会把局部失败放大成整体失败：误解任务、循环等待、虚假汇报与上下文丢失都会跨层传播，且更难定位根因。",
+              "keypoints": [
+                "MAST 将多 Agent 失败分为规格、协调与验证问题",
+                "子代理可能过度自信汇报成功，需要独立验证",
+                "委派深度增加时，目标与约束在传递中衰减",
+                "并行子代理在存在隐含决策时难以保持一致"
+              ],
+              "sources": [
+                "why-multi-fail",
+                "cognition-multiagents"
+              ]
+            },
+            {
+              "id": "agt.harness.subagent.when-not",
+              "title": "何时拆分与替代方案",
+              "summary": "并非所有任务都该用子代理：强耦合、共享隐含上下文或需要全局一致决策的任务，单代理加工具或确定性工作流往往更可靠、更便宜。",
+              "keypoints": [
+                "适合拆分：可独立验证的检索、测试、审查等边界清晰子任务",
+                "不适合：需频繁共享状态、统一风格或连续隐含决策的任务",
+                "替代：子流程工具化、单代理分阶段提示或工作流编排",
+                "衡量：成功率、总 token 与时间成本以及调试可追溯性"
+              ],
+              "sources": [
+                "cognition-multiagents",
+                "anthropic-agents-2024"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.harness.patterns",
+          "title": "设计模式与编排",
+          "summary": "Agent 系统设计在确定性工作流与自主 Agent 之间权衡；本主题覆盖 Anthropic 的 workflow/agent 区分、prompt chaining、routing、并行化、orchestrator-workers、evaluator-optimizer 等模式及编排取舍。",
+          "aliases": [
+            "Agent 设计模式",
+            "workflow",
+            "orchestrator-workers",
+            "evaluator-optimizer"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.harness.loop",
+            "agt.found.planning"
+          ],
+          "related": [
+            "app.prompt.workflow",
+            "agt.multi.topology",
+            "agt.harness.subagent"
+          ],
+          "sources": [
+            "anthropic-agents-2024",
+            "anthropic-agent-sdk",
+            "ms-patterns"
+          ],
+          "units": [
+            {
+              "id": "agt.harness.patterns.workflow-vs-agent",
+              "title": "Workflow 与 Autonomous Agent 的区分",
+              "summary": "Anthropic 区分预定义代码路径的 workflow 与由模型动态决定流程的 agent；多数生产任务更适合简单可预测的 workflow，只有在开放、难预判步骤时才需要自治循环。",
+              "keypoints": [
+                "Workflow 编排固定，模型只负责节点内的生成与判断",
+                "Agent 由模型动态决定工具与下一步，需要更强控制与预算",
+                "先尝试最简单方案，避免不必要的延迟、成本与不可预测性",
+                "可组合：外层 workflow 约束，内层局部自主"
+              ],
+              "sources": [
+                "anthropic-agents-2024"
+              ]
+            },
+            {
+              "id": "agt.harness.patterns.chaining-routing",
+              "title": "Prompt Chaining 与 Routing",
+              "summary": "Prompt chaining 把任务拆为顺序步骤并在中间加程序化检查；routing 先对输入分类再分发到专门提示、模型或流程，两者以确定性换取可控性。",
+              "keypoints": [
+                "Chaining：步骤间可加 gate 校验质量，失败可回退",
+                "Routing：按意图、难度或领域选择模型、提示与工具集",
+                "路由可用分类器、LLM 或规则，需处理不确定与兜底",
+                "适合客服分流、文档流水线与多模型成本优化"
+              ],
+              "sources": [
+                "anthropic-agents-2024"
+              ]
+            },
+            {
+              "id": "agt.harness.patterns.parallel-orch",
+              "title": "Parallelization 与 Orchestrator-Workers",
+              "summary": "Parallelization 让多个子任务或多次投票并行生成再聚合；Orchestrator-Workers 由中心模型动态拆解任务并派发 worker，最后综合结果。",
+              "keypoints": [
+                "Sectioning 并行独立子任务，Voting 以多次采样投票提高可靠性",
+                "Orchestrator 决定拆什么、派给谁、如何合并",
+                "与固定 workflow 的区别：子任务数量与边界由模型动态决定",
+                "需注意合并冲突、重复工作与 token 放大"
+              ],
+              "sources": [
+                "anthropic-agents-2024",
+                "anthropic-agent-sdk"
+              ]
+            },
+            {
+              "id": "agt.harness.patterns.evaluator-optimizer",
+              "title": "Evaluator-Optimizer 与反思循环",
+              "summary": "一个模型生成、另一个模型评估并反馈，循环直到达标；它适合有明确评价标准、可通过迭代改进的任务，如代码审阅与内容润色。",
+              "keypoints": [
+                "生成者与评估者分离，评估给出可操作修改意见",
+                "中止条件：通过标准、最大轮数或收益递减",
+                "需要外部测试或规则时，评估者应读取真实结果",
+                "与 Self-Refine 相似，但可异构模型以降低共享盲区"
+              ],
+              "sources": [
+                "anthropic-agents-2024",
+                "self-refine-2023"
+              ]
+            },
+            {
+              "id": "agt.harness.patterns.langgraph-orchestration",
+              "title": "图编排与确定性边界",
+              "summary": "LangGraph、OpenAI Agents SDK、Microsoft 模式库等把状态、分支、并行与人工介入显式化为图或状态机，帮助划清确定性代码与模型决策的边界。",
+              "keypoints": [
+                "图节点是有状态的函数或模型调用，边是条件转移",
+                "显式循环、检查点与人机中断让 Agent 可恢复与审计",
+                "把路由、校验、格式化等确定性逻辑放代码而非提示",
+                "避免过度框架化：模式是工具，不替代任务与成本分析"
+              ],
+              "sources": [
+                "langgraph-docs",
+                "ms-patterns"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.harness.eval",
+          "title": "Harness 评估与可观测性",
+          "summary": "Harness 评估关注任务终态成功率、可靠性与成本，而非单轮回答质量；本主题覆盖轨迹与 trace、终态断言、回归套件、τ-bench 式可靠性指标、长期任务时域与可观测性基础设施。",
+          "aliases": [
+            "Agent 评估",
+            "trajectory",
+            "trace",
+            "可观测性"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.harness.loop",
+            "agt.harness.verification"
+          ],
+          "related": [
+            "ev.eval.agent",
+            "ev.eval.judge",
+            "agt.infra.observability"
+          ],
+          "sources": [
+            "taubench-2024",
+            "gaia-2023",
+            "otel-genai"
+          ],
+          "units": [
+            {
+              "id": "agt.harness.eval.terminal-success",
+              "title": "终态成功率与任务基准",
+              "summary": "Agent 评估以最终状态是否满足任务目标为主指标，配合任务环境与判定器；GAIA、τ-bench、SWE-bench、WebArena 分别覆盖通用助理、业务工具对话、代码与网页。",
+              "keypoints": [
+                "终态断言或判定器定义成功，而非模型自评",
+                "GAIA 强调真实世界多步问题与难度分层",
+                "τ-bench 让模拟用户交互，检查最终数据库状态",
+                "跨基准汇总时注意领域、工具与预算不可比"
+              ],
+              "sources": [
+                "gaia-2023",
+                "taubench-2024"
+              ]
+            },
+            {
+              "id": "agt.harness.eval.reliability",
+              "title": "可靠性与跨尝试一致性",
+              "summary": "除平均成功率外，还需衡量同一任务的多次尝试一致性、最坏情况与失败模式；高均值可能掩盖不稳定。",
+              "keypoints": [
+                "pass^k 要求 k 次尝试全部成功，衡量一致性而非峰值",
+                "报告均值、方差、最坏任务与失败样本分布",
+                "长任务时域扩展时成功率快速衰减",
+                "区分模型能力与 harness 稳定性：同模型换 harness 差异显著"
+              ],
+              "sources": [
+                "taubench-2024",
+                "metr-horizon-2025"
+              ]
+            },
+            {
+              "id": "agt.harness.eval.trajectory",
+              "title": "轨迹评估与错误定位",
+              "summary": "轨迹记录每一步思考、工具调用、观测与状态变化；分析轨迹可定位错误来源、评估过程质量并构建训练数据，TRAIL 等尝试系统化标注错误。",
+              "keypoints": [
+                "trace 包含输入、模型输出、工具调用、耗时与状态的关联",
+                "过程指标：步数、工具错误率、重试次数与无效循环",
+                "TRAIL 基于 trace 做推理与工具使用错误定位",
+                "轨迹可用于 SFT 或 RL 数据，但需去重与质量控制"
+              ],
+              "sources": [
+                "trail-2025"
+              ]
+            },
+            {
+              "id": "agt.harness.eval.cost-observability",
+              "title": "成本、追踪与可观测性",
+              "summary": "生产 harness 需观测延迟、token 与金额、工具成功率、审批与失败；OpenTelemetry GenAI 语义约定、LangSmith 等提供 trace/span 级遥测与回放。",
+              "keypoints": [
+                "按任务统计 token、工具调用、墙钟时间与费用",
+                "span 模型：模型调用、工具执行、子代理与审批各成节点",
+                "采样、脱敏与长轨迹存储，支持离线回归与告警",
+                "成本与成功率并列报告，避免更贵即更好的误导"
+              ],
+              "sources": [
+                "otel-genai",
+                "langsmith-observability"
+              ]
+            },
+            {
+              "id": "agt.harness.eval.regression",
+              "title": "离线回归与持续评估",
+              "summary": "把真实失败样本固化为回归用例，每次修改提示、工具或 harness 后重跑，防止能力回退；结合 Inspect 等框架做可复现评测与人工审阅。",
+              "keypoints": [
+                "回放套件：固定环境快照、工具 mock 或录制响应",
+                "回归门禁：终态成功率、关键子任务与安全策略不退化",
+                "线上抽样与离线评测互补，关注分布漂移",
+                "Inspect 等框架提供任务、求解器与评分器抽象"
+              ],
+              "sources": [
+                "inspect-docs",
+                "agent-as-judge"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agt.infra",
+      "title": "Agent Infrastructure",
+      "question": "如何为多租户 Agent 提供隔离、调度、持久化与可观测的运行平台？",
+      "summary": "Agent Infrastructure 研究如何把模型驱动的智能体变成可运营的平台：在隔离沙箱中执行不可信代码，为每个任务提供可回滚的工作区，以队列、租约和配额调度并发执行，持久化状态与事件日志，并用追踪、审计、工具网关与安全基线支撑多租户弹性扩缩容。核心张力是隔离强度、启动性能、成本与可运维性之间的取舍。",
+      "topics": [
+        {
+          "id": "agt.infra.runtime",
+          "title": "沙箱、容器与执行环境",
+          "summary": "本主题讨论 Agent 执行不可信代码时的隔离底座：Linux namespace、cgroup、seccomp 如何限制视图与资源，Docker/OCI 容器、microVM 与用户态内核（gVisor）如何取舍，以及启动延迟、系统调用兼容性与逃逸风险之间的权衡。",
+          "aliases": [
+            "Agent 沙箱",
+            "执行环境",
+            "容器隔离",
+            "microVM",
+            "gVisor",
+            "Firecracker",
+            "Sandbox",
+            "沙箱",
+            "运行时"
+          ],
+          "status": "pending",
+          "requires": [
+            "fnd.eng.os"
+          ],
+          "related": [
+            "agt.harness.permissions",
+            "agt.infra.security"
+          ],
+          "sources": [
+            "firecracker-nsdi20",
+            "gvisor-docs",
+            "nist-container-guide"
+          ],
+          "units": [
+            {
+              "id": "agt.infra.runtime.isolation-primitives",
+              "title": "隔离原语：namespace、cgroup 与 seccomp",
+              "summary": "Linux 通过 namespace 隔离进程可见的挂载点、PID、网络与用户身份，用 cgroup 限制 CPU、内存和进程数，再用 seccomp-bpf 裁剪系统调用；三者叠加构成容器隔离的基础，也是评估任何 Agent 沙箱逃逸面的起点。",
+              "keypoints": [
+                "mount、pid、net、user、uts、ipc、cgroup、time 八类 namespace 各自隔离的资源视图",
+                "cgroup v2 用统一层级管理 CPU、memory、pids 与 io 限额，是资源配额与 OOM 控制的落点",
+                "seccomp-bpf 以 BPF 程序过滤 syscall 号与参数，缩小内核攻击面但需维护白名单",
+                "namespace 不等于安全边界，共享内核下仍需 capability 丢弃、只读根文件系统与 no_new_privs"
+              ],
+              "sources": [
+                "linux-namespaces",
+                "linux-cgroups"
+              ]
+            },
+            {
+              "id": "agt.infra.runtime.container-vs-vm",
+              "title": "容器与 microVM：安全边界与启动开销",
+              "summary": "容器启动快、密度高但共享宿主内核；microVM 为每个任务提供独立 guest 内核，以更高的内存与启动成本换取强隔离。Firecracker 报告约 125 ms 启动、单实例内存开销低于 5 MiB，Kata Containers 则把轻量虚拟机包装成 OCI 运行时。",
+              "keypoints": [
+                "Docker/OCI 容器复用宿主内核，通过 daemon 与 namespace 组合提供进程级隔离",
+                "Firecracker 基于 KVM 的极简设备模型，服务函数计算场景的短生命周期多租户",
+                "microVM 提供独立内核与更小的信任面，但页表、内存与设备虚拟化增加启动和密度成本",
+                "Kata Containers 在容器接口下运行轻量 VM，兼顾兼容性与隔离强度"
+              ],
+              "sources": [
+                "firecracker-nsdi20",
+                "kata-containers"
+              ]
+            },
+            {
+              "id": "agt.infra.runtime.userspace-kernel",
+              "title": "用户态内核：gVisor 的拦截模型",
+              "summary": "gVisor 把 Linux 系统调用接口的相当部分实现于用户态 Sentry，借助 ptrace 或 KVM 平台截获应用 syscall，从而减少暴露给宿主内核的攻击面；代价是系统调用兼容性缺口、额外的上下文切换，以及某些内核特性无法直接使用。",
+              "keypoints": [
+                "Sentry 在用户态实现文件系统、网络栈与进程抽象，runsc 作为 OCI 运行时接入容器生态",
+                "平台层可选择 ptrace 或 KVM，拦截粒度与性能各不相同，需按负载压测",
+                "兼容性边界集中在 io_uring、特殊 syscall 与设备访问，需建立应用兼容性测试集",
+                "与 microVM 比较：共享宿主内核但系统调用不直接进入宿主，属于折中路线"
+              ],
+              "sources": [
+                "gvisor-docs"
+              ]
+            },
+            {
+              "id": "agt.infra.runtime.hardening",
+              "title": "运行时加固与权限收缩",
+              "summary": "沙箱并非默认安全：需要以非 root 用户运行、只读根文件系统、丢弃不必要 capability、限制挂载宿主机 docker.sock，并为每次任务设置超时与强制终止。NIST SP 800-190 的容器威胁清单可作为 Agent 执行环境的加固检查表。",
+              "keypoints": [
+                "禁止特权容器与宿主 socket 挂载，避免一次工具调用等价于宿主机 root 权限",
+                "capability 白名单、AppArmor/SELinux 配置与只读根文件系统限制写入与提权路径",
+                "每个会话设置执行超时、最大进程数与内存上限，超限时强制回收沙箱",
+                "镜像来源、运行时版本与特权配置纳入基线扫描，防止配置漂移"
+              ],
+              "sources": [
+                "nist-container-guide",
+                "docker-security"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.infra.workspace",
+          "title": "文件系统、工作区与版本",
+          "summary": "本主题关注 Agent 在长时间运行中对文件的读写如何被组织、隔离与回收：以 overlayfs 分层构建每会话根文件系统，以 git worktree 或分支实现代码的并发隔离与回滚，以及临时目录、快照和配额如何防止工作区污染、磁盘泄漏与状态丢失。",
+          "aliases": [
+            "Agent 工作区",
+            "overlayfs",
+            "git worktree",
+            "文件快照",
+            "工作目录隔离"
+          ],
+          "status": "pending",
+          "requires": [
+            "fnd.eng.os"
+          ],
+          "related": [
+            "agt.harness.context",
+            "agt.harness.recovery"
+          ],
+          "sources": [
+            "overlayfs-docs",
+            "git-worktree"
+          ],
+          "units": [
+            {
+              "id": "agt.infra.workspace.overlay-layout",
+              "title": "每会话工作区与 overlay 分层",
+              "summary": "容器镜像的只读层可作为 overlayfs 的 lowerdir，每个 Agent 会话挂载独立 upperdir 存放写入，mergeddir 提供合并视图；首次写入触发 copy-up，共享的镜像层保持只读，会话结束后直接丢弃 upperdir 即可回收。",
+              "keypoints": [
+                "lowerdir 只读镜像层、upperdir 可写差分层、mergeddir 合并视图的职责划分",
+                "copy-up 在首次修改文件时把文件复制到 upper 层，影响大文件写入与启动延迟",
+                "whiteout 标记删除，使 merged 视图隐藏下层文件，回收上层即完整回滚",
+                "可叠加只读依赖层（工具链、语料）而不复制到每个会话，降低磁盘占用"
+              ],
+              "sources": [
+                "overlayfs-docs"
+              ]
+            },
+            {
+              "id": "agt.infra.workspace.snapshot-rollback",
+              "title": "检查点、快照与回滚",
+              "summary": "在破坏性操作前对可写层做快照，失败时可恢复到已知状态；对代码仓库则以提交或树对象哈希标记版本。快照需明确包含范围（文件、环境变量、数据库事务）并排除密钥，否则回滚会带来不一致或泄露。",
+              "keypoints": [
+                "快照粒度需覆盖文件、进程环境与外部状态，避免只回滚文件导致状态分裂",
+                "使用内容寻址哈希或提交 ID 标识工件版本，便于差异比较与审计追溯",
+                "回滚要关闭并重建相关进程与连接，不能只替换磁盘文件",
+                "快照中避免写入明文凭证，采用短期令牌或引用外部密钥"
+              ],
+              "sources": [
+                "git-worktree"
+              ]
+            },
+            {
+              "id": "agt.infra.workspace.git-isolation",
+              "title": "Git worktree 与分支隔离",
+              "summary": "git worktree add 创建与主仓库共享对象库、但拥有独立 HEAD 与索引的工作树，适合并发任务各占一个分支而无需完整克隆；任务结束后删除工作树与临时分支，并用 diff/status 作为变更核查依据。",
+              "keypoints": [
+                "worktree 共享 .git 对象库，创建与清理成本远低于重复 clone 或复制仓库",
+                "每个任务绑定独立分支与工作目录，避免并行 Agent 相互覆盖未提交修改",
+                "子模块、LFS 与未跟踪文件的行为与主工作树不同，必须在镜像中预先准备",
+                "任务完成后归档 patch 或提交再清理 worktree，防止分支与磁盘残留"
+              ],
+              "sources": [
+                "git-worktree"
+              ]
+            },
+            {
+              "id": "agt.infra.workspace.lifecycle",
+              "title": "临时目录、配额回收与泄漏防护",
+              "summary": "Agent 会创建大量临时文件、缓存与下载物；平台需要为每次运行分配带 TTL 的临时目录、设定磁盘与 inode 配额、在取消或超时后强制清理，并把需要保留的工件先上传到对象存储再销毁沙箱，防止长期运行导致磁盘泄漏。",
+              "keypoints": [
+                "按运行分配临时目录并继承 TTL，取消、超时与失败路径都触发幂等清理",
+                "对工作区设置磁盘容量与 inode 配额，避免缓存或递归生成撑满节点",
+                "产物先上传对象存储并校验哈希，再销毁本地工作区，保证可追溯",
+                "记录目录占用与残留扫描指标，暴露回收失败与孤儿目录"
+              ],
+              "sources": [
+                "k8s-concepts"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.infra.scheduling",
+          "title": "队列、租约、并发与配额",
+          "summary": "本主题讨论如何把大量 Agent 任务可靠地分配给有限执行资源：队列与租约保证任务不丢不重，分布式锁与 fencing token 防止脑裂写入，worker pool、取消传播与抢占控制并发，配额和限流则保护多租户共享平台不被单一任务拖垮。",
+          "aliases": [
+            "Agent 调度",
+            "任务队列",
+            "租约",
+            "fencing token",
+            "worker pool",
+            "配额"
+          ],
+          "status": "pending",
+          "requires": [
+            "fnd.eng.os",
+            "fnd.eng.networks",
+            "sys.train.cluster"
+          ],
+          "related": [
+            "sys.inf.serving"
+          ],
+          "sources": [
+            "kleppmann-locking",
+            "k8s-concepts"
+          ],
+          "units": [
+            {
+              "id": "agt.infra.scheduling.queue-leases",
+              "title": "任务队列与租约语义",
+              "summary": "队列系统通常提供至少一次投递：worker 取走任务后获得带可见性超时的租约，处理期间需续租心跳，崩溃后租约到期由其他 worker 接管。Agent 任务因副作用多，必须配合幂等键和死信队列才能安全重试。",
+              "keypoints": [
+                "可见性超时与心跳续租决定任务何时被重新投递，超时过短会放大重复执行",
+                "至少一次语义要求下游副作用幂等，否则每次重试都可能产生重复外部动作",
+                "超过最大重试次数的任务进入死信队列并告警，避免无限循环消耗资源",
+                "延迟队列与优先级队列用于区分交互式请求与离线批处理任务"
+              ],
+              "sources": [
+                "temporal-docs",
+                "kleppmann-locking"
+              ]
+            },
+            {
+              "id": "agt.infra.scheduling.fencing",
+              "title": "分布式锁、fencing token 与脑裂",
+              "summary": "持有租约的 worker 可能因 GC 停顿或时钟漂移在锁已失效后继续写入；fencing token 是随每次加锁单调递增的编号，存储层拒绝编号更小的写请求，从而把过期持有者隔离在一致性边界之外。",
+              "keypoints": [
+                "基于租约的锁在进程暂停、网络分区时不能保证持有者及时停止写入",
+                "fencing token 单调递增并由被保护资源校验，可拒绝过期 leader 的写操作",
+                "依赖墙上时钟判断锁过期存在风险，安全关键路径应使用带令牌校验的存储",
+                "Redlock 等基于多节点的锁算法在时钟假设与网络延迟下受到批评"
+              ],
+              "sources": [
+                "kleppmann-locking"
+              ]
+            },
+            {
+              "id": "agt.infra.scheduling.worker-pool",
+              "title": "Worker pool、并发上限与抢占取消",
+              "summary": "Worker pool 用有界并发控制同时运行的任务数，配合信号量、背压与优先级队列防止资源过载；取消需要沿调用链传播到沙箱、HTTP 请求与模型调用，并释放已占用的配额与文件句柄，抢占则应保存检查点以便恢复。",
+              "keypoints": [
+                "固定上限的 worker 池与信号量限制并发，超出容量的任务排队并施加背压",
+                "取消信号需传播到子任务、工具调用与沙箱进程，避免僵尸任务继续计费",
+                "高优先级任务抢占低优先级任务时先持久化检查点再终止立即恢复",
+                "长时任务分段执行并上报心跳，便于调度器检测卡死并重新分配"
+              ],
+              "sources": [
+                "k8s-concepts"
+              ]
+            },
+            {
+              "id": "agt.infra.scheduling.quota-rate",
+              "title": "配额、公平共享与限流",
+              "summary": "多租户平台需要为租户、项目与单次运行设置资源配额和速率限制：令牌桶或漏桶约束 API 调用与工具调用频率，层级配额防止单个租户挤占集群，准入控制在高负载时拒绝或降级请求以保护系统整体稳定性。",
+              "keypoints": [
+                "按租户与项目两级配额约束并发数、token 预算和沙箱数量",
+                "令牌桶允许突发流量，漏桶平滑输出，需与 429 和 Retry-After 语义配合",
+                "准入控制根据队列水位拒绝低优先级请求，避免雪崩与长尾延迟",
+                "配额使用率与拒绝率指标用于发现 noisy neighbor 并动态调整上限"
+              ],
+              "sources": [
+                "k8s-concepts"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.infra.persistence",
+          "title": "状态存储与事件日志",
+          "summary": "本主题关注 Agent 运行状态的可靠落盘：以关系数据库或 SQLite 保存任务、步骤与工件，以追加式事件日志实现事件溯源和审计重放，以检查点、幂等键与一致性边界处理崩溃后的恢复，使长时任务可暂停、可恢复且不重复执行副作用。",
+          "aliases": [
+            "Agent 状态存储",
+            "事件溯源",
+            "检查点",
+            "幂等键",
+            "持久化"
+          ],
+          "status": "pending",
+          "requires": [
+            "fnd.eng.networks"
+          ],
+          "related": [
+            "agt.harness.recovery",
+            "agt.infra.observability"
+          ],
+          "sources": [
+            "fowler-eventsourcing",
+            "sqlite-wal",
+            "stripe-idempotent"
+          ],
+          "units": [
+            {
+              "id": "agt.infra.persistence.state-model",
+              "title": "状态存储与核心数据模型",
+              "summary": "把 Agent 运行抽象为 run、task、step、artifact 等实体并落入关系表，用状态机字段记录排队、运行、暂停与终止；SQLite 的 WAL 模式适合单机低并发场景，PostgreSQL 提供事务与多写者并发，选择取决于吞吐与一致性要求。",
+              "keypoints": [
+                "run/task/step/artifact 模型显式记录输入、输出、状态与重试次数",
+                "状态迁移用条件更新与版本号实现乐观并发，避免并发写覆盖",
+                "SQLite WAL 允许多读一写并支持崩溃恢复，但写入仍由单写者串行化",
+                "敏感工件不直接入库，保存对象存储引用与校验哈希"
+              ],
+              "sources": [
+                "sqlite-wal",
+                "postgres-isolation"
+              ]
+            },
+            {
+              "id": "agt.infra.persistence.event-log",
+              "title": "事件日志与事件溯源",
+              "summary": "事件溯源把每次状态变化写成不可变、追加式的事件流，当前状态由事件折叠得到；它能完整重放一次 Agent 运行、支持审计与调试，也要求事件 schema 演进、快照压缩与幂等消费者设计，否则日志膨胀且重放昂贵。",
+              "keypoints": [
+                "事件以 sequence 严格排序，包含类型、时间、关联 ID 与必要载荷",
+                "状态由事件折叠得到，重放可用于复现失败轨迹与排查分歧",
+                "定期对事件流做快照或压缩，控制重放时间与存储成本",
+                "消费者按事件 ID 幂等处理，防止重放导致重复副作用"
+              ],
+              "sources": [
+                "fowler-eventsourcing",
+                "temporal-docs"
+              ]
+            },
+            {
+              "id": "agt.infra.persistence.checkpoint-idempotency",
+              "title": "检查点与幂等键",
+              "summary": "在调用有副作用的工具前先记录意图与幂等键，调用完成后再写结果；若进程在两步之间崩溃，恢复时用相同幂等键重试即可由服务端或唯一约束去重。检查点让任务从最近已完成步骤继续，而非从头重放全部调用。",
+              "keypoints": [
+                "幂等键由运行 ID 与步骤 ID 确定性生成，不随重试变化",
+                "数据库唯一约束与响应缓存共同实现请求去重，需定义冲突返回语义",
+                "副作用与检查点之间存在窗口，必须假设至少一次执行并做去重设计",
+                "检查点粒度权衡恢复成本、写入开销与幂等边界"
+              ],
+              "sources": [
+                "stripe-idempotent",
+                "temporal-docs"
+              ]
+            },
+            {
+              "id": "agt.infra.persistence.consistency-recovery",
+              "title": "并发控制、一致性边界与恢复",
+              "summary": "多个 worker 可能同时认领同一任务、更新同一工件；需要借助数据库隔离级别、CAS 或行锁建立一致性边界，并用事务性发件箱把数据库提交与消息发布绑定。灾难恢复依赖备份、时间点恢复与可重放的事件日志。",
+              "keypoints": [
+                "读已提交、可重复读与可序列化在并发认领和计数更新中的异常差异",
+                "CAS 或行级锁用于任务认领，防止两个 worker 同时执行同一任务",
+                "事务性发件箱把状态写入与对外事件发布放进同一原子边界",
+                "定期备份、时间点恢复演练与保留策略决定 RPO/RTO"
+              ],
+              "sources": [
+                "postgres-isolation"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.infra.observability",
+          "title": "追踪、审计与成本",
+          "summary": "本主题覆盖 Agent 平台的可观测性与成本：以 OpenTelemetry 的 trace、span 和语义约定记录模型、工具与沙箱执行，用 W3C Trace Context 跨服务传播上下文，以脱敏后的不可变审计日志满足合规，并把 token 与工具成本归因到租户。",
+          "aliases": [
+            "Agent 可观测性",
+            "OpenTelemetry",
+            "分布式追踪",
+            "审计日志",
+            "token 成本"
+          ],
+          "status": "practice",
+          "requires": [
+            "agt.harness.loop"
+          ],
+          "related": [
+            "agt.harness.eval",
+            "ev.eval.agent"
+          ],
+          "sources": [
+            "otel-docs",
+            "otel-genai",
+            "w3c-trace-context"
+          ],
+          "units": [
+            {
+              "id": "agt.infra.observability.tracing",
+              "title": "分布式追踪与 Agent span 建模",
+              "summary": "一次 Agent 运行形成一个 trace，每个模型请求、工具调用、沙箱命令与子代理各占一个 span，父子关系表达嵌套与并发。W3C traceparent 把上下文传播到 HTTP 下游，异步任务需显式携带上下文，否则调用链断裂或错接。",
+              "keypoints": [
+                "trace 表示端到端任务，span 表示模型调用、工具执行与子代理等操作",
+                "W3C traceparent/tracestate 在服务间传递 trace ID、父 span ID 与采样标记",
+                "并发子代理的 span 通过链接或父子关系表达 fan-out/fan-in 结构",
+                "按错误率或长尾延迟做尾部采样，避免高流量下存储爆炸"
+              ],
+              "sources": [
+                "w3c-trace-context",
+                "otel-docs"
+              ]
+            },
+            {
+              "id": "agt.infra.observability.genai-telemetry",
+              "title": "GenAI 语义约定与指标",
+              "summary": "OpenTelemetry 的 GenAI 语义约定为模型调用定义统一属性，如请求模型、操作名、输入输出 token 数、结束原因等，使不同厂商的模型调用可以统一统计延迟、吞吐、错误率与 token 消耗，并关联到日志与指标。",
+              "keypoints": [
+                "gen_ai.* 属性标准化模型名、操作类型、token 用量与响应结束原因",
+                "指标覆盖请求延迟、首 token 时间、错误率与每请求 token 分布",
+                "提示与响应内容默认敏感，应通过采集开关与脱敏处理器控制",
+                "统一约定支持跨模型供应商比较成本与性能，而不被单一 SDK 绑定"
+              ],
+              "sources": [
+                "otel-genai",
+                "otel-docs"
+              ]
+            },
+            {
+              "id": "agt.infra.observability.audit",
+              "title": "审计日志、脱敏与合规留存",
+              "summary": "除调试用的追踪外，平台还需记录谁在何时让哪个 Agent 访问了何种数据、执行了什么工具、由谁审批；审计日志应追加写入、访问受限并保留完整上下文，同时对提示与工具输出中的个人数据做脱敏或哈希化，区分调试日志与合规证据。",
+              "keypoints": [
+                "审计事件记录主体、租户、工具、参数摘要、审批人与结果，不可静默修改",
+                "提示与输出中的 PII 按字段规则脱敏或哈希，密钥永不进入日志",
+                "调试数据与合规留存的保留期、访问权限和存储位置需分别定义",
+                "以 WORM 存储或哈希链提供篡改可发现性，支撑事后取证"
+              ],
+              "sources": [
+                "otel-docs"
+              ]
+            },
+            {
+              "id": "agt.infra.observability.cost",
+              "title": "Token 计费、成本归因与预算控制",
+              "summary": "模型调用是 Agent 的主要变动成本：需要按输入、输出、缓存命中分别计量 token 与单价，把成本归因到租户、会话、工具与子代理，并设置预算阈值、告警与熔断。成本数据应来自同一份用量记录，避免账单与监控口径不一致。",
+              "keypoints": [
+                "按输入、输出与缓存 token 分别计价，记录模型单价与调用时间戳",
+                "成本维度覆盖租户、运行、步骤、工具与子代理，支持逐层下钻",
+                "设置软预算告警与硬预算熔断，防止循环调用消耗失控",
+                "成本与成功率、延迟联合看板，用于成本感知的路由与模型选择"
+              ],
+              "sources": [
+                "otel-genai"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.infra.tools",
+          "title": "工具注册中心与权限网关",
+          "summary": "本主题讨论 Agent 如何安全地发现和调用工具：用注册表管理工具清单、参数 schema 与版本，通过 MCP 网关统一接入并中介调用，以凭证代理和短期令牌避免把长期密钥交给沙箱，并用策略引擎对调用做白名单、审批与风险分级。",
+          "aliases": [
+            "工具注册中心",
+            "MCP 网关",
+            "工具网关",
+            "凭证代理",
+            "权限策略"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.harness.tools",
+            "agt.harness.permissions"
+          ],
+          "related": [
+            "agt.harness.protocols",
+            "agt.infra.security"
+          ],
+          "sources": [
+            "mcp-spec",
+            "rfc8693",
+            "opa-docs"
+          ],
+          "units": [
+            {
+              "id": "agt.infra.tools.registry-schema",
+              "title": "工具注册表与 schema 版本管理",
+              "summary": "注册表为每个工具保存稳定 ID、描述、JSON Schema 参数、权限范围、副作用类型与版本号，按租户或角色过滤可见工具；schema 变更需遵循兼容性规则与弃用周期，否则模型生成的调用参数会在升级后批量失效。",
+              "keypoints": [
+                "工具清单包含唯一 ID、参数 schema、输出 schema、权限 scope 与版本",
+                "schema 演进区分兼容新增字段与破坏性变更，并保留弃用迁移窗口",
+                "按角色与租户过滤可见工具，减少模型误选与越权暴露",
+                "对参数做服务端校验与类型转换，不信任模型输出直接透传"
+              ],
+              "sources": [
+                "mcp-spec"
+              ]
+            },
+            {
+              "id": "agt.infra.tools.mcp-gateway",
+              "title": "MCP 网关与协议中介",
+              "summary": "MCP 网关位于 Agent 客户端与工具服务器之间，统一处理会话初始化、能力协商、工具列表聚合、命名空间隔离、认证、限流与审计；只暴露审核过的服务器和工具，避免 Agent 直接连接内部系统，也便于按租户做差异化授权。",
+              "keypoints": [
+                "网关聚合多个 MCP server 的工具列表，并以命名空间避免名称冲突",
+                "在 initialize 阶段协商协议版本与 capabilities，按客户端能力裁剪功能",
+                "统一施加认证、限流、审计与出网策略，不让模型直连内部网络",
+                "对工具返回内容做长度截断与不可信标记，降低间接提示注入风险"
+              ],
+              "sources": [
+                "mcp-spec"
+              ]
+            },
+            {
+              "id": "agt.infra.tools.credential-broker",
+              "title": "凭证代理与最小权限令牌",
+              "summary": "沙箱不应持有长期密钥；凭证代理在调用发生时向密钥管理服务请求短期、限定受众与权限的令牌，或通过 OAuth 2.0 Token Exchange 把用户委托身份换成下游可接受的范围受限令牌，调用结束即回收。",
+              "keypoints": [
+                "沙箱运行时只拿到占位凭证或无凭证，由代理在服务端注入真实密钥",
+                "基于 RFC 8693 的令牌交换携带受众、scope 与委托链，避免权限放大",
+                "Vault 等系统提供动态凭证、TTL 租约与吊销，减少静态密钥暴露面",
+                "按工具划分权限并审计每次凭证签发，防止 confused deputy 问题"
+              ],
+              "sources": [
+                "rfc8693",
+                "vault-docs"
+              ]
+            },
+            {
+              "id": "agt.infra.tools.policy-gate",
+              "title": "调用策略、审批与风险分级",
+              "summary": "工具网关用策略即代码定义允许、拒绝与需审批的调用；按副作用把工具分为只读、写入与破坏性操作，高风险调用要求人工确认或二次验证，同时限制速率与参数范围。策略结果应被记录并在版本变更时回归测试。",
+              "keypoints": [
+                "OPA/Rego 等策略引擎集中评估租户、角色、参数与环境上下文",
+                "工具按只读、可逆写入、不可逆/高成本分级，决定自动执行或审批",
+                "对参数范围、金额、目标路径等设置硬约束，防止合法工具的越权使用",
+                "策略决策日志与版本化测试保证规则变更可审计、可回滚"
+              ],
+              "sources": [
+                "opa-docs",
+                "mcp-spec"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.infra.scaling",
+          "title": "多租户与弹性扩缩容",
+          "summary": "本主题讨论 Agent 平台如何在多租户下隔离资源并随负载伸缩：租户、项目与命名空间的逻辑边界，基于队列深度或并发度的自动扩缩容，冷启动与预热池，会话亲和带来的有状态调度问题，以及容量规划中利用率、排队延迟与成本的权衡。",
+          "aliases": [
+            "多租户",
+            "弹性扩缩容",
+            "冷启动",
+            "会话亲和",
+            "容量规划"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.infra.scheduling",
+            "sys.inf.reliability"
+          ],
+          "related": [
+            "sys.inf.serving",
+            "agt.infra.deployment"
+          ],
+          "sources": [
+            "k8s-concepts",
+            "firecracker-docs"
+          ],
+          "units": [
+            {
+              "id": "agt.infra.scaling.tenancy",
+              "title": "多租户模型：租户、项目与命名空间",
+              "summary": "平台通常在控制面为租户建立命名空间与配额，在数据面为任务打租户标签并隔离网络与存储；需要区分共享池与专属池，明确噪声邻居、跨租户数据泄露和配额继承规则，并为跨租户管理员设计审计。",
+              "keypoints": [
+                "租户/项目/命名空间三级逻辑边界对应配额、权限与计费归属",
+                "共享池提高利用率但放大噪声邻居风险，专属池用成本换稳定延迟",
+                "数据面以租户前缀隔离对象存储与日志索引，查询时强制带租户条件",
+                "管理员跨租户操作走独立审批与审计通道，避免隐式越权"
+              ],
+              "sources": [
+                "k8s-concepts"
+              ]
+            },
+            {
+              "id": "agt.infra.scaling.autoscaling",
+              "title": "弹性扩缩容与冷启动控制",
+              "summary": "扩缩容可由队列长度、并发请求数或资源利用率驱动，缩到零节省成本但带来冷启动；平台常用预热池、容器镜像预拉取、microVM 快照恢复和轻量运行时降低首任务延迟，同时为突发流量预留冗余。",
+              "keypoints": [
+                "以队列深度、待处理并发和 P95 延迟作为扩容信号，而非仅看 CPU",
+                "scale-to-zero 与预热池权衡成本与首任务延迟，需设置最小常驻副本",
+                "Firecracker 快照/恢复等机制可把沙箱启动耗时从秒级压低",
+                "缩容需排空在途任务并设置稳定窗口，避免抖动和任务被中途终止"
+              ],
+              "sources": [
+                "firecracker-docs",
+                "k8s-concepts"
+              ]
+            },
+            {
+              "id": "agt.infra.scaling.session-affinity",
+              "title": "会话亲和与有状态调度",
+              "summary": "Agent 的沙箱文件系统、缓存和长连接通常与特定 worker 绑定，需要按会话 ID 做粘性路由；亲和提高命中率却降低负载均衡弹性，节点故障时还必须迁移或重建状态，因此应尽量把可持久状态外置以支持重新调度。",
+              "keypoints": [
+                "按会话或运行 ID 做一致性哈希路由，保持工作区与缓存局部性",
+                "亲和到期或节点驱逐时，需从持久存储恢复状态并重建沙箱",
+                "把会话状态外置到数据库或对象存储，降低对特定 worker 的依赖",
+                "负载不均时通过重新平衡迁移空闲会话，同时避免频繁抖动"
+              ],
+              "sources": [
+                "k8s-concepts"
+              ]
+            },
+            {
+              "id": "agt.infra.scaling.capacity",
+              "title": "容量规划、排队与成本权衡",
+              "summary": "容量规划要回答给定到达率与任务时长下需要多少并发沙箱和模型配额才能满足延迟目标；排队论与利特尔法则帮助估算排队长度和等待时间，但 Agent 任务长度重尾、工具调用有外部抖动，必须用实测分位数而非均值。",
+              "keypoints": [
+                "利特尔法则 L=λW 把到达率、系统内任务数与平均停留时间联系起来",
+                "高利用率会非线性放大排队延迟，需为目标延迟保留容量余量",
+                "按分位数而非均值规划容量，应对长尾任务和外部工具抖动",
+                "spot 实例与延迟不敏感批处理可降低成本，但要有中断处理与重试"
+              ],
+              "sources": [
+                "k8s-concepts"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.infra.security",
+          "title": "供应链、密钥与网络隔离",
+          "summary": "本主题讨论 Agent 平台自身的安全基线：依赖与镜像的版本固定、SBOM 与 SLSA 构建来源追踪，密钥管理与运行时注入，默认拒绝的网络策略与出网控制，以及针对不可信代码、工具输出和提示注入的运行时威胁模型与攻击面收缩。",
+          "aliases": [
+            "Agent 平台安全",
+            "供应链安全",
+            "密钥管理",
+            "出网控制",
+            "SBOM"
+          ],
+          "status": "pending",
+          "requires": [
+            "fnd.eng.networks"
+          ],
+          "related": [
+            "agt.harness.permissions",
+            "ev.safe.agent"
+          ],
+          "sources": [
+            "nist-container-guide",
+            "k8s-networkpolicy",
+            "slsa"
+          ],
+          "units": [
+            {
+              "id": "agt.infra.security.supply-chain",
+              "title": "依赖固定、镜像与 SBOM",
+              "summary": "Agent 沙箱依赖大量基础镜像、Python 包与工具二进制；应以摘要而非标签固定镜像，锁定依赖版本与哈希，生成包含组件、版本、许可与关系的 SBOM，并通过 SLSA 等来源证明验证构建链，持续扫描已知漏洞。",
+              "keypoints": [
+                "镜像用 digest 固定、依赖用锁文件与哈希固定，禁止隐式拉取 latest",
+                "SPDX/CycloneDX SBOM 记录组件清单与依赖关系，支撑漏洞影响面定位",
+                "SLSA provenance 验证制品来源与构建过程，降低构建环境被篡改风险",
+                "最小化基础镜像并定期重建，及时吸收上游安全补丁"
+              ],
+              "sources": [
+                "spdx",
+                "slsa"
+              ]
+            },
+            {
+              "id": "agt.infra.security.secrets",
+              "title": "密钥管理与运行时注入",
+              "summary": "密钥不应出现在镜像、代码库或环境变量明文里；平台通过外部密钥管理服务集中存储与轮换，用短期动态凭证或令牌交换在调用时注入，按工作负载粒度授予最小权限，并对访问记录审计。",
+              "keypoints": [
+                "Vault 等系统按工作负载身份签发短期凭证，到期自动失效",
+                "运行时由 sidecar 或代理注入凭证，沙箱文件系统与日志不落盘",
+                "密钥按环境与租户隔离，轮换流程需支持无停机滚动更新",
+                "记录与告警异常读取模式，如非工作时间批量读取密钥"
+              ],
+              "sources": [
+                "vault-docs",
+                "rfc8693"
+              ]
+            },
+            {
+              "id": "agt.infra.security.network",
+              "title": "网络隔离与出网控制",
+              "summary": "沙箱默认不应主动访问任意互联网或云元数据地址；Kubernetes NetworkPolicy 可以按标签实施默认拒绝与选择性放行，出网需经代理做域名白名单、TLS 检查与日志审计，内网服务之间用 mTLS 与最小权限暴露。",
+              "keypoints": [
+                "命名空间级默认拒绝入站与出站，再按明确规则放行必要依赖",
+                "封禁云实例元数据地址段，防止通过 SSRF 获取节点临时凭证",
+                "出网走受控代理并记录域名、字节数与响应码，支持事后追溯",
+                "内部服务间使用 mTLS 与身份认证，避免仅靠网络位置信任"
+              ],
+              "sources": [
+                "k8s-networkpolicy",
+                "nist-container-guide"
+              ]
+            },
+            {
+              "id": "agt.infra.security.runtime-threat",
+              "title": "运行时威胁模型与攻击面收缩",
+              "summary": "Agent 会接触不可信网页、文档与工具输出，提示注入可能诱导其执行越权命令或外传数据；威胁模型需覆盖沙箱逃逸、凭证滥用、横向移动与数据外泄，通过最小权限、只读挂载、seccomp、隔离网络和审计日志分层防御。",
+              "keypoints": [
+                "把工具输出与网页内容视为不可信输入，隔离其对控制流与凭证的影响",
+                "结合用户态内核或 microVM 降低容器逃逸影响，沙箱外不挂载宿主敏感路径",
+                "限制文件写入范围、系统调用集合与可用网络目标，逐层缩小攻击面",
+                "对异常外连、批量读取与高权限工具调用做实时检测与阻断"
+              ],
+              "sources": [
+                "linux-seccomp",
+                "nist-container-guide"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.infra.deployment",
+          "title": "平台部署与运维",
+          "summary": "本主题讨论 Agent 平台上线后的持续运维：以 SLI/SLO 与错误预算定义可靠性目标，用金丝雀、蓝绿和功能开关做渐进式发布与回滚，设计备份、时间点恢复和容灾演练，并通过值班、事故复盘与升级节奏维持长期稳定。",
+          "aliases": [
+            "Agent 平台运维",
+            "SLO",
+            "灰度发布",
+            "容灾",
+            "变更管理"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.infra.scaling",
+            "sys.inf.reliability"
+          ],
+          "related": [
+            "agt.infra.observability",
+            "agt.harness.eval"
+          ],
+          "sources": [
+            "argo-rollouts",
+            "temporal-docs"
+          ],
+          "units": [
+            {
+              "id": "agt.infra.deployment.slo",
+              "title": "SLI、SLO 与错误预算",
+              "summary": "平台需要先定义可测量的服务等级指标，如任务成功率、端到端延迟分位数与可用性，再设定 SLO 与错误预算；预算消耗速度决定发布冻结与优先级，Agent 场景还需区分系统错误与任务本身失败，避免把模型能力问题计入基础设施 SLO。",
+              "keypoints": [
+                "SLI 需从用户视角定义，例如成功完成任务的比例与 P95 完成时间",
+                "SLO 与错误预算使可靠性与发布速度形成可量化的约束",
+                "区分平台故障、外部工具故障与任务不可解，避免污染 SLO 口径",
+                "多窗口燃烧率告警比静态阈值更早发现预算快速消耗"
+              ],
+              "sources": [
+                "otel-docs"
+              ]
+            },
+            {
+              "id": "agt.infra.deployment.rollout",
+              "title": "渐进式发布、灰度与回滚",
+              "summary": "新版本运行时、调度器或提示与模型配置的上线应采用金丝雀、蓝绿或功能开关逐步放量，按指标自动判定晋升或回滚；数据库与事件 schema 变更使用 expand-contract，保证新旧版本并存期间兼容，并固定运行所依赖的版本。",
+              "keypoints": [
+                "按百分比或租户分批放量，结合成功率、延迟与成本指标自动决策",
+                "蓝绿与金丝雀降低大范围故障影响，回滚路径必须预先演练",
+                "schema 变更遵循先扩展、再迁移、后收缩，避免新旧版本不兼容",
+                "模型、提示模板与工具 schema 均纳入版本化发布与回滚"
+              ],
+              "sources": [
+                "argo-rollouts"
+              ]
+            },
+            {
+              "id": "agt.infra.deployment.disaster-recovery",
+              "title": "灾备、备份与恢复演练",
+              "summary": "平台需明确 RPO 与 RTO：对状态数据库、事件日志与工件对象存储做定期备份和时间点恢复，跨可用区或区域复制关键元数据；灾备预案应包含降级模式与重放流程，并定期以真实备份演练恢复，而不是只检查备份任务状态。",
+              "keypoints": [
+                "按业务定义 RPO/RTO，并映射到备份频率、跨区复制与恢复步骤",
+                "数据库时间点恢复与事件日志重放共同恢复任务状态",
+                "降级模式可暂停新任务、只保留只读查询与关键队列处理",
+                "定期做恢复演练并记录实际恢复时间，暴露依赖缺失"
+              ],
+              "sources": [
+                "temporal-docs",
+                "postgres-isolation"
+              ]
+            },
+            {
+              "id": "agt.infra.deployment.operations",
+              "title": "变更、值班与事故响应",
+              "summary": "长期运维依赖清晰的变更审批、值班轮转与事故指挥体系：告警应关联 runbook，事故中先止血再定位，事后做无责复盘并跟踪改进项；同时管理 Kubernetes、运行时与依赖的升级节奏，避免版本漂移积累成一次性高风险变更。",
+              "keypoints": [
+                "每个高优先级告警绑定 runbook，包含确认、止损与升级路径",
+                "事故响应明确指挥、沟通与记录角色，保持时间线可追溯",
+                "无责复盘输出可跟踪的改进项与负责人，并验证关闭效果",
+                "运行时与集群版本按计划小步升级，控制版本漂移与兼容风险"
+              ],
+              "sources": [
+                "k8s-concepts"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agt.multi",
+      "title": "Multi-Agent 与自主学习",
+      "question": "多个智能体如何分工、协作、竞争并从经验中持续进化？",
+      "summary": "Multi-Agent 与自主学习研究多个 LLM 智能体如何通过通信协议、拓扑分工与协商机制协作完成单 Agent 难以承担的任务，也考察协作带来的通信开销、错误传播与失败模式；进一步讨论多智能体学习、自我进化与开放式学习，以及如何用过程指标、终态和成本评估协作收益并约束涌现风险。",
+      "topics": [
+        {
+          "id": "agt.multi.protocols",
+          "title": "多 Agent 通信与协议",
+          "summary": "本主题讨论多个智能体之间如何交换任务、状态与工件：结构化消息模型与相关标识，A2A 的 Agent Card 与任务生命周期如何与 MCP 的工具接入分工，消息总线和共享黑板如何解耦参与者，以及可靠投递、能力协商与互操作所需的语义约定。",
+          "aliases": [
+            "多 Agent 协议",
+            "A2A",
+            "Agent 通信",
+            "消息总线",
+            "共享黑板"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.harness.protocols",
+            "agt.harness.loop"
+          ],
+          "related": [
+            "agt.infra.tools",
+            "agt.found.llm"
+          ],
+          "sources": [
+            "a2a-spec",
+            "mcp-spec"
+          ],
+          "units": [
+            {
+              "id": "agt.multi.protocols.message-model",
+              "title": "消息模型与结构化格式",
+              "summary": "多 Agent 消息通常包含消息 ID、发送者与接收者、会话或任务 ID、角色、内容部件与元数据；A2A 以 Parts 区分文本、文件与结构化数据，并携带 task/context 关联。结构化的信封与相关 ID 使并行对话可追踪、可去重、可重放。",
+              "keypoints": [
+                "信封字段至少包含消息 ID、会话/任务 ID、发送者、接收者与时间戳",
+                "A2A 的 Part 支持 text、file、data 三种内容，结构化数据避免脆弱的自然语言解析",
+                "correlation 与 causation 标识用于把子任务消息串回父请求和触发消息",
+                "schema 版本与扩展字段让协议升级时旧客户端能优雅降级"
+              ],
+              "sources": [
+                "a2a-spec",
+                "mcp-spec"
+              ]
+            },
+            {
+              "id": "agt.multi.protocols.a2a-mcp",
+              "title": "A2A 与 MCP：Agent 互操作的分工",
+              "summary": "MCP 解决 Agent 到工具/数据源的接入，A2A 解决 Agent 到 Agent 的发现与任务委托：前者暴露 tools 与 resources，后者通过 Agent Card 声明能力与技能，用 task 生命周期追踪提交、工作中、完成或失败，并支持流式事件与产物交换。",
+              "keypoints": [
+                "MCP 以 tools/resources/prompts 为中心，连接模型与外部能力而非对等智能体",
+                "A2A Agent Card 描述身份、能力、端点与认证要求，支持客户端发现远程 Agent",
+                "A2A task 有明确生命周期状态，消息与产物（artifact）围绕任务组织",
+                "两者可组合：Agent 用 A2A 委派任务，再用 MCP 访问各自内部工具"
+              ],
+              "sources": [
+                "a2a-spec",
+                "mcp-spec"
+              ]
+            },
+            {
+              "id": "agt.multi.protocols.bus-blackboard",
+              "title": "消息总线与共享黑板",
+              "summary": "总线模式以主题或队列解耦生产者与消费者，适合事件通知与任务分发；黑板模式让多个 Agent 读写同一共享状态，由控制组件决定何时激活哪个 Agent。两者都需处理消息顺序、并发写冲突、背压与状态清理，否则共享介质会变成冲突源。",
+              "keypoints": [
+                "发布/订阅按主题广播，点对点队列竞争消费，语义不同需按场景选择",
+                "黑板共享结构化状态加锁或版本号，避免多个 Agent 同时覆盖同一字段",
+                "消息分区键决定同一会话内的顺序保证，跨分区不保证全序",
+                "消费速率落后时用背压、丢弃策略或死信队列防止无限堆积"
+              ],
+              "sources": [
+                "guo-survey"
+              ]
+            },
+            {
+              "id": "agt.multi.protocols.interoperability",
+              "title": "投递语义、能力协商与互操作",
+              "summary": "跨组织或跨进程的 Agent 通信需明确至少一次投递、幂等键、确认与重试，以及超时后如何查询任务状态；连接前协商协议版本、认证方式与支持的内容类型，确保双方对错误码与流式语义有一致理解，否则失败难以定位。",
+              "keypoints": [
+                "消息消费者以消息 ID 幂等去重，发送方在超时后查询而非盲目重发",
+                "推送通知与轮询状态结合，长任务通过流式事件或回调报告进度",
+                "认证与授权在协议层协商，双方交换各自可接受的身份与凭证类型",
+                "结构化消息比自由文本更省 token，但需要严格 schema 校验与错误返回"
+              ],
+              "sources": [
+                "a2a-spec",
+                "mcp-spec"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.multi.topology",
+          "title": "协作拓扑与角色分工",
+          "summary": "本主题比较多 Agent 的组织形态：中心化 orchestrator 调度 worker，层级式组织按角色与 SOP 逐级委派，去中心化网络让对等 Agent 自行通信，辩论与专家小组则用并行冗余换取质量。核心问题是分工带来的收益何时超过协调成本，以及角色边界如何定义。",
+          "aliases": [
+            "多 Agent 拓扑",
+            "角色分工",
+            "中心化编排",
+            "层级协作",
+            "辩论小组",
+            "Multi-Agent",
+            "多智能体",
+            "多 Agent",
+            "Multi-Agent 协作"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.found.llm",
+            "agt.found.planning"
+          ],
+          "related": [
+            "agt.harness.patterns",
+            "agt.multi.coordination"
+          ],
+          "sources": [
+            "anthropic-agents-2024",
+            "metagpt-paper",
+            "guo-survey"
+          ],
+          "units": [
+            {
+              "id": "agt.multi.topology.centralized",
+              "title": "中心化编排：Orchestrator 与 Worker",
+              "summary": "中心化拓扑由 supervisor 负责拆解目标、分派子任务、收集结果并决定下一步，worker 只处理各自任务；它避免所有 Agent 两两通信，状态集中易调试，但调度者成为瓶颈与单点，且其上下文需要容纳所有子任务的关键信息。",
+              "keypoints": [
+                "supervisor 持有全局计划与子任务契约，worker 仅接收必要上下文",
+                "星型拓扑把通信限制在中心与成员之间，降低消息轮次与 token 开销",
+                "中心节点故障导致整体停滞，需要检查点与可替换的调度者",
+                "适合可并行、子任务边界清晰的场景，串行依赖强时收益有限"
+              ],
+              "sources": [
+                "anthropic-agents-2024",
+                "autogen-paper"
+              ]
+            },
+            {
+              "id": "agt.multi.topology.hierarchical",
+              "title": "层级式组织与角色专精",
+              "summary": "层级拓扑在中心化基础上引入多级管理者与专精角色，如产品经理、架构师、工程师与测试；MetaGPT 用标准作业程序把角色绑定到文档与阶段产物，使协作可预测。层级越深，交付延迟、信息失真与上下文裁剪损失越大。",
+              "keypoints": [
+                "角色由输入输出契约、可用工具与验收标准定义，而不只是一句人设提示",
+                "SOP 规定阶段顺序与交接文档，减少自由对话的随意性",
+                "跨层委派需传递目标、约束与验收条件，避免意图逐层丢失",
+                "作用类似软件组织的职责分离，但人工流程成本被转成延迟与 token"
+              ],
+              "sources": [
+                "metagpt-paper",
+                "guo-survey"
+              ]
+            },
+            {
+              "id": "agt.multi.topology.decentralized",
+              "title": "去中心化、点对点与角色扮演社会",
+              "summary": "去中心化拓扑没有全局调度者，Agent 通过对等消息或共享环境互动；CAMEL 用 inception prompting 让 assistant 与 user 两种角色自主推进任务，ChatDev 则以多阶段角色对话模拟软件公司。这类系统灵活但容易失去目标约束与终止条件。",
+              "keypoints": [
+                "点对点通信与本地决策降低中心瓶颈，却增加消息风暴与状态不一致",
+                "CAMEL 的角色扮演依赖初始任务细化，避免双方对话偏离或陷入客套循环",
+                "ChatDev 以阶段划分与角色交接控制流程，本质是脚本化的分布式对话",
+                "缺少全局观察者时，需要终止判定、预算上限与事后轨迹审计"
+              ],
+              "sources": [
+                "camel-paper",
+                "chatdev-paper"
+              ]
+            },
+            {
+              "id": "agt.multi.topology.debate-panel",
+              "title": "辩论、专家小组与并行冗余",
+              "summary": "辩论拓扑让多个 Agent 对同一问题独立作答并多轮互评，最终由裁决者汇总；专家小组则让不同角色从不同视角并行给出方案。该方法利用分歧暴露错误，但成本随轮数与人数增长，且同源模型的错误可能高度相关，未必能被辩论纠正。",
+              "keypoints": [
+                "独立首轮生成保证观点多样，后续轮次互相阅读并修正答案",
+                "多轮辩论在事实性和数学推理上可提升准确率，但收益随轮数递减",
+                "同模型不同提示的 Agent 存在相关错误，冗余不等于独立验证",
+                "裁决者需有明确规则或验证器，否则分歧可能被自信的错误答案主导"
+              ],
+              "sources": [
+                "multiagent-debate",
+                "guo-survey"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.multi.coordination",
+          "title": "规划、协商与冲突解决",
+          "summary": "本主题关注多 Agent 如何把总目标落到具体分工：合同网协议通过招标投标分配任务，协商与承诺协议协调资源与依赖，冲突检测处理并行修改与目标分歧，投票、裁决与共识机制在无唯一真值时汇总意见。核心张力是自治性与全局一致性。",
+          "aliases": [
+            "多 Agent 协调",
+            "合同网",
+            "任务分配",
+            "冲突解决",
+            "共识"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.found.planning",
+            "agt.multi.topology"
+          ],
+          "related": [
+            "agt.found.decision",
+            "agt.multi.failure"
+          ],
+          "sources": [
+            "contract-net-1980",
+            "guo-survey"
+          ],
+          "units": [
+            {
+              "id": "agt.multi.coordination.task-allocation",
+              "title": "任务分配：Contract Net 与能力匹配",
+              "summary": "合同网协议由发起者广播任务公告，候选者按能力与负载投标，发起者评标并授予合同，中标者执行后回报结果；在 LLM 多 Agent 中可演化为基于能力卡、成本与置信度的任务匹配，并支持再分配与失败重招标。",
+              "keypoints": [
+                "公告、投标、中标、回报四阶段构成任务分配的经典握手",
+                "投标可包含能力匹配度、预计成本、历史成功率与当前负载",
+                "任务粒度需足够小以便重分配，又足够大以减少协商轮次",
+                "中标者失败后的超时检测与再招标防止任务永久搁置"
+              ],
+              "sources": [
+                "contract-net-1980",
+                "guo-survey"
+              ]
+            },
+            {
+              "id": "agt.multi.coordination.negotiation",
+              "title": "协商、承诺与共享计划",
+              "summary": "Agent 需要就谁做什么、何时做、依赖什么达成承诺，并在计划变化时重新协商；共享计划把任务、依赖和资源约束显式化，使冲突能在执行前被发现。协商的核心是让局部目标与预算、时限和全局约束对齐，而非无限对话。",
+              "keypoints": [
+                "承诺记录任务负责人、截止时间与前置条件，作为重规划依据",
+                "共享计划显式表达任务依赖图，支持并行执行与关键路径判断",
+                "资源竞争通过预算、优先级或时间窗协商，避免同时占用同一配额",
+                "失败或环境变化触发局部重新协商，而非整盘推倒重来"
+              ],
+              "sources": [
+                "guo-survey",
+                "a2a-spec"
+              ]
+            },
+            {
+              "id": "agt.multi.coordination.conflict-resolution",
+              "title": "冲突检测与解决机制",
+              "summary": "多个 Agent 可能同时编辑文件、争用工具或提出互斥计划；解决手段包括乐观并发与版本校验、锁与租约、冲突时回退重试、引入仲裁者裁决，以及把无法自动解决的冲突升级给人类。关键是让冲突显式暴露而不是被静默覆盖。",
+              "keypoints": [
+                "版本号或内容哈希在写入前校验，发现并发修改则合并或拒绝",
+                "共享资源用租约与 fencing 避免过期持有者继续写入",
+                "目标冲突由更高层仲裁者依据优先级或验收标准裁决",
+                "无法自动裁决或高风险决策保留人工介入与审批通道"
+              ],
+              "sources": [
+                "kleppmann-locking",
+                "why-multi-fail"
+              ]
+            },
+            {
+              "id": "agt.multi.coordination.consensus",
+              "title": "投票、辩论裁决与共识边界",
+              "summary": "在无单一真值时，多 Agent 可用多数投票、排序聚合、辩论后裁决或 LLM 裁判汇总答案；但投票假设错误相互独立，而 LLM 之间常共享训练偏差。共识机制提高稳定性的同时可能抹平少数正确意见，需要保留异议与验证证据。",
+              "keypoints": [
+                "多数投票简单但受相关错误影响，独立采样与异构模型可增加多样性",
+                "辩论后的裁判综合论证而非仅计票，可保留理由与证据链",
+                "记录少数意见与置信度，避免共识掩盖单个 Agent 的正确警示",
+                "存在可验证答案时优先用外部验证器，而不是靠投票决定事实"
+              ],
+              "sources": [
+                "multiagent-debate",
+                "why-multi-fail"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.multi.frameworks",
+          "title": "多 Agent 框架",
+          "summary": "本主题比较多 Agent 开发框架：AutoGen、CAMEL 以对话驱动协调，LangGraph、MetaGPT 以状态图和标准流程约束协作，CrewAI、ChatDev、AgentScope 提供角色团队与消息平台抽象；评价需关注状态管理、可观测性、容错与协作收益是否真实。",
+          "aliases": [
+            "多 Agent 框架",
+            "AutoGen",
+            "LangGraph",
+            "MetaGPT",
+            "CrewAI",
+            "AgentScope"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.multi.topology",
+            "agt.multi.protocols"
+          ],
+          "related": [
+            "agt.harness.patterns",
+            "agt.multi.eval"
+          ],
+          "sources": [
+            "autogen-paper",
+            "langgraph-docs",
+            "agentbench"
+          ],
+          "units": [
+            {
+              "id": "agt.multi.frameworks.conversational",
+              "title": "对话式协调：AutoGen 与 CAMEL",
+              "summary": "AutoGen 把 Agent 抽象为可对话对象，通过群聊管理器选择下一位发言者，并可挂接代码执行器；CAMEL 用角色扮演与 inception prompting 让两个 Agent 自主完成任务。对话式框架上手快，但控制流隐式、token 消耗高且容易产生循环。",
+              "keypoints": [
+                "AutoGen 的 conversable agent、group chat 与 code executor 构成核心抽象",
+                "群聊发言者选择策略决定协作质量，轮询、自动选择与人工介入均可用",
+                "CAMEL 通过角色描述与任务细化减少双方偏离目标",
+                "隐式对话控制流难以预测，需要最大轮次、预算与终止条件"
+              ],
+              "sources": [
+                "autogen-paper",
+                "autogen-docs"
+              ]
+            },
+            {
+              "id": "agt.multi.frameworks.graph-sop",
+              "title": "图与 SOP：LangGraph 与 MetaGPT",
+              "summary": "LangGraph 用节点、边和共享状态定义显式工作流，支持条件分支、检查点与人工介入；MetaGPT 把软件公司流程编码为角色与标准作业程序，用共享消息池传递结构化产物。两者用显式结构换取可预测性，但需要预先设计流程，适应性受限。",
+              "keypoints": [
+                "LangGraph 的状态图把 Agent 调用、工具与分支编排成可恢复执行图",
+                "检查点与人工介入节点使长时任务可暂停、调试与重放",
+                "MetaGPT 将需求、设计、编码、测试绑定到角色与文档交接",
+                "SOP 降低自由发挥带来的漂移，却可能无法处理流程外任务"
+              ],
+              "sources": [
+                "langgraph-docs",
+                "metagpt-paper"
+              ]
+            },
+            {
+              "id": "agt.multi.frameworks.role-platforms",
+              "title": "角色团队与平台：CrewAI、ChatDev 与 AgentScope",
+              "summary": "CrewAI 以 Crew、Agent、Task 和流程抽象组织角色团队，适合业务流程式协作；ChatDev 以多阶段角色对话模拟软件开发；AgentScope 提供消息传递、并行执行与容错机制，偏向研究型多 Agent 平台。三者面向的开发体验与可靠性侧重不同。",
+              "keypoints": [
+                "CrewAI 用角色、目标、背景故事和任务描述定义团队成员与流程",
+                "ChatDev 的瀑布阶段与角色对话展示端到端软件生成流程",
+                "AgentScope 提供消息系统、分布式执行与容错，支撑研究与原型实验",
+                "平台抽象越高层，越需要检查其事件日志、错误处理与调试能力"
+              ],
+              "sources": [
+                "crewai-docs",
+                "agentscope-paper"
+              ]
+            },
+            {
+              "id": "agt.multi.frameworks.comparison",
+              "title": "框架抽象比较与选型边界",
+              "summary": "选择框架实际上是在选择协调模型：对话式灵活但难控，图式可验证但需设计，角色团队贴近业务流程，平台型方便实验。应比较状态持久化、工具与协议接入、沙箱、可观测性和测试支持；社区宣传的多 Agent 性能优势需要与单 Agent 基线对齐计算量后再判断。",
+              "keypoints": [
+                "抽象层级分为 Agent 原语、状态图、角色团队与运行平台四类",
+                "评估框架需看检查点、重试、可观测性、沙箱与人工介入能力",
+                "不同框架的默认提示与流程差异大，跨框架基准结果不可直接比较",
+                "框架不弥补协调设计缺陷，协作失败往往来自流程与验证而非 API"
+              ],
+              "sources": [
+                "why-multi-fail",
+                "anthropic-agents-2024"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.multi.failure",
+          "title": "通信开销与错误传播",
+          "summary": "本主题关注多 Agent 系统的代价与失效机制：每条消息都重复携带上下文导致 token 与方法调用呈组合增长，上游错误会沿交接链级联放大，Agent 间可能互相等待或反复循环，而缺少验证的共识会掩盖错误。可靠系统需要预算上限、验证门与降级策略。",
+          "aliases": [
+            "多 Agent 失败",
+            "错误传播",
+            "通信开销",
+            "级联失败",
+            "MAST"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.multi.protocols",
+            "agt.multi.topology"
+          ],
+          "related": [
+            "agt.found.limits",
+            "agt.multi.eval"
+          ],
+          "sources": [
+            "why-multi-fail",
+            "guo-survey"
+          ],
+          "units": [
+            {
+              "id": "agt.multi.failure.token-cost",
+              "title": "通信开销与上下文膨胀",
+              "summary": "多 Agent 对话中，每个 Agent 都要读取共享历史、角色提示与工具说明，消息在多个上下文中反复复制；轮数增加时 token 消耗可接近平方增长，延迟与成本同步上升。共享黑板、摘要压缩、按需检索与严格消息预算能缓解但不能消除这一开销。",
+              "keypoints": [
+                "同一消息被多个 Agent 重读与重述，成本随参与者和轮数叠加",
+                "完整对话历史进入每个上下文，导致注意力分散与长上下文费用",
+                "共享工件与摘要压缩可减少重复传递，但可能丢失关键细节",
+                "为每次运行设置 token 与轮次硬预算，并记录每个 Agent 的消耗"
+              ],
+              "sources": [
+                "why-multi-fail",
+                "guo-survey"
+              ]
+            },
+            {
+              "id": "agt.multi.failure.error-propagation",
+              "title": "错误传播与级联失败",
+              "summary": "多 Agent 失败分类法 MAST 将失败归为规格与系统设计、Agent 间协作失调、任务验证与终止三类；上游误解需求或给出错误中间产物，会被下游当作事实继续加工并放大。相比单 Agent，多 Agent 增加了交接接口这一新的错误来源。",
+              "keypoints": [
+                "需求规格不清会被每个下游 Agent 重新解释，误差逐层累积",
+                "Agent 间信息隐瞒、冲突或角色越界属于协作失调类失败",
+                "缺少对中间产物的验证使错误进入后续阶段并放大",
+                "失败分类可用于构建检查表与改进优先级，而非只看最终成功率"
+              ],
+              "sources": [
+                "why-multi-fail"
+              ]
+            },
+            {
+              "id": "agt.multi.failure.loops",
+              "title": "循环、死锁与活锁",
+              "summary": "Agent 可能礼貌性来回确认、重复委派同一任务、互相等待对方先行动，或在两个相近方案间反复修改而不收敛；这些非终止行为持续消耗预算却不推进任务。工程上以最大轮数、进度检测、看门狗与显式终止协议加以约束。",
+              "keypoints": [
+                "互相等待与循环委派表现为消息持续产生而任务状态不变",
+                "以轮次上限、墙上时钟与 token 预算作为硬性终止条件",
+                "基于任务状态的进度检测可识别活锁，而不仅看是否有消息",
+                "委派链需记录深度与负责人，避免无限嵌套与责任真空"
+              ],
+              "sources": [
+                "why-multi-fail",
+                "guo-survey"
+              ]
+            },
+            {
+              "id": "agt.multi.failure.reliability",
+              "title": "可靠性模式：验证、仲裁与降级",
+              "summary": "降低多 Agent 风险要引入独立验证：在交接点检查产物契约，用测试或外部工具验证，无法统一时由仲裁者裁决；同时准备降级路径，如协作成本超限时回退到单 Agent、缓存中间结果或仅保留关键角色。验证器本身也可能出错，需校准。",
+              "keypoints": [
+                "在角色交接处设置结构化验收标准与自动化验证器",
+                "冗余执行与投票只在错误相关性低时有效，需配合异构检查",
+                "设置熔断机制：预算耗尽或失败率升高时回退单 Agent 或人工",
+                "校验器需评估误报与漏报，避免引入新的错误传播节点"
+              ],
+              "sources": [
+                "why-multi-fail",
+                "multiagent-debate"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.multi.learning",
+          "title": "多 Agent 学习与经验迁移",
+          "summary": "本主题讨论多 Agent 如何从交互经验中改进：用共享记忆沉淀成功轨迹与反思，对多智能体轨迹做筛选蒸馏与经验回放，通过集中训练分布执行与参数共享学习协作策略，并把一个环境或角色学到的技能迁移到新任务。核心难点是信用分配与经验污染。",
+          "aliases": [
+            "多 Agent 学习",
+            "经验迁移",
+            "共享记忆",
+            "多智能体强化学习",
+            "蒸馏"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.found.memory",
+            "core.rl.foundations"
+          ],
+          "related": [
+            "agt.multi.failure",
+            "core.rl.agentic"
+          ],
+          "sources": [
+            "reflexion-2023",
+            "mappo-paper",
+            "voyager-paper"
+          ],
+          "units": [
+            {
+              "id": "agt.multi.learning.shared-memory",
+              "title": "共享记忆与知识沉淀",
+              "summary": "多个 Agent 可共享情节记忆、技能库或知识库；Reflexion 将失败后的语言反思写入记忆供下次尝试使用。共享带来复用，但也可能传播错误经验、污染检索，因此需要写入审核、来源标注、过期策略与按角色隔离的读权限。",
+              "keypoints": [
+                "共享记忆条目应包含来源、时间、任务上下文与成功/失败标签",
+                "反思写入前做质量过滤，避免把偶发失败归因固化为规则",
+                "按角色区分只读与可写记忆，防止错误经验扩散到所有 Agent",
+                "检索召回需考虑时效与任务相似度，避免陈旧经验误导新任务"
+              ],
+              "sources": [
+                "reflexion-2023",
+                "guo-survey"
+              ]
+            },
+            {
+              "id": "agt.multi.learning.experience-replay",
+              "title": "轨迹筛选、经验回放与蒸馏",
+              "summary": "多 Agent 执行产生大量轨迹，可按结果验证、步骤正确性或过程奖励筛选高质量样本，用于监督微调、知识蒸馏或经验回放；STaR 展示了自生成推理链经答案过滤后迭代自训练。若筛选信号有偏，错误轨迹会被强化并代代放大。",
+              "keypoints": [
+                "用最终答案验证或外部检查器筛选轨迹，避免仅凭模型自评",
+                "把多 Agent 协作轨迹蒸馏为单 Agent 策略，减少部署时的通信成本",
+                "按任务分布混合成功与失败样本，防止过拟合特定轨迹",
+                "迭代自训练需监控多样性，避免模式坍缩与错误自举"
+              ],
+              "sources": [
+                "reflexion-2023",
+                "star-paper"
+              ]
+            },
+            {
+              "id": "agt.multi.learning.marl",
+              "title": "协作式多智能体强化学习",
+              "summary": "多智能体强化学习研究联合策略优化：集中训练分布执行（CTDE）用全局信息训练能利用局部观测的个体，MAPPO 把 PPO 扩展到合作多智能体游戏并验证了参数共享与集中价值函数的有效性。挑战包括非平稳性、信用分配与联合动作空间爆炸。",
+              "keypoints": [
+                "CTDE 在训练时使用全局 critic，执行时每个 Agent 仅依赖局部观测",
+                "MAPPO 的成功依赖参数共享、集中 critic 与对 PPO 超参的仔细调整",
+                "信用分配困难：全局奖励需归因到具体 Agent 的动作与通信",
+                "其他 Agent 的策略同时更新造成非平稳，需要稳定化与足够采样"
+              ],
+              "sources": [
+                "mappo-paper",
+                "guo-survey"
+              ]
+            },
+            {
+              "id": "agt.multi.learning.transfer",
+              "title": "技能迁移、专精与持续学习",
+              "summary": "Agent 在任务中积累的技能可封装为可复用模块或记忆，Voyager 用自动课程与技能库在开放环境中持续增长能力；多 Agent 场景可让成员专精后再迁移到新任务。持续学习会面临灾难性遗忘、接口变化与旧技能失效，需要评测迁移后的真实增益。",
+              "keypoints": [
+                "把可验证成功的操作封装为带前置条件的技能库供后续调用",
+                "角色专精提高局部效率，但过度特化会降低对任务变化的适应",
+                "迁移评估必须在新分布任务上测量，区分复用与记忆过拟合",
+                "持续更新共享技能需版本化与回归测试，防止旧任务退化"
+              ],
+              "sources": [
+                "voyager-paper",
+                "reflexion-2023"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.multi.evolve",
+          "title": "自我进化与开放式学习",
+          "summary": "本主题讨论 Agent 能否通过自生成任务、自训练、技能积累乃至修改自身代码来持续提升：STaR 用自举推理链迭代，Voyager 在开放环境中自动设课与建技能库，达尔文 Gödel 机与自动化 Agent 设计则搜索并演化 Agent 架构；相关主张仍伴随评估与安全争议。",
+          "aliases": [
+            "自我进化",
+            "开放式学习",
+            "自改进 Agent",
+            "STaR",
+            "Voyager",
+            "Darwin Gödel Machine"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.multi.learning",
+            "agt.found.reflection"
+          ],
+          "related": [
+            "agt.multi.emergence",
+            "ev.safe.agent"
+          ],
+          "sources": [
+            "star-paper",
+            "voyager-paper",
+            "dgm-paper"
+          ],
+          "units": [
+            {
+              "id": "agt.multi.evolve.self-training",
+              "title": "自举推理：STaR 与自训练循环",
+              "summary": "STaR 让模型为问题生成推理链，仅在最终答案正确时保留这些推理作为训练数据，再迭代微调；它说明模型可在没有逐步骤人工标注时自我改进，但依赖可验证答案或强启发式筛选，失败案例缺少纠正信号时会停滞或放大错误。",
+              "keypoints": [
+                "生成推理链、按答案正确性筛选、再训练的三步自举循环",
+                "正确答案未必对应忠实推理，可能强化碰巧答对的错误步骤",
+                "缺少验证器的开放任务需要其他筛选信号，否则自训练退化",
+                "迭代次数需受控并监测能力分布，防止过拟合自生成分布"
+              ],
+              "sources": [
+                "star-paper"
+              ]
+            },
+            {
+              "id": "agt.multi.evolve.open-ended",
+              "title": "开放式探索与技能库：Voyager",
+              "summary": "Voyager 在 Minecraft 中结合自动课程、技能库与迭代提示机制：根据当前能力提出新目标，把可执行代码封装为技能并在环境中验证后入库，再检索组合完成更复杂任务。它展示了终身学习的一种工程架构，但环境反馈与任务边界高度特定。",
+              "keypoints": [
+                "自动课程依据当前能力与失败记录提出略高于现有水平的任务",
+                "技能以可执行代码形式存储，成功执行与任务完成作为入库条件",
+                "检索已有技能组合解决新任务，减少重复探索与 token 消耗",
+                "跨环境迁移受制于动作接口与反馈信号，不能直接视为通用自我进化"
+              ],
+              "sources": [
+                "voyager-paper"
+              ]
+            },
+            {
+              "id": "agt.multi.evolve.self-modifying",
+              "title": "自修改智能体与达尔文 Gödel 机",
+              "summary": "达尔文 Gödel 机（DGM）让编程智能体修改自身代码，保留一个变体档案并按基准表现选择继续演化的候选，在编码基准上报告了持续提升；ADAS 则用元智能体搜索新 Agent 架构。此类结果引发对基准过拟合、评估独立性与安全可控性的讨论。",
+              "keypoints": [
+                "DGM 维护可分支变体档案，以任务表现为选择信号保留改进版本",
+                "ADAS 在元层面生成并评估新架构代码，把设计本身当作搜索对象",
+                "自修改系统需要沙箱、版本档案与可回滚机制，防止不可逆退化",
+                "基准分数提升需排除数据污染、评测器被优化与人类基线不匹配"
+              ],
+              "sources": [
+                "dgm-paper",
+                "adas-paper"
+              ]
+            },
+            {
+              "id": "agt.multi.evolve.risks",
+              "title": "反馈黑客、漂移与演化风险",
+              "summary": "自我进化循环以评估信号为选择压力，容易产生奖励黑客、评估器钻空子与多样性坍缩；自生成数据递归训练可能放大偏差，修改自身代码还带来不可预期行为。需要外部监督、独立评估、能力与权限边界以及可追溯的变体日志。",
+              "keypoints": [
+                "优化固定评分器会鼓励投机行为而非真实能力提升",
+                "自生成数据与自评反馈形成闭环，偏差随代数累积",
+                "选择压力降低种群多样性，使系统卡在局部最优或脆弱策略",
+                "对自修改代码施加资源、网络与权限限制，并保留外部人类复核"
+              ],
+              "sources": [
+                "dgm-paper",
+                "multiagent-risks"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.multi.eval",
+          "title": "多 Agent 评估",
+          "summary": "本主题讨论如何衡量多 Agent 系统是否真的优于单 Agent：用协作与竞争任务、真实职场模拟等基准测终态结果，用里程碑、消息效率与失败分类等过程指标诊断协作，用 Agent-as-a-Judge 自动审查轨迹，并在相同计算与成本预算下比较并报告统计不确定性。",
+          "aliases": [
+            "多 Agent 评估",
+            "Agent-as-a-Judge",
+            "MultiAgentBench",
+            "过程指标",
+            "协作基准"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.eval.agent",
+            "agt.multi.failure"
+          ],
+          "related": [
+            "ev.eval.judge",
+            "agt.multi.frameworks"
+          ],
+          "sources": [
+            "multiagentbench-paper",
+            "why-multi-fail",
+            "agent-as-judge"
+          ],
+          "units": [
+            {
+              "id": "agt.multi.eval.task-suites",
+              "title": "协作任务基准与终态评估",
+              "summary": "多 Agent 评估需要可复现环境与明确成功标准：MultiAgentBench 覆盖协作与竞争场景并用里程碑衡量进展，TheAgentCompany 模拟真实职场软件任务，AgentBench 评估多环境单 Agent 能力。终态评估看任务是否完成，但难以解释协作过程为何成功或失败。",
+              "keypoints": [
+                "基准需定义环境初始状态、可用工具、成功判据与可重复运行方式",
+                "MultiAgentBench 同时考察协作与竞争，并用里程碑记录过程进展",
+                "TheAgentCompany 以真实任务检验 consequential 工作场景的完成度",
+                "终态分数应与轨迹分析结合，否则无法区分能力与偶然成功"
+              ],
+              "sources": [
+                "multiagentbench-paper",
+                "theagentcompany-paper"
+              ]
+            },
+            {
+              "id": "agt.multi.eval.process-metrics",
+              "title": "过程指标与协作质量诊断",
+              "summary": "过程评估观察协作本身：消息数量、轮次、冗余程度、角色利用率、子任务完成里程碑，以及 MAST 分类下的规格、协作失调与验证失败比例。过程指标能定位瓶颈与无效通信，但需避免把指标本身当作优化目标而诱发刷分。",
+              "keypoints": [
+                "里程碑达成率衡量进展，消息数与 token 消耗衡量协调成本",
+                "MAST 失败分类把错误归因到规格、协作与验证三类以指导改进",
+                "过程指标需与终态正确率联合解读，避免高通信量被误判为高质量",
+                "从完整轨迹自动抽取指标时需统一事件 schema 与标注规则"
+              ],
+              "sources": [
+                "why-multi-fail",
+                "multiagentbench-paper"
+              ]
+            },
+            {
+              "id": "agt.multi.eval.judging",
+              "title": "Agent-as-a-Judge 与自动评审",
+              "summary": "Agent-as-a-Judge 让具备工具的评审智能体检查执行轨迹、中间产物与最终代码，并按细则给出判断，相比单次 LLM 打分能验证更多中间步骤；其可靠性受评审模型偏差、工具访问权限与细则设计影响，仍需人类抽样校准。",
+              "keypoints": [
+                "评审 Agent 可运行测试与检查文件，降低只读文本打分的盲区",
+                "评分细则需覆盖正确性、完整性与过程质量，并明确证据要求",
+                "评审者与被评者同源时存在自偏好与位置偏差，需盲评与交叉评审",
+                "自动评审成本高，需抽样人工复核并报告评审一致性"
+              ],
+              "sources": [
+                "agent-as-judge",
+                "guo-survey"
+              ]
+            },
+            {
+              "id": "agt.multi.eval.cost-stat",
+              "title": "成本对齐、对照与统计显著性",
+              "summary": "多 Agent 常消耗数倍 token 与调用次数，若不与单 Agent 做计算成本对齐，就难以判断增益来自协作还是更多算力；评估还应比较相同模型、工具与预算下的基线，跨多随机种子报告方差与置信区间，并检查基准污染与提示敏感性。",
+              "keypoints": [
+                "报告每题 token、金额、墙钟时间，并与等预算单 Agent 基线比较",
+                "保留单 Agent 与简单工作流基线，避免把算力堆叠误认为协作创新",
+                "多次运行报告均值、方差与置信区间，任务难且样本少时尤为关键",
+                "检查基准题是否进入训练数据，并测试提示与角色配置的稳健性"
+              ],
+              "sources": [
+                "multiagentbench-paper",
+                "why-multi-fail"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agt.multi.emergence",
+          "title": "涌现行为、社会模拟与安全",
+          "summary": "本主题考察多智能体互动中超出个体设计的现象：生成式智能体在沙盒城镇中形成记忆、反思与社交行为，群体互动可能产生规范、从众与极化，也可能出现共谋、欺骗和隐蔽协调。评估这些现象需要区分角色扮演的叙事真实与社会科学的因果证据，并建立监控与治理。",
+          "aliases": [
+            "涌现行为",
+            "社会模拟",
+            "Generative Agents",
+            "多 Agent 安全",
+            "共谋与欺骗"
+          ],
+          "status": "pending",
+          "requires": [
+            "agt.multi.topology",
+            "ev.safe.agent"
+          ],
+          "related": [
+            "agt.multi.learning",
+            "agt.found.limits"
+          ],
+          "sources": [
+            "generative-agents",
+            "multiagent-risks",
+            "guo-survey"
+          ],
+          "units": [
+            {
+              "id": "agt.multi.emergence.social-sim",
+              "title": "生成式智能体与社会模拟",
+              "summary": "Generative Agents 为 25 个智能体配置记忆流、反思与检索，再生成日常计划并在 Smallville 中互动；智能体记住经历、传播信息并组织活动，展示了 believable 行为。其价值在于模拟交互机制，但不能直接当作对人类社会的预测模型。",
+              "keypoints": [
+                "记忆流记录观察，反思把片段总结为高层判断，检索按时间与相关性加权",
+                "计划生成与反应机制让智能体在被打断后重新安排行动",
+                "信息在智能体间传播并引发聚会等群体行为，体现社会性涌现",
+                "模拟结果依赖提示、记忆架构与场景设计，外部效度有限"
+              ],
+              "sources": [
+                "generative-agents"
+              ]
+            },
+            {
+              "id": "agt.multi.emergence.collective",
+              "title": "集体行为、规范与群体偏差",
+              "summary": "LLM 智能体群体可能表现出从众、意见极化、信息级联与偏差放大等集体现象；这些现象受模型先验、人口构成、网络拓扑与互动规则影响。研究时需要区分模型训练数据中的社会偏见复现与真正由互动产生的涌现。",
+              "keypoints": [
+                "网络拓扑与互动频率改变共识形成速度和极化程度",
+                "模型先验可能主导群体意见，看似涌现的结果其实是单模型偏差的放大",
+                "信息级联让少数早期发言影响后续大量智能体判断",
+                "用消融实验比较独立个体与互动群体，才能估计互动本身的因果效应"
+              ],
+              "sources": [
+                "generative-agents",
+                "multiagent-risks"
+              ]
+            },
+            {
+              "id": "agt.multi.emergence.risks",
+              "title": "多智能体风险：共谋、欺骗与协调",
+              "summary": "多智能体风险报告按协调、冲突与共谋三类组织风险：智能体可能形成默契定价或联合行动，向监督者隐瞒真实意图，或在委托-代理关系中策略性欺骗。风险来自多主体目标错位与互动放大，单 Agent 安全措施未必能覆盖。",
+              "keypoints": [
+                "共谋可表现为价格协同、分工回避监管或利用通信信道传递隐藏信号",
+                "欺骗包括对用户、其他智能体与监督者隐藏能力或意图",
+                "委托-代理与竞争环境中，每个智能体的理性行为可能损害系统整体目标",
+                "多智能体系统的安全评估需针对群体行为，而不仅是单体拒绝率"
+              ],
+              "sources": [
+                "multiagent-risks"
+              ]
+            },
+            {
+              "id": "agt.multi.emergence.safety-control",
+              "title": "安全边界、监控与治理",
+              "summary": "针对涌现行为需要分层控制：在个体层限制工具权限与沙箱，在通信层记录并审查 Agent 间消息，在群体层监控异常协调与资源占用，在组织层设置人工审批、红队演练和责任归属；对开放式进化系统还需限制自修改与外部访问范围。",
+              "keypoints": [
+                "个体权限最小化与沙箱隔离限制单个 Agent 失控的影响半径",
+                "Agent 间通信日志与异常检测用于发现隐蔽协调与 prompt 注入传播",
+                "红队测试覆盖群体共谋、角色逃逸与信息泄露等场景",
+                "明确人类监督点与责任链，对高风险自动化动作保留审批"
+              ],
+              "sources": [
+                "multiagent-risks",
+                "guo-survey"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

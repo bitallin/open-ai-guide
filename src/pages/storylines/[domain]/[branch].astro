@@ -1,0 +1,103 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import SourceList from '../../../components/SourceList.astro'
+import { domains, storylineByBranch, topicHref, topic, domainHref, url, stageOrder, stageMeta, pathsForTopic, pathHref, paths as allPaths } from '../../../lib/knowledge'
+export function getStaticPaths() {
+  return domains.flatMap((d) =>
+    d.branches.map((b) => ({
+      params: { domain: d.id, branch: b.id.split('.')[1] },
+      props: { branchId: b.id },
+    })),
+  )
+}
+const { branchId } = Astro.props
+const s = storylineByBranch.get(branchId)!
+const d = domains.find((x) => x.id === s.domain)!
+const b = d.branches.find((x) => x.id === branchId)!
+const nodes = [...new Set([...s.stages.flatMap((x) => x.nodes), ...s.threads.flatMap((x) => x.nodes)])]
+const pathIds = [...new Set(nodes.flatMap((id) => pathsForTopic(id).map((p) => p.id)))]
+const paths = pathIds.map((id) => allPaths.find((p) => p.id === id)!).filter(Boolean)
+---
+
+<Shell title={s.title} description={s.summary}>
+  <div class="wrap hub-section storyline-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() },
+      { label: '技术演进', href: url('storylines/') },
+      { label: d.title, href: url('storylines/') + '#' + d.id },
+      { label: b.title },
+    ]} />
+    <header class="story-hero">
+      <p class="eyebrow">{d.title} / {b.title}</p>
+      <h1>{s.title}</h1>
+      <p class="story-question">{s.question}</p>
+      <p class="lead">{s.summary}</p>
+      <nav class="stage-nav" aria-label="演进阶段">
+        {s.stages.map((st, i) => <a href={'#stage-' + st.key}><span>{i + 1}</span>{st.title}</a>)}
+      </nav>
+    </header>
+
+    <ol class="evolution">
+      {s.stages.map((st, i) => (
+        <li id={'stage-' + st.key} class:list={['stage', st.key]}>
+          <div class="stage-rail"><span>{String(i + 1).padStart(2, '0')}</span></div>
+          <div class="stage-body">
+            <p class="stage-label">阶段 {String(i + 1).padStart(2, '0')}</p>
+            <h2>{st.title}</h2>
+            <p>{st.summary}</p>
+            <p class="stage-limit"><strong>局限与未解问题</strong> {st.limitation}</p>
+            <div class="chip-row" data-pagefind-ignore>
+              {st.nodes.map((n) => <a href={topicHref(n)}>{topic(n).title}</a>)}
+            </div>
+          </div>
+        </li>
+      ))}
+    </ol>
+
+    <section class="threads">
+      <h2>并行路线与竞争方案</h2>
+      <div class="thread-grid">
+        {s.threads.map((th) => (
+          <article class="thread-card">
+            <h3>{th.title}</h3>
+            <p>{th.summary}</p>
+            <div class="chip-row">
+              {th.nodes.map((n) => <a href={topicHref(n)}>{topic(n).title}</a>)}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="open-questions">
+      <h2>开放问题</h2>
+      <ul>
+        {s.open.map((q) => <li>{q}</li>)}
+      </ul>
+    </section>
+
+    <section class="storyline-topics">
+      <h2>涉及的知识主题</h2>
+      <div class="chip-row">
+        {nodes.map((n) => <a href={topicHref(n)}>{topic(n).title}</a>)}
+      </div>
+    </section>
+
+    <section class="storyline-sources">
+      <h2>研究来源</h2>
+      <SourceList ids={s.sources} />
+    </section>
+
+    {paths.length > 0 && (
+      <section class="storyline-topics">
+        <h2>相关岗位路径</h2>
+        <div class="chip-row">{paths.map((p) => <a href={pathHref(p)}>{p.title}</a>)}</div>
+      </section>
+    )}
+
+    <aside class="ref-links" data-pagefind-ignore>
+      关联领域 <a href={domainHref(d.id)}>{d.title}</a> <a href={url('storylines/')}>全部演进主线</a> <a href={url('paths/')}>岗位路径</a>
+    </aside>
+  </div>
+</Shell>

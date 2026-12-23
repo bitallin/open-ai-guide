@@ -1,54 +1,56 @@
 ---
-import { ArrowUpRight, ArrowRight, BookOpen } from '@lucide/astro'
-import { core, foundations, learn, url } from '../lib/catalog'
+import { ArrowUpRight, ArrowRight } from '@lucide/astro'
 import CatalogIcon from './CatalogIcon.astro'
+import { domains, domainHref, url, storyHref, storylineByBranch, pathsForTopic } from '../lib/knowledge'
 const { home = false } = Astro.props
 ---
 
 <section class="wrap domains" id="map">
   <div class="section-head">
     {home ? <h2>知识地图</h2> : <h1>知识地图</h1>}
-    {home && (
-      <a class="more" href={url('learn/')}>
-        完整目录 <ArrowRight size={17} />
-      </a>
-    )}
-  </div>
-  {!home && <p class="lead">按问题找到知识点，查看先修和相关路线。五个领域可以独立进入。</p>}
-  <div class:list={[home ? 'shelf' : 'directory']}>
-    {core.map((d) => (
-      <section class="domain">
-        <a class="domain-title" href={learn(d)}>
-          <CatalogIcon item={d} />
-          {home ? <h3>{d.title}</h3> : <h2>{d.title}</h2>}
-          <ArrowUpRight class="chev" size={17} />
-        </a>
-        <div class="chapters">
-          {d.chapters.map((c) => (
-            <div>
-              <a class="chapter-link" href={learn(d) + '#' + c.id}>
-                {c.title}
-              </a>
-              {!home && (
-                <div class="topic-links">
-                  {c.topics.map((t) => (
-                    <a href={learn(d) + '#' + t.id}>{t.title}</a>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
-    ))}
-  </div>
-  <div class="foundation">
-    <a href={learn(foundations)}>
-      <BookOpen size={19} />
-      {foundations.title}
+    <a class="more" href={url('learn/')}>
+      完整目录 <ArrowRight size={17} />
     </a>
-    {foundations.chapters.map((c) => (
-      <a href={learn(foundations) + '#' + c.id}>{c.title}</a>
-    ))}
+  </div>
+  <p class="lead">
+    六个领域、{domains.reduce((n, d) => n + d.branches.length, 0)} 个方向、{domains.reduce(
+      (n, d) => n + d.branches.reduce((m, b) => m + b.topics.length, 0),
+      0,
+    )} 个知识主题。每个知识点只有一个核心归属，通过先修与关联跨领域连接。
+  </p>
+  <div class:list={[home ? 'shelf' : 'directory']}>
+    {domains.map((d) => {
+      const topics = d.branches.reduce((n, b) => n + b.topics.length, 0)
+      const units = d.branches.reduce((n, b) => n + b.topics.reduce((m, t) => m + t.units.length, 0), 0)
+      return (
+        <section class="domain">
+          <a class="domain-title" href={domainHref(d.id)}>
+            <CatalogIcon item={d} />
+            {home ? <h3>{d.title}</h3> : <h2>{d.title}</h2>}
+            <ArrowUpRight class="chev" size={17} />
+          </a>
+          <p class="domain-q">{d.question}</p>
+          <div class="chapters">
+            {d.branches.map((b) => (
+              <div>
+                <a class="chapter-link" href={domainHref(d.id) + '#' + b.id.split('.')[1]}>
+                  {b.title}
+                </a>
+                {!home && (
+                  <div class="topic-links">
+                    {b.topics.map((t) => (
+                      <a href={url(`learn/${d.id}/${b.id.split('.')[1]}/${t.id.split('.').pop()}/`)}>
+                        {t.title}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          <small class="domain-count">{d.branches.length} 个方向 · {topics} 个主题 · {units} 个单元</small>
+        </section>
+      )
+    })}
   </div>
 </section>

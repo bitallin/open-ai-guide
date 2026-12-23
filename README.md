@@ -1,19 +1,22 @@
-# Open AI Guide · LLM 与 Agent 工程学习指南
+# Open AI Guide · LLM 与 Agent 知识手册
 
-面向已有编程基础的学生、研究者和转向 AI 的开发者。计划用中文讲清模型如何学到能力、系统如何可靠地使用能力，以及怎样用可复核的实验说明自己做到了什么。独立社区项目，与模型厂商无隶属关系。
+面向大学生、研究生、算法工程师与 Agent 工程师的系统性 LLM & Agent 理论知识手册。项目用统一的知识 ID 组织**知识地图、技术演进、先修依赖与岗位学习路径**，并保留可离线复跑的工程实践样板。独立社区项目，与模型厂商无隶属关系。
 
-**第三阶段双样板已进入内网评审。** 五个领域和四条学习路线保持不变。工程实践以同一份受测代码贯穿原理、实验、故障定位、模拟面试和作品表达。可离线运行，读者独立试学与工时校准待进行。
+**当前阶段：知识体系重构（Phase 0–6）。** 暂停正文填充、新工程实践与实验项目，优先完成全领域知识架构。全部理论主题标记为「待建设」，不生成低质量占位文章；现有 8 篇工程实践继续保留并映射到新主题。
 
-| 方向 | 阅读入口 | 可以动手验证的问题 |
-| --- | --- | --- |
-| 预训练与数据 · 模型训练 | [预测下一个 token](src/content/docs/practice/train/decoder.mdx) | 训练损失下降，为什么换一个步长就比均匀预测还差？ |
-| LLM 与 Agent 应用 · 工具与长任务 | [给 Agent 划定执行边界](src/content/docs/practice/agent/loop.mdx) | 工具已经提交但控制器退出，怎样确认是否可以重试？ |
+| 入口 | 内容 |
+| --- | --- |
+| [知识地图](src/pages/learn/index.astro) | 六个领域 → 25 个方向 → 201 个知识主题 → 836 个知识单元，含先修、关联、来源与建设状态 |
+| [技术演进](src/data/knowledge/storylines.json) | 每个方向一条九阶段演进主线：背景、理论、早期方法、瓶颈、突破、分化、主流、前沿与开放问题，保留并行路线 |
+| [岗位路径](src/data/knowledge/paths.json) | 16 条岗位学习路径：先修闭包、阶段必学与掌握标准、进阶、前沿、面试重点与分级标准 |
+| [研究资料](src/data/knowledge/sources.json) | 可追溯的课程、原始论文、综述、教材、技术报告、官方文档与治理标准 |
+| [工程实践](src/content/docs/practice/) | 从零训练小型 GPT、构建可恢复 Agent 两套 CPU 离线实验 |
 
-先看[实验运行说明](labs/README.md)或[调研依据与实测报告](docs/engineering/phase-3.md)。站点构建后从 `/practice/` 进入，公式、交互练习和代码摘录请在站内阅读。
+站点构建后从 `/learn/`、`/storylines/`、`/paths/`、`/resources/`、`/coverage/` 进入。覆盖与缺口报告见 [coverage](src/pages/coverage.astro) 页面与 [docs/engineering/phase-4.md](docs/engineering/phase-4.md)。
 
 ## 本地预览
 
-使用 Node.js 24、npm 与 Python 3。站点打包只用 Python 标准库，无需安装训练环境。在项目目录中执行以下命令，可预览带中文全文索引的静态站点。
+使用 Node.js 24、npm 与 Python 3。站点打包只用 Python 标准库，无需安装训练环境。
 
 ```bash
 npm ci
@@ -21,22 +24,26 @@ npm run build
 npm run preview
 ```
 
-日常编辑使用 `npm run dev`。按 `Ctrl K`、`⌘ K` 或 `/` 搜索，开发模式仅提供目录与别名检索。收藏和进度在本机保存，支持 JSON 迁移。
+日常编辑使用 `npm run dev`。按 `Ctrl K`、`⌘ K` 或 `/` 搜索；开发模式仅提供目录与别名检索。收藏和阶段进度保存在本机，支持 JSON 迁移。
 
-- [内容维护、开发命令和测试方法](CONTRIBUTING.md)
-- [第二阶段验收记录与未验证项](docs/engineering/phase-2.md)
-- [项目状态和后续阶段边界](docs/design/09-delivery.md)
+- [站点维护指南与内容契约](CONTRIBUTING.md)
+- [知识体系数据模型与架构](docs/design/10-knowledge-system.md)
+- [知识覆盖与验收报告](docs/engineering/phase-4.md)
+- [工程实践实验说明](labs/README.md)
 
-## 设计与评审文档
+## 设计与工程文档
 
-| 建议顺序 | 要决定的问题 |
+| 文档 | 要回答的问题 |
 | --- | --- |
 | [01 产品与调研](docs/design/01-research.md) | 现有课程已经解决了什么？本站优先填补哪一段空白？ |
-| [02 招聘证据](docs/design/02-jobs.md) | 哪些是招聘原名？哪些是我们从职责中拆出的能力？ |
-| [03 知识地图与目录](docs/design/03-map.md) | 五个领域如何共用知识点？怎样跳过已经会的部分？ |
-| [04 能力矩阵与路线](docs/design/04-routes.md) | 四条路线分别交付什么？时间不够时如何取舍？ |
-| [05 项目与样板](docs/design/05-labs.md) | 小模型训练和可恢复 Agent 如何在普通电脑上验收？ |
+| [02 招聘证据](docs/design/02-jobs.md) | 哪些是招聘原名？哪些是从职责中拆出的能力？ |
+| [03 知识地图与目录（历史）](docs/design/03-map.md) | 旧版五领域目录；已被 10 号文档替代 |
+| [04 能力矩阵与路线（历史）](docs/design/04-routes.md) | 旧版四条路线；已被 16 条岗位路径替代 |
+| [05 项目与样板](docs/design/05-labs.md) | 小模型训练和可恢复 Agent 如何验收？ |
 | [06 面试与求职](docs/design/06-career.md) | 怎样从实验记录走到面试追问与真实简历？ |
 | [07 内容模型与编辑标准](docs/design/07-content.md) | 如何维护依赖、证据、版本和跨栏目引用？ |
 | [08 站点与技术决策](docs/design/08-platform.md) | 为什么选择 Starlight？中文搜索不达标怎么办？ |
 | [09 执行计划与状态](docs/design/09-delivery.md) | 怎样验收、扩展、更新和交接？ |
+| [10 知识体系重构](docs/design/10-knowledge-system.md) | 统一知识树、演进主线、先修图、岗位路径与站点集成 |
+| [11 理论正文建设标准](docs/design/11-theory-content-standard.md) | 未来主题正文必须覆盖的 12 个部分、证据分级与审校流程 |
+| [第四阶段验收报告](docs/engineering/phase-4.md) | 知识覆盖统计、资料核验、站点验证、缺口与下一步建议 |

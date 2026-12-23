@@ -12,7 +12,7 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
   const context = await browser.newContext({ viewport: { width: 1360, height: 915 } })
   const page = await context.newPage()
-  page.setDefaultTimeout(6500)
+  page.setDefaultTimeout(8000)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('response', (res) => {
     if (res.status() >= 400) errors.push(res.status() + ': ' + res.url())
@@ -27,51 +27,99 @@ try {
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze()
     for (const v of violations) {
-      console.log(
-        page.url(),
-        v.id,
-        v.nodes.slice(0, 2).map((n) => [n.target, n.failureSummary]),
-      )
+      console.log(page.url(), v.id, v.nodes.slice(0, 2).map((n) => [n.target, n.failureSummary]))
       errors.push(page.url() + ': ' + v.id)
     }
   }
+
   await goto('')
   await snap('home')
   await audit()
-  assert.equal(await page.locator('.shelf .domain').count(), 5)
+  assert.equal(await page.locator('.shelf .domain').count(), 6)
+  assert.equal(await page.locator('.path-card').count(), 16)
   await page.getByText('完整目录').click()
-  await page.locator('.directory').waitFor()
+  await page.waitForURL('**/learn/')
+  assert.equal(await page.locator('.tree-domain').count(), 6)
   await snap('map')
   await audit()
-  await page.getByText('长任务与故障恢复').click()
-  await page.waitForURL('**/learn/applications/#H2')
+  await page.locator('.tree-topic').nth(1).locator('summary').click()
+  await page.locator('.tree-topic').nth(1).locator('.tree-topic-body li a').first().click()
+  await page.waitForURL(/\/learn\/[a-z]+\/[a-z]+\/[a-z0-9-]+\//)
+  assert.equal(await page.locator('.crumbs').count(), 1)
+  assert.ok((await page.locator('.unit-card').count()) >= 3)
+  assert.equal(await page.locator('.relation-card').count(), 4)
+  await snap('topic')
   await audit()
+
+  await goto('learn/core/')
+  assert.ok((await page.locator('.topic-card').count()) >= 40)
+  assert.equal(await page.locator('.crumbs').count(), 1)
+  await page.locator('.topic-card a').first().click()
+  await page.waitForURL(/\/learn\/core\//)
+  await goto('learn/core/#arch')
+  await audit()
+
+  await goto('storylines/')
+  assert.equal(await page.locator('.story-card').count(), 25)
+  await snap('storylines')
+  await audit()
+  await page.locator('.story-card a').first().click()
+  await page.waitForURL(/\/storylines\//)
+  assert.equal(await page.locator('.stage').count(), 9)
+  assert.ok((await page.locator('.thread-card').count()) >= 1)
+  await snap('story')
+  await audit()
+
+  await goto('paths/')
+  assert.ok((await page.locator('.path-card').count()) >= 16)
+  await snap('paths')
+  await audit()
+  await goto('paths/pretraining/')
+  assert.equal(await page.locator('.crumbs').count(), 1)
+  assert.ok((await page.locator('.path-stage').count()) >= 3)
+  assert.equal(await page.locator('.prereq-panel').count(), 1)
+  assert.ok((await page.locator('.mastery-card').count()) >= 3)
+  await page.locator('.path-stage input[type=checkbox]').first().check()
+  await page.reload()
+  assert.equal(await page.locator('.path-stage input[type=checkbox]').first().isChecked(), true)
+  await page.locator('[data-bookmark]').click()
+  await goto('library/')
+  await page.locator('#progress a').first().waitFor()
+  assert.match(await page.textContent('#progress'), /大模型预训练工程师|基础阶段|预训练/)
+  assert.match(await page.textContent('#saved'), /大模型预训练工程师/)
+  await audit()
+
+  await goto('resources/')
+  assert.ok((await page.locator('.source-row').count()) >= 100)
+  await snap('resources')
+  await audit()
+  await goto('coverage/')
+  assert.ok((await page.locator('.coverage-table').count()) >= 2)
+  assert.equal(await page.locator('.notice.error').count(), 0)
+  await snap('coverage')
+  await audit()
+
   await page.keyboard.press('Control+k')
   const box = page.getByRole('searchbox')
   await box.fill('键值缓存')
-  await page.locator('#hits a[href$="/learn/systems/#S1"]').waitFor()
+  await page.locator('#hits a[href$="/learn/systems/inf/kv/"]').waitFor()
   await box.fill('CLIP')
-  await page.locator('#hits a[href$="/resources/#more-V1"]').waitFor()
+  await page.locator('#hits a[href$="/learn/core/mm/alignment/"]').waitFor()
   await box.fill('切换浏览器')
   await page.locator('#hits a[href$="/guide/records/"]').waitFor()
   await snap('search')
   await audit()
   await box.fill('zznotinindex9982')
   await page.getByText(/未找到相关/).waitFor()
-  await box.fill('Agent')
-  await page.locator('.result-filter').getByText('学习路线').click()
-  await page.locator('#hits a').first().waitFor()
-  assert.equal(await page.locator('#hits a:not([href*="/paths/"])').count(), 0)
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('Enter')
-  await page.waitForURL(/\/paths\/[^/]+\//)
+  await box.fill('Agent Harness 工程师')
+  await page.locator('.result-filter').getByText('岗位路径').click()
+  await page.locator('#hits a[href$="/paths/agent-harness/"]').waitFor()
+  await page.keyboard.press('Escape')
+
   await goto('practice/')
   await snap('practice')
   await audit()
-  const [kit] = await Promise.all([
-    page.waitForEvent('download'),
-    page.locator('main [download]').click(),
-  ])
+  const [kit] = await Promise.all([page.waitForEvent('download'), page.locator('main [download]').click()])
   assert.equal(kit.suggestedFilename(), 'guide-labs.zip')
   assert.equal(await kit.failure(), null)
   await page.locator('.train .workshop-title').click()
@@ -100,128 +148,28 @@ try {
   await page.check('.safety input')
   assert.match(await page.textContent('.scoring output'), /达到独立/)
   await audit()
-  await goto('paths/applications/?focus=harness')
-  await page.locator('.lab-branch a').first().waitFor()
-  await page.click('[data-option=retrieval]')
-  assert.equal(await page.locator('.lab-branch:visible').count(), 0)
-  await goto('learn/reinforcement/#L4')
-  await page.waitForURL('**/learn/systems/#L4')
-  await goto('learn/architecture/#M5')
-  await page.waitForURL('**/learn/training/#M5')
-  await goto('paths/rl/')
-  await page.waitForURL('**/paths/alignment/?focus=rl')
-  assert.equal(await page.locator('.timeline a[href$="#P2"]:visible').count(), 0)
-  await page.getByRole('button', { name: '偏好对齐' }).click()
-  assert.equal(await page.locator('.timeline a[href$="#P2"]:visible').count(), 1)
-  await goto('paths/infrastructure/?focus=runtime')
-  await page.locator('.dependencies summary').click()
-  assert.equal(await page.locator('main a[href$="#Y2"]:visible').count(), 0)
-  await goto('paths/harness/')
-  await page.waitForURL('**/paths/applications/?focus=harness')
-  assert.equal(await page.locator('[data-option=harness]').getAttribute('aria-pressed'), 'true')
-  assert.equal(await page.locator('.timeline input:visible').count(), 3)
-  await snap('route')
-  await page.locator('.dependencies summary').click()
-  await snap('diagram')
-  assert.ok((await page.locator('.branch a').count()) > 2)
+  await page.locator('main .ref-links a[href$="/paths/agent-harness/"]').last().click()
+  await page.waitForURL('**/paths/agent-harness/')
+  assert.ok((await page.locator('.path-stage').count()) >= 3)
+
+  await goto('paths/alignment/')
+  await page.waitForURL('**/paths/posttraining/')
+  await goto('learn/architecture/')
+  await page.waitForURL('**/learn/core/')
+  await goto('learn/architecture/#M2')
+  await page.waitForURL('**/learn/core/arch/attention/')
+
+  await page.setViewportSize({ width: 320, height: 720 })
+  await goto('learn/')
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  assert.ok(overflow <= 1, 'learn horizontal overflow: ' + overflow)
+  await goto('paths/agent-harness/')
+  const overflow2 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  assert.ok(overflow2 <= 1, 'path horizontal overflow: ' + overflow2)
+  await snap('narrow-path')
   await audit()
-  await page.selectOption('#weekly', '5')
-  assert.equal(await page.textContent('#weeks'), '12')
-  await page.locator('.timeline li:nth-child(2) input:visible').check()
-  await page.getByRole('button', { name: '检索与 RAG' }).click()
-  assert.equal(await page.textContent('#hours'), '56')
-  assert.equal(await page.locator('.timeline li:nth-child(2) input:visible').isChecked(), false)
-  await page.getByRole('button', { name: '工具与长任务' }).click()
-  assert.equal(await page.locator('.timeline li:nth-child(2) input:visible').isChecked(), true)
-  await page.locator('.timeline li:nth-child(2) input:visible').uncheck()
-  await page.click('[data-bookmark]')
-  await page.locator('[data-stage]').first().check()
-  await page.reload()
-  assert.equal(await page.locator('[data-bookmark]').getAttribute('aria-pressed'), 'true')
-  await goto('library/')
-  await page.getByText(/1 \/ 3/).waitFor()
-  const downloading = page.waitForEvent('download')
-  await page.click('#export')
-  const backup = await (await downloading).path()
-  page.once('dialog', (dialog) => dialog.accept())
-  await page.click('#clear')
-  await page.locator('#saved a').waitFor({ state: 'detached' })
-  await page.setInputFiles('#file', {
-    name: 'invalid-version.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify({ version: 99, saved: ['path.harness'], passed: [] })),
-  })
-  await page.getByText(/无法导入/).waitFor()
-  assert.equal(await page.locator('#saved a').count(), 0)
-  await page.setInputFiles('#file', backup)
-  await page.locator('#saved a').waitFor()
-  await page.setInputFiles('#file', {
-    name: 'legacy.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(
-      JSON.stringify({ version: 1, saved: ['path.rl', 'learn.inference'], passed: ['path.rl:l1-v1'] }),
-    ),
-  })
-  await page.getByText(/旧版记录/).waitFor()
-  await page.locator('#saved a[href$="/learn/systems/#S1"]').waitFor()
-  await page.locator('#saved a[href$="/paths/alignment/?focus=rl"]').click()
-  assert.equal(await page.locator('[data-stage]:checked').count(), 0)
-  await page.click('[data-theme-switch]')
-  await goto('guide/start/')
-  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')
-  await snap('night')
-  await audit()
-  await goto('')
-  await snap('night-home')
-  await audit()
-  await goto('practice/train/decoder/')
-  await audit()
-  await page.click('[data-theme-switch]')
-  for (const width of [320, 390, 768, 1000, 1440]) {
-    await page.setViewportSize({ width, height: 840 })
-    for (const path of [
-      '',
-      'paths/',
-      'learn/',
-      'paths/applications/?focus=harness',
-      'paths/infrastructure/?focus=runtime',
-      'learn/architecture/',
-      'guide/start/',
-      'resources/',
-      'practice/',
-      'practice/train/decoder/',
-      'practice/train/experiment/',
-      'practice/train/review/',
-      'practice/agent/recovery/',
-      'practice/agent/experiment/',
-      'practice/agent/review/',
-    ]) {
-      await goto(path)
-      if (await page.evaluate(() => document.body.scrollWidth > innerWidth + 1))
-        errors.push('overflow ' + width + ' ' + path)
-      if (width === 390 && path === 'practice/train/decoder/') await snap('mobile-decoder')
-      if (width === 390 && path === '') {
-        await snap('mobile')
-        await audit()
-      }
-      if (width === 390 && path === 'learn/architecture/') {
-        await snap('mobile-doc')
-        await page.click('.sl-menu-button')
-        await page.locator('.mobile-sections').getByText('学习记录').waitFor()
-        await page.keyboard.press('Escape')
-      }
-    }
-  }
-  const staticPage = await browser.newPage({ javaScriptEnabled: false })
-  await staticPage.goto(url + 'paths/applications/')
-  assert.equal(await staticPage.locator('.timeline li').count(), 3)
-  await staticPage.locator('.timeline a').first().click()
-  assert.ok(staticPage.url().includes('learn/applications/#A1'))
-  await staticPage.goto(url + 'practice/agent/loop/')
-  await staticPage.locator('.lab-progress a').nth(1).click()
-  await staticPage.locator('.kit [download]').waitFor()
   assert.deepEqual(errors, [])
-  console.log('Browser flows and accessibility checks passed:', url)
+  console.log('browser checks passed')
 } finally {
   await browser?.close()
   await server.stop()

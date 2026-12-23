@@ -1,0 +1,21 @@
+---
+import { sourceById } from '../lib/knowledge'
+import type { Source } from '../lib/knowledge'
+interface Props { ids: string[]; compact?: boolean }
+const { ids, compact = false } = Astro.props
+const rows = ids.map((id) => sourceById.get(id)).filter(Boolean) as Source[]
+const typeLabel: Record<string, string> = {
+  course: '课程', paper: '论文', survey: '综述', book: '教材', report: '报告',
+  docs: '文档', blog: '博客', standard: '标准', project: '项目',
+}
+---
+<ul class:list={['source-list', { compact }]}>
+  {rows.map((s) => (
+    <li>
+      <a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a>
+      <span>{s.authors}{s.org && s.org !== s.venue ? ' · ' + s.org : ''} · {s.year}{s.venue ? ' · ' + s.venue : ''}</span>
+      {!compact && s.note && <small>{s.note}</small>}
+      <small class="source-type">{typeLabel[s.type] ?? s.type}</small>
+    </li>
+  ))}
+</ul>

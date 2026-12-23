@@ -1,0 +1,43 @@
+---
+import Shell from '../../components/Shell.astro'
+import { domains, storylines, storylineByBranch, storyHref, url } from '../../lib/knowledge'
+const count = (d: string) => storylines.filter((s) => s.domain === d).length
+---
+
+<Shell title="技术演进" description="25 条技术方向的演进主线：问题背景、理论基础、早期方法、瓶颈、突破、分化、主流、前沿与开放问题。">
+  <div class="wrap hub-section">
+    <nav class="crumbs" aria-label="面包屑" data-pagefind-ignore>
+      <ol><li><a href={url()}>首页</a></li><li><span aria-current="page">技术演进</span></li></ol>
+    </nav>
+    <h1>技术演进主线</h1>
+    <p class="lead">
+      每个技术方向围绕核心问题展开九阶段演进：问题背景 → 理论基础 → 早期方法 → 核心瓶颈 → 技术突破 → 方法分化 → 当前主流 → 前沿探索 → 开放问题。主线保留并行与竞争路线，不用线性叙事抹平真实分歧。
+    </p>
+    {domains.map((d) => (
+      <section class="story-domain" id={d.id}>
+        <div class="section-head">
+          <h2>{d.title}</h2>
+          <small>{count(d.id)} 条主线</small>
+        </div>
+        <div class="story-grid">
+          {d.branches.map((b) => {
+            const s = storylineByBranch.get(b.id)
+            if (!s) return null
+            return (
+              <article class="story-card">
+                <a href={storyHref(s)}><h3>{s.title}</h3></a>
+                <p class="story-q">{s.question}</p>
+                <p>{s.summary}</p>
+                <div class="story-meta">
+                  <span>{b.title}</span>
+                  <span>{new Set(s.stages.flatMap((x) => x.nodes)).size} 个主题</span>
+                  <span>{s.threads.length} 条并行路线</span>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      </section>
+    ))}
+  </div>
+</Shell>

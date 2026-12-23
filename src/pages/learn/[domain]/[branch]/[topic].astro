@@ -1,0 +1,167 @@
+---
+import { getCollection } from 'astro:content'
+import Shell from '../../../../components/Shell.astro'
+import Breadcrumbs from '../../../../components/Breadcrumbs.astro'
+import StatusBadge from '../../../../components/StatusBadge.astro'
+import SourceList from '../../../../components/SourceList.astro'
+import {
+  domains, topicHref, domainHref, url, storiesForTopic, storyHref, pathsForTopic, pathHref,
+  prereqClosure, topic as getTopic,
+} from '../../../../lib/knowledge'
+export function getStaticPaths() {
+  return domains.flatMap((d) =>
+    d.branches.flatMap((b) =>
+      b.topics.map((t) => ({
+        params: { domain: d.id, branch: b.id.split('.')[1], topic: t.id.split('.').pop()! },
+        props: { id: t.id },
+      })),
+    ),
+  )
+}
+const { id } = Astro.props
+const t = getTopic(id)
+const branch = domains.find((d) => d.id === t.domainId)!.branches.find((b) => b.id === t.branchId)!
+const domain = domains.find((d) => d.id === t.domainId)!
+const dependents = [...new Set(
+  domains.flatMap((d) => d.branches.flatMap((b) => b.topics)).filter((x) => x.requires.includes(t.id)),
+)]
+const closed = prereqClosure([t.id])
+const stories = storiesForTopic(t.id)
+const paths = pathsForTopic(t.id)
+const docs = await getCollection('docs', ({ data }) => !data.draft && !!data.uid && /^(train|agent)\./.test(data.uid))
+const practice = docs.filter((doc) => [...doc.data.requires, ...doc.data.related].map((x) => x.replace(/^topic\./, '')).includes(t.id))
+const unitSources = [...new Set(t.units.flatMap((u) => u.sources))]
+---
+
+<Shell title={t.title} description={t.summary}>
+  <div class="wrap hub-section topic-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() },
+      { label: '知识地图', href: url('learn/') },
+      { label: domain.short, href: domainHref(domain.id) },
+      { label: branch.title, href: domainHref(domain.id) + '#' + branch.id.split('.')[1] },
+      { label: t.title },
+    ]} />
+    <header class="topic-hero">
+      <div class="topic-hero-top">
+        <p class="eyebrow">{domain.title} / {branch.title}</p>
+        <StatusBadge status={t.status} />
+      </div>
+      <h1>{t.title}</h1>
+      <p class="lead">{t.summary}</p>
+      {t.aliases.length > 0 && <p class="aliases">别名与检索词：{t.aliases.join(' · ')}</p>}
+      <p class="topic-id">稳定标识 <code>{t.id}</code> · {t.units.length} 个知识单元 · {t.requires.length} 个直接先修 · {dependents.length} 个后续依赖</p>
+    </header>
+    {t.status === 'pending' && (
+      <p class="notice" role="note">
+        <strong>待建设</strong> 本阶段已完成该主题的范围界定、知识单元拆分、先修关系与研究来源。理论正文将按统一质量标准在后续阶段撰写，当前不提供占位文章。
+      </p>
+    )}
+    {t.status === 'practice' && (
+      <p class="notice practice">
+        <strong>有配套实践</strong> 已有可离线复跑的工程实践对应本主题；系统理论正文仍待建设。
+      </p>
+    )}
+
+    <section class="unit-section">
+      <h2>知识单元</h2>
+      <p class="section-note">每个单元是能够独立学习、推导或讲解的最小知识块。</p>
+      <ol class="unit-list">
+        {t.units.map((u, i) => (
+          <li class="unit-card" id={u.id}>
+            <div class="unit-head">
+              <span class="unit-no">{String(i + 1).padStart(2, '0')}</span>
+              <h3>{u.title}</h3>
+            </div>
+            <p>{u.summary}</p>
+            <ul class="keypoints">
+              {u.keypoints.map((k) => <li>{k}</li>)}
+            </ul>
+            {u.sources.length > 0 && <SourceList ids={u.sources} compact />}
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <div class="topic-grid-2">
+      <section class="relation-card">
+        <h2>直接先修</h2>
+        {t.requires.length === 0 ? <p class="muted">无硬先修，可直接学习。</p> : (
+          <div class="chip-row">
+            {t.requires.map((r) => <a href={topicHref(r)}>{getTopic(r).title}</a>)}
+          </div>
+        )}
+        {closed.length > t.requires.length && (
+          <details class="closure">
+            <summary>展开全部 {closed.length} 个传递先修</summary>
+            <div class="chip-row">
+              {closed.filter((id) => !t.requires.includes(id)).map((r) => <a href={topicHref(r)}>{getTopic(r).title}</a>)}
+            </div>
+          </details>
+        )}
+      </section>
+      <section class="relation-card">
+        <h2>相关知识点</h2>
+        {t.related.length === 0 ? <p class="muted">暂无横向关联。</p> : (
+          <div class="chip-row">
+            {t.related.map((r) => <a href={topicHref(r)}>{getTopic(r).title}</a>)}
+          </div>
+        )}
+      </section>
+      <section class="relation-card">
+        <h2>被以下主题依赖</h2>
+        {dependents.length === 0 ? <p class="muted">暂无后续主题以它为硬先修。</p> : (
+          <div class="chip-row">
+            {dependents.map((x) => <a href={topicHref(x.id)}>{x.title}</a>)}
+          </div>
+        )}
+      </section>
+      <section class="relation-card">
+        <h2>相关技术演进</h2>
+        {stories.length === 0 ? <p class="muted">暂无关联主线。</p> : (
+          <div class="chip-row">
+            {stories.map((s) => <a href={storyHref(s)}>{s.title}</a>)}
+          </div>
+        )}
+      </section>
+    </div>
+
+    {paths.length > 0 && (
+      <section class="relation-section">
+        <h2>出现在岗位路径</h2>
+        <div class="chip-row">
+          {paths.map((p) => <a href={pathHref(p)}>{p.title}</a>)}
+        </div>
+      </section>
+    )}
+
+    {practice.length > 0 && (
+      <section class="relation-section">
+        <h2>配套工程实践</h2>
+        <div class="doc-links">
+          {practice.map((doc) => (
+            <a href={url(doc.id + '/')}>
+              <strong>{doc.data.title}</strong>
+              <span>{doc.data.description}</span>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <section class="relation-section">
+      <h2>研究来源</h2>
+      <SourceList ids={t.sources} />
+      {unitSources.length > 0 && (
+        <details class="unit-sources">
+          <summary>展开知识单元引用来源（{unitSources.length} 条）</summary>
+          <SourceList ids={unitSources} compact />
+        </details>
+      )}
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={domainHref(domain.id)}>返回{domain.title}</a> <a href={url('learn/')}>知识地图</a> <a href={url('paths/')}>岗位路径</a>
+    </aside>
+  </div>
+</Shell>

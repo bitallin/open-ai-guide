@@ -1,6 +1,6 @@
 import { defineConfig } from 'astro/config'
 import sitemap from '@astrojs/sitemap'
-import legacy from './src/data/legacy.json' with { type: 'json' }
+import legacy from './src/data/knowledge/legacy.json' with { type: 'json' }
 import starlight from '@astrojs/starlight'
 import { unified } from '@astrojs/markdown-remark'
 import math from 'remark-math'
@@ -8,9 +8,10 @@ import katex from 'rehype-katex'
 
 const excluded = new Set([
   'library/',
-  ...Object.entries(legacy)
-    .filter(([id, d]) => id !== d.target)
-    .map(([id]) => id.replace(/^path\./, 'paths/').replace(/^learn\./, 'learn/') + '/'),
+  ...Object.keys(legacy.learnPages).map((slug) => 'learn/' + slug + '/'),
+  ...Object.entries(legacy.pathPages)
+    .filter(([slug, target]) => slug !== target)
+    .map(([slug]) => 'paths/' + slug + '/'),
 ])
 const base = process.env.BASE_PATH || '/'
 export default defineConfig({

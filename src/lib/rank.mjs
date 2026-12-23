@@ -19,7 +19,7 @@ export function rank(rows, query) {
       const aliases = row.aliases.map(normalize)
       const body = normalize(row.summary)
       const terms = [title, ...aliases, body, normalize(row.context || '')]
-      const isPath = row.kind === '学习路线'
+      const isPath = row.kind === '岗位路径' || row.kind === '学习路线'
       const match =
         title === q
           ? 100
@@ -46,8 +46,9 @@ export function rank(rows, query) {
     .sort((a, b) => b.score - a.score)
     .map((item) => item.row)
     .filter((row) => {
-      // Keep the best matching specialization, without listing the same route for every option.
-      if (row.kind !== '学习路线') return true
+      // Keep the best matching specialty, without listing the same route for every option.
+      const isPath = row.kind === '岗位路径' || row.kind === '学习路线'
+      if (!isPath) return true
       const route = row.href.split('?')[0]
       if (seenRoutes.has(route)) return false
       seenRoutes.add(route)

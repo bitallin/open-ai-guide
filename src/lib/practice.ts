@@ -1,11 +1,10 @@
 import { getCollection } from 'astro:content'
-import { routes, route, url } from './catalog'
+import { pathHref, paths, url } from './knowledge'
 
 export const tracks = [
   {
     id: 'train',
-    route: 'pretraining',
-    focus: 'model',
+    path: 'pretraining',
     title: '模型训练',
     name: '从零训练小型 GPT',
     summary:
@@ -15,8 +14,7 @@ export const tracks = [
   },
   {
     id: 'agent',
-    route: 'applications',
-    focus: 'harness',
+    path: 'agent-harness',
     title: 'Agent 工程',
     name: '构建可恢复的 Agent',
     summary: '工具已经提交变更，控制器却没收到回执。亲手中断进程，再用操作记录和资源版本判断下一步。',
@@ -28,10 +26,7 @@ export const formats = ['原理', '实验', '排障', '面试与求职']
 export const lesson = (t: (typeof tracks)[number], i = 0) =>
   url('practice/' + t.id + '/' + t.sections[i] + '/')
 export const roadmap = (t: (typeof tracks)[number]) =>
-  route(
-    routes.find((r) => r.slug === t.route)!,
-    t.focus,
-  )
+  pathHref(paths.find((p) => p.id === t.path)!)
 export const download = url('downloads/guide-labs.zip')
 export async function lessons() {
   const docs = await getCollection('docs', ({ id, data }) => id.startsWith('practice/') && !data.draft)

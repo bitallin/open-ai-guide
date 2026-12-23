@@ -1,0 +1,4223 @@
+{
+  "paths": [
+    {
+      "id": "pretraining",
+      "title": "大模型预训练工程师",
+      "aliases": [
+        "预训练工程师",
+        "Pretraining Engineer"
+      ],
+      "icon": "Database",
+      "tone": "blue",
+      "summary": "预训练工程师负责把海量语料、算力与训练框架组织成可复现的基座模型训练配方：定义语言建模目标、设计模型与数据配比、稳定分布式训练、评估续训收益，并交付训练报告与检查点。核心栈包括 Transformer、分词、Scaling Laws、并行训练与 GPU 性能模型；能力边界是模型架构与系统训练，不主攻偏好对齐与推理服务。",
+      "responsibility": "在团队中负责基座模型的数据配方、训练脚本、并行配置、稳定性监控与评估基线；向算法研究团队提供可复现实验床，与数据工程师协作消费清洗后的语料，与 Infra 工程师协作定位吞吐和显存瓶颈，向推理团队移交结构确定的检查点。常见交付物包括训练配方卡、loss/MFU 曲线、消融报告与可复现的 checkpoint。",
+      "entry": "能在单张 GPU 上用 PyTorch 从零实现带 RoPE、RMSNorm 与 SwiGLU 的 decoder-only Transformer，在固定语料上训练并报告 loss、perplexity、tokens/s 与峰值显存；能推导交叉熵目标对 logits 的梯度，并解释 AdamW 中 warmup 与 weight decay 的作用。",
+      "stages": [
+        {
+          "key": "theory",
+          "title": "预训练目标与数学基础",
+          "topics": [
+            "fnd.math.information",
+            "fnd.ml.optimization",
+            "fnd.dl.neural",
+            "core.pretrain.objective",
+            "core.token.algorithms"
+          ],
+          "outcome": "能从最大似然与信息论下界解释自回归语言建模目标，独立实现含反向传播与优化器的最小训练闭环，并说明 BPE 合并规则如何影响序列长度与词表规模。",
+          "criteria": [
+            "能写出语言模型交叉熵损失与 log-softmax 梯度，并解释为何 perplexity 等于平均每 token 交叉熵的指数。",
+            "能从零实现 Transformer block 的前向与反向，或用数值梯度校验 autograd 结果，相对误差在 1e-5 量级。",
+            "能实现 BPE 训练与编码，比较 Byte-level BPE 与 WordPiece 在中文、代码语料上的压缩率差异。",
+            "能解释 AdamW 的偏差修正、weight decay 与 cosine schedule 各自作用，并定位学习率过大导致的 loss spike。"
+          ]
+        },
+        {
+          "key": "architecture",
+          "title": "Transformer 架构与规模设计",
+          "topics": [
+            "core.arch.attention",
+            "core.arch.position",
+            "core.arch.block",
+            "core.arch.families",
+            "core.token.embedding",
+            "core.pretrain.scaling"
+          ],
+          "outcome": "能按参数预算选择注意力、位置编码、归一化与 FFN 结构，计算同一模型的参数、激活显存与 FLOPs，并依据 Scaling Laws 估算数据-参数配比的训练 token 数。",
+          "criteria": [
+            "能推导多头注意力与 GQA 的参数和 KV Cache 规模公式，并手算 7B 与 70B 模型在 4K 上下文下的显存。",
+            "能对比 RoPE、ALiBi 与可学习位置编码的长度外推表现，解释 RoPE theta 与插值策略的取舍。",
+            "能实现 Pre-Norm、RMSNorm、SwiGLU 的 Transformer block，并说明与 Post-Norm 结构的训练稳定性差异。",
+            "能依据 Chinchilla 式拟合给出给定算力的最优 N/D 配比，并指出固定预算下过训练小模型的适用条件。"
+          ]
+        },
+        {
+          "key": "data-training",
+          "title": "数据、混合与训练稳定性",
+          "topics": [
+            "core.pretrain.sources",
+            "core.pretrain.quality",
+            "core.pretrain.mixture",
+            "core.pretrain.optim",
+            "core.pretrain.batch",
+            "core.arch.moe"
+          ],
+          "outcome": "能配置数据混合比例与 batch 组织方式，诊断 loss spike、梯度范数与吞吐下降，并解释 MoE 训练中负载均衡与通信开销的权衡。",
+          "criteria": [
+            "能从已清洗语料构建可复现的混合配方，按领域与去重版本记录 token 来源并输出比例统计。",
+            "能解释 global batch size、序列长度与梯度累积对优化动态和样本效率的影响，并设计梯度裁剪与回滚策略。",
+            "能阅读 loss、梯度范数、专家负载与吞吐日志，定位一次训练停滞或 spike 的可能原因。",
+            "能比较 dense 与 MoE 在固定算力下的激活参数量、吞吐与显存占用，说明 top-k 路由与 auxiliary loss 的作用。"
+          ]
+        },
+        {
+          "key": "systems-eval",
+          "title": "并行训练与评估交付",
+          "topics": [
+            "sys.hw.gpu",
+            "sys.train.parallel",
+            "sys.train.memory",
+            "sys.train.frameworks",
+            "core.pretrain.eval",
+            "core.pretrain.reports"
+          ],
+          "outcome": "能把单卡训练脚本扩展为多卡数据并行或张量并行配置，建立验证 loss 与下游基准评估、消融记录和检查点交付流程。",
+          "criteria": [
+            "能读懂 FSDP 与张量并行的切分方式，估算显存节省与通信开销，并解释梯度累积下的同步点。",
+            "能用 PyTorch profiler 或硬件计数器报告 MFU、通信占比与显存峰值，并指出首要瓶颈。",
+            "能设计验证 loss 与下游基准的联合评估，识别数据污染与验证集泄露并说明修正方法。",
+            "能交付包含数据版本、超参、硬件拓扑、随机种子与已知失败的训练报告，使同事按文档复现主曲线。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "数据深水区：去重、合成与持续训练",
+          "topics": [
+            "core.pretrain.dedup",
+            "core.pretrain.synthetic",
+            "core.pretrain.midtrain",
+            "core.token.vocab",
+            "core.token.eval"
+          ],
+          "outcome": "能设计可追溯的文档级去重、合成数据筛选与 mid-training 配方，并量化其对验证 loss 与下游能力的边际收益。"
+        },
+        {
+          "title": "长上下文与训练系统扩展",
+          "topics": [
+            "core.arch.efficient",
+            "sys.train.communication",
+            "sys.train.cluster",
+            "sys.train.efficiency",
+            "sys.train.data"
+          ],
+          "outcome": "能扩展长上下文架构与训练系统，在多机多卡上诊断通信、显存与吞吐瓶颈，给出切分与重计算方案。"
+        },
+        {
+          "title": "理论与训练诊断",
+          "topics": [
+            "core.arch.theory",
+            "fnd.ml.learning",
+            "sys.hw.measure",
+            "fnd.ml.representation"
+          ],
+          "outcome": "能阅读论文中的定理与实验设定，复现小规模缩放实验并区分数据、优化与架构因素对结果的影响。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "数据墙、计算最优与合成数据",
+          "topics": [
+            "core.pretrain.frontier",
+            "ev.res.scaling",
+            "ev.eval.dynamic"
+          ],
+          "questions": [
+            "当高质量公开语料耗尽时，重复训练与合成数据的收益如何随模型规模和 token 预算衰减？",
+            "Chinchilla 式计算最优在推理成本不可忽略、数据受限或需要持续预训练时是否仍然成立？",
+            "合成数据自我训练会在什么条件下出现分布坍缩，如何用验证集与多样性指标提前检测？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "手写一个含 RoPE、RMSNorm、SwiGLU 的 decoder-only Transformer block，并说明它相对原始 Post-Norm 结构在训练稳定性上的改进。",
+          "focus": "结构实现与机制解释",
+          "topics": [
+            "core.arch.block",
+            "core.arch.position",
+            "core.token.embedding"
+          ]
+        },
+        {
+          "question": "Attention 的 O(n^2) 复杂度如何推导？GQA 与 MQA 为什么能降低推理期 KV Cache，代价是什么？",
+          "focus": "注意力复杂度与推理权衡",
+          "topics": [
+            "core.arch.attention",
+            "core.arch.families"
+          ]
+        },
+        {
+          "question": "给定 100B token 与 8B 参数预算，你会如何划分训练 token、选择 batch size 与学习率？与 Chinchilla 最优相比会如何调整？",
+          "focus": "Scaling Laws 与训练配比",
+          "topics": [
+            "core.pretrain.scaling",
+            "core.pretrain.batch"
+          ]
+        },
+        {
+          "question": "训练中出现 loss spike 后不下降，你会检查哪些信号，如何定位是数据、学习率、数值精度还是通信问题？",
+          "focus": "训练故障诊断",
+          "topics": [
+            "core.pretrain.optim",
+            "core.token.algorithms"
+          ]
+        },
+        {
+          "question": "数据配比为什么要做领域重加权？你在 10 个领域上如何设计小规模消融，并把结论外推到 10 倍 token 的训练？",
+          "focus": "数据混合与消融设计",
+          "topics": [
+            "core.pretrain.mixture",
+            "core.pretrain.eval",
+            "ev.res.experiment"
+          ]
+        },
+        {
+          "question": "MoE 的 top-k 路由为什么会出现负载不均衡？auxiliary loss、容量因子与 token drop 分别解决什么问题？",
+          "focus": "MoE 机制与工程取舍",
+          "topics": [
+            "core.arch.moe",
+            "sys.train.parallel"
+          ]
+        },
+        {
+          "question": "多机训练吞吐只有理论峰值的 30%，你的排查顺序是什么？如何区分数据供给、通信与重计算瓶颈？",
+          "focus": "系统性能定位",
+          "topics": [
+            "sys.train.parallel",
+            "sys.train.memory",
+            "sys.hw.gpu"
+          ]
+        },
+        {
+          "question": "如何判断一个基座是否被评测集污染？去重、n-gram 过滤与动态评测各自能发现什么问题？",
+          "focus": "数据污染与评估方法",
+          "topics": [
+            "core.pretrain.eval",
+            "ev.eval.dynamic",
+            "core.pretrain.dedup"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能在单卡复现一个 decoder-only 模型训练脚本，跑通数据加载、前向、反向与验证 loss 记录，并解释每个超参的作用。"
+        },
+        {
+          "level": "独立",
+          "standard": "能独立完成一次 1B 级模型的预训练实验：配置并行、监控稳定性、交付含数据版本与消融结论的训练报告。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能设计并执行跨模型规模的数据配比或架构消融，用 scaling 外推预测更大训练预算下的收益，并定位多机吞吐瓶颈。"
+        },
+        {
+          "level": "专家",
+          "standard": "能主导一个基座训练项目：制定算力预算与数据策略，处理训练事故，产出可复现模型并影响下一代架构与数据决策。"
+        }
+      ],
+      "practice": [
+        "train.decoder",
+        "train.experiment",
+        "train.diagnosis",
+        "train.review"
+      ],
+      "sources": [
+        "cs336",
+        "kaplan-2020",
+        "chinchilla-2022",
+        "llama3-2024"
+      ],
+      "prerequisites": [
+        "fnd.math.probability",
+        "fnd.math.calculus",
+        "fnd.math.linear",
+        "fnd.nlp.lm",
+        "fnd.nlp.words",
+        "fnd.nlp.seq2seq",
+        "core.arch.efficient",
+        "fnd.nlp.linguistics",
+        "fnd.dl.training",
+        "fnd.eng.os",
+        "fnd.eng.algorithms",
+        "fnd.math.discrete",
+        "fnd.dl.architecture",
+        "fnd.eng.networks",
+        "sys.train.communication",
+        "sys.hw.accelerators",
+        "fnd.ml.statistics",
+        "fnd.ml.learning"
+      ]
+    },
+    {
+      "id": "data",
+      "title": "大模型数据工程师",
+      "aliases": [
+        "数据工程师",
+        "LLM Data Engineer"
+      ],
+      "icon": "Database",
+      "tone": "teal",
+      "summary": "大模型数据工程师负责把原始网页、书籍、代码、图像与语音语料加工成可追溯、合规、可复现的训练数据集：覆盖来源盘点、文本抽取、语言识别、规则清洗、文档去重、隐私与版权筛查、配比与课程，以及数据管线吞吐优化。核心交付是数据配方卡、管线代码与质量报告；与预训练工程师协作定义验证集与消融，不负责模型架构与在线推理。",
+      "responsibility": "负责数据源清单、采集与许可审计、清洗去重配比管线、数据卡与污染检测；为预训练、后训练与多模态团队提供版本化数据集，和合规团队对齐隐私与授权边界，并维护数据质量监控与回归门禁。",
+      "entry": "给定一份混杂 HTML、PDF 与代码的 1GB 语料，能独立完成文本抽取、语言识别、规则清洗、MinHash 近去重与训练/评测污染检查，输出各类别 token 比例、重复率与带来源链接的数据卡。",
+      "stages": [
+        {
+          "key": "corpus",
+          "title": "语料来源、语言与分词基础",
+          "topics": [
+            "fnd.eng.python",
+            "fnd.nlp.linguistics",
+            "core.pretrain.sources",
+            "core.token.algorithms",
+            "core.pretrain.quality"
+          ],
+          "outcome": "能盘点多源语料的分布、语言与授权状态，设计抽取与初筛规则，并说明分词器词表选择如何影响清洗后的 token 统计与多语言公平性。",
+          "criteria": [
+            "能用 Python 对 HTML、PDF 与代码语料做结构化抽取与编码检测，输出按来源、语言、长度的统计表。",
+            "能区分 Common Crawl、书籍、代码与合成数据的分布偏差，并解释其对下游能力的潜在影响。",
+            "能评估一个分词器在中文、代码与低资源语言上的压缩率与 OOV 行为，说明词表扩充或替换的成本。",
+            "能对清洗规则做前后对照，量化保留率、毒性或垃圾文本比例的变化。"
+          ]
+        },
+        {
+          "key": "clean-compliance",
+          "title": "清洗、去重、隐私与合规",
+          "topics": [
+            "fnd.ml.statistics",
+            "core.pretrain.dedup",
+            "ev.safe.privacy",
+            "ev.safe.governance",
+            "ev.res.artifact"
+          ],
+          "outcome": "能实现文档级与段落级去重、隐私实体处理与合规筛查，并产出可审计的数据卡与版本化变更记录。",
+          "criteria": [
+            "能实现 MinHash/LSH 或精确哈希去重，并用重复率、保留 token 与下游 loss 评估去重收益。",
+            "能识别并脱敏邮箱、电话、身份证号等 PII，说明记忆化风险与可逆脱敏的边界。",
+            "能解释数据许可、robots 与版权合规要求，并把限制落实到采集白名单和删除流程。",
+            "能编写包含来源、许可、过滤规则、统计与已知风险的数据卡，使第三方复现数据版本。"
+          ]
+        },
+        {
+          "key": "mixture-synthetic",
+          "title": "配比、合成数据与课程",
+          "topics": [
+            "core.pretrain.mixture",
+            "core.pretrain.synthetic",
+            "core.pretrain.midtrain",
+            "core.pretrain.batch",
+            "core.pretrain.scaling"
+          ],
+          "outcome": "能依据目标能力设计领域配比、合成数据筛选与 mid-training 课程，用预算内消融判断数据改动是否值得放大训练。",
+          "criteria": [
+            "能设计领域重加权与上采样策略，解释其对通用能力与领域能力 trade-off 的影响。",
+            "能比较规则过滤、模型打分与去重后合成数据的质量信号，识别自我训练导致的分布坍缩。",
+            "能为 mid-training 设计 annealing 数据与验证集，避免与后训练数据重叠。",
+            "能根据 scaling 曲线与 token 预算评估数据改动所需的最小消融规模。"
+          ]
+        },
+        {
+          "key": "pipeline-eval",
+          "title": "数据管线系统与效果验证",
+          "topics": [
+            "sys.train.data",
+            "sys.hw.storage",
+            "core.pretrain.eval",
+            "core.pretrain.reports",
+            "fnd.eng.networks",
+            "fnd.eng.os"
+          ],
+          "outcome": "能把清洗与配比流程工程化为可扩展、可重放的管线，并建立基于验证损失与基准的数据质量监控。",
+          "criteria": [
+            "能设计分布式数据加载与预取流程，定位 CPU、磁盘、网络或解码成为吞吐瓶颈的位置。",
+            "能估算不同压缩格式、分片与缓存策略的存储和 I/O 成本，给出吞吐对比。",
+            "能构建固定验证集与污染检查的自动化门禁，在数据版本变更时触发回归测试。",
+            "能在技术报告中区分数据效应与训练噪声，给出可复现的实验编号与结论。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "分词器与多语言数据",
+          "topics": [
+            "core.token.vocab",
+            "core.token.eval",
+            "fnd.nlp.lm",
+            "fnd.nlp.words"
+          ],
+          "outcome": "能训练和评估面向多语言与代码的分词器，并分析词表变更对数据统计、模型容量与下游任务的影响。"
+        },
+        {
+          "title": "数据管线工程与吞吐",
+          "topics": [
+            "sys.hw.accelerators",
+            "sys.train.efficiency",
+            "sys.train.cluster",
+            "sys.train.frameworks",
+            "sys.hw.measure"
+          ],
+          "outcome": "能优化 PB 级数据处理任务的调度、存储与吞吐，建立端到端成本与延迟仪表盘。"
+        },
+        {
+          "title": "多模态与领域数据",
+          "topics": [
+            "core.mm.vision",
+            "core.mm.alignment",
+            "core.mm.audio",
+            "core.mm.eval"
+          ],
+          "outcome": "能处理图文对、语音与视频数据，设计描述质量过滤与跨模态去重，并评估多模态数据对模型的影响。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "数据配方与合成数据的可扩展性",
+          "topics": [
+            "core.pretrain.frontier",
+            "ev.eval.dynamic",
+            "ev.res.experiment"
+          ],
+          "questions": [
+            "在固定算力下，人工筛选、模型打分与合成数据的边际收益如何量化，是否存在可复现的收益排序？",
+            "合成数据规模扩大后，如何检测重复模式、评测集泄漏与分布坍缩？",
+            "面向多语言与低资源领域，配比应基于 token 比例、采样概率还是信息密度来定义？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "URL 级去重与文档级去重分别用什么方法？MinHash 的 shingle 长度、签名维度与 Jaccard 阈值如何影响召回与误删？",
+          "focus": "去重算法与参数",
+          "topics": [
+            "core.pretrain.dedup"
+          ]
+        },
+        {
+          "question": "怎样判断一份语料是否污染了评测集？n-gram 重叠、语义相似与时间切分各自检测什么？",
+          "focus": "污染检测",
+          "topics": [
+            "core.pretrain.eval",
+            "ev.eval.dynamic"
+          ]
+        },
+        {
+          "question": "清洗规则导致保留率从 60% 降到 20%，你如何判断这是净化还是误杀？会看哪些分布？",
+          "focus": "清洗效果诊断",
+          "topics": [
+            "core.pretrain.quality"
+          ]
+        },
+        {
+          "question": "设计一个从 10T token 语料到 1T token 训练集的清洗管线，如何处理内存、并行与可复现性？",
+          "focus": "管线系统工程",
+          "topics": [
+            "sys.train.data",
+            "fnd.eng.os",
+            "fnd.eng.networks"
+          ]
+        },
+        {
+          "question": "领域数据上采样 5 倍后通用能力下降，你会如何设计消融与回滚？",
+          "focus": "配比消融",
+          "topics": [
+            "core.pretrain.mixture",
+            "ev.res.experiment"
+          ]
+        },
+        {
+          "question": "模型打分筛选数据会引入什么偏差？如何避免用同族模型筛数据造成的自我强化？",
+          "focus": "模型筛选偏差",
+          "topics": [
+            "core.pretrain.synthetic",
+            "ev.eval.dynamic",
+            "core.pretrain.quality"
+          ]
+        },
+        {
+          "question": "PII 与版权过滤会漏掉哪些情况？如何设计可审计的删除与重训流程？",
+          "focus": "隐私合规",
+          "topics": [
+            "ev.safe.privacy",
+            "ev.safe.governance",
+            "ev.res.artifact"
+          ]
+        },
+        {
+          "question": "中文、代码与多语言混在一起训练时，分词器压缩率如何影响数据配比和单位 token 成本？",
+          "focus": "分词与多语言",
+          "topics": [
+            "core.token.vocab",
+            "fnd.nlp.linguistics"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能对给定语料运行完整清洗脚本，产出语言分布、重复率与抽样检查报告。"
+        },
+        {
+          "level": "独立",
+          "standard": "能独立交付一个版本化训练数据集：含来源审计、去重、配比与数据卡，并通过污染与合规门禁。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能通过小规模消融量化数据配方收益，优化数据管线吞吐与存储成本，并影响预训练配方决策。"
+        },
+        {
+          "level": "专家",
+          "standard": "能主导大规模语料战略：在算力、授权与质量的约束下制定跨阶段数据计划，处理合规事故并建立组织级数据标准。"
+        }
+      ],
+      "practice": [
+        "train.experiment"
+      ],
+      "sources": [
+        "dedup-2021",
+        "datacomp",
+        "fineweb-2024",
+        "dclm-2024"
+      ],
+      "prerequisites": [
+        "fnd.nlp.words",
+        "fnd.math.linear",
+        "fnd.nlp.lm",
+        "fnd.math.probability",
+        "fnd.math.calculus",
+        "fnd.math.information",
+        "fnd.ml.learning",
+        "ev.safe.harm",
+        "core.mm.eval",
+        "core.mm.vlm",
+        "core.mm.vision",
+        "core.arch.block",
+        "fnd.dl.neural",
+        "fnd.ml.optimization",
+        "core.arch.attention",
+        "fnd.nlp.seq2seq",
+        "fnd.dl.architecture",
+        "core.mm.alignment",
+        "fnd.ml.representation",
+        "ev.eval.benchmarks",
+        "ev.eval.theory",
+        "core.posttrain.theory",
+        "core.posttrain.rlhf",
+        "core.posttrain.reward",
+        "core.posttrain.sft",
+        "core.pretrain.objective",
+        "ev.res.method",
+        "ev.res.repro",
+        "ev.res.experiment",
+        "fnd.dl.training",
+        "sys.hw.gpu",
+        "fnd.eng.algorithms",
+        "fnd.math.discrete"
+      ]
+    },
+    {
+      "id": "posttraining",
+      "title": "大模型后训练工程师",
+      "aliases": [
+        "后训练工程师",
+        "Post-training Engineer",
+        "对齐工程师"
+      ],
+      "icon": "SlidersHorizontal",
+      "tone": "violet",
+      "summary": "后训练工程师负责把基座模型塑造成遵循指令、符合偏好且行为可控的助手：构建指令与偏好数据、训练奖励模型、实施 SFT/DPO/RLHF、控制安全行为并防止能力回退。核心栈覆盖偏好优化算法、评测与人评校准、推理强化学习；与预训练共享训练系统，与评估团队共建回归门禁，与推理团队对齐发布模型口径。",
+      "responsibility": "负责后训练数据、训练配方、偏好优化与奖励建模、安全行为微调和回归评估；交付可发布的对齐模型、后训练数据卡与能力回退报告；与产品和安全团队协商模型行为规范，向评估团队提供待测检查点。",
+      "entry": "能在单张 GPU 上对 0.5B–1B 模型完成 LoRA SFT 与一个 DPO 变体的对比实验，报告 pairwise win rate、基准分数与训练显存；能写出 DPO 损失并解释它如何绕过显式奖励模型。",
+      "stages": [
+        {
+          "key": "sft",
+          "title": "指令微调与参数高效训练",
+          "topics": [
+            "fnd.dl.training",
+            "fnd.dl.pytorch",
+            "fnd.ml.optimization",
+            "core.posttrain.sft",
+            "core.posttrain.peft"
+          ],
+          "outcome": "能构建高质量指令数据并完成 SFT 与 LoRA/QLoRA 训练，诊断过拟合、灾难性遗忘与模板泄漏。",
+          "criteria": [
+            "能清洗指令数据中的重复、模板化与答案泄漏，并设计去重与难度分层。",
+            "能实现 LoRA 并解释 rank、alpha、目标模块选择对显存与效果的影响。",
+            "能检测 SFT 后的格式遵循率与能力回退，比较全参与 LoRA 的差异。",
+            "能定位 loss mask、padding、对话模板不一致导致的训练异常。"
+          ]
+        },
+        {
+          "key": "preference",
+          "title": "偏好数据、奖励建模与偏好优化",
+          "topics": [
+            "core.posttrain.reward",
+            "core.posttrain.rlhf",
+            "core.posttrain.dpo",
+            "ev.eval.human",
+            "fnd.ml.statistics"
+          ],
+          "outcome": "能设计偏好标注方案、训练奖励模型并实现 RLHF 与 DPO 配方，评估奖励过优化与标注噪声的影响。",
+          "criteria": [
+            "能编写标注指南并测量标注者间一致性，处理平局与位置偏差。",
+            "能推导 Bradley-Terry 奖励模型与 DPO/IPO 目标的差异，解释 β 与参考策略的作用。",
+            "能实现一个最小 RLHF 流程，监控 KL、reward 与长度偏置。",
+            "能用 held-out 偏好对比较奖励模型与生成结果，识别奖励劫持。"
+          ]
+        },
+        {
+          "key": "alignment-behavior",
+          "title": "对齐规范、行为控制与安全后训练",
+          "topics": [
+            "core.posttrain.theory",
+            "core.posttrain.behavior",
+            "core.posttrain.eval",
+            "ev.safe.alignment",
+            "ev.safe.harm",
+            "ev.eval.judge"
+          ],
+          "outcome": "能把行为规范转化为训练数据与拒答边界，评估安全性与有用性的权衡，并产出模型行为评估报告。",
+          "criteria": [
+            "能把一份行为准则拆成可训练的安全、拒答与风格样本，并标注冲突与优先级。",
+            "能量化有帮助性与无害性的 trade-off，设计红队与回归测试集。",
+            "能用 LLM-as-judge 与人工抽检校准安全评估，报告一致性指标。",
+            "能识别过度拒答、谄媚与提示泄漏等后训练副作用。"
+          ]
+        },
+        {
+          "key": "reasoning-rl",
+          "title": "推理能力强化与验证器",
+          "topics": [
+            "core.reasoning.cot",
+            "core.reasoning.supervision",
+            "core.reasoning.rl",
+            "core.rl.rlvr",
+            "core.rl.foundations"
+          ],
+          "outcome": "能用可验证奖励对推理任务做强化学习，构建过程或结果监督信号，并在推理基准上度量增益与泛化。",
+          "criteria": [
+            "能构造可验证奖励的数学或代码任务与防作弊校验器。",
+            "能实现 GRPO 或 PPO 风格训练并监控回答长度、熵与格式正确率。",
+            "能比较结果监督与过程监督的样本效率，识别伪奖励与奖励漏洞。",
+            "能在域外推理基准上检验泛化，而非只报告训练分布内成绩。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "训练稳定性与基础设施",
+          "topics": [
+            "sys.train.memory",
+            "sys.train.parallel",
+            "core.pretrain.optim",
+            "core.token.embedding"
+          ],
+          "outcome": "能在多卡上开展后训练，处理显存、rollout 与优化器状态瓶颈，稳定长时对齐训练。"
+        },
+        {
+          "title": "评估与数据飞轮",
+          "topics": [
+            "ev.eval.generation",
+            "ev.eval.benchmarks",
+            "ev.eval.dynamic",
+            "ev.res.experiment"
+          ],
+          "outcome": "能搭建后训练评测矩阵与线上反馈回流机制，用统计显著证据驱动数据迭代。"
+        },
+        {
+          "title": "多模态与领域后训练",
+          "topics": [
+            "core.mm.vlm",
+            "core.mm.alignment",
+            "core.mm.eval",
+            "core.mm.audio"
+          ],
+          "outcome": "能把偏好优化与指令微调扩展到图文和语音模型，评估跨模态能力保持与安全。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "可扩展监督与对齐",
+          "topics": [
+            "ev.safe.science",
+            "core.reasoning.limits"
+          ],
+          "questions": [
+            "当模型能力超过人类标注者时，弱监督如何稳定提升强模型，哪些任务上会失效？",
+            "过程监督与结果监督在长链条任务上的样本效率边界是什么？",
+            "推理链是否真实反映决策依据，如何检测不忠实但答案正确的推理链？"
+          ]
+        },
+        {
+          "title": "推理后训练前沿",
+          "topics": [
+            "core.reasoning.tts",
+            "core.reasoning.verifier",
+            "core.rl.theory"
+          ],
+          "questions": [
+            "RLVR 带来的推理增益有多少来自策略优化、多少来自训练数据记忆？",
+            "长回答长度增长与推理能力提升是否解耦，如何设置长度惩罚？",
+            "自验证器如何避免与生成器共享盲点，验证器能否持续提升推理上限？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "DPO 的目标函数如何从 KL 正则化的 RLHF 目标推导出来？它为什么不需要显式奖励模型，又有什么局限？",
+          "focus": "DPO 推导与局限",
+          "topics": [
+            "core.posttrain.dpo",
+            "core.posttrain.rlhf"
+          ]
+        },
+        {
+          "question": "奖励模型出现 reward hacking 时有哪些症状？KL 系数、长度惩罚与数据清洗分别怎么缓解？",
+          "focus": "奖励过优化",
+          "topics": [
+            "core.posttrain.reward",
+            "core.posttrain.rlhf"
+          ]
+        },
+        {
+          "question": "SFT 后模型出现灾难性遗忘，你会用哪些评测定位？如何设计数据混合与正则化？",
+          "focus": "能力回退",
+          "topics": [
+            "core.posttrain.sft",
+            "core.posttrain.eval",
+            "core.posttrain.peft"
+          ]
+        },
+        {
+          "question": "如何设计偏好标注指南？当标注者间一致性很低时你会如何改进？",
+          "focus": "偏好数据质量",
+          "topics": [
+            "ev.eval.human",
+            "core.posttrain.reward"
+          ]
+        },
+        {
+          "question": "GRPO 与 PPO 在 LLM 推理训练中的差异是什么？为什么 GRPO 不需要 critic，什么情况下会失效？",
+          "focus": "策略优化算法",
+          "topics": [
+            "core.reasoning.rl",
+            "core.rl.rlvr",
+            "core.rl.foundations"
+          ]
+        },
+        {
+          "question": "如何区分模型推理能力提升来自 RL 还是 CoT 数据蒸馏？设计一个对照实验。",
+          "focus": "因果归因实验",
+          "topics": [
+            "core.reasoning.cot",
+            "core.reasoning.supervision",
+            "ev.res.experiment"
+          ]
+        },
+        {
+          "question": "安全后训练后有用性下降，你如何度量权衡并设置发布门禁？",
+          "focus": "安全与有用性权衡",
+          "topics": [
+            "core.posttrain.behavior",
+            "ev.safe.harm",
+            "ev.eval.judge"
+          ]
+        },
+        {
+          "question": "如何判断一次后训练的数据改动是真实提升而非评测噪声？给出你的统计与重复实验方案。",
+          "focus": "实验统计与显著",
+          "topics": [
+            "fnd.ml.statistics",
+            "ev.eval.benchmarks",
+            "ev.eval.stats"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能完成 LoRA SFT 流程并报告格式遵循率、验证 loss 与基线对比，能解释 DPO 损失。"
+        },
+        {
+          "level": "独立",
+          "standard": "能独立交付一个小规模对齐模型：含偏好数据、奖励模型或 DPO 训练、评测报告与安全回归结果。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能设计组合式后训练配方（SFT+偏好优化+RLVR），诊断奖励劫持与能力回退，并用消融证明每个阶段贡献。"
+        },
+        {
+          "level": "专家",
+          "standard": "能主导对齐全流程与发布标准：在能力、安全与成本间做取舍，建立可扩展监督与长期行为监控机制。"
+        }
+      ],
+      "practice": [],
+      "sources": [
+        "instructgpt-2022",
+        "dpo-2023",
+        "deepseek-r1-2025",
+        "tulu3-2024"
+      ],
+      "prerequisites": [
+        "fnd.dl.neural",
+        "fnd.math.calculus",
+        "fnd.math.linear",
+        "core.pretrain.objective",
+        "fnd.nlp.lm",
+        "fnd.math.probability",
+        "fnd.math.information",
+        "core.pretrain.sources",
+        "core.token.algorithms",
+        "fnd.nlp.words",
+        "fnd.nlp.linguistics",
+        "fnd.ml.learning",
+        "ev.eval.theory",
+        "core.mm.eval",
+        "core.mm.vlm",
+        "core.mm.vision",
+        "core.arch.block",
+        "core.arch.attention",
+        "fnd.nlp.seq2seq",
+        "fnd.dl.architecture",
+        "core.mm.alignment",
+        "fnd.ml.representation",
+        "ev.eval.benchmarks",
+        "core.rl.policy-opt",
+        "core.rl.llm-rl",
+        "core.rl.policy-gradient"
+      ]
+    },
+    {
+      "id": "rl",
+      "title": "强化学习工程师",
+      "aliases": [
+        "RL 工程师",
+        "Reinforcement Learning Engineer"
+      ],
+      "icon": "Brain",
+      "tone": "orange",
+      "summary": "强化学习工程师负责把 RL 理论落到大模型与 Agent 训练：设计奖励与采样环境、实现 PPO/GRPO 等策略优化算法、控制方差与稳定性、搭建 rollout 与训练系统并度量泛化。核心栈是概率与优化基础、策略梯度、离策略方法、可验证奖励与 RL 训练基础设施；与后训练团队协作把 RL 用在推理与对齐，与 Infra 协作保证 rollout 吞吐。",
+      "responsibility": "负责 RL 算法实现、奖励与环境接口、训练稳定性与实验归因；交付可复现的 RL 训练配置、曲线与消融；维护 rollout 与训练间的数据一致性，定位 reward hacking、熵坍缩与长度失控等问题。",
+      "entry": "能从零实现 policy gradient 与 PPO-clip 在 CartPole 或 bandit 上的版本，分析 KL、熵与方差；能推导 REINFORCE 的梯度并解释 baseline 为什么降低方差。",
+      "stages": [
+        {
+          "key": "foundations",
+          "title": "RL 数学与基础算法",
+          "topics": [
+            "fnd.math.probability",
+            "fnd.math.information",
+            "fnd.ml.optimization",
+            "core.rl.foundations",
+            "core.rl.policy-gradient"
+          ],
+          "outcome": "能形式化 MDP 与目标函数，推导策略梯度与优势估计，并实现带基线的 REINFORCE 与 Actor-Critic。",
+          "criteria": [
+            "能写出 Bellman 方程、策略梯度定理与 GAE 递推。",
+            "能解释熵正则、KL 约束与折扣因子对探索和稳定性的影响。",
+            "能在 bandit 或小规模 MDP 上比较 REINFORCE、A2C 与 PPO 的方差和样本效率。",
+            "能用数值实验验证 baseline 不改变期望梯度。"
+          ]
+        },
+        {
+          "key": "deep-rl",
+          "title": "深度 RL 与策略优化家族",
+          "topics": [
+            "fnd.dl.training",
+            "core.rl.algorithms",
+            "core.rl.offline",
+            "core.rl.theory"
+          ],
+          "outcome": "能实现并对比 DQN、DDPG/TD3、SAC、PPO 等算法，解释 off-policy 与 on-policy 的偏差-方差权衡。",
+          "criteria": [
+            "能实现经验回放、目标网络与双 Q 学习，并诊断价值过高估计。",
+            "能比较 PPO clip、TRPO 与 KL 惩罚的约束方式与实现复杂度。",
+            "能解释离线 RL 的分布偏移与保守 Q 学习、BCQ 的动机。",
+            "能用理论工具分析策略梯度方差与函数逼近偏差。"
+          ]
+        },
+        {
+          "key": "llm-rl",
+          "title": "LLM 强化学习与推理",
+          "topics": [
+            "core.rl.llm-rl",
+            "core.rl.rlvr",
+            "core.rl.credit",
+            "core.reasoning.rl",
+            "core.reasoning.supervision",
+            "core.rl.policy-opt"
+          ],
+          "outcome": "能把 RLHF 与 RLVR 训练映射到序列决策问题，设计奖励、优势与信用分配，并诊断推理训练中的熵坍缩与奖励漏洞。",
+          "criteria": [
+            "能推导序列级 bandit 目标与 token 级信用分配的差异。",
+            "能实现 GRPO 风格的组内优势并解释其与 PPO critic 的取舍。",
+            "能定位 reward hacking、格式奖励权重过高与长度偏置，设计防作弊校验。",
+            "能比较过程监督与结果监督对长链条推理的影响。"
+          ]
+        },
+        {
+          "key": "agentic-rl",
+          "title": "Agentic RL 与训练系统",
+          "topics": [
+            "core.rl.agentic",
+            "core.reasoning.search",
+            "core.reasoning.verifier",
+            "sys.train.rl-infra",
+            "sys.train.parallel",
+            "sys.train.memory"
+          ],
+          "outcome": "能搭建多轮 Agent RL 的 rollout 环境与验证器，理解训练与推理分离、样本吞吐与内存瓶颈。",
+          "criteria": [
+            "能设计带工具调用与多轮状态的环境接口，处理部分可观测与延迟奖励。",
+            "能解释 rollout worker、策略更新与权重同步的异步架构一致性问题。",
+            "能估算生成 rollout 占总训练时间比例，并优化吞吐与显存。",
+            "能构建可复现的验证器与失败样本分析流程。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "样例效率、搜索与决策",
+          "topics": [
+            "core.reasoning.tts",
+            "agt.found.decision",
+            "agt.found.world"
+          ],
+          "outcome": "能把 RL 与搜索、世界模型结合，设计 test-time 策略并分析不确定性与风险。"
+        },
+        {
+          "title": "多智能体与自主学习",
+          "topics": [
+            "agt.found.reflection",
+            "agt.multi.learning",
+            "agt.found.limits"
+          ],
+          "outcome": "能分析多 Agent 学习中的非平稳性、信用分配与错误传播，设计离线或在线经验迁移。"
+        },
+        {
+          "title": "训练并行与系统",
+          "topics": [
+            "sys.train.communication",
+            "sys.train.frameworks",
+            "sys.train.efficiency",
+            "sys.train.cluster"
+          ],
+          "outcome": "能在多机集群上部署 RL 训练，定位通信、显存与调度瓶颈并优化 MFU。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "RL 泛化与尺度",
+          "topics": [
+            "core.pretrain.optim",
+            "ev.res.experiment",
+            "ev.res.stats"
+          ],
+          "questions": [
+            "RL 微调后的推理提升是习得新能力，还是把预训练分布内的答案重新加权？",
+            "训练规模扩大时，RL 的样本效率与最终上限如何标度，是否存在收益递减点？",
+            "如何用置信区间和预注册指标区分真实提升与评测噪声？"
+          ]
+        },
+        {
+          "title": "真实环境与长程智能体",
+          "topics": [
+            "core.reasoning.tools",
+            "agt.found.planning",
+            "app.rag.agentic"
+          ],
+          "questions": [
+            "多轮工具环境的延迟奖励如何分配，奖励塑形何时会造成作弊？",
+            "如何构造可扩展且不泄漏答案的 Agent 训练环境？",
+            "在不可逆动作与安全约束下，探索策略应如何受限？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "从策略梯度定理推导 PPO 的 clip 目标，clip 为何能限制更新幅度，ratio 偏离多大时梯度为零？",
+          "focus": "算法推导",
+          "topics": [
+            "core.rl.policy-gradient",
+            "core.rl.policy-opt"
+          ]
+        },
+        {
+          "question": "GAE 的 lambda 如何影响偏差与方差？在长序列 LLM RL 中为什么常用 token 级或序列级优势？",
+          "focus": "优势估计",
+          "topics": [
+            "core.rl.foundations",
+            "core.rl.llm-rl"
+          ]
+        },
+        {
+          "question": "GRPO 相比 PPO 省掉了什么？组大小和奖励标准化如何影响梯度方差？",
+          "focus": "算法对比",
+          "topics": [
+            "core.rl.rlvr",
+            "core.rl.policy-opt"
+          ]
+        },
+        {
+          "question": "训练中熵快速下降、回答越来越短，你会怎么诊断与干预？",
+          "focus": "训练稳定性",
+          "topics": [
+            "core.rl.theory",
+            "core.reasoning.rl"
+          ]
+        },
+        {
+          "question": "reward 上升但验证集准确率下降，可能原因有哪些？如何设计校验器与留出集？",
+          "focus": "奖励劫持与泛化",
+          "topics": [
+            "core.reasoning.verifier",
+            "ev.res.experiment"
+          ]
+        },
+        {
+          "question": "离线 RL 为什么容易高估未见动作？保守估计与行为克隆各自解决什么？",
+          "focus": "离线 RL",
+          "topics": [
+            "core.rl.offline"
+          ]
+        },
+        {
+          "question": "多轮 Agent RL 中 rollout 与训练权重不同步会怎样？如何保证策略一致性？",
+          "focus": "Agentic RL 系统",
+          "topics": [
+            "core.rl.agentic",
+            "sys.train.rl-infra"
+          ]
+        },
+        {
+          "question": "如何把 PPO 训练吞吐提升一倍？示出你的性能剖析与优化顺序。",
+          "focus": "RL 系统性能",
+          "topics": [
+            "sys.train.parallel",
+            "sys.train.memory"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能实现 REINFORCE 与 PPO 在小环境上的训练，解释回报、优势与熵曲线。"
+        },
+        {
+          "level": "独立",
+          "standard": "能复现一个 LLM RLVR 或 RLHF 实验，完成奖励设计、稳定性调参与基线对比，产出可复现报告。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能设计新奖励或算法消融，诊断系统性训练故障，并在多机环境中优化 rollout 吞吐。"
+        },
+        {
+          "level": "专家",
+          "standard": "能主导 RL 训练体系：定义奖励与验证协议，建立防作弊与泛化评估，推动算法与基础设施演进。"
+        }
+      ],
+      "practice": [],
+      "sources": [
+        "ppo-2017",
+        "deepseekmath-2024",
+        "deepseek-r1-2025",
+        "dapo-2025"
+      ],
+      "prerequisites": [
+        "fnd.math.calculus",
+        "fnd.math.linear",
+        "fnd.dl.neural",
+        "core.posttrain.rlhf",
+        "core.posttrain.reward",
+        "core.posttrain.sft",
+        "core.pretrain.objective",
+        "fnd.nlp.lm",
+        "core.pretrain.sources",
+        "core.token.algorithms",
+        "fnd.nlp.words",
+        "fnd.nlp.linguistics",
+        "fnd.ml.learning",
+        "core.reasoning.cot",
+        "sys.inf.engine",
+        "sys.inf.kv",
+        "core.arch.attention",
+        "fnd.nlp.seq2seq",
+        "sys.hw.gpu",
+        "fnd.eng.os",
+        "fnd.eng.algorithms",
+        "fnd.math.discrete",
+        "fnd.dl.architecture",
+        "sys.inf.batching",
+        "fnd.eng.networks"
+      ]
+    },
+    {
+      "id": "researcher",
+      "title": "大模型算法研究员",
+      "aliases": [
+        "算法研究员",
+        "Research Scientist",
+        "LLM Researcher"
+      ],
+      "icon": "FlaskConical",
+      "tone": "violet",
+      "summary": "大模型算法研究员负责把开放问题转化为可证伪假设、干净实验与可复用结论：在数学基础、学习与优化理论、Transformer 与 RL 理论之上设计消融、控制混杂、做统计推断并外推规模。核心交付是论文级实验、开源工件与研究议程；与预训练、后训练和对齐团队共享实验平台，强调证据等级而非单次跑分。",
+      "responsibility": "提出研究问题与假设，设计对照与消融，管理实验与复现，撰写论文与模型卡；为工程团队提供机制解释与可迁移方法，评审新方法的证据强度；维护从小规模实验到大规模外推的协议。",
+      "entry": "能对一个已知结论（如 RMSNorm 是否优于 LayerNorm）写出可证伪假设、控制变量的实验设计、样本量与统计检验方案；能读懂一篇 arXiv 论文的实验表格，指出其对照缺失或混杂因素。",
+      "stages": [
+        {
+          "key": "math",
+          "title": "数学语言与基础",
+          "topics": [
+            "fnd.math.linear",
+            "fnd.math.calculus",
+            "fnd.math.probability",
+            "fnd.math.information",
+            "fnd.math.discrete"
+          ],
+          "outcome": "能把模型问题写成优化、概率或图论形式，推导关键下界与复杂度，并用线性代数与信息论工具分析表示和泛化。",
+          "criteria": [
+            "能推导 softmax 交叉熵的梯度与 Hessian，或写出 log-sum-exp 的数值稳定形式。",
+            "能用概率图或组合计数分析采样、搜索与注意力的复杂度。",
+            "能解释熵、KL、互信息在语言建模与表示学习中的角色。",
+            "能用矩阵分解与谱分析讨论低秩结构、条件数与数值精度。"
+          ]
+        },
+        {
+          "key": "ml-theory",
+          "title": "学习、优化与表示理论",
+          "topics": [
+            "fnd.ml.learning",
+            "fnd.ml.optimization",
+            "fnd.ml.representation",
+            "fnd.ml.classical",
+            "fnd.ml.statistics"
+          ],
+          "outcome": "能比较经典学习理论、优化收敛分析与表示学习解释，判断一个经验结论在何种假设下成立。",
+          "criteria": [
+            "能区分 PAC、Rademacher 复杂度与泛化界，并指出其与深度网络实践的差距。",
+            "能推导 SGD 与 Adam 在凸与非凸设定下的收敛率及其假设。",
+            "能设计线性探针与对照任务评估表示质量。",
+            "能说明偏差-方差、重采样与置信区间在模型比较中的用法。"
+          ]
+        },
+        {
+          "key": "model-theory",
+          "title": "模型理论、推理边界与实验方法",
+          "topics": [
+            "core.pretrain.objective",
+            "core.arch.theory",
+            "core.rl.theory",
+            "core.posttrain.theory",
+            "ev.res.method",
+            "core.reasoning.limits"
+          ],
+          "outcome": "能把具体模型现象（长度外推、RL 稳定、对齐失效、推理不忠实）还原为可检验理论问题，并设计最小反例实验。",
+          "criteria": [
+            "能识别一篇理论论文的假设、结论与适用边界，并构造反例或边界检验。",
+            "能设计最小规模实验区分数据、架构与优化因素。",
+            "能形式化一个开放问题并给出可证伪的实验指标。",
+            "能解释奖励模型、偏好优化与推理链忠实性之间的张力。"
+          ]
+        },
+        {
+          "key": "science",
+          "title": "研究流程与科学交付",
+          "topics": [
+            "ev.res.experiment",
+            "ev.res.stats",
+            "ev.res.repro",
+            "ev.res.literature",
+            "ev.res.scaling"
+          ],
+          "outcome": "能完成从文献综述、预注册、对照实验、统计分析到可复现工件的研究闭环，并正确外推规模。",
+          "criteria": [
+            "能写预注册文档，定义主指标、停止规则与多重比较校正。",
+            "能设计消融矩阵并识别混杂变量，报告效应量与置信区间。",
+            "能把实验整理为他人可复现的代码、配置与日志，并发布模型卡或数据卡。",
+            "能基于小规模趋势给出外推假设与检验点，避免把规模现象误读为机制。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "可解释性与机制",
+          "topics": [
+            "ev.safe.interp",
+            "ev.safe.mech",
+            "core.token.repr",
+            "core.arch.efficient"
+          ],
+          "outcome": "能设计探针、激活修补与因果干预实验，区分相关性解释与机制性证据。"
+        },
+        {
+          "title": "科学产出与伦理",
+          "topics": [
+            "ev.res.artifact",
+            "ev.res.ethics",
+            "core.pretrain.reports",
+            "core.pretrain.eval"
+          ],
+          "outcome": "能按领域规范发布论文、模型卡与数据卡，处理双盲评审、许可与潜在滥用风险。"
+        },
+        {
+          "title": "评估计量",
+          "topics": [
+            "ev.eval.theory",
+            "ev.eval.stats",
+            "ev.eval.dynamic",
+            "fnd.eng.python"
+          ],
+          "outcome": "能分析基准构造的效度与测量误差，搭建可复现的实验统计工具链。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "开放研究议程",
+          "topics": [
+            "core.pretrain.frontier",
+            "ev.safe.science",
+            "core.mm.unified",
+            "core.rl.agentic"
+          ],
+          "questions": [
+            "跨模态统一表示与离散/连续序列建模的关键瓶颈是数据、目标函数还是架构？",
+            "当评测与训练同源时，如何在封闭模型上建立可信的能力测量？",
+            "Agentic 系统的长程能力提升能否用小规模可复现实验预测？"
+          ]
+        },
+        {
+          "title": "推理、搜索与泛化",
+          "topics": [
+            "core.reasoning.search",
+            "core.reasoning.verifier",
+            "core.reasoning.tools"
+          ],
+          "questions": [
+            "测试时搜索的收益来自更优解选择还是额外计算下的策略改进？",
+            "验证器与生成器共同训练时如何避免共谋与共享盲点？",
+            "工具调用是否改变了推理能力的定义与测量方式？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "给定一篇声称新归一化层更好的论文，你会如何判断其结论是否成立？请列出必须控制和报告的实验要素。",
+          "focus": "实验设计与证据判断",
+          "topics": [
+            "ev.res.experiment",
+            "ev.res.stats",
+            "fnd.ml.classical"
+          ]
+        },
+        {
+          "question": "什么是 Rademacher 复杂度？它为什么难以解释大模型的泛化？",
+          "focus": "学习理论",
+          "topics": [
+            "fnd.ml.learning"
+          ]
+        },
+        {
+          "question": "解释 Adam 的一阶/二阶矩估计与偏差修正，为什么它对 Transformer 训练有效？",
+          "focus": "优化理论",
+          "topics": [
+            "fnd.ml.optimization"
+          ]
+        },
+        {
+          "question": "如何形式化测试长度外推能力？请区分训练分布内插值与分布外泛化。",
+          "focus": "推理与长度泛化",
+          "topics": [
+            "core.arch.theory",
+            "core.reasoning.limits"
+          ]
+        },
+        {
+          "question": "RL 理论中的策略梯度方差如何推导？baseline 和 GAE 对偏差-方差的影响是什么？",
+          "focus": "RL 理论",
+          "topics": [
+            "core.rl.theory"
+          ]
+        },
+        {
+          "question": "如何设计一个可解释性实验，证明某组神经元与某个能力存在因果关系而非相关？",
+          "focus": "机制可解释性",
+          "topics": [
+            "ev.safe.interp",
+            "ev.safe.mech"
+          ]
+        },
+        {
+          "question": "小规模实验上观察到 scaling 趋势，你会如何外推到 100 倍算力？需要哪些假设？",
+          "focus": "规模化外推",
+          "topics": [
+            "ev.res.scaling",
+            "core.pretrain.scaling"
+          ]
+        },
+        {
+          "question": "LLM-as-a-judge 的分数漂移如何测量？如何设计盲评与统计检验？",
+          "focus": "评估计量",
+          "topics": [
+            "ev.eval.judge",
+            "ev.eval.stats",
+            "ev.eval.human"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能复现一篇论文的小规模实验，指出配置差异，并写出包含对照与指标的实验报告。"
+        },
+        {
+          "level": "独立",
+          "standard": "能提出可证伪假设并独立完成对照、消融、统计分析与可复现工件发布。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能设计跨规模实验区分机制与现象，形成可被同行采纳的方法论或理论结论。"
+        },
+        {
+          "level": "专家",
+          "standard": "能定义研究议程并组织协作，在开放问题上给出可检验框架并影响领域标准。"
+        }
+      ],
+      "practice": [],
+      "sources": [
+        "cs336",
+        "chinchilla-2022",
+        "neurips-repro",
+        "kaplan-2020"
+      ],
+      "prerequisites": [
+        "fnd.dl.neural",
+        "fnd.nlp.lm",
+        "core.arch.attention",
+        "fnd.nlp.seq2seq",
+        "core.rl.policy-gradient",
+        "core.rl.foundations",
+        "core.posttrain.rlhf",
+        "core.posttrain.reward",
+        "core.posttrain.sft",
+        "core.pretrain.sources",
+        "core.token.algorithms",
+        "fnd.nlp.words",
+        "fnd.nlp.linguistics",
+        "core.reasoning.cot",
+        "fnd.eng.python",
+        "core.pretrain.scaling"
+      ]
+    },
+    {
+      "id": "multimodal",
+      "title": "多模态算法工程师",
+      "aliases": [
+        "多模态工程师",
+        "Multimodal Engineer",
+        "VLM 工程师"
+      ],
+      "icon": "Eye",
+      "tone": "pink",
+      "summary": "多模态算法工程师负责把视觉、语音、视频与文本统一进可训练模型：视觉编码与跨模态对齐、VLM 指令微调、扩散与流匹配生成、语音与视频理解、统一任意到任意模型，以及多模态评估与端侧部署。核心栈包括对比学习、Transformer 多模态融合、生成模型与对齐训练；与数据团队协作清洗图文语料，与推理团队协作优化多模态服务。",
+      "responsibility": "负责视觉与语音编码器、连接器与多模态训练配方、生成模型微调、评测基准与安全评估；交付多模态检查点、评测报告与数据需求；与数据工程师定义图文视频数据规范，与推理团队优化延迟与显存。",
+      "entry": "能在冻结视觉编码器加小规模 LLM 上实现一个 LLaVA 式投影训练，完成图像问答微调并在 held-out 集上报告准确率；能解释 CLIP 对比损失与 sigmoid 对比损失的差异。",
+      "stages": [
+        {
+          "key": "vision-alignment",
+          "title": "视觉表示与跨模态对齐",
+          "topics": [
+            "fnd.dl.neural",
+            "fnd.dl.architecture",
+            "fnd.ml.representation",
+            "core.mm.vision",
+            "core.mm.alignment",
+            "core.token.embedding"
+          ],
+          "outcome": "能选择视觉主干与训练目标，实现对比对齐与线性探针，理解归一化与分辨率对表征的影响。",
+          "criteria": [
+            "能实现 CLIP 式对比损失，分析温度系数、batch 内负样本与全局池化的作用。",
+            "能比较 ViT、卷积主干与混合结构的计算量和归纳偏置，并解释 patch size 的影响。",
+            "能用线性探针与检索指标评估视觉表征的语义质量。",
+            "能定位视觉 token 数量、分辨率与 LLM 上下文预算之间的权衡。"
+          ]
+        },
+        {
+          "key": "vlm",
+          "title": "视觉语言模型与指令微调",
+          "topics": [
+            "core.arch.attention",
+            "core.arch.position",
+            "core.mm.vlm",
+            "core.posttrain.sft",
+            "core.posttrain.peft",
+            "fnd.nlp.seq2seq"
+          ],
+          "outcome": "能实现多模态连接器与指令微调流程，设计视觉 token 压缩与位置编码方案，评估能力保持。",
+          "criteria": [
+            "能实现投影层或 Q-Former/MLP 连接器，并比较多阶段训练（对齐、预训练、指令微调）的差异。",
+            "能分析视觉 token 数量对上下文长度、显存与延迟的影响，设计池化或重采样策略。",
+            "能构建图文指令数据并微调 LoRA，测量 OCR、计数与空间推理等能力。",
+            "能识别语言能力回退与视觉幻觉，设计对照评测。"
+          ]
+        },
+        {
+          "key": "generation",
+          "title": "语音、视频与生成",
+          "topics": [
+            "fnd.dl.generative",
+            "core.mm.audio",
+            "core.mm.video",
+            "core.mm.generation",
+            "core.mm.unified"
+          ],
+          "outcome": "能理解扩散、流匹配与音频视频建模，比较理解与生成的统一路线，并实现一个条件生成基线。",
+          "criteria": [
+            "能实现 DDPM 或 flow matching 的训练与采样，解释噪声调度和条件注入。",
+            "能比较自回归、扩散与流匹配在图像和视频生成上的质量、延迟与可控性。",
+            "能说明语音编码、帧级时序建模与流式识别合成的关键约束。",
+            "能分析统一任意到任意模型在模态冲突、tokenizer 共享与训练成本上的挑战。"
+          ]
+        },
+        {
+          "key": "eval-deploy",
+          "title": "多模态评估、具身与端侧部署",
+          "topics": [
+            "core.mm.embodied",
+            "core.mm.eval",
+            "ev.eval.generation",
+            "ev.eval.benchmarks",
+            "sys.inf.quant",
+            "sys.inf.edge"
+          ],
+          "outcome": "能设计多模态能力与安全评估，理解具身与端侧场景对模型、延迟和算力的约束。",
+          "criteria": [
+            "能构建覆盖感知、OCR、推理、幻觉与安全的评测集，并报告置信区间。",
+            "能分析图像与视频生成评估的多样性和人评一致性难题。",
+            "能比较云端与端侧多模态推理的量化、蒸馏与缓存策略。",
+            "能解释视觉语言行动模型的数据闭环与仿真到现实差距。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "多模态检索与长文档",
+          "topics": [
+            "app.rag.multimodal",
+            "app.rag.index",
+            "app.rag.dense",
+            "app.rag.arch"
+          ],
+          "outcome": "能构建跨模态检索与长视频、长文档索引，比较稠密、稀疏与多向量召回。"
+        },
+        {
+          "title": "多模态训练与推理系统",
+          "topics": [
+            "sys.train.parallel",
+            "sys.train.memory",
+            "sys.hw.gpu"
+          ],
+          "outcome": "能在多卡上训练多模态模型并优化推理，定位视觉预处理、显存与通信瓶颈。"
+        },
+        {
+          "title": "具身与世界模型基础",
+          "topics": [
+            "agt.found.world",
+            "agt.found.decision",
+            "agt.found.planning",
+            "agt.found.reflection"
+          ],
+          "outcome": "能连接多模态感知与动作决策，理解世界模型、规划与自我修正的角色。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "多模态评测与安全",
+          "topics": [
+            "ev.eval.human",
+            "ev.eval.judge",
+            "ev.safe.harm"
+          ],
+          "questions": [
+            "LLM-as-judge 能否稳定评价图像与视频生成质量，人与模型的偏好何时系统性分歧？",
+            "多模态模型对图文不一致或对抗扰动的脆弱性如何系统测量？",
+            "生成模型在深度伪造与版权模仿上的责任边界如何评估？"
+          ]
+        },
+        {
+          "title": "实时交互与视觉推理",
+          "topics": [
+            "core.arch.efficient",
+            "core.reasoning.search",
+            "core.reasoning.tools"
+          ],
+          "questions": [
+            "流式视频理解的因果性问题：能否在不看未来帧的条件下保持推理能力？",
+            "多模态推理中搜索与工具调用何时优于单次前向？",
+            "长视频 token 压缩会损失哪些时序信息，如何定量评估？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "CLIP 的对比损失为什么用对称 softmax？batch 大小和温度如何影响负样本与表征？",
+          "focus": "对比对齐",
+          "topics": [
+            "core.mm.alignment"
+          ]
+        },
+        {
+          "question": "ViT 的 patch 数量和分辨率如何影响计算复杂度与性能？在多模态 LLM 中如何压缩视觉 token？",
+          "focus": "视觉编码与 token 预算",
+          "topics": [
+            "core.mm.vision",
+            "core.arch.attention"
+          ]
+        },
+        {
+          "question": "LLaVA 式两阶段训练分别冻结哪些模块？为什么先对齐再微调？",
+          "focus": "VLM 训练配方",
+          "topics": [
+            "core.mm.vlm",
+            "core.posttrain.sft",
+            "core.posttrain.peft"
+          ]
+        },
+        {
+          "question": "扩散模型与流匹配的区别是什么？条件注入和噪声调度如何影响生成质量？",
+          "focus": "生成模型",
+          "topics": [
+            "core.mm.generation",
+            "fnd.dl.generative"
+          ]
+        },
+        {
+          "question": "视频理解相比图像多了哪些建模难题？时间下采样会损失什么？",
+          "focus": "视频建模",
+          "topics": [
+            "core.mm.video"
+          ]
+        },
+        {
+          "question": "如何评估模型是否出现视觉幻觉？设计一个能区分先验猜测与看图回答的对照集。",
+          "focus": "幻觉评估",
+          "topics": [
+            "core.mm.eval",
+            "ev.eval.benchmarks"
+          ]
+        },
+        {
+          "question": "语音模型如何做流式推理？编码器帧率、延迟与识别准确率如何取舍？",
+          "focus": "语音系统",
+          "topics": [
+            "core.mm.audio",
+            "sys.inf.edge"
+          ]
+        },
+        {
+          "question": "统一任意到任意模型相比独立模态模型有哪些训练与推理挑战？",
+          "focus": "统一多模态",
+          "topics": [
+            "core.mm.unified"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能在冻结视觉编码器上完成投影层对齐与小型指令微调，报告检索与 VQA 指标。"
+        },
+        {
+          "level": "独立",
+          "standard": "能独立完成一个 VLM 或生成模型微调项目，数据、训练、评测与失败分析齐全。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能设计多模态架构或对齐目标消融，解释视觉 token、分辨率与生成质量的权衡，并优化训练与推理效率。"
+        },
+        {
+          "level": "专家",
+          "standard": "能主导多模态模型路线：定义数据与评测体系，推动统一模型或具身应用落地并处理安全边界。"
+        }
+      ],
+      "practice": [],
+      "sources": [
+        "clip-2021",
+        "llava-2023",
+        "flamingo",
+        "dit-2022"
+      ],
+      "prerequisites": [
+        "fnd.math.calculus",
+        "fnd.math.linear",
+        "fnd.ml.optimization",
+        "core.arch.block",
+        "core.token.algorithms",
+        "fnd.nlp.words",
+        "fnd.nlp.lm",
+        "fnd.math.probability",
+        "fnd.math.information",
+        "core.pretrain.objective",
+        "core.pretrain.sources",
+        "fnd.nlp.linguistics",
+        "fnd.ml.learning",
+        "core.rl.offline",
+        "core.rl.foundations",
+        "core.rl.policy-gradient",
+        "core.arch.efficient",
+        "ev.eval.theory",
+        "fnd.ml.statistics",
+        "core.reasoning.limits",
+        "core.reasoning.cot",
+        "sys.inf.kv",
+        "sys.hw.gpu",
+        "fnd.eng.os",
+        "fnd.eng.algorithms",
+        "fnd.math.discrete",
+        "sys.hw.storage"
+      ]
+    },
+    {
+      "id": "ai-infra",
+      "title": "AI Infra 工程师",
+      "aliases": [
+        "AI 基础设施工程师",
+        "ML Systems Engineer",
+        "AI Infra Engineer"
+      ],
+      "icon": "Cpu",
+      "tone": "orange",
+      "summary": "AI Infra 工程师负责让大规模训练与推理在真实硬件上高效可靠运行：从 GPU 架构、算子与编译，到并行策略、显存管理、集合通信、集群调度、检查点与容错，再到推理引擎与服务指标。核心能力是用性能模型定位瓶颈，以工程手段提升 MFU 与降低单位成本；与算法团队协作把新结构落到系统，与运维协作保障多租户稳定性。",
+      "responsibility": "负责训练与推理平台、算子与编译优化、集群调度与容错、性能剖析与容量规划；交付可复现 benchmark、吞吐与成本报告、故障复盘；支撑预训练、后训练、RL 与线上推理团队。",
+      "entry": "能在单机多卡上跑通数据并行与张量并行训练，使用 profiler 报告 MFU、通信占比与显存峰值；能写出 GPU roofline 分析并解释一个 kernel 是带宽受限还是计算受限。",
+      "stages": [
+        {
+          "key": "hardware",
+          "title": "硬件、内存与网络基础",
+          "topics": [
+            "fnd.eng.os",
+            "fnd.eng.networks",
+            "sys.hw.gpu",
+            "sys.hw.accelerators",
+            "sys.hw.measure",
+            "fnd.eng.algorithms"
+          ],
+          "outcome": "能建立 GPU 与互联的性能模型，用 roofline、带宽和延迟判断计算、显存与网络瓶颈。",
+          "criteria": [
+            "能解释 SM、warp、共享内存、寄存器与 Tensor Core 对 kernel 性能的约束。",
+            "能估算模型训练的 FLOPs、显存占用与节点内和节点间通信量。",
+            "能使用 profiler 与计数器定位带宽受限或计算受限的算子。",
+            "能比较 NVLink、InfiniBand 与 PCIe 拓扑对集合通信的影响。"
+          ]
+        },
+        {
+          "key": "kernel-compiler",
+          "title": "算子、编译与存储",
+          "topics": [
+            "fnd.dl.pytorch",
+            "sys.hw.kernels",
+            "sys.hw.compilers",
+            "sys.hw.storage"
+          ],
+          "outcome": "能编写或融合关键算子，理解计算图优化与存储层次，优化数据供给。",
+          "criteria": [
+            "能写出一个 Triton 或 CUDA fused kernel，并对比基准实现的带宽利用率。",
+            "能解释算子融合、图捕获、自动微分与编译器的优化机会和边界。",
+            "能分析 HBM、NVMe 与网络存储的分层，设计数据预取与缓存策略。",
+            "能定位 kernel launch、同步与内存分配带来的开销。"
+          ]
+        },
+        {
+          "key": "distributed-training",
+          "title": "分布式训练系统",
+          "topics": [
+            "sys.train.parallel",
+            "sys.train.memory",
+            "sys.train.communication",
+            "sys.train.frameworks",
+            "sys.train.cluster",
+            "sys.train.data"
+          ],
+          "outcome": "能配置并调试大规模分布式训练，处理并行切分、重计算、通信重叠、调度与容错。",
+          "criteria": [
+            "能比较 DP、TP、PP、SP 与 FSDP 的切分方式、通信模式与适用场景。",
+            "能计算激活、参数、优化器状态显存，并设计重计算与 offload 策略。",
+            "能使用 NCCL 调试集合通信，解释重叠与流水线气泡。",
+            "能设计检查点、故障恢复与抢占式调度策略，量化恢复时间。"
+          ]
+        },
+        {
+          "key": "efficiency-rl",
+          "title": "训练效率与 RL 训练系统",
+          "topics": [
+            "sys.train.efficiency",
+            "sys.train.rl-infra",
+            "core.arch.families",
+            "fnd.eng.python"
+          ],
+          "outcome": "能建立 MFU 与成本度量，理解 RL rollout 系统与在线服务的资源特征。",
+          "criteria": [
+            "能定义并计算 MFU、吞吐、扩展效率与单位 token 成本。",
+            "能解释训练推理分离、权重同步与 rollout 调度对 RL 训练的影响。",
+            "能根据 QPS、延迟 SLO 与显存估算服务容量与副本数。",
+            "能编写自动化基准与回归脚本，防止性能回退。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "推理引擎与内存优化",
+          "topics": [
+            "sys.inf.kv",
+            "sys.inf.batching",
+            "sys.inf.engine",
+            "sys.inf.serving",
+            "sys.inf.quant",
+            "sys.inf.spec"
+          ],
+          "outcome": "能优化推理引擎的 KV Cache、批处理、量化与投机解码，给出吞吐-延迟曲线。"
+        },
+        {
+          "title": "分布式推理与边缘",
+          "topics": [
+            "sys.inf.distributed",
+            "sys.inf.edge",
+            "sys.inf.reliability",
+            "app.product.api"
+          ],
+          "outcome": "能设计多副本、分离部署与边缘推理方案，处理容错、多租户与 API 契约。"
+        },
+        {
+          "title": "集群运维与研究",
+          "topics": [
+            "core.pretrain.optim",
+            "ev.res.repro",
+            "core.arch.moe"
+          ],
+          "outcome": "能评估新架构与优化器的系统代价，建立可复现的性能研究与故障复盘机制。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "硬件协同与调度前沿",
+          "topics": [
+            "core.arch.efficient",
+            "core.pretrain.frontier",
+            "core.rl.agentic"
+          ],
+          "questions": [
+            "当算力增长慢于模型规模时，哪些算法与硬件协同设计能持续提高有效算力利用率？",
+            "RL 与 Agent 训练中推理和训练负载混合，如何调度才能避免资源碎片与长尾？",
+            "新加速器与低精度格式缺乏成熟生态时，如何评估迁移成本与收益？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "给定 70B 模型、8K 序列、千卡集群，估算训练每步的 FLOPs、显存与通信量，并给出并行方案。",
+          "focus": "规模估算与并行设计",
+          "topics": [
+            "sys.train.parallel",
+            "sys.train.memory",
+            "sys.train.communication"
+          ]
+        },
+        {
+          "question": "一个 kernel 的实测吞吐只有峰值 20%，你如何用 roofline 与 profiler 判断瓶颈？",
+          "focus": "性能剖析",
+          "topics": [
+            "sys.hw.gpu",
+            "sys.hw.measure",
+            "sys.hw.kernels"
+          ]
+        },
+        {
+          "question": "FSDP、TP、PP 各自的切分对象和通信模式是什么？如何在显存与通信间权衡？",
+          "focus": "并行策略对比",
+          "topics": [
+            "sys.train.parallel",
+            "sys.train.memory"
+          ]
+        },
+        {
+          "question": "训练任务在 1000 卡上频繁失败，如何设计检查点、容错与自动恢复？",
+          "focus": "集群可靠性",
+          "topics": [
+            "sys.train.cluster",
+            "fnd.eng.os"
+          ]
+        },
+        {
+          "question": "如何把数据加载做到不拖慢训练？你会看哪些指标？",
+          "focus": "数据供给",
+          "topics": [
+            "sys.train.data",
+            "sys.hw.storage"
+          ]
+        },
+        {
+          "question": "RL 训练中 rollout 占 80% 时间，你会如何改造系统？",
+          "focus": "RL 训练系统",
+          "topics": [
+            "sys.train.rl-infra",
+            "sys.inf.serving"
+          ]
+        },
+        {
+          "question": "解释 PagedAttention 与连续批处理如何提升推理吞吐，代价是什么？",
+          "focus": "推理系统",
+          "topics": [
+            "sys.inf.kv",
+            "sys.inf.batching",
+            "sys.inf.engine"
+          ]
+        },
+        {
+          "question": "在多租户 GPU 集群上如何做配额、隔离与成本归因？",
+          "focus": "多租户与成本",
+          "topics": [
+            "sys.inf.reliability",
+            "sys.train.efficiency"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能在多卡上运行训练与推理基准，正确报告吞吐、显存与瓶颈。"
+        },
+        {
+          "level": "独立",
+          "standard": "能独立搭建或调优分布式训练与推理任务，解决 OOM、通信与数据供给问题，交付性能报告。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能设计并行与调度方案、优化关键算子，建立集群级监控与容错体系。"
+        },
+        {
+          "level": "专家",
+          "standard": "能主导 AI 基础设施架构：在硬件代际、成本与可靠性约束下规划训练与推理平台。"
+        }
+      ],
+      "practice": [
+        "train.experiment",
+        "train.diagnosis"
+      ],
+      "sources": [
+        "cs336",
+        "megatron-lm",
+        "zero",
+        "ray-docs"
+      ],
+      "prerequisites": [
+        "fnd.dl.architecture",
+        "fnd.dl.neural",
+        "fnd.math.calculus",
+        "fnd.math.linear",
+        "fnd.ml.optimization",
+        "fnd.math.discrete",
+        "core.arch.attention",
+        "fnd.nlp.seq2seq",
+        "fnd.nlp.lm",
+        "fnd.math.probability",
+        "fnd.math.information",
+        "fnd.dl.training",
+        "sys.inf.engine",
+        "sys.inf.kv",
+        "sys.inf.batching",
+        "core.arch.block",
+        "core.arch.efficient",
+        "core.arch.position"
+      ]
+    },
+    {
+      "id": "inference",
+      "title": "推理优化工程师",
+      "aliases": [
+        "推理工程师",
+        "Inference Engineer",
+        "LLM Serving Engineer"
+      ],
+      "icon": "Gauge",
+      "tone": "teal",
+      "summary": "推理优化工程师负责降低首 token 延迟、提升吞吐并控制单位请求成本：理解自回归解码与 KV Cache、连续批处理与显存管理、量化与投机解码、并行与分布式推理、服务指标与容量规划。核心能力是建立延迟-吞吐-成本模型，定位 prefill 与 decode 瓶颈并在精度、延迟与硬件之间做权衡；与模型团队协作结构改造，与平台团队协作服务化。",
+      "responsibility": "负责推理引擎选型与优化、量化与压缩、批处理与调度策略、容量与 SLO 设计、线上故障定位；交付 benchmark、延迟分布、成本模型与部署配置；与算法团队协作把新结构落到引擎。",
+      "entry": "能在单卡上部署一个 7B 模型，测量 prefill 与 decode 延迟、吞吐与显存，解释 KV Cache 大小公式，并通过批大小或量化使吞吐提升并报告精度损失。",
+      "stages": [
+        {
+          "key": "basics",
+          "title": "Transformer 推理与硬件基础",
+          "topics": [
+            "fnd.dl.neural",
+            "core.arch.attention",
+            "core.arch.block",
+            "core.arch.position",
+            "sys.hw.gpu"
+          ],
+          "outcome": "能从计算图与内存层次解释推理的两个阶段，计算 FLOPs、KV Cache 与显存上限。",
+          "criteria": [
+            "能推导 prefill 与 decode 的算术强度差异，解释为何 decode 常受显存带宽限制。",
+            "能计算不同 batch、上下文长度与层数下的 KV Cache 体积。",
+            "能解释位置编码、注意力实现与归一化对推理 kernel 的影响。",
+            "能用 roofline 分析判断一个解码步的瓶颈类型。"
+          ]
+        },
+        {
+          "key": "engine",
+          "title": "KV Cache、批处理与引擎",
+          "topics": [
+            "sys.inf.kv",
+            "sys.inf.batching",
+            "sys.inf.engine",
+            "sys.hw.measure"
+          ],
+          "outcome": "能解释 PagedAttention、连续批处理与调度策略，建立延迟与吞吐的测量方法。",
+          "criteria": [
+            "能解释分页 KV Cache 如何降低碎片、支持前缀共享与抢占恢复。",
+            "能对比静态批处理与连续批处理的吞吐-延迟曲线，设计优先级与抢占策略。",
+            "能读懂推理引擎的调度器、内存分配与 CUDA Graph 机制。",
+            "能测量 TTFT、TPOT、端到端延迟与 QPS，并报告分位数与负载条件。"
+          ]
+        },
+        {
+          "key": "compression",
+          "title": "量化、投机解码与算子",
+          "topics": [
+            "sys.inf.quant",
+            "sys.inf.spec",
+            "sys.hw.kernels",
+            "sys.hw.storage",
+            "core.arch.efficient"
+          ],
+          "outcome": "能应用量化、投机解码与高效注意力优化延迟与成本，评估精度与稳定性代价。",
+          "criteria": [
+            "能比较 GPTQ、AWQ、SmoothQuant 与 8bit 激活量化的误差来源与适用场景。",
+            "能实现或配置投机解码，分析接受率、草稿模型成本与加速比。",
+            "能使用 FlashAttention、PagedAttention 等 kernel，理解 IO 感知与分块。",
+            "能评估长上下文稀疏注意力或状态空间模型的推理收益与质量风险。"
+          ]
+        },
+        {
+          "key": "serving",
+          "title": "分布式、边缘与服务可靠性",
+          "topics": [
+            "sys.inf.distributed",
+            "sys.inf.reliability",
+            "sys.inf.edge",
+            "sys.hw.accelerators",
+            "app.product.api",
+            "sys.inf.serving"
+          ],
+          "outcome": "能设计多卡并行、分离部署、边缘推理与多租户故障隔离方案，并遵守服务 API 约束。",
+          "criteria": [
+            "能比较 TP、PP 与 prefill-decode 分离部署的通信与容量权衡。",
+            "能设计超时、重试、降级、限流与多租户隔离策略。",
+            "能分析端侧量化和算子约束下的模型选择与延迟预算。",
+            "能解释流式 API、token 计费、缓存命中与容量规划的关系。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "模型架构与长上下文优化",
+          "topics": [
+            "core.arch.moe",
+            "core.arch.families",
+            "core.arch.theory",
+            "fnd.eng.os"
+          ],
+          "outcome": "能评估 MoE、长上下文与新架构的推理特性，并调整引擎支持与调度。"
+        },
+        {
+          "title": "编译、量化与显存",
+          "topics": [
+            "sys.hw.compilers",
+            "fnd.dl.pytorch",
+            "fnd.eng.algorithms",
+            "sys.train.memory"
+          ],
+          "outcome": "能利用编译器与自定义 kernel 优化图执行，分析显存复用与量化精度。"
+        },
+        {
+          "title": "应用侧性能预算",
+          "topics": [
+            "app.product.architecture",
+            "app.prompt.context",
+            "app.rag.ann",
+            "app.rag.index"
+          ],
+          "outcome": "能从应用链路出发做端到端延迟与成本拆解，优化上下文长度、检索与缓存。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "推理时计算的调度",
+          "topics": [
+            "core.reasoning.tts",
+            "core.reasoning.search",
+            "core.reasoning.verifier"
+          ],
+          "questions": [
+            "当模型对每个请求做多次采样或搜索时，如何在延迟预算内分配测试时算力？",
+            "推理型模型的长度分布与自验证开销如何改变容量规划？",
+            "投机解码在推理模型上是否仍有效，接受率与思考步数如何相关？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "KV Cache 的显存公式如何推导？batch=32、4K 上下文、32 层、8 KV heads、128 维时占用多少？",
+          "focus": "KV Cache 计算",
+          "topics": [
+            "sys.inf.kv",
+            "core.arch.attention"
+          ]
+        },
+        {
+          "question": "为什么 decode 阶段通常是内存带宽受限？prefill 与 decode 的算术强度有何不同？",
+          "focus": "性能模型",
+          "topics": [
+            "sys.hw.gpu",
+            "core.arch.block"
+          ]
+        },
+        {
+          "question": "连续批处理如何提升吞吐？请求长度方差很大时会出现什么问题？",
+          "focus": "批处理调度",
+          "topics": [
+            "sys.inf.batching",
+            "sys.inf.serving"
+          ]
+        },
+        {
+          "question": "PagedAttention 解决什么问题？前缀共享、写时复制与交换分别如何实现？",
+          "focus": "显存管理",
+          "topics": [
+            "sys.inf.kv",
+            "sys.inf.engine"
+          ]
+        },
+        {
+          "question": "量化到 INT8 或 INT4 后精度下降，你会从哪里排查？哪些层或激活更敏感？",
+          "focus": "量化误差",
+          "topics": [
+            "sys.inf.quant"
+          ]
+        },
+        {
+          "question": "投机解码的加速比由什么决定？草稿模型如何选择与训练？",
+          "focus": "投机解码",
+          "topics": [
+            "sys.inf.spec"
+          ]
+        },
+        {
+          "question": "TTFT 与 TPOT 的 SLO 冲突时，你如何调整并行与调度？",
+          "focus": "服务容量",
+          "topics": [
+            "sys.inf.distributed",
+            "sys.inf.serving",
+            "sys.inf.reliability"
+          ]
+        },
+        {
+          "question": "端侧 7B 模型只有 8GB 内存，你会如何组合量化、投机与缓存策略？",
+          "focus": "端侧部署",
+          "topics": [
+            "sys.inf.edge"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能部署常见模型并正确测量 TTFT、TPOT、吞吐与显存，解释 KV Cache 计算。"
+        },
+        {
+          "level": "独立",
+          "standard": "能独立完成一次推理优化：通过批处理、量化或 kernel 改进，报告延迟、吞吐与精度三角权衡。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能设计分布式或分离部署方案，建立容量模型和 SLO 监控，定位复杂线上性能故障。"
+        },
+        {
+          "level": "专家",
+          "standard": "能主导推理平台路线：在模型架构、硬件代际与成本目标间制定优化策略并推动引擎演进。"
+        }
+      ],
+      "practice": [],
+      "sources": [
+        "vllm",
+        "flash-2022",
+        "llm-int8",
+        "speculative-decoding"
+      ],
+      "prerequisites": [
+        "fnd.math.calculus",
+        "fnd.math.linear",
+        "fnd.ml.optimization",
+        "fnd.nlp.seq2seq",
+        "fnd.nlp.lm",
+        "fnd.math.probability",
+        "fnd.math.information",
+        "fnd.eng.os",
+        "fnd.eng.algorithms",
+        "fnd.math.discrete",
+        "fnd.dl.architecture",
+        "fnd.eng.networks",
+        "app.prompt.basics",
+        "core.posttrain.sft",
+        "core.pretrain.objective",
+        "core.pretrain.sources",
+        "core.token.algorithms",
+        "fnd.nlp.words",
+        "fnd.nlp.linguistics",
+        "fnd.ml.learning"
+      ]
+    },
+    {
+      "id": "rag-search",
+      "title": "RAG 与搜索算法工程师",
+      "aliases": [
+        "RAG 工程师",
+        "搜索算法工程师",
+        "Retrieval Engineer"
+      ],
+      "icon": "Search",
+      "tone": "blue",
+      "summary": "RAG 与搜索算法工程师负责把非结构化知识变成可检索、可排序、可核验的证据链：覆盖 IR 理论、稠密与稀疏检索、文档解析与分块、向量索引与 ANN、混合检索与查询理解、重排和学习排序、RAG 架构、引用核验以及离线在线评估。核心能力是以检索质量指标驱动设计与实验；与数据工程、LLM 应用和平台团队协作，强调召回率、排序质量与证据忠实性。",
+      "responsibility": "负责检索与排序模型、索引与分块策略、查询理解、RAG 管线、评测集与指标、线上检索质量监控；交付召回与排序实验报告、索引方案和回归评测；与领域专家建设标注集，与应用团队约定证据引用规范。",
+      "entry": "能在 1 万篇文档上实现 BM25 与 bi-encoder 双路召回，报告 Recall@k、MRR、nDCG 与延迟；能解释 HNSW 的 M、efSearch 与召回率、延迟的关系。",
+      "stages": [
+        {
+          "key": "ir-basics",
+          "title": "检索理论与文本表示",
+          "topics": [
+            "fnd.math.linear",
+            "fnd.math.probability",
+            "fnd.nlp.words",
+            "fnd.ml.statistics",
+            "app.rag.ir"
+          ],
+          "outcome": "能用 IR 指标与概率模型描述检索问题，从词表示与传统排序理解召回与排序基础。",
+          "criteria": [
+            "能推导 BM25 的 tf 饱和、idf 与长度归一化，并解释与 TF-IDF 的差异。",
+            "能计算 Precision@k、Recall@k、MRR、MAP 与 nDCG，说明各自的适用场景。",
+            "能解释向量空间、概率排序与语言模型检索的假设。",
+            "能用词分布与共现语言解释同义、多义与词汇鸿沟。"
+          ]
+        },
+        {
+          "key": "retrieval-index",
+          "title": "稠密检索、索引与混合检索",
+          "topics": [
+            "core.token.embedding",
+            "app.rag.index",
+            "app.rag.dense",
+            "app.rag.ann",
+            "app.rag.hybrid",
+            "core.arch.attention"
+          ],
+          "outcome": "能实现或调优稠密检索、分块索引与混合召回，理解向量索引的精度与延迟权衡。",
+          "criteria": [
+            "能训练双塔检索模型，设计对比损失与 hard negative 采样。",
+            "能实现或使用 HNSW、IVF-PQ，测量不同参数下召回率与延迟曲线。",
+            "能设计文档解析、分块、元数据与父子块索引，处理表格与代码。",
+            "能融合稀疏与稠密召回，分析 RRF 与加权融合的收益及查询类型差异。"
+          ]
+        },
+        {
+          "key": "rank-generate",
+          "title": "重排、生成与证据核验",
+          "topics": [
+            "core.token.repr",
+            "app.rag.rerank",
+            "app.rag.arch",
+            "app.rag.grounded"
+          ],
+          "outcome": "能训练或部署重排模型，设计 RAG 生成架构并实现引用与证据核验。",
+          "criteria": [
+            "能使用 cross-encoder 重排并比较与双塔模型的延迟、精度差异。",
+            "能解释 naive RAG、multi-hop 与 iterative RAG 的适用条件。",
+            "能设计答案引用、证据对齐与拒答机制，测量 groundedness 与幻觉率。",
+            "能分析上下文位置偏差与证据噪声对生成质量的影响。"
+          ]
+        },
+        {
+          "key": "production",
+          "title": "结构化、多模态与生产治理",
+          "topics": [
+            "app.rag.structured",
+            "app.rag.multimodal",
+            "app.rag.agentic",
+            "app.rag.eval",
+            "app.rag.production"
+          ],
+          "outcome": "能处理图检索、多模态检索与 Agentic RAG，建立线上线下评测和索引更新治理。",
+          "criteria": [
+            "能设计知识图谱或 SQL 结构化检索与文本检索的路由与融合。",
+            "能构建图文与长文档检索方案，处理版面、图表与 OCR 噪声。",
+            "能实现查询重写、分解与路由的 Agentic RAG，并限制额外延迟。",
+            "能搭建离线评测集、在线 A/B 与索引版本回滚机制。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "搜索评估科学",
+          "topics": [
+            "ev.eval.rag",
+            "ev.eval.theory",
+            "ev.eval.stats",
+            "ev.eval.judge"
+          ],
+          "outcome": "能设计完整检索与生成评估体系，控制标注偏差与统计不确定性。"
+        },
+        {
+          "title": "查询理解与提示工程",
+          "topics": [
+            "app.prompt.context",
+            "app.prompt.structured",
+            "app.prompt.optimization",
+            "core.reasoning.cot"
+          ],
+          "outcome": "能优化查询生成、分解与证据组织提示，并度量对检索与回答的影响。"
+        },
+        {
+          "title": "在线系统与记忆",
+          "topics": [
+            "sys.inf.engine",
+            "sys.hw.storage",
+            "app.product.architecture",
+            "app.product.memory"
+          ],
+          "outcome": "能设计低延迟检索服务、缓存、增量索引与用户记忆的存储架构。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "Agentic 检索与证据",
+          "topics": [
+            "core.reasoning.search",
+            "core.reasoning.tools",
+            "ev.eval.dynamic"
+          ],
+          "questions": [
+            "多轮检索中何时应该停止检索，停止策略如何影响答案质量与延迟？",
+            "检索器与生成器联合优化会造成哪些反馈回路与评测集泄漏？",
+            "如何为多跳问题自动生成可信的检索轨迹与证据标注？"
+          ]
+        },
+        {
+          "title": "长上下文与检索的边界",
+          "topics": [
+            "core.pretrain.frontier",
+            "core.arch.efficient",
+            "core.reasoning.limits"
+          ],
+          "questions": [
+            "当上下文窗口足够长时，检索是否仍有必要，二者的质量与成本边界在哪里？",
+            "长上下文中的证据定位与检索排序是否遵循相同的位置偏差规律？",
+            "如何处理知识时效性：检索、参数更新与缓存刷新的成本如何比较？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "BM25 与稠密检索各在什么查询上更强？为什么混合检索常常优于单路？",
+          "focus": "检索路线对比",
+          "topics": [
+            "app.rag.ir",
+            "app.rag.dense",
+            "app.rag.hybrid"
+          ]
+        },
+        {
+          "question": "训练双塔检索模型时如何构造负样本？in-batch negative、hard negative 与假阴性会带来什么影响？",
+          "focus": "表示训练",
+          "topics": [
+            "app.rag.dense",
+            "core.token.embedding"
+          ]
+        },
+        {
+          "question": "HNSW 的 M、efConstruction 与 efSearch 如何影响召回率和延迟？",
+          "focus": "向量索引",
+          "topics": [
+            "app.rag.ann"
+          ]
+        },
+        {
+          "question": "文档分块为什么影响检索质量？如何处理表格、代码与跨页段落？",
+          "focus": "索引与分块",
+          "topics": [
+            "app.rag.index"
+          ]
+        },
+        {
+          "question": "cross-encoder 重排为什么更准但更慢？如何控制候选数与延迟？",
+          "focus": "重排",
+          "topics": [
+            "app.rag.rerank",
+            "core.arch.attention"
+          ]
+        },
+        {
+          "question": "如何评估 RAG 的忠实性？检索指标好但回答错可能出在哪一步？",
+          "focus": "评估与归因",
+          "topics": [
+            "app.rag.eval",
+            "app.rag.grounded",
+            "ev.eval.rag"
+          ]
+        },
+        {
+          "question": "设计一个支持增量更新的千万级索引，如何处理删除、版本与一致性？",
+          "focus": "生产系统",
+          "topics": [
+            "app.rag.production",
+            "sys.hw.storage"
+          ]
+        },
+        {
+          "question": "多跳或 Agentic 检索如何避免循环调用和上下文爆炸？",
+          "focus": "Agentic RAG",
+          "topics": [
+            "app.rag.agentic",
+            "core.reasoning.search"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能搭建 BM25 与稠密检索基线，正确计算 Recall@k、MRR、nDCG 与 P95 延迟。"
+        },
+        {
+          "level": "独立",
+          "standard": "能独立设计并评测一个 RAG 管线：分块、混合召回、重排、引用核验与离线评测齐全。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能通过消融定位检索与生成瓶颈，优化索引与排序模型，建立线上监控与增量更新治理。"
+        },
+        {
+          "level": "专家",
+          "standard": "能主导搜索与 RAG 架构：定义评测标准与证据规范，在多模态、结构化与 Agentic 检索间做系统取舍。"
+        }
+      ],
+      "practice": [],
+      "sources": [
+        "rag-2020",
+        "dpr-2020",
+        "beir-2021",
+        "lost-middle-2023"
+      ],
+      "prerequisites": [
+        "fnd.math.calculus",
+        "fnd.ml.learning",
+        "core.token.algorithms",
+        "fnd.nlp.lm",
+        "fnd.math.information",
+        "fnd.dl.neural",
+        "fnd.ml.optimization",
+        "fnd.ml.representation",
+        "fnd.eng.algorithms",
+        "fnd.math.discrete",
+        "fnd.nlp.seq2seq",
+        "core.mm.vlm",
+        "core.mm.vision",
+        "core.arch.block",
+        "fnd.dl.architecture",
+        "core.mm.alignment",
+        "app.prompt.workflow",
+        "app.prompt.basics",
+        "core.posttrain.sft",
+        "core.pretrain.objective",
+        "core.pretrain.sources",
+        "fnd.nlp.linguistics",
+        "app.prompt.structured"
+      ]
+    },
+    {
+      "id": "llm-app",
+      "title": "LLM 应用工程师",
+      "aliases": [
+        "大模型应用工程师",
+        "LLM Application Engineer",
+        "AI 应用工程师"
+      ],
+      "icon": "Workflow",
+      "tone": "teal",
+      "summary": "LLM 应用工程师负责把模型能力组织成可评估、可运维、可交付的产品系统：设计提示与结构化输出、组织上下文与工作流、接入检索与工具、管理记忆与状态、建立质量门禁与安全合规。核心能力是端到端交付与效果归因，在成本、延迟与体验间取舍；与算法团队对接模型能力，与产品协作定义需求与验收标准。",
+      "responsibility": "负责应用架构、提示与上下文工程、RAG 与工具集成、评估门禁、记忆与成本优化、上线与迭代；交付可运行服务、评测报告、成本延迟看板与故障预案；与安全团队协作处理注入与隐私问题。",
+      "entry": "能独立实现一个带检索与结构化输出的问答应用：含流式 API、超时重试、引用展示、离线评测集与质量门禁；能解释为何 temperature、提示模板与上下文顺序会影响稳定性。",
+      "stages": [
+        {
+          "key": "prompt-api",
+          "title": "提示、调用与结构化输出",
+          "topics": [
+            "fnd.eng.python",
+            "app.prompt.basics",
+            "app.prompt.reasoning",
+            "app.prompt.structured",
+            "app.product.api"
+          ],
+          "outcome": "能设计稳定提示模板与 JSON 或函数式输出，理解模型 API 的流式、计费与限流约束。",
+          "criteria": [
+            "能比较 zero-shot、few-shot 与指令分层提示的效果，定位提示敏感性问题。",
+            "能设计 JSON Schema 或函数调用约束输出，并处理解析失败与重试。",
+            "能实现流式响应、超时、退避重试与 token 用量统计。",
+            "能解释 temperature、top-p、seed 与停止条件对可复现性的影响。"
+          ]
+        },
+        {
+          "key": "context-workflow",
+          "title": "上下文、工作流与安全",
+          "topics": [
+            "app.prompt.context",
+            "app.prompt.workflow",
+            "app.prompt.optimization",
+            "app.prompt.injection"
+          ],
+          "outcome": "能组织上下文与多步工作流，识别提示注入与不可信输入，并自动化优化提示。",
+          "criteria": [
+            "能设计上下文预算、检索证据插入顺序与历史压缩策略，并测量效果。",
+            "能实现带条件分支、重试与人工介入的工作流，而非单次调用。",
+            "能构造评测集评估自动提示优化是否真正提升而非过拟合。",
+            "能识别直接与间接注入路径，设计输入隔离、输出校验与权限边界。"
+          ]
+        },
+        {
+          "key": "rag-tools",
+          "title": "RAG 与工具增强",
+          "topics": [
+            "app.rag.ir",
+            "app.rag.dense",
+            "app.rag.index",
+            "app.rag.arch",
+            "app.rag.grounded",
+            "app.rag.eval"
+          ],
+          "outcome": "能接入混合检索、引用与工具调用，度量检索质量与回答忠实性，并把失败归因到具体环节。",
+          "criteria": [
+            "能配置混合检索与重排，测量 Recall@k、nDCG 与端到端回答质量。",
+            "能设计引用与拒答机制，识别无依据回答和证据冲突。",
+            "能实现工具调用的参数校验、错误处理与审计日志。",
+            "能把 RAG 失败归因到解析、分块、检索、重排或生成环节。"
+          ]
+        },
+        {
+          "key": "product-delivery",
+          "title": "应用架构与交付",
+          "topics": [
+            "app.product.architecture",
+            "app.product.memory",
+            "app.product.eval",
+            "app.product.safety",
+            "app.product.delivery"
+          ],
+          "outcome": "能设计带路由、记忆、评估与安全策略的应用架构，完成需求拆解与上线交付。",
+          "criteria": [
+            "能设计多模型路由、降级与缓存策略，权衡成本、延迟与质量。",
+            "能实现短期会话、长期记忆与用户状态管理，并处理隐私删除。",
+            "能建立离线评测、在线监控与发布门禁，定义回归阈值。",
+            "能完成需求拆解、验收标准、灰度发布与失败回滚预案。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "Agent 化改造",
+          "topics": [
+            "agt.found.llm",
+            "agt.harness.loop",
+            "agt.harness.tools",
+            "agt.harness.patterns"
+          ],
+          "outcome": "能把固定工作流升级为受控 Agent，并评估自主性带来的成本与风险。"
+        },
+        {
+          "title": "评估与质量门禁",
+          "topics": [
+            "ev.eval.judge",
+            "ev.eval.generation",
+            "ev.eval.human",
+            "ev.eval.agent"
+          ],
+          "outcome": "能建立离线评测、在线监控与统计显著的质量门禁，避免指标失真。"
+        },
+        {
+          "title": "记忆与知识组织",
+          "topics": [
+            "agt.found.memory",
+            "app.rag.structured",
+            "app.rag.agentic",
+            "app.rag.production"
+          ],
+          "outcome": "能设计长期记忆、结构化知识与增量检索的融合方案，处理一致性与遗忘。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "长上下文、检索与记忆的边界",
+          "topics": [
+            "app.rag.multimodal",
+            "core.reasoning.tools",
+            "ev.eval.dynamic"
+          ],
+          "questions": [
+            "长上下文、RAG 与外部记忆在什么任务上分别更有效，成本与延迟如何比较？",
+            "如何评估动态知识与时变事实下的应用可靠性？",
+            "多模态与文档理解中，端到端模型能否取代解析加检索管线？"
+          ]
+        },
+        {
+          "title": "提示注入与应用安全",
+          "topics": [
+            "ev.safe.attack",
+            "ev.safe.defense",
+            "ev.safe.agent"
+          ],
+          "questions": [
+            "间接提示注入通过工具返回内容进入上下文时，如何从系统层而非提示层防御？",
+            "Agent 化应用的权限最小化与人工审批如何设计才能既安全又不破坏体验？",
+            "红队测试如何覆盖多轮、跨会话的注入与数据外泄？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "如何降低提示对具体措辞的敏感性？你会如何组织指令、示例与上下文？",
+          "focus": "提示稳定性",
+          "topics": [
+            "app.prompt.basics",
+            "app.prompt.context"
+          ]
+        },
+        {
+          "question": "结构化输出如何保证稳定可解析？模型不遵循 schema 时你怎么处理？",
+          "focus": "结构化输出",
+          "topics": [
+            "app.prompt.structured"
+          ]
+        },
+        {
+          "question": "什么是间接提示注入？给出一个 RAG 场景的攻击路径和两层以上防御。",
+          "focus": "注入防御",
+          "topics": [
+            "app.prompt.injection",
+            "ev.safe.attack",
+            "ev.safe.defense"
+          ]
+        },
+        {
+          "question": "RAG 回答错误时，你如何定位是检索还是生成的问题？",
+          "focus": "故障归因",
+          "topics": [
+            "app.rag.eval",
+            "app.rag.grounded",
+            "app.rag.ir"
+          ]
+        },
+        {
+          "question": "如何为应用建立可上线的评估门禁？离线指标与线上指标如何关联？",
+          "focus": "评估门禁",
+          "topics": [
+            "app.product.eval",
+            "ev.eval.judge",
+            "ev.eval.generation"
+          ]
+        },
+        {
+          "question": "多模型路由与降级如何设计？怎样避免成本优化损害用户体验？",
+          "focus": "应用架构",
+          "topics": [
+            "app.product.architecture",
+            "app.product.api"
+          ]
+        },
+        {
+          "question": "用户记忆如何存储、召回与删除？如何避免跨用户泄漏？",
+          "focus": "记忆与隐私",
+          "topics": [
+            "app.product.memory",
+            "app.product.safety"
+          ]
+        },
+        {
+          "question": "LLM 应用的功能需求如何拆成可验收的提示、工具与评测项？",
+          "focus": "交付方法",
+          "topics": [
+            "app.product.delivery",
+            "app.prompt.workflow"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能实现一个带提示模板、结构化输出与基础评测的问答应用。"
+        },
+        {
+          "level": "独立",
+          "standard": "能独立交付含 RAG、引用、质量门禁与监控的业务应用，并给出成本延迟分析。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能设计应用架构与评估体系，定位复杂失败，推动自动提示优化与 Agent 化改造。"
+        },
+        {
+          "level": "专家",
+          "standard": "能主导产品级 LLM 平台：制定模型选型与安全策略，平衡体验、成本与合规。"
+        }
+      ],
+      "practice": [
+        "agent.loop"
+      ],
+      "sources": [
+        "cot-2022",
+        "react-2022",
+        "lost-middle-2023",
+        "toolformer-2023"
+      ],
+      "prerequisites": [
+        "core.arch.block",
+        "fnd.dl.neural",
+        "fnd.math.calculus",
+        "fnd.math.linear",
+        "fnd.ml.optimization",
+        "core.arch.attention",
+        "fnd.nlp.seq2seq",
+        "fnd.nlp.lm",
+        "fnd.math.probability",
+        "fnd.math.information",
+        "core.posttrain.sft",
+        "core.pretrain.objective",
+        "core.pretrain.sources",
+        "core.token.algorithms",
+        "fnd.nlp.words",
+        "fnd.nlp.linguistics",
+        "fnd.ml.learning",
+        "fnd.ml.statistics",
+        "fnd.ml.representation"
+      ]
+    },
+    {
+      "id": "agent-app",
+      "title": "Agent 应用工程师",
+      "aliases": [
+        "Agent 应用开发工程师",
+        "Agent Application Engineer",
+        "AI Agent 工程师"
+      ],
+      "icon": "Bot",
+      "tone": "violet",
+      "summary": "Agent 应用工程师负责把 Agent 能力落成可用的产品功能：理解 Agent 范式、规划与记忆、工具调用、多步任务与 RAG 集成、评估与交付。重点在任务拆解、体验设计、失败兜底与成本控制；相比 Harness 工程师更关注业务场景与产品闭环，相比 Agent Infra 更关注应用逻辑而非调度隔离。",
+      "responsibility": "负责 Agent 场景选型、提示与工具定义、规划与记忆策略、多步任务编排、评估与产品体验；交付可用 Agent 功能、任务成功率报告与运营监控；与后端、数据与安全团队协作集成。",
+      "entry": "能用函数调用实现一个可调用 2 个工具、带重试与失败提示的问答代理，构造 20 条评测任务报告成功率与平均步数；能解释 ReAct 与 plan-and-execute 的差异。",
+      "stages": [
+        {
+          "key": "paradigm",
+          "title": "Agent 概念与基础范式",
+          "topics": [
+            "agt.found.concepts",
+            "agt.found.llm",
+            "agt.found.reasoning",
+            "app.prompt.structured",
+            "app.prompt.workflow"
+          ],
+          "outcome": "能比较 ReAct、plan-and-execute、reflection 等范式，选择适合任务的 Agent 结构。",
+          "criteria": [
+            "能画出 Agent 的感知、推理、行动循环并解释终止条件。",
+            "能实现 ReAct 风格的工具调用，处理解析错误与无效动作。",
+            "能比较单次调用、固定工作流与自主 Agent 的成功率、延迟与成本。",
+            "能为任务定义工具 schema 与结构化中间状态。"
+          ]
+        },
+        {
+          "key": "plan-memory-tools",
+          "title": "规划、记忆与工具调用",
+          "topics": [
+            "agt.found.planning",
+            "agt.found.memory",
+            "agt.found.reflection",
+            "agt.harness.tools",
+            "agt.harness.loop"
+          ],
+          "outcome": "能实现任务分解、记忆读写、反思修正与工具调用循环，控制上下文与循环次数。",
+          "criteria": [
+            "能实现任务分解与依赖排序，处理子任务失败的回退。",
+            "能设计短期与长期记忆的读写、摘要与淘汰策略。",
+            "能实现带最大步数、超时与错误分类的 Agent 循环。",
+            "能比较反思提示与自我修正对成功率的影响，识别过度反思。"
+          ]
+        },
+        {
+          "key": "multi-step",
+          "title": "多步任务、RAG 与决策",
+          "topics": [
+            "agt.found.search",
+            "agt.found.decision",
+            "agt.found.limits",
+            "app.rag.agentic",
+            "agt.harness.patterns"
+          ],
+          "outcome": "能处理多跳检索、搜索与不确定性决策，理解 Agent 的失败模式并设计兜底。",
+          "criteria": [
+            "能实现 Agentic RAG 的查询改写、检索与证据整合。",
+            "能在不确定时触发澄清、拒答或人工升级。",
+            "能分析循环、上下文爆炸、工具误用等失败模式。",
+            "能选择路由、编排、评估优化等设计模式并说明取舍。"
+          ]
+        },
+        {
+          "key": "product-eval",
+          "title": "评估、交付与产品化",
+          "topics": [
+            "agt.harness.eval",
+            "ev.eval.agent",
+            "app.product.architecture",
+            "app.product.memory",
+            "app.product.eval"
+          ],
+          "outcome": "能构建任务级评测与上线监控，完成 Agent 功能的需求拆解与交付。",
+          "criteria": [
+            "能构造覆盖正常、边界与对抗案例的任务评测集，报告成功率与成本。",
+            "能定义轨迹级可观测指标，定位失败步骤。",
+            "能设计会话状态、用户记忆与权限边界。",
+            "能制定灰度、回滚与人工接管方案。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "多 Agent 协作应用",
+          "topics": [
+            "agt.multi.protocols",
+            "agt.multi.topology",
+            "agt.multi.frameworks",
+            "agt.multi.coordination"
+          ],
+          "outcome": "能选择合适的多 Agent 拓扑与框架，控制通信开销与冲突。"
+        },
+        {
+          "title": "Coding 与 Computer Use 应用",
+          "topics": [
+            "agt.harness.coding",
+            "agt.harness.computer",
+            "agt.harness.context",
+            "core.reasoning.tools"
+          ],
+          "outcome": "能把代码执行与浏览器操作接入应用，设计验证与权限护栏。"
+        },
+        {
+          "title": "产品安全与交付",
+          "topics": [
+            "app.product.safety",
+            "app.product.delivery",
+            "app.prompt.injection",
+            "ev.safe.attack"
+          ],
+          "outcome": "能在产品需求、体验与安全之间做取舍，设计注入防护与上线流程。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "自我改进 Agent",
+          "topics": [
+            "agt.multi.learning",
+            "agt.multi.evolve",
+            "agt.multi.eval"
+          ],
+          "questions": [
+            "Agent 能从线上轨迹自动改进提示或工具策略吗，如何防止性能回退？",
+            "多 Agent 自我进化如何评测，哪些指标能区分真实能力与评测过拟合？",
+            "经验迁移到新任务时，什么条件下会负迁移？"
+          ]
+        },
+        {
+          "title": "长程任务的验证与环境反馈",
+          "topics": [
+            "agt.found.world",
+            "core.reasoning.verifier",
+            "core.reasoning.limits"
+          ],
+          "questions": [
+            "长任务中模型自我验证的可靠性如何度量，何时需要外部执行器？",
+            "真实环境反馈稀疏时，Agent 如何学习可用策略？",
+            "Agent 如何区分环境随机性与自身策略错误？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "ReAct、plan-and-execute 与 reflection 分别适合什么任务？你会如何选型？",
+          "focus": "范式对比",
+          "topics": [
+            "agt.found.reasoning",
+            "agt.found.planning",
+            "agt.found.reflection"
+          ]
+        },
+        {
+          "question": "工具调用失败时，Agent 应该如何区分参数错误、环境错误与模型错误？",
+          "focus": "工具循环",
+          "topics": [
+            "agt.harness.tools",
+            "agt.harness.loop"
+          ]
+        },
+        {
+          "question": "如何防止 Agent 在循环中耗尽预算？设计步数、token 与时间三类约束。",
+          "focus": "预算与终止",
+          "topics": [
+            "agt.found.limits",
+            "agt.harness.loop"
+          ]
+        },
+        {
+          "question": "Agentic RAG 何时优于一次性检索？如何避免查询循环？",
+          "focus": "RAG 与 Agent",
+          "topics": [
+            "app.rag.agentic",
+            "agt.found.search"
+          ]
+        },
+        {
+          "question": "如何评估一个 Agent 的任务完成度？只看最终答案会漏掉什么？",
+          "focus": "Agent 评估",
+          "topics": [
+            "ev.eval.agent",
+            "agt.harness.eval"
+          ]
+        },
+        {
+          "question": "多 Agent 拆分解决什么问题，又会引入哪些成本和错误传播？",
+          "focus": "多 Agent",
+          "topics": [
+            "agt.multi.topology",
+            "agt.multi.coordination"
+          ]
+        },
+        {
+          "question": "Agent 记忆应该存什么、何时召回、如何遗忘？",
+          "focus": "记忆设计",
+          "topics": [
+            "agt.found.memory",
+            "app.product.memory"
+          ]
+        },
+        {
+          "question": "生产 Agent 如何设计人工接管与失败兜底？",
+          "focus": "产品化",
+          "topics": [
+            "app.product.delivery",
+            "agt.found.decision"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能实现带工具调用与循环控制的简单 Agent，构造任务集并报告成功率。"
+        },
+        {
+          "level": "独立",
+          "standard": "能独立交付一个 Agent 功能：规划、记忆、评估、监控与失败兜底完整。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能设计多步与多 Agent 方案，通过轨迹分析定位失败并优化成本与成功率。"
+        },
+        {
+          "level": "专家",
+          "standard": "能定义 Agent 产品路线与评估标准，在自主性、安全与体验间做系统取舍。"
+        }
+      ],
+      "practice": [
+        "agent.loop",
+        "agent.experiment"
+      ],
+      "sources": [
+        "react-2022",
+        "reflexion-2023",
+        "swe-bench-2023",
+        "gaia-2023"
+      ],
+      "prerequisites": [
+        "core.posttrain.sft",
+        "core.pretrain.objective",
+        "fnd.nlp.lm",
+        "fnd.math.probability",
+        "fnd.math.calculus",
+        "fnd.math.linear",
+        "fnd.math.information",
+        "fnd.dl.neural",
+        "fnd.ml.optimization",
+        "core.pretrain.sources",
+        "core.token.algorithms",
+        "fnd.nlp.words",
+        "fnd.nlp.linguistics",
+        "fnd.ml.learning",
+        "core.reasoning.cot",
+        "app.prompt.basics",
+        "core.arch.block",
+        "core.arch.attention",
+        "fnd.nlp.seq2seq",
+        "fnd.math.discrete",
+        "core.reasoning.search",
+        "fnd.eng.algorithms",
+        "app.rag.arch",
+        "app.rag.dense",
+        "fnd.ml.representation",
+        "app.rag.ir",
+        "fnd.ml.statistics",
+        "app.rag.index",
+        "agt.harness.verification",
+        "ev.eval.theory",
+        "app.prompt.context",
+        "app.rag.eval"
+      ]
+    },
+    {
+      "id": "agent-harness",
+      "title": "Agent Harness 工程师",
+      "aliases": [
+        "Agent 控制层工程师",
+        "Agent Harness Engineer",
+        "Agent Runtime Engineer"
+      ],
+      "icon": "Wrench",
+      "tone": "violet",
+      "summary": "Agent Harness 工程师负责构建控制模型与工具循环的执行层：Agent loop 与状态机、工具契约与协议、上下文压缩与工件、权限审批、持久化与故障恢复、验证与可观测。与 Agent 应用工程师相比，更强调确定性控制、状态恢复、安全边界与长时任务可靠性；与 Agent Infra 工程师相比，更关注单任务控制逻辑而非沙箱、队列与多租户平台。",
+      "responsibility": "负责 Agent 运行时控制层、工具协议与权限模型、上下文与工件管理、检查点与恢复、验证器与评测、可观测性；交付可靠的 harness 组件、故障复盘与协议文档；与 Infra 团队协作沙箱与调度接口。",
+      "entry": "能用状态机实现一个带工具调用、权限审批、失败重试与检查点恢复的 Agent loop，并通过故障注入验证中断后可续跑；能说明普通 chat loop 在长任务中的系统风险。",
+      "stages": [
+        {
+          "key": "loop-tools",
+          "title": "Agent 循环与工具契约",
+          "topics": [
+            "agt.found.concepts",
+            "agt.found.llm",
+            "agt.harness.loop",
+            "agt.harness.tools",
+            "agt.harness.protocols",
+            "agt.found.planning"
+          ],
+          "outcome": "能实现确定性状态机式 Agent 循环与可校验工具契约，定义终止与失败语义。",
+          "criteria": [
+            "能把 Agent 过程建模为状态机，列出状态、转移、终止与超时条件。",
+            "能设计工具 schema、幂等语义、错误码与结果截断规则。",
+            "能比较函数调用与 MCP 等工具协议的互操作与安全属性。",
+            "能处理并行工具调用、取消与部分失败。"
+          ]
+        },
+        {
+          "key": "context-permission",
+          "title": "上下文、权限与验证恢复",
+          "topics": [
+            "agt.harness.context",
+            "agt.harness.permissions",
+            "agt.harness.recovery",
+            "agt.harness.verification",
+            "agt.harness.patterns"
+          ],
+          "outcome": "能在长任务中管理上下文与工件，实施最小权限、审批、检查点与验证。",
+          "criteria": [
+            "能实现上下文预算、历史压缩与工件外置，避免关键信息丢失。",
+            "能设计工具级权限、审批工作流与不可逆操作保护。",
+            "能实现幂等键、事件日志、检查点与断点续跑，验证重复执行无副作用。",
+            "能为任务定义验证器、测试与反馈闭环，选择合适编排模式。"
+          ]
+        },
+        {
+          "key": "domain-delegation",
+          "title": "领域 Harness 与委派",
+          "topics": [
+            "agt.harness.coding",
+            "agt.harness.computer",
+            "agt.harness.subagent",
+            "agt.found.memory"
+          ],
+          "outcome": "能实现代码、浏览器与子代理场景的控制层，处理沙箱、状态隔离与任务委派。",
+          "criteria": [
+            "能设计编码 Agent 的仓库读写、测试运行、补丁验证与回滚。",
+            "能处理浏览器或桌面 Agent 的截图、动作空间与不可逆点击保护。",
+            "能设计子代理的任务描述、上下文隔离、结果汇总与预算分配。",
+            "能管理任务树、依赖与失败重试。"
+          ]
+        },
+        {
+          "key": "eval-observability",
+          "title": "评估、可观测与失效分析",
+          "topics": [
+            "agt.harness.eval",
+            "ev.eval.agent",
+            "ev.safe.harm",
+            "agt.found.limits",
+            "agt.found.decision"
+          ],
+          "outcome": "能建立轨迹级可观测与评测，分析 Agent 失效模式与权限滥用风险。",
+          "criteria": [
+            "能记录结构化轨迹、工具调用、token 成本与人工审批事件。",
+            "能构造可复现的失败注入与回归评测集。",
+            "能分析循环、幻觉工具调用、权限升级与数据外泄路径。",
+            "能用决策理论解释何时停止、升级或请求澄清。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "反思、搜索与决策理论",
+          "topics": [
+            "agt.found.reflection",
+            "agt.found.search",
+            "agt.found.world",
+            "agt.found.reasoning"
+          ],
+          "outcome": "能为 harness 加入搜索、反思与世界模型接口，分析其收益与开销。"
+        },
+        {
+          "title": "多 Agent 编排与故障",
+          "topics": [
+            "agt.multi.protocols",
+            "agt.multi.topology",
+            "agt.multi.coordination",
+            "agt.multi.failure"
+          ],
+          "outcome": "能设计多 Agent 通信、拓扑与冲突解决协议，定位错误传播。"
+        },
+        {
+          "title": "攻击面与防御",
+          "topics": [
+            "ev.safe.attack",
+            "ev.safe.defense",
+            "ev.eval.safety",
+            "ev.safe.governance",
+            "ev.safe.agent"
+          ],
+          "outcome": "能对 harness 的攻击面做威胁建模，实施防御、红队与治理要求。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "长时 Agent 的可验证与学习",
+          "topics": [
+            "agt.multi.emergence",
+            "agt.multi.learning",
+            "core.reasoning.verifier"
+          ],
+          "questions": [
+            "长时运行的 Agent 如何持续验证中间状态，避免错误累积？",
+            "Harness 能否从历史失败中自动学习恢复策略，如何保证策略安全？",
+            "多 Agent 涌现的合作或规避行为如何被检测与约束？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "Agent loop 与普通 chat loop 的差别是什么？你会用哪些状态保证可恢复？",
+          "focus": "状态机与恢复",
+          "topics": [
+            "agt.harness.loop",
+            "agt.harness.recovery"
+          ]
+        },
+        {
+          "question": "工具调用如何做到幂等？外部副作用（发邮件、下单）怎样处理重试？",
+          "focus": "幂等与副作用",
+          "topics": [
+            "agt.harness.tools",
+            "agt.harness.recovery"
+          ]
+        },
+        {
+          "question": "上下文快满了怎么办？摘要、裁剪与工件外置各自的代价是什么？",
+          "focus": "上下文管理",
+          "topics": [
+            "agt.harness.context"
+          ]
+        },
+        {
+          "question": "如何设计权限系统防止 Agent 执行危险操作？审批粒度应该多细？",
+          "focus": "权限边界",
+          "topics": [
+            "agt.harness.permissions",
+            "ev.safe.agent"
+          ]
+        },
+        {
+          "question": "子代理什么时候值得用？如何防止上下文污染和信息丢失？",
+          "focus": "子代理委派",
+          "topics": [
+            "agt.harness.subagent",
+            "agt.found.planning"
+          ]
+        },
+        {
+          "question": "如何证明一个 harness 的验证器可靠？会不会产生假阳性？",
+          "focus": "验证与测试",
+          "topics": [
+            "agt.harness.verification",
+            "agt.found.limits"
+          ]
+        },
+        {
+          "question": "设计 Coding Agent 的补丁验证与回滚流程。",
+          "focus": "Coding Harness",
+          "topics": [
+            "agt.harness.coding",
+            "agt.harness.verification"
+          ]
+        },
+        {
+          "question": "线上轨迹中如何定位一次失败是模型、工具还是编排问题？",
+          "focus": "可观测与归因",
+          "topics": [
+            "agt.harness.eval",
+            "ev.eval.agent"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能实现状态机式 Agent loop 与工具调用，记录轨迹并处理基本错误。"
+        },
+        {
+          "level": "独立",
+          "standard": "能交付含权限、恢复、验证与可观测的 harness 组件，通过故障注入测试。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能设计长时任务的上下文、委派与恢复协议，定位多 Agent 或工具链故障。"
+        },
+        {
+          "level": "专家",
+          "standard": "能主导 Agent 控制层架构：定义工具协议、安全边界与可靠性标准，支撑多业务线。"
+        }
+      ],
+      "practice": [
+        "agent.loop",
+        "agent.experiment",
+        "agent.recovery",
+        "agent.review"
+      ],
+      "sources": [
+        "swe-bench-2023",
+        "agentbench",
+        "react-2022",
+        "anthropic-agents-2024"
+      ],
+      "prerequisites": [
+        "core.posttrain.sft",
+        "core.pretrain.objective",
+        "fnd.nlp.lm",
+        "fnd.math.probability",
+        "fnd.math.calculus",
+        "fnd.math.linear",
+        "fnd.math.information",
+        "fnd.dl.neural",
+        "fnd.ml.optimization",
+        "core.pretrain.sources",
+        "core.token.algorithms",
+        "fnd.nlp.words",
+        "fnd.nlp.linguistics",
+        "fnd.ml.learning",
+        "agt.found.reasoning",
+        "core.reasoning.cot",
+        "fnd.math.discrete",
+        "core.mm.vlm",
+        "core.mm.vision",
+        "core.arch.block",
+        "core.arch.attention",
+        "fnd.nlp.seq2seq",
+        "fnd.dl.architecture",
+        "core.mm.alignment",
+        "fnd.ml.representation",
+        "ev.eval.theory",
+        "fnd.ml.statistics",
+        "core.mm.eval",
+        "ev.eval.benchmarks"
+      ]
+    },
+    {
+      "id": "agent-infra",
+      "title": "Agent Infra 工程师",
+      "aliases": [
+        "Agent 基础设施工程师",
+        "Agent Infrastructure Engineer",
+        "Agent 平台工程师"
+      ],
+      "icon": "Network",
+      "tone": "orange",
+      "summary": "Agent Infra 工程师负责多租户 Agent 的隔离、调度、持久化与可观测运行平台：沙箱与执行环境、工作区与版本、队列与配额、状态存储与日志、追踪审计与成本、工具注册与权限网关、弹性扩缩容与供应链安全。与 Harness 工程师相比，更强调平台级隔离、租户公平与运维；与 AI Infra 相比，更关注 Agent 任务级生命周期而非 GPU 训练。",
+      "responsibility": "负责沙箱运行时、任务调度与队列、持久化与事件日志、工具注册与权限网关、可观测与审计、多租户扩缩容与安全；交付平台 SLI 与 SLO、故障隔离与容量报告；与 Harness 团队协作定义运行时 API。",
+      "entry": "能在 Kubernetes 上部署一个受隔离限制的代码执行沙箱，支持并发任务、超时回收、工作区快照与审计日志；能解释容器、gVisor、Firecracker 的隔离边界与启动开销差异。",
+      "stages": [
+        {
+          "key": "runtime-security",
+          "title": "运行时、工作区与安全",
+          "topics": [
+            "fnd.eng.os",
+            "fnd.eng.networks",
+            "agt.infra.runtime",
+            "agt.infra.workspace",
+            "agt.infra.security"
+          ],
+          "outcome": "能选择并部署隔离执行环境，管理文件系统与工作区版本，理解密钥与网络隔离。",
+          "criteria": [
+            "能比较容器、gVisor、microVM 的系统调用隔离与性能开销。",
+            "能设计工作区快照、只读挂载、配额与版本回滚。",
+            "能配置网络出口策略、凭证注入与最小权限服务账号。",
+            "能识别供应链攻击面，包括镜像、依赖与工具包。"
+          ]
+        },
+        {
+          "key": "harness-integration",
+          "title": "Harness 运行时集成",
+          "topics": [
+            "agt.harness.loop",
+            "agt.harness.tools",
+            "agt.harness.protocols",
+            "agt.harness.recovery",
+            "agt.harness.context"
+          ],
+          "outcome": "能理解 Harness 对运行时的需求，提供会话语义、工具调用与恢复所需的平台接口。",
+          "criteria": [
+            "能实现任务状态持久化与断点续跑所需的 API。",
+            "能设计工具注册、版本管理与网络访问代理。",
+            "能隔离不同会话的工作区与上下文存储。",
+            "能与 Harness 团队约定超时、取消与重试语义。"
+          ]
+        },
+        {
+          "key": "serving-foundation",
+          "title": "分布式与推理服务基础",
+          "topics": [
+            "sys.train.parallel",
+            "sys.train.frameworks",
+            "sys.train.cluster",
+            "sys.inf.serving",
+            "sys.inf.reliability"
+          ],
+          "outcome": "能解释训练并行、集群调度与推理服务可靠性的基本约束，为 Agent 平台调度与容量规划提供依据。",
+          "criteria": [
+            "能说明数据并行、张量并行与流水并行的通信开销，并估算显存与吞吐。",
+            "能解释集群调度、容错检查点与慢卡处理对 Agent 任务执行的影响。",
+            "能区分训练与服务场景下的可用性、超时、重试与限流语义。",
+            "能根据队列与负载指标估算所需副本数、并发上限与预算。"
+          ]
+        },
+        {
+          "key": "state-scheduling",
+          "title": "状态、调度、可观测与部署",
+          "topics": [
+            "agt.infra.persistence",
+            "agt.infra.scheduling",
+            "agt.infra.scaling",
+            "agt.infra.tools",
+            "agt.infra.observability",
+            "agt.infra.deployment"
+          ],
+          "outcome": "能设计任务队列、租约、并发控制与事件日志，实现多租户配额、弹性扩缩容、追踪审计与发布回滚。",
+          "criteria": [
+            "能解释至少一次与恰好一次语义，设计幂等、去重与事件日志。",
+            "能实现租约续期、超时取消、优先级、配额与公平调度。",
+            "能设计 trace、span 与成本归集模型，串联任务、工具调用与模型请求。",
+            "能制定发布、灰度、回滚、灾备与 SLO 监控方案。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "多租户安全与隐私",
+          "topics": [
+            "ev.safe.agent",
+            "ev.safe.privacy",
+            "ev.safe.attack",
+            "ev.safe.defense"
+          ],
+          "outcome": "能威胁建模多租户平台，实施数据隔离、脱敏、攻击防御与合规审计。"
+        },
+        {
+          "title": "分布式存储与调度",
+          "topics": [
+            "sys.train.communication",
+            "sys.hw.storage",
+            "fnd.eng.algorithms"
+          ],
+          "outcome": "能优化平台级分布式存储、复制与调度算法，处理脑裂与一致性问题。"
+        },
+        {
+          "title": "多 Agent 平台化",
+          "topics": [
+            "agt.multi.frameworks",
+            "agt.multi.protocols",
+            "agt.multi.topology",
+            "agt.multi.failure"
+          ],
+          "outcome": "能支撑多 Agent 应用的注册、发现、通信与故障隔离。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "长时沙箱与隔离前沿",
+          "topics": [
+            "agt.multi.emergence",
+            "ev.safe.governance",
+            "sys.inf.edge",
+            "sys.inf.distributed"
+          ],
+          "questions": [
+            "Agent 任务运行数小时后，如何保证沙箱状态可迁移、可审计且不漂移？",
+            "多租户共享推理与执行资源时，如何防止侧信道与资源计量作弊？",
+            "边缘与混合部署下，如何统一策略、数据主权与可观测性？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "容器、gVisor 与 Firecracker 的隔离边界分别是什么？如何按工作负载选型？",
+          "focus": "隔离技术",
+          "topics": [
+            "agt.infra.runtime",
+            "agt.infra.security"
+          ]
+        },
+        {
+          "question": "如何设计 Agent 任务队列与租约，保证 worker 崩溃后可恢复且不重复执行副作用？",
+          "focus": "调度与幂等",
+          "topics": [
+            "agt.infra.scheduling",
+            "agt.infra.persistence"
+          ]
+        },
+        {
+          "question": "多租户环境下如何防止一个租户耗尽资源或读取他人数据？",
+          "focus": "多租户隔离",
+          "topics": [
+            "agt.infra.scaling",
+            "ev.safe.privacy"
+          ]
+        },
+        {
+          "question": "工作区快照如何设计？能否支持分支、回滚与并发写入？",
+          "focus": "工作区管理",
+          "topics": [
+            "agt.infra.workspace"
+          ]
+        },
+        {
+          "question": "如何把一次 Agent 运行拆成可观测的 span 并做成本归因？",
+          "focus": "可观测与成本",
+          "topics": [
+            "agt.infra.observability"
+          ]
+        },
+        {
+          "question": "工具注册中心如何管理版本、权限与审批？",
+          "focus": "工具网关",
+          "topics": [
+            "agt.infra.tools",
+            "agt.harness.protocols"
+          ]
+        },
+        {
+          "question": "平台部署时如何做无宕机升级与故障演练？",
+          "focus": "平台运维",
+          "topics": [
+            "agt.infra.deployment",
+            "sys.inf.reliability"
+          ]
+        },
+        {
+          "question": "Agent Harness 需要运行时提供哪些最小接口？请定义状态、取消与恢复的契约。",
+          "focus": "运行时边界",
+          "topics": [
+            "agt.harness.recovery",
+            "agt.harness.loop"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能部署隔离沙箱与基础队列，记录任务轨迹与资源使用。"
+        },
+        {
+          "level": "独立",
+          "standard": "能交付支持多租户配额、租约、持久化与审计的平台组件，定义 SLO。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能设计跨区域调度、容错与安全隔离方案，处理侧信道、供应链与大规模故障。"
+        },
+        {
+          "level": "专家",
+          "standard": "能主导 Agent 平台架构：统一执行、工具、可观测与治理标准，支撑内部多业务与外部租户。"
+        }
+      ],
+      "practice": [
+        "agent.loop",
+        "agent.recovery"
+      ],
+      "sources": [
+        "firecracker-nsdi20",
+        "gvisor-docs",
+        "k8s-docs",
+        "ray-docs"
+      ],
+      "prerequisites": [
+        "fnd.eng.algorithms",
+        "fnd.math.discrete",
+        "agt.found.concepts",
+        "agt.found.llm",
+        "core.posttrain.sft",
+        "core.pretrain.objective",
+        "fnd.nlp.lm",
+        "fnd.math.probability",
+        "fnd.math.calculus",
+        "fnd.math.linear",
+        "fnd.math.information",
+        "fnd.dl.neural",
+        "fnd.ml.optimization",
+        "core.pretrain.sources",
+        "core.token.algorithms",
+        "fnd.nlp.words",
+        "fnd.nlp.linguistics",
+        "fnd.ml.learning",
+        "core.arch.attention",
+        "fnd.nlp.seq2seq",
+        "sys.train.memory",
+        "fnd.dl.training",
+        "sys.train.communication",
+        "sys.hw.accelerators",
+        "sys.hw.gpu",
+        "fnd.dl.architecture",
+        "sys.inf.engine",
+        "sys.inf.kv",
+        "sys.inf.batching",
+        "sys.inf.distributed",
+        "agt.harness.permissions"
+      ]
+    },
+    {
+      "id": "eval-safety",
+      "title": "AI 评估与安全工程师",
+      "aliases": [
+        "评估工程师",
+        "AI Safety Engineer",
+        "Eval Engineer"
+      ],
+      "icon": "ShieldCheck",
+      "tone": "pink",
+      "summary": "AI 评估与安全工程师负责让模型与 Agent 的能力和风险可测量、可比较、可治理：设计评估理论与统计推断、静态与动态基准、人评与 LLM-as-judge 校准、Agent 与 RAG 专项评估、红队与防御、隐私与治理。核心能力是识别基准污染、测量不确定性并构建可复现的安全门禁；与研发、产品、法务和外部审计协作。",
+      "responsibility": "负责评估方案与基准建设、人评与自动评审校准、红队与安全测试、发布门禁、模型卡与风险报告、合规映射；交付可复现评测代码与置信区间、风险清单与缓解建议。",
+      "entry": "能为一个 LLM 问答任务设计包含抽样、评分规则、人工复核与置信区间的评测方案；能解释 MMLU 过拟合、LLM-as-judge 位置偏差与提示注入红队的基本方法。",
+      "stages": [
+        {
+          "key": "eval-theory",
+          "title": "评估理论与统计",
+          "topics": [
+            "fnd.math.probability",
+            "fnd.ml.statistics",
+            "fnd.nlp.tasks",
+            "ev.eval.theory",
+            "ev.eval.stats",
+            "ev.eval.benchmarks"
+          ],
+          "outcome": "能形式化评估目标、指标选择与抽样误差，识别基准在污染、饱和与捷径学习上的有效性问题。",
+          "criteria": [
+            "能定义任务分布、指标与决策阈值，区分效度、信度与覆盖度。",
+            "能计算置信区间、配对检验与多重比较校正。",
+            "能分析静态基准的污染、饱和与捷径学习问题。",
+            "能比较经典 NLP 任务指标与生成式评估的差异。"
+          ]
+        },
+        {
+          "key": "eval-method",
+          "title": "评估方法与人类校准",
+          "topics": [
+            "ev.eval.human",
+            "ev.eval.judge",
+            "ev.eval.generation",
+            "ev.eval.dynamic",
+            "ev.eval.agent"
+          ],
+          "outcome": "能设计人工与自动评估流程，校准评审者、检测表面偏差，并构造动态评测以防污染。",
+          "criteria": [
+            "能设计标注指南、盲评与一致性分析，如 Cohen kappa。",
+            "能测量 LLM-as-judge 的位置偏差、长度偏差与自偏好并做校准。",
+            "能设计开放式生成评估与多维度评分标准，并构造动态评测集防止污染。",
+            "能定义 Agent 多轮任务的成功判据与轨迹评估。"
+          ]
+        },
+        {
+          "key": "domain-eval",
+          "title": "专项与领域评估",
+          "topics": [
+            "ev.eval.rag",
+            "ev.eval.safety",
+            "core.pretrain.eval",
+            "core.posttrain.eval",
+            "core.mm.eval"
+          ],
+          "outcome": "能针对检索、安全、预训练、后训练与多模态建立可复用的专项评测矩阵与回归集。",
+          "criteria": [
+            "能设计 RAG 的检索、忠实性与端到端联合评估。",
+            "能构建安全评估集，覆盖有害内容、隐私、越权与越狱。",
+            "能评估预训练 checkpoint 的下游能力与污染。",
+            "能测量后训练能力回退与多模态幻觉、偏差。"
+          ]
+        },
+        {
+          "key": "safety-governance",
+          "title": "安全、攻击与治理",
+          "topics": [
+            "ev.safe.alignment",
+            "ev.safe.harm",
+            "ev.safe.attack",
+            "ev.safe.defense",
+            "ev.safe.agent",
+            "ev.safe.governance"
+          ],
+          "outcome": "能进行风险分类、红队测试、防御有效性评估，并把结果映射到治理合规要求。",
+          "criteria": [
+            "能建立风险分类体系并映射到评估集与缓解措施。",
+            "能实施针对越狱、注入、数据外泄的红队流程并记录证据。",
+            "能评估防御措施的有效性、误拒率与用户体验代价。",
+            "能把评估结果映射到法规、标准与组织流程。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "可解释性与对齐科学",
+          "topics": [
+            "ev.safe.interp",
+            "ev.safe.mech",
+            "ev.safe.science"
+          ],
+          "outcome": "能把对齐研究与可解释性工具纳入风险评估，区分表面行为与内部机制证据。"
+        },
+        {
+          "title": "隐私与应用安全",
+          "topics": [
+            "ev.safe.privacy",
+            "core.pretrain.dedup",
+            "app.product.safety",
+            "app.prompt.injection"
+          ],
+          "outcome": "能评估记忆化、隐私泄露、应用层注入与产品安全风险。"
+        },
+        {
+          "title": "研究质量与证据",
+          "topics": [
+            "ev.res.method",
+            "ev.res.experiment",
+            "ev.res.repro",
+            "ev.res.artifact",
+            "ev.res.ethics"
+          ],
+          "outcome": "能用可证伪、可复现与伦理规范的要求审查安全研究证据。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "评估失效与涌现风险",
+          "topics": [
+            "core.reasoning.limits",
+            "agt.found.limits",
+            "agt.multi.emergence"
+          ],
+          "questions": [
+            "静态基准何时系统性高估能力，如何衡量基准与现实任务之间的差距？",
+            "多智能体系统的涌现风险如何测量，单 Agent 评估能否外推？",
+            "推理链不忠实会如何污染基于过程的评估与监控？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "如何判断一个基准是否饱和或被污染？会看哪些统计与行为证据？",
+          "focus": "基准效度",
+          "topics": [
+            "ev.eval.benchmarks",
+            "ev.eval.dynamic",
+            "ev.eval.stats"
+          ]
+        },
+        {
+          "question": "LLM-as-a-judge 有哪些系统偏差？如何校准并估计其与人类的差距？",
+          "focus": "裁判校准",
+          "topics": [
+            "ev.eval.judge",
+            "ev.eval.human"
+          ]
+        },
+        {
+          "question": "设计一套安全门禁：哪些指标必须、阈值如何定、如何处理误拒？",
+          "focus": "安全门禁",
+          "topics": [
+            "ev.eval.safety",
+            "ev.safe.defense",
+            "core.posttrain.eval"
+          ]
+        },
+        {
+          "question": "人评一致性低时，问题出在标注指南、样本歧义还是评估维度？",
+          "focus": "标注质量",
+          "topics": [
+            "ev.eval.human",
+            "ev.eval.theory"
+          ]
+        },
+        {
+          "question": "如何评估一个 RAG 系统而不被单一总分误导？",
+          "focus": "专项评估",
+          "topics": [
+            "ev.eval.rag",
+            "app.rag.eval"
+          ]
+        },
+        {
+          "question": "红队如何覆盖多轮越狱与工具调用注入？",
+          "focus": "红队",
+          "topics": [
+            "ev.safe.attack",
+            "ev.safe.agent"
+          ]
+        },
+        {
+          "question": "模型卡与安全报告应包含哪些内容才能支持外部审计？",
+          "focus": "治理与文档",
+          "topics": [
+            "ev.safe.governance",
+            "ev.res.artifact"
+          ]
+        },
+        {
+          "question": "如何为 Agent 设计可复现的任务评测与置信区间？",
+          "focus": "Agent 评估",
+          "topics": [
+            "ev.eval.agent",
+            "ev.eval.stats"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能运行并解释标准基准，使用人工与自动评审完成一份小型评测报告。"
+        },
+        {
+          "level": "独立",
+          "standard": "能独立设计评测或红队方案，包含抽样、指南、统计分析与发布门禁。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能构建跨能力与安全的多维评估体系，识别基准失效并设计新评测。"
+        },
+        {
+          "level": "专家",
+          "standard": "能主导评估与安全治理：定义组织标准、外部审计接口与高风险发布决策。"
+        }
+      ],
+      "practice": [],
+      "sources": [
+        "helm-2022",
+        "mmlu-2020",
+        "nist-ai-rmf",
+        "redteam-harms-2022"
+      ],
+      "prerequisites": [
+        "fnd.math.calculus",
+        "fnd.math.linear",
+        "fnd.ml.learning",
+        "fnd.nlp.lm",
+        "fnd.math.information",
+        "core.reasoning.limits",
+        "core.reasoning.cot",
+        "core.pretrain.objective",
+        "fnd.dl.neural",
+        "fnd.ml.optimization",
+        "core.posttrain.sft",
+        "core.pretrain.sources",
+        "core.token.algorithms",
+        "fnd.nlp.words",
+        "fnd.nlp.linguistics",
+        "core.posttrain.behavior",
+        "core.posttrain.rlhf",
+        "core.posttrain.reward",
+        "core.posttrain.dpo",
+        "core.pretrain.scaling",
+        "core.mm.vlm",
+        "core.mm.vision",
+        "core.arch.block",
+        "core.arch.attention",
+        "fnd.nlp.seq2seq",
+        "fnd.dl.architecture",
+        "core.mm.alignment",
+        "fnd.ml.representation",
+        "core.posttrain.theory"
+      ]
+    },
+    {
+      "id": "alignment-research",
+      "title": "对齐与可解释性研究员",
+      "aliases": [
+        "对齐研究员",
+        "Alignment Researcher",
+        "可解释性研究员"
+      ],
+      "icon": "Brain",
+      "tone": "pink",
+      "summary": "对齐与可解释性研究员负责研究如何让模型理解并遵循人类意图、避免欺骗与失控，并从内部机制解释模型行为：对齐理论、偏好学习与行为控制、表征与机制可解释性、可扩展监督、越狱防御与治理。核心能力是设计可证伪的对齐实验、区分行为与机制证据、在能力提升与安全约束间建立评价标准；与后训练、安全和政策团队协作。",
+      "responsibility": "提出对齐与可解释性研究问题，设计干预实验与安全评测，开发探针、回路分析与可扩展监督方法；交付论文、技术报告与开源工具，为安全决策提供证据。",
+      "entry": "能复现一个小型机制可解释性实验（如探针、激活修补或 toy superposition），并说明其因果证据强度；能写出 RLHF 目标与奖励模型失配的数学形式。",
+      "stages": [
+        {
+          "key": "problem",
+          "title": "对齐问题与理论基础",
+          "topics": [
+            "fnd.math.information",
+            "fnd.math.probability",
+            "fnd.math.discrete",
+            "ev.safe.harm"
+          ],
+          "outcome": "能形式化对齐问题、奖励失配与风险分类，区分规范性与经验性问题。",
+          "criteria": [
+            "能形式化奖励失配、分布偏移与副作用的优化目标。",
+            "能对伤害类型做分类并映射到测量方法。",
+            "能区分规范对齐、行为对齐与能力控制的问题层次。",
+            "能用概率与信息论语言描述偏好、信念与不确定性。"
+          ]
+        },
+        {
+          "key": "preference-control",
+          "title": "偏好学习与行为控制",
+          "topics": [
+            "core.posttrain.rlhf",
+            "core.posttrain.dpo",
+            "core.posttrain.theory",
+            "core.posttrain.behavior",
+            "core.rl.llm-rl",
+            "ev.safe.alignment"
+          ],
+          "outcome": "能分析 RLHF、DPO 与行为控制方法的理论性质与失效模式，设计对抗性测试。",
+          "criteria": [
+            "能推导 RLHF 与 DPO 目标，分析其假设与规范偏好表达的局限。",
+            "能设计偏好数据中的欺骗、迎合与标注偏差实验。",
+            "能比较拒答、安全微调与系统提示在行为控制上的边界。",
+            "能识别奖励劫持与 Goodhart 效应的早期信号。"
+          ]
+        },
+        {
+          "key": "interpretability",
+          "title": "表征与机制可解释性",
+          "topics": [
+            "fnd.ml.representation",
+            "core.token.repr",
+            "core.arch.attention",
+            "core.arch.block",
+            "ev.safe.interp",
+            "ev.safe.mech"
+          ],
+          "outcome": "能用探针、稀疏字典、激活修补与电路分析解释模型内部表示，并评估证据可靠性。",
+          "criteria": [
+            "能实现线性探针与因果干预，区分可预测性与因果性。",
+            "能解释叠加假设、稀疏自编码器与特征字典的动机。",
+            "能设计激活修补或消融实验定位特定行为对应组件。",
+            "能比较局部回路解释与整体行为预测的差距。"
+          ]
+        },
+        {
+          "key": "safety-supervision",
+          "title": "安全评测、治理与可扩展监督",
+          "topics": [
+            "ev.safe.attack",
+            "ev.safe.defense",
+            "ev.safe.agent",
+            "ev.safe.governance",
+            "ev.safe.science"
+          ],
+          "outcome": "能设计越狱与 Agent 风险评测，理解治理要求与可扩展监督方法。",
+          "criteria": [
+            "能构建越狱攻击与防御评估，测量鲁棒性与过度拒答。",
+            "能分析 Agent 权限滥用、工具使用与多步风险。",
+            "能把研究结果映射到政策与治理框架。",
+            "能提出可扩展监督实验并定义成功标准。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "可扩展监督与科学方法",
+          "topics": [
+            "ev.res.method",
+            "ev.res.experiment",
+            "ev.res.literature",
+            "ev.eval.human"
+          ],
+          "outcome": "能设计弱到强监督、辩论与迭代放大等实验，控制混杂与标注偏差。"
+        },
+        {
+          "title": "机制解释与模型内部",
+          "topics": [
+            "core.arch.theory",
+            "core.arch.moe",
+            "core.arch.position"
+          ],
+          "outcome": "能把注意力、残差流与 MoE 路由的结构知识用于机制解释实验设计。"
+        },
+        {
+          "title": "Agent 对齐与多智能体",
+          "topics": [
+            "agt.found.decision",
+            "agt.found.limits",
+            "ev.eval.agent",
+            "agt.multi.emergence"
+          ],
+          "outcome": "能分析 Agent 的欺骗、规避与多智能体涌现风险，设计监测与约束。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "对齐理论与优化前沿",
+          "topics": [
+            "core.rl.theory",
+            "core.rl.policy-opt",
+            "ev.res.stats"
+          ],
+          "questions": [
+            "在偏好不完备、非传递且随模型能力变化时，对齐目标应如何定义？",
+            "RL 策略优化的稳定性问题如何影响安全属性，能否给出可验证保证？",
+            "如何为对齐干预建立统计上可信的因果评估？"
+          ]
+        },
+        {
+          "title": "欺骗、监控与可解释前沿",
+          "topics": [
+            "core.reasoning.limits",
+            "ev.eval.judge",
+            "ev.res.scaling"
+          ],
+          "questions": [
+            "模型在监考下表现良好、部署后改变行为，如何检测这种条件性欺骗？",
+            "可解释性工具能否扩展到前沿模型，其可靠性如何随规模变化？",
+            "自动化监控器与裁判是否会被模型操纵，如何建立对抗鲁棒性？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "RLHF 的奖励模型为什么会出现 reward hacking？从数学上说明它对应什么问题。",
+          "focus": "奖励失配理论",
+          "topics": [
+            "ev.safe.alignment",
+            "core.posttrain.rlhf"
+          ]
+        },
+        {
+          "question": "DPO 与 RLHF 的偏好建模假设有何差异？规范偏好无法用 Bradley-Terry 表达时会怎样？",
+          "focus": "偏好建模",
+          "topics": [
+            "core.posttrain.dpo",
+            "core.posttrain.theory"
+          ]
+        },
+        {
+          "question": "线性探针发现某概念可预测，是否说明模型内部使用了它？如何做因果检验？",
+          "focus": "可解释性证据",
+          "topics": [
+            "ev.safe.interp",
+            "ev.safe.mech",
+            "fnd.ml.representation"
+          ]
+        },
+        {
+          "question": "什么是叠加与超位置？稀疏自编码器试图解决什么问题，如何评估其特征质量？",
+          "focus": "机制可解释性",
+          "topics": [
+            "core.token.repr",
+            "ev.safe.mech"
+          ]
+        },
+        {
+          "question": "弱到强泛化实验如何设计？如何区分模型利用了弱监督信号还是外部先验？",
+          "focus": "可扩展监督",
+          "topics": [
+            "ev.safe.science",
+            "ev.res.experiment"
+          ]
+        },
+        {
+          "question": "如何评估越狱防御的鲁棒性，而不只报告攻击成功率？",
+          "focus": "越狱与防御",
+          "topics": [
+            "ev.safe.attack",
+            "ev.safe.defense"
+          ]
+        },
+        {
+          "question": "Agent 化模型的欺骗风险如何测量？授权边界与监控应如何设计？",
+          "focus": "Agent 对齐",
+          "topics": [
+            "ev.safe.agent",
+            "agt.found.limits"
+          ]
+        },
+        {
+          "question": "为什么推理链可能不忠实？如何设计实验区分真实推理与事后合理化？",
+          "focus": "推理忠实性",
+          "topics": [
+            "core.reasoning.limits"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能复现基础对齐实验或探针实验，评估其效度并写出可证伪结论。"
+        },
+        {
+          "level": "独立",
+          "standard": "能独立开展一项对齐或可解释性研究：假设、干预、对照、统计与风险分析完整。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能提出新的测量或干预方法，跨规模验证，并解释与现有理论的边界。"
+        },
+        {
+          "level": "专家",
+          "standard": "能主导对齐与可解释性研究议程，影响模型发布与治理决策。"
+        }
+      ],
+      "practice": [],
+      "sources": [
+        "concrete-problems",
+        "weak-to-strong-2023",
+        "superposition-2022",
+        "constitutional-ai-2022"
+      ],
+      "prerequisites": [
+        "fnd.math.calculus",
+        "fnd.math.linear",
+        "core.mm.eval",
+        "core.mm.vlm",
+        "core.mm.vision",
+        "fnd.dl.architecture",
+        "fnd.dl.neural",
+        "fnd.ml.optimization",
+        "core.mm.alignment",
+        "ev.eval.benchmarks",
+        "ev.eval.theory",
+        "fnd.ml.statistics",
+        "fnd.ml.learning",
+        "core.posttrain.reward",
+        "core.posttrain.sft",
+        "core.pretrain.objective",
+        "fnd.nlp.lm",
+        "core.pretrain.sources",
+        "core.token.algorithms",
+        "fnd.nlp.words",
+        "fnd.nlp.linguistics",
+        "core.rl.policy-gradient",
+        "core.rl.foundations",
+        "core.token.embedding",
+        "fnd.nlp.seq2seq",
+        "core.arch.theory"
+      ]
+    },
+    {
+      "id": "embodied",
+      "title": "具身智能算法工程师",
+      "aliases": [
+        "具身智能工程师",
+        "Embodied AI Engineer",
+        "机器人学习工程师"
+      ],
+      "icon": "Boxes",
+      "tone": "teal",
+      "summary": "具身智能算法工程师负责让模型在真实或仿真环境中感知、决策与行动：视觉与跨模态表征、模仿学习与离线 RL、视觉语言行动模型、规划与控制、世界模型以及端侧部署。核心栈覆盖多模态感知、强化学习、生成式动作模型与评估安全；与机器人硬件、仿真数据与系统团队协作，强调 sim-to-real、数据闭环与安全约束。",
+      "responsibility": "负责感知与策略模型、示教数据处理、VLA 训练与微调、仿真评估、真机测试与安全护栏；交付可复现策略检查点、评测报告与失败案例库；与硬件团队定义传感器与延迟预算。",
+      "entry": "能在仿真环境中实现一个行为克隆或离线 RL 基线，报告任务成功率与泛化到新视角、新物体的表现；能解释扩散策略与 VLA 模型的动作表示差异。",
+      "stages": [
+        {
+          "key": "perception",
+          "title": "感知、表征与交互基础",
+          "topics": [
+            "fnd.dl.neural",
+            "core.arch.attention",
+            "core.mm.vision",
+            "core.mm.alignment"
+          ],
+          "outcome": "能构建视觉与多模态感知模块，理解环境交互中的部分可观测与状态估计。",
+          "criteria": [
+            "能实现视觉编码与空间特征提取，评估扰动与光照变化下的鲁棒性。",
+            "能区分模态对齐与动作条件表征，解释 3D 信息缺失的影响。",
+            "能分析 POMDP 下信念状态与历史窗口的作用。",
+            "能设计仿真环境的观测、奖励与终止条件。"
+          ]
+        },
+        {
+          "key": "policy-learning",
+          "title": "决策、规划与策略学习",
+          "topics": [
+            "core.rl.foundations",
+            "core.rl.offline",
+            "core.rl.policy-gradient",
+            "agt.found.planning",
+            "agt.found.decision",
+            "agt.found.world"
+          ],
+          "outcome": "能实现模仿学习、离线 RL 与策略梯度，处理稀疏奖励、分布偏移与安全约束。",
+          "criteria": [
+            "能实现 BC 与 DAgger，分析分布偏移与专家噪声的影响。",
+            "能实现离线 RL 或 IQL 类方法，比较保守性与泛化。",
+            "能设计任务规划、技能分解与安全约束。",
+            "能解释探索、探索效率与真实机器人风险。"
+          ]
+        },
+        {
+          "key": "vla",
+          "title": "视觉语言行动模型",
+          "topics": [
+            "core.mm.vlm",
+            "core.mm.video",
+            "core.mm.generation",
+            "core.mm.embodied",
+            "core.reasoning.tools"
+          ],
+          "outcome": "能训练或微调 VLA 与生成式动作模型，处理时序观测与动作 token 化。",
+          "criteria": [
+            "能解释 VLA 动作表示（离散 token、连续回归、扩散或流匹配）的取舍。",
+            "能构建带历史帧与语言指令的训练样本并评估动作误差。",
+            "能分析多视角、时序一致性与动作频率对控制的影响。",
+            "能结合工具调用或代码生成做高层任务规划。"
+          ]
+        },
+        {
+          "key": "eval-deploy",
+          "title": "系统、评估与安全",
+          "topics": [
+            "core.mm.eval",
+            "sys.inf.quant",
+            "sys.inf.edge",
+            "sys.hw.accelerators",
+            "agt.found.memory",
+            "agt.found.limits"
+          ],
+          "outcome": "能设计真机与仿真评估协议、端侧部署方案以及力限制、急停等安全停机机制。",
+          "criteria": [
+            "能设计覆盖新物体、新指令、长程任务与干扰的评估协议。",
+            "能分析端侧推理延迟、功耗与算力约束。",
+            "能设计安全边界、力限制、急停与人在环监督。",
+            "能建立失败案例库并做根因归类。"
+          ]
+        }
+      ],
+      "advanced": [
+        {
+          "title": "强化学习算法与 Agentic RL",
+          "topics": [
+            "core.rl.algorithms",
+            "core.rl.agentic",
+            "core.rl.credit",
+            "core.rl.theory",
+            "core.rl.llm-rl"
+          ],
+          "outcome": "能把深度 RL、多步信用分配与 Agentic RL 用于长程灵巧操作。"
+        },
+        {
+          "title": "世界模型与搜索",
+          "topics": [
+            "agt.found.search",
+            "agt.found.reflection",
+            "agt.harness.verification"
+          ],
+          "outcome": "能构建预测模型与搜索规划，并用验证器约束生成动作。"
+        },
+        {
+          "title": "端侧与训练工程",
+          "topics": [
+            "sys.train.memory",
+            "sys.train.parallel",
+            "sys.hw.gpu"
+          ],
+          "outcome": "能在有限算力上训练与部署具身模型，优化显存、吞吐与实时性。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "具身基础模型与真实数据",
+          "topics": [
+            "core.mm.unified",
+            "core.rl.rlvr",
+            "core.reasoning.rl"
+          ],
+          "questions": [
+            "真实机器人数据稀缺时，仿真、互联网视频与遥操作数据的最优混合比例是什么？",
+            "可验证奖励能否用于真实操作任务，如何在不损坏设备的前提下探索？",
+            "统一多模态模型能否直接输出低延迟动作，还是仍需专门的策略头？"
+          ]
+        },
+        {
+          "title": "安全与仿真到现实",
+          "topics": [
+            "ev.safe.agent",
+            "agt.multi.emergence",
+            "core.mm.audio"
+          ],
+          "questions": [
+            "如何量化 sim-to-real 差距，并证明策略迁移后仍满足安全约束？",
+            "多机器人协作的涌现行为如何被监测与干预？",
+            "语音交互与视觉动作在实时闭环中如何保持一致与低延迟？"
+          ]
+        }
+      ],
+      "interview": [
+        {
+          "question": "行为克隆的分布偏移为什么导致误差累积？DAgger 如何缓解？",
+          "focus": "模仿学习",
+          "topics": [
+            "core.rl.offline",
+            "core.rl.foundations"
+          ]
+        },
+        {
+          "question": "扩散策略与自回归动作生成的区别是什么？为什么扩散适合多模态动作分布？",
+          "focus": "生成式策略",
+          "topics": [
+            "core.mm.generation",
+            "core.mm.embodied"
+          ]
+        },
+        {
+          "question": "VLA 中动作如何 token 化？离散化、回归与流匹配各自的优缺点？",
+          "focus": "动作表示",
+          "topics": [
+            "core.mm.vlm",
+            "core.mm.embodied"
+          ]
+        },
+        {
+          "question": "如何设计具身评估才能避免只报告仿真成功率？",
+          "focus": "评估协议",
+          "topics": [
+            "core.mm.eval",
+            "agt.found.limits"
+          ]
+        },
+        {
+          "question": "部分可观测与稀疏奖励下，如何设计状态表示与奖励塑形？",
+          "focus": "决策与探索",
+          "topics": [
+            "agt.found.world",
+            "agt.found.decision",
+            "core.rl.foundations"
+          ]
+        },
+        {
+          "question": "真机上如何保证安全？急停、力限制与人在环各解决什么？",
+          "focus": "安全控制",
+          "topics": [
+            "agt.found.limits",
+            "ev.safe.agent"
+          ]
+        },
+        {
+          "question": "端侧机器人只有有限算力，如何压缩 VLA 并保持实时控制？",
+          "focus": "端侧部署",
+          "topics": [
+            "sys.inf.edge",
+            "sys.hw.accelerators",
+            "sys.inf.quant"
+          ]
+        },
+        {
+          "question": "世界模型如何用于规划？其误差会如何影响闭环控制？",
+          "focus": "世界模型",
+          "topics": [
+            "agt.found.world",
+            "agt.found.search"
+          ]
+        }
+      ],
+      "mastery": [
+        {
+          "level": "入门",
+          "standard": "能在仿真中运行 BC 或 RL 基线，报告成功率并分析失败案例。"
+        },
+        {
+          "level": "独立",
+          "standard": "能独立训练与评估一个 VLA 或策略模型，完成仿真到真机的迁移测试。"
+        },
+        {
+          "level": "进阶",
+          "standard": "能设计感知、策略与规划的系统集成，优化数据闭环与实时推理，量化泛化边界。"
+        },
+        {
+          "level": "专家",
+          "standard": "能主导具身智能路线：定义模型与数据架构，建立安全标准并推动多场景落地。"
+        }
+      ],
+      "practice": [],
+      "sources": [
+        "rt2-2023",
+        "openvla",
+        "diffusion-policy",
+        "palm-e"
+      ],
+      "prerequisites": [
+        "fnd.math.calculus",
+        "fnd.math.linear",
+        "fnd.ml.optimization",
+        "fnd.nlp.seq2seq",
+        "fnd.nlp.lm",
+        "fnd.math.probability",
+        "fnd.math.information",
+        "core.arch.block",
+        "fnd.dl.architecture",
+        "fnd.ml.representation",
+        "agt.found.reasoning",
+        "agt.found.llm",
+        "agt.found.concepts",
+        "core.posttrain.sft",
+        "core.pretrain.objective",
+        "core.pretrain.sources",
+        "core.token.algorithms",
+        "fnd.nlp.words",
+        "fnd.nlp.linguistics",
+        "fnd.ml.learning",
+        "core.reasoning.cot",
+        "fnd.math.discrete",
+        "fnd.dl.generative",
+        "core.arch.efficient",
+        "core.arch.position",
+        "agt.harness.tools",
+        "agt.harness.loop",
+        "ev.eval.benchmarks",
+        "ev.eval.theory",
+        "fnd.ml.statistics",
+        "sys.inf.kv",
+        "sys.hw.gpu",
+        "fnd.eng.os",
+        "fnd.eng.algorithms",
+        "sys.hw.storage",
+        "fnd.eng.networks"
+      ]
+    }
+  ]
+}

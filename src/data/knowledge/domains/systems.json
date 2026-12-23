@@ -1,0 +1,2108 @@
+{
+  "id": "systems",
+  "title": "大模型系统与基础设施",
+  "short": "AI 系统",
+  "icon": "Cpu",
+  "tone": "orange",
+  "question": "如何让大模型在真实硬件上高效训练、低成本推理并可靠运行？",
+  "summary": "从 GPU 与算子、训练并行到推理引擎与服务系统，按计算、通信、内存和调度逐层定位性能与可靠性瓶颈。",
+  "branches": [
+    {
+      "id": "sys.hw",
+      "title": "AI 计算与硬件基础",
+      "question": "算力、带宽与存储如何决定模型训练与推理的上限？",
+      "summary": "从 GPU 的 SM、存储层次、HBM 与 Tensor Core 出发建立 Roofline 性能模型，覆盖 TPU 与 NVLink/InfiniBand 互联、GPU 算子与编译栈、Nsight 剖析、MLPerf 与能耗度量。核心张力是硬件峰值与真实利用率之间的差距：带宽墙、访存层次与编程抽象共同决定有效算力。",
+      "topics": [
+        {
+          "id": "sys.hw.gpu",
+          "title": "GPU 架构与性能模型",
+          "summary": "从流式多处理器、寄存器文件、共享内存到 HBM，GPU 靠大量常驻线程隐藏访存延迟；Tensor Core 提供低精度矩阵乘吞吐。理解算术强度与 Roofline 模型，才能判断算子受算力还是带宽限制，并解释融合、分块与重计算的收益来源。",
+          "aliases": [
+            "GPU architecture",
+            "SM",
+            "Tensor Core",
+            "Roofline",
+            "算术强度",
+            "HBM"
+          ],
+          "status": "pending",
+          "requires": [
+            "fnd.eng.os",
+            "fnd.dl.architecture"
+          ],
+          "related": [
+            "sys.hw.measure",
+            "sys.hw.kernels",
+            "sys.train.efficiency",
+            "sys.inf.kv"
+          ],
+          "sources": [
+            "cuda-guide",
+            "ai-memory-wall",
+            "hopper-blog"
+          ],
+          "units": [
+            {
+              "id": "sys.hw.gpu.sm",
+              "title": "SM 与线程执行模型",
+              "summary": "GPU 以流式多处理器（SM）为调度单元，线程以 32 线程的 warp 方式执行、按 block 分配到 SM；warp 调度器在就绪 warp 间切换以隐藏长延迟，分支分化与资源占用决定实际吞吐。",
+              "keypoints": [
+                "SIMT 执行：同一 warp 的 32 条线程共享指令流，分支分化会串行化不同路径",
+                "大量常驻 warp（occupancy）用于隐藏 HBM 长延迟，但受寄存器与共享内存配额限制",
+                "grid/block/warp/thread 的层级映射决定负载均衡与尾部效应",
+                "访存合并（coalescing）决定事务利用率，延迟隐藏不能替代带宽效率"
+              ],
+              "sources": [
+                "cuda-guide"
+              ]
+            },
+            {
+              "id": "sys.hw.gpu.memory",
+              "title": "寄存器、共享内存与 HBM 层次",
+              "summary": "GPU 存储层次由线程私有寄存器、block 共享的共享内存/L1、L2 与 HBM 组成；容量与带宽逐级递减、延迟逐级递增，算子必须通过分块与数据复用把访问留在片上，否则会撞上内存墙。",
+              "keypoints": [
+                "每个 SM 的寄存器文件（约 64K 个 32bit 寄存器）是线程私有最快的存储，用量决定可驻留 warp 数",
+                "共享内存由 block 内线程共享，可显式分块复用，需避免 bank conflict",
+                "HBM 容量大但延迟数百周期，峰值带宽按代际约 2–8 TB/s（A100/H100 量级）",
+                "从 HBM 搬运到片上的字节数与计算量之比即算术强度，决定是否受内存墙约束"
+              ],
+              "sources": [
+                "cuda-guide",
+                "ai-memory-wall"
+              ]
+            },
+            {
+              "id": "sys.hw.gpu.tensorcore",
+              "title": "Tensor Core 与矩阵单元",
+              "summary": "Tensor Core 在 warp 级 MMA 指令内完成小矩阵乘累加，吞吐远高于标量 CUDA Core；它原生支持 FP16/BF16/TF32/FP8 等低精度输入与 FP32 累加，但矩阵形状、数据布局与精度约束必须被内核显式匹配。",
+              "keypoints": [
+                "单条 warp 级 MMA 指令完成小矩阵乘累加，吞吐远高于 CUDA Core 的标量 FMA",
+                "支持 FP16/BF16/TF32/FP8 输入与 FP32 累加，精度与吞吐需要权衡",
+                "矩阵分块形状（如 16x8x16、64x256x16 等）约束必须通过 tiling 与 layout 契合硬件",
+                "结构化稀疏是额外吞吐来源，但要求权重满足特定稀疏模式"
+              ],
+              "sources": [
+                "hopper-blog"
+              ]
+            },
+            {
+              "id": "sys.hw.gpu.roofline",
+              "title": "Roofline 与算术强度",
+              "summary": "Roofline 把算子性能上界写成 min(峰值算力, 带宽 × 算术强度)，算术强度是每字节 HBM 流量对应的浮点运算数；它解释了为什么 attention 与 decode 常受带宽限制，而大矩阵乘可以跑满算力。",
+              "keypoints": [
+                "算术强度 I = FLOPs / Bytes；拐点（ridge point）= 峰值算力 / 峰值带宽",
+                "I 低于拐点时受内存带宽限制（memory-bound），高于拐点时受算力限制（compute-bound）",
+                "decode 每生成一个 token 需读取全部权重与 KV cache，算术强度低，常受带宽限制",
+                "Roofline 是上界模型，还需考虑 occupancy、指令发射、同步与通信开销"
+              ],
+              "sources": [
+                "roofline-2009",
+                "ai-memory-wall"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.hw.accelerators",
+          "title": "专用加速器与互联",
+          "summary": "围绕 TPU 等专用芯片以及 NVLink/NVSwitch、InfiniBand/RDMA 等高速互联，讨论加速器如何针对矩阵与嵌入负载定制数据通路，以及多卡拓扑、带宽与协议如何成为分布式训练与推理的瓶颈。",
+          "aliases": [
+            "TPU",
+            "NVLink",
+            "NVSwitch",
+            "InfiniBand",
+            "RDMA",
+            "拓扑"
+          ],
+          "status": "pending",
+          "requires": [
+            "sys.hw.gpu",
+            "fnd.eng.networks"
+          ],
+          "related": [
+            "sys.train.communication",
+            "sys.inf.distributed",
+            "sys.hw.storage"
+          ],
+          "sources": [
+            "tpu-original",
+            "tpu-v4",
+            "llama3-2024"
+          ],
+          "units": [
+            {
+              "id": "sys.hw.accelerators.tpu",
+              "title": "TPU 与脉动阵列",
+              "summary": "TPU 以脉动阵列和片上统一缓冲区为核心，面向大规模矩阵乘与嵌入查表；从推理专用 TPUv1 到支持 bfloat16、光互联与 SparseCore 的 TPUv4，展现了专用数据通路的演进路径。",
+              "keypoints": [
+                "TPUv1 用 256x256 8-bit 脉动阵列做推理，权重驻留片上以减少访存",
+                "TPUv4 采用光电路交换机（OCS）实现可重构 3D 环面拓扑，支持故障绕行与拓扑重配",
+                "支持 bfloat16（TPUv2 起）与 SparseCore 处理嵌入查表，缓解稀疏访问",
+                "与 GPU 相比，TPU 依赖 XLA 静态编译与确定性数据流，编程灵活度更受限"
+              ],
+              "sources": [
+                "tpu-original",
+                "tpu-v4"
+              ]
+            },
+            {
+              "id": "sys.hw.accelerators.nvlink",
+              "title": "NVLink 与 NVSwitch",
+              "summary": "NVLink 提供 GPU 间高带宽点对点互联，NVSwitch 将其扩展为单节点内全互联；这使张量并行等强通信模式留在机内高带宽域，并改变并行映射与通信库的拓扑假设。",
+              "keypoints": [
+                "NVLink 代际带宽从 A100（NVLink 3）约 600 GB/s 提升到 H100（NVLink 4）约 900 GB/s 双向",
+                "NVSwitch 实现单节点 8 卡全互联，任意 GPU 对可直接以 NVLink 带宽通信",
+                "机内 NVLink 域与机间 InfiniBand 域带宽相差约一个数量级，TP 通常限制在机内",
+                "通信库按拓扑选择 NVLink/P2P 或网络路径，NCCL 会构建 ring/tree 通道"
+              ],
+              "sources": [
+                "nvlink-page",
+                "hopper-blog"
+              ]
+            },
+            {
+              "id": "sys.hw.accelerators.rdma",
+              "title": "InfiniBand、RoCE 与 RDMA",
+              "summary": "多机扩展依赖 RDMA 网络：GPUDirect RDMA 让网卡直接读写 GPU 显存、绕过 CPU 拷贝；InfiniBand 提供高带宽低延迟与在网计算，是万卡集群的常见选择，RoCE 则在以太网上承载 RDMA。",
+              "keypoints": [
+                "RDMA 通过 verbs/queue pair 实现用户态单边读写，直接访问远端内存",
+                "GPUDirect RDMA 允许 IB 网卡直接访问 GPU HBM，减少主机内存中转与延迟",
+                "InfiniBand 采用自适应路由与拥塞控制，支持 400G/800G 端口与在网计算",
+                "RoCEv2 部署成本较低，但需无损网络（PFC/ECN）保障，否则丢包导致重传抖动"
+              ],
+              "sources": [
+                "infiniband-page",
+                "rdma-docs"
+              ]
+            },
+            {
+              "id": "sys.hw.accelerators.topology",
+              "title": "集群拓扑与通信域",
+              "summary": "万卡训练的性能取决于把通信模式匹配到物理拓扑：节点内 NVLink/NVSwitch、节点间 InfiniBand 多层 fat-tree 或 rail-optimized 网络，以及机架与轨道划分都会影响集合通信与专家路由代价。",
+              "keypoints": [
+                "Llama 3 的 24K H100 集群采用 rail-optimized 网络，把跨机通信限制在少量轨道交换机",
+                "TP 映射到节点内 NVLink 域、DP 跨节点、PP 与 EP 需按流量特征放置",
+                "网络超额订阅比、拓扑感知 rank 映射与 NCCL 通道数共同影响集合通信带宽",
+                "MegaScale 等系统用多平面网络与拓扑感知调度降低长尾与拥塞"
+              ],
+              "sources": [
+                "llama3-2024",
+                "megascale"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.hw.kernels",
+          "title": "GPU 编程与算子",
+          "summary": "从 CUDA 线程层次到 Triton 块级 DSL，再到 FlashAttention 的 IO-aware 分块与重计算，算子实现决定硬件理论峰值能兑现多少；关注融合、在线 softmax、低精度、异步流水与推理专用注意力内核等具体技术。",
+          "aliases": [
+            "CUDA",
+            "Triton",
+            "FlashAttention",
+            "fused kernel",
+            "算子融合"
+          ],
+          "status": "pending",
+          "requires": [
+            "fnd.eng.os",
+            "core.arch.attention",
+            "sys.hw.gpu"
+          ],
+          "related": [
+            "sys.hw.compilers",
+            "sys.inf.kv",
+            "sys.hw.measure"
+          ],
+          "sources": [
+            "flash-2022",
+            "triton-docs",
+            "flashattention-3"
+          ],
+          "units": [
+            {
+              "id": "sys.hw.kernels.cuda",
+              "title": "CUDA 执行模型与访存组织",
+              "summary": "CUDA 程序把 kernel 启动为 grid/block/warp；性能核心在于线程映射、合并访存、共享内存分块与软件流水，让数据复用留在寄存器与共享内存中，并按硬件缓存行与内存事务对齐。",
+              "keypoints": [
+                "kernel launch 的 grid/block 维度映射数据分块，block 内通过同步与共享内存协作",
+                "合并访存使 warp 的 32 个请求落在连续 128B 扇区，提升事务效率",
+                "共享内存分块配合双缓冲（cp.async/TMA）隐藏 HBM 延迟",
+                "occupancy 与寄存器溢出需要权衡：每线程寄存器过多会降低驻留 warp 数"
+              ],
+              "sources": [
+                "cuda-guide",
+                "mit-6172"
+              ]
+            },
+            {
+              "id": "sys.hw.kernels.triton",
+              "title": "Triton 块级编程",
+              "summary": "Triton 用 Python DSL 在 block 粒度描述张量程序，编译器自动处理线程映射、共享内存分配与向量化，让研究者无需手写 CUDA 也能接近手写内核性能，并支持自动调优与自定义融合算子。",
+              "keypoints": [
+                "以 program_id 划分数据块，用 tl.load/store 与块级矩阵乘描述计算",
+                "编译器负责 layout 转换、共享内存分配与 warp 级并行，减少样板代码",
+                "通过 autotune 搜索 BLOCK_SIZE、num_warps、num_stages 等配置",
+                "适合融合 kernel 与自定义算子，但复杂数据依赖仍可能需要 CUDA/CUTLASS"
+              ],
+              "sources": [
+                "triton-docs"
+              ]
+            },
+            {
+              "id": "sys.hw.kernels.flash",
+              "title": "FlashAttention 与 IO-aware 分块",
+              "summary": "FlashAttention 不在 HBM 中物化 n×n 注意力矩阵，而是分块加载 Q/K/V 并在片上完成 online softmax 与重计算，把显存从 O(n²) 降到 O(n)，并大幅减少 HBM 读写。",
+              "keypoints": [
+                "online softmax 维护运行最大值与归一化分母，分块累加注意力输出",
+                "反向传播不保存注意力矩阵，而是按块重计算，用算力换 HBM 流量",
+                "FA-2 改进工作划分与并行度，减少非矩阵乘开销并提升 occupancy",
+                "FA-3 面向 Hopper 使用 TMA、异步指令与 FP8 进一步逼近算力峰值"
+              ],
+              "sources": [
+                "flash-2022",
+                "flashattention-2"
+              ]
+            },
+            {
+              "id": "sys.hw.kernels.fusion",
+              "title": "算子融合与推理内核",
+              "summary": "融合把逐元素操作、归一化或 GEMM epilogue 合并进同一 kernel，减少中间张量写回 HBM 与启动开销；在 Transformer 中体现为 RMSNorm+GEMM、SwiGLU、RoPE 与采样内核，推理侧还有针对 decode 的专用注意力内核。",
+              "keypoints": [
+                "垂直融合（elementwise 链）与水平融合（多输出共享读取）减少访存",
+                "GEMM epilogue 融合 bias、激活与量化，避免额外全局内存往返",
+                "融合改变数值精度与舍入顺序，需要与数值稳定性一起验证",
+                "FlashInfer/FlashDecoding 针对 decode 的 KV 访问做专门分块与调度"
+              ],
+              "sources": [
+                "flashattention-3",
+                "flashinfer"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.hw.compilers",
+          "title": "计算图与编译器",
+          "summary": "从计算图捕获、算子融合到代码生成，编译器把高层 PyTorch/JAX 程序映射到 GPU；TVM、MLIR、XLA 与 torch.compile/Inductor 代表不同抽象层次与优化路径，也决定动态形状、图断裂与编译开销的取舍。",
+          "aliases": [
+            "XLA",
+            "torch.compile",
+            "Inductor",
+            "TVM",
+            "MLIR",
+            "计算图"
+          ],
+          "status": "pending",
+          "requires": [
+            "fnd.dl.pytorch",
+            "fnd.eng.os"
+          ],
+          "related": [
+            "sys.hw.kernels",
+            "sys.train.frameworks",
+            "sys.inf.engine"
+          ],
+          "sources": [
+            "tvm",
+            "mlir",
+            "pytorch-compiler-docs"
+          ],
+          "units": [
+            {
+              "id": "sys.hw.compilers.ir",
+              "title": "计算图、IR 与 pass 管线",
+              "summary": "编译器先把框架程序降到高层数据流图，再经多层 IR（如 MLIR dialect）执行常量折叠、布局传播、算子融合与分块，最终生成设备代码；分层 IR 让不同硬件共享优化基础设施。",
+              "keypoints": [
+                "计算图捕获张量运算与依赖，但 Python 控制流与数据依赖分支会导致图断裂",
+                "MLIR 用多级 dialect 表达算子、循环与硬件指令，支持渐进式降低",
+                "常见 pass：常量折叠、死代码消除、算子融合、layout 转换与内存规划",
+                "动态形状使静态优化受限，需要形状守卫、符号化或重新编译"
+              ],
+              "sources": [
+                "mlir",
+                "tvm"
+              ]
+            },
+            {
+              "id": "sys.hw.compilers.xla",
+              "title": "XLA 与静态编译",
+              "summary": "XLA 面向 JAX/TensorFlow，把整个计算图做全程序优化（融合、分片推导、布局选择），并以 HLO 表示降到 TPU/GPU；其优势是全局视图与确定性，代价是编译时间与对动态性的约束。",
+              "keypoints": [
+                "HLO 阶段完成代数化简、融合、内存分析与 SPMD 分片传播",
+                "GSPMD 在 XLA 上以注解驱动自动并行，统一 TP/PP/SP 分片",
+                "JIT 与形状特化带来性能收益，也带来重编译与缓存管理问题",
+                "面向 TPU 的确定性静态调度易于复现，但灵活性低于 eager/动态图"
+              ],
+              "sources": [
+                "jax-docs",
+                "gspmd"
+              ]
+            },
+            {
+              "id": "sys.hw.compilers.torch",
+              "title": "torch.compile 与 Inductor",
+              "summary": "torch.compile 通过 TorchDynamo 捕获字节码生成 FX 图，经 AOTAutograd 处理反向，再由 TorchInductor 生成 Triton/C++ 内核；它兼顾 eager 语义与图优化，并用守卫处理动态形状。",
+              "keypoints": [
+                "TorchDynamo 在字节码层捕获无副作用子图，图断裂处回退到 eager",
+                "AOTAutograd 提前追踪前向与反向，联合优化激活与重计算",
+                "TorchInductor 生成 Triton GPU 内核与 C++ CPU 内核，支持融合与布局选择",
+                "动态形状通过 symbolic shapes 与 guard 机制处理，首次编译有开销"
+              ],
+              "sources": [
+                "pytorch-compiler-docs"
+              ]
+            },
+            {
+              "id": "sys.hw.compilers.tvm",
+              "title": "TVM、调度与异构后端",
+              "summary": "TVM 把模型图降低到 TE/TIR 表示，用调度原语与自动调度搜索分块与并行策略，并支持向 CUDA、ROCm、Vulkan 与专用加速器生成代码，强调端到端异构部署与算子级优化。",
+              "keypoints": [
+                "Relay 图级优化、TE 算子描述与 TIR 低层循环表示的分层设计",
+                "调度原语（tile、parallel、vectorize、unroll）显式描述硬件映射",
+                "auto-scheduling 自动搜索 schedule 与超参数，降低逐硬件调优成本",
+                "可与移动端、微控制器与加速器后端结合，服务端侧与异构部署"
+              ],
+              "sources": [
+                "tvm"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.hw.measure",
+          "title": "性能剖析、基准与能耗",
+          "summary": "用 Nsight、CUDA 事件、Roofline 与 MFU 把“跑得慢”分解到算力、带宽、通信与同步；系统化基准（MLPerf）与能耗测量让不同硬件、实现与批大小之间的比较具备可复现口径，避免只报单点峰值。",
+          "aliases": [
+            "Nsight",
+            "MFU",
+            "benchmark",
+            "能耗",
+            "profiling",
+            "MLPerf"
+          ],
+          "status": "pending",
+          "requires": [
+            "sys.hw.gpu"
+          ],
+          "related": [
+            "sys.hw.compilers",
+            "sys.train.efficiency",
+            "sys.inf.serving",
+            "ev.eval.benchmarks"
+          ],
+          "sources": [
+            "nsight-compute",
+            "mlperf-training",
+            "power-hungry"
+          ],
+          "units": [
+            {
+              "id": "sys.hw.measure.nsight",
+              "title": "Nsight 与性能剖析工具",
+              "summary": "Nsight Systems 提供时间线级系统视图（内核、通信、数据拷贝、CPU 阻塞），Nsight Compute 提供内核级指标（SM 利用率、访存吞吐、warp stall 原因）；二者配合可定位瓶颈所在的软件层次。",
+              "keypoints": [
+                "Nsight Systems 的时间线定位内核间隙、NCCL 通信与 H2D/D2H 拷贝",
+                "Nsight Compute 采集 roofline、warp stall、共享内存 bank conflict 与 Tensor Core 利用率",
+                "通过 replay kernel 收集指标，需关注测量开销与采样偏差",
+                "PyTorch Profiler 与 CUDA events 便于从框架层快速归因"
+              ],
+              "sources": [
+                "nsight-systems",
+                "nsight-compute"
+              ]
+            },
+            {
+              "id": "sys.hw.measure.roofline",
+              "title": "Roofline 分析与 MFU",
+              "summary": "用实测算子 FLOPs 与字节数对照机器 Roofline 判断离峰值多远；训练侧用模型浮点利用率（MFU）把计算、通信、重计算、气泡与低效内核的损失汇总为一个可比较的数。",
+              "keypoints": [
+                "MFU = 模型所需 FLOPs /（峰值算力 × 墙钟时间），常见以 6ND 估算训练 FLOPs",
+                "把时间拆为计算内核、通信、重计算与流水线气泡，可定位 MFU 损失来源",
+                "decode 场景更常看带宽利用率与每 token 延迟，而非训练 MFU",
+                "报告需注明峰值口径（稠密/稀疏、FP16/BF16/FP8）与是否包含通信"
+              ],
+              "sources": [
+                "roofline-2009",
+                "megatron-scale"
+              ]
+            },
+            {
+              "id": "sys.hw.measure.benchmark",
+              "title": "基准与可复现对比",
+              "summary": "MLPerf 规定模型、数据集、精度与收敛约束，报告多系统配置下的吞吐与延迟；可信基准需要固定质量目标、披露硬件与软件栈，并区分峰值算力与端到端实测时间。",
+              "keypoints": [
+                "MLPerf Training 要求达到目标质量并记录时间到收敛；Inference 分 datacenter/edge 场景",
+                "结果需报告加速器数、批量、精度与网络配置，避免只报单卡峰值",
+                "端到端 benchmark 要区分冷启动、排队、编译与首次 token 开销",
+                "benchmark 可能被针对性优化，需用真实工作负载旁证"
+              ],
+              "sources": [
+                "mlperf-training",
+                "mlperf-inference"
+              ]
+            },
+            {
+              "id": "sys.hw.measure.energy",
+              "title": "能耗与成本度量",
+              "summary": "能耗需同时核算训练与推理的电耗及碳排放，测量点包括 GPU 板卡功率、整机与机房 PUE；推理能效随模型规模、量化与批处理变化，不能只看算力峰值。",
+              "keypoints": [
+                "用 RAPL/DCGM/NVML 采样功率并积分，区分 GPU、CPU、内存与网络",
+                "能耗按请求或每千 token 归一化，才能比较不同模型与部署",
+                "量化、批处理与缓存复用可显著降低单位 token 能耗",
+                "PUE 与电网碳强度影响最终碳足迹，需要披露测量边界"
+              ],
+              "sources": [
+                "power-hungry"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.hw.storage",
+          "title": "存储层次与数据供给",
+          "summary": "从 GPU HBM、CPU 内存、NVMe 到对象存储，训练与推理的数据供给需要与计算节拍匹配；页缓存、分片流式读取、预取与压缩决定 GPU 是否会因等待数据空转，也是 offload 方案的基础。",
+          "aliases": [
+            "memory hierarchy",
+            "offload",
+            "WebDataset",
+            "data loading",
+            "存储层次"
+          ],
+          "status": "pending",
+          "requires": [
+            "sys.hw.gpu",
+            "fnd.eng.os"
+          ],
+          "related": [
+            "sys.train.data",
+            "sys.hw.accelerators",
+            "sys.inf.kv",
+            "sys.inf.edge"
+          ],
+          "sources": [
+            "zero-infinity",
+            "ffcv",
+            "streaming-docs"
+          ],
+          "units": [
+            {
+              "id": "sys.hw.storage.hierarchy",
+              "title": "存储层次与带宽/容量权衡",
+              "summary": "存储按容量与带宽、延迟形成金字塔：寄存器/共享内存、HBM、CPU DRAM、NVMe 与远端对象存储；训练检查点与推理 KV/权重 offload 都在利用低层容量换取高层带宽。",
+              "keypoints": [
+                "HBM 带宽高但容量有限；CPU DRAM 容量大但经 PCIe/CXL 带宽低约一个数量级",
+                "NVMe 顺序读可达数 GB/s，随机小块访问代价高",
+                "ZeRO-Infinity 将优化器状态与参数卸载到 CPU/NVMe，突破单卡显存墙",
+                "offload 收益取决于计算与搬运重叠，否则 PCIe 成为新瓶颈"
+              ],
+              "sources": [
+                "zero-infinity",
+                "ai-memory-wall"
+              ]
+            },
+            {
+              "id": "sys.hw.storage.dataloading",
+              "title": "数据加载管线与预取",
+              "summary": "训练数据管线由存储读取、解码、增强、tokenize 与打包组成，需要多 worker 并行、预取与异步传输；若供给速度低于 GPU 消费速度，GPU 利用率会周期性跌落。",
+              "keypoints": [
+                "DataLoader 多进程 worker、pin_memory 与异步 H2D 拷贝隐藏 I/O 与预处理",
+                "顺序读取大分片优于海量小文件随机读，避免元数据瓶颈",
+                "预取深度与 worker 数需匹配 GPU 步时间，过多 worker 会争用 CPU/内存",
+                "FFCV 等紧凑格式通过批量解码缓解数据加载瓶颈"
+              ],
+              "sources": [
+                "pytorch-data-docs",
+                "ffcv"
+              ]
+            },
+            {
+              "id": "sys.hw.storage.sharding",
+              "title": "分片、流式与 WebDataset 格式",
+              "summary": "把数据集切成固定大小的 tar/MDS 分片并按节点/rank 流式读取，可在不一次性装载全量语料的前提下获得高吞吐、可恢复且确定性的数据顺序。",
+              "keypoints": [
+                "WebDataset 以 tar 分片组织样本，文件名作为 key 对齐多模态样本",
+                "按 rank/world_size 划分分片并在 epoch 间打乱分片顺序，兼顾负载均衡",
+                "MosaicML Streaming 将样本编码为可分片流式加载的格式并支持断点续传",
+                "分片大小需平衡顺序读吞吐、并行度与故障恢复粒度"
+              ],
+              "sources": [
+                "webdataset-repo",
+                "streaming-docs"
+              ]
+            },
+            {
+              "id": "sys.hw.storage.caching",
+              "title": "缓存、打包与预取调度",
+              "summary": "在显存与内存之间做页缓存与 LRU/LFU 淘汰，在数据侧做 token packing 减少 padding，并在训练中让检查点写入与计算重叠，都是存储层次优化的具体落点。",
+              "keypoints": [
+                "token packing 将多条短样本拼至上下文长度，减少 pad 与算力浪费，需隔离注意力边界",
+                "OS page cache 与显存 KV 缓存管理影响 offload 推理的命中率",
+                "检查点先写本地 NVMe 再异步上传对象存储，缩短训练停顿",
+                "缓存策略需权衡命中率、内存占用与多租户公平性"
+              ],
+              "sources": [
+                "streaming-docs",
+                "dolma-2024"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sys.train",
+      "title": "大模型训练系统",
+      "question": "如何把万亿级计算拆分、调度并稳定运行在数千张卡上？",
+      "summary": "覆盖 DP/TP/PP/SP/CP/EP 并行、显存管理与重计算、集合通信与重叠、Megatron/DeepSpeed/FSDP 框架、集群调度容错与检查点、RL rollout、MFU/成本及数据管线。核心张力是计算、显存、通信与可靠性的相互约束：扩展并行会放大通信与故障，数据供给与检查点决定有效利用率。",
+      "topics": [
+        {
+          "id": "sys.train.parallel",
+          "title": "并行策略",
+          "summary": "大模型训练必须把参数、激活、数据和序列维切分到多卡：DP 复制模型分摊数据流，TP 切分单层矩阵，PP 按层切流水，SP/CP 切序列，EP 切专家；核心挑战是组合这些维度并匹配通信拓扑与显存约束。",
+          "aliases": [
+            "data parallel",
+            "tensor parallel",
+            "pipeline parallel",
+            "sequence parallel",
+            "context parallel",
+            "expert parallel",
+            "分布式训练",
+            "并行训练"
+          ],
+          "status": "practice",
+          "requires": [
+            "fnd.eng.networks",
+            "core.arch.attention"
+          ],
+          "related": [
+            "sys.train.communication",
+            "sys.train.memory",
+            "sys.hw.accelerators",
+            "sys.train.frameworks"
+          ],
+          "sources": [
+            "megatron-lm",
+            "zero",
+            "gpipe"
+          ],
+          "units": [
+            {
+              "id": "sys.train.parallel.dp",
+              "title": "数据并行（DP / FSDP）",
+              "summary": "数据并行让每个副本计算不同微批的梯度再归约；DDP 复制完整参数并 AllReduce 梯度，FSDP/ZeRO 则把参数、梯度与优化器状态分片，用额外 AllGather/ReduceScatter 换取显存。",
+              "keypoints": [
+                "DDP 每步对梯度做 AllReduce，通信量与参数量成正比，可与反向计算重叠",
+                "ZeRO/FSDP 将优化器状态、梯度、参数逐级分片，显著降低每卡显存",
+                "分片带来 AllGather 与 ReduceScatter，通信量约为模型字节数的 2–3 倍",
+                "梯度累积可增大有效批大小并减少同步频率，但增加单步延迟"
+              ],
+              "sources": [
+                "zero",
+                "fsdp"
+              ]
+            },
+            {
+              "id": "sys.train.parallel.tp",
+              "title": "张量并行（TP）",
+              "summary": "张量并行把单个矩阵乘按列/行切到多张卡，每层内部只需 AllReduce；Megatron-LM 将 MLP 与 attention 按隐藏维和注意力头切分，使各卡计算部分输出再归约，适合节点内高带宽互联。",
+              "keypoints": [
+                "列并行切权重输出维、行并行切输入维，组合使中间只需一次 AllReduce",
+                "attention 按注意力头切分 QKV 投影与输出投影，MLP 按隐藏维切分",
+                "每层两次 AllReduce，通信频繁且延迟敏感，通常限制在机内 NVLink 域",
+                "TP 度增大可降低单卡参数与激活，但收益受归约开销与效率饱和限制"
+              ],
+              "sources": [
+                "megatron-lm",
+                "megatron-scale"
+              ]
+            },
+            {
+              "id": "sys.train.parallel.pp",
+              "title": "流水线并行（PP）",
+              "summary": "流水线并行按层把模型切到多张卡，并把微批注入流水线以填充气泡；GPipe 同步调度简单但需保存多微批激活，PipeDream/1F1B 交替前反向以减少激活峰值并提升利用率。",
+              "keypoints": [
+                "GPipe 将小批次拆为微批顺序流过各 stage，步末统一同步梯度",
+                "1F1B 调度在稳定阶段交替执行前向与反向，降低激活显存占用",
+                "气泡比例约 (p-1)/(m+p-1)，需增加微批数 m 或减少 stage 数 p",
+                "PipeDream 允许权重陈旧（weight staleness），需要版本控制或 2BW 校正"
+              ],
+              "sources": [
+                "gpipe",
+                "pipedream"
+              ]
+            },
+            {
+              "id": "sys.train.parallel.sp-cp",
+              "title": "序列并行与上下文并行（SP / CP）",
+              "summary": "长序列训练用序列并行切分激活或沿序列维分块计算注意力，避免单卡存整段激活；序列并行在归一化与 dropout 处切序列维，上下文并行则让注意力跨卡分块交换 KV。",
+              "keypoints": [
+                "Megatron 序列并行在 RMSNorm/Dropout 处沿序列维切分，配合 TP 减少激活重复",
+                "Ring Attention 沿序列分块，在传输 KV 块时重叠计算注意力",
+                "DeepSpeed-Ulysses 用 all-to-all 把序列维转为头维，支持超长序列训练",
+                "上下文并行适用于超长上下文，但通信与因果掩码处理更复杂"
+              ],
+              "sources": [
+                "ring-attention",
+                "deepspeed-ulysses"
+              ]
+            },
+            {
+              "id": "sys.train.parallel.ep",
+              "title": "专家并行（EP）",
+              "summary": "MoE 训练把不同专家放在不同卡，按 token 路由做 all-to-all 通信；专家并行能扩展总参数量而不线性增加单 token 计算，但面临负载不均、通信热点与容量因子设置问题。",
+              "keypoints": [
+                "门控网络为每个 token 选择 top-k 专家，token 通过 all-to-all 发送到专家所在卡",
+                "GShard/DeepSpeed-MoE 用专家并行与容量因子控制每专家接收的 token 上限",
+                "负载不均会导致部分专家过载与 token 丢弃，需负载均衡损失或动态路由",
+                "EP 常与 TP/DP 组合，专家放置需匹配节点内与机间带宽"
+              ],
+              "sources": [
+                "gshard",
+                "deepspeed-moe"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.train.memory",
+          "title": "显存管理与重计算",
+          "summary": "训练显存由参数、梯度、优化器状态与激活构成；ZeRO/FSDP 做状态分片与 offload，激活检查点与选择性重计算用算力换显存，低精度状态与序列并行进一步压缩占用；目标是让模型放得下且不严重牺牲吞吐。",
+          "aliases": [
+            "ZeRO",
+            "FSDP",
+            "activation checkpointing",
+            "offload",
+            "gradient checkpointing",
+            "显存"
+          ],
+          "status": "pending",
+          "requires": [
+            "sys.train.parallel",
+            "fnd.dl.training"
+          ],
+          "related": [
+            "sys.train.frameworks",
+            "sys.hw.storage",
+            "sys.train.efficiency"
+          ],
+          "sources": [
+            "zero",
+            "selective-activation-recompute",
+            "zero-offload"
+          ],
+          "units": [
+            {
+              "id": "sys.train.memory.mixed",
+              "title": "混合精度与优化器状态",
+              "summary": "混合精度用 BF16/FP16 存储权重与激活、FP32 保存主权重与优化器状态，兼顾数值稳定和显存带宽；FP8 训练进一步压缩前向计算，但需要缩放与格式选择。",
+              "keypoints": [
+                "Adam 一阶/二阶矩加 FP32 主权重约每参数 12–16 字节，是显存大头",
+                "BF16 动态范围接近 FP32，可减少 loss scaling 需求并保持稳定",
+                "FP8 训练需 per-tensor/per-block scaling，DeepSeek-V3 验证了大规模可行性",
+                "低精度保存激活与通信可减带宽，但可能影响收敛与数值稳定性"
+              ],
+              "sources": [
+                "zero",
+                "deepseek-v3-2024"
+              ]
+            },
+            {
+              "id": "sys.train.memory.activation",
+              "title": "激活检查点与重计算",
+              "summary": "激活内存随层数、批大小与序列长度增长；检查点只保存部分层激活，反向时重算其余中间结果，以额外前向计算换取显存，选择性重计算则只重算低代价的 QK^T 与 softmax。",
+              "keypoints": [
+                "全量 checkpoint 可将激活从 O(L) 降到 O(√L)，代价约多一次前向（约 33% 计算）",
+                "选择性重计算仅重算注意力中的 QK^T 与 softmax，保留 O(N) 激活并减少重算量",
+                "重计算与流水线、序列并行叠加时需重新评估峰值显存与气泡",
+                "检查点粒度越细越省显存但重算越多，应基于内存预算调参"
+              ],
+              "sources": [
+                "sublinear-memory",
+                "selective-activation-recompute"
+              ]
+            },
+            {
+              "id": "sys.train.memory.offload",
+              "title": "CPU/NVMe 卸载与层级显存",
+              "summary": "ZeRO-Offload 把优化器状态与梯度搬运到 CPU 计算和存储，ZeRO-Infinity 扩展到 NVMe；通过层级存放与计算-搬运重叠，让显存不足的集群也能训练更大模型，代价是 PCIe 带宽与 CPU 算力。",
+              "keypoints": [
+                "把 Adam 状态放 CPU 并在 CPU 上更新，GPU 仅保留参数与当前梯度",
+                "ZeRO-Infinity 把参数与优化器状态分片到 NVMe，按需预取到 GPU",
+                "卸载收益依赖计算与 PCIe 拷贝重叠，否则加速比大幅下降",
+                "适合低算力集群或单卡大模型微调，在高带宽互联下可能不如纯分片"
+              ],
+              "sources": [
+                "zero-offload",
+                "zero-infinity"
+              ]
+            },
+            {
+              "id": "sys.train.memory.fragment",
+              "title": "内存分配、碎片与峰值控制",
+              "summary": "显存分配器缓存已释放块以减少 cudaMalloc 开销；长序列与动态形状会产生碎片与峰值抖动，需要梯度累积、微批控制、及时释放中间张量以及 CUDA Graph 预分配。",
+              "keypoints": [
+                "PyTorch caching allocator 复用显存块，碎片可能造成 OOM 假象",
+                "峰值显存由前向激活、反向缓冲、通信缓冲与临时工作区叠加决定",
+                "及时删除中间张量只能缓解，结构性方案是分片与重计算",
+                "CUDA Graph 预分配固定地址，提升小内核启动效率但限制动态形状"
+              ],
+              "sources": [
+                "cuda-guide",
+                "zero-infinity"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.train.communication",
+          "title": "集合通信与重叠",
+          "summary": "分布式训练性能由集合通信决定：AllReduce、AllGather、ReduceScatter、All-to-All 在不同并行维度搬运参数、梯度、激活与 token；优化包括 Ring/Tree 算法、拓扑感知通道、压缩、分桶以及计算-通信重叠。",
+          "aliases": [
+            "AllReduce",
+            "AllGather",
+            "ReduceScatter",
+            "All-to-All",
+            "NCCL",
+            "通信重叠"
+          ],
+          "status": "pending",
+          "requires": [
+            "fnd.eng.networks",
+            "sys.hw.accelerators",
+            "sys.train.parallel"
+          ],
+          "related": [
+            "sys.train.frameworks",
+            "sys.train.cluster",
+            "sys.inf.distributed"
+          ],
+          "sources": [
+            "nccl-docs",
+            "horovod",
+            "zero-pp"
+          ],
+          "units": [
+            {
+              "id": "sys.train.communication.collectives",
+              "title": "AllReduce、AllGather 与 ReduceScatter",
+              "summary": "集合通信把多卡同步抽象为标准原语：AllReduce 汇总梯度、AllGather 收集分片参数、ReduceScatter 求部分和并分散输出；Ring 算法用 2(N-1) 步实现接近带宽上限的吞吐。",
+              "keypoints": [
+                "Ring AllReduce 分 reduce-scatter 与 all-gather 两阶段，每卡发送约 2(N-1)/N 倍数据量",
+                "Tree 算法延迟更低，适合小消息或网络层次化拓扑",
+                "AllGather + ReduceScatter 是 FSDP/ZeRO 的核心，通信量约为模型字节数的 3 倍",
+                "All-to-All 用于 MoE token 路由与序列并行，对网络 bisection 带宽敏感"
+              ],
+              "sources": [
+                "nccl-docs",
+                "horovod"
+              ]
+            },
+            {
+              "id": "sys.train.communication.overlap",
+              "title": "计算-通信重叠",
+              "summary": "把通信拆成细粒度分块并与反向计算交错，可以隐藏 AllReduce 与参数 AllGather 的延迟；典型方法包括梯度分桶、逐层通信与异步预取，但需避免共享 SM 与带宽的资源竞争。",
+              "keypoints": [
+                "DDP 将梯度按 bucket 分桶，桶就绪即启动 AllReduce 并与后续反向重叠",
+                "流水线并行中 1F1B 把发送/接收与计算排布，交错调度减少气泡",
+                "TP 的 AllReduce 延迟敏感，常通过融合通信或减少同步次数优化",
+                "重叠会占用 SM 与内存带宽，可能拖慢计算，需要实测权衡"
+              ],
+              "sources": [
+                "megatron-scale",
+                "nccl-docs"
+              ]
+            },
+            {
+              "id": "sys.train.communication.topology",
+              "title": "通信域与拓扑感知调度",
+              "summary": "NCCL 等库根据 PCIe/NVLink/InfiniBand 拓扑构建 ring/tree 通道，并把 rank 映射到物理位置；跨 rail 或跨节点流量若映射不当会造成拥塞与长尾，因此并行维需匹配网络层次。",
+              "keypoints": [
+                "NCCL 自动探测 NVLink 与 IB 拓扑，选择 P2P/NVLS 传输并建立通道",
+                "NCCL_TOPO_FILE 可自定义拓扑，集群调度需保证同一作业 GPU 邻近",
+                "rail-optimized 网络中同一 rank 的跨节点通信走同一 rail，减少跳数",
+                "网络自适应路由、拥塞控制与多平面设计影响大规模 AllReduce 的尾延迟"
+              ],
+              "sources": [
+                "llama3-2024",
+                "nccl-docs"
+              ]
+            },
+            {
+              "id": "sys.train.communication.compression",
+              "title": "通信压缩与低精度同步",
+              "summary": "在带宽受限集群中，用 FP16/BF16、FP8、量化、稀疏化或误差反馈压缩梯度与参数通信；ZeRO++ 用层级分片与量化降低跨节点 AllGather/ReduceScatter 流量。",
+              "keypoints": [
+                "BF16 梯度通信可将流量减半，但需关注数值稳定性与缩放",
+                "1-bit/8-bit 梯度量化配合误差反馈保持收敛，压缩率越高噪声越大",
+                "ZeRO++ 节点内保持分片、跨节点量化 AllGather 并做二次分片",
+                "压缩收益取决于网络是否真的带宽受限，需与通信重叠结合评估"
+              ],
+              "sources": [
+                "zero-pp",
+                "zero"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.train.frameworks",
+          "title": "训练框架",
+          "summary": "Megatron-LM、DeepSpeed、PyTorch FSDP 与 JAX/Pathways 把并行、显存、通信与检查点封装为可配置组件；理解它们的抽象（3D 并行、ZeRO stage、分片策略、编译执行）有助于在吞吐、易用性与可调试性之间选择。",
+          "aliases": [
+            "Megatron-LM",
+            "DeepSpeed",
+            "FSDP",
+            "JAX",
+            "Pathways",
+            "训练框架"
+          ],
+          "status": "pending",
+          "requires": [
+            "sys.train.parallel",
+            "sys.train.memory",
+            "sys.train.communication"
+          ],
+          "related": [
+            "sys.hw.compilers",
+            "sys.train.cluster",
+            "core.posttrain.peft"
+          ],
+          "sources": [
+            "megatron-lm-repo",
+            "deepspeed-docs",
+            "fsdp"
+          ],
+          "units": [
+            {
+              "id": "sys.train.frameworks.megatron",
+              "title": "Megatron-LM / Megatron-Core",
+              "summary": "Megatron-LM 提供 TP、PP、SP、分布式优化器与数据加载的组合实现，并以 Megatron-Core 开放模块化组件；它强调高性能内核与 3D 并行组合，是万卡训练的代表框架。",
+              "keypoints": [
+                "提供张量并行线性层、序列并行与 pipeline 调度（1F1B/interleaved）",
+                "分布式优化器与 ZeRO 式分片可选，配合 FP8/bf16 与融合算子",
+                "config 驱动 TP/PP/DP/EP 组合，依赖 NCCL 与进程组映射",
+                "门槛高且与模型结构耦合，适合追求极限 MFU 的大规模预训练"
+              ],
+              "sources": [
+                "megatron-lm-repo",
+                "megatron-scale"
+              ]
+            },
+            {
+              "id": "sys.train.frameworks.deepspeed",
+              "title": "DeepSpeed 与 ZeRO 体系",
+              "summary": "DeepSpeed 以 ZeRO Stage 1/2/3 分片优化器状态、梯度与参数，并提供 Offload、MoE、Pipeline 与推理/RLHF 组件；配置化设计让显存优化与并行组合较易启用。",
+              "keypoints": [
+                "ZeRO stage 1/2/3 逐步分片优化器状态、梯度与参数，显存与通信权衡递增",
+                "ZeRO-Offload/Infinity 扩展 CPU/NVMe 层级，支持单卡或低配集群",
+                "DeepSpeed-MoE 提供专家并行与容量因子，DeepSpeed-Chat 集成 RLHF",
+                "stage 3 的 AllGather 频繁，需配合通信重叠与分桶"
+              ],
+              "sources": [
+                "deepspeed-docs",
+                "zero"
+              ]
+            },
+            {
+              "id": "sys.train.frameworks.fsdp",
+              "title": "PyTorch FSDP 与原生分布式",
+              "summary": "FSDP 以包装器把参数分片到 data-parallel rank，前向 AllGather、反向 ReduceScatter，支持分片策略、混合精度与激活检查点；配合 DCP 完成可扩展的分布式检查点。",
+              "keypoints": [
+                "FSDP 以 1D/2D 分片包装模块，支持 FULL_SHARD/SHARD_GRAD_OP/HYBRID_SHARD",
+                "原生集成 PyTorch autograd、AMP 与 activation checkpoint，改动相对小",
+                "分布式检查点 DCP 按分片并行读写，避免 rank0 孤岛",
+                "与 Tensor Parallel/Sequence Parallel 组合时需额外并行封装"
+              ],
+              "sources": [
+                "fsdp",
+                "pytorch-fsdp-docs"
+              ]
+            },
+            {
+              "id": "sys.train.frameworks.jax",
+              "title": "JAX/Pathways 与编译式训练",
+              "summary": "JAX 以函数式变换（jit/grad/pmap/shard_map）和 XLA 静态编译组织训练，Pathways 提供异步分布式调度；这类框架把并行写成注解，由编译器推导通信，适合 TPU 与 SPMD 编程。",
+              "keypoints": [
+                "jax.jit 追踪并编译函数，shard_map 显式表达 SPMD 分片",
+                "GSPMD 可在计算图上自动传播分片，减少手工通信代码",
+                "Pathways 用异步数据流与中心化调度器提升资源利用率与容错",
+                "静态形状与编译时间带来开销，调试需理解 XLA/HLO"
+              ],
+              "sources": [
+                "jax-docs",
+                "pathways"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.train.cluster",
+          "title": "集群调度、容错与检查点",
+          "summary": "千卡到万卡训练把单任务变成集群系统工程：作业调度与拓扑放置、节点故障与慢卡、抢占式实例、检查点与恢复时间共同决定有效算力；目标是把故障率、恢复开销与排队时间压到可接受范围。",
+          "aliases": [
+            "cluster scheduling",
+            "fault tolerance",
+            "checkpoint",
+            "straggler",
+            "容错",
+            "检查点"
+          ],
+          "status": "pending",
+          "requires": [
+            "sys.train.frameworks",
+            "fnd.eng.os"
+          ],
+          "related": [
+            "sys.train.efficiency",
+            "sys.train.communication",
+            "agt.infra.scheduling"
+          ],
+          "sources": [
+            "megascale",
+            "llama3-2024",
+            "pytorch-dcp-docs"
+          ],
+          "units": [
+            {
+              "id": "sys.train.cluster.scheduling",
+              "title": "作业调度与拓扑放置",
+              "summary": "集群调度器负责排队、配额、gang scheduling 与 GPU 拓扑分配；训练作业需要所有 rank 同时启动并尽量落在同一 NVLink/IB 域，Slurm 与 Kubernetes 生态通过插件实现这些约束。",
+              "keypoints": [
+                "gang scheduling 保证分布式作业全有或全无地分配，避免死锁与资源空占",
+                "拓扑感知分配把 TP 组放置在同一节点/机架，减少跨网络通信",
+                "抢占式或弹性作业需配合排队策略与检查点，否则重启代价高",
+                "Slurm 与 Kubernetes/Volcano 等提供配额、优先级与队列管理"
+              ],
+              "sources": [
+                "slurm-docs",
+                "k8s-docs"
+              ]
+            },
+            {
+              "id": "sys.train.cluster.fault",
+              "title": "故障、慢卡与长尾",
+              "summary": "大规模训练中硬件故障（GPU/NVLink/网卡）是常态，慢卡（straggler）会导致同步步骤等待；系统需要健康检查、故障定位、快速隔离替换与全局一致的恢复策略。",
+              "keypoints": [
+                "Llama 3 报告中硬件故障频繁，需要自动化检测、隔离与重启流程",
+                "同步数据并行下最慢 rank 决定步时间，需监控每卡步时间与降频",
+                "MegaScale 通过细粒度监控与拓扑诊断定位慢节点与网络抖动",
+                "弹性训练允许故障后重配世界大小，但需处理数据与优化器状态重分片"
+              ],
+              "sources": [
+                "llama3-2024",
+                "megascale"
+              ]
+            },
+            {
+              "id": "sys.train.cluster.checkpoint",
+              "title": "检查点、恢复与版本管理",
+              "summary": "检查点保存模型、优化器、调度器与数据游标；分布式检查点按分片并行写入以避免单点瓶颈，并通过异步写入、频繁校验与版本兼容控制恢复时间（RTO）。",
+              "keypoints": [
+                "DCP 按分片并行读写，每个 rank 只写自己负责的片段，避免 rank0 瓶颈",
+                "检查点间隔由故障率与写入开销权衡，恢复损失约为故障距上次保存的时间",
+                "异步检查点先写本地 NVMe 再后台上传，减少训练停顿",
+                "需保存随机状态、数据游标与并行配置，才能精确续训"
+              ],
+              "sources": [
+                "pytorch-dcp-docs",
+                "megascale"
+              ]
+            },
+            {
+              "id": "sys.train.cluster.elastic",
+              "title": "弹性与异步训练",
+              "summary": "弹性训练与异步数据流允许节点加入/离开或按资源池动态调度；TorchElastic 与 Pathways 等方案在资源利用率与训练稳定性之间取舍，异步会引入权重陈旧与收敛风险。",
+              "keypoints": [
+                "TorchElastic 支持 worker 集合变更与 rendezvous 重建，配合检查点恢复",
+                "异步流水线与参数服务器降低同步等待，但带来梯度过期与收敛问题",
+                "弹性扩缩需重分片优化器状态与数据索引，成本可能抵消收益",
+                "大规模预训练仍以同构同步作业为主，弹性更多用于微调与实验"
+              ],
+              "sources": [
+                "pytorch-elastic-docs",
+                "pathways"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.train.rl-infra",
+          "title": "RL 训练系统与 Rollout",
+          "summary": "大模型 RL 训练把生成（rollout）、奖励/验证、参考模型打分与策略更新串成数据流；系统需要在高吞吐推理引擎、权重同步、样本生成与训练并行之间做资源复用，并处理异步 rollout 带来的策略滞后。",
+          "aliases": [
+            "RLHF infra",
+            "rollout",
+            "verl",
+            "weight sync",
+            "policy lag",
+            "RL 训练框架"
+          ],
+          "status": "pending",
+          "requires": [
+            "sys.train.parallel",
+            "sys.inf.engine"
+          ],
+          "related": [
+            "core.rl.llm-rl",
+            "core.rl.rlvr",
+            "agt.harness.loop",
+            "agt.infra.runtime"
+          ],
+          "sources": [
+            "verl-2024",
+            "openrlhf",
+            "verl-repo"
+          ],
+          "units": [
+            {
+              "id": "sys.train.rl-infra.rollout",
+              "title": "Rollout 生成与推理引擎",
+              "summary": "RL 的样本来自策略模型的在线生成，通常复用 vLLM/SGLang 等推理引擎做批量、KV cache 与 continuous batching 加速；生成与训练争夺同一批 GPU，需要分时或分池部署。",
+              "keypoints": [
+                "rollout 阶段以生成 token 吞吐为主，训练阶段以反向计算为主，资源画像不同",
+                "用推理引擎加速采样需对齐采样参数、精度与停止条件",
+                "长思维链 rollout 使 KV cache 与生成长度成为显存瓶颈",
+                "常见做法是 colocate（时分复用）或分离池（独立训练/推理资源）"
+              ],
+              "sources": [
+                "vllm",
+                "sglang"
+              ]
+            },
+            {
+              "id": "sys.train.rl-infra.weightsync",
+              "title": "权重同步与并行重排",
+              "summary": "训练后需把更新后的策略权重同步到 rollout 引擎；训练并行（FSDP/TP/PP）与推理并行（TP/EP）布局不同，混合引擎要重排与重分片权重，避免每步全量拷贝。",
+              "keypoints": [
+                "训练使用 FSDP/TP 分片，推理引擎按自己的 TP/EP 切分，两套布局需转换",
+                "HybridFlow 的 3D-HybridEngine 按训练/推理布局重分片权重，减少同步开销",
+                "权重同步频率决定策略新鲜度，可每步同步或延迟若干步",
+                "同步需处理 dtype/量化格式差异，如训练 BF16 与推理 FP8/AWQ"
+              ],
+              "sources": [
+                "verl-2024",
+                "verl-docs"
+              ]
+            },
+            {
+              "id": "sys.train.rl-infra.orchestration",
+              "title": "编排框架：verl 与 OpenRLHF",
+              "summary": "verl（HybridFlow）用单控制器与多 worker 模型编排 RLHF 数据流，OpenRLHF 基于 Ray 组织 actor/critic/reward/reference；二者把推理、训练、奖励模型与并行策略封装为可组合组件。",
+              "keypoints": [
+                "单控制器编程模型用 actor 抽象与资源池表达 rollout 与训练混合流",
+                "OpenRLHF 用 Ray 调度四个模型角色，支持 vLLM 后端与 PPO/GRPO/DPO",
+                "优势是灵活编排 critic、参考模型与奖励函数，代价是控制面与数据搬运开销",
+                "系统需支持大规模 prompt 集、异步生成与失败样本重试"
+              ],
+              "sources": [
+                "openrlhf",
+                "verl-docs"
+              ]
+            },
+            {
+              "id": "sys.train.rl-infra.async",
+              "title": "异步 rollout 与策略滞后",
+              "summary": "异步生成把 rollout 与训练流水化以提高 GPU 利用率，但生成样本来自旧策略，存在 off-policy 偏差；系统通过限制滞后步数、重要性采样或裁剪、版本化权重与部分回放控制方差与稳定性。",
+              "keypoints": [
+                "策略滞后（policy lag）使梯度基于旧分布，需 importance sampling 或裁剪修正",
+                "按 staleness 阈值丢弃过期样本，或调节生成/训练速度平衡",
+                "异步控制面需版本化权重、样本来源与策略步，确保可复现",
+                "过度异步会降低样本效率甚至导致训练不稳定，需实测吞吐-质量曲线"
+              ],
+              "sources": [
+                "verl-2024",
+                "openrlhf"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.train.efficiency",
+          "title": "吞吐、MFU 与成本",
+          "summary": "训练效率需拆成单卡算力利用、节点内/节点间通信、流水线气泡、重计算与数据供给；MFU、tokens/s/GPU、时间到收敛与每 token 成本是核心指标，优化必须在公平口径下衡量，避免以精度或收敛速度为代价换取表面吞吐。",
+          "aliases": [
+            "MFU",
+            "throughput",
+            "time to convergence",
+            "training cost",
+            "吞吐",
+            "成本"
+          ],
+          "status": "pending",
+          "requires": [
+            "sys.train.parallel",
+            "sys.hw.measure"
+          ],
+          "related": [
+            "sys.hw.compilers",
+            "sys.train.cluster",
+            "core.pretrain.scaling",
+            "sys.train.data"
+          ],
+          "sources": [
+            "megatron-scale",
+            "megascale",
+            "mlperf-training"
+          ],
+          "units": [
+            {
+              "id": "sys.train.efficiency.mfu",
+              "title": "MFU 与有效算力",
+              "summary": "MFU 用模型理论 FLOPs 除以峰值算力与墙钟时间，衡量端到端训练把硬件峰值兑现了多少；它包含内核效率、通信、气泡与重计算开销，是跨并行配置比较的统一指标。",
+              "keypoints": [
+                "MFU = 6ND /（step_time × N_gpu × 峰值算力），需注明峰值精度口径",
+                "Megatron/MegaScale 报告中 MFU 约 30%–50%，剩余损失来自通信、气泡与重计算",
+                "MFU 不反映收敛效率：低质量数据或缩放不当会让单位算力收益下降",
+                "MoE 等稀疏模型需按激活参数量重新计算 FLOPs 口径"
+              ],
+              "sources": [
+                "megatron-scale",
+                "megascale"
+              ]
+            },
+            {
+              "id": "sys.train.efficiency.throughput",
+              "title": "吞吐、时间到收敛与成本",
+              "summary": "比较训练配置不能只看 tokens/s，还要看达到目标损失所需的总 token 数与墙钟时间，以及 GPU 小时成本；批大小、学习率与并行策略会同时改变吞吐与样本效率。",
+              "keypoints": [
+                "tokens/s/GPU 与单步时间共同反映吞吐，吞吐提升若损害收敛则得不偿失",
+                "时间到收敛 = 所需 token 数 / 有效吞吐，受数据质量与优化器影响",
+                "成本 = GPU 小时 × 单价，可用低精度、错峰与抢占实例降低单价",
+                "规模扩展时通信与故障增加，边际吞吐随 GPU 数可能下降"
+              ],
+              "sources": [
+                "megatron-scale",
+                "mlperf-training"
+              ]
+            },
+            {
+              "id": "sys.train.efficiency.optimizations",
+              "title": "常见效率优化手段",
+              "summary": "效率优化覆盖内核融合、低精度、重计算取舍、通信重叠、批大小与微批调度、检查点开销以及数据管线；每项优化都要在端到端步时间上验证，避免局部优化互相抵消。",
+              "keypoints": [
+                "融合与 FlashAttention 降低访存内核时间，FP8 提升矩阵乘吞吐",
+                "选择合适的 TP/PP/DP 组合与微批数，减少流水线气泡与通信占比",
+                "重叠通信、异步检查点与多流执行隐藏非计算时间",
+                "先单步剖析（Nsight）定位瓶颈再优化，避免盲目调参"
+              ],
+              "sources": [
+                "flashattention-2",
+                "deepseek-v3-2024"
+              ]
+            },
+            {
+              "id": "sys.train.efficiency.roofline",
+              "title": "容量规划与扩展效率",
+              "summary": "给定模型规模、序列长度与目标时间，估算所需 GPU 数、显存与网络带宽并预测扩展效率；实际集群受拓扑、故障率与调度碎片影响，纸面线性扩展通常不可达。",
+              "keypoints": [
+                "用 6ND 估训练 FLOPs、按目标 MFU 反推所需 GPU 数与训练时间",
+                "显存估算需覆盖参数、梯度、优化器、激活与通信缓冲",
+                "跨节点扩展需核算 all-reduce/all-to-all 流量与网络 bisection",
+                "考虑故障重启、排队与检查点写入后的有效利用率（goodput）"
+              ],
+              "sources": [
+                "megascale",
+                "llama3-2024"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.train.data",
+          "title": "数据预处理与加载系统",
+          "summary": "预训练数据管线把原始网页/代码/书籍转为 token 序列：清洗、去重、过滤、配比与 tokenize 后，以分片、打包与流式读取供给训练；管线吞吐、确定性与可追溯性直接影响训练成本与数据质量。",
+          "aliases": [
+            "data pipeline",
+            "WebDataset",
+            "packing",
+            "dedup",
+            "数据加载",
+            "数据配比"
+          ],
+          "status": "practice",
+          "requires": [
+            "fnd.eng.os",
+            "fnd.dl.training"
+          ],
+          "related": [
+            "sys.hw.storage",
+            "core.pretrain.sources",
+            "core.pretrain.quality",
+            "core.pretrain.mixture"
+          ],
+          "sources": [
+            "dolma-2024",
+            "doremi",
+            "ffcv"
+          ],
+          "units": [
+            {
+              "id": "sys.train.data.pipeline",
+              "title": "清洗、去重与过滤管线",
+              "summary": "原始语料要经过语言识别、抽取、启发式过滤、去重与质量分类才能进入训练；Dolma 等开放管线把每一步工具化并保留处理标签，保证可复现与可审计。",
+              "keypoints": [
+                "HTML 抽取、语言识别与规则过滤去除模板、乱码与低质页面",
+                "MinHash/SimHash 近似去重与 URL/文档级精确去重减少重复记忆与算力浪费",
+                "质量分类器与毒性过滤需权衡覆盖率与误伤，公开规则便于复现",
+                "保存文档来源、过滤原因与管线版本，支持数据配比实验与污染追溯"
+              ],
+              "sources": [
+                "dolma-2024"
+              ]
+            },
+            {
+              "id": "sys.train.data.mixture",
+              "title": "数据配比与课程",
+              "summary": "不同来源的数据在 token 数与质量上差异很大，配比直接决定模型能力与收敛速度；DoReMi 用参考模型与代理模型动态调整域权重，实践上还需小规模消融后再外推到大规模。",
+              "keypoints": [
+                "域权重（web/code/math/books）影响下游能力与训练稳定性",
+                "DoReMi 用 group DRO 目标与参考模型损失调整各域采样比例",
+                "课程学习与阶段退火调整数据分布，如长上下文与高质量数据后期加入",
+                "配比实验需控制 token 预算与评估任务，避免小规模结论误导"
+              ],
+              "sources": [
+                "doremi"
+              ]
+            },
+            {
+              "id": "sys.train.data.packing",
+              "title": "Tokenize、打包与分片格式",
+              "summary": "文本经 BPE 分词后拼接打包为固定长度序列以提高有效 token 比例，同时用遮罩阻断跨样本注意力；数据以 tar/parquet/MDS 分片存储，配合索引与随机访问支持大规模并行加载。",
+              "keypoints": [
+                "packing 减少 padding 浪费，通常将多条短文档拼至上下文长度",
+                "跨文档注意力需通过 attention mask 或重置位置编码隔离，否则产生伪依赖",
+                "分片大小与数量影响并行读吞吐、打乱粒度与失败重试代价",
+                "保存样本为 token id 而非原文，减少训练时 tokenize 开销"
+              ],
+              "sources": [
+                "dolma-2024",
+                "streaming-docs"
+              ]
+            },
+            {
+              "id": "sys.train.data.loading",
+              "title": "流式加载、预取与训练确定性",
+              "summary": "训练侧需要按全局批次切分数据并保证各 rank 不重叠、断点续训恢复位置一致；预取、异步传输与多 worker 缓解 I/O 抖动，而过慢的数据管线会让 GPU 等待。",
+              "keypoints": [
+                "按 global batch 与 rank 划分样本，确保 sampler 在中断后可从游标续接",
+                "流式读取按分片顺序与 epoch 打乱结合，避免一次性解压全量语料",
+                "多 worker 解码与 pin_memory 异步 H2D 隐藏 CPU/IO 延迟",
+                "数据吞吐需大于 GPU 消费速度，否则表现为周期性 GPU 空转"
+              ],
+              "sources": [
+                "webdataset-repo",
+                "pytorch-data-docs"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sys.inf",
+      "title": "大模型推理系统",
+      "question": "如何降低首 token 延迟、提升吞吐并控制单位请求成本？",
+      "summary": "覆盖 KV cache 容量与分页共享、连续批处理、vLLM/SGLang/TensorRT-LLM 引擎、量化与投机解码、PD 分离与分布式推理、TTFT/TPOT/SLO 容量管理、端侧推理与多租户可靠性。核心张力是延迟、吞吐与成本权衡：缓存与批处理增吞吐却增显存和尾延迟，量化与投机受精度与接受率约束。",
+      "topics": [
+        {
+          "id": "sys.inf.kv",
+          "title": "KV Cache 与自回归解码",
+          "summary": "自回归生成每步把历史 token 的 K/V 缓存下来，避免重复计算注意力；KV cache 大小随层数、头数、序列长度与批大小线性增长，成为显存与带宽主瓶颈，GQA/MQA/MLA、分页与共享缓存是主要治理手段。",
+          "aliases": [
+            "KV cache",
+            "prefill",
+            "decode",
+            "PagedAttention",
+            "KV 缓存",
+            "键值缓存",
+            "KV缓存",
+            "KVCache",
+            "KV Cache"
+          ],
+          "status": "pending",
+          "requires": [
+            "core.arch.attention",
+            "sys.hw.gpu"
+          ],
+          "related": [
+            "sys.hw.storage",
+            "sys.inf.batching",
+            "sys.inf.quant",
+            "core.arch.efficient"
+          ],
+          "sources": [
+            "vllm",
+            "gqa-2023",
+            "deepseek-v2"
+          ],
+          "units": [
+            {
+              "id": "sys.inf.kv.decode",
+              "title": "Prefill、Decode 与 KV cache 生成",
+              "summary": "推理分两阶段：prefill 并行处理整个提示并填充 KV cache，decode 每步只输入一个新 token、读取全部历史 KV；两阶段分别受算力和内存带宽限制，是延迟与吞吐优化的出发点。",
+              "keypoints": [
+                "prefill 计算 O(n²) 注意力、并行度高，通常是 compute-bound",
+                "decode 每步生成一个 token，需读取权重与 KV，属于 memory-bound",
+                "KV cache 每 token 每层大小 = 2 × n_kv_heads × head_dim × dtype 字节",
+                "首 token 延迟 TTFT 主要由排队与 prefill 决定，TPOT 由 decode 决定"
+              ],
+              "sources": [
+                "vllm"
+              ]
+            },
+            {
+              "id": "sys.inf.kv.capacity",
+              "title": "KV Cache 容量与压缩",
+              "summary": "KV cache 显存决定最大并发与上下文长度；从 MHA 到 MQA/GQA 减少 KV 头数，MLA 用低秩压缩潜向量，量化与分层 offload 进一步降低每 token 占用，但以精度或延迟换容量。",
+              "keypoints": [
+                "7B 模型 32 层 32 头 FP16 的 KV cache 每 token 约 0.5 MB，长上下文迅速耗尽显存",
+                "MQA 让所有头共享一组 KV，GQA 分组折中质量与容量",
+                "DeepSeek MLA 将 KV 压缩为低维潜向量，显著减少 cache 体积",
+                "量化 KV 到 FP8/INT8/INT4 可省 2–4 倍显存，需处理异常值与校准"
+              ],
+              "sources": [
+                "gqa-2023",
+                "deepseek-v2"
+              ]
+            },
+            {
+              "id": "sys.inf.kv.paging",
+              "title": "分页 KV Cache 与内存管理",
+              "summary": "PagedAttention 把 KV cache 切为固定大小块，用块表把逻辑序列映射到非连续物理块，像虚拟内存一样按需分配；这消除了预留造成的内部碎片，并支持前缀共享与 copy-on-write。",
+              "keypoints": [
+                "将 KV 分为 block（如 16 token），按序列动态分配，块表记录逻辑到物理映射",
+                "共享前缀（如系统提示与 few-shot）的物理块可被多个请求引用并计数",
+                "Beam search 与并行采样用 copy-on-write 共享前缀块，节省显存",
+                "碎片率从预留式的 60%–80% 降到个位数，提升可并发序列数"
+              ],
+              "sources": [
+                "vllm"
+              ]
+            },
+            {
+              "id": "sys.inf.kv.prefix",
+              "title": "前缀缓存与 KV 复用",
+              "summary": "多轮对话、Agent 与批量请求常共享长前缀，可缓存其 KV 避免重复 prefill；RadixAttention 用基数树管理 KV 前缀并在请求间自动复用，提升缓存命中率与吞吐。",
+              "keypoints": [
+                "前缀缓存以 token 序列为键，命中时直接复用 KV、跳过对应 prefill",
+                "SGLang RadixAttention 用 radix tree 加 LRU 淘汰管理共享前缀",
+                "缓存需考虑多租户隔离、失效与容量，避免跨用户信息泄露",
+                "长系统提示与结构化输出场景前缀命中率高，收益最明显"
+              ],
+              "sources": [
+                "sglang"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.inf.batching",
+          "title": "连续批处理与内存管理",
+          "summary": "请求到达与生成长度是动态的，静态批处理会浪费大量 padding 与等待；连续批处理按迭代插入/移除请求，配合分页内存、chunked prefill 与抢占调度，在吞吐和延迟之间取得平衡。",
+          "aliases": [
+            "continuous batching",
+            "chunked prefill",
+            "PagedAttention",
+            "调度",
+            "抢占"
+          ],
+          "status": "pending",
+          "requires": [
+            "sys.inf.kv",
+            "fnd.eng.os"
+          ],
+          "related": [
+            "sys.inf.engine",
+            "sys.inf.serving",
+            "sys.inf.distributed"
+          ],
+          "sources": [
+            "orca",
+            "vllm",
+            "sarathi-serve"
+          ],
+          "units": [
+            {
+              "id": "sys.inf.batching.continuous",
+              "title": "迭代级调度与连续批处理",
+              "summary": "连续批处理（continuous batching）在每次解码迭代后重新组批，完成的序列退出、新请求立即加入；Orca 最早提出迭代级调度与选择性批处理，vLLM 将其与分页 KV 结合实现高吞吐。",
+              "keypoints": [
+                "以 decode iteration 为调度粒度，无需等待整个 batch 完成",
+                "请求动态加入与退出减少 padding 和尾部空转，提升 GPU 利用率",
+                "调度需限制每批 token 数与显存预算，避免长序列饿死短请求",
+                "Orca 的选择性批处理让不同请求可处于 prefill/decode 不同阶段"
+              ],
+              "sources": [
+                "orca",
+                "vllm"
+              ]
+            },
+            {
+              "id": "sys.inf.batching.chunked",
+              "title": "Chunked Prefill 与混合批",
+              "summary": "长提示的 prefill 会阻塞 decode 造成延迟尖峰；chunked prefill 把 prefill 切成小块与 decode 同批执行，Sarathi-Serve 用 token 预算调度并利用 piggybacking 平滑 TBT。",
+              "keypoints": [
+                "把长 prefill 分块，与正在 decode 的请求混合成一个迭代批次",
+                "以 token 预算上限控制批大小，平衡 prefill 算力与 decode 延迟",
+                "减少 decode 被长 prefill 阻塞导致的 P99 延迟与气泡",
+                "chunked prefill 会多次读写激活/KV，需权衡额外带宽开销"
+              ],
+              "sources": [
+                "sarathi-serve"
+              ]
+            },
+            {
+              "id": "sys.inf.batching.scheduling",
+              "title": "抢占、优先级与公平性",
+              "summary": "显存不足或高优请求到来时，调度器需要抢占正在运行的序列：可重算其已生成的 KV 或换出到 CPU；优先级、deadline 与公平队列决定多租户下的延迟分布与资源分配。",
+              "keypoints": [
+                "抢占可通过 recompute（丢弃 KV 后重算）或 swap（换出到 CPU）实现",
+                "FCFS 简单但长请求会阻塞短请求，需按 token 数或年龄调度",
+                "SLO 感知调度优先保障 deadline 与 P99，共享资源时需公平配额",
+                "批内请求长度方差大时，调度策略显著影响尾延迟"
+              ],
+              "sources": [
+                "sarathi-serve",
+                "orca"
+              ]
+            },
+            {
+              "id": "sys.inf.batching.memory",
+              "title": "显存预算与 KV 分配器",
+              "summary": "引擎启动时依据模型权重、激活与 KV 预算做显存规划，按可用块数限制并发；内存管理器在块粒度回收复用，调度与内存分配强耦合，避免碎片与 OOM。",
+              "keypoints": [
+                "以 profiling run 估算 KV 可用显存，并据此计算 max_num_seqs 与块数",
+                "块分配器按需分配、释放即回收，配合前缀共享引用计数",
+                "decode 阶段临时工作区与 CUDA Graph 静态缓冲也需计入预算",
+                "多模型或多 LoRA 适配器共享基础权重，减少重复显存占用"
+              ],
+              "sources": [
+                "vllm",
+                "sglang"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.inf.engine",
+          "title": "推理引擎架构",
+          "summary": "推理引擎把模型加载、图执行、KV 管理、批调度、采样与流式输出组合成服务运行时；vLLM、SGLang、TensorRT-LLM 在易用性、前端语言、编译优化与硬件适配上各有取舍，核心是让内核、调度与内存高效协同。",
+          "aliases": [
+            "vLLM",
+            "SGLang",
+            "TensorRT-LLM",
+            "推理引擎",
+            "serving engine"
+          ],
+          "status": "pending",
+          "requires": [
+            "sys.inf.kv",
+            "sys.inf.batching"
+          ],
+          "related": [
+            "sys.hw.kernels",
+            "sys.hw.compilers",
+            "sys.inf.distributed",
+            "sys.inf.serving"
+          ],
+          "sources": [
+            "vllm-docs",
+            "sglang",
+            "tensorrt-llm-repo"
+          ],
+          "units": [
+            {
+              "id": "sys.inf.engine.arch",
+              "title": "引擎分层与请求生命周期",
+              "summary": "典型引擎包含前端 API（OpenAI 兼容）、tokenizer、调度器、模型执行器、KV 管理器、采样器与流式输出；请求经历准入、排队、prefill、decode、停止与后处理。",
+              "keypoints": [
+                "OpenAI 兼容 API 与流式 SSE 降低应用迁移成本",
+                "调度器决定每步 batch 组成，执行器调用模型与内核，KV 管理器追踪块",
+                "采样支持 temperature/top-p/top-k、重复惩罚与结构化约束",
+                "引擎需暴露队列、吞吐、缓存命中等指标供容量规划与告警"
+              ],
+              "sources": [
+                "vllm-docs",
+                "sglang"
+              ]
+            },
+            {
+              "id": "sys.inf.engine.runtime",
+              "title": "执行后端与内核优化",
+              "summary": "引擎通过自定义注意力内核、CUDA Graph、算子融合与量化内核降低开销；TensorRT-LLM 依赖编译期优化与手工内核，vLLM/SGLang 偏向灵活运行时与社区内核集成。",
+              "keypoints": [
+                "CUDA Graph 捕获 decode 图减少内核启动开销，适合稳态批处理",
+                "注意力后端可替换（FlashAttention、FlashInfer、PagedAttention kernel）",
+                "TensorRT-LLM 使用 TensorRT 编译、in-flight batching 与 FP8/INT4 内核",
+                "引擎需权衡编译时间与硬件绑定，以及开箱易用性与模型覆盖速度"
+              ],
+              "sources": [
+                "tensorrt-llm-repo",
+                "flashinfer"
+              ]
+            },
+            {
+              "id": "sys.inf.engine.sglang",
+              "title": "SGLang 与结构化程序执行",
+              "summary": "SGLang 的前端提供 gen/select/并行分支等原语表达 LLM 程序，后端用 RadixAttention 复用前缀 KV，并支持约束解码与高并发调度，面向 Agent 与多轮结构化工作负载。",
+              "keypoints": [
+                "前端 DSL 支持分支、并行与循环，把多次模型调用编译成执行计划",
+                "RadixAttention 用基数树缓存前缀 KV，自动在请求间共享",
+                "支持 JSON schema 与正则约束解码，减少无效生成与后处理",
+                "面向高并发多轮场景，缓存命中与调度是关键收益来源"
+              ],
+              "sources": [
+                "sglang"
+              ]
+            },
+            {
+              "id": "sys.inf.engine.ecosystem",
+              "title": "模块化与硬件适配",
+              "summary": "引擎通过插件化模型、并行后端与量化格式覆盖多硬件；vLLM 提供 PagedAttention、continuous batching 与多种并行/量化支持，并暴露调度配置供研究，生态还包括分布式 KV、LoRA 与推理服务框架。",
+              "keypoints": [
+                "vLLM 支持 TP/PP/EP、多种量化与 prefix caching，社区模型覆盖广",
+                "LoRA 适配器可动态挂载，多租户共享基座权重",
+                "插件化后端接入不同 GPU 或加速器，减少重复实现注意力内核",
+                "引擎之外还有推理路由层与服务网格，需统一指标与限流"
+              ],
+              "sources": [
+                "vllm-docs",
+                "sglang-docs"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.inf.quant",
+          "title": "量化与压缩",
+          "summary": "量化用低比特表示权重、激活与 KV 以降低显存与带宽需求；GPTQ、AWQ、SmoothQuant 等后训练方法在精度损失可控下把模型压到 INT4/INT8，FP8 利用硬件支持，KV cache 量化直接提升长上下文并发。",
+          "aliases": [
+            "GPTQ",
+            "AWQ",
+            "SmoothQuant",
+            "FP8",
+            "KV cache quantization",
+            "量化"
+          ],
+          "status": "pending",
+          "requires": [
+            "fnd.dl.neural",
+            "sys.inf.kv"
+          ],
+          "related": [
+            "sys.hw.kernels",
+            "sys.inf.edge",
+            "sys.train.memory",
+            "sys.hw.gpu"
+          ],
+          "sources": [
+            "gptq",
+            "awq",
+            "smoothquant"
+          ],
+          "units": [
+            {
+              "id": "sys.inf.quant.ptq",
+              "title": "后训练量化与 GPTQ",
+              "summary": "后训练量化（PTQ）不重新训练，用校准数据恢复精度；GPTQ 逐层利用 Hessian 近似做二阶误差补偿，把权重量化到 3–4 bit，并用惰性批更新在单卡上数小时完成。",
+              "keypoints": [
+                "逐层最小化输出误差，用近似 Hessian 逆更新未量化权重",
+                "按列分块量化并批量更新，降低大模型 PTQ 的计算与显存开销",
+                "3/4-bit 权重量化可降显存约 4–8 倍，但极端压缩在困惑度上退化",
+                "校准集分布影响泛化，需评估特定任务与长上下文表现"
+              ],
+              "sources": [
+                "gptq",
+                "llm-int8"
+              ]
+            },
+            {
+              "id": "sys.inf.quant.awq",
+              "title": "激活感知权重量化（AWQ）",
+              "summary": "AWQ 发现仅少量显著权重通道对激活异常值敏感，通过按激活幅度重缩放通道保护这些权重，无需反向传播即可实现 INT4 权重量化并保持较好精度。",
+              "keypoints": [
+                "用校准集的激活统计识别显著通道，按比例放大再缩放权重",
+                "仅搜索通道级缩放因子，避免 GPTQ 的昂贵重建与过拟合校准集",
+                "面向 INT4 权重加 FP16 激活，适合权重带宽受限的 decode",
+                "与分组量化（group size）配合，组越小精度越高而开销略增"
+              ],
+              "sources": [
+                "awq"
+              ]
+            },
+            {
+              "id": "sys.inf.quant.smooth",
+              "title": "SmoothQuant 与 W8A8",
+              "summary": "激活存在难以量化的离群值，SmoothQuant 把激活到权重的量化难度按通道平滑迁移，使 INT8 权重与 INT8 激活（W8A8）成为可能，从而利用整数矩阵乘加速。",
+              "keypoints": [
+                "引入 per-channel 平滑因子 s，将激活离群幅度部分转移给权重",
+                "做数学等价变换 y=(x/s)(sW)，保持输出不变而均衡动态范围",
+                "W8A8 能使用 Tensor Core 的 INT8 吞吐，吞吐提升显著",
+                "需校准激活统计并处理层间精度敏感度，部分层保留高精度"
+              ],
+              "sources": [
+                "smoothquant"
+              ]
+            },
+            {
+              "id": "sys.inf.quant.fp8kv",
+              "title": "FP8、KV Cache 量化与混合精度",
+              "summary": "FP8（E4M3/E5M2）由 Hopper 等硬件原生支持，训练与推理都可用；推理中权重/激活 FP8 与 KV cache 量化、AWQ/GPTQ 组合，可按层选择精度以平衡吞吐与质量。",
+              "keypoints": [
+                "E4M3 适合前向权重与激活，E5M2 动态范围大适合梯度",
+                "KV cache 量化到 FP8/INT4 按 per-token/per-channel 缩放，需保留 K/V 不同敏感度",
+                "KIVI 对 KV 做 2bit 非对称量化，按通道与 token 分组减小误差",
+                "LLM.int8() 用混合精度分解处理异常值通道，说明离群值对低精度至关重要"
+              ],
+              "sources": [
+                "fp8-formats",
+                "kivi"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.inf.spec",
+          "title": "投机解码与并行解码",
+          "summary": "投机解码用小而快的草稿模型或预测头提出多个候选 token，再由目标模型一次前向并行验证，在保持输出分布不变的前提下减少串行解码步数；收益取决于接受率、草稿成本与批大小。",
+          "aliases": [
+            "speculative decoding",
+            "Medusa",
+            "EAGLE",
+            "Lookahead",
+            "draft model",
+            "投机解码"
+          ],
+          "status": "pending",
+          "requires": [
+            "sys.inf.kv"
+          ],
+          "related": [
+            "sys.inf.engine",
+            "sys.inf.batching",
+            "sys.inf.quant"
+          ],
+          "sources": [
+            "speculative-decoding",
+            "medusa",
+            "eagle"
+          ],
+          "units": [
+            {
+              "id": "sys.inf.spec.draft",
+              "title": "草稿-验证与接受率",
+              "summary": "投机解码由草稿模型生成 γ 个候选，目标模型并行打分并用拒绝采样保证与原分布一致；加速比由接受率与草稿/目标模型成本比决定，低接受率或高批大小时收益递减。",
+              "keypoints": [
+                "草稿模型自回归生成 γ 个 token，目标模型一次前向验证所有位置",
+                "拒绝采样与修正分布保证输出与目标模型分布完全一致（无损）",
+                "加速比随接受率 α 与草稿成本变化，α 低或 γ 过大时收益下降",
+                "自回归草稿成本高，树形候选可并行验证，适合多候选场景"
+              ],
+              "sources": [
+                "speculative-decoding",
+                "speculative-sampling"
+              ]
+            },
+            {
+              "id": "sys.inf.spec.medusa",
+              "title": "Medusa 多头预测",
+              "summary": "Medusa 在目标模型上增加多个解码头并行预测未来位置，无需独立草稿模型；用树形候选与典型接受方案验证，并通过蒸馏训练预测头。",
+              "keypoints": [
+                "在最后一层隐状态上接 K 个预测头，一次前向给出多个未来 token",
+                "多候选组成树，用树注意力一次验证多个分支",
+                "用自蒸馏与典型接受（typical acceptance）训练和筛选候选",
+                "训练成本低、部署改动小，但接受长度受预测头质量限制"
+              ],
+              "sources": [
+                "medusa"
+              ]
+            },
+            {
+              "id": "sys.inf.spec.eagle",
+              "title": "EAGLE 特征级草稿",
+              "summary": "EAGLE 主张在特征空间而非 token 空间做自回归草稿：用目标模型倒数第二层特征输入轻量 draft 头预测下一特征，再经 LM head 得 token，并配合树形验证与动态草稿树 EAGLE-2。",
+              "keypoints": [
+                "draft 模型以特征向量为输入，降低 token 级自回归的不确定性",
+                "EAGLE 在特征层递归预测并用目标模型验证，提高接受率",
+                "EAGLE-2 根据置信度动态扩展草稿树，减少无效候选",
+                "训练需对齐目标模型特征分布，换模型需重训或适配"
+              ],
+              "sources": [
+                "eagle",
+                "eagle2"
+              ]
+            },
+            {
+              "id": "sys.inf.spec.lookahead",
+              "title": "Lookahead 与并行解码",
+              "summary": "Lookahead decoding 不依赖草稿模型，维护 n-gram 池并行生成与验证候选；此外还有 Jacobi 迭代、自投机与量化自投机等路线，在无额外模型条件下挖掘并行性。",
+              "keypoints": [
+                "用 n-gram 池记录已生成片段，并行猜测后续 token 并验证",
+                "不改变模型结构与输出分布，但需要更多前向计算换并行步数",
+                "自投机复用模型层或量化分支做草稿，省去独立草稿模型",
+                "批大小与序列长度会改变投机收益，引擎需自适应启用或关闭"
+              ],
+              "sources": [
+                "lookahead"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.inf.distributed",
+          "title": "分布式推理与分离部署",
+          "summary": "单卡放不下或吞吐不足时，推理需要张量并行、流水线并行与专家并行，并把 prefill 与 decode 阶段分离到不同资源池；PD 分离、KV cache 传输、路由与弹性扩缩是降低 goodput 成本的关键。",
+          "aliases": [
+            "prefill-decode disaggregation",
+            "PD separation",
+            "分布式推理",
+            "专家并行",
+            "KV transfer"
+          ],
+          "status": "pending",
+          "requires": [
+            "sys.inf.engine",
+            "fnd.eng.networks",
+            "sys.hw.accelerators"
+          ],
+          "related": [
+            "sys.train.parallel",
+            "sys.inf.serving",
+            "sys.inf.reliability"
+          ],
+          "sources": [
+            "distserve",
+            "mooncake",
+            "megascale-infer"
+          ],
+          "units": [
+            {
+              "id": "sys.inf.distributed.inference-tp",
+              "title": "推理的 TP/PP/EP",
+              "summary": "推理并行要在延迟与显存间取舍：大 TP 度降低单卡权重与 KV，但每层增加 AllReduce/AllGather 延迟；MoE 推理用专家并行放置专家，并按专家热度动态迁移或冗余。",
+              "keypoints": [
+                "TP 在 decode 阶段每层同步，通信延迟直接进入 TPOT，需机内 NVLink",
+                "多卡 KV cache 分片与权重分片相结合，决定可支持上下文与并发",
+                "EP 将专家分散到多卡，需 all-to-all 路由并应对热点专家负载不均",
+                "MegaScale-Infer 把 attention 与 MoE expert 分离部署，独立扩缩容"
+              ],
+              "sources": [
+                "megascale-infer"
+              ]
+            },
+            {
+              "id": "sys.inf.distributed.pd",
+              "title": "Prefill-Decode 分离",
+              "summary": "prefill 计算密集、decode 访存密集，二者共享 GPU 会互相干扰；DistServe 把两阶段放到独立资源池并优化放置与并行，以 goodput（满足 SLO 的吞吐）为优化目标。",
+              "keypoints": [
+                "prefill 池按算力与 TTFT SLO 扩缩，decode 池按带宽与 TPOT SLO 扩缩",
+                "分离后可为两阶段选择不同 TP 度与批策略，避免相互抢占",
+                "需把 KV cache 从 prefill 传到 decode 节点（经 RDMA 或缓存层）",
+                "DistServe 以 goodput 衡量满足 SLO 的最大请求率，优于只看吞吐"
+              ],
+              "sources": [
+                "distserve"
+              ]
+            },
+            {
+              "id": "sys.inf.distributed.kv-transfer",
+              "title": "KV 传输与缓存中心架构",
+              "summary": "PD 分离后 KV cache 的传输延迟与带宽成为新瓶颈；Mooncake 以 KVCache 为中心池化存储与传输，结合调度与复用，让 prefill 与 decode 解耦并提升缓存命中。",
+              "keypoints": [
+                "KV cache 体积可达数 GB，跨节点传输需高带宽 RDMA 与流水重叠",
+                "Mooncake 将 KV 作为多级缓存（GPU/DRAM/SSD）统一调度，复用历史前缀",
+                "传输延迟必须隐藏在计算或流水之中，否则抵消分离收益",
+                "缓存驱逐与一致性策略决定命中率与显存成本"
+              ],
+              "sources": [
+                "mooncake"
+              ]
+            },
+            {
+              "id": "sys.inf.distributed.routing",
+              "title": "路由、弹性与多实例调度",
+              "summary": "多实例/多模型部署需要路由层根据负载、缓存位置、模型版本与 SLO 分配请求；弹性扩缩与实例间 KV 迁移可缓解热点，但引入一致性与调度复杂性。",
+              "keypoints": [
+                "路由可基于前缀缓存亲和性、队列长度、GPU 利用率与 SLO 预算",
+                "副本扩缩需考虑模型加载时间与冷启动，prewarm 降低尾延迟",
+                "跨实例迁移请求或 KV 需处理状态一致性与失败重试",
+                "路由与副本数需结合容量模型调优，避免热点与资源碎片"
+              ],
+              "sources": [
+                "distserve",
+                "serverlessllm"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.inf.serving",
+          "title": "服务指标、调度与容量",
+          "summary": "推理服务的核心是把延迟、吞吐与成本纳入 SLO：TTFT、TPOT、端到端延迟、goodput 与排队/批处理权衡决定用户体验；容量规划需要从负载分布、模型配置与硬件规格估算副本数与峰值冗余。",
+          "aliases": [
+            "TTFT",
+            "TPOT",
+            "SLO",
+            "goodput",
+            "capacity planning",
+            "排队"
+          ],
+          "status": "pending",
+          "requires": [
+            "sys.inf.engine",
+            "sys.inf.batching",
+            "sys.inf.distributed"
+          ],
+          "related": [
+            "sys.hw.measure",
+            "app.product.api",
+            "sys.inf.reliability"
+          ],
+          "sources": [
+            "sarathi-serve",
+            "distserve",
+            "alpaserve"
+          ],
+          "units": [
+            {
+              "id": "sys.inf.serving.metrics",
+              "title": "TTFT、TPOT 与 SLO",
+              "summary": "服务指标需区分首 token 延迟（TTFT）、每 output token 延迟（TPOT/TBT）、端到端延迟与吞吐；SLO 通常以分位数定义，而 goodput 衡量在 SLO 内完成的最大请求率。",
+              "keypoints": [
+                "TTFT 包含排队、prefill 与网络时间；TPOT 受 decode 批大小与 KV 读取影响",
+                "P50 不足以反映体验，需同时约束 P95/P99 尾延迟",
+                "goodput 只统计满足 SLO 的请求，比总吞吐更贴近业务目标",
+                "指标需结合输入/输出长度分布报告，避免平均掩盖长尾"
+              ],
+              "sources": [
+                "distserve",
+                "sarathi-serve"
+              ]
+            },
+            {
+              "id": "sys.inf.serving.queue",
+              "title": "排队、批处理与延迟-吞吐权衡",
+              "summary": "增大批大小提升吞吐但拉长单请求延迟；排队论视角下到达率、服务时间分布与副本数决定等待时间，引擎需在 burst 流量下控制队列长度并触发扩缩或限流。",
+              "keypoints": [
+                "批大小与并发增加提高吞吐但延长单 token 延迟与排队",
+                "到达突发与长请求混合会导致队头阻塞，需按长度或 SLO 分池调度",
+                "利用率过高（约 70%–80% 以上）时排队延迟非线性上升，需容量冗余",
+                "限流、降级（缩短输出或更小模型）与背压保护系统免于雪崩"
+              ],
+              "sources": [
+                "alpaserve",
+                "sarathi-serve"
+              ]
+            },
+            {
+              "id": "sys.inf.serving.multiplex",
+              "title": "多模型复用与统计复用",
+              "summary": "多模型服务可通过模型并行与统计复用共享 GPU，在 SLO 约束下提高利用率；AlpaServe 将请求分批并在模型间复用资源，但模型切换与并行度选择增加调度复杂度。",
+              "keypoints": [
+                "统计复用按时间片或批次共享 GPU，提高低负载模型的设备利用率",
+                "AlpaServe 结合模型并行与请求分布做放置和扩缩，保障 SLO",
+                "模型切换存在权重加载与显存占用成本，需 LRU 或常驻热模型",
+                "多租户需隔离资源与配额，防止单租户抢占导致 SLO 违约"
+              ],
+              "sources": [
+                "alpaserve"
+              ]
+            },
+            {
+              "id": "sys.inf.serving.capacity",
+              "title": "容量规划与成本估算",
+              "summary": "容量规划从流量模型出发，估算 QPS、输入输出长度分布与峰值系数，再结合单副本吞吐与延迟目标确定副本数与 GPU 数；成本以每千 token 或每请求计价，并考虑利用率与冗余。",
+              "keypoints": [
+                "由峰值 QPS × 平均 token 数估算所需吞吐，再按单副本实测曲线取副本数",
+                "预留 burst 余量与故障冗余，避免利用率假设过于乐观",
+                "成本分解为 GPU 折旧或租用、能耗、存储与网络，按有效 token 摊销",
+                "压测需覆盖真实长度分布与并发，区分冷启动与稳态"
+              ],
+              "sources": [
+                "distserve",
+                "alpaserve"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.inf.edge",
+          "title": "端侧与边缘推理",
+          "summary": "端侧推理在手机、PC、车载与边缘服务器上运行，受显存、功耗、散热与网络波动约束；通过量化、蒸馏、小模型与 offload 降低资源需求，并使用 llama.cpp、MLC 等运行时在异构设备上部署。",
+          "aliases": [
+            "edge inference",
+            "on-device",
+            "offload",
+            "llama.cpp",
+            "端侧推理"
+          ],
+          "status": "pending",
+          "requires": [
+            "sys.inf.quant",
+            "sys.inf.kv",
+            "sys.hw.storage"
+          ],
+          "related": [
+            "sys.inf.spec",
+            "app.product.api",
+            "core.mm.embodied"
+          ],
+          "sources": [
+            "flexgen",
+            "awq",
+            "llama-cpp-repo"
+          ],
+          "units": [
+            {
+              "id": "sys.inf.edge.constraints",
+              "title": "资源约束与模型压缩",
+              "summary": "端侧内存通常只有数 GB，带宽与功耗受限；4-bit 权重量化、KV 量化、剪枝/蒸馏与小模型是主要手段，需在质量、内存与延迟间取舍。",
+              "keypoints": [
+                "INT4 权重可将 7B 模型压到约 4 GB 内存，适配手机与笔记本",
+                "端侧 decode 权重读取是瓶颈，量化直接提升 token/s",
+                "散热与电池限制持续功耗，峰值算力不可持续",
+                "NPU/GPU/CPU 异构执行需算子覆盖与回退路径"
+              ],
+              "sources": [
+                "awq"
+              ]
+            },
+            {
+              "id": "sys.inf.edge.offload",
+              "title": "Offload 与内存层级",
+              "summary": "当模型大于设备内存时，FlexGen 等把权重与 KV cache 放到 CPU/SSD，并按计算图调度 IO 与计算重叠；以吞吐换显存，适合离线批处理而非低延迟交互。",
+              "keypoints": [
+                "将权重、KV cache 分层存放于 GPU/CPU/SSD，按层预取",
+                "FlexGen 用线性规划搜索批大小、token 块与 GPU 驻留比例",
+                "offload 适合高吞吐离线任务，交互场景受 PCIe/SSD 延迟限制",
+                "移动端可用统一内存（如 Apple Silicon）减少显式拷贝"
+              ],
+              "sources": [
+                "flexgen"
+              ]
+            },
+            {
+              "id": "sys.inf.edge.runtime",
+              "title": "端侧运行时与硬件适配",
+              "summary": "llama.cpp 用 GGUF 格式与 CPU/GPU 混合后端支持多种量化；移动与浏览器侧有 MLC-LLM、WebGPU 与 ONNX Runtime 等路径，重点在算子覆盖、内存管理与低开销调度。",
+              "keypoints": [
+                "GGUF 打包权重与量化参数，llama.cpp 支持 CPU SIMD、Metal、CUDA 等后端",
+                "ggml 等轻量计算图避免重框架开销，启动快、依赖少",
+                "端侧多使用小批量或单流，continuous batching 收益有限",
+                "模型更新与 LoRA 热插拔需考虑存储与签名校验"
+              ],
+              "sources": [
+                "llama-cpp-repo"
+              ]
+            },
+            {
+              "id": "sys.inf.edge.cloud",
+              "title": "端云协同与隐私",
+              "summary": "端云协同把简单请求留在端侧、复杂请求上云，或由云端验证端侧草稿；可减少带宽与隐私暴露，但引入网络延迟、离线可用性与数据同步问题。",
+              "keypoints": [
+                "按任务难度与隐私级别路由到端侧小模型或云端大模型",
+                "投机解码可由云模型验证端侧草稿，平衡延迟与质量",
+                "端侧保留原始数据、云端只收脱敏特征，降低隐私风险",
+                "弱网与离线场景需本地缓存与降级策略"
+              ],
+              "sources": [
+                "speculative-decoding",
+                "flexgen"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys.inf.reliability",
+          "title": "可靠性、容错与多租户",
+          "summary": "推理服务承载多租户与长时运行，需要处理实例故障、模型/权重更新、缓存一致性、过载与隔离；通过健康检查、重试与幂等、副本冗余、配额与资源隔离，保证可用性与 SLO 在异常下不崩塌。",
+          "aliases": [
+            "reliability",
+            "fault tolerance",
+            "multi-tenant",
+            "多租户",
+            "容错",
+            "冷启动"
+          ],
+          "status": "pending",
+          "requires": [
+            "sys.inf.serving",
+            "sys.inf.distributed"
+          ],
+          "related": [
+            "agt.infra.scheduling",
+            "agt.infra.scaling",
+            "sys.train.cluster"
+          ],
+          "sources": [
+            "serverlessllm",
+            "alpaserve",
+            "vllm-docs"
+          ],
+          "units": [
+            {
+              "id": "sys.inf.reliability.fault",
+              "title": "故障检测、重试与降级",
+              "summary": "推理节点可能 OOM、GPU 掉卡、进程崩溃或网络分区；服务需要健康探针、请求超时与幂等重试、自动重启与流量摘除，并准备较小模型或较短输出的降级方案。",
+              "keypoints": [
+                "区分可重试错误（超时、连接失败）与不可重试错误（上下文超长、安全拒绝）",
+                "流式响应中断后重试需处理已输出 token，避免重复计费与重复文本",
+                "健康检查覆盖进程存活、模型加载、GPU 状态与队列积压",
+                "降级策略包括降级模型、限制最大输出长度与拒绝低优先级请求"
+              ],
+              "sources": [
+                "k8s-docs",
+                "vllm-docs"
+              ]
+            },
+            {
+              "id": "sys.inf.reliability.coldstart",
+              "title": "冷启动、模型加载与弹性",
+              "summary": "推理副本扩缩或故障恢复时需加载数十 GB 权重，冷启动可达数十秒；ServerlessLLM 通过分层存储、预取与流水线加载降低启动延迟，配合副本预热与预测性扩缩。",
+              "keypoints": [
+                "模型加载受存储带宽限制，从对象存储拉取可能成为瓶颈",
+                "ServerlessLLM 利用本地 NVMe 缓存与并行或流水加载缩短启动",
+                "预热（warmup）执行若干 dummy 请求以触发内核编译与 CUDA Graph 捕获",
+                "弹性扩缩需预测流量或保留缓冲副本，避免扩容滞后导致 SLO 违约"
+              ],
+              "sources": [
+                "serverlessllm"
+              ]
+            },
+            {
+              "id": "sys.inf.reliability.tenant",
+              "title": "多租户隔离与配额",
+              "summary": "多租户共享推理集群需要隔离显存与 KV cache、调度优先级与数据访问；按租户配额限流、前缀缓存隔离与访问认证可防止噪声邻居与跨租户缓存泄露。",
+              "keypoints": [
+                "按租户设置请求速率、并发数与 token 配额，防止单租户耗尽资源",
+                "前缀缓存键需包含租户或权限作用域，避免共享 KV 跨租户泄露",
+                "调度优先级与公平队列保障付费等级与延迟 SLA",
+                "日志、审计与计费需按租户聚合，支持配额告警与追责"
+              ],
+              "sources": [
+                "alpaserve",
+                "sglang"
+              ]
+            },
+            {
+              "id": "sys.inf.reliability.update",
+              "title": "模型更新、回滚与一致性",
+              "summary": "模型版本更新需要滚动发布、灰度流量与快速回滚；权重切换时需处理进行中的请求、KV 缓存失效与引擎版本兼容，避免长连接与流式请求被中断。",
+              "keypoints": [
+                "滚动更新按副本逐批切换，先健康检查再导流，保留旧版本以便回滚",
+                "长连接与流式请求在版本切换时优雅排空（drain）而非强杀",
+                "模型、tokenizer 与引擎版本需绑定，避免权重与模板不匹配",
+                "灰度与影子流量可评估新版本质量与延迟，再扩大比例"
+              ],
+              "sources": [
+                "vllm-docs",
+                "k8s-docs"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

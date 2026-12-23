@@ -1,45 +1,47 @@
 ---
 import { ArrowRight } from '@lucide/astro'
-import { prerequisites, topic, stages, type Route } from '../lib/catalog'
-interface Props {
-  r: Route
-}
-const { r } = Astro.props
+import { topic, pathPrerequisites, domains, pathCoverage, type LearningPath } from '../lib/knowledge'
+const { p } = Astro.props as { p: LearningPath }
+const before = pathPrerequisites(p)
+const core = p.stages.flatMap((s) => s.topics)
+const direct = core.map(topic).filter((t) => t.requires.length)
+const grouped = domains
+  .map((d) => ({ d, items: before.filter((id) => topic(id).domainId === d.id) }))
+  .filter((g) => g.items.length)
 ---
 
-<details class="dependencies" data-pagefind-ignore>
-  <summary>查看知识依赖图</summary>
-  {r.focuses.map((f) => {
-    const ids = stages(r, f).flatMap((s) => s.topics)
-    const before = prerequisites(ids)
-    return (
-      <div data-focus={f.id} class="branch">
-        <strong>
-          {f.label} · {before.length ? '按需补齐' : '先修已包含在计划中'}
-        </strong>
-        {before.length > 0 && (
-          <div class="ref-links">
-            {before.map((t) => (
-              <a href={t.href}>{t.title}</a>
-            ))}
+<div class="prereq-panel">
+  <div class="prereq-head">
+    <h2>先修知识</h2>
+    <p>根据硬先修图自动计算：开始本路径前需要补齐的 {before.length} 个前置主题。部分可能已在其他路径学过。</p>
+  </div>
+  {before.length === 0 ? (
+    <p class="muted">本路径核心阶段已覆盖全部硬先修，可直接从第一阶段开始。</p>
+  ) : (
+    <div class="prereq-groups">
+      {grouped.map((g) => (
+        <div>
+          <h3>{g.d.title} <small>{g.items.length}</small></h3>
+          <div class="chip-row">
+            {g.items.map((id) => <a href={topic(id).href}>{topic(id).title}</a>)}
           </div>
-        )}
-        <p>箭头从直接先修指向本路线要学的知识点。</p>
-        {ids
-          .map(topic)
-          .filter((t) => t.requires.length)
-          .map((t) => (
-            <div class="edge">
-              <div>
-                {t.requires.map((id) => (
-                  <a href={topic(id).href}>{topic(id).title}</a>
-                ))}
-              </div>
-              <ArrowRight aria-label="先于" size={17} />
-              <a href={t.href}>{t.title}</a>
-            </div>
-          ))}
-      </div>
-    )
-  })}
-</details>
+        </div>
+      ))}
+    </div>
+  )}
+  <details class="dependencies" data-pagefind-ignore>
+    <summary>查看路径内直接先修边（{direct.reduce((n, t) => n + t.requires.filter((r) => core.includes(r)).length, 0)} 条）</summary>
+    <p>箭头由先修指向后续主题；仅列出核心阶段内部的直接依赖，跨路径依赖见上方先修列表。</p>
+    {direct.map((t) => {
+      const inside = t.requires.filter((r) => core.includes(r))
+      if (!inside.length) return null
+      return (
+        <div class="edge">
+          <div>{inside.map((id) => <a href={topic(id).href}>{topic(id).title}</a>)}</div>
+          <ArrowRight aria-label="先于" size={17} />
+          <a href={t.href}>{t.title}</a>
+        </div>
+      )
+    })}
+  </details>
+</div>

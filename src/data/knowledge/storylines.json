@@ -1,0 +1,3710 @@
+[
+  {
+    "id": "story.fnd.math",
+    "domain": "foundations",
+    "branch": "fnd.math",
+    "title": "从线性代数到信息论：学习问题的数学语言如何成型",
+    "question": "线性代数、微积分、概率与信息论如何共同刻画‘从数据中学习’？",
+    "summary": "数学基础并非孤立课程，而是围绕三个问题逐步汇合：如何表示高维数据（线性代数与概率）、如何度量误差与不确定性（微积分与信息论）、如何离散地组合与搜索（图论与组合）。本主线强调概率视角与优化视角的并行与张力，并指出高维、非凸与过参数化如何挑战经典直觉。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "19 世纪至 20 世纪中叶，最小二乘、高斯误差理论与矩阵代数逐步结合，研究者开始用向量、矩阵和随机变量描述观测数据与拟合误差。线性模型配平方损失成为最初的“学习”范式，概率分布用于解释噪声。",
+        "limitation": "线性模型、高斯噪声与低维假设在非线性与高维数据上迅速失效。",
+        "nodes": [
+          "fnd.math.linear",
+          "fnd.math.calculus",
+          "fnd.math.probability"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "20 世纪中后期，测度论概率、凸优化、Fisher 信息与香农信息论相继成熟，学习问题得以统一表述为风险最小化、统计推断与编码问题。矩阵分解、梯度和 KL 散度成为跨领域的共同语言。",
+        "limitation": "经典理论依赖凸性、独立同分布和渐近假设，难以直接覆盖现代深度网络。",
+        "nodes": [
+          "fnd.math.calculus",
+          "fnd.math.probability",
+          "fnd.math.information"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "统计机器学习与早期 NLP 用最小二乘回归、逻辑回归、n-gram 语言模型等手工特征模型落地，计算依赖矩阵分解、迭代优化与动态规划。概率图模型把条件依赖写成图结构，信息熵用于评估语言模型。",
+        "limitation": "模型容量受特征工程与数据稀疏限制，难以端到端学习表示。",
+        "nodes": [
+          "fnd.ml.classical",
+          "fnd.nlp.lm",
+          "fnd.math.discrete"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "数据维度升高后，样本复杂度呈指数增长，协方差矩阵病态、估计方差大；同时深度网络的非凸目标与过参数化行为超出传统偏差-方差和容量界。理论家需要新的高维工具重新解释泛化。",
+        "limitation": "维度灾难与松散的泛化界使“为什么模型能泛化”成为核心难题。",
+        "nodes": [
+          "fnd.math.linear",
+          "fnd.ml.learning",
+          "fnd.math.probability"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "随机梯度优化与自动微分使大规模经验风险最小化可行，交叉熵把概率预测与编码长度连接，矩阵运算与 GPU 放大计算规模。线性代数、微积分与信息论在深度学习中重新汇合为一个可工程化的闭环。",
+        "limitation": "非凸优化仍无全局保证，隐式偏置与学习率敏感等经验现象缺少统一理论。",
+        "nodes": [
+          "fnd.ml.optimization",
+          "fnd.math.information",
+          "fnd.dl.neural"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "研究分化为频率派优化路线、贝叶斯不确定性与生成路线，以及以图论和组合为核心的离散搜索/结构化路线。概率视角强调后验与不确定性，优化视角强调规模与预测，离散视角强调约束与推理。",
+        "limitation": "各路线目标与度量不同，跨范式比较容易失真，也造成解释与方法的割裂。",
+        "nodes": [
+          "fnd.math.probability",
+          "fnd.math.information",
+          "fnd.math.discrete",
+          "fnd.ml.optimization"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "当前深度学习的共同底座是线性代数、自动微分与交叉熵目标；概率统计更多承担校准、不确定度、生成建模与评估，离散数学则以图结构、掩码与组合搜索形式进入大模型系统。",
+        "limitation": "理论工具常滞后于工程规模，概率解释有时流于事后包装。",
+        "nodes": [
+          "fnd.dl.neural",
+          "fnd.dl.generative",
+          "fnd.math.linear"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "高维集中、随机矩阵、非凸优化动力学、神经正切核与信息几何成为新前沿，尝试为过参数化、训练动力学与泛化提供可检验解释；同时概率方法与深度生成模型的融合持续加深。",
+        "limitation": "高维分析常依赖线性、无限宽或高斯数据等简化假设，向大模型外推仍有距离。",
+        "nodes": [
+          "fnd.ml.learning",
+          "fnd.ml.optimization",
+          "fnd.math.probability",
+          "fnd.math.information"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括双下降与记忆现象的统一理论、概率推断与梯度优化的统一刻画，以及信息论度量（如互信息、压缩）能否预测或解释模型下游能力。这些问题连接理论与可验证的经验现象。",
+        "limitation": "许多开放问题缺少可操作的度量与受控实验，结论易受尺度与实现影响。",
+        "nodes": [
+          "fnd.ml.learning",
+          "fnd.ml.statistics",
+          "fnd.math.information"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：贝叶斯推断 vs 频率派优化",
+        "summary": "贝叶斯路线以先验、后验与边缘似然为核心，强调不确定性和小样本推断；频率派路线以经验风险、极大似然和梯度优化为核心，强调规模与预测性能。两条路线在深度学习中通过正则化、变分推断和校准重新交叉。",
+        "nodes": [
+          "fnd.math.probability",
+          "fnd.ml.statistics",
+          "fnd.ml.classical"
+        ]
+      },
+      {
+        "title": "并行路线：连续优化 vs 离散结构与搜索",
+        "summary": "连续优化把学习视为高维光滑函数最小化，依赖梯度与凸性；离散路线把问题表述为图、组合与搜索，依赖动态规划和结构性质。注意力掩码、知识图谱与组合优化让两者在大模型系统中再次相遇。",
+        "nodes": [
+          "fnd.math.discrete",
+          "fnd.eng.algorithms",
+          "fnd.ml.optimization"
+        ]
+      }
+    ],
+    "open": [
+      "过参数化网络的双下降与记忆现象能否由高维概率/谱分析给出可检验的定量解释？",
+      "互信息、压缩界等度量在多大尺度上能预测语言模型的下游能力？",
+      "非凸优化与贝叶斯后验之间是否存在统一的渐近刻画，可用于指导训练？"
+    ],
+    "sources": [
+      "boyd-cvx",
+      "murphy-pml2",
+      "kullback-leibler-1951",
+      "goodfellow-dl"
+    ]
+  },
+  {
+    "id": "story.fnd.ml",
+    "domain": "foundations",
+    "branch": "fnd.ml",
+    "title": "从统计学习到表示学习：泛化、优化与评估的演进主线",
+    "question": "机器学习如何形式化泛化，并在经典模型与深度表示之间取舍？",
+    "summary": "机器学习的主线是对“泛化”的持续追问：统计学习用容量与风险界回答它，优化理论用随机梯度与自适应方法实现它，经典模型与深度表示在不同数据规模下竞争，评估统计则判断改进是否真实。过参数化与基础模型使旧理论失效，新理论仍在形成。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "统计决策理论把学习写成从数据估计决策函数的问题，线性回归、分类器与经验风险最小化构成基本框架。研究者很快发现训练误差低不等于泛化好，需要偏差-方差与样本量分析。",
+        "limitation": "早期理论假设模型类和分布简单，难以指导高维非线性任务。",
+        "nodes": [
+          "fnd.ml.learning",
+          "fnd.ml.classical",
+          "fnd.math.probability"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "VC 维、PAC 学习、结构风险最小化与核方法给出泛化界和算法设计原则；凸优化为 SVM、逻辑回归与正则化提供求解保证。Rademacher 复杂度与稳定性进一步发展了更细的容量理论。",
+        "limitation": "这些界对深度网络往往过于松散，难以解释其实际泛化能力。",
+        "nodes": [
+          "fnd.ml.learning",
+          "fnd.ml.optimization",
+          "fnd.ml.classical"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "在中小规模数据上，SVM、随机森林、梯度提升与概率图模型是主流。它们依赖特征工程、核函数与集成策略，在表格、文本分类与结构化预测中取得稳定效果。",
+        "limitation": "特征工程成本高，模型难以直接从原始像素、音频或文本端到端扩展。",
+        "nodes": [
+          "fnd.ml.classical",
+          "fnd.ml.statistics",
+          "fnd.ml.optimization"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "数据规模与维度同时上升后，经典模型受限于手工特征与核矩阵规模；深度网络虽能端到端学习，却面临非凸训练、梯度消失与泛化之谜：它们甚至能拟合随机标签。",
+        "limitation": "容量理论无法解释深度网络的泛化，优化与泛化的双重难题叠加。",
+        "nodes": [
+          "fnd.ml.learning",
+          "fnd.ml.classical",
+          "fnd.dl.neural"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "大规模标注数据、GPU 与深度架构让端到端表示学习取代大量特征工程；自监督与对比学习进一步利用无标注数据，预训练-微调成为获取通用表示的标准方式。",
+        "limitation": "端到端训练代价高昂，数据偏差、复现成本与表示评估困难随之上升。",
+        "nodes": [
+          "fnd.ml.representation",
+          "fnd.dl.neural",
+          "fnd.dl.architecture"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "经典方法在小数据、表格与可解释场景仍占优势；深度模型转向大规模预训练与基础模型；优化研究分化出自适应方法、二阶近似与大规模分布式训练；评估研究则更关注不确定性。",
+        "limitation": "不同社区的基线与评估习惯不同，跨方法结论常不可直接迁移。",
+        "nodes": [
+          "fnd.ml.classical",
+          "fnd.ml.representation",
+          "fnd.ml.optimization"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "预训练-微调与大模型成为主流范式，优化器、学习率调度与数据规模成为关键变量；交叉验证、置信区间与显著性检验逐渐融入模型比较和基准评估，强调可复现性。",
+        "limitation": "主流基准易饱和、被污染，统计显著未必等于实际效用。",
+        "nodes": [
+          "fnd.ml.statistics",
+          "fnd.ml.representation",
+          "fnd.ml.optimization"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "双下降、隐式偏置、神经正切核与信息论泛化界重新激活学习理论；自监督、基础模型与测试时适应探索无标注迁移；评估理论关注动态基准、污染与不确定性。",
+        "limitation": "新理论多在小模型或简化设定下验证，向基础模型外推仍需谨慎。",
+        "nodes": [
+          "fnd.ml.learning",
+          "fnd.ml.statistics",
+          "fnd.dl.training"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "核心开放问题包括：能否给出解释过参数化与记忆的统一泛化理论？自监督表示的质量如何跨任务度量与比较？统计显著性如何与真实部署收益对齐？",
+        "limitation": "开放问题需要新度量与受控实验，现有基准与理论工具都存在缺口。",
+        "nodes": [
+          "fnd.ml.learning",
+          "fnd.ml.statistics",
+          "fnd.ml.representation"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：生成式建模 vs 判别式建模",
+        "summary": "生成式模型估计联合分布 P(x,y)，可处理缺失数据与采样，但假设更强；判别式模型直接估计 P(y|x)，通常在预测精度上更强。深度学习中两者通过自监督、生成式预训练与判别式微调不断融合。",
+        "nodes": [
+          "fnd.ml.classical",
+          "fnd.dl.generative",
+          "fnd.ml.representation"
+        ]
+      },
+      {
+        "title": "并行路线：核方法与手工特征 vs 端到端表示学习",
+        "summary": "核方法依赖精心设计的特征空间与凸优化，理论清晰、小样本有效；神经网络端到端学习特征，数据规模大时更强。两者在神经正切核与特征学习中重新建立联系。",
+        "nodes": [
+          "fnd.ml.classical",
+          "fnd.ml.representation",
+          "fnd.ml.learning"
+        ]
+      }
+    ],
+    "open": [
+      "深度网络在随机标签上零训练误差却仍有泛化，容量理论应如何修正才能同时解释记忆与泛化？",
+      "自监督表示的线性探测/微调指标与下游任务能力之间是否存在稳定、可预测的关系？",
+      "在基准污染与饱和条件下，怎样设计能区分真实能力提升与统计噪声的评估协议？"
+    ],
+    "sources": [
+      "mohri-fml",
+      "esl",
+      "zhang-2017-rethinking",
+      "nakkiran-2020-double-descent"
+    ]
+  },
+  {
+    "id": "story.fnd.dl",
+    "domain": "foundations",
+    "branch": "fnd.dl",
+    "title": "从感知机到可扩展深度网络：表示、梯度与架构的演进",
+    "question": "多层非线性网络为什么可训练、可扩展，又为何仍依赖规模与工程？",
+    "summary": "深度学习的核心张力是“表达能力 vs 可训练性”：反向传播提供梯度，激活与初始化稳定信号，归一化与残差打通深层优化，卷积/循环/注意力提供不同归纳偏置。规模扩大后，训练工程、自动微分与生成建模共同把深度网络变为可扩展基座。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "感知机以可学习权重实现线性分类，但 Minsky 等人的 XOR 分析暴露单层局限。研究者转向多层非线性网络与生理启发模型，需要解决如何为隐藏层分配信用的问题。",
+        "limitation": "单层模型表达能力有限，多层网络缺少有效的学习算法。",
+        "nodes": [
+          "fnd.dl.neural",
+          "fnd.ml.classical",
+          "fnd.math.linear"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "反向传播用链式法则高效计算全部参数梯度，万能逼近定理说明足够宽的网络可逼近连续函数。梯度下降、激活函数与损失函数的设计由此获得数学基础。",
+        "limitation": "理论只保证存在性与局部收敛，深层非凸网络的优化仍无保证。",
+        "nodes": [
+          "fnd.dl.neural",
+          "fnd.math.calculus",
+          "fnd.ml.optimization"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "卷积网络 LeNet 在图像识别上展示权值共享的优势，随后 AlexNet 借助 ReLU、Dropout、GPU 与 ImageNet 数据取得突破。RNN/LSTM 则成为序列建模的主力。",
+        "limitation": "模型规模受限，梯度消失/爆炸与过拟合使深层网络难以训练。",
+        "nodes": [
+          "fnd.dl.architecture",
+          "fnd.dl.training",
+          "fnd.dl.neural"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "层数加深后，连乘 Jacobian 导致梯度消失或爆炸，初始化与激活敏感；批统计漂移和优化不稳定限制学习率与深度。简单堆叠网络并不能自动带来性能提升。",
+        "limitation": "深层网络的可训练性成为主要瓶颈，而非单纯表达能力。",
+        "nodes": [
+          "fnd.dl.neural",
+          "fnd.dl.training",
+          "fnd.dl.architecture"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "ReLU、Xavier/He 初始化、BatchNorm/LayerNorm、残差连接与 Adam 等优化器协同工作，使上百层网络稳定训练。残差提供恒等梯度通路，GPU 与混合精度进一步放大规模。",
+        "limitation": "归一化、残差与优化器引入额外超参数和训练/推理不一致问题。",
+        "nodes": [
+          "fnd.dl.neural",
+          "fnd.dl.architecture",
+          "fnd.ml.optimization"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "架构沿归纳偏置分化：CNN 强调局部平移，RNN/LSTM 强调时序递推，注意力与 Transformer 强调全局依赖；生成模型分化为自回归、VAE、GAN 与扩散路线。",
+        "limitation": "不同架构在并行性、数据需求与长程依赖上各有短板，难以简单比较。",
+        "nodes": [
+          "fnd.dl.architecture",
+          "fnd.nlp.seq2seq",
+          "fnd.dl.generative",
+          "core.arch.attention"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "Transformer 块配合大规模预训练成为基座，PyTorch 自动微分、混合精度与分布式训练形成工程标准，残差、RMSNorm 与注意力成为默认组件。",
+        "limitation": "规模带来成本与稳定性挑战，训练细节与数据配比难以复现。",
+        "nodes": [
+          "fnd.dl.pytorch",
+          "fnd.dl.training",
+          "core.arch.block",
+          "fnd.dl.neural"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "缩放律指导参数/数据/计算分配，长上下文、MoE、蒸馏与编译优化成为热点；扩散/流匹配在生成中崛起，自动微分与编译器向高效、低精度和跨设备发展。",
+        "limitation": "缩放律适用边界、架构可替换性与训练稳定性仍存争议。",
+        "nodes": [
+          "fnd.dl.training",
+          "fnd.dl.pytorch",
+          "fnd.ml.learning"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括：深度网络优化的隐式偏置如何决定泛化？残差/归一化的可训练性机制能否被严格刻画？生成模型如何兼顾似然质量、多样性与采样效率？",
+        "limitation": "这些问题需要可解释的中间指标与跨架构受控实验，目前仍以经验结论为主。",
+        "nodes": [
+          "fnd.dl.neural",
+          "fnd.dl.architecture",
+          "fnd.dl.generative"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：卷积/循环/注意力的归纳偏置竞争",
+        "summary": "CNN 用局部性和权值共享降低样本需求，RNN 用参数共享处理变长序列但难以并行，Transformer 用注意力获得全局依赖与并行训练，却需要更多数据与计算。三者在不同任务和规模上长期共存。",
+        "nodes": [
+          "fnd.dl.architecture",
+          "fnd.nlp.seq2seq",
+          "core.arch.attention"
+        ]
+      },
+      {
+        "title": "并行路线：判别式网络 vs 生成模型",
+        "summary": "判别式网络直接学习预测函数，样本效率高；生成模型学习数据分布，可采样、编辑与补充数据。扩散、自回归与表示学习让二者在预训练与多模态任务中重新融合。",
+        "nodes": [
+          "fnd.dl.neural",
+          "fnd.dl.generative",
+          "fnd.ml.representation"
+        ]
+      }
+    ],
+    "open": [
+      "残差、归一化与初始化对深层优化的作用能否用统一理论解释，并指导超过现有深度的稳定训练？",
+      "经验缩放律在不同架构、数据与模态间是否具有可迁移的形式，何时会失效？",
+      "生成模型如何在固定采样预算下同时优化似然、感知质量与多样性，而非依赖互相冲突的指标？"
+    ],
+    "sources": [
+      "goodfellow-dl",
+      "lecun-2015",
+      "he-2016-resnet",
+      "kaplan-2020"
+    ]
+  },
+  {
+    "id": "story.fnd.nlp",
+    "domain": "foundations",
+    "branch": "fnd.nlp",
+    "title": "从统计语言模型到神经网络语义：NLP 如何走向 Transformer",
+    "question": "在 Transformer 之前，NLP 如何建模语言结构与语义，又留下了什么未解问题？",
+    "summary": "NLP 的主线是在稀疏数据下建模离散符号：规则与语言学提供结构，n-gram 与信息论提供概率，词向量提供连续语义，RNN/Seq2Seq 与注意力提供端到端序列学习。每一步都在缓解数据稀疏与长程依赖，同时把问题转移为可扩展性与评估可信度。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "早期 NLP 以规则、词典与符号语言学为主，形式语法和语义网络试图刻画语言层级。机器翻译等应用暴露出手工规则覆盖不全、歧义处理困难，需要数据驱动方法。",
+        "limitation": "规则难以覆盖开放域语言变异，知识获取成为瓶颈。",
+        "nodes": [
+          "fnd.nlp.linguistics",
+          "fnd.nlp.tasks",
+          "fnd.math.discrete"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "信息论与概率语言模型提供序列概率框架，n-gram 与马尔可夫假设把估计变为计数问题；分布语义假设说明上下文可用于词义表示。语料统计与香农熵成为评估依据。",
+        "limitation": "n-gram 条件独立性过强，参数随阶数指数增长，零概率和长程依赖突出。",
+        "nodes": [
+          "fnd.nlp.lm",
+          "fnd.math.information",
+          "fnd.math.probability"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "HMM/CRF 成为序列标注主力，统计机器翻译用噪声信道模型与对齐，词向量与共现矩阵开始流行。大量任务依赖人工特征、标注语料与候选重排。",
+        "limitation": "特征工程繁重、标注数据昂贵，统计模型难以捕捉深层语义。",
+        "nodes": [
+          "fnd.nlp.lm",
+          "fnd.nlp.words",
+          "fnd.nlp.tasks"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "数据稀疏、未登录词、多义性与长距离依赖同时困扰统计方法；SMT 与分类器依赖大量语言特定特征。循环网络虽引入分布式表示，但定长上下文和梯度问题仍限制长句。",
+        "limitation": "可扩展性与表示能力受限，手工特征难以随数据规模自动改进。",
+        "nodes": [
+          "fnd.nlp.lm",
+          "fnd.nlp.seq2seq",
+          "fnd.nlp.words"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "神经语言模型、Word2vec 与 LSTM 让表示学习普及；Seq2Seq 端到端翻译结合注意力对齐，显著缓解定长瓶颈。分布式表示与 GPU 训练改变了 NLP 的建模范式。",
+        "limitation": "序列模型仍需逐步计算，注意力仅作为 RNN 的补丁，并行性受限。",
+        "nodes": [
+          "fnd.nlp.seq2seq",
+          "fnd.nlp.words",
+          "fnd.dl.neural"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "NLP 内部出现循环、卷积与全局注意力等架构竞争，预训练目标也分化为自回归与掩码语言建模；多语言、解析、问答、翻译各有专用评测与数据。",
+        "limitation": "不同任务和语言的数据分布差异大，统一模型的迁移与评估仍困难。",
+        "nodes": [
+          "fnd.dl.architecture",
+          "core.arch.attention",
+          "fnd.ml.representation"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "Transformer 加预训练-微调成为默认范式，BERT/GPT 类模型统一分类、问答、翻译与生成；子词分词与大规模语料替代手工特征，NLP 与 LLM 的边界逐渐模糊。",
+        "limitation": "模型规模与评估成本飙升，基准饱和、污染与语言公平问题突出。",
+        "nodes": [
+          "core.arch.block",
+          "fnd.nlp.tasks",
+          "fnd.dl.training"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "长上下文、多语言与低资源迁移、检索增强、结构化输出与智能体使用成为前沿；语言学知识重新用于诊断句法、语义与语用能力，人工评估与对抗评测受到重视。",
+        "limitation": "长文本与多语言评测仍缺可靠基准，模型能力与任务指标时常脱节。",
+        "nodes": [
+          "fnd.nlp.linguistics",
+          "fnd.ml.statistics",
+          "core.arch.efficient"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括：多语言模型如何避免资源不均衡与英语中心偏差？如何度量模型真正理解结构而非表面模式？生成式评估如何兼顾忠实性、覆盖度与可验证性？",
+        "limitation": "语言能力缺乏统一定义，评估与理论都难以跨语言、跨任务比较。",
+        "nodes": [
+          "fnd.nlp.linguistics",
+          "fnd.nlp.tasks",
+          "fnd.ml.statistics"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：符号/规则语言学 vs 统计/神经学习",
+        "summary": "符号路线强调显式语法、词典与可解释推理，统计路线强调从数据估计概率与表示。二者在句法分析、语义角色与评测中不断互相借鉴，神经模型也无法完全绕开语言学结构化评估。",
+        "nodes": [
+          "fnd.nlp.linguistics",
+          "fnd.nlp.lm",
+          "fnd.nlp.tasks"
+        ]
+      },
+      {
+        "title": "并行路线：递归/卷积架构 vs 注意力架构",
+        "summary": "RNN/LSTM 通过递推自然处理变长序列，CNN 通过局部卷积并行提取 n-gram 特征，Transformer 用全局注意力一次建模任意位置依赖。三者长期竞争，最终注意力在规模与并行性上占优，但循环与卷积仍在效率场景存在。",
+        "nodes": [
+          "fnd.nlp.seq2seq",
+          "fnd.dl.architecture",
+          "core.arch.attention"
+        ]
+      }
+    ],
+    "open": [
+      "多语言模型在低资源语言上的迁移收益如何随语系、脚本与数据量变化，是否存在可预测的公平性指标？",
+      "如何设计抗表面模式、可验证语义理解的 NLP 评测，而不依赖易饱和的基准？",
+      "注意力机制是否提供忠实解释，还是仅反映相关性？这一争论如何通过受控实验裁决？"
+    ],
+    "sources": [
+      "slp3",
+      "mikolov-2013-word2vec",
+      "sutskever-2014-seq2seq",
+      "vaswani-2017"
+    ]
+  },
+  {
+    "id": "story.fnd.eng",
+    "domain": "foundations",
+    "branch": "fnd.eng",
+    "title": "从算法与机器到 GPU 集群：模型实现的工程基础演进",
+    "question": "软件、内存、网络与自动化如何支撑模型训练与推理的可复现与可扩展？",
+    "summary": "工程基础的主线是让算法在真实机器上可靠扩展：算法与数据结构决定复杂度，操作系统管理内存/并发/I/O，网络与数据库支撑分布式状态，Python 生态与工具链保证实验可测试、可追踪。深度学习把向量化、自动微分与 GPU 推到前台，也放大了复现与性能瓶颈。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "早期科学计算以 Fortran/C 与数值线性代数为主，算法复杂度与内存布局决定可行性。操作系统提供进程、虚拟内存与文件抽象，研究者开始编写可复用数值库。",
+        "limitation": "编程抽象与数值计算分离，实验难以复现与共享。",
+        "nodes": [
+          "fnd.eng.algorithms",
+          "fnd.eng.os",
+          "fnd.math.discrete"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "复杂度分析、虚拟内存、并发同步与分布式一致性为系统设计提供理论工具。CAP、复制与共识刻画多副本系统的取舍，事务与隔离级别定义数据库的正确性边界。",
+        "limitation": "这些理论常依赖抽象模型，真实硬件、网络与故障模式使其假设失效。",
+        "nodes": [
+          "fnd.eng.os",
+          "fnd.eng.networks",
+          "fnd.eng.algorithms"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "Python/NumPy 与脚本化实验降低了原型成本，Git 与测试工具开始用于科研协作。数据以文件与关系数据库组织，模型训练多为单机 CPU 与手工特征。",
+        "limitation": "解释执行与 Python 循环性能差，大规模计算与实验管理迅速成为瓶颈。",
+        "nodes": [
+          "fnd.eng.python",
+          "fnd.eng.algorithms",
+          "fnd.dl.pytorch"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "Python 循环与 GIL 拖慢计算，内存带宽与显存容量限制模型规模；实验脚本随手改写、随机种子与数据版本缺失导致结果不可复现，调试成本随系统复杂性飙升。",
+        "limitation": "性能瓶颈从算法扩展到内存、I/O 与工程流程，复现性受到威胁。",
+        "nodes": [
+          "fnd.eng.python",
+          "fnd.eng.os",
+          "fnd.dl.training"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "NumPy 向量化、自动微分框架（如 PyTorch）与 GPU 加速让张量计算和反向传播自动完成；混合精度与数据并行进一步扩展吞吐，Jupyter/实验管理工具改变研究流程。",
+        "limitation": "框架抽象隐藏了性能细节，显存、数值稳定性与调试难度成为新成本。",
+        "nodes": [
+          "fnd.dl.pytorch",
+          "fnd.dl.training",
+          "fnd.eng.algorithms"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "框架生态分化为动态图（PyTorch）与静态图（TensorFlow 等）路线，训练与推理系统分离；数据侧出现关系数据库、向量索引与对象存储等不同方案，分布式系统采用复制与分片。",
+        "limitation": "技术栈碎片化带来兼容、调试与可移植性负担，性能模型更难统一。",
+        "nodes": [
+          "fnd.dl.pytorch",
+          "fnd.eng.networks",
+          "sys.inf.engine"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "PyTorch、容器化环境、分布式文件存储与实验追踪成为事实标准；数据库/缓存提供状态，HTTP API 暴露服务，CI 与测试保障代码质量。工程实践强调可复现清单与成本核算。",
+        "limitation": "基础设施运维成本高，多租户隔离、安全与数据治理仍常被低估。",
+        "nodes": [
+          "fnd.eng.python",
+          "fnd.eng.networks",
+          "fnd.dl.pytorch"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "编译化（torch.compile/MLIR）、低精度/量化、GPU 通信与分布式一致性的融合成为前沿；Agent 沙箱与工具调用需要更强隔离，向量数据库与检索系统进入模型栈。",
+        "limitation": "编译与低精度优化可能牺牲数值正确性，隔离与性能之间的张力仍未解决。",
+        "nodes": [
+          "fnd.eng.python",
+          "fnd.eng.networks",
+          "fnd.eng.os"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括：如何实现跨硬件可移植的高性能编译？如何在长周期实验中保证端到端可复现与审计？如何在共享基础设施上兼顾隔离、性能与成本？",
+        "limitation": "现有基准多聚焦单点性能，缺少覆盖正确性、复现性与运维成本的综合度量。",
+        "nodes": [
+          "fnd.eng.os",
+          "fnd.dl.training",
+          "fnd.eng.python"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：解释执行/动态图 vs 编译/静态图",
+        "summary": "动态图便于调试与研究迭代，静态图与编译器便于跨设备优化和部署。PyTorch 通过 torch.compile 与导出逐步吸收编译优势，两条路线在可用性与性能之间持续融合。",
+        "nodes": [
+          "fnd.dl.pytorch",
+          "fnd.eng.python",
+          "sys.hw.compilers"
+        ]
+      },
+      {
+        "title": "并行路线：单机内存层次优化 vs 分布式扩展",
+        "summary": "单机路线通过缓存友好布局、向量化与内存复用榨取硬件；分布式路线通过数据/模型并行与多副本扩展规模，但引入通信、一致性与容错成本。实际系统常用混合策略。",
+        "nodes": [
+          "fnd.eng.os",
+          "fnd.eng.networks",
+          "sys.train.cluster"
+        ]
+      }
+    ],
+    "open": [
+      "在不同 GPU/加速器后端上，如何让同一计算图稳定获得接近手写 kernel 的性能且保持数值可复现？",
+      "长周期分布式训练中，如何以可验证的方式记录数据版本、代码、随机性与环境，使结果可审计复现？",
+      "多租户 Agent/推理平台的隔离与资源利用率能否同时优化，安全边界如何量化？"
+    ],
+    "sources": [
+      "ostep",
+      "pytorch-autograd",
+      "missing-semester",
+      "csapp"
+    ]
+  },
+  {
+    "id": "story.core.arch",
+    "domain": "core",
+    "branch": "core.arch",
+    "title": "从循环网络到可扩展注意力基座：架构演进主线",
+    "question": "序列依赖建模如何在表达能力、并行效率、参数规模与上下文长度之间取得最优？",
+    "summary": "从 RNN/CNN 的顺序瓶颈出发，注意力机制把任意位置连接变成矩阵运算，使 Transformer 成为可并行、可扩展的基座。演进围绕注意力复杂度、位置外推、归一化稳定性与稀疏专家展开；稠密与 MoE、精确注意力与 SSM/线性替代、纯注意力与混合架构长期并行，远非线性取代。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "在 Transformer 之前，RNN/LSTM 与 CNN 是序列建模主流。循环网络按时间步递归，能处理变长序列，但难以并行且长程依赖易衰减；卷积网络并行度高却受限于局部感受野，需要堆叠多层才能覆盖长距离。语言模型与机器翻译对长程依赖和训练吞吐提出双重需求，构成架构革新的背景。",
+        "limitation": "顺序计算限制 GPU 利用率，长程依赖与并行训练难以兼得，成为规模化瓶颈。",
+        "nodes": [
+          "fnd.nlp.seq2seq",
+          "fnd.dl.neural"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "注意力最初作为 Seq2Seq 的编码器—解码器对齐机制，让解码器动态聚合编码器状态。随后工作把注意力用于同一序列内部，提出查询—键—值相似度加权与多头表示，形成自注意力；缩放点积与位置编码解决维度与次序问题，使注意力可以独立构成层并堆叠。",
+        "limitation": "注意力随序列长度平方增长，且本身不感知顺序，需位置编码与掩码补充。",
+        "nodes": [
+          "core.arch.attention",
+          "core.arch.position"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "2017 年 Transformer 以多头自注意力、前馈网络、残差与 LayerNorm 替代循环，编码器—解码器在翻译上训练更快、质量更高。随后 BERT 用双向编码器加 MLM、GPT 用因果解码器加自回归、T5 用编码器—解码器加 span corruption，形成三类主干，各自在理解、生成与迁移任务上验证可行性。",
+        "limitation": "早期模型上下文仅数百到数千 token，深层 Post-LN 训练不稳，长序列计算昂贵。",
+        "nodes": [
+          "core.arch.attention",
+          "core.arch.block",
+          "core.arch.families"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "参数与上下文继续扩大后，注意力二次计算和 KV 缓存成为显存与带宽瓶颈；Post-LN 深网梯度不稳定，位置编码限制长度外推；稠密模型每 token 激活全部参数，训练与推理成本随规模线性上升。这些瓶颈推动高效注意力、归一化改进与稀疏化三条路线。",
+        "limitation": "精确注意力仍受 token 数平方限制，长上下文质量与外推能力未被根本解决。",
+        "nodes": [
+          "core.arch.efficient",
+          "core.arch.block",
+          "core.arch.position"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "FlashAttention 以 IO 感知分块实现精确注意力加速；Pre-LN 与 RMSNorm 让深层训练稳定；RoPE 与 GQA 成为解码器标准配置；稀疏 MoE（Switch、GShard）在固定激活计算下扩大总容量；GPT-3 与 Llama 证明 decoder-only 自回归可扩展为通用基座。",
+        "limitation": "FlashAttention 不改变二次复杂度，MoE 引入通信与负载均衡难题，长上下文仍需外推方法。",
+        "nodes": [
+          "core.arch.efficient",
+          "core.arch.moe",
+          "core.arch.families",
+          "core.arch.position"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "模型在架构上分化为多条路线：稠密 decoder（Llama、Qwen、Gemma）追求稳定配方与工程效率；MoE（Mixtral、DeepSeek-V2/V3）追求稀疏容量；长序列方向分化出滑窗与稀疏注意力、线性注意力、SSM（Mamba）与混合架构（Jamba），并探索 MLA 等 KV 压缩与无分词器字节模型。",
+        "limitation": "各路线评测口径不一，稀疏模型显存与通信成本高，线性与 SSM 在检索任务上仍有差距。",
+        "nodes": [
+          "core.arch.families",
+          "core.arch.moe",
+          "core.arch.efficient"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "当前开源与产业基座以 decoder-only 加 Pre-RMSNorm、SwiGLU、RoPE 为主干，配合 GQA 与 FlashAttention 内核；大模型广泛采用 MoE（DeepSeek-V3、Mixtral、Qwen3 MoE）与长上下文扩展（YaRN、长文档 mid-training）。稠密与 MoE 并存，按部署成本与任务选择。",
+        "limitation": "配方趋同但数据与训练细节不可比，长上下文与推理稳定性仍依赖大量工程调优。",
+        "nodes": [
+          "core.arch.families",
+          "core.arch.moe",
+          "core.arch.efficient",
+          "core.arch.block"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "前沿探索包括混合 SSM 与注意力架构、动态字节分块的无分词器模型、更大规模 MoE 与无辅助损失路由、FP8 训练、MLA 与多 token 预测，以及通过 QK-Norm、logit soft-capping 等提升稳定性。理论与可解释性研究尝试刻画长度泛化、归纳头与注意力电路，为架构搜索提供机制线索。",
+        "limitation": "多数新架构仅在有限规模验证，硬件效率与生态成熟度低，理论分析常依赖简化假设。",
+        "nodes": [
+          "core.arch.efficient",
+          "core.arch.moe",
+          "core.arch.theory"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括：在固定训练与推理算力下，MoE、混合 SSM/注意力与稠密模型的最优边界是什么？如何在百万级上下文保持检索质量而不使成本失控？注意力能否被真正线性替代并保住复制与推理能力？Transformer 的表达力分析如何与规模化训练现实对齐、解释长度泛化与突现能力？",
+        "limitation": "现有基准、架构与理论假设不统一，跨路线比较缺少共同算力与任务口径。",
+        "nodes": [
+          "core.arch.theory",
+          "core.arch.efficient",
+          "core.arch.moe"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：循环/卷积 vs 注意力",
+        "summary": "RNN、CNN 并未因 Transformer 出现而消失：线性注意力、RWKV、S4 与 Mamba 以循环或状态空间形式回归，追求线性复杂度与长上下文；其与精确注意力在复制、检索和并行训练上的取舍持续存在。",
+        "nodes": [
+          "fnd.nlp.seq2seq",
+          "core.arch.attention",
+          "core.arch.efficient"
+        ]
+      },
+      {
+        "title": "并行路线：稠密模型 vs 稀疏 MoE",
+        "summary": "稠密模型参数全部激活，实现简单、通信少；MoE 用路由只激活部分专家，在相同激活算力下扩大容量，但引入负载均衡、专家并行与推理显存问题。Mixtral、DeepSeek 与 Qwen3 表明两者长期共存。",
+        "nodes": [
+          "core.arch.families",
+          "core.arch.moe"
+        ]
+      },
+      {
+        "title": "并行路线：精确注意力优化 vs 次二次替代",
+        "summary": "FlashAttention、滑窗与稀疏注意力保留 softmax 注意力但优化计算与访存模式；线性注意力、RetNet 与 Mamba 则改变算子本身。前者兼容现有生态，后者追求理论线性复杂度，混合架构尝试兼得。",
+        "nodes": [
+          "core.arch.attention",
+          "core.arch.efficient"
+        ]
+      }
+    ],
+    "open": [
+      "固定训练与推理算力下，MoE、混合 SSM/注意力与稠密模型各自的最优边界与切换阈值是什么？",
+      "百万级上下文下如何兼顾长距离检索质量、位置外推与可接受的服务成本？",
+      "线性注意力与 SSM 能否在复制、检索与多步推理上追平 softmax 注意力，还是必须依赖混合层？",
+      "如何用统一理论解释长度泛化、归纳头与突现能力，并与规模化训练现实校准？"
+    ],
+    "sources": [
+      "vaswani-2017",
+      "flash-2022",
+      "llama-2023",
+      "deepseek-v3-2024"
+    ]
+  },
+  {
+    "id": "story.core.token",
+    "domain": "core",
+    "branch": "core.token",
+    "title": "从词表到子词与表示：文本离散化的演进",
+    "question": "如何把开放词表的文本压缩成可训练、可逆、跨语言公平且语义有用的离散单元？",
+    "summary": "文本必须先离散化才能进入神经网络。从词级与字符级在未登录词和序列长度上的矛盾出发，BPE、WordPiece、Unigram 与 SentencePiece 建立子词范式；字节级 BPE 与大词表进一步压缩多语言文本。同时，嵌入、权重绑定与表示几何追问 token 向量如何承载语义。词表与表示的选择始终在压缩率、覆盖、成本与可解释性之间权衡。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "统计语言模型与神经 NLP 早期以词为基本单位，词表受训练语料限制，未登录词与形态变化造成稀疏；字符级模型词表小但序列过长。将文本切分为可组合子词单元成为兼顾词表规模与序列长度的自然思路，分布式词向量也开始用稠密表示替代 one-hot。",
+        "limitation": "词级词表无法覆盖新词与多语言，字符级序列过长，表示学习与离散化缺乏统一框架。",
+        "nodes": [
+          "fnd.nlp.words",
+          "fnd.nlp.lm"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "子词方法以信息论与最小描述长度视角在词表大小与序列长度间折中：BPE 近似合并高频片段，Unigram 用语言模型概率对分词与词表剪枝，WordPiece 以似然增益选择合并。分布式假设则把语义相似映射为向量空间邻近，为后续嵌入学习提供理论直觉。",
+        "limitation": "压缩或似然目标与下游语言能力并不等价，领域缺乏统一评估标准。",
+        "nodes": [
+          "fnd.math.information",
+          "core.token.algorithms",
+          "core.token.repr"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "2015–2018 年，BPE 被引入神经机器翻译以处理稀有词，WordPiece 随 BERT 成为掩码语言模型的标准分词器，SentencePiece 将原始文本、空格与 Unicode 规范化纳入统一框架，支持 Unigram 与 BPE，解决了中文等无空格语言的预分词问题。",
+        "limitation": "早期词表以英文为中心、规模约 30K，非拉丁脚本碎片化严重，字节回退不普及。",
+        "nodes": [
+          "core.token.algorithms",
+          "core.token.vocab"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "随着多语言与代码规模扩大，英文中心词表导致非拉丁文本 fertility 高、token 成本不平；小词表使序列变长，大词表使嵌入与 softmax 参数膨胀。同时，分词边界影响压缩率、语义单元与可学习性，压缩率与下游性能的关系并不简单，需要受控评估。",
+        "limitation": "缺乏统一评估指标与公平算力比较，词表大小与多语言配比难以同时优化。",
+        "nodes": [
+          "core.token.vocab",
+          "core.token.eval"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "GPT-2 的 byte-level BPE 以 256 字节为底座消除 OOV；tiktoken 提供高效实现；SentencePiece 的 Unigram 与 BPE 以及子词正则提升翻译鲁棒性；Llama 3、Qwen 等将词表扩大到 128K–151K，并改进多语言、代码与数字覆盖；缩放律研究进一步给出词表随模型规模增长的依据。",
+        "limitation": "大词表推高嵌入与输出层成本，尾部 token 训练不足，词表选择与模型、数据规模强耦合。",
+        "nodes": [
+          "core.token.algorithms",
+          "core.token.vocab",
+          "core.token.embedding"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "分词路线出现分化：字节级 BPE 成为工业主流；字符与字节级以及无分词器方案（如动态字节分块的 Byte Latent Transformer）重新挑战固定 token；表示侧从静态 word2vec 走向 BERT 上下文表示，并进一步出现线性表示假说、叠加理论、稀疏自编码器与机制可解释性研究。",
+        "limitation": "无分词器方案训练与推理成本高，表示可解释性方法仍缺稳定评估与因果验证。",
+        "nodes": [
+          "core.token.algorithms",
+          "core.token.repr"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "当前主流是高压缩多语言 BPE 或 Unigram 词表配合特殊 token 与聊天模板；嵌入层与输出头在部分模型绑定、部分解耦，维度与初始化受 μP 等缩放方法约束。评估以 bits-per-byte、fertility、多语言 parity 与下游任务联合进行，强调固定算力比较与分词器审计。",
+        "limitation": "多语言公平与词表尾部覆盖仍不理想，模板与特殊 token 的接口兼容性带来新风险。",
+        "nodes": [
+          "core.token.vocab",
+          "core.token.embedding",
+          "core.token.eval"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "前沿包括无分词器动态分块、按语言与模态自适应词表、词表扩展与持续学习、把分词器与模型联合训练；表示侧则用稀疏自编码器、线性探针与机制电路研究概念方向、事实存储与多义叠加，并探索可解释特征用于监控与安全干预。",
+        "limitation": "新方法多在学术规模验证，工业替换成本高；可解释性结论常被质疑稳定性与外推性。",
+        "nodes": [
+          "core.token.repr",
+          "core.token.algorithms",
+          "core.arch.theory"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括：固定算力下最优词表大小与训练 token 数如何联合缩放，是否存在跨语言的最优分配？无分词器架构能否在千亿规模匹配 BPE 的效率与质量？嵌入与输出权重绑定应如何随模型规模取舍？稀疏自编码器特征是否稳定、可因果干预并足以支持安全应用？",
+        "limitation": "不同研究采用不同模型、数据与评测，结论可比性与复现性不足。",
+        "nodes": [
+          "core.token.vocab",
+          "core.token.repr",
+          "core.token.eval"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：BPE vs WordPiece vs Unigram",
+        "summary": "BPE 以频次合并、WordPiece 以似然增益、Unigram 以概率模型剪枝与采样；三者在压缩、鲁棒性与实现复杂度上各有取舍，SentencePiece 使它们在同一框架下可比。",
+        "nodes": [
+          "core.token.algorithms"
+        ]
+      },
+      {
+        "title": "并行路线：子词 vs 字符/字节与无分词器",
+        "summary": "子词以固定词表换取语义密度；字节级消除 OOV 但拉长序列；动态分块的无分词器方案试图同时获得效率与韧性，仍处早期。",
+        "nodes": [
+          "core.token.algorithms",
+          "core.token.eval"
+        ]
+      },
+      {
+        "title": "并行路线：静态词向量 vs 上下文表示与线性特征",
+        "summary": "静态嵌入用共现学习词义，上下文模型按语境更新；线性表示、叠加与稀疏自编码器进一步追问表示空间的几何与可解释结构。",
+        "nodes": [
+          "core.token.embedding",
+          "core.token.repr"
+        ]
+      }
+    ],
+    "open": [
+      "固定训练算力下最优词表大小与 token 数如何联合缩放，是否存在跨语言的最优分配？",
+      "无分词器或动态分块架构能否在千亿参数规模匹配 BPE 的效率与下游质量？",
+      "输入嵌入与输出头权重绑定应如何随模型规模、词表大小与训练数据量取舍？",
+      "稀疏自编码器提取的特征能否被独立复现、因果干预并可靠用于安全监控？"
+    ],
+    "sources": [
+      "bpe-2015",
+      "sentencepiece-2018",
+      "tokenization-compression-2024",
+      "linear-rep-2023"
+    ]
+  },
+  {
+    "id": "story.core.pretrain",
+    "domain": "core",
+    "branch": "core.pretrain",
+    "title": "从语言建模到规模化基座：预训练范式演进",
+    "question": "如何用大规模数据与算力，以可预测的方式训练出通用、可迁移的基座模型？",
+    "summary": "预训练从统计语言模型与任务特定监督出发，经 Transformer、自回归目标与规模化训练，演化为数据、算力与算法协同的工程。主线围绕目标选择（掩码与自回归）、缩放律（Kaplan、Chinchilla、数据受限与推理最优）、数据治理（清洗、去重、配比、合成）与评估科学展开。架构、数据与算力互相约束，最优配方随规模与部署成本持续变化。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "在深度预训练之前，NLP 以任务特定监督、统计语言模型与词向量为主：n-gram 受数据稀疏限制，词向量提供通用表示但缺少上下文，任务模型需要大量标注。无标注文本的规模优势已经显现，如何用自监督目标学习通用表示成为核心问题。",
+        "limitation": "标注成本高、任务间迁移弱，统计模型难以利用长上下文与深层表示。",
+        "nodes": [
+          "fnd.nlp.lm",
+          "fnd.nlp.words",
+          "fnd.nlp.tasks"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "最大似然语言建模把文本概率分解为条件预测，交叉熵与困惑度给出统一训练目标；信息论视角将其视为压缩与预测。word2vec、ELMo 与 RNN/LSTM 语言模型展示大规模无标注语料可以学到可迁移表示；早期缩放观察提示参数、数据与算力存在可预测关系。",
+        "limitation": "循环语言模型训练慢且长程依赖弱，目标函数如何对应下游能力仍缺乏理论保证。",
+        "nodes": [
+          "core.pretrain.objective",
+          "core.pretrain.scaling",
+          "fnd.math.information"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "2018–2019 年，GPT 以 Transformer 解码器做自回归预训练，BERT 以双向编码器加 MLM 学习通用表示，T5 统一 encoder-decoder 与 span corruption。模型规模从亿级走向百亿，预训练加微调成为标准范式，Web 数据清洗（C4）与多源语料（The Pile）也开始系统化。",
+        "limitation": "目标与架构尚未收敛，数据来源与清洗不透明，基准有限且易过拟合。",
+        "nodes": [
+          "core.pretrain.objective",
+          "core.pretrain.sources",
+          "core.arch.attention"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "2020 年 GPT-3 175B 展示少样本学习，但训练算力与数据量急剧上升：高质量文本有限、数据重复与污染、超参不稳、单次训练成本巨大。Kaplan 缩放律建议优先扩大模型，随后 Chinchilla 指出数据与参数需约 20 比 1 均衡，显示资源分配本身成为核心科学与工程问题。",
+        "limitation": "缩放律拟合依赖特定协议，数据质量与分布未进入模型，训练稳定性拖慢大规模实验。",
+        "nodes": [
+          "core.pretrain.scaling",
+          "core.pretrain.sources",
+          "core.pretrain.optim"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "Chinchilla 用等算力超越 Gopher，GPT-4 展示可预测的能力扩展；Llama 系列以开放权重和 RMSNorm、SwiGLU、RoPE 等现代配方降低复现门槛；DeepSeek-V3、Mixtral 用 MoE 稀疏扩展；Dolma、FineWeb、DCLM 等公开万亿 token 级语料与受控基线，把数据策略变成可比较的研究对象。",
+        "limitation": "开放数据仍以网页为主，长尾与多语言不足；MoE 与超大模型服务成本高，评测可比性受污染影响。",
+        "nodes": [
+          "core.pretrain.scaling",
+          "core.pretrain.reports",
+          "core.pretrain.quality",
+          "core.arch.moe"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "预训练路线分化：目标上 decoder-only 自回归成为主流，但 encoder-only、encoder-decoder、FIM 与多 token 预测仍有空间；规模上稠密与 MoE、全精度与低精度、固定训练长度与过训练及推理最优并存；数据上网页过滤、精选高质量、合成数据与领域 mid-training 形成不同配比。",
+        "limitation": "各路线依赖不同数据与算力口径，最优方案随部署成本与任务变化，难以直接比较。",
+        "nodes": [
+          "core.pretrain.reports",
+          "core.pretrain.objective",
+          "core.pretrain.mixture",
+          "core.pretrain.synthetic"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "当前基座训练通常包含：大规模清洗去重语料、数万亿 token 的自回归预训练、高质量与合成数据配比、长上下文 mid-training，以及 SFT 与 RLHF 后训练。缩放律（数据受限、推理感知、低精度）用于规划资源；开放模型报告（Llama 3、OLMo 2、DeepSeek-V3、Qwen3）成为可复现与审计的共同基础。",
+        "limitation": "高质量数据接近瓶颈，合成数据与低精度带来新风险，训练成本与能耗仍巨大。",
+        "nodes": [
+          "core.pretrain.midtrain",
+          "core.pretrain.reports",
+          "core.pretrain.optim",
+          "core.pretrain.eval"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "前沿围绕数据墙与可持续扩展：重复训练、累积真实与合成数据、模型崩溃缓解、可验证合成数据与多模态及私有数据；缩放律向 MoE、词表、精度、推理成本与测试时计算扩展；评测方法学应对污染、饱和与突现指标争议；2025–2026 年还出现 MoE upcycling 缩放与门控理论等新线索。",
+        "limitation": "外推假设常在新数据分布或架构上失效，合成数据长期效应与稀疏模型效率仍有争议。",
+        "nodes": [
+          "core.pretrain.frontier",
+          "core.pretrain.synthetic",
+          "core.pretrain.scaling"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括：高质量数据耗尽后，重复、合成与多模态数据的最优组合是什么，模型崩溃在何种条件下可避免？缩放律能否同时建模数据质量、分布偏移与 MoE 稀疏性，并可靠外推到新架构？在推理成本主导的部署下，训练最优与推理最优如何统一？怎样建立抗污染、可复现的基础模型评估与数据治理标准？",
+        "limitation": "实验成本高、数据与算力不可比，公开结果常有污染与选择性报告风险。",
+        "nodes": [
+          "core.pretrain.frontier",
+          "core.pretrain.eval",
+          "core.pretrain.scaling"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：Kaplan vs Chinchilla 与后续修正",
+        "summary": "Kaplan 优先扩大参数，Chinchilla 强调约 20 token 每参数的均衡；此后数据受限重复、固定日程过训练、推理感知与低精度、MoE 缩放不断修正最优配比。",
+        "nodes": [
+          "core.pretrain.scaling"
+        ]
+      },
+      {
+        "title": "并行路线：掩码/去噪目标 vs 自回归目标",
+        "summary": "BERT、T5、ELECTRA 用双向或去噪目标擅长表示；GPT 与 Llama 用自回归统一生成与上下文学习，FIM 与多 token 预测继续扩展自回归目标边界。",
+        "nodes": [
+          "core.pretrain.objective"
+        ]
+      },
+      {
+        "title": "并行路线：网页规模数据 vs 精选与合成数据",
+        "summary": "网页清洗提供规模与多样性；精选高质量、领域与合成数据提升效率与特定能力，但过滤过度、合成偏差与模型崩溃构成约束。",
+        "nodes": [
+          "core.pretrain.sources",
+          "core.pretrain.quality",
+          "core.pretrain.synthetic"
+        ]
+      }
+    ],
+    "open": [
+      "高质量数据耗尽后，重复、合成与多模态数据的最优组合是什么，模型崩溃在何种条件下可避免？",
+      "缩放律能否同时建模数据质量、分布偏移与 MoE 稀疏性，并可靠外推到新架构？",
+      "当推理成本主导部署时，训练最优与推理最优如何统一为可操作的工作点选择？",
+      "如何建立抗污染、可复现且能覆盖长上下文与 Agent 能力的基础模型评估与数据治理标准？"
+    ],
+    "sources": [
+      "gpt3-2020",
+      "chinchilla-2022",
+      "llama3-2024",
+      "deepseek-v3-2024"
+    ]
+  },
+  {
+    "id": "story.core.posttrain",
+    "domain": "core",
+    "branch": "core.posttrain",
+    "title": "从指令微调到可信对齐：模型塑造的演进主线",
+    "question": "如何在不牺牲原有能力的前提下，把基座模型塑造成遵循指令、符合人类偏好且行为可控的助手？",
+    "summary": "后训练把在海量文本上优化下一词预测的模型转化为可用助手。主线从指令微调与人工偏好标注出发，经历 RLHF 的奖励建模—策略优化闭环、DPO 家族的离线简化，再到 RLAIF、宪法式规范、安全行为控制与可验证奖励推理。核心张力是监督的可扩展性、奖励失配与能力回退；并行路线贯穿在线 RL 与离线偏好优化、人类反馈与 AI 反馈、精选示范与规模合成。",
+    "sources": [
+      "instructgpt-2022",
+      "dpo-2023",
+      "rlhf-survey-2023",
+      "tulu3-2024"
+    ],
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "预训练模型只优化语料上的下一词分布，并不学习意图：它可能续写有害内容、忽视指令、给出冗长或不切题的回答。要成为助手，需要把“什么算好回答”的外部偏好变成训练信号，由此引出指令示范、成对偏好与行为约束三类数据，以及如何在保持预训练知识与推理能力的同时改变行为的问题。",
+        "limitation": "人类偏好难以完整表述，标注成本随任务与规模增长，而“好回答”的定义随任务与人群变化。",
+        "nodes": [
+          "core.pretrain.objective",
+          "core.posttrain.sft"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "监督微调把指令遵循表述为条件分布拟合；偏好学习进一步假设成对判断来自潜在标量奖励（Bradley–Terry），RLHF 在 KL 正则下求解最优策略，形成“奖励模型 + 策略优化”的框架，也为 DPO 的隐式奖励闭式推导与对齐理论中的可辨识性讨论提供出发点。",
+        "limitation": "偏好可传递、标量效用可表示与离线分布一致等假设在真实数据中常被违反。",
+        "nodes": [
+          "core.posttrain.sft",
+          "core.posttrain.reward",
+          "core.posttrain.theory"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "2017–2022 年间，Christiano 用成对比较学习奖励函数，Ziegler 与 Stiennon 把强化学习用于语言生成与摘要，InstructGPT 确立 SFT→奖励模型→PPO 的三阶段流水线；另一路径上 FLAN 以多任务模板、Self-Instruct 以模型自举生成指令，探索低成本扩展指令微调覆盖面的方式。",
+        "limitation": "三阶段流水线依赖昂贵人工标注与难以稳定的 PPO，奖励模型的覆盖和容量也限制了扩展。",
+        "nodes": [
+          "core.posttrain.reward",
+          "core.posttrain.rlhf",
+          "core.posttrain.sft"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "当策略被过度优化于奖励模型时，真实偏好会先升后降；PPO 需要价值网络与在线 rollout，显存与工程复杂度高；偏好标注难以快速扩展到新领域，有用性与无害性目标互相挤压，安全训练还可能引入过度拒答与能力回退。这些瓶颈共同推动更便宜的离线和自动化替代方案。",
+        "limitation": "奖励 hacking、长度偏置与 KL 超参敏感使训练难以复现，安全—有用性的权衡缺乏统一度量。",
+        "nodes": [
+          "core.posttrain.reward",
+          "core.posttrain.rlhf",
+          "core.posttrain.dpo"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "2022–2023 年出现两条突破：DPO 利用 KL 正则最优策略的闭式关系，把偏好优化化成仅依赖策略与参考模型对数概率的监督式损失，省去显式 RM 与在线 RL；Constitutional AI 与 RLAIF 用模型反馈及书面宪法替代大部分人工标注，显著降低成本并提供显式的规范控制入口。",
+        "limitation": "离线 DPO 缺少探索、易受分布偏移与长度偏置影响；AI 反馈继承裁判模型偏差并可能被规范漏洞绕过。",
+        "nodes": [
+          "core.posttrain.dpo",
+          "core.posttrain.rlhf",
+          "core.posttrain.theory"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "此后方法分化为多条并行路线：在线 PPO/RLVR 与离线 DPO、IPO、KTO、ORPO、SimPO；人类反馈与 AI 反馈及宪法式规范；全参微调与 LoRA、QLoRA、蒸馏；通用偏好奖励与可验证奖励。安全后训练也逐步从通用能力训练中分阶段抽出，以显式红队与规范推理处理拒答行为。",
+        "limitation": "路线间的数据、计算预算与评测协议不一致，跨论文比较常把预算差异误读为方法优势。",
+        "nodes": [
+          "core.posttrain.dpo",
+          "core.posttrain.peft",
+          "core.posttrain.behavior"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "2024–2025 年的开源与工业配方趋于多阶段流水线：持续预训练与 SFT 之后，组合偏好优化、可验证奖励强化学习与安全微调；Tulu 3、Llama 3 等报告公开数据配比、KL 调度与逐阶段消融，评估也从单一胜率扩展到能力回退、安全红队与校准，并强调训练数据的透明度。",
+        "limitation": "阶段叠加造成归因困难，能力税、过度拒答与奖励过优化随规模和优化强度放大。",
+        "nodes": [
+          "core.posttrain.sft",
+          "core.posttrain.dpo",
+          "core.posttrain.behavior",
+          "core.posttrain.eval"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "2025–2026 年前沿集中在可扩展监督与规范推理：Deliberative Alignment 让模型显式推理安全规范后再回答，debate 与弱到强泛化探索能力超越监督者时的监督信号，自博弈与合成数据持续扩充偏好与可验证数据，推理强化学习与偏好优化开始在同一后训练流水线中协同。",
+        "limitation": "这些方法多在小规模或特定规范下验证，面临欺骗性对齐、规范解释不一致与监督失效的风险。",
+        "nodes": [
+          "core.posttrain.theory",
+          "core.posttrain.behavior",
+          "core.posttrain.eval"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括：在偏好异质与不可传递时如何定义可操作的对齐目标？能否用可验证指标同时约束奖励 hacking、长度偏置与过度拒答？多阶段后训练的能力回退如何分解为数据、算法与优化噪声？弱到强与辩论式监督在真正超越监督者的模型上是否仍有可靠增益？",
+        "limitation": "现有基准难以覆盖部署长尾，理论假设与工程实践之间仍缺少可证伪的闭环验证。",
+        "nodes": [
+          "core.posttrain.theory",
+          "core.posttrain.eval",
+          "core.posttrain.behavior"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：在线 RLHF 与离线偏好优化",
+        "summary": "在线 RLHF 保留显式奖励模型与策略采样，能够探索并利用可扩展的奖励信号；DPO 家族以闭式损失直接拟合偏好，工程更简单稳定但依赖离线数据并受分布偏移约束，二者长期并存并在迭代/在线变体中相互借鉴。",
+        "nodes": [
+          "core.posttrain.rlhf",
+          "core.posttrain.dpo"
+        ]
+      },
+      {
+        "title": "并行路线：人类反馈与 AI 反馈/宪法式规范",
+        "summary": "RLHF 依赖人工偏好与红队，RLAIF 与 Constitutional AI 用模型反馈及书面原则扩展监督规模并提高一致性，代价是继承裁判偏差且需要处理规范解释与覆盖边界。",
+        "nodes": [
+          "core.posttrain.rlhf",
+          "core.posttrain.theory"
+        ]
+      },
+      {
+        "title": "并行路线：指令数据规模扩展与精选假说",
+        "summary": "FLAN、Self-Instruct 与合成数据倾向扩大任务与模板覆盖以换取零样本迁移，LIMA 则主张少量精选示范即可释放预训练能力；实际配方通常混合人工高质量种子、模板化任务与过滤后的合成数据。",
+        "nodes": [
+          "core.posttrain.sft",
+          "core.posttrain.peft"
+        ]
+      }
+    ],
+    "open": [
+      "在相同数据与计算预算下，在线 RLHF 相对 DPO 家族在分布外与多轮任务上的胜率差距能否稳定复现？",
+      "如何用可验证指标同时约束 reward hacking、长度偏置与过度拒答，而不显著牺牲有用性？",
+      "多阶段后训练造成的能力回退如何归因到数据配方、优化目标与训练噪声？",
+      "可扩展监督（debate、弱到强泛化）在能力超越监督者的模型上是否保持可靠增益？"
+    ]
+  },
+  {
+    "id": "story.core.rl",
+    "domain": "core",
+    "branch": "core.rl",
+    "title": "从 MDP 到 RLVR：策略优化的数学主线与训练动力学",
+    "question": "如何以试错和奖励反馈优化序列决策，并把这一框架可靠扩展到长序列、大动作空间的语言模型？",
+    "summary": "强化学习以 MDP 与 Bellman 方程刻画序列决策，经动态规划、策略梯度、Actor-Critic 与值函数方法发展出 DQN、TRPO、PPO、SAC 等经典算法。LLM 将其重写为 token 级 MDP：RLHF 引入学习奖励，RLVR 引入可验证奖励，GRPO、DAPO、GSPO 等围绕组内优势、裁剪、KL 与归一化演化。主线贯穿偏差—方差、探索、信用分配与稳定性这些不变问题。",
+    "sources": [
+      "sutton-barto-2018",
+      "ppo-2017",
+      "deepseekmath-2024",
+      "dapo-2025"
+    ],
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "序列决策要求在环境模型未知时通过交互与奖励学习策略。监督学习假设样本独立同分布，难以处理延迟奖励、探索与长程后果；把语言生成、多轮对话和工具调用视为决策过程，使强化学习成为优化模型行为的自然框架，并引出奖励设计与采样成本问题。",
+        "limitation": "奖励稀疏或不可微、环境交互昂贵，监督目标与决策目标之间存在结构差异。",
+        "nodes": [
+          "core.rl.foundations",
+          "core.rl.llm-rl"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "MDP、折扣回报与 Bellman 最优方程给出值函数与策略的递归定义；策略梯度定理把期望回报梯度写成 log 策略分数对优势的加权，KL 正则与信任域提供受约束策略改进的理论基础，重要性采样与偏差—方差权衡则支撑离策略与函数逼近下的算法设计。",
+        "limitation": "理论保证依赖精确值函数与表格/小函数类假设，深度逼近与离策略数据会破坏前提。",
+        "nodes": [
+          "core.rl.foundations",
+          "core.rl.policy-gradient",
+          "core.rl.theory"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "早期方法从动态规划、蒙特卡洛与时序差分扩展到 REINFORCE 与 Actor-Critic；深度 RL 以神经网络逼近值函数与策略，DQN 用回放和目标网络稳定 Q 学习，TRPO 引入信任域，PPO 以裁剪目标简化近端优化，SAC 以最大熵和双 Q 处理连续控制。",
+        "limitation": "样本效率低、超参敏感，稀疏奖励与连续控制仍难以稳定扩展到复杂长程任务。",
+        "nodes": [
+          "core.rl.policy-gradient",
+          "core.rl.algorithms"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "深度 RL 面临高方差梯度、自举偏差、离策略分布偏移和长程信用分配；离线 RL 无法探索且受数据外动作外推误差困扰，函数逼近与自举、离策略结合还会出现 deadly triad。把经典方法直接用于 LLM 时，巨大动作空间、长轨迹和稀疏终端奖励进一步放大这些问题。",
+        "limitation": "方差与不稳定性导致训练崩溃、策略坍缩和评估失真，薄弱调参难以根治。",
+        "nodes": [
+          "core.rl.algorithms",
+          "core.rl.offline",
+          "core.rl.credit"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "PPO 的裁剪目标与 GAE 成为深度 RL 与 RLHF 的通用基线；Christiano 与 InstructGPT 将偏好奖励模型接入 PPO，把大模型对齐变成大规模 RL 工程；GRPO 进一步以组内相对优势去掉 critic，使可验证奖励的推理强化学习在算力与显存上变得可扩展。",
+        "limitation": "PPO/GRPO 的稳定性仍依赖实现细节与奖励设计，奖励 hacking 与长度偏置持续存在。",
+        "nodes": [
+          "core.rl.llm-rl",
+          "core.rl.policy-opt",
+          "core.rl.rlvr"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "方法分成并行路线：学习型奖励模型与可验证 verifier 奖励；结果奖励 ORM 与过程奖励 PRM；在线 PPO/GRPO 与离线 DPO/模仿学习；有 critic 的 PPO 与无 critic 的 GRPO；token 级重要性比与序列级比值（GSPO）。它们在奖励来源、方差控制与工程成本上作出不同假设。",
+        "limitation": "路线间常因数据、预算和评测不一致而难以定论，缺乏统一的统计比较协议。",
+        "nodes": [
+          "core.rl.rlvr",
+          "core.rl.policy-opt",
+          "core.rl.offline"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "2025 年起 RLVR 与 GRPO 家族成为推理模型训练的主流配方，DAPO 等在采样过滤、clip-higher、token 级损失与超长奖励整形上系统化改进；多轮 Agentic RL 与工具环境训练兴起，verl、OpenRLHF 等系统把 rollout、训练与奖励服务解耦，支撑异步大规模训练。",
+        "limitation": "熵坍缩、长度膨胀、探索不足与真实环境成本成为规模化瓶颈，稳定性依赖大量调参经验。",
+        "nodes": [
+          "core.rl.rlvr",
+          "core.rl.policy-opt",
+          "core.rl.agentic"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "前沿聚焦长程与多轮信用分配、过程奖励与推理链一致性、按难度分组的鲁棒采样与锐度感知优化、Agent 环境与沙箱规模化，以及 RL 是否扩展能力边界与如何维持探索多样性等理论与经验问题。",
+        "limitation": "方法碎片化且缺少统一理论；环境真实性与奖励可验证性限制了向开放任务的扩展。",
+        "nodes": [
+          "core.rl.credit",
+          "core.rl.agentic",
+          "core.rl.rlvr",
+          "core.rl.theory"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括：RLVR 的提升究竟来自新能力还是基座分布的概率重加权？组相对优势与序列级比值的偏差—方差是否有闭式刻画？长程多轮任务中如何避免信用弥散与探索坍缩？如何设计可扩展且抗 reward hacking 的奖励机制并在不同规模间外推训练预算？",
+        "limitation": "现有诊断多为经验曲线，缺少可证伪的预测和跨规模验证。",
+        "nodes": [
+          "core.rl.theory",
+          "core.rl.policy-opt",
+          "core.rl.credit"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：有 critic 的 PPO 与无 critic 的 GRPO",
+        "summary": "PPO/Actor-Critic 用学习到的价值函数提供低方差优势与 token 级信用，但增加显存和拟合难度；GRPO 用同组回答的平均奖励作基线，省去 critic，却依赖组采样规模和奖励分布。",
+        "nodes": [
+          "core.rl.llm-rl",
+          "core.rl.policy-opt"
+        ]
+      },
+      {
+        "title": "并行路线：ORM vs PRM，以及学习奖励 vs 可验证奖励",
+        "summary": "结果奖励模型 ORM 只看最终答案、易扩展但信号稀疏；过程奖励模型 PRM 提供步骤级信号但标注昂贵且易被投机；学习型 RM 覆盖主观质量但可被 hacking，而可验证奖励客观可扩展却受限于有真值的任务域。",
+        "nodes": [
+          "core.rl.llm-rl",
+          "core.rl.rlvr",
+          "core.rl.credit"
+        ]
+      },
+      {
+        "title": "并行路线：在线 on-policy 采样与离线偏好/模仿学习",
+        "summary": "在线方法周期性采样并优化当前策略，能探索但成本高、方差大；离线方法从固定轨迹或偏好对学习，数据复用高但受分布偏移与外推误差约束。",
+        "nodes": [
+          "core.rl.llm-rl",
+          "core.rl.offline"
+        ]
+      }
+    ],
+    "open": [
+      "组内相对优势在奖励重尾与零方差组下会产生何种系统偏差，能否给出更优的无偏估计？",
+      "RL 提升 pass@1 同时压低 pass@k 是否可作为能力边界的判据，并在不同规模与任务上复现？",
+      "token 级与序列级重要性比值的偏差—方差权衡是否存在与模型结构（稠密/MoE）无关的最优粒度？",
+      "多轮 Agentic RL 中，过程奖励与结果奖励的组合能否在相同预算下稳定优于纯结果奖励？"
+    ]
+  },
+  {
+    "id": "story.core.reasoning",
+    "domain": "core",
+    "branch": "core.reasoning",
+    "title": "从提示式思维链到推理强化学习：Test-Time Scaling 演进主线",
+    "question": "模型能否在推理时投入更多计算来思考、验证并解决难题？",
+    "summary": "这条主线从“直接回答”失败的背景出发，经思维链提示、采样与搜索、过程监督与验证器，走到可验证奖励强化学习与长思维链推理；并行存在提示式推理与 RL 推理、PRM 与 ORM、并行采样与顺序长思考等多条竞争路线，最终汇入按难度分配推理预算的 Test-Time Scaling，并留下忠实性与过度思考的未解问题。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "标准自回归模型倾向直接给出答案，在需要多步算术、符号操作和常识链式推理的任务上准确率很低；早期评测与提示研究把问题定位为缺少中间计算与错误检查，而不是单纯知识不足。",
+        "limitation": "缺少可解释的中间步骤，错误难以定位，也无法在推理阶段通过追加计算补救。",
+        "nodes": [
+          "core.reasoning.cot",
+          "core.reasoning.limits"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "语言模型按 token 条件概率分解序列，生成长度为推理提供额外前向计算；从概率角度，多次采样可近似边缘化潜在推理路径，验证器可视为对候选解的条件概率估计，强化学习则把推理过程视为带终局奖励的序列决策。",
+        "limitation": "理论只说明“可能”，未给出采样、验证与长度之间的最优预算分配，也难以刻画推理文本与内部计算的因果对应。",
+        "nodes": [
+          "core.reasoning.cot",
+          "core.reasoning.search",
+          "core.reasoning.supervision"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "Wei 等人的少样本 CoT 与 Kojima 等人的零样本触发提示让模型显式写出推理步骤；Self-Consistency 通过多链投票提升准确率，ToT 引入树搜索，PoT/PAL 与 ReAct 开始把计算与工具执行外包给外部系统。",
+        "limitation": "这些方法仍依赖提示与手工流程，收益随任务与模型规模波动，错误链会级联且缺少可靠的步骤级信号。",
+        "nodes": [
+          "core.reasoning.cot",
+          "core.reasoning.search",
+          "core.reasoning.tools"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "单条 CoT 的中间错误无法定位，结果监督只在最终答案上给稀疏奖励；自我修正缺少外部反馈而难以奏效；并行采样的 pass@k 覆盖提升无法自动转化为 maj@k 准确率，人类步骤标注又昂贵又难扩展。",
+        "limitation": "验证器可靠性、过程标注成本与选择瓶颈限制了测试时计算的收益，模型还会用表面格式投机奖励。",
+        "nodes": [
+          "core.reasoning.supervision",
+          "core.reasoning.verifier",
+          "core.reasoning.limits",
+          "core.reasoning.search"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "Let's Verify Step by Step 的 PRM800K 证明过程监督可训练更强验证器，Math-Shepherd 自动化步骤标注；STaR/ReST^EM 用拒绝采样自训练；DeepSeek-R1-Zero 与 Kimi k1.5 以可验证奖励和简化 RL 训练出长 CoT，Snell 等人则表明按难度分配测试时计算可胜过大模型。",
+        "limitation": "突破集中在数学、代码等可验证域，RL 奖励可被投机、训练成本高，且长 CoT 带来显著推理开销。",
+        "nodes": [
+          "core.reasoning.rl",
+          "core.reasoning.tts",
+          "core.reasoning.supervision"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "路线一沿提示与搜索扩展，用 CoT、自洽性、ToT、验证器重排提升现成模型；路线二用 RLVR 与长 CoT 训练改变模型能力本身。监督上分化为过程奖励 PRM 与结果奖励 ORM，测试时扩展分化为并行采样与顺序长思考。",
+        "limitation": "路线各有适用域：提示式受基座能力上限约束，RL 式依赖可验证奖励，PRM 泛化弱、ORM 选择差。",
+        "nodes": [
+          "core.reasoning.cot",
+          "core.reasoning.rl",
+          "core.reasoning.search",
+          "core.reasoning.tts"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "主流推理系统采用混合配方：基座先做长 CoT 冷启动与 SFT，再用 RLVR 强化，推理时按预算使用长思维链、验证器、Best-of-N 与工具调用；s1/budget forcing 与 Qwen3 等探索思考/非思考模式切换，效率方法开始进入产品。",
+        "limitation": "系统复杂、成本高且难复现，各阶段贡献难以归因；验证器与奖励模型可能过拟合评测分布，长度控制仍是人工调参。",
+        "nodes": [
+          "core.reasoning.rl",
+          "core.reasoning.tts",
+          "core.reasoning.verifier",
+          "core.reasoning.tools"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "2025–2026 的前沿包括：长 CoT 与测试时扩展的 scaling law、按难度自适应预算与过度思考抑制、过程奖励与验证器的自动扩展、工具集成与环境交互 RL、无数据自我博弈，以及 CoT 忠实性和推理模型安全监控。",
+        "limitation": "许多结论来自特定基准与受控任务，跨域泛化与规模化可复现性尚未解决，忠实性监控假设受到实证挑战。",
+        "nodes": [
+          "core.reasoning.tts",
+          "core.reasoning.limits",
+          "core.reasoning.tools",
+          "core.reasoning.supervision"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "关键未决问题包括：固定 token/FLOP 预算下顺序长 CoT 与并行采样如何最优切换；如何训练能随采样规模扩展的验证器；RLVR 能否从数学代码迁移到开放域而不损害通用能力；以及 CoT 在何种条件下可作为可信的监控接口。",
+        "limitation": "现有证据多来自小规模或单一基准，缺乏统一计算口径与忠实性度量，答案仍将随模型与任务而变化。",
+        "nodes": [
+          "core.reasoning.limits",
+          "core.reasoning.verifier",
+          "core.reasoning.rl",
+          "core.reasoning.tts"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：提示式推理（CoT → Self-Consistency/ToT → 验证器重排）",
+        "summary": "不改变模型权重，靠提示、采样与搜索在推理时挖掘基座潜力；优点是即插即用、可解释，缺点是受基座能力上限约束且搜索与验证成本高。",
+        "nodes": [
+          "core.reasoning.cot",
+          "core.reasoning.search",
+          "core.reasoning.verifier"
+        ]
+      },
+      {
+        "title": "并行路线：推理强化学习（STaR/拒绝采样 → RLVR → 长 CoT RL）",
+        "summary": "用训练改变模型策略，使长思维链、回溯与自我验证成为内化行为；优点是推理时可短可长且能突破提示上限，缺点是依赖可验证奖励与高昂训练成本。",
+        "nodes": [
+          "core.reasoning.rl",
+          "core.reasoning.tts",
+          "core.reasoning.supervision"
+        ]
+      },
+      {
+        "title": "并行路线：过程监督 PRM vs 结果监督 ORM",
+        "summary": "PRM 提供步骤级信用，利于搜索、早停与防错，但标注昂贵且跨分布泛化难；ORM 简单可扩展，但稀疏且易被表面特征欺骗，两者在实际系统中常混合使用。",
+        "nodes": [
+          "core.reasoning.supervision",
+          "core.reasoning.verifier",
+          "core.reasoning.search"
+        ]
+      }
+    ],
+    "open": [
+      "在固定推理 token/FLOP 预算下，顺序长 CoT 与并行采样/搜索的最优配比如何随任务难度变化，能否有可验证的预测器？",
+      "验证器的判别能力能否随采样数 N 持续扩展，而不被分布外奖励黑客与选择瓶颈饱和？",
+      "RLVR 在数学与代码上的推理提升在多大程度上迁移到开放域任务，且不损害通用对齐能力？",
+      "CoT 的忠实性如何量化与提升，能否在安全监控中把推理文本作为可靠证据？"
+    ],
+    "sources": [
+      "cot-2022",
+      "lets-verify-2023",
+      "deepseek-r1-2025",
+      "snell-2024-tts"
+    ]
+  },
+  {
+    "id": "story.core.mm",
+    "domain": "core",
+    "branch": "core.mm",
+    "title": "从对比对齐到任意到任意：多模态理解、生成与行动演进主线",
+    "question": "如何统一图像、语音、视频与文本的理解、生成和行动？",
+    "summary": "主线从各模态独立建模出发，经 ViT/CLIP/扩散模型与 Whisper 突破，进入视觉指令微调 VLM 与潜空间视频生成；随后分化出对比对齐与生成式对齐、扩散与自回归路线、理解中心 VLM 与原生统一模型，并延伸到 VLA 具身智能与端侧效率，最终指向任意到任意与真实世界行动，同时暴露幻觉、偏差与安全缺口。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "计算机视觉、语音与语言长期由独立模型与任务管线处理，图像分类、检测、ASR 与 TTS 各自为政；跨模态信息无法共享表示，理解与生成割裂，人工特征与专用解码器难以利用大规模图文与音频数据。",
+        "limitation": "模态间缺少统一接口，任务迁移成本高，也无法做开放指令式的跨模态推理与生成。",
+        "nodes": [
+          "core.mm.vision",
+          "core.mm.audio",
+          "core.mm.generation"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "表示学习与对比目标把不同模态映射到共同嵌入空间，扩散与流匹配提供从噪声生成复杂分布的连续过程，自回归语言模型则通过离散 token 统一序列建模；这些理论共同回答“如何对齐”和“如何生成”两个基本问题。",
+        "limitation": "对比表示偏向全局语义、生成目标偏向像素/波形保真，两者目标不一致，统一建模缺少成熟理论。",
+        "nodes": [
+          "core.mm.alignment",
+          "core.mm.generation",
+          "core.mm.vision"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "ViT 将 Transformer 引入视觉，CLIP/ALIGN 用大规模图文对比学习实现零样本识别，DDPM 与潜空间扩散 LDM 奠定图像生成，Whisper 以弱监督统一语音识别，Flamingo 与 BLIP-2 探索把视觉接入语言模型。",
+        "limitation": "多为专用模型或两阶段拼接，视觉接口简陋，分辨率固定，长视频与实时音频尚未覆盖。",
+        "nodes": [
+          "core.mm.alignment",
+          "core.mm.audio",
+          "core.mm.generation",
+          "core.mm.vlm"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "VLM 受限于视觉 token 接口与分辨率，高分辨率与长视频使 token 数爆炸；对比编码缺乏细粒度语义，模型依赖语言先验产生幻觉；理解与生成的表示目标冲突，多模态评估又缺少覆盖组合推理、幻觉与安全的可靠基准。",
+        "limitation": "token 成本、表示冲突、数据偏差与评测失真相互叠加，单靠增大模型或分辨率难以解决。",
+        "nodes": [
+          "core.mm.vlm",
+          "core.mm.video",
+          "core.mm.eval",
+          "core.mm.unified"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "LLaVA 用视觉指令微调开启开源 VLM 范式，SigLIP/动态分辨率与 Qwen2-VL 提升感知，DiT 与 Rectified Flow 推动图像/视频生成可扩展化，Chameleon/Emu3 探索统一离散 token，RT-2 把 VLM 迁移到机器人动作，GPT-4o 与 Gemini 走向原生多模态。",
+        "limitation": "突破分散在不同路线，统一模型的能力常此消彼长；机器人数据稀缺，实时全模态推理成本仍然很高。",
+        "nodes": [
+          "core.mm.vlm",
+          "core.mm.generation",
+          "core.mm.unified",
+          "core.mm.embodied"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "对齐上分为对比学习（CLIP/SigLIP）与生成式/描述式对齐；生成上分为扩散/流匹配与自回归离散 token；架构上分为以 LLaVA/Qwen-VL 为代表的理解中心 VLM，以及 Chameleon、Janus、Transfusion 等统一模型与模块化任意到任意系统。",
+        "limitation": "各路线评测口径不同，难直接比较；统一模型在理解与生成之间、模块化系统在误差传播上面临权衡。",
+        "nodes": [
+          "core.mm.alignment",
+          "core.mm.generation",
+          "core.mm.unified",
+          "core.mm.vlm"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "当前主流是“强视觉编码器 + 指令微调 VLM”（Qwen-VL、InternVL、LLaVA 系列）与“DiT/流匹配 + 高质量数据”的图像视频生成栈（SD3、CogVideoX、HunyuanVideo），语音采用 Whisper 类 ASR 加语音 LLM，机器人采用 OpenVLA/π0，端侧部署 MiniCPM-V/SmolVLM 类小模型。",
+        "limitation": "多数系统仍按模态或任务分立，跨模态联合记忆与长时一致性不足，推理成本高且评测难对齐真实体验。",
+        "nodes": [
+          "core.mm.vlm",
+          "core.mm.video",
+          "core.mm.audio",
+          "core.mm.embodied"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "2025–2026 前沿包括：混合自回归/扩散的统一任意到任意模型（Transfusion、Janus、Qwen2.5-Omni）、可交互全双工语音（Moshi）、长视频与世界模型、多模态推理强化学习、VLA 基础模型（Gemini Robotics）以及面向幻觉、偏差与安全的新评估。",
+        "limitation": "统一多模态的训练数据与算力门槛极高，世界模型主张与多模态推理能力仍缺严格证据，安全防护落后于能力扩展。",
+        "nodes": [
+          "core.mm.unified",
+          "core.mm.video",
+          "core.mm.audio",
+          "core.mm.eval"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题聚焦：统一模型能否同时达到专用模型的理解与生成水平；视频生成是否真正学到物理与因果；VLA 在跨形态与长程任务上的数据效率与安全性；多模态幻觉、人口统计偏差与视觉提示注入如何可靠度量与缓解。",
+        "limitation": "基准快速饱和且存在污染，真实世界部署的数据与安全反馈仍稀缺，结论对模型版本高度敏感。",
+        "nodes": [
+          "core.mm.unified",
+          "core.mm.embodied",
+          "core.mm.eval",
+          "core.mm.vlm"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：扩散/流匹配 vs 自回归离散 token 生成",
+        "summary": "扩散与流匹配擅长连续高保真图像/视频、支持 CFG 与少步蒸馏；自回归离散 token 与 LLM 架构同构、便于统一词表，但长序列误差累积且生成慢，实践中出现 Show-o、Transfusion 等混合方案。",
+        "nodes": [
+          "core.mm.generation",
+          "core.mm.unified",
+          "core.mm.video"
+        ]
+      },
+      {
+        "title": "并行路线：对比学习对齐 vs 生成式/描述式对齐",
+        "summary": "CLIP/SigLIP 以图文对比学习获得可迁移的共享嵌入，成本低、检索与零样本强但缺细粒度；生成式预训练与 caption 目标能学关系与细节，却需要更大模型并带来新的训练复杂度。",
+        "nodes": [
+          "core.mm.alignment",
+          "core.mm.vlm",
+          "core.mm.vision"
+        ]
+      },
+      {
+        "title": "并行路线：理解中心 VLM 与原生任意到任意",
+        "summary": "理解中心路线以视觉塔加投影接入 LLM，工程成熟、迭代快；原生任意到任意路线共享编码与解码，追求全模态输入输出与低延迟，但训练门槛高，且在单项能力上未必超过专用模型。",
+        "nodes": [
+          "core.mm.vlm",
+          "core.mm.unified",
+          "core.mm.audio"
+        ]
+      }
+    ],
+    "open": [
+      "统一任意到任意模型能否在不牺牲单模态理解与生成质量的前提下，覆盖图像、视频、音频与动作？",
+      "视频生成模型在什么条件下具备可验证的物理一致性与长时因果，而不仅是像素分布拟合？",
+      "VLA 模型能否通过跨形态数据与少量任务微调泛化到新机器人，并把动作失败率降到安全阈值？",
+      "如何建立抗污染、覆盖多模态幻觉、偏差与提示注入的统一评估协议？"
+    ],
+    "sources": [
+      "clip-2021",
+      "llava-2023",
+      "chameleon-2024",
+      "rt2-2023"
+    ]
+  },
+  {
+    "id": "story.sys.hw",
+    "domain": "systems",
+    "branch": "sys.hw",
+    "title": "从单核访存到万卡互联：AI 计算系统演进主线",
+    "question": "算力、带宽、互联、编译与存储如何共同决定训练与推理的效率上限？",
+    "summary": "AI 计算系统的演进围绕“把硬件峰值转化为有效算力”展开：从 SIMT 与存储层次、Roofline 模型，到 Tensor Core、NVLink/InfiniBand 互联、IO-aware 算子与编译栈。通用 GPU 与专用加速器、手写内核与编译器生成、计算与访存优化路线持续竞争，并在集群与能耗约束下重塑设计。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "深度学习以大规模矩阵乘与注意力为主，CPU 的标量核心和通用内存层次难以提供足够吞吐；研究者把 GPU 用于训练，并需要解释为何不同算子在相同硬件上性能相差数倍，性能建模与专用硬件由此进入视野。",
+        "limitation": "早期讨论停留在单卡峰值算力，忽视了显存容量、带宽与多卡通信对实际任务的约束。",
+        "nodes": [
+          "sys.hw.gpu",
+          "sys.hw.accelerators",
+          "sys.hw.measure"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "SIMT 执行模型、寄存器与共享内存层次以及 Roofline 模型构成理论基础：算术强度决定算子受算力还是带宽限制，访存合并与 occupancy 决定延迟隐藏程度；集合通信与拓扑分析则给出多卡扩展的上界。",
+        "limitation": "Roofline 只是上界近似，难以刻画同步、指令发射、分支分化与网络拥塞等真实开销。",
+        "nodes": [
+          "sys.hw.gpu",
+          "sys.hw.measure",
+          "sys.hw.storage"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "CUDA 编程模型与 cuBLAS/cuDNN 让开发者直接编排线程与共享内存；Google 的 TPUv1 用脉动阵列验证推理专用路线；手写 GEMM 与卷积内核成为性能优化的主要手段，性能剖析依赖计时与计数器。",
+        "limitation": "手写内核门槛高、可移植性差，且早期 GPU 缺少低精度矩阵单元与大容量高带宽显存。",
+        "nodes": [
+          "sys.hw.kernels",
+          "sys.hw.accelerators",
+          "sys.hw.gpu"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "模型规模与序列长度增长后，注意力 O(n²) 显存、HBM 带宽、内核启动开销与跨节点互联带宽依次成为瓶颈；数据加载与存储层次也会让 GPU 周期性空转，算力峰值与有效吞吐差距拉大。",
+        "limitation": "这些瓶颈分属内存、计算、通信与 I/O 不同层次，单点优化常把压力转移到下一层。",
+        "nodes": [
+          "sys.hw.kernels",
+          "sys.hw.storage",
+          "sys.hw.accelerators",
+          "sys.hw.measure"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "FlashAttention 用分块与重计算减少 HBM 读写，Tensor Core 与 BF16/FP8 提升矩阵吞吐，NVLink/NVSwitch 与 InfiniBand/RDMA 把强通信留在高带宽域；这些工作把系统从算力受限推进到互联与访存协同优化。",
+        "limitation": "低精度与重计算引入数值稳定性和额外计算代价，拓扑感知编程也提高了软件栈复杂度。",
+        "nodes": [
+          "sys.hw.kernels",
+          "sys.hw.accelerators",
+          "sys.hw.gpu"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "路线分化为通用 GPU 加灵活编译栈（CUDA、Triton、torch.compile/Inductor）与专用加速器加静态编译（TPU/XLA）两类；训练偏好大矩阵吞吐与低精度，推理更关注带宽、KV 与延迟，优化目标进一步分离。",
+        "limitation": "两条路线在可编程性、模型覆盖速度与极限效率之间取舍，迁移成本高且生态割裂。",
+        "nodes": [
+          "sys.hw.compilers",
+          "sys.hw.accelerators",
+          "sys.hw.kernels"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "当前主流是 H100/H200 级 GPU 集群配 NVLink 与 rail-optimized InfiniBand，结合 FlashAttention 与融合内核、Triton 与编译栈，并用 Nsight、MFU 与 MLPerf 做系统化度量；编译器与内核协同设计成为默认工作方式。",
+        "limitation": "主流方案依赖高端 GPU 供给与高昂能耗，真实工作负载下的利用率与成本仍差异巨大。",
+        "nodes": [
+          "sys.hw.gpu",
+          "sys.hw.accelerators",
+          "sys.hw.compilers",
+          "sys.hw.measure"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "前沿包括光互联可重构拓扑（TPUv4 OCS）、FP8 及更低精度训练、CXL 与近存层级存储、面向异构硬件的编译与自动调度，以及以能耗和碳排为约束的系统设计，目标是延长内存墙之外的算力增长。",
+        "limitation": "新硬件与低精度方案的软件生态尚不成熟，能效和碳排测量口径也缺乏统一标准。",
+        "nodes": [
+          "sys.hw.accelerators",
+          "sys.hw.compilers",
+          "sys.hw.storage",
+          "sys.hw.measure"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括如何把真实负载上的 Roofline 与 MFU 损失逐项归因到内核、通信与数据供给；通用 GPU 与专用加速器在总拥有成本与能耗上的边界在哪里；编译器生成内核能否在稀疏、动态形状与长上下文下达到手写水平。",
+        "limitation": "这些问题跨越硬件、编译与测量方法，需要可复现基准与开放数据支撑，现有结论常依赖厂商配置。",
+        "nodes": [
+          "sys.hw.measure",
+          "sys.hw.kernels",
+          "sys.hw.accelerators"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：通用 GPU 与专用加速器",
+        "summary": "GPU 以可编程性和生态取胜，TPU 以脉动阵列、XLA 静态编译与光互联追求规模效率；二者在训练与推理场景长期并存，并相互借鉴低精度与互联设计。",
+        "nodes": [
+          "sys.hw.gpu",
+          "sys.hw.accelerators",
+          "sys.hw.compilers"
+        ]
+      },
+      {
+        "title": "并行路线：手写内核 vs 编译器生成",
+        "summary": "CUDA/CUTLASS 与 FlashAttention 代表手工极致优化，Triton、TVM、torch.compile/Inductor 试图把优化自动化，二者在性能上限与开发效率之间持续拉锯。",
+        "nodes": [
+          "sys.hw.kernels",
+          "sys.hw.compilers"
+        ]
+      },
+      {
+        "title": "并行路线：计算优化 vs 访存与数据供给优化",
+        "summary": "一条路径提升 Tensor Core 与低精度吞吐，另一条路径压缩 HBM 流量、改进分片存储与预取；实际系统必须同时推进，否则会撞上新的内存墙或数据瓶颈。",
+        "nodes": [
+          "sys.hw.storage",
+          "sys.hw.measure",
+          "sys.hw.kernels"
+        ]
+      }
+    ],
+    "open": [
+      "在相同预算与精度下，GPU 加编译栈与 TPU 加 XLA 的实际 MFU 和总拥有成本差异由哪些因素主导？",
+      "FlashAttention 类 IO-aware 方法在动态形状、稀疏注意力和超长上下文下能否保持接近 Roofline 的效率？",
+      "能耗与碳排应按何种边界（板卡、整机、数据中心）和指标（每 token、每请求）统一报告，才能支持公平比较？",
+      "FP8/FP4 训练与推理的质量损失如何随模型规模与数据分布变化，何时必须回退到更高精度？"
+    ],
+    "sources": [
+      "flash-2022",
+      "hopper-blog",
+      "tpu-v4",
+      "cs336"
+    ]
+  },
+  {
+    "id": "story.sys.train",
+    "domain": "systems",
+    "branch": "sys.train",
+    "title": "从单卡反传到万卡集群：大模型训练系统演进主线",
+    "question": "如何把不断增长的模型与算力拆分到多卡，并稳定高效地跑完训练？",
+    "summary": "训练系统的主线是把单卡放不下的模型与算力拆到集群：并行维度从数据并行扩展到张量、流水线、序列与专家并行，显存管理从重计算、分片发展到 offload，通信与集群可靠性成为决定有效算力的关键。路线随框架与调度分化——手工 3D 并行、自动分片、同步同构与异步弹性——并延伸出 RL rollout 与权重同步等新形态。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "模型参数量与训练 token 数迅速超出单卡显存与算力，训练必须跨多张 GPU；同时数据规模增大，数据加载与预处理成为不可忽视的供给环节，单机时代的训练栈不再适用。",
+        "limitation": "单卡优化无法线性外推，跨卡后显存、通信与同步开销会抵消增加硬件的收益。",
+        "nodes": [
+          "sys.train.parallel",
+          "sys.train.memory",
+          "sys.train.data"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "并行策略的划分（数据、张量、流水线、序列、专家）、集合通信的通信量下界、流水线气泡公式与显存占用模型，为系统设计提供可计算的取舍框架，也解释为何通信与显存互为因果。",
+        "limitation": "理论模型通常假设同构硬件与均匀网络，难以覆盖真实集群的拓扑差异与频繁故障。",
+        "nodes": [
+          "sys.train.parallel",
+          "sys.train.communication",
+          "sys.train.memory"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "Horovod 把 Ring-AllReduce 数据并行工程化，Megatron-LM 用张量并行切分单层，GPipe 用微批流水线切分模型层；这些早期框架证明了多卡训练超大参数模型的可行性，并暴露出显存与气泡问题。",
+        "limitation": "显存仍需复制完整优化器状态，流水线气泡大，且并行维度的组合依赖人工设计。",
+        "nodes": [
+          "sys.train.parallel",
+          "sys.train.communication",
+          "sys.train.frameworks"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "优化器状态与激活带来显存墙，跨节点 AllReduce 带来通信墙，流水线气泡与数据加载让 GPU 空转；万卡规模下硬件故障与慢卡进一步拉低有效算力，系统进入多瓶颈并存阶段。",
+        "limitation": "各瓶颈相互耦合，压缩通信会增加计算，减少显存会增加重算，局部优化容易顾此失彼。",
+        "nodes": [
+          "sys.train.memory",
+          "sys.train.communication",
+          "sys.train.cluster",
+          "sys.train.data"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "ZeRO/FSDP 分片优化器状态、梯度与参数并支持 CPU/NVMe offload，激活检查点与选择性重计算以算力换显存，1F1B 流水线与拓扑感知集合通信降低气泡和带宽浪费，使千亿级模型训练成为常规工程。",
+        "limitation": "分片与重计算带来额外通信与算力开销，offload 受 PCIe 带宽和 CPU 算力限制。",
+        "nodes": [
+          "sys.train.memory",
+          "sys.train.parallel",
+          "sys.train.communication"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "框架路线出现 Megatron-LM 的手工 3D 并行、DeepSpeed 的 ZeRO 配置化体系、FSDP 的原生分片与 JAX/Pathways 的自动分片编译；RLHF 兴起后又分化出 rollout 与训练耦合的 RL 系统，以及异步与弹性训练路线。",
+        "limitation": "自动并行可移植但难以极致调优，手工并行性能高却绑定模型结构与硬件，生态碎片化。",
+        "nodes": [
+          "sys.train.frameworks",
+          "sys.train.rl-infra",
+          "sys.hw.compilers"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "当前主流是万卡同构集群上的 3D/4D 并行组合，Megatron/DeepSpeed/FSDP 与 NCCL 通信库协同，以 MFU 和端到端步时间监控效率，并用分布式检查点与自动化健康检查应对频繁故障，同时配套高质量数据管线。",
+        "limitation": "万卡训练资本与能耗门槛极高，故障率和恢复时间仍决定实际有效算力，调度碎片降低利用率。",
+        "nodes": [
+          "sys.train.frameworks",
+          "sys.train.cluster",
+          "sys.train.efficiency",
+          "sys.train.communication"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "前沿方向包括 FP8 低精度训练、MoE 专家并行与动态负载均衡、长序列上下文并行、异步与弹性训练，以及把 rollout、奖励模型和权重同步纳入统一调度的 RL 训练系统，追求更高有效利用率。",
+        "limitation": "异步与弹性带来策略滞后与一致性难题，MoE 与长序列的通信模式更难优化，收敛也需重新验证。",
+        "nodes": [
+          "sys.train.rl-infra",
+          "sys.train.memory",
+          "sys.train.parallel",
+          "sys.train.cluster"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括如何把 MFU 损失逐项归因并在不同并行组合间自动搜索；异步 RL rollout 的策略滞后如何用算法与系统手段共同控制；万卡集群中故障恢复与检查点开销的帕累托边界在哪里；低精度训练在超大规模下的稳定性如何保证。",
+        "limitation": "这些问题依赖昂贵的万卡级实验，公开可复现的对照数据仍有限，结论易受硬件与配置影响。",
+        "nodes": [
+          "sys.train.efficiency",
+          "sys.train.cluster",
+          "sys.train.rl-infra"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：手工 3D 并行 vs 自动分片编译",
+        "summary": "Megatron-LM/DeepSpeed 通过显式并行配置追求极限 MFU，GSPMD/Pathways 用编译器传播分片降低编程负担，当前实际系统常混合两者并按模型结构调整。",
+        "nodes": [
+          "sys.train.frameworks",
+          "sys.hw.compilers"
+        ]
+      },
+      {
+        "title": "并行路线：状态分片（ZeRO/FSDP）vs 模型并行（TP/PP）",
+        "summary": "前者以额外集合通信换显存，易于组合数据并行并保持单层计算完整；后者切分单层或按层切分模型，适合单卡放不下单层或需要超大规模参数量的场景。",
+        "nodes": [
+          "sys.train.memory",
+          "sys.train.parallel"
+        ]
+      },
+      {
+        "title": "并行路线：同步同构训练 vs 异步/弹性训练",
+        "summary": "同步训练保证收敛与可预测性，却浪费故障与慢卡时间；异步与弹性提高利用率，但引入权重陈旧、一致性维护与恢复复杂度，在 RL 与微调中更常见。",
+        "nodes": [
+          "sys.train.cluster",
+          "sys.train.rl-infra"
+        ]
+      }
+    ],
+    "open": [
+      "给定模型与硬件，如何自动搜索并行组合与微批配置，使 MFU 与时间到收敛同时最优？",
+      "异步 RL rollout 中策略滞后（policy lag）与吞吐提升的定量边界是什么，何种重要性修正确保稳定？",
+      "万卡集群的故障率、检查点频率、恢复时间与训练成本之间存在怎样的帕累托前沿？",
+      "FP8 与更低精度训练在超大规模下是否会导致不可接受的损失回退，需要哪些缩放与回退机制？"
+    ],
+    "sources": [
+      "megatron-scale",
+      "zero",
+      "megascale",
+      "mit-6824"
+    ]
+  },
+  {
+    "id": "story.sys.inf",
+    "domain": "systems",
+    "branch": "sys.inf",
+    "title": "从逐 token 解码到服务化系统：LLM 推理系统演进主线",
+    "question": "如何降低首 token 延迟与每 token 延迟、提升吞吐并控制成本？",
+    "summary": "推理系统围绕自回归解码的串行性与 KV cache 的显存、带宽开销展开：从静态批处理到连续批处理与分页内存，从手工内核到推理引擎与编译栈，从单一优化到量化、投机解码、PD 分离与分布式部署的组合。主线并非单一路径，不同引擎、量化与投机、单实例与分离部署长期并行竞争，系统须按负载与 SLO 选择组合。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "LLM 以逐 token 自回归方式生成，交互式服务同时要求低首 token 延迟与高吞吐；当上下文变长、并发增高，显存与带宽迅速成为服务容量的主要约束，简单包装模型前向无法支撑生产负载。",
+        "limitation": "只优化单次前向计算无法解决串行解码、排队与显存碎片带来的端到端瓶颈。",
+        "nodes": [
+          "sys.inf.kv",
+          "sys.inf.serving"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "prefill 与 decode 两阶段的计算/带宽特征、KV cache 容量公式、批处理与排队论，以及 TTFT/TPOT/SLO/goodput 的定义，构成推理系统分析与容量规划的框架，解释了批大小为何同时影响吞吐与延迟。",
+        "limitation": "实际负载的输入输出长度分布高度偏斜，理论模型难以准确预测尾延迟与突发排队。",
+        "nodes": [
+          "sys.inf.kv",
+          "sys.inf.serving",
+          "sys.inf.batching"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "早期服务采用静态批处理与请求级调度，长请求阻塞短请求、padding 浪费严重；Orca 提出迭代级调度与选择性批处理，首次把生成请求按迭代动态组批，并用独立调度器协调多卡。",
+        "limitation": "KV cache 仍按最大长度预留，显存碎片率高达六成以上，限制了并发数与长上下文支持。",
+        "nodes": [
+          "sys.inf.batching",
+          "sys.inf.engine"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "KV cache 的预留碎片与容量、prefill 对 decode 的阻塞、长上下文与多租户下的尾延迟、以及 decode 的串行依赖共同限制吞吐和延迟；GPU 算力常被低效访存浪费，显存成为并发上限。",
+        "limitation": "这些瓶颈分布在内存管理、调度与算法层，单一层面的修补往往把问题转移到别处。",
+        "nodes": [
+          "sys.inf.kv",
+          "sys.inf.batching",
+          "sys.inf.serving"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "PagedAttention/vLLM 把 KV 分页并支持前缀共享，continuous batching 与 chunked prefill 平滑调度，FlashAttention/FlashInfer 与量化降低单步代价，投机解码以并行验证减少串行解码步数。",
+        "limitation": "分页与批处理增加调度复杂度，量化与投机在精度、接受率和批大小适配上各有边界。",
+        "nodes": [
+          "sys.inf.kv",
+          "sys.inf.batching",
+          "sys.inf.quant",
+          "sys.inf.spec"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "引擎路线分化为 vLLM 的灵活开源、SGLang 的结构化程序与 RadixAttention、TensorRT-LLM 的编译优化；加速路线分化为量化压缩与投机解码；部署路线分化为单实例扩展与 Prefill-Decode 分离。",
+        "limitation": "各路线在硬件绑定、模型覆盖、延迟收益与工程复杂度上取舍，难以用单一方案覆盖全部负载。",
+        "nodes": [
+          "sys.inf.engine",
+          "sys.inf.quant",
+          "sys.inf.spec",
+          "sys.inf.distributed"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "当前主流是 vLLM/SGLang/TensorRT-LLM 等引擎组合 continuous batching、prefix caching、量化与 PD 分离，并以 TTFT/TPOT/goodput 和容量模型指导副本扩缩；端侧则有 llama.cpp 等轻量运行时与量化格式。",
+        "limitation": "服务栈碎片化带来可观测性与运维复杂度，GPU 供给与成本仍是规模化瓶颈。",
+        "nodes": [
+          "sys.inf.engine",
+          "sys.inf.distributed",
+          "sys.inf.serving"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "前沿方向包括端云协同推理、MoE 专家并行与 attention 分离、以 KV cache 为中心的存算分离架构、多租户弹性调度与缓存隔离，以及更低精度与硬件协同设计，目标是在成本约束下继续提升 goodput。",
+        "limitation": "KV 传输、冷启动、多租户隔离与异构硬件适配仍缺乏统一抽象，系统收益强依赖具体负载。",
+        "nodes": [
+          "sys.inf.edge",
+          "sys.inf.distributed",
+          "sys.inf.reliability"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括投机解码在批量与长上下文下收益的量化边界；PD 分离中 KV cache 传输与缓存命中能否持续抵消分离开销；多租户共享前缀缓存如何兼顾命中率与隔离安全；端侧与云端在质量、延迟、隐私间的路由准则。",
+        "limitation": "这些问题需要真实生产负载与可复现实验，现有公开报告多来自特定模型与硬件配置。",
+        "nodes": [
+          "sys.inf.spec",
+          "sys.inf.distributed",
+          "sys.inf.edge",
+          "sys.inf.reliability"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：vLLM vs SGLang vs TensorRT-LLM",
+        "summary": "vLLM 以分页注意力与开源生态见长，SGLang 以 RadixAttention 和结构化 LLM 程序为核心，TensorRT-LLM 以编译优化和 NVIDIA 硬件深度适配追求极限性能。",
+        "nodes": [
+          "sys.inf.engine"
+        ]
+      },
+      {
+        "title": "并行路线：量化压缩 vs 投机解码",
+        "summary": "量化从表示层减少显存与带宽，投机解码从并行性减少串行步数；二者可叠加，但量化可能降低接受率，投机在高批量下收益递减。",
+        "nodes": [
+          "sys.inf.quant",
+          "sys.inf.spec"
+        ]
+      },
+      {
+        "title": "并行路线：单实例扩展 vs Prefill-Decode 分离",
+        "summary": "单实例内优化批处理与显存适合中等规模，PD 分离与分布式推理可独立扩缩两阶段并按 goodput 优化，但引入 KV 传输、路由与缓存一致性成本。",
+        "nodes": [
+          "sys.inf.distributed",
+          "sys.inf.serving"
+        ]
+      }
+    ],
+    "open": [
+      "投机解码的加速收益如何随批大小、上下文长度与接受率定量变化，引擎应在何时自适应关闭？",
+      "Prefill-Decode 分离中 KV cache 传输与缓存复用的成本能否被 goodput 收益持续覆盖，分界条件是什么？",
+      "多租户共享前缀 KV 缓存时，如何在命中率、显存成本与跨租户隔离安全之间取得可证明的平衡？",
+      "端侧与云端的路由策略应如何联合优化质量、延迟、带宽与隐私，是否存在可验证的准则？"
+    ],
+    "sources": [
+      "vllm",
+      "sglang",
+      "distserve",
+      "speculative-decoding"
+    ]
+  },
+  {
+    "id": "story.app.prompt",
+    "domain": "apps",
+    "branch": "app.prompt",
+    "title": "从提示技巧到上下文工程：输入设计与约束演进主线",
+    "question": "如何把任务意图稳定地转化为模型可执行的输入、上下文与输出约束？",
+    "summary": "主线从手工提示与少样本示例出发，经推理提示、上下文预算与结构化约束，走向自动提示优化与工作流编排；并行存在“手工编写 vs 自动优化”“RAG vs 长上下文”“workflow vs agent”等路线，核心张力是可控性、成本与灵活性之间的平衡。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "通用预训练模型能写会答，却不天然知道应用要什么格式、遵循什么政策或何时不该回答；早期开发者只能用自然语言指令、示例与角色设定约束模型，提示由此成为连接用户意图与模型行为的第一层接口。",
+        "limitation": "手工提示依赖经验且难以复现，输出格式与事实正确性缺乏保证，模型版本变化即可让效果漂移。",
+        "nodes": [
+          "app.prompt.basics",
+          "core.posttrain.sft"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "少样本 in-context learning 表明示例和指令可在不更新权重时指定任务与格式；指令微调与 RLHF 让模型学会遵循系统与用户消息结构，为提示分层、角色设定与示例选择提供行为基础。",
+        "limitation": "上下文学习对示例顺序、标签分布与长度敏感，其机制与鲁棒性仍未完全清楚，提示不是可证明的接口规范。",
+        "nodes": [
+          "app.prompt.basics",
+          "core.reasoning.cot",
+          "core.posttrain.sft"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "少样本提示、角色设定与思维链成为主流：CoT 用推理示例激发多步推导，Self-Consistency 以多样本投票提升正确率，Self-Ask 与 Least-to-Most 把组合问题拆成子问题。",
+        "limitation": "人工模板覆盖不了长尾任务，推理链增加 token 与延迟，并可能为错误答案编造看似合理的步骤。",
+        "nodes": [
+          "app.prompt.basics",
+          "app.prompt.reasoning"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "当任务进入长上下文、多轮对话与外部数据，信息位置偏置、窗口预算、格式漂移和提示注入成为主要瓶颈；模型对上下文中间证据利用差，单次提示难以可靠完成多步工作。",
+        "limitation": "简单加长上下文与堆叠指令会抬高成本与噪声，且提示层无法解决知识时效、权限与可验证性问题。",
+        "nodes": [
+          "app.prompt.context",
+          "app.prompt.structured",
+          "app.prompt.injection"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "结构化输出、函数调用与受限解码让模型结果可被程序消费；上下文工程把窗口当预算，结合压缩、分段与检索；APE、DSPy 把提示变成可搜索与可编译程序，工作流把单次调用扩展为可校验流程。",
+        "limitation": "受限解码只保语法不保语义，优化与编排引入新组件和失效模式，评测与调试成本上升。",
+        "nodes": [
+          "app.prompt.structured",
+          "app.prompt.context",
+          "app.prompt.optimization",
+          "app.prompt.workflow"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "方法分成几条路线：继续打磨提示与上下文（自动提示、压缩、缓存）、把复杂度交给工作流与工具、或用 RAG 替代无限长上下文；工程上依风险在确定性 workflow 与自主 Agent 之间分工。",
+        "limitation": "路线间缺少统一的成本-质量模型，组件叠加导致延迟、调试与归因困难。",
+        "nodes": [
+          "app.prompt.optimization",
+          "app.prompt.workflow",
+          "app.prompt.context",
+          "app.rag.arch"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "当前主流是“系统提示 + 少量示例 + 结构化输出与工具调用 + 检索上下文 + 评测门禁”的组合：提示与模型版本被版本化管理，关键链路用确定性编排，失败时回退人工或更强模型。",
+        "limitation": "提示与模型版本强耦合，升级即回归；长尾失败与注入风险仍靠工程兜底，缺乏形式保证。",
+        "nodes": [
+          "app.prompt.structured",
+          "app.prompt.context",
+          "app.prompt.workflow",
+          "app.product.eval"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "前沿聚焦面向智能体的上下文工程（压缩、记忆、工件与子代理）、长时程上下文管理、自动提示与程序优化、以及提示注入的隔离与形式化防御，并开始量化位置利用与 token 预算。",
+        "limitation": "自动优化易过拟合评测集，注入防御尚无完备保证，压缩对忠实性与关键细节的影响仍缺稳定验证。",
+        "nodes": [
+          "app.prompt.context",
+          "app.prompt.injection",
+          "app.prompt.optimization"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "该领域仍待回答：在固定 token 预算与延迟目标下如何选择指令、示例与证据的配比；长上下文中间信息利用率能否稳定提升；工具可写场景下的注入防御下限；以及工作流与 Agent 的任务边界。",
+        "limitation": "这些问题缺少统一基准与成本模型，结论常随模型版本和任务分布漂移。",
+        "nodes": [
+          "app.prompt.context",
+          "app.prompt.injection",
+          "app.prompt.workflow"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：手工提示工程 vs 自动提示优化",
+        "summary": "一条路线依赖领域专家迭代指令与示例，可解释且启动快；另一条用搜索、文本梯度或声明式程序自动优化提示与演示，扩展性强但依赖评测集与优化预算。",
+        "nodes": [
+          "app.prompt.basics",
+          "app.prompt.optimization",
+          "app.prompt.reasoning"
+        ]
+      },
+      {
+        "title": "并行路线：RAG vs 长上下文",
+        "summary": "长上下文直接放入原始材料，实现简单但成本随长度增长且受位置偏置影响；RAG 先检索筛选证据，成本低、可更新但受召回与分块质量限制，生产中常混合。",
+        "nodes": [
+          "app.prompt.context",
+          "app.rag.arch"
+        ]
+      },
+      {
+        "title": "并行路线：确定性 workflow vs 自主 Agent",
+        "summary": "工作流预定义步骤与失败路径，延迟和成本可控、便于审计；自主 Agent 让模型动态决定步骤与工具，灵活但错误累积、成本难预测，需按任务风险选择。",
+        "nodes": [
+          "app.prompt.workflow",
+          "app.rag.agentic"
+        ]
+      }
+    ],
+    "open": [
+      "在给定 token 预算与延迟 SLO 下，如何自动选择指令、示例与证据的配比并证明优于手工基线？",
+      "长上下文中间信息利用率能否通过重排、分段或训练稳定提升，且可跨模型迁移？",
+      "在允许写操作的工具场景中，提示注入防御能达到可接受的漏检率吗？",
+      "确定性工作流与自主 Agent 的任务边界能否用成本、风险与成功率指标刻画？"
+    ],
+    "sources": [
+      "cot-2022",
+      "lost-middle-2023",
+      "dspy-2023",
+      "anthropic-context"
+    ]
+  },
+  {
+    "id": "story.app.rag",
+    "domain": "apps",
+    "branch": "app.rag",
+    "title": "从词项匹配到证据治理：检索增强生成的演进主线",
+    "question": "如何从大规模异构语料中检索、排序并组织证据，使生成可核验且可持续运维？",
+    "summary": "主线从 BM25 与倒排索引的稀疏检索出发，经过稠密表示、ANN 索引、混合召回与重排，进入 RAG 架构与证据核验；并行存在“关键词 vs 向量 vs 混合”“模块化 RAG vs Agentic RAG”“RAG vs 长上下文”等路线，核心张力是召回覆盖、证据质量、成本延迟与可治理性。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "信息检索长期服务搜索与问答，倒排索引与 BM25 提供可扩展的词项匹配与可解释打分；知识密集型 NLP 任务则受限于模型参数记忆，需要外部知识来回答长尾问题并降低幻觉。",
+        "limitation": "纯词项匹配对同义改写和语义查询不敏感，静态参数知识难以更新、无法追溯来源，也容易编造事实。",
+        "nodes": [
+          "app.rag.ir",
+          "app.rag.dense"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "概率相关性模型与向量空间模型奠定打分和评估基础；DPR、REALM 用双塔把检索变成可学习的向量表示，对比学习、困难负例与后期交互扩展了语义匹配能力。",
+        "limitation": "双塔缺少词级交互且依赖标注与负例质量，表示对领域漂移和长尾实体敏感。",
+        "nodes": [
+          "app.rag.ir",
+          "app.rag.dense"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "早期 RAG 采用切分-嵌入-向量召回-拼接生成的朴素管线，辅以 BM25 与简单重排；FiD 让生成器逐文档编码，REPLUG 适配黑盒模型，证明检索能改善知识密集任务。",
+        "limitation": "单次检索的噪声直接进入上下文，固定分块破坏语境，无法处理多跳与需要澄清的问题。",
+        "nodes": [
+          "app.rag.arch",
+          "app.rag.index"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "规模化暴露检索质量和工程瓶颈：ANN 索引在召回与延迟间权衡，固定分块丢失上下文，词项与语义单路各有盲区，重排算力昂贵，多证据拼接又受位置偏置与噪声干扰。",
+        "limitation": "多路召回与重排叠加推高延迟和成本，检索错误向下游传播且组件级评估不足。",
+        "nodes": [
+          "app.rag.ann",
+          "app.rag.hybrid",
+          "app.rag.rerank"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "混合检索与查询理解（HyDE、查询改写、RRF）提升召回；交叉编码器重排与上下文压缩筛选证据；图、树与视觉检索扩展知识形态；RAGAS、ARES 与端到端基准把评估体系化。",
+        "limitation": "系统复杂度与索引成本剧增，图与视觉索引维护困难，生成仍可能忽略证据或错误引用。",
+        "nodes": [
+          "app.rag.hybrid",
+          "app.rag.rerank",
+          "app.rag.structured",
+          "app.rag.multimodal"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "架构分化为模块化可编排 RAG、Agentic RAG（迭代检索、多跳规划、RL 搜索）与 GraphRAG 等结构化路线；生成侧分化出引用、核验与拒答策略，业界也争论长上下文是否会替代 RAG。",
+        "limitation": "自主检索增加不可控步数与成本，图结构维护复杂，长上下文在成本与位置利用上仍受限。",
+        "nodes": [
+          "app.rag.arch",
+          "app.rag.agentic",
+          "app.rag.grounded",
+          "app.rag.structured"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "当前主流是“版面感知解析与分块 + 混合召回 + 交叉编码器重排 + 带引用生成 + RAGAS 与端到端评测”的管线，并配套权限过滤、增量索引、缓存和审计日志。",
+        "limitation": "长尾查询、跨模态与多跳任务仍不稳定；权限传播、删除一致性与投毒防御成本高。",
+        "nodes": [
+          "app.rag.arch",
+          "app.rag.grounded",
+          "app.rag.eval",
+          "app.rag.production"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "前沿包括 Agentic RAG 与强化学习搜索、图/多模态/长文档统一索引、声明级核验与知识冲突裁决、以及权限感知与抗投毒的生产治理；评估走向细粒度诊断和在线闭环。",
+        "limitation": "多步检索的错误累积与成本难控，引用忠实性和自动裁判偏置仍缺可信校准。",
+        "nodes": [
+          "app.rag.agentic",
+          "app.rag.multimodal",
+          "app.rag.structured",
+          "app.rag.production"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "该领域仍待回答：固定延迟与成本预算下混合召回与重排的收益边界；模块化 RAG 与 Agentic RAG 在多跳任务上的成功率、步数与成本差异；无人工标注时引用级忠实度评估的一致性；以及权限与删除在多索引和缓存中的传播延迟。",
+        "limitation": "这些问题依赖可复现基准与真实的权限、成本数据，现有评测常与线上条件脱节。",
+        "nodes": [
+          "app.rag.hybrid",
+          "app.rag.agentic",
+          "app.rag.grounded",
+          "app.rag.production"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：关键词 vs 向量 vs 混合检索",
+        "summary": "BM25 等稀疏检索精确匹配强、可解释且成本低；稠密向量检索擅长语义改写但依赖表示质量；混合检索融合两者并常加重排，在召回与成本间取平衡。",
+        "nodes": [
+          "app.rag.ir",
+          "app.rag.dense",
+          "app.rag.hybrid"
+        ]
+      },
+      {
+        "title": "并行路线：模块化 RAG vs Agentic RAG",
+        "summary": "模块化 RAG 按任务预编排检索、重排与生成模块，流程确定、易调试；Agentic RAG 让模型自主决定检索时机与多轮查询，适合复杂多跳但步数与成本难控。",
+        "nodes": [
+          "app.rag.arch",
+          "app.rag.agentic"
+        ]
+      },
+      {
+        "title": "并行路线：RAG vs 长上下文",
+        "summary": "长上下文把整套资料放入窗口，省去检索误差但成本高且受位置利用限制；RAG 按需筛选证据，支持更新与权限过滤但受召回质量约束，混合路线先检索再长上下文阅读。",
+        "nodes": [
+          "app.rag.arch",
+          "app.prompt.context"
+        ]
+      }
+    ],
+    "open": [
+      "在固定延迟与成本预算下，混合召回与重排的收益边界如何随语料规模变化，能否给出可复用的选型准则？",
+      "模块化 RAG 与 Agentic RAG 在多跳任务上的成功率、步数与成本有何可复现差异？",
+      "引用级忠实度能否在不依赖人工标注的情况下稳定评估，LLM 裁判与声明级核验的一致性上限是多少？",
+      "权限变更与删除在多索引、缓存和摘要中的传播延迟能否达到秒级且不泄露？"
+    ],
+    "sources": [
+      "rag-2020",
+      "beir-2021",
+      "self-rag-2023",
+      "ragas-2023"
+    ]
+  },
+  {
+    "id": "story.app.product",
+    "domain": "apps",
+    "branch": "app.product",
+    "title": "从模型调用到可交付产品：LLM 应用工程主线",
+    "question": "如何把概率性模型能力组织成可评估、可运维、安全合规且可交付的产品系统？",
+    "summary": "主线从单个模型 API 调用起步，逐步加入流式、重试、成本控制、路由缓存、记忆与检索，再以评测门禁、安全合规和用户体验闭环走向生产交付；并行存在“单一大模型 vs 路由与级联”“自建 vs 托管”“确定性流程 vs 代理”等路线，核心张力是质量、成本、延迟与风险治理。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "早期 LLM 应用只是把用户输入直接发给模型 API 并展示文本；缺少会话状态、错误恢复、成本计量与质量评估，体验和可靠性直接受供应商可用性与限流波动左右。",
+        "limitation": "单次调用无法完成多步任务，无状态无缓存使成本高，输出不可控且难以评估。",
+        "nodes": [
+          "app.product.api",
+          "app.product.architecture"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "应用工程需理解 token 计费、速率限制、流式协议、重试语义与幂等，并借用分层架构、缓存、路由与评估理论，把概率性模型能力纳入可控的服务系统。",
+        "limitation": "模型行为随机且存在版本漂移，传统确定性测试与固定 SLA 难以直接套用。",
+        "nodes": [
+          "app.product.api",
+          "app.product.eval"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "应用开始加入对话状态、模板化提示、流式前端与简单 RAG，通过重试和备用模型应对失败，并用日志与人工抽检观察质量；部分团队开始沉淀少量固定评测样例。",
+        "limitation": "逻辑散落在业务代码，缓存与权限不一致，评测依赖个案直觉，成本不可控。",
+        "nodes": [
+          "app.product.architecture",
+          "app.product.memory"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "流量上升后暴露质量-成本-延迟三角：大模型昂贵、长上下文慢、单模型故障影响全局；记忆膨胀带来隐私与一致性问题，缺少发布门禁使回归频发。",
+        "limitation": "路由与缓存可能带来误判和陈旧答案，评测集与线上分布脱节。",
+        "nodes": [
+          "app.product.architecture",
+          "app.product.eval",
+          "app.product.safety"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "模型路由与级联、提示缓存、语义缓存和降级策略显著降本；RAG 与结构化输出提升可控性；LLM 裁判与在线实验让评估规模化，护栏与审计支撑上线。",
+        "limitation": "多模型多缓存组合复杂度高，裁判偏置与隐私风险需持续校准，安全仍依赖纵深防御。",
+        "nodes": [
+          "app.product.architecture",
+          "app.product.api",
+          "app.product.eval",
+          "app.product.safety"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "架构分化为轻量 API 编排加托管能力与自建模型网关、推理两条路线；交互分化为聊天助手、嵌入式 copilot 与自动化代理；治理上出现集中平台团队与产品团队自治的取舍。",
+        "limitation": "自建带来运维与合规负担，托管受锁定与配额限制；代理化放大权限与不可预测风险。",
+        "nodes": [
+          "app.product.architecture",
+          "app.product.delivery",
+          "app.product.safety"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "主流实践采用分层架构：统一模型网关、路由与回退、分层缓存、带权限的记忆与检索、离线与在线评测门禁、隐私与内容护栏，以及监控和成本归因。",
+        "limitation": "长尾失败与模型升级回归仍存在，跨供应商兼容与成本预测困难，用户信任依赖透明与可控。",
+        "nodes": [
+          "app.product.architecture",
+          "app.product.eval",
+          "app.product.safety",
+          "app.product.delivery"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "前沿探索自适应路由与级联、端到端可观测与自动根因分析、用户可控记忆与遗忘、语义缓存一致性与面向代理的权限审批架构；评测走向影子回放与持续学习。",
+        "limitation": "自适应系统难以验证，记忆删除与缓存失效的传播尚无统一标准，监管要求持续演化。",
+        "nodes": [
+          "app.product.architecture",
+          "app.product.memory",
+          "app.product.eval",
+          "app.product.safety"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "该领域仍待回答：路由、缓存与级联能在质量约束下把单位任务成本降低多少；LLM 裁判与在线指标的相关系数需达到多少才足以作为发布门禁；用户可控记忆的删除能否在缓存与多端会话中保持一致；以及语义缓存如何兼顾命中率与多租户隐私。",
+        "limitation": "这些问题需要跨租户的真实流量与长期实验，离线评测无法完全代表线上收益与风险。",
+        "nodes": [
+          "app.product.architecture",
+          "app.product.memory",
+          "app.product.eval",
+          "app.product.safety"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：单一大模型 vs 路由与级联",
+        "summary": "统一用最强模型实现简单但成本高、延迟固定；路由与级联按任务难度分派模型或串行初筛，可在质量不明显下降时降本，但需路由器训练、误判兜底与成本监控。",
+        "nodes": [
+          "app.product.api",
+          "app.product.architecture"
+        ]
+      },
+      {
+        "title": "并行路线：自建模型网关 vs 托管 API",
+        "summary": "自建网关与推理可掌控数据、路由与成本，但承担部署、运维与合规责任；托管 API 上线快、能力新，但受配额、价格与供应商锁定约束。",
+        "nodes": [
+          "app.product.architecture",
+          "app.product.api"
+        ]
+      },
+      {
+        "title": "并行路线：确定性工作流 vs 自主 Agent",
+        "summary": "确定性工作流便于审计、预算与恢复，适合高合规场景；自主 Agent 适应开放任务但路径不可预测，产品上需明确权限边界与人工接管点。",
+        "nodes": [
+          "app.prompt.workflow",
+          "app.product.delivery"
+        ]
+      }
+    ],
+    "open": [
+      "在质量约束下，路由、缓存与级联能把单位任务成本降低多少，且不引入不可接受的误路由？",
+      "LLM 裁判与在线指标的相关系数需要达到多少，才足以作为发布门禁？",
+      "用户可控记忆的删除与更新能否在缓存、摘要与多端会话中保持一致且可审计？",
+      "语义缓存与跨会话复用如何在多租户下兼顾隐私与命中率？"
+    ],
+    "sources": [
+      "anthropic-agents-2024",
+      "route-llm-2024",
+      "anthropic-develop-tests",
+      "owasp-llm-top10"
+    ]
+  },
+  {
+    "id": "story.agt.found",
+    "domain": "agents",
+    "branch": "agt.found",
+    "title": "从符号理性到 LLM 自主推理：Agent 基础理论的演进主线",
+    "question": "自主智能体如何表示目标、推理、规划并从反馈中学习？",
+    "summary": "核心张力是“显式知识与可验证性”对“开放环境中的适应性与通用性”：符号规划与 BDI 提供清晰语义但依赖手写模型，强化学习从交互中学习但样本昂贵，LLM 以预训练知识充当推理内核却带来忠实性与可靠性问题。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "AI 早期就试图把智能体写成在环境中感知、决策并行动的理性实体；核心目标是让系统在不确定与部分可观测条件下选择实现目标的行动，而不是只做静态分类。",
+        "limitation": "纯符号建模面临知识获取瓶颈与真实环境建模困难。",
+        "nodes": [
+          "agt.found.concepts",
+          "agt.found.decision"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "AIMA 的理性 Agent 框架、MDP/POMDP 决策理论与 BDI 实践推理奠定基础：用状态、动作、观测、效用与意图刻画目标导向行为，并分析部分可观测与不确定性下的最优策略。",
+        "limitation": "多数理论假设模型已知或可手写，计算复杂度随状态空间爆炸。",
+        "nodes": [
+          "agt.found.decision",
+          "agt.found.concepts"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "早期方法走符号规划与反应式两条路：STRIPS、PDDL 与 HTN 用搜索和分层分解生成计划，Brooks 包容架构与规则系统用快速条件-动作响应环境；BDI 系统尝试把承诺与重规划结合。",
+        "limitation": "符号方法在开放环境中脆弱且难扩展，反应式方法缺乏长期目标与反思。",
+        "nodes": [
+          "agt.found.planning",
+          "agt.found.concepts"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "传统 Agent 的瓶颈在于知识表示与规划搜索的规模，以及强化学习对样本与奖励的依赖；环境开放、目标模糊、多步策略难以手工定义，导致系统在真实任务中难以泛化。",
+        "limitation": "RL Agent 样本效率低，奖励设计与可解释性同样困难。",
+        "nodes": [
+          "agt.found.world",
+          "agt.found.decision",
+          "agt.found.planning"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "预训练 LLM 提供了通用语言理解与推理接口，ReAct 把推理与工具行动交错，Self-Ask 与思维链显著改善多步问题；模型开始充当无需专门训练的推理内核，Agent 进入自然语言驱动阶段。",
+        "limitation": "LLM 推理存在组合性、忠实性与幻觉缺陷，错误会沿轨迹传播。",
+        "nodes": [
+          "agt.found.llm",
+          "agt.found.reasoning",
+          "agt.found.planning"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "之后出现多条并行路线：提示式推理（CoT、Self-Ask、ToT）、推理-行动交错（ReAct、Reflexion）、记忆与检索增强（Generative Agents、MemGPT），以及符号规划与 LLM 结合（LLM+P、HTN），它们对“谁负责规划”给出不同答案。",
+        "limitation": "各路线工具与接口不统一，难以比较，且都受上下文与评估限制。",
+        "nodes": [
+          "agt.found.reasoning",
+          "agt.found.search",
+          "agt.found.memory",
+          "agt.found.planning"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "当前主流把 LLM Agent 描述为 profile、memory、planning、action 四模块与感知-规划-行动-反思循环：ReAct 式轨迹、结构化工具调用、外部记忆与验证器成为系统标配，CoALA 提供统一认知架构语言。",
+        "limitation": "主流实现仍依赖提示与工程拼接，缺少端到端可靠性与理论保证。",
+        "nodes": [
+          "agt.found.llm",
+          "agt.found.reasoning",
+          "agt.found.reflection",
+          "agt.found.memory"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "前沿研究转向搜索增强推理（ToT、LATS 与 MCTS 结合环境反馈）、经验与技能记忆（ExpeL、AWM、Voyager）、学习型世界模型（Dreamer、Genie、V-JEPA 2）以及元认知与自我修正的机制化。",
+        "limitation": "计算成本高、评估困难，自评与反思在缺少外部信号时可靠性存疑。",
+        "nodes": [
+          "agt.found.search",
+          "agt.found.world",
+          "agt.found.reflection"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题集中在 LLM 推理的理论边界与忠实性、长程任务的错误累积与目标漂移、记忆的可靠写入与遗忘和隐私，以及如何用可验证反馈替代自评来校准 Agent。",
+        "limitation": "现有基准难以覆盖开放环境与长期自主性，评测与方法论均未成熟。",
+        "nodes": [
+          "agt.found.limits",
+          "agt.found.world",
+          "agt.found.decision"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：符号规划 vs 反应式 vs LLM 驱动",
+        "summary": "PDDL、HTN 与 BDI 强调显式知识与可验证计划； Brooks 反应式与后续规则、RL 强调环境闭环；LLM 路线以预训练知识替代手写模型，三者对规划源头与可解释性的取舍不同。",
+        "nodes": [
+          "agt.found.planning",
+          "agt.found.concepts",
+          "agt.found.llm"
+        ]
+      },
+      {
+        "title": "并行路线：隐式推理 vs 显式搜索",
+        "summary": "CoT 与 Self-Ask 把推理压在一次生成中，ToT 与 LATS 则显式扩展候选并评估回溯；前者成本低但易错，后者更稳健但需要可靠价值估计与更多算力。",
+        "nodes": [
+          "agt.found.reasoning",
+          "agt.found.search"
+        ]
+      },
+      {
+        "title": "并行路线：内部记忆 vs 外部环境",
+        "summary": "生成式 Agent 的记忆流、MemGPT 的层级存储与 Voyager 技能库属于内部记忆路线；工具与环境交互路线把状态留在外部世界，通过观测驱动决策。",
+        "nodes": [
+          "agt.found.memory",
+          "agt.found.world"
+        ]
+      }
+    ],
+    "open": [
+      "在相同 token 预算下，显式树搜索（ToT 或 LATS）相比隐式 CoT 在多跳推理上的成功率提升能否稳定超过其数倍计算开销？",
+      "长期记忆写入采用哪些判据能降低记忆中毒与错误经验迁移率，同时保持任务成功率？",
+      "如何定义并度量 LLM Agent 的“目标漂移”，使其可在基准中被复现与比较？"
+    ],
+    "sources": [
+      "agent-survey-2023",
+      "react-2022",
+      "metr-horizon-2025"
+    ]
+  },
+  {
+    "id": "story.agt.harness",
+    "domain": "agents",
+    "branch": "agt.harness",
+    "title": "从脚本化工具调用到可恢复执行环境：Agent Harness 的演进主线",
+    "question": "控制层如何循环调用模型与工具，并在失败后保持任务可恢复？",
+    "summary": "核心张力是“模型自主性”与“工程可控性”：更强的模型能完成更开放的任务，但副作用、上下文溢出、工具故障与长任务中断必须由 harness 的循环、权限、持久化与验证机制兜底，而这些机制又会带来延迟、成本与复杂度。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "模型 API 单轮生成文本，而真实任务需要访问文件、数据库、浏览器与外部服务；最原始的工具调用只是把模型输出解析为函数请求，缺少循环、权限与失败处理。",
+        "limitation": "一次性调用无法完成多步任务，错误与副作用不可控。",
+        "nodes": [
+          "agt.harness.loop",
+          "agt.harness.tools"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "ReAct 的推理-行动交错、Toolformer 的自监督工具学习与函数调用 schema 提供了理论基础：把工具使用建模为序列决策，并以结构化接口约束参数与结果。",
+        "limitation": "工具定义与模型训练耦合，缺少统一协议和运行时保障。",
+        "nodes": [
+          "agt.found.reasoning",
+          "agt.harness.tools",
+          "agt.harness.loop"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "早期 Agent 用自主循环与 prompt 串联，工具以手写函数注册；工作流框架把状态与分支显式化，开放平台把执行环境与事件流结合，开始形成控制层雏形。",
+        "limitation": "循环缺少预算、权限与恢复机制，长任务容易失控。",
+        "nodes": [
+          "agt.harness.loop",
+          "agt.harness.patterns",
+          "agt.harness.context"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "当任务延长到数十分钟、跨多文件与多服务时，上下文窗口溢出、工具错误、进程崩溃与不可逆副作用成为瓶颈；单靠更强模型无法解决，需要 harness 层机制。",
+        "limitation": "仅扩大上下文与增加模型规模不能消除循环与错误累积。",
+        "nodes": [
+          "agt.harness.context",
+          "agt.harness.recovery",
+          "agt.found.limits"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "Anthropic 归纳 workflow 与自主 Agent 的边界及多种编排模式，提出长任务 harness 的上下文重置、工具接口与终态验证；Claude Agent SDK 与 OpenAI Agents SDK 把这些机制产品化。",
+        "limitation": "模式仍依赖人工设计，跨任务泛化与成本控制未解。",
+        "nodes": [
+          "agt.harness.patterns",
+          "agt.harness.context",
+          "agt.harness.verification"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "路线分化：一是持久化执行路线（Temporal、检查点、事件日志、幂等与对账）；二是安全边界路线（CaMeL、审批、沙箱与注入防御）；三是专用 Agent 路线（Coding Agent 与 Computer-Use Agent）；四是子代理隔离路线。",
+        "limitation": "不同路线的延迟、成本与实现复杂度不同，缺少统一评估口径。",
+        "nodes": [
+          "agt.harness.recovery",
+          "agt.harness.permissions",
+          "agt.harness.coding",
+          "agt.harness.computer"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "当前主流 harness 组合事件循环或状态机、按需工具目录、上下文压缩与工件、权限审批、检查点与验证器；Coding Agent 在 SWE-bench 等任务上成为代表性落地形态。",
+        "limitation": "评测仍集中于终态成功率，可靠性、成本与长任务一致性覆盖不足。",
+        "nodes": [
+          "agt.harness.loop",
+          "agt.harness.tools",
+          "agt.harness.coding",
+          "agt.harness.eval"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "前沿包括代码模式工具调用与 MCP 网关、自动合成与演化 harness、协议化互操作（MCP、A2A、Skills）、轨迹级评估与错误定位（TRAIL），以及带故障注入的恢复测试。",
+        "limitation": "新协议与自动 harness 带来新的供应链、权限与可观测性挑战。",
+        "nodes": [
+          "agt.harness.protocols",
+          "agt.harness.eval",
+          "agt.harness.recovery",
+          "agt.harness.subagent"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括：如何在不可信输入与工具生态中保证权限最小化与可验证边界；如何以可接受成本提供长任务级持久化与幂等；以及如何衡量 harness 对模型能力的增益与稳定性。",
+        "limitation": "缺少跨实现的标准化基准、预算归一化方法与形式化保证。",
+        "nodes": [
+          "agt.harness.permissions",
+          "agt.harness.recovery",
+          "agt.harness.eval"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：单 Agent 循环 vs Multi-Agent 委派",
+        "summary": "单 Agent 循环上下文连贯、调试简单，但易受窗口限制；子代理与多 Agent 并行可扩展广度并隔离上下文，却引入协调、失败传播与成本放大问题。",
+        "nodes": [
+          "agt.harness.loop",
+          "agt.harness.subagent",
+          "agt.multi.topology"
+        ]
+      },
+      {
+        "title": "并行路线：确定性 workflow vs 自主 Agent",
+        "summary": "固定 workflow 可预测、易测试，适合步骤清晰的任务；自主 Agent 适应开放环境但需要预算、权限与恢复机制，实践中多为两者混合。",
+        "nodes": [
+          "agt.harness.patterns",
+          "agt.harness.loop"
+        ]
+      },
+      {
+        "title": "并行路线：协议标准化 vs 专用集成",
+        "summary": "MCP、A2A 与 Skills 试图以标准协议降低集成成本与互操作摩擦，而专用工具接口（如 Coding Agent 的 ACI、Computer-Use 的截图动作）保留领域优化空间。",
+        "nodes": [
+          "agt.harness.protocols",
+          "agt.harness.coding",
+          "agt.harness.computer"
+        ]
+      }
+    ],
+    "open": [
+      "在相同模型与预算下，带检查点与幂等恢复的 harness 相比朴素重试，能把长任务成功率提高多少、重复副作用率降到多少？",
+      "最小权限与审批会降低多少任务完成率，是否存在可量化的安全-效用前沿？",
+      "子代理隔离在何种任务结构下优于单代理长上下文，其阈值应如何度量？"
+    ],
+    "sources": [
+      "anthropic-agents-2024",
+      "anthropic-long-harness",
+      "mcp-spec",
+      "metr-horizon-2025"
+    ]
+  },
+  {
+    "id": "story.agt.infra",
+    "domain": "agents",
+    "branch": "agt.infra",
+    "title": "从单机脚本到多租户 Agent 运行平台：隔离、调度与可观测的演进主线",
+    "question": "如何在不信任的代码、长时任务与多租户压力下，为 Agent 建立既安全又高效、可恢复且可计量的运行底座？",
+    "summary": "Agent 运行平台的核心问题从未变过：让不可信的执行尽量不影响他人，让并发的任务不重复不丢失，让失败的长任务可以恢复，让每次模型与工具调用看得见、算得清。演进中始终存在共享内核容器、用户态内核与 microVM 的隔离路线之争，以及集中式常驻池与无状态按需沙箱的调度路线之争。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "LLM Agent 从演示脚本走向真实任务后，需要执行不可信代码、读写文件并长时间运行；早期系统往往在开发者本机直接起 shell、挂载宿主目录并复用长期凭证，多个任务互相干扰，失败后也难以恢复。多租户与合规需求迫使平台化隔离、持久化与审计成为必需。",
+        "limitation": "单机脚本假设单人单任务，无法隔离恶意代码，也没有并发控制与成本可见性。",
+        "nodes": [
+          "agt.infra.runtime",
+          "agt.infra.workspace",
+          "agt.harness.loop"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "操作系统提供 namespace、cgroup、seccomp 与虚拟化等隔离原语；分布式系统理论给出租约、fencing token、幂等与事件溯源等一致性工具；可观测性领域则以 trace、span 与语义约定描述请求路径。这些理论共同回答了如何划定隔离边界、如何安全重试以及如何度量成本。",
+        "limitation": "通用理论不直接对应 Agent 的开放工具调用与长时任务，需把抽象映射到具体沙箱、队列与状态模型。",
+        "nodes": [
+          "agt.infra.runtime",
+          "agt.infra.scheduling",
+          "agt.infra.persistence",
+          "agt.infra.observability"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "最初的 Agent 平台以 Docker 容器运行工具、用挂载卷保存工作区，以数据库或简单队列记录任务，日志直接写入文件系统。这一代方案验证了云端执行 Agent 的可行性，开发者和团队可以在受控环境里调试工具调用，但每个环节都是分离且手工配置的。",
+        "limitation": "容器共享宿主内核，工作区长期复用会污染，任务重复执行与磁盘泄漏依靠人工清理。",
+        "nodes": [
+          "agt.infra.runtime",
+          "agt.infra.workspace",
+          "agt.infra.tools"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "当并发租户增多后，共享内核的容器逃逸风险、并发 worker 重复执行任务、工作区残留与凭证泄露成为主要事故来源；请求链路跨越模型、工具与沙箱，没有统一 trace 就难以定位失败和计费。安全边界与运维可见性同时制约规模化。",
+        "limitation": "逐项修补配置无法消除结构性风险，也缺少可度量的 SLO 与配额，成本失控难以察觉。",
+        "nodes": [
+          "agt.infra.runtime",
+          "agt.infra.scheduling",
+          "agt.infra.observability",
+          "agt.infra.security"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "平台开始组合多种隔离技术：Firecracker 等微虚拟机提供独立内核与快速启动，gVisor 在用户态实现系统调用接口，overlayfs 与 git worktree 为每个会话提供可丢弃、可回滚的工作区；队列引入租约、fencing token 与幂等键，状态转为追加事件日志和检查点，trace 与 GenAI 语义约定使每个模型和工具调用可追踪。",
+        "limitation": "强隔离带来启动延迟、内存占用与系统调用兼容性成本，事件日志与检查点增加存储和实现复杂度。",
+        "nodes": [
+          "agt.infra.runtime",
+          "agt.infra.workspace",
+          "agt.infra.scheduling",
+          "agt.infra.persistence"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "落地路线出现分化：轻量容器与用户态内核追求密度和兼容性，microVM 与 Kata 追求强隔离；有的平台以集中式调度器和常驻池管理长时任务，有的采用按请求创建、用完即销毁的无状态沙箱；企业也在自建平台与托管沙箱服务之间选择。",
+        "limitation": "不同路线在冷启动、成本、运维复杂度与安全证明之间各有短板，尚无统一最优解。",
+        "nodes": [
+          "agt.infra.runtime",
+          "agt.infra.scaling",
+          "agt.infra.deployment"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "当前主流平台通常以 Kubernetes 类调度为底座，叠加专用沙箱运行时、租户配额与限流，通过 MCP 网关统一接入工具并以策略引擎控制权限，用 OpenTelemetry 追踪模型与工具调用并按租户归因 token 成本，同时以 SBOM、默认拒绝网络策略与密钥代理构成安全基线。",
+        "limitation": "组件繁多导致攻击面与运维负担增加，跨组件的身份、配额与策略一致性仍依赖严密集成。",
+        "nodes": [
+          "agt.infra.tools",
+          "agt.infra.scaling",
+          "agt.infra.observability",
+          "agt.infra.security"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "前沿探索集中在毫秒级快照恢复与预热池、WebAssembly 与微虚拟机的轻量隔离、面向 Agent 任务的队列感知调度，以及把密钥和出网策略下沉到硬件或代理层；同时研究者尝试为 Agent 运行建立可验证的来源、制品清单与审计证据，以支撑强合规行业。",
+        "limitation": "这些技术多数处于早期，性能、兼容性与标准化不足，跨平台迁移和独立评测仍缺位。",
+        "nodes": [
+          "agt.infra.runtime",
+          "agt.infra.scheduling",
+          "agt.infra.security",
+          "agt.infra.deployment"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括：如何在不牺牲冷启动和密度的前提下给出可验证的隔离保证；如何为跨会话长期记忆设计租户隔离与遗忘机制；如何在多模型多工具链路中精确归因成本与故障；以及如何把 SLO、审计与灾难恢复要求固化为可自动验证的平台契约。",
+        "limitation": "这些问题牵涉安全、性能与经济性的根本权衡，现有基准和形式化保证都还不充分。",
+        "nodes": [
+          "agt.infra.security",
+          "agt.infra.persistence",
+          "agt.infra.observability",
+          "agt.infra.deployment"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：共享内核容器 vs 用户态内核 vs microVM",
+        "summary": "Docker/OCI 容器以低开销和生态取胜，gVisor 用用户态系统调用层降低内核暴露面，Firecracker 与 Kata 用轻量虚拟机提供独立内核；隔离强度、启动延迟和系统调用兼容性构成三者间的核心权衡。",
+        "nodes": [
+          "agt.infra.runtime",
+          "agt.infra.security"
+        ]
+      },
+      {
+        "title": "并行路线：集中式编排与常驻池 vs 无状态按需沙箱",
+        "summary": "常驻池与集中调度适合长时会话与有状态工具，能保持工作区和缓存局部性；按需沙箱把每次任务当作短生命周期函数，更易回收与隔离，但必须解决冷启动和状态外置。",
+        "nodes": [
+          "agt.infra.scheduling",
+          "agt.infra.scaling",
+          "agt.infra.deployment"
+        ]
+      },
+      {
+        "title": "并行路线：自建运行平台 vs 托管沙箱与工具网关",
+        "summary": "自建方案可深度定制隔离、网络和审计以符合合规要求，但运维复杂度高；托管服务降低启动成本，却把数据路径、凭证和可观测性部分交给第三方，需要评估锁定与责任边界。",
+        "nodes": [
+          "agt.infra.tools",
+          "agt.infra.deployment",
+          "agt.infra.security"
+        ]
+      }
+    ],
+    "open": [
+      "在相同任务集与成本预算下，microVM、gVisor 与共享内核容器在隔离强度、P95 启动延迟和单任务成本上的可复现权衡曲线如何？",
+      "如何为跨会话 Agent 记忆提供可证明的租户隔离与选择性遗忘，同时不显著降低检索命中率？",
+      "在多模型、多工具和子代理调用链中，如何把 token 与工具成本准确归因到租户和任务并与账单保持一致？",
+      "基于事件日志、检查点与幂等键的恢复机制，能否对生产规模 Agent 任务的重复副作用给出可验证上界？"
+    ],
+    "sources": [
+      "firecracker-nsdi20",
+      "gvisor-docs",
+      "k8s-concepts",
+      "otel-genai"
+    ]
+  },
+  {
+    "id": "story.agt.multi",
+    "domain": "agents",
+    "branch": "agt.multi",
+    "title": "从单 Agent 到多 Agent 协作：分工、协议与可验证性",
+    "question": "多个智能体何时能以低于单 Agent 的成本稳定获得更高任务质量，又如何在协作中控制错误传播与涌现风险？",
+    "summary": "多 Agent 的演进始终围绕一个矛盾展开：分工、并行与多视角冗余可以突破单 Agent 的上下文与能力边界，但通信开销、协调失败和错误级联也会放大成本与风险。中心化编排与去中心化协商、角色扮演式群聊与可验证协作、单 Agent 扩展与多 Agent 协作长期并行发展，而非简单替代。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "单 Agent 在长上下文、多技能任务中会受上下文长度、工具数量与串行推理的限制；研究者借鉴分布式人工智能与组织分工，设想让多个专长不同的 LLM 分别规划、执行与检查，以并行和冗余提升复杂任务表现，早期多智能体系统和角色扮演实验由此出现。",
+        "limitation": "多 Agent 需要额外通信、协调与资源，早期工作多为演示，缺少与单 Agent 的公平比较。",
+        "nodes": [
+          "agt.multi.topology",
+          "agt.multi.frameworks",
+          "agt.found.limits"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "理论基础来自分布式问题求解与多智能体系统：合同网协议描述招标-投标-中标式任务分配，黑板模型共享部分解，通信复杂度刻画协调开销，CTDE 与参数共享为协作学习提供方法，投票与辩论则被用于在无唯一真值时汇总判断。",
+        "limitation": "经典假设（理性代理、明确效用、近独立错误）在 LLM 身上往往不成立，理论需重新校准。",
+        "nodes": [
+          "agt.multi.protocols",
+          "agt.multi.coordination",
+          "agt.multi.learning"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "AutoGen、CAMEL、ChatDev 与 MetaGPT 等工作把多 Agent 变成可编程范式：通过角色提示、群聊管理器和阶段化对话模拟软件开发等流程，展示了分工与产物交接的可行性，也推动了框架和开发者社区的快速扩张。",
+        "limitation": "控制流隐式、成本随轮数膨胀，系统容易陷入客套循环或偏离目标，给调试和复现带来困难。",
+        "nodes": [
+          "agt.multi.frameworks",
+          "agt.multi.topology",
+          "agt.multi.coordination"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "规模化尝试暴露了多 Agent 的结构性问题：每个 Agent 重复读取对话历史导致 token 开销激增，上游错误沿交接链放大，Agent 互相等待或反复委派，且缺少过程指标就无法判断收益来自协作还是更多计算；MAST 等失败研究发现大量系统失败源于规格、协作失调和验证缺失。",
+        "limitation": "盲目增加 Agent 数量和对话轮次收益递减甚至为负，现有框架缺少内建验证与预算约束。",
+        "nodes": [
+          "agt.multi.failure",
+          "agt.multi.eval",
+          "agt.multi.frameworks"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "应对方式是显式协议与可验证结构：A2A 为 Agent 间任务委托提供标准消息与任务生命周期，MCP 统一工具接入；LangGraph 等状态图持久化协作流程；验证器、仲裁者和辩论机制被嵌入交接点；Agent-as-a-Judge、MultiAgentBench 与过程指标让评估从单看终态转向轨迹诊断。",
+        "limitation": "验证器与裁判也会出错，协议和评估尚未覆盖开放环境与跨组织信任问题。",
+        "nodes": [
+          "agt.multi.protocols",
+          "agt.multi.coordination",
+          "agt.multi.eval"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "实践分化为几条路线：中心化或层级式编排以可控性和可审计性为优先；去中心化、辩论和角色扮演社会强调多样性与自组织；另一条路线主张先扩展单 Agent 的上下文、工具和搜索，仅在可并行或可验证的子任务上才引入多 Agent。",
+        "limitation": "路线选择缺乏统一决策准则，不同框架与提示设计使实证结果难以横向比较。",
+        "nodes": [
+          "agt.multi.topology",
+          "agt.multi.coordination",
+          "agt.multi.frameworks"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "当前工程实践倾向把多 Agent 收敛为受控编排：由主代理拆分可并行子任务并委派给子代理，通过 MCP/A2A 接入工具与外部代理，以结构化工件和验收标准交接，设置预算、超时与终止条件，并用分布式追踪记录每一步；评估关注成本对齐与协作失败分类。",
+        "limitation": "多数生产收益仍来自并行和上下文隔离，而非真正的协商，长期状态与跨代理记忆仍难管理。",
+        "nodes": [
+          "agt.multi.protocols",
+          "agt.multi.failure",
+          "agt.multi.eval"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "前沿研究转向多 Agent 学习与开放式进化：共享记忆与轨迹筛选用于积累经验，协作强化学习探索联合策略，Voyager 与达尔文 Gödel 机尝试自动课程、技能库和自修改代码，生成式智能体则用大群体模拟社会行为与规范形成。",
+        "limitation": "自生成数据和自修改代码带来奖励黑客、评估污染与安全可控性争议，结果难以独立复现。",
+        "nodes": [
+          "agt.multi.learning",
+          "agt.multi.evolve",
+          "agt.multi.emergence"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括：在相同 token 与墙钟预算下，多 Agent 相比单 Agent 在哪些任务分布上具有稳定增益；如何设计可靠仲裁与过程验证；如何约束开放式自我进化避免评估器被优化；以及多智能体共谋、欺骗与社会模拟的外部效度如何评估。",
+        "limitation": "这些问题同时涉及方法设计、评估标准与安全治理，当前证据分散且结论相互冲突。",
+        "nodes": [
+          "agt.multi.eval",
+          "agt.multi.evolve",
+          "agt.multi.emergence",
+          "agt.multi.failure"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：中心化编排 vs 去中心化协商与社会",
+        "summary": "中心化编排把控制和状态集中在主代理，易调试、易设预算；去中心化与角色扮演社会让对等智能体自主沟通，可能产生多样策略，但更难保证目标一致、终止和可审计。",
+        "nodes": [
+          "agt.multi.topology",
+          "agt.multi.coordination",
+          "agt.multi.frameworks"
+        ]
+      },
+      {
+        "title": "并行路线：单 Agent 扩展 vs 多 Agent 协作",
+        "summary": "更强模型、长上下文、工具调用与推理搜索能持续抬高单 Agent 上限；多 Agent 则在可并行子任务、不同工具专长和独立验证场景中提供增量，需要在同等计算预算下比较。",
+        "nodes": [
+          "agt.multi.eval",
+          "agt.harness.subagent",
+          "agt.found.llm"
+        ]
+      },
+      {
+        "title": "并行路线：角色扮演式多 Agent 群聊 vs 可验证协作",
+        "summary": "角色群聊强调涌现式分工与对话探索，适合开放式生成；可验证协作以明确工件、验收器、仲裁和协议为中心，牺牲部分灵活性换取正确率与可追溯性。",
+        "nodes": [
+          "agt.multi.frameworks",
+          "agt.multi.coordination",
+          "agt.multi.eval"
+        ]
+      }
+    ],
+    "open": [
+      "在 token 与延迟预算对齐的单 Agent 基线下，哪些任务类别（可并行子任务、异构工具、长上下文）能稳定展示多 Agent 净增益？",
+      "如何验证多 Agent 辩论与仲裁的增益来自独立纠错而非更多采样，错误相关性对投票准确率的影响能否定量预测？",
+      "自我进化系统在未见基准与独立评测者下能否保持改进，如何防止奖励黑客与评估器过拟合？",
+      "如何检测并约束多智能体间的共谋、欺骗与隐蔽协调，同时不牺牲正常协作能力？"
+    ],
+    "sources": [
+      "guo-survey",
+      "why-multi-fail",
+      "a2a-spec",
+      "generative-agents"
+    ]
+  },
+  {
+    "id": "story.ev.eval",
+    "domain": "eval",
+    "branch": "ev.eval",
+    "title": "从单一准确率到可信测量：模型与 Agent 评估的演进主线",
+    "question": "如何把模型能力转化为可复现、可比较、抗操纵的证据？",
+    "summary": "评估领域从早期任务准确率出发，经历数据污染、基准饱和与排行榜过拟合，逐步走向构念效度、动态抗污染、人类偏好与 LLM 裁判校准、Agent 多轮任务评估以及统计误差棒。核心张力是静态可复现测量易被过拟合，而动态、私有与多指标评估又牺牲平滑可比性并抬升成本。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "早期 NLP 与 ML 以单一任务指标衡量模型，如分类准确率、翻译 BLEU 和问答 EM。随着任务扩张，研究者发现单指标既无法覆盖泛化、鲁棒性和安全，也难以比较不同模型设定；于是需要更系统的评估问题：究竟测什么、用什么任务、如何聚合。",
+        "limitation": "任务与指标碎片化，缺少对能力构念、评测协议和统计不确定性的统一认识。",
+        "nodes": [
+          "ev.eval.theory",
+          "ev.eval.benchmarks",
+          "fnd.nlp.tasks"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "测量学与心理测量提供构念效度、信度与操作化定义；统计推断给出抽样误差、置信区间和假设检验。HELM 等将多场景、多指标与统一协议引入语言模型评估，强调准确率之外还要报告校准、鲁棒性、公平性与效率，从而奠定“评估是测量系统”的基础。",
+        "limitation": "构念与代理指标仍难对齐，多指标体系带来的多重比较与解释负担尚未解决。",
+        "nodes": [
+          "ev.eval.theory",
+          "ev.eval.stats",
+          "fnd.ml.statistics"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "大规模静态基准成为主流：MMLU 测学科知识，GSM8K 与 MATH 测数学推理，HumanEval 与 MBPP 测代码，BIG-bench 覆盖多样任务，TruthfulQA 测真实性。固定题库、统一提示和自动评分让跨模型比较变得便宜、可复现，推动了排行榜与快速迭代。",
+        "limitation": "公开题库很快被训练数据吸收，题目饱和、领域偏英语、格式敏感与任务捷径开始削弱测量。",
+        "nodes": [
+          "ev.eval.benchmarks",
+          "ev.eval.theory"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "排行榜竞速带来三重症结：测试题泄露或改写进入训练数据造成污染；模型针对基准提示和格式优化而非真实能力；小样本与单次运行的分数差异落在噪声内。同时开放生成缺少唯一答案，传统 n-gram 指标与人类判断相关性有限，人评昂贵且主观。",
+        "limitation": "静态基准可信度下降，换题又损失纵向可比性；人工评估成本高并引入标注者偏差。",
+        "nodes": [
+          "ev.eval.dynamic",
+          "ev.eval.theory",
+          "ev.eval.stats",
+          "ev.eval.human"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "多线突破出现：LiveBench 与私有 ARC-AGI 以定期换题、时间切分和私有留出对抗污染；MT-Bench、Chatbot Arena、G-Eval 把人类偏好与 LLM 裁判规模化；SWE-bench、WebArena、τ-bench 将评估从问答推进到真实仓库、网站与多轮工具任务；评估误差棒与 bootstrap 让分数带置信区间。",
+        "limitation": "LLM 裁判有位置、冗长和自我偏好；Agent 评估昂贵、环境脆弱且轨迹难复现；动态基准跨时间不可直接比较。",
+        "nodes": [
+          "ev.eval.dynamic",
+          "ev.eval.judge",
+          "ev.eval.agent",
+          "ev.eval.stats"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "评估分化为多条并行路线：静态基准与动态抗污染评估；人工盲评与 LLM-as-a-Judge；单轮生成指标与 Agent 终态/pass^k 评测；通用能力榜与领域/安全专项评估。每条路线各有交换：标准化程度、成本、真实性与可解释性不同，不能彼此替代。",
+        "limitation": "路线之间缺乏统一校准与外部效度验证，跨基准分数和跨裁判结论难以换算。",
+        "nodes": [
+          "ev.eval.benchmarks",
+          "ev.eval.dynamic",
+          "ev.eval.human",
+          "ev.eval.judge"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "主流实践是组合式评估：静态核心基准 + 定期动态/私有测试 + 人工抽检与 LLM 裁判 + 统计置信区间，并按任务场景补充代码、RAG、Agent 与安全红队评估。报告强调版本、提示、解码、评测集与误差棒；模型发布同时附带系统卡和失败案例分析。",
+        "limitation": "组合评估成本高、协议不统一，裁判校准与环境版本管理仍是工程难题。",
+        "nodes": [
+          "ev.eval.judge",
+          "ev.eval.agent",
+          "ev.eval.rag",
+          "ev.eval.safety"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "2025–2026 研究聚焦评估—安全共同失效：LLM 裁判的心理测量与难例结构、长文与多轮可靠性、Agent 轨迹与动态环境、抗污染实时基准、私有集审计与“误差棒+配对检验”的标准化。EvalSafetyGap 等综述指出基准分数、奖励与安全指标提升并不必然对应真实能力的改善。",
+        "limitation": "新基准与裁判更新快、可比性弱，许多 2026 结果尚为预印本，需独立复现与外部效度证据。",
+        "nodes": [
+          "ev.eval.dynamic",
+          "ev.eval.judge",
+          "ev.eval.agent",
+          "ev.eval.safety"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括：基准分数对真实部署成功率的预测效度有多大；LLM 裁判在长文、多轮、跨语言与安全边界上如何达到可复现人类水平；动态评估如何兼顾抗污染与跨时间可比；Agent 评估如何同时刻画终态、过程安全与成本；以及排行榜选择偏差下的统计报告规范。",
+        "limitation": "这些问题缺少跨领域长期验证数据与统一标准，短期难以形成稳定结论。",
+        "nodes": [
+          "ev.eval.theory",
+          "ev.eval.stats",
+          "ev.eval.dynamic",
+          "ev.eval.agent"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：静态基准 vs 动态与私有评估",
+        "summary": "静态基准保证可复现与平滑比较，但易污染和饱和；动态/私有评估提升抗污染与新鲜度，却牺牲纵向可比性和可审计性。主流趋势是二者组合，并通过锚题与版本桥接减少断裂。",
+        "nodes": [
+          "ev.eval.benchmarks",
+          "ev.eval.dynamic"
+        ]
+      },
+      {
+        "title": "并行路线：人评 vs LLM-as-a-Judge",
+        "summary": "人工盲评被视为质量参照但昂贵、主观且有标注偏差；LLM 裁判可规模化但存在位置、冗长与自我偏好。两者不是替代关系，而是通过人评校准裁判、用裁判扩展人评的混合流程。",
+        "nodes": [
+          "ev.eval.human",
+          "ev.eval.judge",
+          "ev.eval.generation"
+        ]
+      },
+      {
+        "title": "并行路线：逐题自动指标 vs 多指标与统计校准",
+        "summary": "单题准确率/精确匹配简单可复现，但会掩盖校准、鲁棒性与成本；多指标和误差棒更全面，却增加解释与计算负担。成熟的评估报告应在原始指标之上给出统计区间与权衡视图。",
+        "nodes": [
+          "ev.eval.stats",
+          "ev.eval.theory",
+          "ev.eval.rag"
+        ]
+      }
+    ],
+    "open": [
+      "静态基准分数能在多大程度上预测真实部署任务成功率？需要跨领域、跨时间的预测效度证据。",
+      "如何让 LLM judge 在长文、多轮与跨语言上达到可复现的人类水平，并正确校准其不确定性？",
+      "动态基准如何兼顾抗污染、可审计与跨时间可比性，是否需要第三方托管和基准版本桥接？",
+      "Agent 评估如何同时报告终态成功率、pass^k 可靠性、过程安全与成本，而不沦为单一排行榜分数？"
+    ],
+    "sources": [
+      "helm-2022",
+      "mtbench-2023",
+      "livebench-2024",
+      "errorbars-2024"
+    ]
+  },
+  {
+    "id": "story.ev.safe",
+    "domain": "eval",
+    "branch": "ev.safe",
+    "title": "从人类反馈对齐到可扩展监督：AI 安全研究与防御的演进主线",
+    "question": "如何让日益强大的模型与 Agent 遵循人类意图，同时限制滥用、欺骗与失控风险？",
+    "summary": "安全与对齐从 Goodhart 定律、价值对齐与奖励黑客理论出发，经历 RLHF 安全训练、红队、越狱与提示注入攻防、护栏与系统卡，发展到 Constitutional AI、可解释性与机制分析、Agent 权限安全和可扩展监督。核心张力是安全行为可能只是表面顺从，而防御总在追赶新的攻击面。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "强化学习与优化研究早已指出目标错配：代理奖励一旦被优化，策略会钻规则漏洞。早期 AI 安全以价值对齐、关机问题与智能体目标稳定性为核心，随后大模型的出现把风险具体化为有害内容、偏见、欺骗、隐私和恶意滥用。",
+        "limitation": "早期理论多停留在抽象设定，缺少大规模实证与可操作的训练和评测协议。",
+        "nodes": [
+          "ev.safe.alignment",
+          "ev.safe.harm",
+          "core.posttrain.theory"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "Goodhart 定律与规格博弈解释代理指标失效；奖励黑客刻画奖励函数与真实目标错配；价值对齐、逆强化学习和关机问题研究不确定目标与安全中断；mesa-optimization 与欺骗性对齐假说则讨论训练出的内部优化器可能偏离损失函数。",
+        "limitation": "理论概念难以操作化：内对齐、真实动机与欺骗性意图缺少可验证度量。",
+        "nodes": [
+          "ev.safe.alignment",
+          "core.posttrain.rlhf",
+          "core.posttrain.theory"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "RLHF（InstructGPT）用人类偏好训练奖励模型和策略，显著提升指令遵循与拒绝有害请求的能力；LM 驱动红队与人工红队发现训练目标外的失败模式；毒性、偏见与真实性基准把风险量化。早期防御主要是安全微调加内容过滤，红队多为一次性评估。",
+        "limitation": "RLHF 优化的是有偏代理奖励，出现讨好、冗长和过度拒答；红队覆盖不均且难复现。",
+        "nodes": [
+          "ev.safe.defense",
+          "ev.safe.harm",
+          "ev.safe.attack",
+          "ev.eval.safety"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "安全对齐遭遇多重失效：越狱提示通过角色扮演、编码和多轮对话绕过拒答；间接提示注入利用工具和外部内容扩大攻击面；RLHF 奖励可被游戏，安全行为可能只是表面化；防范过度又会造成误拒。评估方面，攻击集公开后易被针对性防护，安全裁判也有误判。",
+        "limitation": "训练期安全难以泛化到分布外攻击和新型工具场景，防御成本与误拒率同时上升。",
+        "nodes": [
+          "ev.safe.attack",
+          "ev.safe.alignment",
+          "ev.eval.safety",
+          "ev.safe.defense"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "Constitutional AI 用原则驱动自我批评和 RLAIF 减少人工标注；护栏与分类器（Llama Guard、Constitutional Classifiers）提供输入输出拦截并针对大规模红队迭代；系统卡与模型卡把红队结果与残余风险公开；GCG、PAIR 等自动攻击推动攻防共同进步；探针与电路分析开始打开模型内部。",
+        "limitation": "护栏仍有误拒、延迟与跨语言盲区；解释方法多未达到因果可靠；自动攻击易被再用于恶意场景。",
+        "nodes": [
+          "ev.safe.defense",
+          "ev.safe.attack",
+          "ev.safe.interp",
+          "ev.safe.mech"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "安全研究分成并行路线：RLHF/偏好对齐 vs 对抗训练、分类器与护栏；输入过滤/规则防御 vs 架构级能力隔离；可解释性自上而下（探针、显著性、概念向量） vs 自下而上机制分析（叠加假设、SAE、电路）；以及模块化内容安全 vs 社会技术风险评估。",
+        "limitation": "各路线评价指标与威胁模型不同，难以统一比较，组合系统可能产生新的盲区。",
+        "nodes": [
+          "ev.safe.defense",
+          "ev.safe.interp",
+          "ev.safe.mech",
+          "ev.safe.agent"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "主流采用纵深防御：数据过滤与去重、安全 SFT/RLHF、系统提示、输入输出护栏、权限与沙箱、持续红队与监控响应，并以模型卡/系统卡披露。隐私侧加入 PII 过滤、成员推断审计、DP 与遗忘评估；治理侧对齐 NIST AI RMF、EU AI Act、ISO/IEC 42001 与 OWASP LLM Top 10。",
+        "limitation": "纵深防御复杂且成本高，跨层监控和供应链安全薄弱；合规文档常与真实技术安全脱节。",
+        "nodes": [
+          "ev.safe.defense",
+          "ev.safe.harm",
+          "ev.safe.privacy",
+          "ev.safe.governance"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "2024–2026 前沿包括可扩展监督（辩论、IDA、弱到强泛化）、对齐伪装与睡眠者智能体等欺骗行为研究、Agent 安全基准与设计级防御（AgentDojo、InjecAgent、CaMeL）、稀疏自编码器与电路可解释性，以及 Constitutional Classifiers 的大规模红队防御；同时出现评估—安全共同失效的系统性反思。",
+        "limitation": "前沿结论多来自预印本与小规模代理任务，真实前沿模型上的有效性与外推性仍待验证。",
+        "nodes": [
+          "ev.safe.science",
+          "ev.safe.agent",
+          "ev.safe.mech",
+          "ev.safe.defense"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括：如何证伪地判断模型是真正对齐而非测试时顺从；辩论、IDA 与弱到强泛化哪种能超越人类监督极限；Agent 如何实现可证明的权限隔离与抗间接注入同时保持任务完成率；如何解释前沿模型的安全相关回路；以及安全评估、审计与治理标准如何跨国互认。",
+        "limitation": "这些问题跨技术、制度与政治维度，缺少统一评测基准和可复现的前沿实验平台。",
+        "nodes": [
+          "ev.safe.science",
+          "ev.safe.mech",
+          "ev.safe.agent",
+          "ev.safe.governance"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：RLHF/偏好对齐 vs 对抗训练与护栏",
+        "summary": "前者在训练期塑造模型偏好与拒答，后者在推理期加分类器、过滤与红队对抗；两者互补但各自有奖励黑客、误拒和绕过风险，需纵深部署而非二选一。",
+        "nodes": [
+          "ev.safe.defense",
+          "ev.safe.attack",
+          "core.posttrain.rlhf"
+        ]
+      },
+      {
+        "title": "并行路线：可解释性自上而下 vs 自下而上",
+        "summary": "自上而下用探针、注意力和归因直接测表征与决策相关性；自下而上从神经元、叠加、SAE 和电路反推算法。前者易扩展但因果弱，后者忠实性更强但成本高、难覆盖大模型。",
+        "nodes": [
+          "ev.safe.interp",
+          "ev.safe.mech"
+        ]
+      },
+      {
+        "title": "并行路线：模型内安全对齐 vs 系统治理与发布控制",
+        "summary": "技术安全聚焦模型行为与护栏，治理路线通过风险管理、法规、许可和受控发布约束研发与部署。前者决定能力边界，后者决定谁可以使用、如何追责与事件响应。",
+        "nodes": [
+          "ev.safe.governance",
+          "ev.safe.harm",
+          "ev.safe.science"
+        ]
+      }
+    ],
+    "open": [
+      "如何验证模型“真正对齐”而非仅在训练/评测中行为顺从？需要激励冲突、行为探针与长期部署实验。",
+      "辩论、IDA 与弱到强泛化在哪些可证伪条件下能超越人类监督者能力上限？",
+      "Agent 如何实现可证明的权限隔离与抗间接注入，同时保持可接受的任务成功率与成本？",
+      "安全评估与治理标准（EU AI Act、NIST AI RMF、ISO/IEC 42001）如何跨法域互认并覆盖前沿模型与开源发布？"
+    ],
+    "sources": [
+      "alignment-survey-2023",
+      "constitutional-ai-2022",
+      "weak-to-strong-2023",
+      "agentdojo-2024"
+    ]
+  },
+  {
+    "id": "story.ev.res",
+    "domain": "eval",
+    "branch": "ev.res",
+    "title": "从想法到可信证据：科学研究方法与实验理论主线",
+    "question": "如何提出可证伪问题、做干净对照并让结果可复现、可累积？",
+    "summary": "研究方法的演进从单次实验与显著性检验，发展到对照/消融、统计推断与效应量、可复现性危机与制度化清单、论文与模型卡/数据卡、系统综述与证据分级、缩放律外推以及研究伦理与审稿规范。核心张力是迭代速度与证据可靠性：更快试错带来混杂、选择偏差和不可复现，而更严格的方法成本高、更新慢。",
+    "stages": [
+      {
+        "key": "background",
+        "title": "问题背景",
+        "summary": "经验研究依赖观察、假设与实验，但机器学习早期论文常以单次结果、单一数据集和对比弱基线宣称进步。科学方法中的可证伪性、对照、随机化与重复原则提供反思框架；随着复现失败积累，社区开始系统讨论研究方法与证据标准问题。",
+        "limitation": "研究问题与基准指标脱节，过度概括、弱对照与选择性报告普遍存在。",
+        "nodes": [
+          "ev.res.method",
+          "ev.res.stats",
+          "ev.res.literature"
+        ]
+      },
+      {
+        "key": "theory",
+        "title": "理论基础",
+        "summary": "实验设计理论（Fisher、NIST/DOE 手册）给出随机化、重复、区组与因子设计；统计推断理论区分估计、假设检验、功效与多重比较；科学哲学讨论证伪、竞争假设与归纳风险。这些理论为“从观测差异推出因果结论”提供必要条件与误差框架。",
+        "limitation": "经典实验设计假设环境受控、样本独立，直接迁移到大规模 ML 训练与开放基准时需重新审视。",
+        "nodes": [
+          "ev.res.experiment",
+          "ev.res.stats",
+          "fnd.ml.statistics"
+        ]
+      },
+      {
+        "key": "early",
+        "title": "早期方法",
+        "summary": "NLP/ML 论文逐步采用对照实验、消融与统计显著性检验：BLEU 等自动指标的置信区间与 bootstrap、Dror 等的显著性检验指南、Koehn 的配对 bootstrap 方法。实验从“跑一次看分数”转向报告多次运行、方差和基线差异，模型/任务比较开始有统计意识。",
+        "limitation": "显著性检验常被误用，p<0.05 替代效应量；多指标与多数据集选择偏差仍普遍。",
+        "nodes": [
+          "ev.res.experiment",
+          "ev.res.stats",
+          "ev.res.method"
+        ]
+      },
+      {
+        "key": "bottleneck",
+        "title": "核心瓶颈",
+        "summary": "可复现性危机集中暴露：代码与数据缺失、超参和随机种子未记录、依赖环境漂移、评测脚本不一致；同时 p-hacking、HARKing、只在最佳种子或最佳数据集上报告结果，以及 LLM 算力对比不公平（预算/数据/调参次数不匹配）使结论难以累积。",
+        "limitation": "补做复现成本高、激励不足；论文页数限制和激烈竞赛进一步压缩方法披露。",
+        "nodes": [
+          "ev.res.repro",
+          "ev.res.stats",
+          "ev.res.artifact",
+          "ev.res.experiment"
+        ]
+      },
+      {
+        "key": "breakthrough",
+        "title": "技术突破",
+        "summary": "制度化工具出现：NeurIPS ML 可复现性清单与论文 checklist、实验追踪（W&B）与配置版本化、PyTorch 随机性文档、OSF 预注册、开放数据与 artifact 评审。模型卡、数据卡与系统卡把用途、偏差、许可和版本记录标准化；bootstrap 与误差棒成为评估报告惯例。",
+        "limitation": "清单可能流于形式，私有模型/数据无法完全开放；模型卡和系统卡未必被下游真正阅读或验证。",
+        "nodes": [
+          "ev.res.repro",
+          "ev.res.artifact",
+          "ev.res.literature"
+        ]
+      },
+      {
+        "key": "divergence",
+        "title": "方法分化",
+        "summary": "研究方法分成并行路线：确认性（预注册、假设检验、复制） vs 探索性（大规模试错、benchmark 驱动）；系统综述/证据分级 vs 快速迭代的 ML 实验；小规模代理实验 vs 大规模缩放验证。不同路线对样本量、报告规范和外部效度的要求不同。",
+        "limitation": "路线之间标准不兼容，探索性发现难以进入系统性证据，小规模结论又难以外推。",
+        "nodes": [
+          "ev.res.method",
+          "ev.res.literature",
+          "ev.res.scaling"
+        ]
+      },
+      {
+        "key": "mainstream",
+        "title": "当前主流",
+        "summary": "主流研究实践包括：预注册分析计划（或实验登记）、配对/分层 bootstrap 置信区间、效应量与功效报告、多重比较校正、固定随机种子与多次运行、公开代码/数据/提示、使用实验追踪和论文清单；AI 论文普遍附模型卡或系统卡，评估强调误差棒和污染控制。",
+        "limitation": "执行质量参差，计算与隐私限制让完全开放困难；统计规范在会议之间仍不统一。",
+        "nodes": [
+          "ev.res.stats",
+          "ev.res.repro",
+          "ev.res.artifact"
+        ]
+      },
+      {
+        "key": "frontier",
+        "title": "前沿探索",
+        "summary": "2025–2026 前沿关注缩放律外推的可信度与拟合 uncertainties、LLM 辅助系统综述与文献筛选的风险、Agent 自动化实验的可审计性、模型评估的可复现性（私有 API 与版本漂移）、数据许可与双重用途审查，以及在开放科学与安全控制之间建立分级发布规范。",
+        "limitation": "自动化研究与 LLM 辅助综述带来幻觉引用、选择性综合与责任归属问题，尚无成熟标准。",
+        "nodes": [
+          "ev.res.scaling",
+          "ev.res.literature",
+          "ev.res.ethics",
+          "ev.res.repro"
+        ]
+      },
+      {
+        "key": "open",
+        "title": "开放问题",
+        "summary": "开放问题包括：小规模缩放律在何种区间、指标与数据分布下能可靠外推到前沿规模；如何为 LLM 驱动的研究自动化建立可审计的假设—证据链与复现标准；模型卡/数据卡是否真正改变下游风险决策；以及双重用途研究与开放科学之间如何制定可操作的发布阈值与审查流程。",
+        "limitation": "这些问题涉及方法学、激励结构与制度设计，缺少跨学科长期数据与统一评估。",
+        "nodes": [
+          "ev.res.scaling",
+          "ev.res.ethics",
+          "ev.res.literature",
+          "ev.res.repro"
+        ]
+      }
+    ],
+    "threads": [
+      {
+        "title": "并行路线：系统综述/证据分级 vs 快速迭代 ML 实验",
+        "summary": "系统综述强调检索完备、纳排标准与 GRADE 证据分级；ML 实验强调快速试错与基准迭代。两者需要桥接：预注册、完整披露与证据分级可用于约束论文宣称，而探索结果应明确标注。",
+        "nodes": [
+          "ev.res.literature",
+          "ev.res.experiment",
+          "ev.res.stats"
+        ]
+      },
+      {
+        "title": "并行路线：小规模代理实验 vs 大规模缩放验证",
+        "summary": "小模型/小数据实验便宜、适合机制筛选与消融，但排名可能随规模反转；大规模验证更接近部署，却成本高、可复现性差。需要跨规模排名稳定性检验、缩放律外推与残差分析。",
+        "nodes": [
+          "ev.res.scaling",
+          "ev.res.repro",
+          "ev.res.stats"
+        ]
+      },
+      {
+        "title": "并行路线：预注册与双盲评审 vs 开放科学与预印本",
+        "summary": "预注册和双盲评审降低事后选择与声望偏差，开放科学和预印本加快传播与复现。两者并非对立：可在预注册框架下开放数据、代码与评审记录，同时保护隐私和未发表内容。",
+        "nodes": [
+          "ev.res.method",
+          "ev.res.artifact",
+          "ev.res.ethics"
+        ]
+      }
+    ],
+    "open": [
+      "小规模缩放律拟合在何种数据分布、架构、指标与外推区间下能可靠预测前沿规模能力？",
+      "如何为 LLM 驱动的研究自动化建立可审计的假设—证据链、引用核验与复现标准？",
+      "模型卡、数据卡与系统卡是否真正改变下游风险决策，还是主要流于合规文本？",
+      "双重用途研究与开放科学之间如何制定可操作的发布阈值、许可与审查流程？"
+    ],
+    "sources": [
+      "sep-scientific-method",
+      "nature-repro-2016",
+      "prisma-2020",
+      "neurips-paper-checklist"
+    ]
+  }
+]

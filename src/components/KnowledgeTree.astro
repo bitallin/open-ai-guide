@@ -1,0 +1,68 @@
+---
+import { ArrowUpRight, ChevronDown } from '@lucide/astro'
+import CatalogIcon from './CatalogIcon.astro'
+import StatusBadge from './StatusBadge.astro'
+import { domains, domainHref, topicHref, storylineByBranch, storyHref, type Domain } from '../lib/knowledge'
+const { only }: { only?: Domain } = Astro.props
+const list = only ? [only] : domains
+---
+
+<div class:list={['knowledge-tree', { single: !!only }]}>
+  {list.map((d, di) => (
+    <details class="tree-domain" open={!!only || di === 0}>
+      <summary>
+        <CatalogIcon item={d} />
+        <span class="tree-domain-title">
+          <strong>{d.title}</strong>
+          <small>{d.branches.length} 个方向 · {d.branches.reduce((n, b) => n + b.topics.length, 0)} 个知识主题 · {d.branches.reduce((n, b) => n + b.topics.reduce((m, t) => m + t.units.length, 0), 0)} 个知识单元</small>
+        </span>
+        <ChevronDown class="tree-chev" size={18} />
+      </summary>
+      <div class="tree-body">
+        <div class="tree-domain-head">
+          <p>{d.question}</p>
+          <a href={domainHref(d.id)}>进入{d.short}领域页 <ArrowUpRight size={15} /></a>
+        </div>
+        {d.branches.map((b) => {
+          const story = storylineByBranch.get(b.id)
+          const branchSlug = b.id.split('.')[1]
+          return (
+            <section class="tree-branch" id={b.id}>
+              <header>
+                <div>
+                  <h3>{b.title}</h3>
+                  <p>{b.question}</p>
+                </div>
+                {story && <a class="tree-story" href={storyHref(story)}>演进主线</a>}
+              </header>
+              <div class="tree-topics">
+                {b.topics.map((t, i) => (
+                  <details class="tree-topic" open={!only && di === 0 && b === d.branches[0] && i === 0}>
+                    <summary>
+                      <span>{t.title}</span>
+                      <StatusBadge status={t.status} />
+                      <small>{t.units.length} 个单元</small>
+                      <ChevronDown class="tree-chev" size={15} />
+                    </summary>
+                    <div class="tree-topic-body">
+                      <p>{t.summary}</p>
+                      <ul>
+                        {t.units.map((u) => (
+                          <li id={u.id}>
+                            <a href={topicHref(t.id) + '#' + u.id}>{u.title}</a>
+                            <span>{u.summary}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <a class="tree-topic-link" href={topicHref(t.id)}>查看主题页 <ArrowUpRight size={14} /></a>
+                    </div>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )
+        })}
+      </div>
+    </details>
+  ))}
+</div>

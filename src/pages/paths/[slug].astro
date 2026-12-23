@@ -1,136 +1,155 @@
 ---
-import { tracks, lessons } from '../../lib/practice'
+import Shell from '../../components/Shell.astro'
+import Breadcrumbs from '../../components/Breadcrumbs.astro'
+import CatalogIcon from '../../components/CatalogIcon.astro'
 import Prerequisites from '../../components/Prerequisites.astro'
-import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
-import { routes, kinds, topic, routeSidebar, repo } from '../../lib/catalog'
+import SourceList from '../../components/SourceList.astro'
+import { paths, topic, url, type LearningPath } from '../../lib/knowledge'
+import { lessons } from '../../lib/practice'
 export function getStaticPaths() {
-  return routes.map((r) => ({ params: { slug: r.slug }, props: { r } }))
+  return paths.map((p) => ({ params: { slug: p.id }, props: { p } }))
 }
-const { r } = Astro.props
-const lab = tracks.find((t) => t.route === r.slug)
-const chapters = (await lessons()).filter((p) => p.track === lab)
-const headings = [
-  { depth: 2, slug: 'plan', text: '阶段计划' },
-  { depth: 2, slug: 'review', text: '进阶与自测' },
-  { depth: 2, slug: 'resources', text: '推荐资料' },
-]
-const uid = 'path.' + r.slug
+const { p } = Astro.props as { p: LearningPath }
+const uid = 'path.' + p.id
+const coreCount = p.stages.reduce((n, s) => n + s.topics.length, 0)
+const advCount = p.advanced.reduce((n, g) => n + g.topics.length, 0)
+const frontCount = p.frontier.reduce((n, g) => n + g.topics.length, 0)
+const docs = await lessons()
+const practice = p.practice.map((id) => docs.find((d) => d.uid === id)).filter(Boolean) as (typeof docs)[number][]
 ---
 
-<StarlightPage
-  sidebar={routeSidebar}
-  frontmatter={{
-    title: r.title,
-    description: r.summary,
-    uid,
-    editUrl: repo + '/edit/main/src/data/routes.json',
-  }}
-  headings={headings}
->
-  <p class="lead">{r.summary}</p>
-  <p class="starting">
-    <strong>起点自测</strong>
-    {r.entry}
-  </p>
-  <div class="planner" data-pagefind-ignore data-route={uid}>
-    <div class="specialize" role="group" aria-label="选择专项">
-      <span>选择专项</span>
-      {r.focuses.map((f, i) => (
-        <button
-          data-option={f.id}
-          data-hours={r.start.hours + f.hours + r.finish.hours}
-          aria-pressed={i === 0 ? 'true' : 'false'}
-        >
-          {f.label}
-        </button>
-      ))}
-    </div>
-    <div class="estimate">
-      <label>
-        每周投入{' '}
-        <select id="weekly">
-          {[3, 5, 6, 8, 10, 12, 15, 20].map((h) => (
-            <option selected={h === 6} value={h}>
-              {h} 小时
-            </option>
-          ))}
-        </select>
-      </label>
-      <strong aria-live="polite">
-        预计 <span id="hours"></span> 小时 · 约 <output id="weeks"></output> 周
-      </strong>
-    </div>
-  </div>
-  <noscript>
-    <style is:inline>
-      .planner,
-      .gate,
-      [data-bookmark] {
-        display: none !important;
-      }
-    </style>中间阶段任选一个专项。下方列出全部选项及对应资料。
-  </noscript>
-  {lab && (
-    <div data-focus={lab.focus} class="lab-branch">
-      <strong>配套实践 · {lab.name}</strong>
-      <div>
-        {chapters.map((p) => (
-          <a href={p.href}>
-            {p.index + 1}. {p.format}
-          </a>
-        ))}
+<Shell title={p.title} description={p.summary}>
+  <div class="wrap hub-section path-page" data-route={uid}>
+    <Breadcrumbs items={[
+      { label: '首页', href: url() },
+      { label: '岗位路径', href: url('paths/') },
+      { label: p.title },
+    ]} />
+    <header class="path-hero">
+      <div class="path-hero-top">
+        <CatalogIcon item={p} />
+        <div>
+          <p class="eyebrow">岗位学习路径 · 稳定标识 <code>{p.id}</code></p>
+          <h1>{p.title}</h1>
+        </div>
+        <button class="button bookmark" data-bookmark={uid} aria-pressed="false" data-pagefind-ignore><span>收藏</span></button>
       </div>
-    </div>
-  )}
-  <Prerequisites r={r} />
-  <h2 id="plan">阶段计划</h2>
-  <ol class="timeline">
-    {[[r.start], r.focuses, [r.finish]].map((group, i) => (
-      <li data-number={i + 1}>
-        {group.map((s) => (
-          <div data-focus={'id' in s ? s.id : undefined}>
+      <p class="lead">{p.summary}</p>
+      <p class="responsibility"><strong>岗位职责</strong> {p.responsibility}</p>
+      <p class="entry"><strong>起点自测</strong> {p.entry}</p>
+      <dl class="stat-band">
+        <div><dt>核心阶段</dt><dd>{p.stages.length}</dd></div>
+        <div><dt>核心主题</dt><dd>{coreCount}</dd></div>
+        <div><dt>进阶主题</dt><dd>{advCount}</dd></div>
+        <div><dt>前沿主题</dt><dd>{frontCount}</dd></div>
+        <div><dt>先修主题</dt><dd>{p.prerequisites.length}</dd></div>
+        <div><dt>面试重点</dt><dd>{p.interview.length}</dd></div>
+      </dl>
+    </header>
+
+    <Prerequisites p={p} />
+
+    <section class="path-stages">
+      <div class="section-head"><h2>必学阶段</h2><small>按先修顺序排列</small></div>
+      <ol class="timeline">
+        {p.stages.map((s, i) => (
+          <li class="path-stage" data-number={i + 1}>
             <div class="step-head">
               <span>{s.title}</span>
-              <small>{s.hours} 小时</small>
+              <small>{s.topics.length} 个主题</small>
             </div>
-            <div class="ref-links">
-              {s.topics.map(topic).map((t) => (
-                <a href={t.href}>{t.title}</a>
-              ))}
+            <div class="chip-row">
+              {s.topics.map((id) => <a href={topic(id).href}>{topic(id).title}</a>)}
             </div>
-            <p>{s.goal}</p>
+            <p class="outcome">{s.outcome}</p>
+            <ul class="criteria">
+              {s.criteria.map((c) => <li>{c}</li>)}
+            </ul>
             <label class="gate" data-pagefind-ignore>
-              <input
-                type="checkbox"
-                data-stage={uid}
-                value={s.key}
-                aria-label={'完成阶段 ' + (i + 1) + ' ' + s.title}
-              />
-              已独立完成阶段目标
+              <input type="checkbox" data-stage={uid} value={s.key} aria-label={'完成阶段 ' + (i + 1) + ' ' + s.title} />
+              已独立完成阶段掌握标准
             </label>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="path-advanced">
+      <h2>进阶知识</h2>
+      <div class="group-grid">
+        {p.advanced.map((g) => (
+          <article class="group-card">
+            <h3>{g.title}</h3>
+            <div class="chip-row">{g.topics.map((id) => <a href={topic(id).href}>{topic(id).title}</a>)}</div>
+            <p>{g.outcome}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="path-frontier">
+      <h2>前沿研究</h2>
+      <div class="group-grid">
+        {p.frontier.map((g) => (
+          <article class="group-card">
+            <h3>{g.title}</h3>
+            <div class="chip-row">{g.topics.map((id) => <a href={topic(id).href}>{topic(id).title}</a>)}</div>
+            {g.outcome && <p>{g.outcome}</p>}
+            {g.questions && (
+              <ul class="questions">{g.questions.map((q) => <li>{q}</li>)}</ul>
+            )}
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="path-interview">
+      <h2>面试重点</h2>
+      <ol class="interview-list">
+        {p.interview.map((q) => (
+          <li>
+            <p class="interview-q">{q.question}</p>
+            <p class="interview-focus"><strong>考察</strong> {q.focus}</p>
+            {q.topics.length > 0 && (
+              <div class="chip-row" data-pagefind-ignore>
+                {q.topics.map((id) => <a href={topic(id).href}>{topic(id).title}</a>)}
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="path-mastery">
+      <h2>阶段性掌握标准</h2>
+      <div class="mastery-grid">
+        {p.mastery.map((m) => (
+          <div class="mastery-card">
+            <strong>{m.level}</strong>
+            <p>{m.standard}</p>
           </div>
         ))}
-      </li>
-    ))}
-  </ol>
-  <h2 id="review">进阶与自测</h2>
-  <p>{r.next}</p>
-  <div class="prior" data-pagefind-ignore>
-    选学
-    {r.optional.map(topic).map((t) => (
-      <a href={t.href}>{t.title}</a>
-    ))}
-  </div>
-  <h2 id="resources">推荐资料</h2>
-  {r.focuses.map((f) => (
-    <div data-focus={f.id} class="source-list">
-      <strong>{f.label}</strong>
-      {f.sources.map((s, i) => (
-        <div>
-          <span>{kinds[i]}</span>
-          <a href={s.url}>{s.title}</a>
+      </div>
+    </section>
+
+    {practice.length > 0 && (
+      <section class="path-practice">
+        <h2>配套工程实践</h2>
+        <div class="doc-links">
+          {practice.map((d) => (
+            <a href={d.href}><strong>{d.title}</strong><span>{d.description}</span></a>
+          ))}
         </div>
-      ))}
-    </div>
-  ))}
-</StarlightPage>
+      </section>
+    )}
+
+    <section class="path-sources">
+      <h2>推荐研究资料</h2>
+      <SourceList ids={p.sources} />
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续探索 <a href={url('paths/')}>全部岗位路径</a> <a href={url('learn/')}>知识地图</a> <a href={url('storylines/')}>技术演进</a>
+    </aside>
+  </div>
+</Shell>

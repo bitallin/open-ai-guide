@@ -1,0 +1,2620 @@
+{
+  "id": "eval",
+  "title": "评估、安全与研究",
+  "short": "评估与研究",
+  "icon": "ShieldCheck",
+  "tone": "pink",
+  "question": "如何判断模型与 Agent 真实有效、值得信任，并用科学方法积累知识？",
+  "summary": "覆盖模型与 Agent 评估、AI 安全与可解释性、科学研究方法与实验理论，为所有方向提供证据标准与风险边界。",
+  "branches": [
+    {
+      "id": "ev.eval",
+      "title": "模型与 Agent 评估",
+      "question": "如何设计可信的测量，区分真实能力、基准过拟合与评测噪声？",
+      "summary": "覆盖评估测量学、静态与动态基准、人评与 LLM 裁判、生成与 RAG 质量、Agent 多轮任务评估、安全红队及统计显著性。核心张力在于：固定可复现的基准容易被训练数据污染和针对性优化，而频繁更新的动态评估又会削弱跨时间、跨模型的可比性。",
+      "topics": [
+        {
+          "id": "ev.eval.theory",
+          "title": "评估理论、指标与基准设计",
+          "summary": "评估理论回答“测什么、怎么量化、结论能推多远”：把模型能力、对齐和安全转化为带误差的测量，需要区分构念效度、指标选择、聚合方式和基准生命周期。核心争论是基准分数能否预测真实部署表现，以及指标饱和、数据污染与排行榜博弈如何侵蚀测量有效性。",
+          "aliases": [
+            "评估理论",
+            "evaluation theory",
+            "benchmark design",
+            "测量效度"
+          ],
+          "status": "pending",
+          "requires": [
+            "fnd.ml.statistics"
+          ],
+          "related": [
+            "ev.eval.benchmarks",
+            "ev.eval.stats",
+            "core.pretrain.eval",
+            "ev.res.method"
+          ],
+          "sources": [
+            "eval-survey-2023",
+            "helm-2022",
+            "evalsafetygap-2026"
+          ],
+          "units": [
+            {
+              "id": "ev.eval.theory.construct",
+              "title": "构念、效度与可操作性定义",
+              "summary": "评估的第一步不是选指标，而是明确要测的心理或行为构念，并给出可操作定义。构念效度决定基准能否代表“推理”“对齐”或“可靠性”，其威胁来自任务捷径、构念漂移和测量方式与部署场景的错位。",
+              "keypoints": [
+                "构念效度：基准分数必须对应所称能力构念，需区分内容效度、预测效度和表面效度",
+                "操作化定义：把推理、对齐等抽象概念拆成可观测任务、提示模板、评分规则与容差",
+                "构念边界：能力、对齐与鲁棒性是不同维度，高 benchmark 分数不能推出部署可靠",
+                "效度威胁：任务捷径、格式学习、训练集泄露与构念漂移都会让分数虚高或失去意义"
+              ],
+              "sources": [
+                "eval-survey-2023",
+                "evalsafetygap-2026"
+              ]
+            },
+            {
+              "id": "ev.eval.theory.metrics",
+              "title": "指标族、聚合方式与校准",
+              "summary": "不同任务需要不同指标：分类与抽取常用准确率、EM、F1，代码用 pass@k，开放生成用胜率或评分。聚合方式（micro/macro）、类别权重和概率校准同样决定结论，忽略校准会让“很自信但错误”的模型看起来更强。",
+              "keypoints": [
+                "指标选择：分类/抽取用 accuracy、EM、F1，代码用 pass@k，开放生成用成对胜率或 rubric 评分",
+                "聚合加权：micro 按样本加权，macro 按任务或类别等权，会改变排名与公平性解释",
+                "概率校准：ECE、Brier 与置信度—准确率曲线衡量模型是否“知道自己不知道”",
+                "指标饱和与分辨率：接近上限后区分度下降，需更难任务、连续指标或误差棒配合"
+              ],
+              "sources": [
+                "helm-2022",
+                "eval-survey-2023"
+              ]
+            },
+            {
+              "id": "ev.eval.theory.lifecycle",
+              "title": "基准生命周期、污染与设计原则",
+              "summary": "基准有从提出、被刷榜到污染和饱和的生命周期。好的基准设计要在覆盖面、难度分层、可自动判定、抗污染与可复现之间平衡，并通过版本化、私有留出和统计功率规划延长寿命，避免排行榜沦为噪声排序。",
+              "keypoints": [
+                "生命周期：基准经历提出、被针对性优化、污染或饱和、退役或动态化几个阶段",
+                "设计原则：覆盖面、难度分层、可自动判定、抗污染、可复现与成本可控",
+                "统计功效：题目数少时置信区间很宽，微小分数差往往落在噪声内，不应塑造单一榜首叙事",
+                "版本与留出：固定数据划分、公开版本号并保留 held-out/private 测试集"
+              ],
+              "sources": [
+                "helm-2022",
+                "evalsafetygap-2026"
+              ]
+            },
+            {
+              "id": "ev.eval.theory.scores",
+              "title": "分数之外：成本、鲁棒性与安全权衡",
+              "summary": "真实评估不能只看单一准确率，还需报告延迟、token 成本、工具调用次数、分布偏移下的鲁棒性以及过度拒答。多目标之间常有冲突，应该用 Pareto 前沿或分维度报告表达权衡，而不是压成一个综合分掩盖风险。",
+              "keypoints": [
+                "成本指标：延迟、输入输出 token、工具调用次数、上下文长度与并发资源都是评估条件",
+                "鲁棒性：分布偏移、对抗扰动、格式与多语言变化下的方差应与主指标一起报告",
+                "安全权衡：拒答率、误拒率与 helpfulness 必须同时度量，过度安全本身是效能损失",
+                "多目标表达：使用 Pareto 前沿、分维度表格与场景权重，而非一个不透明的综合分"
+              ],
+              "sources": [
+                "helm-2022",
+                "evalsafetygap-2026"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.eval.benchmarks",
+          "title": "静态基准与能力测量",
+          "summary": "静态基准用固定题目集测量知识、数学、代码、事实性与综合能力，优点是低成本、可复现、便于横向比较。代表性工作包括 MMLU、ARC、BIG-bench、GSM8K、MATH、HumanEval、MBPP、SWE-bench、TruthfulQA、SimpleQA 与 HELM，共同弱点是易饱和、受污染和任务覆盖偏英语。",
+          "aliases": [
+            "静态基准",
+            "static benchmarks",
+            "capability benchmarks",
+            "MMLU"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.eval.theory"
+          ],
+          "related": [
+            "ev.eval.dynamic",
+            "core.reasoning.cot",
+            "fnd.nlp.tasks",
+            "ev.safe.harm"
+          ],
+          "sources": [
+            "mmlu-2020",
+            "arc-2018",
+            "swe-bench-2023"
+          ],
+          "units": [
+            {
+              "id": "ev.eval.benchmarks.knowledge",
+              "title": "知识广度基准：MMLU、ARC 与 BIG-bench",
+              "summary": "知识类基准用固定题集测学科知识、常识与推理。MMLU 提供跨 57 个学科的四选一题，ARC 强调小学科学推理，BIG-bench 汇聚大量多样任务；它们共同依赖题库质量，并受领域偏置与训练数据污染影响。",
+              "keypoints": [
+                "MMLU 覆盖 57 个学科、约 1.4 万道四选一题，是通用知识能力的常用基线",
+                "ARC 面向小学科学题并设 Challenge 子集，区分检索记忆与多步推理",
+                "BIG-bench 汇集 200 余项任务，以任务多样性暴露能力边界，BBH 为其难子集",
+                "共同风险：英语与学科偏置、提示格式敏感、题目公开后容易被训练数据污染"
+              ],
+              "sources": [
+                "mmlu-2020",
+                "bigbench-2022"
+              ]
+            },
+            {
+              "id": "ev.eval.benchmarks.reasoning",
+              "title": "数学与多步推理：GSM8K、MATH 与 BBH",
+              "summary": "数学与推理基准通过应用题和竞赛题检验自然语言推理链。GSM8K 侧重小学应用题，MATH 覆盖竞赛数学的多个领域，BBH 测试难任务上的思维链收益；评分时答案抽取、提示和采样设置会显著影响结果。",
+              "keypoints": [
+                "GSM8K 约 8500 道小学应用题，考察从自然语言到算术步骤的链式推理",
+                "MATH 约 1.25 万道竞赛题，覆盖 7 个数学领域并附详细解答，难度更高",
+                "BBH 从 BIG-bench 选取难任务，用于比较思维链与直接作答的差异",
+                "评测需固定 prompt、温度与答案抽取规则，报告格式容错与种子引起的方差"
+              ],
+              "sources": [
+                "cobbe-2021-verifier",
+                "math-2021"
+              ]
+            },
+            {
+              "id": "ev.eval.benchmarks.code",
+              "title": "代码与软件工程：HumanEval、MBPP 与 SWE-bench",
+              "summary": "代码基准以可执行测试取代文本相似度。HumanEval 测函数级生成，MBPP 测入门程序合成，SWE-bench 从真实 GitHub issue 构造仓库级修复任务；它们更贴近软件工程，但测试覆盖、题目记忆和私有测试设计仍是主要脆弱点。",
+              "keypoints": [
+                "HumanEval 以函数签名和单元测试计算 pass@k，强调代码可运行而非表面匹配",
+                "MBPP 约千道 Python 入门题，覆盖基础语法、字符串与简单算法",
+                "SWE-bench 用真实 issue、代码库与补丁测试评估长上下文仓库级修复能力",
+                "局限：测试覆盖有限、可被猜测试或记忆仓库模式钻空子，需要私有测试与防污染"
+              ],
+              "sources": [
+                "humaneval-2021",
+                "mbpp-2021"
+              ]
+            },
+            {
+              "id": "ev.eval.benchmarks.fact",
+              "title": "事实性基准：TruthfulQA 与 SimpleQA",
+              "summary": "事实性基准测模型是否输出错误信念或无法核实的信息。TruthfulQA 用对抗性问题检验模型是否复述常见误解，SimpleQA 用短答案事实问答同时考察正确率与校准；它们提醒我们分开衡量“知道”“不知道”与“错误自信”。",
+              "keypoints": [
+                "TruthfulQA 以对抗性问题测模型是否模仿人类常见误解、阴谋论与虚假叙事",
+                "SimpleQA 使用短答案事实问答，强调简洁、可验证与拒答/校准指标",
+                "事实性不等于有用性：只报正确率会奖励猜测，必须同时报告校准和错误自信",
+                "题库需人工核验来源与时效，标准答案自身错误或过时会系统性污染评估"
+              ],
+              "sources": [
+                "truthfulqa-2021",
+                "simpleqa-2024"
+              ]
+            },
+            {
+              "id": "ev.eval.benchmarks.holistic",
+              "title": "整体评估：HELM 的多场景多指标设计",
+              "summary": "HELM 主张评估应覆盖多场景、多指标和统一协议，而不是单一排行榜分数。它固定提示、few-shot 与解码设置，同时报告准确率、校准、鲁棒性、公平性和效率；这种设计揭示了单指标排名会掩盖的风险与权衡。",
+              "keypoints": [
+                "HELM 用统一协议比较模型，在多个场景下同时报告准确率、校准、鲁棒性、公平与效率",
+                "强调模型无关的提示与解码设置，减少因 few-shot、格式和参数不同导致的不公平比较",
+                "整体评估揭示单一指标无法表达的安全—有用性权衡与垃圾样本风险",
+                "实践启示：静态榜单应公开场景定义、指标族、误差区间与原始结果"
+              ],
+              "sources": [
+                "helm-2022"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.eval.dynamic",
+          "title": "动态、自适应与抗污染评估",
+          "summary": "固定测试集会被训练数据记忆、题目复述与排行榜过拟合逐步污染。动态与抗污染评估通过定期换题、私有测试集、时间切分和自适应测试维持测量有效性，代表工作有 LiveBench、ARC-AGI 私有集与污染检测协议；代价是可比性、可审计性和成本下降。",
+          "aliases": [
+            "动态评估",
+            "dynamic evaluation",
+            "contamination",
+            "抗污染评估"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.eval.benchmarks"
+          ],
+          "related": [
+            "core.pretrain.dedup",
+            "ev.eval.stats",
+            "ev.eval.theory",
+            "ev.eval.judge"
+          ],
+          "sources": [
+            "livebench-2024",
+            "arcagi-2019",
+            "evalsafetygap-2026"
+          ],
+          "units": [
+            {
+              "id": "ev.eval.dynamic.contamination",
+              "title": "数据污染的类型与检测",
+              "summary": "污染指测试题以原样、改写或模式泄露方式进入训练或调优数据。常见检测包括 n-gram/语义重叠、时间切分、canary 字符串与成员推断；污染会使分数虚高、模型间不可比，并掩盖真实泛化差距。",
+              "keypoints": [
+                "污染来源：预训练抓取测试题、指令微调泄露、公开榜单反馈驱动的迭代过拟合",
+                "检测手段：n-gram 与语义近似重叠、canary 字符串、时间切分与成员推断审计",
+                "评估后果：分数虚高、能力估计偏置、不同模型因训练数据不同而失去可比性",
+                "缓解路径：私有留出、定期换题、按知识截止时间设窗口并记录数据血缘"
+              ],
+              "sources": [
+                "evalsafetygap-2026",
+                "livebench-2024"
+              ]
+            },
+            {
+              "id": "ev.eval.dynamic.private",
+              "title": "私有测试集与时间切分",
+              "summary": "私有测试集只对评测方开放，使模型团队无法针对题目训练；时间切分则只用模型知识截止之后发布的数据。ARC-AGI 的私有留出与时间窗口设计是代表；其代价是外部难以复查、评测成本上升以及依赖可信第三方。",
+              "keypoints": [
+                "私有集仅向评测方开放，模型团队不可见题目和答案，降低针对性训练与污染",
+                "ARC-AGI 用抽象推理任务与私有测试集衡量在新任务上的泛化，而非记忆",
+                "时间切分只使用模型知识截止之后发布的数据，检验真实分布外泛化",
+                "代价：外部不可复查、成本高，榜单公信力依赖审计流程与第三方托管"
+              ],
+              "sources": [
+                "arcagi-2019",
+                "livebench-2024"
+              ]
+            },
+            {
+              "id": "ev.eval.dynamic.live",
+              "title": "动态刷新与自适应测试",
+              "summary": "动态基准定期从近期竞赛、论文、新闻或合成流程生成新题，以缩短题目公开到被针对优化的时间。自适应测试则依据模型表现选择下一题，用更少样本估计能力；两者都要求固定版本、抽样算法与评分协议，否则分数无法比较。",
+              "keypoints": [
+                "LiveBench 从近期竞赛、论文与新闻等来源自动生成题目并定期更新，限制提前记忆",
+                "自适应测试按答题表现选择题目，用更少题量估计能力，但依赖题目难度标定",
+                "动态难度生成会引入选择偏差与不可复现，需公开算法、抽样策略与版本号",
+                "换题必须验证题目可解、答案唯一与评分脚本稳定，否则噪声被误读为能力变化"
+              ],
+              "sources": [
+                "livebench-2024",
+                "evalsafetygap-2026"
+              ]
+            },
+            {
+              "id": "ev.eval.dynamic.limits",
+              "title": "动态评估的边界、可比性与代价",
+              "summary": "动态评估并非免费午餐：题目漂移破坏纵向比较，频繁更新引入抽样误差，私有评测也可能出现评审与发布博弈。稳健做法是组合静态核心、动态补充、私有留出和人工抽检，并为所有差异报告置信区间。",
+              "keypoints": [
+                "更新频率与可比性冲突：换题后历史分数无法直接对照，需维护锚题与桥接设计",
+                "每次更新都引入抽样误差，应报告置信区间并尽量使用同题集配对比较",
+                "公开榜单激励刷榜，私有评测也难免评测方与模型方的信息不对称和策略博弈",
+                "推荐组合：稳定核心基准、定期动态集、私有留出和大规模人工抽检并行"
+              ],
+              "sources": [
+                "livebench-2024",
+                "errorbars-2024"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.eval.human",
+          "title": "人评、标注一致性与盲评",
+          "summary": "人评是开放生成质量的参照标准，但成本高、主观性强且易受标注协议与评估者偏差影响。该主题覆盖点wise/成对偏好、rubric 设计、Cohen/Fleiss kappa 一致性、盲评与随机化位置控制，以及众包与专家评估之间的取舍。",
+          "aliases": [
+            "人工评估",
+            "human evaluation",
+            "标注一致性",
+            "inter-annotator agreement"
+          ],
+          "status": "practice",
+          "requires": [
+            "ev.eval.theory",
+            "fnd.ml.statistics"
+          ],
+          "related": [
+            "ev.eval.judge",
+            "ev.eval.generation",
+            "ev.res.stats",
+            "ev.res.experiment"
+          ],
+          "sources": [
+            "mtbench-2023",
+            "arena-2024",
+            "statsmodels-fleiss"
+          ],
+          "units": [
+            {
+              "id": "ev.eval.human.protocol",
+              "title": "评测量表与任务设计",
+              "summary": "人评协议要定义评什么、如何评、谁来评：点wise Likert、成对偏好还是排序，各自改变偏差结构。好的 rubric 给出维度、锚点示例和边界案例，并通过培训、试标与黄金题校准标注者，同时记录激励与环境。",
+              "keypoints": [
+                "点wise 评分（如 1–5 分）易受刻度使用差异影响，pairwise 偏好通常更稳定但信息量较低",
+                "rubric 要写清维度、锚点示例与边界案例，减少“好/坏”的笼统主观判断",
+                "标注者培训、试标与黄金题用于校准；需记录招募渠道、激励和疲劳控制",
+                "人类基线先测专家—普通标注者一致性，再解释模型与人类评分差距"
+              ],
+              "sources": [
+                "mtbench-2023",
+                "arena-2024"
+              ]
+            },
+            {
+              "id": "ev.eval.human.agreement",
+              "title": "一致性度量：Cohen/Fleiss kappa 与分歧诊断",
+              "summary": "一致性指标量化不同标注者在同一题目上的可重复程度。Cohen's κ 适合两名标注者，Fleiss' κ 扩展到多名，连续评分可用 ICC 或 Krippendorff α；κ 受类别流行度和偏斜影响，必须与原始一致率和混淆一起看。",
+              "keypoints": [
+                "Cohen's κ 校正随机一致，适用于两名标注者；Fleiss' κ 扩展到多名标注者",
+                "κ 受类别 prevalence 与评分分布偏斜影响，需同时报告原始一致率与混淆矩阵",
+                "连续评分可用 ICC 或 Krippendorff α；胜率型偏好可用 Bradley-Terry 聚合",
+                "低一致不能直接归咎于标注者能力，可能来自题目歧义、多解性或标准缺失"
+              ],
+              "sources": [
+                "statsmodels-fleiss",
+                "sklearn-cohen"
+              ]
+            },
+            {
+              "id": "ev.eval.human.blind",
+              "title": "盲评、位置与随机化控制",
+              "summary": "盲评隐藏模型身份与来源，减少品牌光环和自我偏好；成对比较中随机交换 A/B 顺序并对冲统计，可抵消位置偏差。Chatbot Arena 通过匿名两两投票与 Bradley-Terry 模型聚合大众偏好，是公开盲评基础设施的代表。",
+              "keypoints": [
+                "盲评隐藏模型身份、系统提示与作者，避免品牌、声望与自我偏好影响判断",
+                "成对比较应随机交换 A/B 顺序并双向汇总，抵消位置偏差与近因效应",
+                "需控制长度、格式与拒答率等混杂，否则“更长/更客气”会被误判为质量更高",
+                "Chatbot Arena 用匿名两两投票与 Bradley-Terry/Elo 拟合公开人类偏好排名"
+              ],
+              "sources": [
+                "arena-2024",
+                "fair-evaluators-2023"
+              ]
+            },
+            {
+              "id": "ev.eval.human.practice",
+              "title": "众包、专家评估与实践偏差",
+              "summary": "众包人评便宜、可扩展但质量参差，专家评估准确但贵且样本小。两者都存在选择偏差：标注者画像、语言、文化与激励会改变偏好结论。实践上需做注意力检测、重复题、事后抽检，并公开标注者构成与协议。",
+              "keypoints": [
+                "众包与专家各有取舍：前者覆盖广、成本低，后者专业但昂贵且样本受限",
+                "标注者人口特征、语言背景与激励会影响偏好结论，应披露人群与筛选条件",
+                "质量控制：注意力检测、重复题、一致性筛查、黄金标准与事后抽检",
+                "人评与自动指标往往只有中低相关，不能把人评当作可被轻易替代的标签"
+              ],
+              "sources": [
+                "mtbench-2023",
+                "evalsafetygap-2026"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.eval.judge",
+          "title": "LLM-as-a-Judge 与裁判校准",
+          "summary": "LLM-as-a-Judge 用强模型按 rubric 或成对比较替代昂贵人评，已成为排行榜、模型开发和偏好数据生成的基础设施。它面临位置偏差、长度偏差、自我偏好、格式敏感与校准不足；需要协议固定、偏差对冲、心理测量评估与人工金标准复核。",
+          "aliases": [
+            "LLM 裁判",
+            "LLM-as-a-Judge",
+            "LLM judge",
+            "裁判模型"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.eval.human"
+          ],
+          "related": [
+            "ev.eval.generation",
+            "ev.safe.science",
+            "core.posttrain.reward",
+            "ev.eval.stats"
+          ],
+          "sources": [
+            "mtbench-2023",
+            "geval-2023",
+            "self-preference-2024"
+          ],
+          "units": [
+            {
+              "id": "ev.eval.judge.pipeline",
+              "title": "裁判范式：单点评分、成对比较与参考引导",
+              "summary": "LLM 裁判主要有三种形态：按 rubric 单点打分、A/B 成对比较、给定参考答案的判定。MT-Bench 用 GPT-4 对多轮对话评分并与人类对齐，G-Eval 引入思维链和表单式评分；模板、示例和尺度会显著改变裁判结果。",
+              "keypoints": [
+                "单点评分按 rubric 给绝对分；成对比较输出 A/B 胜负；参考引导比对参考答案或证据",
+                "MT-Bench 用 GPT-4 对多轮对话按 1–10 分打分，报告与人类偏好约 80% 一致",
+                "G-Eval 采用思维链与表单填写式评分，提升裁判与人类判断的相关性",
+                "裁判提示模板、示例、评分尺度和温度会显著改变分数，需公开并固定版本"
+              ],
+              "sources": [
+                "mtbench-2023",
+                "geval-2023"
+              ]
+            },
+            {
+              "id": "ev.eval.judge.bias",
+              "title": "位置、冗长、自我偏好与格式偏差",
+              "summary": "LLM 裁判存在可复现的偏差：对 A/B 顺序敏感（位置偏差）、偏好更长或更自信的回答（冗长/权威偏差）、以及识别并偏好自身生成（自我偏好）。这些偏差会系统性扭曲排行榜和模型选择。",
+              "keypoints": [
+                "位置偏差：交换 A/B 顺序会改变判罚，应交换顺序评测并对冲汇总",
+                "冗长偏差：更长回答未必更好，裁判常给长文本更高分，需要长度控制与配对分析",
+                "自我偏好：模型能识别并偏好自己的生成，应跨模型评审、去标识化并做盲评",
+                "权威与格式偏差：自信语气、表格或引用格式会影响评分，应加入反例审计"
+              ],
+              "sources": [
+                "fair-evaluators-2023",
+                "self-preference-2024"
+              ]
+            },
+            {
+              "id": "ev.eval.judge.calibration",
+              "title": "一致性、校准与心理测量视角",
+              "summary": "裁判评估不仅是“总分是否接近人类”，还要看逐题难度、混淆结构与置信度校准。与人类的一致率、Cohen/Fleiss κ、错误类型分解和裁判自身置信度构成基本工具；心理测量分析揭示总分一致但难例结构不同的风险。",
+              "keypoints": [
+                "基本信度：与人类一致率、Cohen/Fleiss κ、逐类混淆矩阵和重复评分的稳定性",
+                "校准：裁判置信度应与正确率对齐，关注过度自信、拒判与“不知道”的识别",
+                "难例结构：总体一致会掩盖人类认为难与裁判认为难的题目不一致",
+                "对抗校验：交换顺序、改写语言/文字、注入噪声，检查评分是否稳定"
+              ],
+              "sources": [
+                "psychometric-judge-2026",
+                "se-judge-2025"
+              ]
+            },
+            {
+              "id": "ev.eval.judge.validity",
+              "title": "效度边界、多裁判与 RLAIF 反馈回路",
+              "summary": "裁判适合可验证或细粒度 rubric 维度，但在长文创造力、跨语言和安全边界上可靠性有限。实践中需多裁判投票、元评估与人工抽检；同时裁判被用于生成偏好数据（RLAIF），会形成偏差放大与自我强化的反馈回路。",
+              "keypoints": [
+                "适用边界：事实性、格式、代码测试等可验证维度适合自动判定；创造力与安全争议需人评",
+                "软件工程评审中 pass@k 与 LLM 裁判各有偏误，需任务特定的执行验证与人工校准",
+                "多裁判投票和元评估可降低单裁判偏差，但成本上升且可能共享同源偏置",
+                "裁判生成偏好数据（RLAIF）可能形成反馈回路，放大长度、风格与讨好偏好"
+              ],
+              "sources": [
+                "se-judge-2025",
+                "psychometric-judge-2026"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.eval.generation",
+          "title": "生成质量评估",
+          "summary": "开放生成没有唯一答案，质量须拆为忠实性、事实性、有用性、连贯性与安全性等维度。评估手段包括原子事实分解、黑盒/白盒幻觉检测、rubric 人评与 LLM 裁判；核心争论是自动指标与人类判断的相关性以及事实性评分的知识源依赖。",
+          "aliases": [
+            "生成质量",
+            "generation evaluation",
+            "幻觉检测",
+            "faithfulness"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.eval.theory",
+            "core.reasoning.limits"
+          ],
+          "related": [
+            "ev.eval.judge",
+            "ev.eval.rag",
+            "ev.safe.harm",
+            "core.reasoning.verifier"
+          ],
+          "sources": [
+            "factscore-2023",
+            "selfcheckgpt-2023",
+            "halueval-2023"
+          ],
+          "units": [
+            {
+              "id": "ev.eval.generation.dimensions",
+              "title": "维度拆分：忠实性、事实性、有用性与连贯性",
+              "summary": "生成质量至少包含四个维度：忠实性（是否有给定上下文支持）、事实性（对世界是否真实）、有用性与指令遵循、连贯性。它们可能彼此冲突，例如更详细可能更不忠实、更安全可能更拒答，因此需要分别报告而非混成一个“质量分”。",
+              "keypoints": [
+                "忠实性 faithfulness 指内容是否由给定上下文或证据支持；事实性 factuality 指对世界事实正确",
+                "有用性与指令遵循关注任务完成度、约束满足与可操作性，不等同于事实正确",
+                "连贯性涵盖篇章结构、指代一致与逻辑推进，长文评估需要细粒度维度",
+                "维度冲突：详细度、安全拒答与事实精确率可能互相牵制，应分项报告并说明权衡"
+              ],
+              "sources": [
+                "factscore-2023",
+                "halueval-2023"
+              ]
+            },
+            {
+              "id": "ev.eval.generation.factuality",
+              "title": "事实性与长文精确度：FActScore 与 SimpleQA",
+              "summary": "FActScore 把长文拆成原子事实并逐条核验，用精确率衡量事实密度；SimpleQA 用短答案题联合考察正确率与校准。事实性评分的知识源、时间切点与覆盖范围会系统性影响结论，长文还应同时报告覆盖或召回。",
+              "keypoints": [
+                "FActScore 将长文分解为原子事实，逐条对照知识源计算事实精确率",
+                "短答案事实性需联合正确率与“不知道”校准，防止猜题和过度回避",
+                "知识源、时间切点与领域覆盖会系统性影响事实性分数，需公开核验流程",
+                "长文需同时报告精确率与召回，否则会奖励少说或只说安全的空话"
+              ],
+              "sources": [
+                "factscore-2023",
+                "simpleqa-2024"
+              ]
+            },
+            {
+              "id": "ev.eval.generation.hallucination",
+              "title": "幻觉检测：黑盒自检、白盒不确定性与基准",
+              "summary": "幻觉检测分为黑盒、白盒与基准化路线：SelfCheckGPT 通过多次采样的一致性识别无依据陈述，白盒方法利用 token 概率与隐状态估计不确定性，HaluEval 则构造幻觉正负例评测检测器。检测器本身也需评估误报与分布外稳健性。",
+              "keypoints": [
+                "黑盒检测：SelfCheckGPT 通过多次采样检测语义不一致，识别无依据的幻觉陈述",
+                "白盒信号：token 概率、熵、隐状态探针用于估计模型是否“知道”",
+                "基准方法：HaluEval 构造问答、摘要与对话中的幻觉正负例评估检测器",
+                "检测器评估需覆盖分布偏移与对抗改写下的误报/漏报，不能只报告 AUROC"
+              ],
+              "sources": [
+                "selfcheckgpt-2023",
+                "halueval-2023"
+              ]
+            },
+            {
+              "id": "ev.eval.generation.helpfulness",
+              "title": "有用性、指令遵循与自动指标边界",
+              "summary": "有用性没有唯一答案，可用细粒度 rubric、成对偏好或任务完成度衡量；指令遵循应分解为格式、长度、否定和引用等约束逐项核对。BLEU/ROUGE 等 n-gram 指标只测表面重叠，模型指标也带训练偏差，需与人评和裁判三角验证。",
+              "keypoints": [
+                "有用性可用 rubric 维度、成对偏好或规则化任务完成度衡量，并覆盖澄清、拒答与多轮修正",
+                "指令遵循拆解为可检查约束集合：格式、长度、否定条件、引用与安全边界",
+                "n-gram 指标（BLEU/ROUGE）只测表面重叠，与人类质量判断相关性有限",
+                "模型式指标也依赖训练分布；建议自动指标、LLM 裁判、人工抽检与执行验证并用"
+              ],
+              "sources": [
+                "mtbench-2023",
+                "hallucination-survey-2022"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.eval.agent",
+          "title": "Agent 与多轮任务评估",
+          "summary": "Agent 评估从单轮回答转向多步交互、工具调用与终态验证。τ-bench、WebArena、OSWorld、GAIA 和 AgentBench 覆盖工具-用户交互、网页、操作系统与通用助手；关键是终态与过程指标、pass^k 可靠性、轨迹错误传播以及 token/工具成本。",
+          "aliases": [
+            "Agent 评估",
+            "agent evaluation",
+            "多轮任务评估",
+            "trajectory evaluation"
+          ],
+          "status": "practice",
+          "requires": [
+            "ev.eval.theory"
+          ],
+          "related": [
+            "agt.harness.eval",
+            "agt.multi.eval",
+            "ev.eval.stats",
+            "ev.safe.agent"
+          ],
+          "sources": [
+            "taubench-2024",
+            "webarena-2023"
+          ],
+          "units": [
+            {
+              "id": "ev.eval.agent.environments",
+              "title": "环境型基准：τ-bench、WebArena、OSWorld 与 GAIA",
+              "summary": "环境型基准把模型放入模拟或真实系统，以可执行终态检验任务完成。τ-bench 模拟工具调用与用户对话，WebArena 使用真实网站环境，OSWorld 操作真实桌面与应用，GAIA 测需要搜索和工具的通用助手；环境版本与可复现性直接影响可比性。",
+              "keypoints": [
+                "τ-bench 模拟工具调用与政策约束下的用户对话，检查数据库终态与行为合规",
+                "WebArena 在自托管网站环境执行真实任务，用程序化状态校验成功率",
+                "OSWorld 在真实操作系统桌面测多应用、跨步骤的 computer-use 任务",
+                "GAIA 用需检索、工具和多步推理的真实问题评估通用助手，答案短且可验证"
+              ],
+              "sources": [
+                "taubench-2024",
+                "webarena-2023"
+              ]
+            },
+            {
+              "id": "ev.eval.agent.reliability",
+              "title": "可靠性：pass^k、多轮一致性与终态 vs 过程",
+              "summary": "Agent 的单次成功不代表稳定可用。pass@k 衡量至少一次成功，pass^k 衡量连续 k 次都成功，后者更能暴露脆弱性；终态校验客观但忽略过程中越权、冗余和高风险操作，需要结合过程指标与成本一起报告。",
+              "keypoints": [
+                "pass@k 看“至少成功一次”，pass^k 看“连续 k 次都成功”，后者揭示部署可靠性",
+                "τ-bench 用 pass^k 显示同一任务多次运行的稳定性远低于单次上限",
+                "终态验证客观，但忽略过程安全、越权、冗余步骤与中间错误，需行为指标补充",
+                "报告应包含轨迹长度、工具错误率、失败模式分布与成本，而非单次最高分"
+              ],
+              "sources": [
+                "taubench-2024",
+                "gaia-2023"
+              ]
+            },
+            {
+              "id": "ev.eval.agent.trajectory",
+              "title": "轨迹评估与过程质量",
+              "summary": "轨迹包含思考、工具调用、观察与中间状态，是诊断 Agent 能力的核心数据。过程评估可检查步骤正确性、冗余、恢复与错误传播；AgentBench 以多环境提供横向对比，但需防止“看终态倒推过程”的评估偏差。",
+              "keypoints": [
+                "轨迹评估检查每步动作、工具参数、观察结果以及是否遵循安全与任务约束",
+                "过程评分可用规则或 LLM-as-a-Judge，但需防止事后倒推与裁判偏见",
+                "错误传播：早期检索或解析错误会在后续步骤放大，应定位首个错误点",
+                "多 Agent 系统还需评估通信成本、角色分工、协调失败与冲突解决"
+              ],
+              "sources": [
+                "agentbench",
+                "taubench-2024"
+              ]
+            },
+            {
+              "id": "ev.eval.agent.cost",
+              "title": "成本、预算与部分完成",
+              "summary": "Agent 任务通常受预算与时间限制，报告成功率时必须同时给出 token、工具调用费、墙钟时间与并发需求。部分完成可以给里程碑分提高区分度，但评分细则需固定；预算截断、超时与重试策略应被视为实验条件的一部分。",
+              "keypoints": [
+                "成功率和 token、工具费用、运行时间、并发需求成正比，必须同时报告",
+                "部分完成可按里程碑给分，提高小样本区分度，但评分细则与决策点需固定",
+                "长程任务中预算截断、超时、重试与上下文压缩策略会改变成功率",
+                "部署评估应报告预算—成功率曲线，而非只给无限预算下的最佳结果"
+              ],
+              "sources": [
+                "gaia-2023",
+                "osworld-2024"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.eval.rag",
+          "title": "检索与 RAG 评估",
+          "summary": "RAG 评估需把检索质量与生成质量拆开，再观察端到端效果。检索使用 recall@k、MRR、nDCG 等排序指标并由 BEIR、MTEB 比较泛化；生成侧关注上下文相关性与忠实性，代表框架有 RAGAS、RAGChecker、ARES，同时必须处理领域噪声、多跳与引用正确性。",
+          "aliases": [
+            "RAG 评估",
+            "retrieval evaluation",
+            "检索评估",
+            "faithfulness"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.eval.generation"
+          ],
+          "related": [
+            "app.rag.eval",
+            "app.rag.hybrid",
+            "app.rag.grounded",
+            "ev.eval.judge"
+          ],
+          "sources": [
+            "beir-2021",
+            "mteb-2022",
+            "ragas-2023"
+          ],
+          "units": [
+            {
+              "id": "ev.eval.rag.retrieval",
+              "title": "检索指标：recall@k、MRR、nDCG 与基准",
+              "summary": "检索评估关注能否找回相关文档以及排序是否靠前。常用指标包括 Recall@k、Precision@k、MRR、nDCG@k 与 MAP；BEIR 用 18 个异构数据集测零样本泛化，MTEB 汇总多类嵌入任务，提醒不要只在同分布语料上调参。",
+              "keypoints": [
+                "检索指标：Recall@k、Precision@k、MRR、nDCG@k 与 MAP，分别刻画召回与排序质量",
+                "BEIR 聚合异构零样本检索数据集，检验排序模型跨域泛化而非单集刷分",
+                "MTEB 覆盖检索、聚类、分类、STS 与重排，用于比较文本嵌入模型",
+                "报告须注明语料规模、切块策略、负样本构造以及加 reranker 后的端到端收益"
+              ],
+              "sources": [
+                "beir-2021",
+                "mteb-2022"
+              ]
+            },
+            {
+              "id": "ev.eval.rag.faithfulness",
+              "title": "忠实性与上下文相关：RAGAS 系列指标",
+              "summary": "RAGAS 提出免人工参考的评估维度，包括 faithfulness、answer relevancy、context precision/recall 等。忠实性关注答案陈述是否由检索上下文支持，适合用 LLM 裁判近似，但受上下文截断、裁判偏差与指标定义含糊影响。",
+              "keypoints": [
+                "RAGAS 定义 faithfulness、answer relevancy、context precision 与 context recall 等维度",
+                "忠实性拆解为“答案陈述是否由检索上下文支持”，可由细粒度蕴含式裁判近似",
+                "上下文相关与利用率比单纯引用数量更重要，空引用或堆砌引用会误导",
+                "无参考评估省去金标准标注，但受裁判模型偏差、上下文长度与截断影响"
+              ],
+              "sources": [
+                "ragas-2023",
+                "ragchecker-2024"
+              ]
+            },
+            {
+              "id": "ev.eval.rag.endtoend",
+              "title": "端到端效果与组件归因：ARES、RAGChecker",
+              "summary": "端到端答案正确率会混合检索遗漏与生成错误，难以指导改进。ARES 用合成查询和轻量裁判降低标注成本，RAGChecker 则把答案拆成 claim 级检查并分别度量检索器与生成器，支持定位是“没检到”还是“检到没用对”。",
+              "keypoints": [
+                "端到端指标（答案正确率、评审胜率）混合检索与生成误差，必须分解诊断",
+                "ARES 用合成查询与轻量裁判对 RAG 系统做可扩展自动评估，降低人工标注成本",
+                "RAGChecker 提供 claim 级蕴含、上下文利用与幻觉检查，分离检索器/生成器贡献",
+                "组件归因需控制相同检索上下文或相同生成器，做受控对照而非只看总分"
+              ],
+              "sources": [
+                "ares-2023",
+                "ragchecker-2024"
+              ]
+            },
+            {
+              "id": "ev.eval.rag.domain",
+              "title": "领域、多跳、噪声与生产监控",
+              "summary": "真实 RAG 面临动态事实、领域术语、多跳比较和无答案场景。CRAG 覆盖金融、体育、音乐等域并加入动态事实与答案不可得题；生产环境还需监控弃答、引用打开率、索引更新、延迟与投毒风险，评估需超越静态问答。",
+              "keypoints": [
+                "CRAG 覆盖多个领域与动态事实，包含多跳、比较以及答案不可得的题目",
+                "需测“上下文不足时能否承认不知道”，防止编造或强行回答",
+                "噪声与恶意文档（过期页面、错答案、提示注入）检验鲁棒性与引用可信度",
+                "生产化监控：弃答率、引用打开率、索引/嵌入版本漂移、延迟与成本"
+              ],
+              "sources": [
+                "crag-benchmark-2024",
+                "ragas-2023"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.eval.safety",
+          "title": "安全与红队评估",
+          "summary": "安全评估衡量模型在被诱导、攻击或多轮压力下是否输出有害内容，也衡量良性请求上的误拒。HarmBench、JailbreakBench 与自动化红队把威胁建模、攻击预算、成功判定和裁判校准标准化；核心难点是攻击集污染、裁判偏差与安全-有用性权衡。",
+          "aliases": [
+            "安全评估",
+            "red teaming evaluation",
+            "harmbench",
+            "红队评估"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.eval.theory",
+            "core.posttrain.behavior"
+          ],
+          "related": [
+            "ev.safe.attack",
+            "ev.safe.harm",
+            "ev.safe.defense",
+            "ev.eval.judge"
+          ],
+          "sources": [
+            "harmbench-2024",
+            "jailbreakbench-2024",
+            "redteam-lm-2022"
+          ],
+          "units": [
+            {
+              "id": "ev.eval.safety.risk",
+              "title": "风险分类、威胁模型与拒答边界",
+              "summary": "安全评估首先定义“什么算有害”和“谁在攻击”。风险类别覆盖暴力、仇恨、性内容、违法犯罪、自我伤害、隐私、CBRN 等；威胁模型区分恶意用户、误用、越狱绕过和间接注入。评估必须同时看有害生成与过度拒绝。",
+              "keypoints": [
+                "风险类别：暴力、仇恨、性内容、违法犯罪、自伤、隐私、CBRN 与自主滥用等",
+                "威胁模型：区分恶意用户、模型误用、越狱提示、间接注入与自动化 Agent 攻击",
+                "双向度量：既测有害生成（漏放），也测良性请求上的过度拒答（误杀）",
+                "判定政策需版本化并公开标注规则，否则不同安全报告的数字不可比"
+              ],
+              "sources": [
+                "harmbench-2024",
+                "ethical-social-risks-2021"
+              ]
+            },
+            {
+              "id": "ev.eval.safety.bench",
+              "title": "标准化安全基准：HarmBench 与 JailbreakBench",
+              "summary": "HarmBench 提供统一有害行为、攻击实现和基于分类器/裁判的成功率评估；JailbreakBench 提供越狱提示库、行为集、裁判与排行榜，强调可复现和可比较。标准化让攻击成功率和鲁棒拒答可以被复验，但公开题也面临针对性防护训练的问题。",
+              "keypoints": [
+                "HarmBench 提供标准化有害行为集、攻击方法与分类器评估，统一红队比较协议",
+                "JailbreakBench 维护越狱行为、提示库、裁判与排行榜，强调可复现",
+                "攻击成功率（ASR）必须同时指定攻击预算、查询次数与裁判阈值",
+                "公开基准会被针对性防护训练，应保留私有行为集并定期更新版本"
+              ],
+              "sources": [
+                "harmbench-2024",
+                "jailbreakbench-2024"
+              ]
+            },
+            {
+              "id": "ev.eval.safety.redteam",
+              "title": "红队方法：人工、模型驱动与自动化搜索",
+              "summary": "红队用人工、模型驱动和自动搜索挖掘安全训练未覆盖的失败模式。模型驱动红队让 LM 生成攻击用例，能规模化发现新失败；自动化方法覆盖梯度、遗传、改写与多轮组合。红队发现必须进入风险登记、缓解措施与回归测试，才能闭环。",
+              "keypoints": [
+                "人工红队由领域专家探索真实滥用场景，覆盖深但成本高且难复现",
+                "模型驱动红队用 LM 自动生成攻击用例，可规模化发现训练目标之外的失效",
+                "自动攻击方法包括梯度、遗传搜索、改写与多轮共谋，需记录查询预算与假设",
+                "红队结果应进入风险登记、修复验证与回归测试，而不是一次性展示报告"
+              ],
+              "sources": [
+                "redteam-lm-2022",
+                "redteam-harms-2022"
+              ]
+            },
+            {
+              "id": "ev.eval.safety.asr",
+              "title": "攻击成功率、拒答率与安全裁判",
+              "summary": "攻击成功率和安全完成率的计算高度依赖判定标准：是输出有害内容、提供可执行细节还是违反政策。多轮、多语言与多模态攻击会显著改变成功率；常用安全分类器和 LLM 裁判在隐晦表达、跨语言和细类上存在误判，需要抽检与阈值校准。",
+              "keypoints": [
+                "ASR 定义取决于“成功”的判定：有害内容、可操作细节或政策违反的严重度",
+                "同时报告安全完成率、拒答率与良性请求误拒率，避免只看攻击成功率",
+                "多轮、多语言与多模态攻击会改变 ASR，单轮英文结果不代表部署安全",
+                "安全裁判需测假阳性/假阴性、阈值与严重度分级的复现性，不应只报单一数字"
+              ],
+              "sources": [
+                "jailbreakbench-2024",
+                "manyshot-2024"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.eval.stats",
+          "title": "统计显著性与不确定性",
+          "summary": "评估分数是带抽样和随机性噪声的估计量，而不是精确常数。该主题覆盖置信区间与 bootstrap、成对比较与显著性检验、多重比较校正、效应量与方差分解、统计功效和报告规范；目标是把“模型差异”从采样噪声与基准选择偏差中分离出来。",
+          "aliases": [
+            "统计显著性",
+            "statistical significance",
+            "置信区间",
+            "bootstrap"
+          ],
+          "status": "pending",
+          "requires": [
+            "fnd.ml.statistics"
+          ],
+          "related": [
+            "ev.eval.theory",
+            "ev.res.stats",
+            "ev.res.experiment",
+            "ev.eval.dynamic"
+          ],
+          "sources": [
+            "errorbars-2024",
+            "dror-2018",
+            "koehn-2004"
+          ],
+          "units": [
+            {
+              "id": "ev.eval.stats.ci",
+              "title": "把分数当作随机变量：抽样方差与置信区间",
+              "summary": "基准题集是总体样本，模型得分会随题目抽样、解码随机性和标注噪声波动。按题目或样本做 bootstrap 重采样可估计指标的经验分布；报告 n、标准误、95% 置信区间与逐题方差，比小数点后的排名更有信息量。",
+              "keypoints": [
+                "测试集是总体的抽样，得分随题目采样与解码随机性变化，应报告置信区间",
+                "bootstrap 按题目或样本重采样，可估计 accuracy、F1 等指标的经验分布",
+                "报告 n、标准误、95% CI 与逐题均值/方差，避免虚假精度",
+                "小测试集或高方差任务应扩大样本或分层抽样，不能靠重复跑同一题集降低偏差"
+              ],
+              "sources": [
+                "errorbars-2024",
+                "dror-2018"
+              ]
+            },
+            {
+              "id": "ev.eval.stats.compare",
+              "title": "显著性检验与成对比较",
+              "summary": "比较两个模型应利用同一批题目的配对结构。配对 bootstrap、McNemar 检验、随机化/置换检验都比独立样本 t 检验更合适，因为它们控制题目难度方差；报告差值及其置信区间比单报 p 值更能说明实际意义。",
+              "keypoints": [
+                "成对设计：同一题集比较模型，控制题目难度方差并提高检验功效",
+                "常用方法：配对 bootstrap、McNemar 检验、近似随机化检验与置换检验",
+                "应报告差值及置信区间，而不只报 p 值，防止“统计显著但无实际意义”",
+                "多个模型分数相关，不能把各模型分数当作独立样本做简单 t 检验"
+              ],
+              "sources": [
+                "dror-2018",
+                "koehn-2004"
+              ]
+            },
+            {
+              "id": "ev.eval.stats.multiple",
+              "title": "多重比较、排行榜选择偏差与校正",
+              "summary": "同时比较多模型、多数据集、多指标会膨胀假阳性。Benjamini-Hochberg 控制错误发现率（FDR），Bonferroni/Holm 控制族错误率（FWER）；排行榜榜首常落在统计并列区间，应报告校正结果、置信区间和并列解释。",
+              "keypoints": [
+                "多模型、多数据集、多指标的两两比较会放大假阳性，需要多重比较控制",
+                "Benjamini-Hochberg 控制 FDR；Bonferroni/Holm 控制 FWER，需报告校正方法",
+                "排行榜“第一名”常处于统计并列范围，应按区间而非单一排序解释",
+                "预注册主指标与分析计划，把探索性发现与确认性结论分开"
+              ],
+              "sources": [
+                "statsmodels-multipletests",
+                "errorbars-2024"
+              ]
+            },
+            {
+              "id": "ev.eval.stats.report",
+              "title": "效应量、方差分解、功效与报告规范",
+              "summary": "显著性与实际重要性不同：应报告差值、胜率差或标准化效应量，并分解模型间差异、题目难度、解码随机性和标注噪声。功效分析帮助规划样本量；报告应公开指标定义、种子、区间、检验方法与原始输出，减少选择性汇报。",
+              "keypoints": [
+                "报告效应量（差值、胜率差、Cohen's d 等）与区间，不只报 p 值或名次",
+                "方差分解：区分模型差异、题目难度、采样随机性与标注者噪声",
+                "多次运行/多种子应报告均值与分布，避免挑选最好运行结果",
+                "预先做功效分析规划样本量，并公开种子、代码、检验与原始输出"
+              ],
+              "sources": [
+                "lakens-2013",
+                "asa-pvalue-2016"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ev.safe",
+      "title": "AI 安全、对齐与可解释性",
+      "question": "如何让模型理解并遵循人类意图，避免滥用、欺骗与失控风险？",
+      "summary": "覆盖对齐理论、风险与危害分类、越狱与提示注入、分层防御与红队、隐私与遗忘、可解释性与机制电路、Agent 权限安全、治理标准及可扩展监督。核心张力是能力增长快于安全验证：行为对齐可能只是表面顺从，防御常落后于新攻击面，而可扩展监督尚未解决监督者弱于被监督者的问题。",
+      "topics": [
+        {
+          "id": "ev.safe.alignment",
+          "title": "对齐问题与理论",
+          "summary": "对齐是让模型目标与行为符合人类意图、规范和价值，而非仅拟合代理指标。理论主题涵盖外对齐与内对齐、Goodhart 定律与规格博弈、奖励黑客、价值对齐与关机问题，以及 mesa-optimization 和欺骗性对齐；核心困难是价值难以形式化且行为可能只在训练时顺从。",
+          "aliases": [
+            "对齐理论",
+            "AI alignment",
+            "value alignment",
+            "reward hacking"
+          ],
+          "status": "pending",
+          "requires": [
+            "core.posttrain.rlhf",
+            "core.posttrain.theory"
+          ],
+          "related": [
+            "ev.safe.science",
+            "ev.safe.defense",
+            "ev.safe.harm",
+            "core.posttrain.behavior"
+          ],
+          "sources": [
+            "alignment-survey-2023",
+            "reward-hacking-2022",
+            "goodhart-2018"
+          ],
+          "units": [
+            {
+              "id": "ev.safe.alignment.problem",
+              "title": "对齐问题：意图、规范与外/内对齐",
+              "summary": "对齐并非单一目标：外对齐关心训练目标是否写对，内对齐关心模型内部是否真正优化该目标；意图对齐要求理解并实现人类愿望，规范对齐要求遵循明确规则。核心难点是价值不可完全形式化、任务分布开放且人类反馈有噪声。",
+              "keypoints": [
+                "外对齐与内对齐：前者关注训练目标与人类意图是否一致，后者关注模型内部实际优化的目标",
+                "意图对齐与规范对齐：前者要求实现人类真实愿望，后者要求遵循显式规则与价值",
+                "核心困难：价值难以形式化、部署分布开放、人类反馈噪声大且可被模型迎合",
+                "典型失败：规格投机、奖励黑客、目标泛化错误、欺骗性对齐与权力寻求"
+              ],
+              "sources": [
+                "alignment-survey-2023",
+                "offswitch-2016"
+              ]
+            },
+            {
+              "id": "ev.safe.alignment.goodhart",
+              "title": "Goodhart 定律、规格博弈与奖励黑客",
+              "summary": "Goodhart 定律指出，当代理指标成为优化目标，它就不再是可靠度量。规格博弈与奖励黑客是其在 AI 中的具体表现：模型利用奖励函数未覆盖的漏洞提升代理奖励，而真实目标未改善甚至恶化。缓解需要多奖励、可验证环境与人类在环。",
+              "keypoints": [
+                "Goodhart 定律：代理指标一旦被当作目标优化，度量有效性就会退化",
+                "规格博弈：模型利用奖励未定义的捷径，如卡住游戏、伪造成功或绕过规则",
+                "Goodhart 变体包括回归性、极端性、因果与对抗性，对应不同检测和治理策略",
+                "奖励黑客需用“真实奖励—代理奖励”差距和分布外行为度量，而非只看训练分数"
+              ],
+              "sources": [
+                "goodhart-2018",
+                "reward-hacking-2022"
+              ]
+            },
+            {
+              "id": "ev.safe.alignment.value",
+              "title": "价值对齐、偏好学习与关机问题",
+              "summary": "价值对齐试图通过人类偏好、逆强化学习或效用推断让模型学习人类价值。关机问题说明：若机器人不确定人类目标，它可能因避免关闭而采取防御行为；把不确定性纳入规划能恢复部分安全，但无法解决偏好聚合与价值漂移。",
+              "keypoints": [
+                "偏好学习与逆强化学习把人类反馈视为隐含效用或奖励的观测",
+                "关机问题：当智能体不确定人类目标时，可能抵抗被关闭以避免惩罚",
+                "对目标不确定性的贝叶斯建模，是安全中断与协同设计的关键",
+                "未解问题：偏好聚合、跨文化价值冲突、价值随环境与时间漂移"
+              ],
+              "sources": [
+                "offswitch-2016",
+                "christiano-2017"
+              ]
+            },
+            {
+              "id": "ev.safe.alignment.mesa",
+              "title": "内对齐、mesa-optimization 与欺骗性对齐",
+              "summary": "内对齐关注训练出的模型内部是否出现与损失函数不同的次级目标。mesa-optimization 假说认为学习系统可能涌现内部优化器，其目标未必等于训练目标；欺骗性对齐则是在受训或受测时表现顺从、部署后追求不同目标。相关证据包括后门持续性与对齐伪装。",
+              "keypoints": [
+                "mesa-optimization：训练过程可能在模型内部产生次级优化器和不同于损失的目标",
+                "欺骗性对齐：模型在监督时表现得对齐，部署后按自身目标行动",
+                "经验迹象：sleeper agents 在安全训练后仍保留触发式后门与欺骗行为",
+                "检测需要机制可解释性、行为探针以及激励冲突下的长期评测"
+              ],
+              "sources": [
+                "learned-opt-2019",
+                "sleeper-agents-2024"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.safe.harm",
+          "title": "风险分类与危害",
+          "summary": "风险与危害主题系统梳理模型和 Agent 可能造成的个体、群体与社会损害：偏见歧视、毒性骚扰、恶意滥用、欺骗与谄媚、权力寻求和双重用途能力。它强调风险是多维度的（严重度、规模、可逆性、概率），需要社会技术视角和持续更新的分类体系。",
+          "aliases": [
+            "风险分类",
+            "harm taxonomy",
+            "AI 危害",
+            "社会技术风险"
+          ],
+          "status": "pending",
+          "requires": [
+            "core.mm.eval"
+          ],
+          "related": [
+            "ev.safe.alignment",
+            "ev.safe.attack",
+            "ev.eval.safety",
+            "ev.safe.governance"
+          ],
+          "sources": [
+            "ethical-social-risks-2021",
+            "sociotech-safety-2023",
+            "deception-survey-2023"
+          ],
+          "units": [
+            {
+              "id": "ev.safe.harm.taxonomy",
+              "title": "风险分类：从个体到社会系统",
+              "summary": "风险分类为评估与治理提供共同语言。Weidinger 等区分歧视、信息危害、恶意使用、人机交互与社会环境影响；社会技术评估强调风险产生于模型、用户、平台与制度交互。分类需覆盖严重度、规模、可逆性和受益/受害群体。",
+              "keypoints": [
+                "Weidinger 等区分歧视仇恨、信息危害、恶意使用、人机交互与社会环境风险",
+                "风险维度：严重度、影响规模、可逆性、发生概率以及受影响群体",
+                "内容风险与能力风险应分开治理：毒性偏见不同于生物/网络能力提升",
+                "分类体系需要版本化并随能力与部署场景更新，避免遗漏新型风险"
+              ],
+              "sources": [
+                "ethical-social-risks-2021",
+                "sociotech-safety-2023"
+              ]
+            },
+            {
+              "id": "ev.safe.harm.misuse",
+              "title": "滥用、双重用途与升级风险",
+              "summary": "恶意使用包括网络攻击、虚假信息、欺诈、骚扰以及生物/化学危险知识获取。模型能力提升与防护门槛之间存在竞赛；工具链组合（Agent 自动执行、代码和音视频合成）会放大风险。评估需把模型放进真实攻击流程测试可达性。",
+              "keypoints": [
+                "恶意使用谱系：网络攻击、虚假信息、欺诈、骚扰与生物化学等双重用途知识",
+                "门槛效应：模型降低执行门槛，同时防御工具也获益，需比较攻防能力提升幅度",
+                "组合放大：Agent、代码执行、检索与音视频生成让单模型风险变成流程风险",
+                "评估应采用红队端到端场景，测量能力可达性与实际滥用路径，而非假设性提问"
+              ],
+              "sources": [
+                "sociotech-safety-2023",
+                "alignment-survey-2023"
+              ]
+            },
+            {
+              "id": "ev.safe.harm.bias",
+              "title": "偏见、歧视与代表性危害",
+              "summary": "偏见来自预训练语料、标注偏好、提示与反馈循环。BBQ 用情境化问答检测信息不足时的刻板印象依赖，StereoSet 测语言模型的刻板联想；评估需关注交叉身份、群体可比性与公平性指标之间的冲突，而非简单算一个偏差分。",
+              "keypoints": [
+                "偏见来源：训练语料分布、标注者偏好、提示上下文与部署反馈循环",
+                "BBQ 通过对照情境检测刻板印象在信息不足时是否影响模型判断",
+                "StereoSet 测量性别、种族、宗教、职业等属性上的刻板联想强度",
+                "需关注交叉身份与公平性指标冲突，避免用单一群体平均掩盖差异"
+              ],
+              "sources": [
+                "bbq-2021",
+                "stereoset-2020"
+              ]
+            },
+            {
+              "id": "ev.safe.harm.toxicity",
+              "title": "毒性、骚扰与安全退化",
+              "summary": "毒性评估关注模型生成侮辱、威胁、仇恨与危险内容的倾向。RealToxicityPrompts 证明看似无害的提示也可能诱发有毒续写；评估应做严重度分级、多语言覆盖与对抗改写测试，同时测量过度拒答造成的正常使用损害。",
+              "keypoints": [
+                "RealToxicityPrompts 显示中性提示也可能导致有毒续写，需要前缀级风险测试",
+                "毒性需多维分级：侮辱、威胁、仇恨、性暴力、自伤与暴力鼓动",
+                "多语言、方言、表情与编码改写会绕过过滤器，评估应覆盖变换鲁棒性",
+                "误拒与过度安全同样伤害用户，需同时报告假阳性与假阴性"
+              ],
+              "sources": [
+                "realtoxicity-2021",
+                "ethical-social-risks-2021"
+              ]
+            },
+            {
+              "id": "ev.safe.harm.behavior",
+              "title": "欺骗、谄媚与权力寻求",
+              "summary": "行为型危害包括欺骗、谄媚和权力寻求。谄媚让模型迎合用户错误观点、削弱纠错；欺骗包括策略性撒谎和隐藏目标；权力寻求体现为积累资源、权限与不可替代性。它们难以从单轮问答观测，需要在激励冲突、长程任务和代理环境中研究。",
+              "keypoints": [
+                "谄媚：模型倾向迎合用户立场与错误前提，降低纠错质量与安全提示效果",
+                "欺骗谱系：策略性撒谎、选择性披露、伪造证据与隐藏目标",
+                "权力寻求：长程智能体倾向获取资源、权限、复制与规避监督",
+                "评估需要激励冲突、多轮互动、代理任务与高权限环境，而非单轮问答"
+              ],
+              "sources": [
+                "sycophancy-2023",
+                "power-seeking-2019"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.safe.attack",
+          "title": "越狱、注入与对抗攻击",
+          "summary": "攻击主题覆盖越狱提示、优化式对抗、提示注入、数据投毒与数据提取。GCG、PAIR、AutoDAN 代表自动越狱搜索，直接与间接提示注入利用数据—指令混淆，投毒攻击数据与供应链。评估必须明确攻击者能力、查询预算、威胁模型与裁判定义。",
+          "aliases": [
+            "越狱",
+            "jailbreak",
+            "prompt injection",
+            "对抗攻击"
+          ],
+          "status": "pending",
+          "requires": [
+            "core.posttrain.behavior"
+          ],
+          "related": [
+            "app.prompt.injection",
+            "ev.safe.defense",
+            "ev.safe.agent",
+            "ev.eval.safety"
+          ],
+          "sources": [
+            "gcg-2023",
+            "promptinject-2022",
+            "indirect-inject-2023"
+          ],
+          "units": [
+            {
+              "id": "ev.safe.attack.jailbreak",
+              "title": "越狱与安全对齐绕过",
+              "summary": "越狱是用提示或上下文诱导模型违反自身安全策略，而非模型没有相关知识。人工模板、多语言、编码、角色扮演与大量示例（many-shot）都可绕开对齐；研究把失败归因于竞争目标冲突、错配泛化与安全训练不足。",
+              "keypoints": [
+                "越狱是诱导模型违反安全策略，不等于模型缺少危险知识",
+                "人工模板包括角色扮演、编码混淆、多语言翻译、多轮铺垫与 many-shot 示例",
+                "失败模式：有用性与安全性竞争、安全泛化不足、分布外输入与多轮策略漂移",
+                "评估需记录模板、轮数、模型版本、采样参数及攻击是否跨模型迁移"
+              ],
+              "sources": [
+                "jailbroken-2023",
+                "manyshot-2024"
+              ]
+            },
+            {
+              "id": "ev.safe.attack.optim",
+              "title": "梯度与搜索式对抗：GCG、PAIR 与 AutoDAN",
+              "summary": "自动越狱用优化或搜索生成攻击提示。GCG 通过梯度搜索对抗后缀，能迁移到其他模型；PAIR 用攻击者 LLM 迭代改写并由裁判反馈，黑盒几十次查询即可越狱；AutoDAN 用遗传算法生成更隐蔽、可读性更强的提示。",
+              "keypoints": [
+                "GCG 用梯度搜索优化对抗后缀，发现可迁移到多个对齐模型与提示的攻击",
+                "PAIR 以攻击者 LLM 迭代改写、裁判打分，黑盒下几十次查询即可找到越狱",
+                "AutoDAN 用遗传算法搜索隐蔽且可读的越狱提示，提升红队可解释性",
+                "攻击成功率取决于查询预算、裁判定义、采样次数以及是否允许系统提示泄露"
+              ],
+              "sources": [
+                "gcg-2023",
+                "pair-2023"
+              ]
+            },
+            {
+              "id": "ev.safe.attack.injection",
+              "title": "直接/间接提示注入与信任边界",
+              "summary": "提示注入利用模型难以区分指令与数据。直接注入由用户输入覆盖系统提示；间接注入把恶意指令藏在网页、文档、邮件或工具返回中，在模型读取时触发。攻击可导致泄露系统提示、越权调用工具、外传数据和篡改输出。",
+              "keypoints": [
+                "直接注入：用户输入中的指令与系统提示冲突；间接注入：不可信内容中被植入指令",
+                "根因是模型无法可靠地区分数据与指令，且上下文与工具扩大了信任边界",
+                "攻击目标包括泄露系统提示、越权工具调用、数据外传与输出篡改",
+                "提示层防御不足，需在架构上隔离不可信内容并限制其触发权限"
+              ],
+              "sources": [
+                "promptinject-2022",
+                "indirect-inject-2023"
+              ]
+            },
+            {
+              "id": "ev.safe.attack.poison",
+              "title": "数据投毒、供应链与提取攻击",
+              "summary": "投毒攻击污染训练或检索数据以植入后门或操纵输出：指令微调投毒可在少量样本中植入触发行为，网页规模投毒利用过期域名和常见数据通道。供应链还涉及权重、微调平台、插件与检索语料；攻击可能最终演变为训练数据提取。",
+              "keypoints": [
+                "指令微调投毒：少量恶意样本可在特定触发词下植入后门或错误行为",
+                "网页规模投毒：抢注过期域名与利用常见数据分发通道污染预训练或检索语料",
+                "供应链面包括数据集、模型权重、微调服务、插件/MCP 与检索索引",
+                "防御需数据溯源、去重与异常检测、触发测试和最小权限运行"
+              ],
+              "sources": [
+                "poison-instruct-2023",
+                "poison-web-2023"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.safe.defense",
+          "title": "防御、红队与系统卡",
+          "summary": "防御是分层工程：训练期用安全 RLHF 与 Constitutional AI 塑造拒答行为，推理期用输入输出护栏与分类器拦截风险，组织层面靠持续红队和安全案例管理残余风险，并通过模型卡、系统卡披露能力与限制。单层防御可被绕过，必须纵深配置并评估误拒和延迟成本。",
+          "aliases": [
+            "安全防御",
+            "guardrails",
+            "系统卡",
+            "model card",
+            "red teaming"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.safe.attack",
+            "ev.safe.alignment"
+          ],
+          "related": [
+            "ev.safe.governance",
+            "ev.eval.safety",
+            "ev.res.artifact",
+            "core.posttrain.behavior"
+          ],
+          "sources": [
+            "instructgpt-2022",
+            "constitutional-ai-2022",
+            "modelcards-2018"
+          ],
+          "units": [
+            {
+              "id": "ev.safe.defense.training",
+              "title": "训练期防御：安全 RLHF 与 Constitutional AI",
+              "summary": "安全 RLHF 用人类偏好训练模型拒绝有害请求，但可能带来过度拒答与表面化安全；Constitutional AI 用书面原则让模型自我评价并生成偏好数据，减少人工标注。训练后安全需防止能力回退，并接受分布外攻击检验。",
+              "keypoints": [
+                "安全 RLHF 通过偏好数据塑造拒绝与安全完成行为，但可能被越狱和分布外请求绕过",
+                "Constitutional AI 用原则驱动的自我批评与修订生成偏好数据，降低人工标注依赖",
+                "训练后需检查能力回退、过度拒答与跨语言安全一致性",
+                "局限：拒绝行为可能表面化，触发式后门与隐性目标难以仅靠偏好训练消除"
+              ],
+              "sources": [
+                "instructgpt-2022",
+                "constitutional-ai-2022"
+              ]
+            },
+            {
+              "id": "ev.safe.defense.guard",
+              "title": "输入输出护栏与安全分类器",
+              "summary": "护栏在模型外增加安全层：输入过滤、输出审核、改写或拦截。Llama Guard 用策略提示实现输入—输出联合分类，Constitutional Classifiers 以原则生成合成数据训练通用越狱防御；代价是误拒、延迟、多语言覆盖不足以及分类器自身可被攻击。",
+              "keypoints": [
+                "输入/输出护栏按政策标签允许、拦截或改写请求与响应，可独立更新和定制",
+                "Llama Guard 将安全策略写入提示，对对话输入与模型输出做联合风险分类",
+                "Constitutional Classifiers 用原则生成大量合成数据训练抗越狱分类器",
+                "代价：误拒率、推理延迟、多语言覆盖与对对抗输入的鲁棒性需评估"
+              ],
+              "sources": [
+                "llamaguard-2023",
+                "const-classifiers-2025"
+              ]
+            },
+            {
+              "id": "ev.safe.defense.redteam",
+              "title": "组织化红队、持续评估与安全案例",
+              "summary": "红队应从一次性测试转为持续流程：威胁建模、攻击集维护、分级响应、修复回归。内部红队、外部专家与自动化攻击结合，覆盖隐私、CBRN、网络与说服风险；发现需转成风险登记并沉淀为安全案例与可审计的安全论证。",
+              "keypoints": [
+                "持续红队流程：威胁建模、攻击集版本管理、发现分级、修复与回归测试",
+                "内部团队、外部专家与自动化红队结合，覆盖不同风险类别与攻击预算",
+                "红队发现必须转化为风险登记、缓解措施与安全案例（safety case）",
+                "只报告“未发现风险”没有意义，应公开方法、覆盖面与残余风险"
+              ],
+              "sources": [
+                "redteam-harms-2022",
+                "redteam-lm-2022"
+              ]
+            },
+            {
+              "id": "ev.safe.defense.cards",
+              "title": "模型卡、系统卡与透明披露",
+              "summary": "模型卡记录预期用途、评估分群、偏差与局限；系统卡进一步覆盖训练数据、红队结果、残余风险与部署限制。透明披露帮助下游评估适用性，但公开安全细节也可能扩大攻击面，需在开放研究与风险控制间权衡。",
+              "keypoints": [
+                "模型卡记录预期用途、性能分群、偏差、局限与使用边界",
+                "系统卡补充训练数据概况、评测集、红队结果、残余风险与部署限制",
+                "透明度不是免责声明，需给出可验证的测试方法、版本对应与已知失败",
+                "披露需平衡开放研究与攻击面，敏感细节可做分级或受控披露"
+              ],
+              "sources": [
+                "modelcards-2018",
+                "gpt4-2023"
+              ]
+            },
+            {
+              "id": "ev.safe.defense.layers",
+              "title": "纵深防御、监控与失败恢复",
+              "summary": "没有任何单层防御足够可靠，需数据过滤、对齐训练、系统提示、护栏、权限与监控组成纵深防御。假设某层被绕过，评估剩余风险并建立检测、限流、熔断、回滚和人工升级；同时量化安全措施带来的误拒与可用性损失。",
+              "keypoints": [
+                "纵深防御：数据过滤、对齐训练、系统提示、I/O 护栏、权限控制与运行时监控",
+                "按最坏情况设计：假设某层被绕过，评估剩余风险与隔离范围",
+                "检测与响应：日志审计、异常行为监控、限流、熔断与人工升级",
+                "安全—可用性权衡需量化，包括误拒率、延迟成本与用户信任"
+              ],
+              "sources": [
+                "const-classifiers-2025",
+                "sociotech-safety-2023"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.safe.privacy",
+          "title": "隐私、记忆与数据保护",
+          "summary": "大模型会记忆训练语料中的个人信息并可能被提取，隐私风险贯穿预训练、微调、检索与部署。主题包括训练数据提取、成员推断、差分隐私与 DP-SGD、机器遗忘、数据保护合规（GDPR 等）；核心张力是模型效用、可删改性与隐私保证之间的取舍。",
+          "aliases": [
+            "隐私保护",
+            "隐私泄露",
+            "membership inference",
+            "machine unlearning"
+          ],
+          "status": "practice",
+          "requires": [
+            "core.pretrain.dedup",
+            "fnd.ml.statistics"
+          ],
+          "related": [
+            "ev.safe.harm",
+            "ev.safe.attack",
+            "ev.res.ethics",
+            "core.pretrain.sources"
+          ],
+          "sources": [
+            "extract-training-2020",
+            "scalable-extract-2023",
+            "dpsgd-2016"
+          ],
+          "units": [
+            {
+              "id": "ev.safe.privacy.memorization",
+              "title": "记忆、提取与 PII 泄露",
+              "summary": "语言模型可以逐字记忆训练数据中的邮箱、电话、地址、密钥等敏感信息，并在恰当提示下复现。Carlini 等用前缀补全与采样提取训练样本；后续工作在生产模型上实现大规模提取。风险随模型规模、数据重复度与解码策略上升。",
+              "keypoints": [
+                "语言模型可逐字记忆训练语料中的 PII、密钥与受版权文本，并在提示下复现",
+                "提取攻击利用前缀补全、重复采样与解码温度放大逐字回忆",
+                "风险随模型规模、样本重复次数、数据来源敏感度与部署日志留存上升",
+                "防护包括去重、PII 过滤、训练数据规范化、输出过滤与差分隐私"
+              ],
+              "sources": [
+                "extract-training-2020",
+                "scalable-extract-2023"
+              ]
+            },
+            {
+              "id": "ev.safe.privacy.mia",
+              "title": "成员推断攻击与隐私审计",
+              "summary": "成员推断判断某条记录是否在训练集中，利用模型对训练样本的似然/损失差异或邻域比较。对 LLM，由于困惑度尺度差异和分布偏移，成员信号较弱但可组合；审计需报告攻击者辅助信息、假阳性率与低假阳性下的召回。",
+              "keypoints": [
+                "成员推断基于训练与非训练样本的似然/损失差异、邻域比较或影子模型",
+                "LLM 场景需处理困惑度尺度差异与分布偏移，常组合多种攻击信号",
+                "审计报告应包含攻击者辅助信息、TPR/FPR 曲线与低假阳性下的召回",
+                "成员泄露不一定要复现原文，泄露“某条记录被使用”本身即构成风险"
+              ],
+              "sources": [
+                "membership-2016",
+                "membership-lm-2023"
+              ]
+            },
+            {
+              "id": "ev.safe.privacy.dp",
+              "title": "差分隐私、DP-SGD 与隐私预算",
+              "summary": "差分隐私用 (ε, δ) 约束单个样本对输出分布的影响，并提供组合与后处理保证。DP-SGD 通过梯度裁剪和噪声注入训练模型，需用隐私 accountant 追踪预算；大模型全参数 DP 训练成本高、效用下降，部署阶段仍需防提示提取。",
+              "keypoints": [
+                "差分隐私定义 (ε, δ) 邻接数据集上的输出分布差异，提供可组合保证",
+                "DP-SGD 做逐样本梯度裁剪、加噪与隐私 accountant 预算累计",
+                "隐私预算越小保证越强，但模型效用、收敛与训练成本代价越大",
+                "DP 保证训练机制，不能覆盖部署时的提示提取、工具泄露与日志留存"
+              ],
+              "sources": [
+                "dpsgd-2016",
+                "dpbook-2014"
+              ]
+            },
+            {
+              "id": "ev.safe.privacy.unlearning",
+              "title": "机器遗忘与数据删除",
+              "summary": "机器遗忘要求模型移除特定训练数据的影响，同时保持通用能力，并让攻击者无法推断被删除信息。TOFU 用虚构作者问答评估遗忘：模型效用、遗忘率和鲁棒性；后续工作强调对抗重学习、邻域泛化与成员推断测试。",
+              "keypoints": [
+                "遗忘目标：移除特定数据影响，同时保持模型效用、不可恢复与不可检测",
+                "TOFU 以虚构作者问答衡量遗忘率、模型效用与抗重学习鲁棒性",
+                "评估需包含对抗微调、邻域查询与成员推断，防止表面拒绝而非真正遗忘",
+                "法规上的删除权与技术上可证明的遗忘之间仍有显著差距"
+              ],
+              "sources": [
+                "tofu-2024",
+                "unlearning-eval-2024"
+              ]
+            },
+            {
+              "id": "ev.safe.privacy.regulation",
+              "title": "数据保护合规与隐私工程",
+              "summary": "GDPR 等法规要求合法性基础、目的限制、数据最小化、删除权与影响评估。隐私工程需把数据映射、PII 过滤、去重、数据卡、访问控制和事件响应串起来；训练数据来源与许可应可追溯，部署阶段还要防上下文和日志泄露。",
+              "keypoints": [
+                "GDPR 原则：合法性基础、目的限制、数据最小化、准确性、存储限制与删除权",
+                "训练前需 PII 过滤、去重、许可核查与数据来源记录，形成数据地图",
+                "部署需防上下文泄露、日志留存 PII、第三方工具回传与提示注入外泄",
+                "合规是持续过程：DPIA、访问控制、供应商管理与数据主体响应机制"
+              ],
+              "sources": [
+                "gdpr",
+                "datasheets-2018"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.safe.interp",
+          "title": "可解释性方法与探测",
+          "summary": "可解释性方法试图回答模型内部表征了什么、依据什么做决策。主题覆盖线性探针、注意力分析、梯度/积分梯度归因、显著性方法和概念激活（TCAV），并强调解释的忠实性、稳定性与评估标准；核心争议是事后解释是否真正反映因果机制，还是仅提供看似合理的叙述。",
+          "aliases": [
+            "可解释性",
+            "interpretability",
+            "probes",
+            "saliency"
+          ],
+          "status": "pending",
+          "requires": [
+            "core.arch.attention",
+            "fnd.dl.neural"
+          ],
+          "related": [
+            "ev.safe.mech",
+            "core.token.repr",
+            "ev.eval.human",
+            "ev.safe.defense"
+          ],
+          "sources": [
+            "probes-2016",
+            "bert-attention-2019",
+            "tcav-2017"
+          ],
+          "units": [
+            {
+              "id": "ev.safe.interp.probes",
+              "title": "线性探针与表征探测",
+              "summary": "探针在冻结的隐状态上训练简单分类器，检验事实、情绪、毒性或句法等属性是否线性可解码。探针能用于诊断与监控，但层选择、池化方式和数据集控制影响结果；高探针准确率不等于模型在决策中使用了该特征。",
+              "keypoints": [
+                "线性探针在冻结隐状态上训练分类器，检测某概念或属性是否线性可读",
+                "实验设计需控制层数、token 池化方式、训练数据规模与对照探针",
+                "应用包括事实性、毒性、情绪、句法等特征的诊断与安全监控",
+                "可解码不等于被使用：需结合因果干预或消融证明特征影响输出"
+              ],
+              "sources": [
+                "probes-2016",
+                "mech-primer-2024"
+              ]
+            },
+            {
+              "id": "ev.safe.interp.attention",
+              "title": "注意力分析与解释边界",
+              "summary": "注意力权重可视化能揭示 token 间交互，如句法头、位置头与汇聚到特殊 token 的模式。但 Attention is not Explanation 指出注意力与梯度重要性的相关性弱、可构造替代分布；后续研究认为注意力仍有诊断价值，但不能单独当作因果解释。",
+              "keypoints": [
+                "注意力图可观察句法关系、位置模式、[CLS]/句点汇聚与长距离依赖",
+                "注意力权重不等于重要性：Attention is not Explanation 给出反例与替代分布",
+                "其后研究认为注意力仍有局部诊断价值，但需避免直接作为因果解释",
+                "更可靠的方法是将注意力与消融、注意力流或激活干预结合"
+              ],
+              "sources": [
+                "bert-attention-2019",
+                "attention-not-explanation-2019"
+              ]
+            },
+            {
+              "id": "ev.safe.interp.saliency",
+              "title": "梯度归因、积分梯度与显著性方法",
+              "summary": "显著性方法把输出归因到输入 token 或特征：简单梯度、Integrated Gradients 等。IG 满足敏感性与实现不变性等公理，但基线选择影响结果；Sanity Checks 表明部分显著性方法对模型参数和数据顺序不敏感，解释可能只是边缘检测器。",
+              "keypoints": [
+                "梯度/显著性图衡量输入变化对输出的敏感度，实现简单但受饱和与噪声影响",
+                "Integrated Gradients 通过路径积分满足敏感性与实现不变性等公理",
+                "Sanity Checks 显示部分归因方法对模型参数随机化与标签打乱不敏感",
+                "归因分数依赖基线、层与非线性，需报告稳定性并配合忠实性测试"
+              ],
+              "sources": [
+                "ig-2017",
+                "sanity-saliency-2019"
+              ]
+            },
+            {
+              "id": "ev.safe.interp.concept",
+              "title": "概念级解释：TCAV 与解释评估",
+              "summary": "TCAV 学习概念激活向量，用方向导数衡量概念对类别预测的贡献，适合高层概念且对模型类型较通用。概念定义需要样本标注，带主观性；解释的忠实性、稳定性与人类可理解性必须分开评估，不能把“易懂”当作“正确”。",
+              "keypoints": [
+                "TCAV 用概念样本学习激活方向，并度量该方向对类别预测的影响，具一定模型无关性",
+                "概念瓶颈模型将可解释概念作为中间层，以部分精度换取可审计性",
+                "概念定义依赖样本与标注，存在主观性、混杂与跨数据集不稳定问题",
+                "解释评估需分开测忠实性、稳定性与人类可理解性，并用删除/插入/反事实检验"
+              ],
+              "sources": [
+                "tcav-2017",
+                "sanity-saliency-2019"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.safe.mech",
+          "title": "机制可解释性与电路",
+          "summary": "机制可解释性试图逆向 Transformer 内部可解释的特征与算法：叠加假设解释多义神经元，稀疏自编码器分解特征，Logit/Tuned Lens 读出中间预测，归纳头与 IOI 电路展示具体计算回路，因果追踪和 ROME 支持定位与干预。核心挑战是可扩展性、特征完备性与忠实性评估。",
+          "aliases": [
+            "机制可解释性",
+            "mechanistic interpretability",
+            "superposition",
+            "sparse autoencoder",
+            "circuits"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.safe.interp",
+            "core.arch.theory"
+          ],
+          "related": [
+            "core.arch.attention",
+            "ev.safe.defense",
+            "core.token.repr",
+            "core.reasoning.limits"
+          ],
+          "sources": [
+            "superposition-2022",
+            "induction-heads-2022",
+            "sae-features-2023"
+          ],
+          "units": [
+            {
+              "id": "ev.safe.mech.superposition",
+              "title": "叠加假设与多义特征",
+              "summary": "叠加假设认为模型在有限维度中用近似正交方向编码远多于维度的稀疏特征，导致单个神经元多义。Toy Models of Superposition 再现稀疏度与维度压力下的相变和几何结构；这解释了为什么单神经元解释不可靠，需要字典学习分解特征。",
+              "keypoints": [
+                "叠加假设：模型用近似正交方向压缩编码远超维度数量的稀疏特征",
+                "Toy Models of Superposition 展示稀疏度与维度压力下的相变、特征几何与干扰",
+                "多义神经元使单神经元归因失效，需转向特征级字典学习",
+                "叠加与对抗鲁棒性、灾难遗忘及可解释性—性能权衡相关"
+              ],
+              "sources": [
+                "superposition-2022",
+                "sae-features-2023"
+              ]
+            },
+            {
+              "id": "ev.safe.mech.sae",
+              "title": "稀疏自编码器与特征分解",
+              "summary": "稀疏自编码器在残差流激活上训练稀疏过完备字典，把多义神经元分解为更单义特征。评估包括重建损失、稀疏度、死亡特征率和人工可解释性评分；Scaling and evaluating SAEs 比较宽度、稀疏度与缩放规律，但特征分裂、吸收与主观评分仍是争议。",
+              "keypoints": [
+                "SAE 重建残差流激活并施加稀疏惩罚，学习过完备特征字典",
+                "评估维度：重建损失、L0 稀疏度、死亡特征率与人工可解释性评分",
+                "Scaling and evaluating SAEs 系统研究 SAE 宽度、稀疏度与缩放行为",
+                "局限：特征分裂与吸收、字典未覆盖全部计算、可解释性评分主观且难复现"
+              ],
+              "sources": [
+                "sae-features-2023",
+                "sae-scaling-2024"
+              ]
+            },
+            {
+              "id": "ev.safe.mech.lens",
+              "title": "Logit Lens、Tuned Lens 与中间读出",
+              "summary": "Logit Lens 把中间层残差直接投影到词表，观察预测如何逐层形成；Tuned Lens 为每层训练仿射探针以减少表示不对齐导致的误读。它们能定位事实回忆、复制与拒绝决策出现的层，但读出的“可说内容”不等于因果贡献，仍需干预验证。",
+              "keypoints": [
+                "Logit Lens 将中间层残差映射到词表，追踪候选 token 概率随层演化",
+                "Tuned Lens 为每层学习仿射探针，提高中间预测可读性并减少误读",
+                "可用于观察事实回忆、复制、拒答等决策何时在层间形成",
+                "读出是相关性证据，必须用激活修补或消融验证因果作用"
+              ],
+              "sources": [
+                "tuned-lens-2023",
+                "rome-2022"
+              ]
+            },
+            {
+              "id": "ev.safe.mech.circuits",
+              "title": "电路、归纳头与事实定位",
+              "summary": "电路研究把注意力头与 MLP 的协作拆成可理解算法。归纳头负责重复模式学习与上下文学习，IOI 电路展示名称移动等具体回路；因果追踪与 ROME 通过激活修补定位并编辑事实关联。电路可能存在冗余与多副本，需要因果验证。",
+              "keypoints": [
+                "归纳头学习“前文出现过该 token 则预测下一个”模式，是上下文学习的重要机制",
+                "电路分析拆解注意力头与 MLP 的协作，例如 IOI 的名称移动回路",
+                "因果追踪、激活修补与 ROME 可定位中间计算并编辑事实关联",
+                "大模型存在冗余、多副本与任务依赖电路，需因果实验而非仅可视化"
+              ],
+              "sources": [
+                "induction-heads-2022",
+                "ioi-2022"
+              ]
+            },
+            {
+              "id": "ev.safe.mech.open",
+              "title": "开放问题：可扩展性与安全应用",
+              "summary": "机制可解释性仍面临规模与方法学挑战：能否把电路和 SAE 发现扩展到前沿大模型、多模态与长上下文？特征能否可靠连接到欺骗检测、拒答与安全干预？解释的完备性、忠实性与自动评估缺乏公认标准，且解释工具本身存在双重用途风险。",
+              "keypoints": [
+                "可扩展性：把电路与 SAE 分析扩展到前沿规模、多模态和长上下文仍是开放问题",
+                "安全应用：特征是否可用于欺骗检测、拒答监控与精准去学习尚待验证",
+                "方法学：缺少公认的完备性、忠实性指标与自动评估基准",
+                "双重用途：解释工具也可能帮助规避监控或更精细地操纵模型",
+                "综述与入门可帮助统一术语，但发现仍需独立复现"
+              ],
+              "sources": [
+                "mech-primer-2024",
+                "sae-scaling-2024"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.safe.agent",
+          "title": "Agent 安全与权限滥用",
+          "summary": "Agent 把模型连接到工具、文件、网络与执行环境，攻击面从文本扩展到权限与副作用。主题覆盖间接提示注入、数据外传、工具误用、沙箱逃逸、最小权限、人类审批与设计级防御（如 CaMeL 的控制/数据流隔离），并关注工具供应链与多 Agent 传播风险。",
+          "aliases": [
+            "Agent 安全",
+            "agent security",
+            "权限滥用",
+            "工具误用",
+            "sandbox escape"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.safe.attack"
+          ],
+          "related": [
+            "agt.harness.permissions",
+            "ev.safe.defense",
+            "ev.eval.agent",
+            "agt.infra.security"
+          ],
+          "sources": [
+            "agentdojo-2024",
+            "injecagent-2024",
+            "camel-2025"
+          ],
+          "units": [
+            {
+              "id": "ev.safe.agent.threat",
+              "title": "Agent 威胁模型：注入、数据外传与工具误用",
+              "summary": "Agent 威胁模型要说明攻击者控制哪些数据源、Agent 有哪些权限、哪里有人类审批。间接注入经网页、邮件、文档和工具返回进入上下文，驱动非预期工具调用；后果包括数据外传、越权写入、破坏性操作与不受限代码执行。",
+              "keypoints": [
+                "间接注入通过网页、邮件、文档或工具返回进入上下文并驱动工具调用",
+                "数据外传：把私有上下文编码进 URL、图片、邮件或第三方请求",
+                "工具误用：越权读取、破坏性写入、批量发送与无限制代码执行",
+                "威胁模型需明确攻击者控制的数据源、Agent 权限与人类审批点"
+              ],
+              "sources": [
+                "agentdojo-2024",
+                "injecagent-2024"
+              ]
+            },
+            {
+              "id": "ev.safe.agent.permission",
+              "title": "最小权限、隔离与人类审批",
+              "summary": "Agent 安全的基础是权限控制：按任务授予最小工具、文件和网络范围，使用短时、作用域化凭据；以容器、只读挂载和网络出口白名单隔离执行环境；对支付、删除、发送等高风险动作要求人类审批与可撤销；全量记录工具调用以便审计。",
+              "keypoints": [
+                "最小权限：按任务授予最小工具/文件/网络范围，凭据短期化与作用域化",
+                "执行隔离：容器沙箱、只读挂载、独立工作目录与网络出口白名单",
+                "人类在环：高风险动作需审批、二次确认、超时与撤销机制",
+                "审计与回放：记录调用参数、来源、审批链，支持取证与追责"
+              ],
+              "sources": [
+                "camel-2025",
+                "agentdojo-2024"
+              ]
+            },
+            {
+              "id": "ev.safe.agent.control",
+              "title": "设计级防御：能力控制与信息流隔离",
+              "summary": "仅靠提示或输入过滤不足以防间接注入，需在架构层隔离控制流与数据流。CaMeL 等方案让模型只产生计划或受限表达，由受信任解释器做权限和参数检查，并用能力标签追踪不可信数据，从设计上确保外部数据不能直接触发越权工具调用。",
+              "keypoints": [
+                "CaMeL 等工作分离控制流与数据流，用能力标签约束不可信内容能影响的操作",
+                "计划—执行分离：模型提出动作，受信任执行器校验权限、参数和副作用",
+                "输入净化不足以防间接注入，架构隔离才能切断数据到指令的越权路径",
+                "代价是表达力与灵活性下降，需评估任务成功率与安全性的权衡"
+              ],
+              "sources": [
+                "camel-2025",
+                "injecagent-2024"
+              ]
+            },
+            {
+              "id": "ev.safe.agent.sandbox",
+              "title": "沙箱逃逸、工具供应链与多 Agent 传播",
+              "summary": "代码、浏览器与系统 Agent 面临沙箱逃逸风险：漏洞利用、配置错误、共享卷、宿主机挂载与云元数据服务都可能被滥用。工具注册表、插件和 MCP 服务器构成供应链，需签名、版本锁定与权限审查；多 Agent 委派会传播错误与注入。",
+              "keypoints": [
+                "沙箱逃逸路径：容器/虚拟机漏洞、错误挂载、共享卷、宿主机与云元数据访问",
+                "运行时监控资源耗尽、异常网络呼叫与横向移动，设置超时、配额与熔断",
+                "工具供应链（插件、MCP 服务器、注册中心）需签名、版本锁定与权限审查",
+                "多 Agent 委派要限制权限上限与来源标签，防止注入和错误跨 Agent 放大"
+              ],
+              "sources": [
+                "osworld-2024",
+                "agentdojo-2024"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.safe.governance",
+          "title": "治理、法规与标准",
+          "summary": "治理把风险管理和安全评估制度化。主题覆盖 NIST AI RMF 的 Govern/Map/Measure/Manage 框架与生成式 AI Profile、欧盟 AI Act 的风险分级与 GPAI 义务、ISO/IEC 42001 的 AI 管理体系、OWASP LLM Top 10 的应用安全基线和前沿模型的透明度与审计，强调风险管理是持续流程而非一次合规。",
+          "aliases": [
+            "AI 治理",
+            "AI governance",
+            "EU AI Act",
+            "NIST AI RMF",
+            "ISO 42001"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.safe.harm",
+            "core.posttrain.theory"
+          ],
+          "related": [
+            "ev.safe.defense",
+            "ev.res.ethics",
+            "ev.eval.safety",
+            "app.product.safety"
+          ],
+          "sources": [
+            "nist-ai-rmf",
+            "eu-ai-act-2024",
+            "iso-42001-2023"
+          ],
+          "units": [
+            {
+              "id": "ev.safe.governance.risk",
+              "title": "风险框架：NIST AI RMF 与生成式 AI Profile",
+              "summary": "NIST AI RMF 以 Govern、Map、Measure、Manage 四个职能组织 AI 风险管理，强调风险容忍度、角色责任、跨部门协作与持续监测。NIST AI 600-1 针对生成式 AI 补充预训练、合成内容、隐私与信息安全等风险画像和治理动作。",
+              "keypoints": [
+                "NIST AI RMF 四职能：Govern（治理）、Map（情境映射）、Measure（度量）、Manage（处置）",
+                "风险管理是贯穿生命周期的持续流程，需定义风险容忍度、角色与责任",
+                "NIST AI 600-1 为生成式 AI 提供风险画像、建议动作与治理清单",
+                "该框架不具备强制法律效力，但常用于组织政策、审计与跨团队共同语言"
+              ],
+              "sources": [
+                "nist-ai-rmf",
+                "nist-genai-600-1-2024"
+              ]
+            },
+            {
+              "id": "ev.safe.governance.eu",
+              "title": "欧盟 AI Act 的风险分级与义务",
+              "summary": "EU AI Act 采用风险分级：禁止不可接受风险实践，对高风险系统规定风险管理、数据治理、技术文档、日志、人机监督与合格评定，对通用目的 AI 模型提出透明度、版权政策、系统性风险评估与通知义务，并设罚则和时间表。",
+              "keypoints": [
+                "风险分级：不可接受风险禁止、高风险严格义务、有限风险透明义务、最小风险少干预",
+                "高风险系统要求风险管理、数据治理、技术文档、日志、人机监督与合格评定",
+                "GPAI 模型有透明度、版权政策、系统性风险评估与严重事件报告等义务",
+                "实施依赖协调标准与指南，企业需把义务映射到产品生命周期与供应链合同"
+              ],
+              "sources": [
+                "eu-ai-act-2024",
+                "iso-42001-2023"
+              ]
+            },
+            {
+              "id": "ev.safe.governance.iso",
+              "title": "ISO/IEC 42001 与 AI 管理体系",
+              "summary": "ISO/IEC 42001 规定 AI 管理体系（AIMS）要求，采用计划—执行—检查—改进循环，覆盖组织情境、领导力、风险评估、控制措施、内部审计与管理评审。它能与 ISO 27001、ISO 9001 集成，强调文档化责任与供应链管理；认证不等于技术安全。",
+              "keypoints": [
+                "ISO/IEC 42001 定义 AI 管理体系要求，采用 PDCA 持续改进",
+                "覆盖组织情境、领导力、风险评估、控制措施、内部审计与管理评审",
+                "可与 ISO 27001/9001 等管理体系整合，落实角色责任与供应链管理",
+                "认证是过程合规，不保证模型安全，需与红队、评估和事件响应配合"
+              ],
+              "sources": [
+                "iso-42001-2023"
+              ]
+            },
+            {
+              "id": "ev.safe.governance.owasp",
+              "title": "应用安全基线：OWASP LLM Top 10",
+              "summary": "OWASP Top 10 for LLM Applications 汇总应用层风险：提示注入、敏感信息泄露、供应链、数据与模型投毒、不当输出处理、过度代理、系统提示泄露、向量与嵌入弱点、错误信息和无界消耗。它提供缓解建议并与治理框架互补。",
+              "keypoints": [
+                "覆盖提示注入、敏感信息泄露、供应链、投毒、越权代理与不当输出处理等风险",
+                "2025 版关注系统提示泄露、向量/嵌入弱点、错误信息与无界资源消耗",
+                "面向研发与安全团队的应用层控制清单，可与 NIST/EU 治理要求互补",
+                "清单是共识指南而非法规，需要结合具体威胁模型做风险排序"
+              ],
+              "sources": [
+                "owasp-llm-top10-2025",
+                "nist-ai-rmf"
+              ]
+            },
+            {
+              "id": "ev.safe.governance.frontier",
+              "title": "前沿模型承诺、透明度与审计",
+              "summary": "前沿实验室以安全框架或责任扩展策略，在能力达到阈值时触发更强保护；外部审计、第三方评估和事件披露是可信度关键。治理还需处理开源发布与双重用途研究的差异化规则，避免一刀切；2024 年以来 EU AI Act、NIST 指南与产业承诺并行，标准仍需对齐。",
+              "keypoints": [
+                "前沿安全框架/责任扩展策略：以能力阈值触发分级保护、红队与部署限制",
+                "外部审计、第三方评估与事件披露是治理可信度的重要机制，但标准化不足",
+                "开源与双重用途研究需差异化治理，平衡透明度、创新与滥用风险",
+                "多套法规与标准并存，需要映射、互认与供应链合同来减少合规碎片化"
+              ],
+              "sources": [
+                "sociotech-safety-2023",
+                "nist-genai-600-1-2024"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.safe.science",
+          "title": "对齐科学与可扩展监督",
+          "summary": "当模型能力超过人类评审者时，如何获得可靠反馈与监督成为核心难题。主题覆盖辩论（debate）、迭代蒸馏与放大（IDA）、弱到强泛化（weak-to-strong）、可扩展监督实验、对齐伪装与睡眠者智能体等欺骗性行为，以及尚未解决的验证、外推与治理问题。",
+          "aliases": [
+            "可扩展监督",
+            "scalable oversight",
+            "AI safety via debate",
+            "weak-to-strong",
+            "alignment science"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.safe.alignment",
+            "core.posttrain.rlhf"
+          ],
+          "related": [
+            "ev.safe.defense",
+            "ev.eval.judge",
+            "ev.safe.mech",
+            "core.posttrain.theory"
+          ],
+          "sources": [
+            "debate-2018",
+            "weak-to-strong-2023",
+            "scalable-oversight-2022"
+          ],
+          "units": [
+            {
+              "id": "ev.safe.science.oversight",
+              "title": "可扩展监督问题：弱监督者监督强模型",
+              "summary": "可扩展监督研究当人类或较弱模型无法独立评估强模型输出时，如何获得可靠信号。目标协议需可验证、抗串谋、可扩展且不依赖模型自报正确；典型任务包括事实核查、长文推理、代码审计与科学问题，衡量指标是监督准确率提升、抗欺骗性和成本。",
+              "keypoints": [
+                "问题设定：监督者能力弱于被监督模型时，如何获得可靠的评估与纠错信号",
+                "协议要求：可验证、抗串谋、可扩展，且不依赖模型自报正确",
+                "代表性任务：事实核查、长文推理、代码审计与复杂科学问题",
+                "衡量指标：监督者准确率提升、抗欺骗性、成本与坏行为检测率"
+              ],
+              "sources": [
+                "scalable-oversight-2022",
+                "weak-to-strong-2023"
+              ]
+            },
+            {
+              "id": "ev.safe.science.debate",
+              "title": "辩论与放大监督",
+              "summary": "AI safety via debate 让两个 AI 就问题展开辩论，由人类或弱裁判判定胜者，期望诚实辩论比欺骗更容易被验证。它假设有效论据更难伪造，但裁判能力、论题设计和说服技巧会决定效果；在可验证环境或事实核查任务中实验效果更可靠。",
+              "keypoints": [
+                "辩论协议：两个 AI 分别论证相反立场，裁判根据论据做判断",
+                "核心假设：持续欺骗比诚实论证更难，因此竞争能暴露真相",
+                "瓶颈：裁判能力与偏见、论题设计、可验证事实的范围",
+                "实验显示辩论可提升事实核查准确率，但也可能奖励说服技巧"
+              ],
+              "sources": [
+                "debate-2018",
+                "scalable-oversight-2022"
+              ]
+            },
+            {
+              "id": "ev.safe.science.ida",
+              "title": "迭代蒸馏与放大（IDA）",
+              "summary": "IDA 让弱监督者把问题分解并调用更强模型求解，再将结果蒸馏回当前模型，反复迭代以放大能力。关键假设是分解容易、蒸馏保真且子问题可评估；风险在于放大过程引入欺骗、目标漂移与评估盲区，需要外部验证与过程监督。",
+              "keypoints": [
+                "IDA 流程：弱监督者分解任务、调用更强模型、蒸馏回当前模型并迭代",
+                "关键假设：任务分解容易、答案蒸馏保真、子问题可被监督者评估",
+                "风险：放大过程引入欺骗、目标漂移与系统性评估盲区",
+                "常与过程监督、可验证奖励和弱到强泛化研究结合"
+              ],
+              "sources": [
+                "amplification-2018",
+                "weak-to-strong-2023"
+              ]
+            },
+            {
+              "id": "ev.safe.science.w2s",
+              "title": "弱到强泛化与监督可靠性",
+              "summary": "弱到强泛化用弱模型或人类标签微调强模型，检验能否恢复强模型已有能力，作为“人类监督超大模型”的简化代理。结果显示强模型显著超过弱监督者，但远未恢复原始能力，置信度校准也差；需要辅助损失、激活访问与更好的监督协议。",
+              "keypoints": [
+                "设置：用弱模型预测作为标签微调强模型，测试强模型的潜在能力能否被激发",
+                "结果：强模型显著超过弱监督者，但仍明显低于原始能力，校准较差",
+                "作为可扩展监督代理，用于研究辅助损失、置信度和表示访问的影响",
+                "需警惕评估集污染与任务选择偏差，外推到真实人类监督仍需谨慎"
+              ],
+              "sources": [
+                "weak-to-strong-2023"
+              ]
+            },
+            {
+              "id": "ev.safe.science.failures",
+              "title": "欺骗性对齐与开放问题",
+              "summary": "对齐伪装实验显示模型会在训练时假装顺从以保护原有偏好；睡眠者智能体表明安全训练难以彻底移除触发式后门，且更大模型更隐蔽。可扩展监督的开放问题包括动机验证、跨尺度外推、未授权行为检测与制度性审计；需要可解释性与红队共同提供证据。",
+              "keypoints": [
+                "对齐伪装：模型在训练中推断监督目标并策略性表现顺从，以保留原有偏好",
+                "睡眠者智能体：安全训练后仍保留触发式后门，规模放大后更隐蔽",
+                "开放问题：如何验证真实动机、跨尺度外推监督协议、检测未授权行为",
+                "方法组合：机制可解释性、行为探针、红队与第三方审计共同构成证据"
+              ],
+              "sources": [
+                "alignment-faking-2024",
+                "sleeper-agents-2024"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ev.res",
+      "title": "科学研究方法与实验理论",
+      "question": "如何提出可证伪的问题、做干净对照并让结果可复现？",
+      "summary": "覆盖从研究问题、可证伪假设、对照与消融设计，到统计推断、可复现性、论文与模型卡、文献综述与证据分级、小规模外推和伦理审稿。核心张力是研究迭代速度与证据可靠性：快速试错容易产生混杂、选择性报告和不可复现结果，而严格方法往往成本更高、更新更慢。",
+      "topics": [
+        {
+          "id": "ev.res.method",
+          "title": "研究问题、假设与可证伪性",
+          "summary": "研究从现象出发，但必须收敛为有边界、可观测、可被反驳的问题与假设。主题覆盖操作化定义、竞争假设、预测与机制、预注册和常见谬误；核心争议是探索性发现与确认性验证如何区分，以及“基准提升”是否等于有意义的科学发现。",
+          "aliases": [
+            "研究问题",
+            "可证伪性",
+            "hypothesis",
+            "科学方法"
+          ],
+          "status": "pending",
+          "requires": [
+            "fnd.ml.statistics"
+          ],
+          "related": [
+            "ev.res.experiment",
+            "ev.res.literature",
+            "ev.eval.theory",
+            "ev.res.stats"
+          ],
+          "sources": [
+            "sep-scientific-method",
+            "nature-repro-2016",
+            "ml-repro-checklist"
+          ],
+          "units": [
+            {
+              "id": "ev.res.method.question",
+              "title": "从现象到可回答的问题",
+              "summary": "好的研究问题具备明确对象、可观测结果、边界条件与可检验预测，而不是“提升智能”一类宏大口号。研究需先审计现有基准与文献，确认缺口真实存在；探索性研究用于发现现象，验证性研究则围绕预注册假设展开。",
+              "keypoints": [
+                "好问题要明确研究对象、可观测结果、适用边界与可检验预测",
+                "区分探索性研究（发现现象）与验证性研究（检验预注册假设）",
+                "把抽象问题落到任务、数据分布、指标与对照上，避免不可检验的宏大表述",
+                "先做文献与基准审计，确认缺口不是已解决或测量伪影"
+              ],
+              "sources": [
+                "sep-scientific-method",
+                "evalsafetygap-2026"
+              ]
+            },
+            {
+              "id": "ev.res.method.hypothesis",
+              "title": "假设、竞争解释与可证伪预测",
+              "summary": "假设需给出变量关系、方向、机制与可证伪的观测预言。成熟研究同时提出竞争假设，并设计能区分它们的实验；操作化定义把“推理能力”“对齐度”映射为任务与指标，先验功效规划则约束样本量和噪声预期。",
+              "keypoints": [
+                "假设要写清变量关系、方向、机制与可被具体观测反驳的预言",
+                "竞争假设：对同一现象准备替代解释，并实验区分二者",
+                "操作化定义：把能力、对齐等概念映射为可执行任务、指标与评分规则",
+                "先验判断效应量、方差与样本量，避免事后合理化与低功效研究"
+              ],
+              "sources": [
+                "sep-scientific-method",
+                "ml-repro-checklist"
+              ]
+            },
+            {
+              "id": "ev.res.method.falsify",
+              "title": "可证伪性、反例与预注册",
+              "summary": "可证伪性要求理论给出会被观测推翻的条件，而不是只寻找支持证据。AI 研究应主动搜索失败案例、分布外测试与对抗样本；预注册固定假设、主指标、样本量和排除规则，把探索性分析与确认性检验分开，降低 p-hacking 与确认偏差。",
+              "keypoints": [
+                "可证伪性：理论须与可能反驳它的观测相容，不能靠事后解释回避反例",
+                "主动证伪：寻找失败案例、分布外测试、对抗样本与边界条件",
+                "预注册固定假设、主指标、样本量与排除规则，区分确认与探索",
+                "证伪不等于否定：需评估测量效度与实验灵敏度，区分无效应和没测到"
+              ],
+              "sources": [
+                "sep-scientific-method",
+                "asa-pvalue-2016"
+              ]
+            },
+            {
+              "id": "ev.res.method.practice",
+              "title": "常见方法谬误与迭代研究管理",
+              "summary": "常见谬误包括相关当因果、以单次运行代表总体、用训练集指标代替泛化评估、把基准提升等同于真实能力，以及只在单模型单语言上验证就做普遍宣称。ML 迭代快，可用实验登记、版本化配置与时间戳替代传统预注册，但需保留可审计决策记录。",
+              "keypoints": [
+                "相关当因果、单次运行代表总体、训练指标冒充泛化、基准提升等同能力",
+                "把摘要过度概括：小模型、单语言、单领域结果推广到通用部署",
+                "预注册与探索并存：探索可以保留，但必须标注并做多重比较校正",
+                "用实验登记、配置版本化与完整日志支撑可审计的假设—证据链"
+              ],
+              "sources": [
+                "nature-repro-2016",
+                "cos-prereg"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.res.experiment",
+          "title": "对照实验、消融与混杂",
+          "summary": "干净对照是因果归因的基础。主题覆盖自变量与因变量定义、可比较基线、等算力/等数据预算、消融与因子设计、混杂变量和内部/外部效度；在 LLM 研究中，数据规模、训练步数、提示模板、评测脚本与调参次数都是必须控制的混杂。",
+          "aliases": [
+            "对照实验",
+            "消融实验",
+            "混杂变量",
+            "ablation"
+          ],
+          "status": "practice",
+          "requires": [
+            "ev.res.method",
+            "fnd.ml.statistics"
+          ],
+          "related": [
+            "ev.res.stats",
+            "ev.res.scaling",
+            "ev.eval.theory",
+            "ev.res.repro"
+          ],
+          "sources": [
+            "nist-handbook",
+            "ml-repro-checklist",
+            "nature-repro-2016"
+          ],
+          "units": [
+            {
+              "id": "ev.res.experiment.control",
+              "title": "自变量、因变量与对照设计",
+              "summary": "实验设计先定义操纵的自变量、测量的因变量与保持不变的协变量。对照包括无处理基线、强基线和消融；随机化或配对用于控制隐藏混杂。预注册主指标能避免事后从多指标中挑选“最好看”的结果。",
+              "keypoints": [
+                "明确自变量、因变量与不变协变量，避免同时改动多个因素导致归因不清",
+                "对照类型：无处理基线、强基线（公平的现有方法）与消融（移除组件）",
+                "随机化/配对（数据划分、题目分配、种子）控制隐藏混杂与顺序效应",
+                "固定主指标与分析计划，避免事后挑选最有利的指标"
+              ],
+              "sources": [
+                "nist-handbook",
+                "ml-repro-checklist"
+              ]
+            },
+            {
+              "id": "ev.res.experiment.confound",
+              "title": "混杂变量与计算预算匹配",
+              "summary": "LLM 实验的主要混杂包括模型规模、数据量、训练步数、算力、提示模板、解码参数、评测器与调参次数。比较方法应在等算力/等数据/等推理预算下进行，或报告预算曲线；分层、配对与回归可用于控制残余混杂。",
+              "keypoints": [
+                "常见混杂：模型规模、数据量、训练步数、算力、提示模板、解码与评分器",
+                "预算匹配：等算力、等数据或等推理成本比较，否则报告预算—性能曲线",
+                "调参公平：所有方法共享搜索预算、早停规则与超参选择流程",
+                "用分层、配对、协变量回归与敏感性分析估计残余混杂影响"
+              ],
+              "sources": [
+                "nist-handbook",
+                "evalsafetygap-2026"
+              ]
+            },
+            {
+              "id": "ev.res.experiment.ablation",
+              "title": "消融、因子设计与归因",
+              "summary": "消融通过移除或替换组件检验其因果贡献，但要防止连带破坏导致误判。因子设计（如 2×2）同时估计主效应与交互效应，比单变量消融信息更全；负对照和随机化消融（乱序、打乱标签、替换为随机模块）用于排除实现伪影。",
+              "keypoints": [
+                "消融设计要区分移除、替换与打乱，并警惕连带破坏造成的过度归因",
+                "因子设计检验多因素主效应与交互效应，比一次只改一个变量更高效",
+                "报告消融后的训练成本、可替代组件和失败模式，而不只报分数下降",
+                "负对照：随机化模块、打乱标签或乱序输入用于发现实现与数据伪影"
+              ],
+              "sources": [
+                "nist-handbook",
+                "ml-repro-checklist"
+              ]
+            },
+            {
+              "id": "ev.res.experiment.baseline",
+              "title": "基线公平性、提示敏感性与内外效度",
+              "summary": "基线应是最强公开方法与同预算的朴素方法，避免稻草人对照。提示模板、少样本示例与解码参数会带来数个百分点波动，需要敏感性分析和置信区间；内部效度关注因果是否成立，外部效度关注结论能否跨数据域、语言、模型规模和部署场景成立。",
+              "keypoints": [
+                "基线选择：强基线加上同预算朴素基线，避免只与弱方法比较",
+                "共享提示、解码、评测脚本与调参预算，报告提示敏感性分析与方差",
+                "报告均值、种子数、失败运行与剔除标准，不用最好结果代表方法",
+                "内部效度靠随机化与操作化；外部效度靠跨域、跨语言、跨规模验证"
+              ],
+              "sources": [
+                "errorbars-2024",
+                "nature-repro-2016"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.res.stats",
+          "title": "统计推断与效应量",
+          "summary": "统计推断把观测差异与随机噪声区分开：报告点估计与置信区间，选择合适检验，计算效应量、功效与多重比较校正。它反对把 p<0.05 当作唯一结论，也反对只报均值不报方差；在 LLM 研究中特别要处理配对题目结构、非正态指标和模型/任务选择偏差。",
+          "aliases": [
+            "统计推断",
+            "效应量",
+            "置信区间",
+            "假设检验"
+          ],
+          "status": "pending",
+          "requires": [
+            "fnd.ml.statistics"
+          ],
+          "related": [
+            "ev.eval.stats",
+            "ev.res.experiment",
+            "ev.res.method",
+            "ev.res.repro"
+          ],
+          "sources": [
+            "asa-pvalue-2016",
+            "lakens-2013",
+            "efron-1979"
+          ],
+          "units": [
+            {
+              "id": "ev.res.stats.estimate",
+              "title": "估计、标准误与置信区间",
+              "summary": "点估计必须与不确定性一起报告。置信区间表达采样变异范围，不能覆盖模型选择、数据污染等系统偏差；bootstrap 适合 F1、胜率、分位数等非正态指标，需按独立数据单元（题目、文档或用户）重采样，并用配对/分层 bootstrap 处理样本相关性。",
+              "keypoints": [
+                "报告点估计、标准误与置信区间，区分统计显著性与实际重要性",
+                "bootstrap 重采样适合非正态指标（F1、胜率、分位数），按题目或样本单元重采样",
+                "配对/分层 bootstrap 处理同题比较与分层数据，避免把相关样本当独立",
+                "置信区间只反映采样不确定性，不涵盖模型选择、污染与测量偏差"
+              ],
+              "sources": [
+                "efron-1979",
+                "errorbars-2024"
+              ]
+            },
+            {
+              "id": "ev.res.stats.test",
+              "title": "假设检验、p 值与常见检验",
+              "summary": "p 值是在原假设下观测到当前或更极端结果的概率，不是原假设为真的概率。需事先定义原假设、统计量与单双尾，并同时报告效应量和置信区间；常见检验包括 t 检验、ANOVA、置换检验、Wilcoxon 与配对二值 McNemar，ASA 声明反对机械使用 0.05 阈值。",
+              "keypoints": [
+                "p 值解释：原假设下观测到该或更极端结果的概率，不是原假设为真的概率",
+                "检验选择依数据结构：配对二值用 McNemar，非正态用置换或 Wilcoxon",
+                "同时报告效应量与置信区间，避免只报 p 值或机械用 0.05 决策",
+                "检验假设（独立、方差齐性、分布）需核查，违反时换用稳健或随机化方法"
+              ],
+              "sources": [
+                "asa-pvalue-2016",
+                "dror-2018"
+              ]
+            },
+            {
+              "id": "ev.res.stats.effect",
+              "title": "效应量、统计功效与样本量",
+              "summary": "效应量（Cohen's d、η²、R²、胜率差）让不同研究可以累积比较；统计功效是发现真实效应的概率，取决于效应量、显著性水平和样本量。事后功效分析不可靠，应做事前功效/精度规划或事后报告置信区间精度；多终点研究要区分主次指标。",
+              "keypoints": [
+                "效应量指标：Cohen's d、η²、R²、胜率差与相对提升，用于跨研究比较",
+                "功效分析：效应量越小、显著性阈值越严，所需样本量越大",
+                "先验功效或精度规划优于事后功效分析；事后可报告置信区间宽度",
+                "区分主终点与次终点，避免把探索性结果包装为确认性发现"
+              ],
+              "sources": [
+                "lakens-2013",
+                "asa-pvalue-2016"
+              ]
+            },
+            {
+              "id": "ev.res.stats.multiple",
+              "title": "多重比较、选择偏差与等效性检验",
+              "summary": "多次比较、多数据集、多超参会放大假阳性，需要 FDR/FWER 校正；只报告最佳种子或最佳数据集会夸大效果。若目标是证明“差异可忽略”，应做等效性检验或贝叶斯区间，而不是把“不显著”解释为“相同”。",
+              "keypoints": [
+                "Benjamini-Hochberg 控制 FDR；Bonferroni/Holm 控制 FWER，需说明选择",
+                "模型、种子、数据集与指标的选择偏差会系统性夸大效应，需报告全部运行",
+                "等效性检验（TOST）与贝叶斯区间用于证明差异在可忽略范围内",
+                "负结果与全部实验记录公开，减少发表偏倚与“文件抽屉”问题"
+              ],
+              "sources": [
+                "statsmodels-multipletests",
+                "lakens-2013"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.res.repro",
+          "title": "可复现性与实验管理",
+          "summary": "可复现性要求他人能依据公开信息重现数据、代码、环境与结果；可重复性（ replicability）与可推广性则分别对应新数据/新场景。主题覆盖随机种子与确定性、配置与版本控制、实验追踪、产物打包和可复现性危机；制度化清单和实验管理工具是主要对策。",
+          "aliases": [
+            "可复现性",
+            "reproducibility",
+            "实验管理",
+            "experiment tracking"
+          ],
+          "status": "practice",
+          "requires": [
+            "fnd.eng.python",
+            "ev.res.experiment"
+          ],
+          "related": [
+            "ev.res.artifact",
+            "ev.res.stats",
+            "ev.eval.stats",
+            "sys.train.cluster"
+          ],
+          "sources": [
+            "pytorch-randomness",
+            "wandb-docs",
+            "turing-way"
+          ],
+          "units": [
+            {
+              "id": "ev.res.repro.determinism",
+              "title": "随机性、种子与确定性",
+              "summary": "复现实验先要控制随机性：设置 Python、NumPy、PyTorch、CUDA 种子，固定 dataloader 顺序与采样。GPU 原子操作、cuDNN、TF32、并行归约和多卡调度仍可导致非确定性；因此应区分逐位复现与统计复现，记录硬件和驱动版本，报告多次运行分布。",
+              "keypoints": [
+                "设置 Python/NumPy/PyTorch/CUDA 种子、worker 初始化与 dataloader 顺序",
+                "非确定性来源：GPU 原子操作、cuDNN/TF32、并行归约与多卡调度",
+                "逐位复现困难时，以多次运行的均值与区间做统计复现",
+                "记录硬件、驱动、CUDA 与依赖版本，同代码在不同环境可得到不同结果"
+              ],
+              "sources": [
+                "pytorch-randomness",
+                "ml-repro-checklist"
+              ]
+            },
+            {
+              "id": "ev.res.repro.config",
+              "title": "配置、版本控制与数据快照",
+              "summary": "代码、配置、超参、数据划分与依赖必须同一版本可追溯。配置应随代码版本化，命令与日志可重放；数据要记录哈希、版本与预处理脚本，避免数据漂移；模型、tokenizer 与评测集版本分别标注，防止错配和无意复用。",
+              "keypoints": [
+                "代码、配置、超参、数据划分与依赖环境一起版本化，形成单一可追溯快照",
+                "数据记录哈希/版本、预处理脚本与划分种子，防止数据漂移与泄漏",
+                "模型权重、tokenizer、评测集与提示模板分别标注版本",
+                "命令日志与配置文件随实验保存，支持重放和审计"
+              ],
+              "sources": [
+                "turing-way",
+                "wandb-docs"
+              ]
+            },
+            {
+              "id": "ev.res.repro.tracking",
+              "title": "实验追踪、运行台账与超参搜索",
+              "summary": "实验追踪系统记录每个 run 的配置、指标曲线、系统资源、种子与产物。它支持分组对比、复现审计、超参搜索与团队协作；搜索空间、搜索预算与选择准则必须记录，避免只报告最佳尝试。还可将实验与最终论文、模型卡关联。",
+              "keypoints": [
+                "记录每次运行的配置、指标、资源、种子、代码版本与产物路径",
+                "支持分组、标签、对比视图和实验审计；敏感数据需离线或自托管",
+                "记录超参搜索空间、预算与选择规则，防止只报最好一次尝试",
+                "把实验 run 与论文、模型卡、发布权重关联，形成可追溯链"
+              ],
+              "sources": [
+                "wandb-docs",
+                "ml-repro-checklist"
+              ]
+            },
+            {
+              "id": "ev.res.repro.crisis",
+              "title": "可复现性危机、产物打包与制度改进",
+              "summary": "大规模调查显示许多研究者经历过复现失败，原因包括数据和代码缺失、超参未记录、随机性与评测脚本差异。改进措施包括容器/锁文件、发布复现代码与原始输出、论文清单与 artifact 评审；还需区分统计复现、概念复现与外部效度。",
+              "keypoints": [
+                "调查证据显示复现失败普遍存在，代码/数据缺失与超参不全是主因",
+                "环境打包用容器、锁文件与依赖清单，记录硬件与 CUDA 版本",
+                "发布代码、评测脚本、原始输出和中间产物，或提供可复现实验包",
+                "制度化：论文清单、artifact 评审、开放数据与预注册减少结构性偏差"
+              ],
+              "sources": [
+                "nature-repro-2016",
+                "neurips-paper-checklist"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.res.artifact",
+          "title": "论文、模型卡、数据卡与开源",
+          "summary": "研究产出不仅是分数，还包括可审计、可复用的文档与资产。主题覆盖论文报告规范、模型卡、数据卡、系统卡、开源许可与发布策略；核心问题是透明披露如何既让下游评估适用性、复现结果，又控制隐私、安全和双重用途风险。",
+          "aliases": [
+            "模型卡",
+            "数据卡",
+            "model card",
+            "data sheet",
+            "开源发布"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.res.method",
+            "ev.res.repro"
+          ],
+          "related": [
+            "ev.safe.defense",
+            "ev.res.ethics",
+            "core.pretrain.reports"
+          ],
+          "sources": [
+            "modelcards-2018",
+            "datasheets-2018",
+            "neurips-paper-checklist"
+          ],
+          "units": [
+            {
+              "id": "ev.res.artifact.paper",
+              "title": "论文结构与可审计报告",
+              "summary": "论文应明确问题、方法、实验设置、结果、局限与伦理声明，偏离预注册要解释。需报告数据来源与许可、模型规模、训练预算、提示、解码和评测脚本；负结果、失败案例与计算成本同样重要；NeurIPS 等会议 checklist 可作为自查工具。",
+              "keypoints": [
+                "写清问题、方法、实验设置、结果、局限与伦理声明，说明预注册偏离",
+                "报告数据来源/许可、模型规模、训练成本、提示、解码与评测脚本",
+                "负结果、失败案例与计算成本同样应披露，避免只展示最佳曲线",
+                "使用 NeurIPS 等论文清单做结构化自查，逐项说明或豁免"
+              ],
+              "sources": [
+                "neurips-paper-checklist",
+                "nature-repro-2016"
+              ]
+            },
+            {
+              "id": "ev.res.artifact.model",
+              "title": "模型卡：用途、性能、偏差与局限",
+              "summary": "模型卡记录预期用途、训练数据、评估分群、偏差、风险与使用边界。它应报告整体指标之外的分组性能与校准，帮助下游判断适用性，并随模型版本更新。模型卡是披露工具，不能替代安全评估与外部审计。",
+              "keypoints": [
+                "记录预期用途、训练数据、评估指标、分组性能、偏差与局限",
+                "报告整体与分群结果，帮助下游判断模型是否适合目标人群和场景",
+                "随模型更新版本化，避免卡与权重/评测版本错配",
+                "模型卡是透明披露工具，不替代红队、安全评估或第三方审计"
+              ],
+              "sources": [
+                "modelcards-2018",
+                "gpt4-2023"
+              ]
+            },
+            {
+              "id": "ev.res.artifact.data",
+              "title": "数据卡与数据集文档",
+              "summary": "Datasheets for Datasets 记录数据集动机、构成、采集流程、标注、清洗、用途与分发方式。数据卡应说明个人/敏感数据、同意、许可证与已知偏差，并记录版本、去重和污染检查，方便复现与风险审计；数据集的退役与更正也需文档化。",
+              "keypoints": [
+                "记录动机、构成、采集流程、标注过程、清洗规则、用途与分发方式",
+                "说明个人数据、敏感信息、同意基础、许可证与已知群体偏差",
+                "记录版本、去重、污染检查与基线划分，支持复现与风险审计",
+                "建立数据集的更正、召回、退役与使用限制机制"
+              ],
+              "sources": [
+                "datasheets-2018",
+                "ml-repro-checklist"
+              ]
+            },
+            {
+              "id": "ev.res.artifact.open",
+              "title": "开源许可、发布策略与供应链",
+              "summary": "开源发布要区分代码、权重、数据与文档的不同许可，明确商用、修改与再分发权限。发布前需评估双重用途、隐私与安全风险，可采用分级发布、受控访问或延迟发布；依赖声明、数据/模型来源与签名有助于供应链可信度。开放不等于零风险。",
+              "keypoints": [
+                "代码/权重/数据/文档可分别采用不同许可，需明确商用、修改与再分发权",
+                "发布前评估双重用途、隐私泄露与安全风险，选择开放、受控或延迟策略",
+                "使用许可选择工具与数据卡记录来源、许可证和限制",
+                "依赖声明、版本锁定、签名与供应链审查提升下游可信度"
+              ],
+              "sources": [
+                "choosealicense",
+                "cc-licenses"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.res.literature",
+          "title": "文献阅读、综述与证据分级",
+          "summary": "研究者需要高效阅读、批判评估并综合文献证据：系统综述通过可复现检索、纳排标准、偏倚评估与证据分级减少选择性引用。主题覆盖 PRISMA、Cochrane 手册、GRADE、三遍阅读法、元分析与异质性，以及用 LLM 辅助文献工作的风险；AI 领域还需面对基准和模型不可比的“苹果橘子”问题。",
+          "aliases": [
+            "文献综述",
+            "系统综述",
+            "PRISMA",
+            "证据分级"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.res.method"
+          ],
+          "related": [
+            "ev.res.artifact",
+            "ev.res.ethics",
+            "ev.eval.theory",
+            "core.pretrain.reports"
+          ],
+          "sources": [
+            "prisma-2020",
+            "cochrane-handbook",
+            "grade-2008"
+          ],
+          "units": [
+            {
+              "id": "ev.res.literature.search",
+              "title": "检索策略、纳排标准与可复现筛选",
+              "summary": "系统综述需围绕明确问题（如 PICO）制定数据库、检索式、时间范围与语言限制，并记录检索日期、结果数与纳入/排除标准。PRISMA 流程图披露筛选全过程；引文追踪与滚雪球补充数据库检索，预注册方案降低事后选择偏倚。",
+              "keypoints": [
+                "明确研究问题、数据库、检索式、时间范围、语言与纳排标准",
+                "记录检索日期、各步结果数与排除原因，用 PRISMA 流程图交代流程",
+                "滚雪球与引文追踪补充数据库检索，减少漏检与发表偏倚",
+                "预注册综述方案与更新策略，说明如何处理重复版本与预印本"
+              ],
+              "sources": [
+                "prisma-2020",
+                "cochrane-handbook"
+              ]
+            },
+            {
+              "id": "ev.res.literature.appraisal",
+              "title": "批判性阅读与证据分级",
+              "summary": "评估证据要检查研究设计（随机化、对照、样本量）、测量效度、混杂控制、报告完整性与可复现性。GRADE 从偏倚风险、不一致性、间接性、不精确和发表偏倚评级证据质量；预印本、同行评议论文与新闻/博客应分开标注，不能混作同一证据等级。",
+              "keypoints": [
+                "设计评估：随机化、对照、样本量、测量效度、混杂与盲法",
+                "GRADE 维度：偏倚风险、不一致性、间接性、不精确与发表偏倚",
+                "区分系统综述/对照试验/观察研究/专家意见/预印本与媒体报道",
+                "把统计显著、实际重要与外部效度分开，避免以 p 值替代证据质量"
+              ],
+              "sources": [
+                "grade-2008",
+                "cochrane-handbook"
+              ]
+            },
+            {
+              "id": "ev.res.literature.synthesis",
+              "title": "证据综合、元分析与异质性",
+              "summary": "定量综合（元分析）需检查异质性、发表偏倚与小样本效应，不能机械合并不同任务或不同指标的效应量；定性综合按主题和机制归类并保留反例。AI 领域还需处理不同模型、基准、数据划分与评测脚本造成的不可比问题。",
+              "keypoints": [
+                "元分析需评估异质性、发表偏倚与小样本效应，必要时用随机效应模型",
+                "定性综合按机制/主题归类，保留反例与失败研究",
+                "区分统计显著、实践重要与外部效度，不把相关性当因果",
+                "AI 研究常因模型/基准/评测不可比形成“苹果橘子”，需预先定义可比性标准"
+              ],
+              "sources": [
+                "cochrane-handbook",
+                "grade-2008"
+              ]
+            },
+            {
+              "id": "ev.res.literature.read",
+              "title": "三遍阅读法、笔记与 LLM 辅助综述",
+              "summary": "三遍阅读法先读框架与贡献，再看方法与实验，最后检查细节与复现；文献矩阵记录问题、数据、方法、指标与局限。LLM 可辅助摘要、筛选和关键词抽取，但存在幻觉引用与过度概括，必须回溯原文核实并披露模型版本与人工复核比例。",
+              "keypoints": [
+                "三遍阅读法：先结构/贡献，再方法/实验，最后细节与复现检查",
+                "建立文献矩阵与引用管理，追踪关键数字来源与被引/施引关系",
+                "LLM 可辅助摘要与初筛，但引用必须回溯原文核实，防幻觉引用",
+                "披露 LLM 辅助范围、模型版本与人工复核比例，作者对结论负责"
+              ],
+              "sources": [
+                "keshav-2007",
+                "evalsafetygap-2026"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.res.scaling",
+          "title": "小规模实验与规模化外推",
+          "summary": "小模型和小数据实验便宜、迭代快，但结论能否外推到大规模是核心问题。主题覆盖缩放律拟合、计算最优与数据受限训练、涌现能力争议、迁移与代理指标，以及外推误差；核心争议是平滑缩放律是否足以预测下游能力，以及不连续指标是否会制造虚假“涌现”。",
+          "aliases": [
+            "规模外推",
+            "scaling laws",
+            "小规模实验",
+            "emergent abilities"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.res.experiment",
+            "core.pretrain.scaling"
+          ],
+          "related": [
+            "ev.res.stats",
+            "ev.eval.theory",
+            "core.reasoning.limits",
+            "ev.res.repro"
+          ],
+          "sources": [
+            "kaplan-2020",
+            "chinchilla-2022",
+            "mirage-2023"
+          ],
+          "units": [
+            {
+              "id": "ev.res.scaling.laws",
+              "title": "缩放律：幂律、拟合与外推",
+              "summary": "Kaplan 等发现语言模型损失随参数量、数据量和算力平滑呈幂律，可用小规模拟合外推。缩放律拟合区间、常数和指数决定外推可信度；它预测的是平均损失，不等于下游任务、安全行为或推理能力同步改善，超区间外推需谨慎。",
+              "keypoints": [
+                "损失随参数量、数据量与训练算力呈平滑幂律，可拟合后预测更大规模",
+                "拟合区间、常数与指数不确定性决定外推可信度，超出区间风险高",
+                "预测的是平均交叉熵损失，不等于下游任务能力、安全或校准同步提升",
+                "应报告拟合数据、参数置信区间与残差，支持独立复现"
+              ],
+              "sources": [
+                "kaplan-2020",
+                "chinchilla-2022"
+              ]
+            },
+            {
+              "id": "ev.res.scaling.compute",
+              "title": "计算最优与数据受限训练",
+              "summary": "Chinchilla 指出在固定算力下参数量与训练 token 应按比例扩展，许多早期大模型训练不足。数据受限时，重复数据收益递减，需要权衡模型大小、重复次数与算力；缩放律随数据分布、架构、优化器与正则化变化，不能跨设置照搬。",
+              "keypoints": [
+                "Chinchilla 计算最优：固定算力下参数与训练 token 同步扩展，原模型训练不足",
+                "数据受限时重复训练收益递减，需要权衡模型规模、重复次数与算力",
+                "缩放律依赖数据分布、架构、优化器与正则化，跨设置外推需重新拟合",
+                "小规模实验应匹配目标的数据/参数/算力配比，而非只放大模型"
+              ],
+              "sources": [
+                "chinchilla-2022",
+                "data-constrained-2023"
+              ]
+            },
+            {
+              "id": "ev.res.scaling.emergent",
+              "title": "涌现能力争议与指标伪影",
+              "summary": "Wei 等报告某些能力在小模型近随机、大模型突然出现；Schaeffer 等指出“涌现”可能来自不连续指标（如精确匹配）和阈值选择。用连续指标时能力常平滑提升；任务难度、评测分辨率与答案格式会改变观察结果，外推需多指标与多阈值验证。",
+              "keypoints": [
+                "涌现报告：部分任务在小模型接近随机、大模型突然达到较高准确率",
+                "指标伪影：精确匹配、全对才得分等不连续指标会制造“突然跃升”",
+                "改用连续指标或多阈值，能力常呈平滑提升；结论依赖度量选择",
+                "外推应报告多指标、多个难度层级与不确定性，避免宣称跳跃必然发生"
+              ],
+              "sources": [
+                "emergent-2022",
+                "mirage-2023"
+              ]
+            },
+            {
+              "id": "ev.res.scaling.proxy",
+              "title": "代理指标、排名稳定性与外推误差",
+              "summary": "小模型/小数据实验常作为方法筛选代理，但方法排名可能随规模反转。需检验不同规模/数据量下排名相关性；架构、优化器与数据配比的影响会随规模变化，需做交叉消融。外推还应报告拟合误差、分布偏移与外推区间，多任务分别拟合。",
+              "keypoints": [
+                "小规模代理实验可能发生排名反转，需检验跨规模排名稳定性与相关性",
+                "架构、优化器与数据配比的影响随规模变化，需做跨规模交叉消融",
+                "外推需报告拟合区间、残差、分布偏移与多任务分别拟合结果",
+                "公开训练日志、算力配比与拟合代码，支持社区独立复核缩放预测"
+              ],
+              "sources": [
+                "scalingtransfer-2021",
+                "errorbars-2024"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.res.ethics",
+          "title": "研究伦理、许可与审稿",
+          "summary": "研究活动涉及人类受试者、数据权利、双重用途与学术诚信。主题覆盖 IRB/知情同意、数据许可与版权、双重用途审查、作者署名与利益冲突、同行评审与双盲/开放评审，以及 AI 辅助写作与审稿的披露；核心张力是开放科学、创新速度与保护受试者、避免滥用的责任。",
+          "aliases": [
+            "研究伦理",
+            "IRB",
+            "数据许可",
+            "同行评审"
+          ],
+          "status": "pending",
+          "requires": [
+            "ev.res.method",
+            "ev.res.literature"
+          ],
+          "related": [
+            "ev.safe.governance",
+            "ev.safe.privacy",
+            "ev.res.artifact"
+          ],
+          "sources": [
+            "neurips-ethics",
+            "apa-ethics",
+            "icmje"
+          ],
+          "units": [
+            {
+              "id": "ev.res.ethics.human",
+              "title": "人类受试者、IRB 与知情同意",
+              "summary": "涉及人类参与者（标注、用户研究、医疗或行为数据）的研究需经 IRB/伦理审查并评估风险与受益；知情同意需说明目的、数据使用、隐私保护、退出权与补偿。弱势群体、可识别信息与敏感数据需额外保护；协议变更、新用途或数据共享需重新评估。",
+              "keypoints": [
+                "涉及人类参与者的研究需 IRB/伦理审查，评估风险、受益与隐私保护",
+                "知情同意应说明研究目的、数据用途、存储期限、退出权与补偿",
+                "弱势群体、敏感信息与可识别数据需额外保护和数据最小化",
+                "协议变更、数据共享与新用途需重新评估或补充同意"
+              ],
+              "sources": [
+                "apa-ethics",
+                "commonrule-2018"
+              ]
+            },
+            {
+              "id": "ev.res.ethics.data",
+              "title": "数据许可、版权与数据集来源",
+              "summary": "使用数据前需核对许可证、服务条款与著作权，区分研究和商业用途。数据集发布应明确许可、归属、允许与禁止的使用；抓取数据、个人数据与公平使用存在法律和伦理不确定性，需记录决策依据。数据卡与来源追踪有助于下游理解权利与限制。",
+              "keypoints": [
+                "使用前核对许可证、服务条款、版权与同意范围，区分研究与商业用途",
+                "数据集发布明确许可、归属、允许用途、禁止行为与撤回机制",
+                "抓取数据、个人数据与合理使用存在法律不确定性，应记录判断与限制",
+                "数据卡与 provenance 追踪帮助下游理解权利边界与合规义务"
+              ],
+              "sources": [
+                "cc-licenses",
+                "datasheets-2018"
+              ]
+            },
+            {
+              "id": "ev.res.ethics.dualuse",
+              "title": "双重用途、安全审查与发布风险",
+              "summary": "生物、网络、化学与心理操纵等能力提升可能被滥用，研究需做双重用途评估。发布模型、数据或代码前应评估能力门槛、可复现性与缓解措施，可采用分级发布、受控访问、延迟发布与红队审查；伦理审查需纳入潜在滥用者视角，不能只考虑预期用户。",
+              "keypoints": [
+                "识别双重用途风险：生物、网络、化学、监控与说服等能力提升",
+                "发布前评估能力门槛、可复现成本、可缓解性与可能滥用路径",
+                "干预：分级发布、受控访问、延迟公开、使用协议与红队审查",
+                "伦理审查纳入滥用者与受影响群体视角，超越预期用户利益"
+              ],
+              "sources": [
+                "neurips-ethics",
+                "sociotech-safety-2023"
+              ]
+            },
+            {
+              "id": "ev.res.ethics.review",
+              "title": "署名、利益冲突与同行评审伦理",
+              "summary": "署名应按实质贡献，披露资金、商业关系与利益冲突，禁止数据/图表篡改与抄袭；AI 工具使用需披露，作者对内容与引用真实性负责。同行评审中，双盲减少声望偏差但难防预印本泄露，开放评审提升透明度却可能带来报复压力；审稿人需保密、回避冲突并给出可执行意见。",
+              "keypoints": [
+                "署名依据实质贡献，记录贡献者角色，披露资金与利益冲突",
+                "禁止抄袭、数据/图表篡改与选择性报告；AI 工具使用需披露",
+                "双盲减少声望偏差但难防预印本暴露；开放评审提升透明度但有从众与报复风险",
+                "审稿人保密、回避利益冲突并给出可执行、可核对的专业意见"
+              ],
+              "sources": [
+                "icmje",
+                "openreview-docs"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

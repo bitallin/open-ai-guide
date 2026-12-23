@@ -4,11 +4,12 @@ import Shell from '../components/Shell.astro'
 import RouteGrid from '../components/RouteGrid.astro'
 import Stack from '../components/Stack.astro'
 import DomainGrid from '../components/DomainGrid.astro'
-import { BookOpen, Route } from '@lucide/astro'
-import { url } from '../lib/catalog'
+import { BookOpen, Route, GitBranch, Library } from '@lucide/astro'
+import { url, knowledgeStats } from '../lib/catalog'
+const s = knowledgeStats()
 ---
 
-<Shell title="LLM 与 Agent 技术学习指南">
+<Shell title="LLM 与 Agent 知识手册">
   <div class="hero">
     <div class="wrap hero-inner">
       <div class="intro">
@@ -17,12 +18,12 @@ import { url } from '../lib/catalog'
             LLM <em>&amp;</em> Agent
           </span>
           <br />
-          技术学习指南
+          知识体系与学习路径
         </h1>
         <p>
-          从理解模型到构建 Agent，
+          从数学基础到 Agent 系统，
           <br class="small-break" />
-          按知识领域探索，按目标规划学习。
+          按知识领域探索，沿技术演进理解，按岗位路径学习。
         </p>
         <div class="actions">
           <a class="button primary" href="#map">
@@ -31,14 +32,37 @@ import { url } from '../lib/catalog'
           </a>
           <a class="button" href={url('paths/')}>
             <Route size={19} />
-            选择学习路线
+            选择岗位路径
           </a>
         </div>
+        <p class="hero-stats">{s.domains} 个领域 · {s.branches} 个方向 · {s.topics} 个知识主题 · {s.units} 个知识单元 · {s.storylines} 条演进主线 · {s.paths} 条岗位路径</p>
       </div>
       <Stack />
     </div>
   </div>
-  <TrackGrid home />
+  <section class="wrap hub-section pillars" aria-label="知识体系入口">
+    <a href={url('learn/')}>
+      <BookOpen size={22} />
+      <strong>知识树</strong>
+      <span>领域 → 方向 → 主题 → 知识单元，统一 ID 与唯一归属</span>
+    </a>
+    <a href={url('storylines/')}>
+      <GitBranch size={22} />
+      <strong>技术演进</strong>
+      <span>每个方向的九阶段主线、并行路线与开放问题</span>
+    </a>
+    <a href={url('paths/')}>
+      <Route size={22} />
+      <strong>岗位路径</strong>
+      <span>先修闭包、阶段必学、进阶、前沿、面试与掌握标准</span>
+    </a>
+    <a href={url('resources/')}>
+      <Library size={22} />
+      <strong>研究资料</strong>
+      <span>{s.sources} 份可追溯课程、论文、报告、教材与标准</span>
+    </a>
+  </section>
   <DomainGrid home />
   <RouteGrid home />
+  <TrackGrid home />
 </Shell>

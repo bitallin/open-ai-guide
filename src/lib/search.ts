@@ -67,13 +67,14 @@ async function search() {
       return paint(
         [...entries, ...topics].filter((x) =>
           [
-            'learn.architecture',
-            'learn.applications',
+            'learn.core',
+            'learn.agents',
+            'story.core.arch',
             'path.pretraining',
-            'train.experiment',
-            'agent.experiment',
+            'path.agent-harness',
+            'train.decoder',
+            'agent.loop',
             'guide.start',
-            'reading.more-E1',
           ].includes(x.uid),
         ),
         '',
