@@ -1,7 +1,7 @@
 ---
 import { ArrowUpRight, ArrowRight } from '@lucide/astro'
 import CatalogIcon from './CatalogIcon.astro'
-import { domains, domainHref, url, storyHref, storylineByBranch, pathsForTopic } from '../lib/knowledge'
+import { domains, domainHref, branchPageHref, url, storyHref, storylineByBranch, pathsForTopic } from '../lib/knowledge'
 const { home = false } = Astro.props
 ---
 
@@ -33,7 +33,7 @@ const { home = false } = Astro.props
           <div class="chapters">
             {d.branches.map((b) => (
               <div>
-                <a class="chapter-link" href={domainHref(d.id) + '#' + b.id.split('.')[1]}>
+                <a class="chapter-link" href={branchPageHref(b.id)}>
                   {b.title}
                 </a>
                 {!home && (

@@ -3,14 +3,23 @@ import Shell from '../../../components/Shell.astro'
 import Breadcrumbs from '../../../components/Breadcrumbs.astro'
 import CatalogIcon from '../../../components/CatalogIcon.astro'
 import StatusBadge from '../../../components/StatusBadge.astro'
-import { domains, topicHref, storyHref, storylineByBranch, pathsForTopic, topic, url, type Domain } from '../../../lib/knowledge'
+import { domains, topicHref, storyHref, storylineByBranch, pathsForTopic, topic, url, branchPageHref, type Domain } from '../../../lib/knowledge'
 import { legacyAnchors } from '../../../lib/catalog'
+import { getHandbook, getHandbookEntries, renderHandbook } from '../../../lib/theory'
 export function getStaticPaths() {
   return domains.map((d) => ({ params: { domain: d.id }, props: { d } }))
 }
 const { d } = Astro.props as { d: Domain }
 const topics = d.branches.flatMap((b) => b.topics)
 const units = topics.reduce((n, t) => n + t.units.length, 0)
+const entries = await getHandbookEntries()
+const uids = new Set(entries.map((e) => e.data.uid))
+const publishedTopics = topics.filter((t) => uids.has(t.id)).length
+const allUnits = topics.flatMap((t) => t.units)
+const publishedUnits = allUnits.filter((u) => uids.has(u.id)).length
+const domainEntry = await getHandbook(d.id)
+const domainRendered = domainEntry ? await renderHandbook(domainEntry) : null
+const DomainContent = domainRendered?.Content
 ---
 
 <Shell title={d.title} description={d.summary}>
@@ -26,12 +35,20 @@ const units = topics.reduce((n, t) => n + t.units.length, 0)
         <h1>{d.title}</h1>
         <p class="lead">{d.summary}</p>
         <p class="domain-question">{d.question}</p>
-        <p class="meta-line">{topics.length} 个知识主题 · {units} 个知识单元 · 理论正文状态：{topics.every((t) => t.status === 'pending') ? '待建设' : '见各主题标记'}</p>
+        <p class="meta-line">{topics.length} 个知识主题 · {units} 个知识单元 · 理论正文：已发布 {publishedTopics}/{topics.length} 个主题、{publishedUnits}/{units} 个单元</p>
       </div>
     </header>
-    <nav class="branch-nav" aria-label="本领域方向">
-      {d.branches.map((b) => <a href={'#' + b.id.split('.')[1]}>{b.title}</a>)}
+
+    {domainEntry && DomainContent && (
+      <section class="theory-domain-intro">
+        <div class="theory-prose sl-markdown-content"><DomainContent /></div>
+      </section>
+    )}
+
+    <nav class="dim-nav" aria-label="本领域方向与入口" data-pagefind-ignore>
+      {d.branches.map((b) => <a href={branchPageHref(b.id)}>{b.title} · 六维</a>)}
     </nav>
+
     {d.branches.map((b, bi) => {
       const story = storylineByBranch.get(b.id)
       return (
@@ -39,9 +56,12 @@ const units = topics.reduce((n, t) => n + t.units.length, 0)
           <div class="section-head">
             <div>
               <p class="eyebrow">方向 {String(bi + 1).padStart(2, '0')}</p>
-              <h2>{b.title}</h2>
+              <h2><a href={branchPageHref(b.id)}>{b.title}</a></h2>
             </div>
-            {story && <a class="more" href={storyHref(story)}>技术演进主线</a>}
+            <div class="section-links">
+              <a class="more" href={branchPageHref(b.id)}>方向六维与学习路线</a>
+              {story && <a class="more" href={storyHref(story)}>技术演进主线</a>}
+            </div>
           </div>
           <p class="branch-q">{b.question}</p>
           <p class="branch-summary">{b.summary}</p>
@@ -74,7 +94,7 @@ const units = topics.reduce((n, t) => n + t.units.length, 0)
       )
     })}
     <aside class="ref-links" data-pagefind-ignore>
-      继续探索 <a href={url('storylines/')}>技术演进</a> <a href={url('paths/')}>岗位路径</a> <a href={url('learn/')}>返回知识地图</a>
+      继续探索 <a href={url('storylines/')}>技术演进</a> <a href={url('paths/')}>岗位路径</a> <a href={url('learn/')}>返回知识地图</a> <a href={url('coverage/')}>覆盖报告</a>
     </aside>
   </div>
 </Shell>

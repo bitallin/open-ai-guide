@@ -59,34 +59,44 @@
 ```text
 数学与人工智能基础  /learn/foundations/
   数学基础  #math
-    fnd.math.linear 线性代数与矩阵分析 · 4 单元
+    fnd.math.linear 线性代数与矩阵分析 · 5 单元
     fnd.math.calculus 微积分与最优化基础 · 4 单元  ← fnd.math.linear
-    fnd.math.probability 概率论与统计推断 · 4 单元  ← fnd.math.calculus
-    fnd.math.information 信息论与熵 · 4 单元  ← fnd.math.probability
+    fnd.math.probability 概率论与统计推断 · 5 单元  ← fnd.math.calculus
+    fnd.math.information 信息论与熵 · 5 单元  ← fnd.math.probability
+    fnd.math.highdim 高维概率与随机矩阵 · 5 单元  ← fnd.math.probability、fnd.math.linear
     fnd.math.discrete 离散数学、图论与组合 · 4 单元
   机器学习与优化理论  #ml
-    fnd.ml.learning 学习理论与泛化 · 4 单元  ← fnd.math.probability
-    fnd.ml.optimization 优化理论 · 4 单元  ← fnd.math.calculus
+    fnd.ml.learning 学习理论与泛化 · 5 单元  ← fnd.math.probability
+    fnd.ml.optimization 优化理论 · 5 单元  ← fnd.math.calculus、fnd.math.linear
     fnd.ml.classical 经典机器学习模型 · 4 单元  ← fnd.math.linear、fnd.ml.learning、fnd.ml.optimization
     fnd.ml.representation 表示学习与自监督 · 4 单元  ← fnd.dl.neural
     fnd.ml.statistics 模型评估与统计推断 · 4 单元  ← fnd.math.probability、fnd.ml.learning
+    fnd.ml.bayes 贝叶斯推断与概率建模 · 5 单元  ← fnd.math.probability
+    fnd.ml.causal 因果推断与因果机器学习 · 4 单元  ← fnd.math.probability、fnd.ml.statistics
+    fnd.ml.shift 分布偏移、鲁棒性与 OOD 泛化 · 5 单元  ← fnd.ml.learning、fnd.ml.statistics
   深度学习基础  #dl
-    fnd.dl.neural 神经网络与反向传播 · 4 单元  ← fnd.math.calculus、fnd.math.linear、fnd.ml.optimization
-    fnd.dl.architecture 深度网络架构与归一化 · 4 单元  ← fnd.dl.neural
-    fnd.dl.generative 生成模型基础 · 4 单元  ← fnd.math.probability、fnd.dl.neural
+    fnd.dl.neural 神经网络与反向传播 · 5 单元  ← fnd.math.calculus、fnd.math.linear、fnd.ml.optimization
+    fnd.dl.architecture 深度网络架构与归一化 · 5 单元  ← fnd.dl.neural
+    fnd.dl.generative 生成模型基础 · 5 单元  ← fnd.math.probability、fnd.dl.neural
     fnd.dl.training 深度学习训练实践 · 4 单元  ← fnd.dl.neural、fnd.ml.optimization
     fnd.dl.pytorch PyTorch 与自动微分 · 5 单元  ← fnd.dl.neural、fnd.math.linear
+    fnd.dl.diffusion 扩散模型与流匹配 · 5 单元  ← fnd.dl.generative、fnd.math.probability
+    fnd.dl.theory 深度学习理论 · 4 单元  ← fnd.ml.learning、fnd.dl.neural
+    fnd.dl.gnn 图神经网络与几何深度学习 · 4 单元  ← fnd.dl.neural、fnd.math.linear、fnd.math.discrete
   自然语言处理基础  #nlp
-    fnd.nlp.lm 统计语言模型与序列标注 · 4 单元  ← fnd.math.probability、fnd.math.information
-    fnd.nlp.words 词表示与分布语义 · 4 单元  ← fnd.math.linear
+    fnd.nlp.lm 统计语言模型与序列标注 · 5 单元  ← fnd.math.probability、fnd.math.information
+    fnd.nlp.words 词表示与分布语义 · 5 单元  ← fnd.math.linear
     fnd.nlp.seq2seq 循环网络与 Seq2Seq · 4 单元  ← fnd.dl.neural、fnd.nlp.lm
     fnd.nlp.tasks 经典 NLP 任务与评估 · 4 单元  ← fnd.nlp.lm
     fnd.nlp.linguistics 语言学、多语言与语料 · 4 单元
+    fnd.nlp.textclass 文本特征、主题模型与经典分类 · 4 单元  ← fnd.nlp.lm、fnd.math.linear
+    fnd.nlp.formal 形式语言、句法与语义 · 5 单元  ← fnd.math.discrete
   编程与计算基础  #eng
     fnd.eng.python Python、软件工程与实验工具 · 5 单元
     fnd.eng.algorithms 算法、数据结构与复杂度 · 4 单元  ← fnd.math.discrete
-    fnd.eng.os 操作系统、内存与并发 · 4 单元  ← fnd.eng.algorithms
-    fnd.eng.networks 网络、数据库与分布式基础 · 4 单元  ← fnd.eng.os
+    fnd.eng.os 操作系统、内存与并发 · 5 单元  ← fnd.eng.algorithms
+    fnd.eng.networks 网络、数据库与分布式基础 · 5 单元  ← fnd.eng.os
+    fnd.eng.hpc 数值计算与性能基础 · 4 单元  ← fnd.eng.os、fnd.eng.algorithms、fnd.math.linear
 
 大语言模型核心  /learn/core/
   Transformer 与模型架构  #arch

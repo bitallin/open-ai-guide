@@ -6,9 +6,9 @@
 
 | 入口 | 内容 |
 | --- | --- |
-| [知识地图](src/pages/learn/index.astro) | 六个领域 → 25 个方向 → 201 个知识主题 → 836 个知识单元，含先修、关联、来源与建设状态 |
+| [知识地图](src/pages/learn/index.astro) | 六个领域 → 25 个方向 → 211 个知识主题 → 893 个知识单元，含先修、关联、来源与建设状态 |
 | [技术演进](src/data/knowledge/storylines.json) | 每个方向一条九阶段演进主线：背景、理论、早期方法、瓶颈、突破、分化、主流、前沿与开放问题，保留并行路线 |
-| [岗位路径](src/data/knowledge/paths.json) | 16 条岗位学习路径：先修闭包、阶段必学与掌握标准、进阶、前沿、面试重点与分级标准 |
+| [岗位路径](src/data/knowledge/paths.json) | 17 条岗位学习路径：先修闭包、阶段必学与掌握标准、进阶、前沿、面试重点与分级标准 |
 | [研究资料](src/data/knowledge/sources.json) | 可追溯的课程、原始论文、综述、教材、技术报告、官方文档与治理标准 |
 | [工程实践](src/content/docs/practice/) | 从零训练小型 GPT、构建可恢复 Agent 两套 CPU 离线实验 |
 
@@ -38,7 +38,7 @@ npm run preview
 | [01 产品与调研](docs/design/01-research.md) | 现有课程已经解决了什么？本站优先填补哪一段空白？ |
 | [02 招聘证据](docs/design/02-jobs.md) | 哪些是招聘原名？哪些是从职责中拆出的能力？ |
 | [03 知识地图与目录（历史）](docs/design/03-map.md) | 旧版五领域目录；已被 10 号文档替代 |
-| [04 能力矩阵与路线（历史）](docs/design/04-routes.md) | 旧版四条路线；已被 16 条岗位路径替代 |
+| [04 能力矩阵与路线（历史）](docs/design/04-routes.md) | 旧版四条路线；已被 17 条岗位路径替代 |
 | [05 项目与样板](docs/design/05-labs.md) | 小模型训练和可恢复 Agent 如何验收？ |
 | [06 面试与求职](docs/design/06-career.md) | 怎样从实验记录走到面试追问与真实简历？ |
 | [07 内容模型与编辑标准](docs/design/07-content.md) | 如何维护依赖、证据、版本和跨栏目引用？ |

@@ -2,17 +2,19 @@
 import Shell from '../../components/Shell.astro'
 import KnowledgeTree from '../../components/KnowledgeTree.astro'
 import { knowledgeStats, url } from '../../lib/knowledge'
+import { getHandbookEntries } from '../../lib/theory'
 const s = knowledgeStats()
+const unitPages = new Set((await getHandbookEntries()).filter((e) => e.data.kind === 'unit').map((e) => e.data.uid))
 ---
 
-<Shell title="知识地图" description="LLM 与 Agent 六域知识体系：201 个主题、600+ 知识单元、先修依赖与技术演进主线。">
+<Shell title="知识地图" description={`LLM 与 Agent 六域知识体系：${s.topics} 个主题、${s.units} 个知识单元、先修依赖与技术演进主线。`}>
   <div class="wrap hub-section map-head">
     <nav class="crumbs" aria-label="面包屑" data-pagefind-ignore>
       <ol><li><a href={url()}>首页</a></li><li><span aria-current="page">知识地图</span></li></ol>
     </nav>
     <h1>知识地图</h1>
     <p class="lead">
-      从数学基础到 Agent 系统，按「领域 → 方向 → 主题 → 知识单元」四级组织。展开任意分支查看具体学习单元、先修依赖与相关主线。
+      从数学基础到 Agent 系统，按「领域 → 方向 → 主题 → 知识单元」四级组织。展开任意分支查看具体学习单元、先修依赖与相关主线；已发布单元可直接进入独立正文页面。
     </p>
     <dl class="stat-band">
       <div><dt>领域</dt><dd>{s.domains}</dd></div>
@@ -29,6 +31,6 @@ const s = knowledgeStats()
     </p>
   </div>
   <div class="wrap hub-section">
-    <KnowledgeTree />
+    <KnowledgeTree unitPages={unitPages} />
   </div>
 </Shell>

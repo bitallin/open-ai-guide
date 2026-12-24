@@ -16,14 +16,14 @@
         {
           "id": "fnd.math.linear",
           "title": "线性代数与矩阵分析",
-          "summary": "线性代数为机器学习提供表示空间、投影与谱结构的语言：向量与矩阵描述数据变换，特征值与 SVD 揭示低秩、条件数与数值稳定性，范数与内积定义几何关系。本主题覆盖向量空间、矩阵分解、矩阵微积分，以及这些工具如何解释最小二乘、PCA 与注意力矩阵。",
+          "summary": "线性代数为机器学习提供表示空间、投影与谱结构的语言：向量与矩阵描述数据变换，特征值与 SVD 揭示低秩、条件数与数值稳定性，范数与内积定义几何关系。本主题覆盖向量空间、矩阵分解、矩阵微积分、张量运算，以及这些工具如何解释最小二乘、PCA 与注意力矩阵。",
           "aliases": [
             "线性代数",
             "Linear Algebra",
             "矩阵分析",
             "Matrix Analysis"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [],
           "related": [
             "fnd.math.calculus",
@@ -39,15 +39,17 @@
             {
               "id": "fnd.math.linear.spaces-norms",
               "title": "向量空间、范数与内积",
-              "summary": "向量空间定义线性组合与基，范数度量大小，内积赋予角度与正交性。这些概念把样本、参数与梯度放进同一几何框架，是理解距离、投影与正则化的起点。",
+              "summary": "向量空间定义线性组合与基，范数度量大小，内积赋予角度与正交性；矩阵/算子范数、核范数与对偶范数把这一几何推广到线性映射，半正定锥与 Loewner 序支撑优化与核方法。这些概念把样本、参数与梯度放进同一几何框架，是理解距离、投影与正则化的起点。",
               "keypoints": [
                 "L1、L2 与无穷范数的定义与单位球几何差异",
                 "内积、夹角与余弦相似度在表示学习中的用法",
-                "正定矩阵、二次型与 Mahalanobis 距离的解释",
-                "正交基、Gram-Schmidt 与子空间投影的构造"
+                "半正定矩阵、正定条件、二次型与 Mahalanobis 距离",
+                "谱/算子范数、核范数、Frobenius 范数及其对偶关系",
+                "正交基、Gram–Schmidt、子空间投影与半正定锥"
               ],
               "sources": [
-                "strang-la"
+                "strang-la",
+                "trefethen-bau"
               ]
             },
             {
@@ -73,7 +75,7 @@
                 "梯度、Jacobian 与 Hessian 的形状约定和布局",
                 "链式法则在计算图上的矩阵形式",
                 "二次型梯度与 Hessian 对称性的推导",
-                "Jacobian-向量积与自动微分反向模式的对应"
+                "向量–Jacobian 积（VJP）与反向模式自动微分的对应；前向模式对应 JVP"
               ],
               "sources": [
                 "goodfellow-dl",
@@ -83,16 +85,59 @@
             {
               "id": "fnd.math.linear.least-squares-pca",
               "title": "最小二乘、PCA 与注意力矩阵",
-              "summary": "最小二乘与 PCA 分别从回归和降维两个方向展示矩阵分解的威力：前者求解超定方程，后者提取协方差主轴。注意力矩阵则用行随机权重混合值向量，并呈现低秩与集中现象。",
+              "summary": "最小二乘与 PCA 分别从回归和降维两个方向展示矩阵分解的威力：前者通过伪逆/QR/SVD 求解超定方程，后者提取协方差主轴；岭回归与白化进一步处理病态与特征相关。注意力矩阵的行随机与低秩倾向属于经验现象，需结合具体架构分析。",
               "keypoints": [
-                "正规方程与用 QR/SVD 稳定求解最小二乘",
+                "正规方程与用 QR/SVD/伪逆稳定求解最小二乘",
+                "岭回归、白化与奇异值截断对病态的改善",
                 "PCA 作为中心化数据协方差矩阵的谱分解",
                 "数据缩放、主成分个数与重构误差的权衡",
-                "注意力权重矩阵的行随机结构与低秩倾向"
+                "注意力权重矩阵的行随机结构；低秩倾向是经验性、依赖架构的现象"
               ],
               "sources": [
                 "strang-la",
                 "vaswani-2017"
+              ]
+            },
+            {
+              "id": "fnd.math.linear.tensor-ops",
+              "title": "张量、爱因斯坦求和与线性映射复合",
+              "summary": "张量把标量、向量、矩阵与高阶数组统一为多线性映射；爱因斯坦求和与索引约定让批量矩阵乘、注意力和自动微分中的形状关系可追踪。本单元整理张量形状、广播、reshape/转置与链式法则，并给出注意力中的具体形状演算。",
+              "keypoints": [
+                "张量阶、形状、索引与多线性映射",
+                "爱因斯坦求和约定与批量矩阵乘",
+                "广播、reshape/transpose 与内存连续性",
+                "张量链式法则与 Jacobian 形状",
+                "注意力与自动微分中的形状推导及常见错误"
+              ],
+              "sources": [
+                "strang-la",
+                "baydin-2018-autodiff",
+                "pytorch-autograd",
+                "kolda-bader-2009",
+                "hillar-lim-2013",
+                "oseledets-tt-2011"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "矩阵分解与数值稳定",
+              "standard": "能推导谱定理、SVD 与 Eckart–Young，并用条件数解释最小二乘/PCA 的数值行为。"
+            },
+            {
+              "capability": "张量与矩阵微积分",
+              "standard": "能写出 VJP/JVP、批量矩阵乘与注意力中的张量形状变化，并检查维度与内存布局。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "低秩结构与谱方法在大模型中的复兴",
+              "year": 2026,
+              "kind": "会议/预印本",
+              "summary": "谱曲线、随机矩阵与低秩适配把经典 SVD 推向大模型权重分析与参数高效微调。",
+              "sources": [
+                "free-decompression-2026",
+                "ng-lora-2026"
               ]
             }
           ]
@@ -107,7 +152,7 @@
             "最优化基础",
             "Optimization Basics"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.math.linear"
           ],
@@ -172,11 +217,34 @@
               "keypoints": [
                 "等式约束的拉格朗日函数与梯度条件",
                 "KKT 条件：平稳性、原始可行、对偶可行与互补松弛",
-                "对偶函数、弱对偶与 Slater 强对偶条件",
+                "约束规范（LICQ/线性约束等）、Slater 条件与强对偶",
+                "对偶函数、弱对偶、对偶间隙与敏感性",
                 "约束形式在 SVM 与 L2 正则化中的对应"
               ],
               "sources": [
                 "boyd-cvx"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "多元微分与极值",
+              "standard": "能推导梯度、Hessian、泰勒展开与无约束/约束最优性条件，并说明约束规范等假设。"
+            },
+            {
+              "capability": "优化几何直觉",
+              "standard": "能把梯度下降、牛顿法与 KKT 对偶联系到凸性、条件数与实际学习问题。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "损失景观、层线性模型与优化动力学",
+              "year": 2025,
+              "kind": "预印本/会议",
+              "summary": "从非凸几何、层线性近似与边缘稳定性重新理解梯度下降的隐式偏置。",
+              "sources": [
+                "li-2018-loss-landscape",
+                "layerwise-linear-2025"
               ]
             }
           ]
@@ -184,14 +252,14 @@
         {
           "id": "fnd.math.probability",
           "title": "概率论与统计推断",
-          "summary": "概率论用随机变量、分布与条件概率描述数据生成过程，统计推断从有限样本反推总体参数。本主题覆盖常见分布、贝叶斯推断、极大似然与估计性质，以及大数定律和集中不等式，为损失函数、不确定性与泛化分析奠基。",
+          "summary": "概率论用随机变量、分布与条件概率描述数据生成过程，统计推断从有限样本反推总体参数。本主题覆盖常见分布、贝叶斯推断、极大似然与估计性质、大数定律和集中不等式，以及随机过程与马尔可夫链，为损失函数、不确定性与泛化分析奠基。",
           "aliases": [
             "概率论",
             "Probability",
             "统计推断",
             "Statistical Inference"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.math.calculus"
           ],
@@ -209,12 +277,13 @@
             {
               "id": "fnd.math.probability.distributions",
               "title": "随机变量、分布与矩",
-              "summary": "随机变量把试验结果映射为数值，分布描述取值的概率规律，期望方差与协方差刻画位置、离散度和线性关联。常见分布族与指数族为建模提供了统一参数形式。",
+              "summary": "随机变量把试验结果映射为数值，分布描述取值的概率规律，期望方差与协方差刻画位置、离散度和线性关联。常见分布族（含 Beta、Dirichlet、Student-t、Laplace）与指数族为建模提供统一参数形式；协方差矩阵半正定，满秩时才正定。",
               "keypoints": [
                 "PMF、PDF、CDF 与期望、方差、协方差的定义",
-                "伯努利、范畴、高斯、泊松与指数族的角色",
+                "伯努利、类别（categorical）、高斯、泊松、Beta/Dirichlet 与指数族",
                 "边缘分布、条件分布与独立/条件独立",
-                "协方差矩阵正定性、相关性与高斯变换"
+                "协方差矩阵半正定；满秩/非退化时正定；相关性与高斯变换",
+                "指数族的充分统计量、对数配分函数与自然参数"
               ],
               "sources": [
                 "murphy-pml1",
@@ -242,9 +311,10 @@
               "summary": "极大似然选择使观测数据概率最大的参数，MAP 进一步叠加先验。估计的偏差、方差、一致性与 Fisher 信息决定其效率，解释了经验风险最小化与正则化的统计来源。",
               "keypoints": [
                 "对数似然、得分函数与 MLE 求解",
-                "偏差-方差分解与估计量的一致性",
-                "MAP 估计与 L2/L1 正则的等价关系",
-                "Fisher 信息、Cramér-Rao 下界与渐近正态性"
+                "偏差-方差分解与估计量的一致性、渐近正态性",
+                "MAP 与 L2/L1 正则的等价关系（高斯/Laplace 先验与尺度条件）",
+                "Fisher 信息、Cramér–Rao 下界与有效估计",
+                "M-估计、影响函数与稳健估计的边界"
               ],
               "sources": [
                 "bishop-prml",
@@ -254,16 +324,62 @@
             {
               "id": "fnd.math.probability.concentration",
               "title": "大数定律、中心极限定理与集中不等式",
-              "summary": "大数定律保证样本均值收敛，中心极限定理给出渐近高斯波动，集中不等式则对有限样本偏差给出非渐近界。它们是泛化界、置信区间和随机算法分析的常用工具。",
+              "summary": "本单元覆盖经典极限定理与标量浓度：大数定律保证样本均值收敛，中心极限定理给出渐近高斯波动，Markov/Chebyshev/Hoeffding/Chernoff 对独立有界和给出有限样本尾界。子高斯/次指数、矩阵浓度与高维几何在“高维概率与随机矩阵”主题展开，测度集中与维度灾难是不同现象。",
               "keypoints": [
-                "弱/强大数定律与依概率/几乎必然收敛",
+                "弱/强大数定律与依概率/几乎必然/依分布收敛",
                 "中心极限定理与样本均值方差 1/n 缩放",
-                "Markov、Chebyshev、Hoeffding 与 Chernoff 界",
-                "高维集中现象与维度灾难的矛盾"
+                "Markov、Chebyshev、Hoeffding 与 Chernoff 标量界",
+                "经典界的假设、常数与有限样本紧性",
+                "与高维/矩阵浓度的边界：维度无关与矩阵尾界见 fnd.math.highdim"
               ],
               "sources": [
                 "vershynin-hdp",
                 "murphy-pml2"
+              ]
+            },
+            {
+              "id": "fnd.math.probability.stochastic",
+              "title": "随机过程、马尔可夫链与混合时间",
+              "summary": "随机过程描述随时间演化的随机变量族；马尔可夫链的转移矩阵、平稳分布与混合时间刻画记忆衰减与采样收敛，是 MCMC、序列模型、排队与扩散过程的共同基础；连续时间还引出泊松过程与布朗运动。",
+              "keypoints": [
+                "随机过程、过滤与马尔可夫性",
+                "转移矩阵、Chapman–Kolmogorov 与平稳分布",
+                "不可约、周期、可逆与混合时间",
+                "泊松过程、布朗运动与随机微分方程直觉",
+                "在 MCMC、序列模型与扩散过程中的应用"
+              ],
+              "sources": [
+                "mackay-itila",
+                "vershynin-hdp",
+                "murphy-pml1",
+                "levin-mixing-2017",
+                "norris-markov-1997",
+                "karatzas-shreve-1991",
+                "bresar-mijatovic-2024",
+                "bensimon-mixing-2026"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "概率建模与推断",
+              "standard": "能选择合适分布族、推导共轭更新与 MLE/MAP，并区分估计量性质与假设。"
+            },
+            {
+              "capability": "极限定理与随机过程",
+              "standard": "能使用 LLN/CLT、集中不等式与马尔可夫链混合解释采样与统计误差。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "扩散前向过程与马尔可夫链的非渐近界",
+              "year": 2024,
+              "kind": "同行评议/预印本",
+              "summary": "有限样本 TV 界、矩阵鞅浓度与不依赖混合时间的马尔可夫链估计，把渐近理论推进到可计算保证。",
+              "sources": [
+                "bresar-mijatovic-2024",
+                "peng-matrix-concentration-2025",
+                "bensimon-mixing-2026"
               ]
             }
           ]
@@ -271,7 +387,7 @@
         {
           "id": "fnd.math.information",
           "title": "信息论与熵",
-          "summary": "信息论用熵、条件熵与 KL 散度度量不确定性和分布差异，是交叉熵损失、语言模型困惑度、互信息与压缩极限的共同来源。本主题覆盖编码与熵、KL/JS 散度、最大熵、率失真，并说明它们在训练与评估中的角色。",
+          "summary": "信息论用熵、条件熵与 KL 散度度量不确定性和分布差异，是交叉熵损失、语言模型困惑度、互信息与压缩极限的共同来源。本主题覆盖编码与熵、KL/JS 散度、最大熵、率失真与信息几何，并说明它们在训练与评估中的角色。",
           "aliases": [
             "信息论",
             "Information Theory",
@@ -279,7 +395,7 @@
             "Entropy",
             "KL 散度"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.math.probability"
           ],
@@ -299,10 +415,11 @@
               "title": "熵、联合熵与编码长度",
               "summary": "熵是随机变量平均信息量，也等于最优前缀码的平均码长。联合熵与条件熵刻画变量间依赖，链式法则把序列的联合熵拆成逐项条件熵，对应自回归语言模型的分解。",
               "keypoints": [
-                "H(X)=-Σ p(x) log p(x) 与比特/奈特单位",
+                "H(X)=−Σ p(x) log p(x) 与比特/奈特单位；微分熵可为负",
                 "联合熵、条件熵与链式法则 H(X,Y)=H(X)+H(Y|X)",
-                "前缀码、Kraft 不等式与 Shannon 编码下界",
-                "交叉熵 H(p,q) 作为平均编码长度与 NLL 损失"
+                "前缀码、Kraft 不等式与 Shannon 编码下界（二元/D 元）",
+                "交叉熵 H(p,q) 作为平均编码长度与 NLL 损失",
+                "perplexity 的底数：2^H（比特）或 exp(H_nat)"
               ],
               "sources": [
                 "mackay-itila"
@@ -313,10 +430,11 @@
               "title": "KL 散度、JS 散度与互信息",
               "summary": "KL 散度衡量用 q 编码 p 的额外代价，非负且不对称；JS 散度将其对称化。互信息是联合分布与边缘乘积的 KL，度量共享信息，常用于变分推断与表示学习。",
               "keypoints": [
-                "KL(p||q)=Σ p log(p/q) 及其非对称、非负性质",
-                "互信息 I(X;Y)=H(X)-H(X|Y) 的多种等价形式",
-                "JS 散度、Wasserstein 距离的对比",
-                "变分下界 ELBO 中的 KL 项与最大熵推导"
+                "KL(p||q)=Σ p log(p/q) 及其非对称、非负性；KL 链式法则",
+                "互信息 I(X;Y)=H(X)-H(X|Y) 与数据处理不等式的 Markov 链条件",
+                "JS 散度使用混合分布 M=(p+q)/2 定义，不是 KL 的平均",
+                "f-散度、Rényi 散度与 Wasserstein 距离的对比",
+                "变分表示与 KL 应用示例（ELBO 推导见变分推断与生成模型）"
               ],
               "sources": [
                 "kullback-leibler-1951",
@@ -344,12 +462,217 @@
               "summary": "率失真函数刻画在允许失真 D 下所需的最小码率，数据处理不等式说明信息在变换中不会增加。这些结论连接压缩、表示学习与泛化，并给出困惑度的 bits-per-token 解释。",
               "keypoints": [
                 "率失真函数 R(D) 与率失真曲线的含义",
-                "数据处理不等式 I(X;Z)≤I(X;Y)",
-                "互信息上界、压缩视角与泛化界的联系",
-                "困惑度 perplexity=2^H 与 bits-per-token 换算"
+                "数据处理不等式 I(X;Z)≤I(X;Y)，需 Markov 链 X→Y→Z",
+                "互信息上界、压缩视角与泛化界的启发式联系",
+                "困惑度/ bits-per-token 的底数换算"
               ],
               "sources": [
                 "mackay-itila"
+              ]
+            },
+            {
+              "id": "fnd.math.information.geometry",
+              "title": "信息几何、Fisher 信息与自然梯度",
+              "summary": "信息几何把概率分布族看作统计流形，Fisher 信息矩阵作为黎曼度量；KL 散度在局部是 Fisher 度量的二次近似，自然梯度用 Fisher 矩阵预条件实现参数化不变的下降方向，与镜像下降、变分推断和策略梯度相联系。",
+              "keypoints": [
+                "统计流形与 Fisher 信息矩阵",
+                "KL 散度的局部二次展开与 Fisher 度量",
+                "自然梯度、参数化不变性与计算代价",
+                "镜像下降、Bregman 散度与指数族",
+                "在策略梯度、变分推断与扩散模型中的应用"
+              ],
+              "sources": [
+                "mackay-itila",
+                "amari-2016-information-geometry",
+                "murphy-pml2",
+                "amari-nagaoka-2000",
+                "amari-1998-ng",
+                "martens-2020-natural-gradient",
+                "ng-lora-2026",
+                "fishback-2026"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "熵与散度计算",
+              "standard": "能推导熵、KL、互信息、交叉熵与 perplexity 的关系，并识别底数与 Markov 条件。"
+            },
+            {
+              "capability": "信息几何与变分目标",
+              "standard": "能解释最大熵/指数族、ELBO、率失真与 Fisher 几何如何连接损失与表示。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "Fisher 几何与自然梯度",
+              "year": 2026,
+              "kind": "会议/预印本",
+              "summary": "用 Fisher 度量做激活 steering 与 LoRA 的闭式自然梯度初始化，探索参数化不变优化。",
+              "sources": [
+                "fishback-2026",
+                "ng-lora-2026",
+                "amari-1998-ng"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fnd.math.highdim",
+          "title": "高维概率与随机矩阵",
+          "summary": "高维概率研究维数随样本增长时的集中、极限与谱现象：Hoeffding/McDiarmid/Bernstein 等不等式给出有限样本尾界，高维球面几何解释维度灾难与集中悖论，随机矩阵刻画经验协方差与核矩阵谱，随机投影与 Johnson–Lindenstrauss 引理支撑降维与素描，高维回归与稀疏恢复揭示插值阈值与相变。",
+          "aliases": [
+            "高维概率",
+            "High-Dimensional Probability",
+            "随机矩阵",
+            "Random Matrix Theory",
+            "集中不等式"
+          ],
+          "status": "published",
+          "requires": [
+            "fnd.math.probability",
+            "fnd.math.linear"
+          ],
+          "related": [
+            "fnd.ml.learning",
+            "fnd.ml.statistics",
+            "fnd.math.information",
+            "fnd.ml.optimization",
+            "fnd.dl.theory",
+            "core.arch.theory"
+          ],
+          "sources": [
+            "vershynin-hdp",
+            "wainwright-hd",
+            "boucheron-concentration",
+            "takanami-pehlevan-2026"
+          ],
+          "units": [
+            {
+              "id": "fnd.math.highdim.concentration",
+              "title": "高维集中不等式与矩阵尾界",
+              "summary": "从 Markov/Chebyshev 到 Hoeffding、Bernstein、McDiarmid 与亚高斯/亚指数变量，建立独立和有界差分下的尾概率控制，并说明与泛化界、置信区间的联系；常数、有限样本性与独立性假设决定界的可用性。",
+              "keypoints": [
+                "Markov/Chebyshev 的矩方法与紧性边界",
+                "Hoeffding 引理与有界独立和的指数不等式",
+                "Bernstein 与方差自适应界、亚高斯/亚指数矩",
+                "McDiarmid 有界差分不等式与经验过程",
+                "常数、有限样本性与独立性假设破坏"
+              ],
+              "sources": [
+                "vershynin-hdp",
+                "boucheron-concentration",
+                "tropp-matrix-concentration",
+                "peng-matrix-concentration-2025"
+              ]
+            },
+            {
+              "id": "fnd.math.highdim.geometry",
+              "title": "高维几何、测度集中与维度灾难",
+              "summary": "高维球面与高斯测度集中在赤道附近，欧氏距离与角度失去低维直觉；同时体积集中到边界、格点计数与覆盖数揭示了维度灾难和“集中—稀疏”张力，流形假设与低维结构则解释真实数据的可学性。",
+              "keypoints": [
+                "球面/高斯测度的测度集中与宽度 Poisson",
+                "距离集中导致最近邻/最远邻比值趋近 1",
+                "体积、球壳、立方体角与离散网格",
+                "覆盖数、熵与维度灾难",
+                "流形假设、稀疏结构与低维结构如何缓解"
+              ],
+              "sources": [
+                "vershynin-hdp",
+                "wainwright-hd",
+                "blum-fods"
+              ]
+            },
+            {
+              "id": "fnd.math.highdim.random-matrix",
+              "title": "随机矩阵、Wigner 半圆律与 Marchenko–Pastur 分布",
+              "summary": "大维随机矩阵的谱在极限下收敛到确定性分布：Wigner 矩阵给出半圆律，样本协方差给出 Marchenko–Pastur 律；离群特征值、谱范数界与自由概率为 PCA、核方法和深度学习谱分析提供工具。",
+              "keypoints": [
+                "Wigner 矩阵与半圆律、四阶矩条件",
+                "样本协方差、Marchenko–Pastur 律与纵横比",
+                "谱范数、算子范数与 Tracy–Widom 边缘涨落",
+                "信号下的离群特征值与 BBP 相变",
+                "随机矩阵在神经网络、注意力谱与泛化中的应用"
+              ],
+              "sources": [
+                "vershynin-hdp",
+                "wainwright-hd",
+                "free-decompression-2026",
+                "tao-rmt",
+                "couillet-liao-rmm",
+                "marchenko-pastur-1967",
+                "kallel-forgetting-2026"
+              ]
+            },
+            {
+              "id": "fnd.math.highdim.projection",
+              "title": "随机投影、Johnson–Lindenstrauss 引理与素描",
+              "summary": "随机线性映射以高概率近似保持有限点集的欧氏距离，Johnson–Lindenstrauss 引理把维数压到 O(log n/ε²)；子空间嵌入、矩阵素描与随机特征把这一思想用于近似线性代数、核方法与流式算法。",
+              "keypoints": [
+                "JL 引理与随机高斯/稀疏投影的证明",
+                "子空间嵌入、矩阵素描与近似线性代数",
+                "随机特征、核近似与流式计算",
+                "随机投影的失真-维数权衡与失效条件",
+                "与确定性 SVD/PCA 的分界：近似与概率保证"
+              ],
+              "sources": [
+                "vershynin-hdp",
+                "wainwright-hd",
+                "belkin-2019-double-descent-weak",
+                "benign-overfit-general-2026",
+                "jl-1984",
+                "woodruff-sketching",
+                "blum-fods"
+              ]
+            },
+            {
+              "id": "fnd.math.highdim.regression",
+              "title": "高维回归、稀疏恢复与相变",
+              "summary": "高维回归中最小二乘、岭回归与插值解的行为由样本-维度比、协方差谱和噪声结构共同决定；稀疏性与压缩感知在 p≫n 下给出可恢复条件与 minimax 速率，双下降与良性过拟合则揭示插值阈值的几何机制。",
+              "keypoints": [
+                "高维最小二乘/岭回归的偏差-方差与风险",
+                "样本-维度比、插值阈值与双下降",
+                "稀疏性、Lasso 与压缩感知恢复条件",
+                "受限特征值、minimax 下界与 log p/n 速率",
+                "良性过拟合、协方差谱与样本复杂度相变"
+              ],
+              "sources": [
+                "wainwright-hd",
+                "belkin-2019-double-descent-weak",
+                "benign-overfit-general-2026",
+                "blum-fods"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "高维集中与谱分析",
+              "standard": "能使用亚高斯/亚指数、Hoeffding/Bernstein/McDiarmid 与随机矩阵谱解释高维现象。"
+            },
+            {
+              "capability": "降维与高维回归",
+              "standard": "能解释 JL 引理、随机投影与插值阈值/双下降的几何机制及适用条件。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "随机矩阵谱进入大模型分析",
+              "year": 2026,
+              "kind": "会议/预印本",
+              "summary": "谱边、自由概率与渐近理论被用于分析上下文学习、灾难性遗忘与权重谱，推动可检验的高维预测。",
+              "sources": [
+                "takanami-pehlevan-2026",
+                "free-decompression-2026",
+                "kallel-forgetting-2026"
+              ]
+            },
+            {
+              "title": "一般分布下的良性过拟合",
+              "year": 2026,
+              "kind": "预印本",
+              "summary": "超越线性/高斯设定，研究一般范数与分布下的插值与泛化。",
+              "sources": [
+                "benign-overfit-general-2026"
               ]
             }
           ]
@@ -365,7 +688,7 @@
             "Graph Theory",
             "组合"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [],
           "related": [
             "fnd.eng.algorithms",
@@ -435,6 +758,79 @@
                 "mit6006"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "结构与计数证明",
+              "standard": "能用集合、逻辑、组合计数与归纳法给出严格证明与复杂度界。"
+            },
+            {
+              "capability": "图与组合算法分析",
+              "standard": "能形式化图问题，区分最短路/生成树/匹配/流的适用条件与 NP 完全边界。"
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "capability": "严格推导与假设检验",
+          "standard": "能独立完成 SVD、KKT、集中不等式、KL 链式法则等关键推导，并指出每一步依赖的假设。"
+        },
+        {
+          "capability": "高维与谱直觉",
+          "standard": "能用集中不等式、随机矩阵与高维几何解释泛化、谱现象与维度灾难，不把渐近结论外推到有限维。"
+        },
+        {
+          "capability": "信息、概率与统计建模",
+          "standard": "能区分熵/互信息/KL、估计量与检验，并把它们用于损失、困惑度、不确定性与评估。"
+        },
+        {
+          "capability": "离散与计算结构",
+          "standard": "能用图、组合、逻辑与形式化工具表达问题，并判断复杂度与可计算性边界。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "随机矩阵理论进入大模型分析",
+          "year": 2026,
+          "kind": "会议/预印本",
+          "summary": "谱边、自由概率与高维渐近被用于分析上下文学习、灾难性遗忘与权重谱，推动可检验的高维预测。",
+          "sources": [
+            "takanami-pehlevan-2026",
+            "free-decompression-2026",
+            "kallel-forgetting-2026"
+          ]
+        },
+        {
+          "title": "信息几何与自然梯度",
+          "year": 2026,
+          "kind": "会议/预印本",
+          "summary": "Fisher 度量被用于激活 steering 与 LoRA 闭式自然梯度初始化，探索参数化不变优化。",
+          "sources": [
+            "fishback-2026",
+            "ng-lora-2026",
+            "amari-1998-ng"
+          ]
+        },
+        {
+          "title": "扩散与马尔可夫过程的非渐近分析",
+          "year": 2024,
+          "kind": "同行评议/预印本",
+          "summary": "扩散前向过程的有限时间 TV 界、矩阵鞅浓度与不依赖混合时间的链估计给出可计算保证。",
+          "sources": [
+            "bresar-mijatovic-2024",
+            "peng-matrix-concentration-2025",
+            "bensimon-mixing-2026"
+          ]
+        },
+        {
+          "title": "一般分布下的良性过拟合",
+          "year": 2026,
+          "kind": "预印本",
+          "summary": "超越线性/高斯设定研究插值与泛化，挑战经典容量直觉。",
+          "sources": [
+            "benign-overfit-general-2026",
+            "belkin-2019-double-descent-weak"
           ]
         }
       ]
@@ -448,7 +844,7 @@
         {
           "id": "fnd.ml.learning",
           "title": "学习理论与泛化",
-          "summary": "学习理论回答模型为何能从有限样本泛化，用假设空间、经验风险最小化与容量概念刻画偏差-方差权衡。本主题覆盖 PAC 学习、VC 维、Rademacher 复杂度、稳定性与正则化，并讨论过参数化时代经典泛化界与“记忆”现象的冲突。",
+          "summary": "学习理论回答模型为何能从有限样本泛化，用假设空间、经验风险最小化与容量概念刻画偏差-方差权衡。本主题覆盖 PAC 学习、VC 维、Rademacher 复杂度、算法稳定性与 PAC-Bayes，并讨论过参数化时代经典泛化界与“记忆”现象的冲突。",
           "aliases": [
             "学习理论",
             "Learning Theory",
@@ -456,14 +852,15 @@
             "Generalization",
             "VC 维"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.math.probability"
           ],
           "related": [
             "fnd.ml.statistics",
             "fnd.ml.optimization",
-            "ev.res.method"
+            "ev.res.method",
+            "fnd.math.information"
           ],
           "sources": [
             "mohri-fml",
@@ -474,11 +871,12 @@
             {
               "id": "fnd.ml.learning.risk-decomposition",
               "title": "经验风险、泛化误差与偏差-方差",
-              "summary": "学习问题被写为在数据分布上最小化期望风险，实际只能最小化经验风险。两者之差是泛化误差，偏差-方差分解揭示模型复杂度与样本量如何共同决定误差。",
+              "summary": "学习问题被写为在数据分布上最小化期望风险，实际只能最小化经验风险；两者之差是泛化误差。近似误差与估计误差的分解刻画模型类与样本量的作用，而偏差-方差分解只在平方损失等特定设定下成立。",
               "keypoints": [
                 "期望风险、经验风险与泛化差距的定义",
-                "偏差-方差分解及噪声项不可约",
-                "近似误差（偏差）与估计误差（方差）的权衡",
+                "偏差-方差分解的平方损失前提与噪声项不可约",
+                "近似误差（偏差）与估计误差（方差）的区分",
+                "0-1 损失等非平方损失下不存在加性偏差-方差分解",
                 "训练误差与测试误差曲线下的欠拟合/过拟合"
               ],
               "sources": [
@@ -489,12 +887,13 @@
             {
               "id": "fnd.ml.learning.vc-pac",
               "title": "假设空间容量、VC 维与 PAC 学习",
-              "summary": "PAC 框架要求算法以高概率学到近似正确的假设；VC 维度量假设空间打散样本的能力，给出与分布无关的泛化上界和样本复杂度。",
+              "summary": "PAC 框架要求算法以高概率学到近似正确的假设，分 realizable 与 agnostic 两种设定；VC 维度量假设空间打散样本的能力，给出与分布无关的泛化上界和样本复杂度上下界。无免费午餐定理则说明没有分布先验就不存在普适最优算法。",
               "keypoints": [
-                "PAC 可学习性的 (ε,δ) 定义与样本复杂度",
+                "PAC 可学习性的 (ε,δ) 定义与 realizable/agnostic 设定",
                 "增长函数、打散与 VC 维的计算例子",
-                "VC 泛化界与结构风险最小化",
-                "VC 维下界（无免费午餐）与分布无关性代价"
+                "VC 泛化界、均匀收敛与结构风险最小化",
+                "VC 维给出的样本复杂度上界与下界",
+                "无免费午餐定理：分布先验不可避免"
               ],
               "sources": [
                 "mohri-fml"
@@ -503,11 +902,12 @@
             {
               "id": "fnd.ml.learning.rademacher-stability",
               "title": "Rademacher 复杂度与算法稳定性",
-              "summary": "Rademacher 复杂度用随机符号度量假设类对标签噪声的拟合能力，可给出数据依赖的泛化界。算法稳定性从训练集扰动角度解释泛化，二者都比 VC 维更贴近实际模型。",
+              "summary": "Rademacher 复杂度用独立随机符号与假设类的最大相关度量经验过程复杂度，可给出数据依赖的泛化界；算法稳定性从训练集扰动解释泛化，其界需要损失有界或替代损失等条件。",
               "keypoints": [
-                "Rademacher 复杂度定义与对称化引理",
-                "与 VC 维、增长函数的比较",
-                "假设类界与算法稳定性界的区别",
+                "Rademacher 复杂度的定义、对称化引理与经验过程解释",
+                "与 VC 维、增长函数的比较及尺度差异",
+                "假设类界与算法稳定性界的区别与所需假设",
+                "稳定性界要求损失有界/替代损失，随机化算法需额外处理",
                 "数据依赖界对深度网络应用时的松散之处"
               ],
               "sources": [
@@ -517,16 +917,68 @@
             {
               "id": "fnd.ml.learning.overparameterization",
               "title": "过参数化、双下降与隐式正则",
-              "summary": "深度网络参数远超样本仍能泛化，且测试误差随模型增大呈非单调的双下降曲线。经典容量界无法解释这一现象，研究者转向隐式偏置、最小范数解与插值阈值。",
+              "summary": "深度网络参数远超样本仍能泛化，且测试误差随模型增大呈非单调的双下降曲线。本单元界定插值阈值、模型—样本双下降与最小范数解等条件，并把 NTK、良性过拟合与 grokking 的机制分析交叉到深度学习理论主题。",
               "keypoints": [
-                "深度网络拟合随机标签与经典界的冲突",
-                "双下降曲线、插值阈值与样本量效应",
-                "隐式偏置与梯度下降偏好最小范数解",
-                "NTK 视角将宽网络近似为核回归的假设与局限"
+                "深度网络拟合随机标签与经典容量界的冲突",
+                "双下降曲线、插值阈值与模型/样本规模效应",
+                "梯度下降隐式偏置与最小范数解成立的条件",
+                "插值解范数、数据几何与标签噪声的交互",
+                "与深度学习理论的边界：NTK/良性过拟合/grokking 见 fnd.dl.theory"
               ],
               "sources": [
                 "zhang-2017-rethinking",
                 "nakkiran-2020-double-descent"
+              ]
+            },
+            {
+              "id": "fnd.ml.learning.pac-bayes",
+              "title": "PAC-Bayes、压缩界与最小描述长度",
+              "summary": "PAC-Bayes 用对后验的 KL 复杂度与经验风险的权衡给出泛化界，适用于随机化预测器；压缩界与最小描述长度从“用多短的描述编码模型”解释泛化，与贝叶斯、信息论和算法信息论相连，但界常较松且依赖先验选择。",
+              "keypoints": [
+                "PAC-Bayes 定理与先验/后验 KL 复杂度",
+                "随机化预测器与 Gibbs 风险",
+                "压缩界、最小描述长度与 Kolmogorov 复杂度",
+                "界紧致性、先验选择与数据依赖界",
+                "与 VC/Rademacher 界及深度网络应用的比较"
+              ],
+              "sources": [
+                "mohri-fml",
+                "mackay-itila",
+                "mcallester-1999-pacbayes",
+                "dziugaite-roy-2017-pacbayes",
+                "alquier-2024-pacbayes",
+                "lamb-2026-pacbayes-llm-judges"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "泛化界与假设判断",
+              "standard": "能区分 VC/Rademacher/稳定性/PAC-Bayes 界及其假设，并说明它们何时空洞。"
+            },
+            {
+              "capability": "过参数化现象分析",
+              "standard": "能解释双下降、插值与最小范数解，并把机制问题交给深度学习理论。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "PAC-Bayes 与大模型的非空洞界",
+              "year": 2024,
+              "kind": "综述/预印本",
+              "summary": "从友好教程到 LLM 评估的紧 PAC-Bayes 界，尝试把先验/后验复杂度与实际泛化对齐。",
+              "sources": [
+                "alquier-2024-pacbayes",
+                "lamb-2026-pacbayes-llm-judges"
+              ]
+            },
+            {
+              "title": "grokking 与惰性—丰富训练转变",
+              "year": 2024,
+              "kind": "会议",
+              "summary": "把延迟泛化解释为从惰性核区域到特征学习区域的转变。",
+              "sources": [
+                "grokking-lazy-2024"
               ]
             }
           ]
@@ -534,21 +986,23 @@
         {
           "id": "fnd.ml.optimization",
           "title": "优化理论",
-          "summary": "优化理论研究如何在大规模、非凸与随机环境下最小化经验风险。本主题覆盖梯度下降及随机/自适应变体、收敛率与条件数、动量与二阶近似、非凸景观和隐式偏置，解释 AdamW、学习率调度与大模型训练稳定性背后的原理。",
+          "summary": "优化理论研究如何在大规模、非凸与随机环境下最小化经验风险。本主题覆盖梯度下降及随机/自适应变体、收敛率与条件数、动量与二阶近似、非凸景观与隐式偏置，以及大规模二阶预条件与 LLM 优化器，解释 AdamW、学习率调度与训练稳定性背后的原理。",
           "aliases": [
             "优化理论",
             "Optimization",
             "随机优化",
             "SGD"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
-            "fnd.math.calculus"
+            "fnd.math.calculus",
+            "fnd.math.linear"
           ],
           "related": [
             "fnd.ml.classical",
             "fnd.dl.training",
-            "core.pretrain.optim"
+            "core.pretrain.optim",
+            "core.pretrain.scaling"
           ],
           "sources": [
             "boyd-cvx",
@@ -559,12 +1013,13 @@
             {
               "id": "fnd.ml.optimization.gd-convergence",
               "title": "梯度下降、步长与收敛率",
-              "summary": "梯度下降沿负梯度迭代，收敛速度由光滑常数、强凸常数与条件数决定。固定步长、线搜索与加速方法在稳定性与速度之间取舍，理论分析通常假设凸性或 L-光滑。",
+              "summary": "梯度下降沿负梯度迭代；在 L-光滑、凸或强凸假设下分别给出 O(1/T)、O(1/T²)（加速）与线性收敛率，收敛速度由条件数决定。非凸情形只保证梯度范数趋近驻点。",
               "keypoints": [
                 "L-光滑、强凸与条件数的谱解释",
-                "下降引理与 O(1/T)、O(ρ^T) 收敛率",
+                "凸/强凸假设下的下降引理与 O(1/T)、O(ρ^T) 速率",
+                "Nesterov 加速、O(1/T²) 速率与迭代下界",
                 "固定步长、线搜索与回溯条件",
-                "非凸情形仅保证梯度范数趋近驻点"
+                "非凸情形仅保证 min‖∇f‖²→0 与驻点"
               ],
               "sources": [
                 "boyd-cvx",
@@ -577,9 +1032,10 @@
               "summary": "SGD 用 mini-batch 梯度无偏估计全梯度，以噪声换取每步低计算成本。学习率需随噪声与步数衰减，批量放大改变方差与并行效率，并引出大步长与泛化的经验争论。",
               "keypoints": [
                 "SGD 无偏估计与梯度噪声协方差",
-                "学习率衰减的经典 1/√t 或 1/t 速率",
-                "批量大小、梯度方差与线性学习率扩展",
-                "噪声兜底、逃离鞍点与泛化关系"
+                "步长衰减（如 1/√t、1/t）与对应的收敛速率",
+                "批量大小、梯度方差与线性缩放的经验规则及失效条件",
+                "临界批大小、噪声兜底与逃离鞍点的条件性结论",
+                "噪声与泛化的经验争论：相关证据而非普遍规律"
               ],
               "sources": [
                 "bottou-2018-optim"
@@ -614,6 +1070,49 @@
                 "bottou-2018-optim",
                 "jacot-2018-ntk"
               ]
+            },
+            {
+              "id": "fnd.ml.optimization.large-scale",
+              "title": "大规模优化器：二阶近似与 LLM 优化器",
+              "summary": "大规模训练中精确 Hessian 不可行，二阶信息被低秩/对角/块近似、拟牛顿与随机曲率估计利用；K-FAC、Shampoo、Adafactor、Lion、Muon 与 GaLore 在内存、通信、收敛与超参稳定性上取舍，理解它们的近似对象比记住名字更重要。",
+              "keypoints": [
+                "拟牛顿、L-BFGS 与有限内存",
+                "高斯牛顿、K-FAC 与块对角近似",
+                "Shampoo、Adafactor 与矩阵预条件",
+                "Lion、Muon 等符号/正交化更新与证据边界",
+                "内存/通信/稳定性权衡及 2024–2026 预印本证据"
+              ],
+              "sources": [
+                "shampoo-2018",
+                "adafactor-2018",
+                "lion-2023",
+                "martens-grosse-2015-kfac",
+                "liu-2025-muon",
+                "zhao-2024-galore"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "收敛与噪声分析",
+              "standard": "能推导 GD/SGD/动量/Adam 的更新与收敛条件，解释批量、学习率与条件数。"
+            },
+            {
+              "capability": "大规模优化器比较",
+              "standard": "能比较二阶/预条件/符号方法与 AdamW 的内存、通信、稳定性和证据边界。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "大规模二阶预条件与 LLM 优化器",
+              "year": 2025,
+              "kind": "会议/预印本",
+              "summary": "Muon、GaLore 等内存友好/正交化方法在大规模训练中报告收益，但与 AdamW 的公平比较和理论保证仍存争议。",
+              "sources": [
+                "liu-2025-muon",
+                "zhao-2024-galore",
+                "lion-2023"
+              ]
             }
           ]
         },
@@ -628,7 +1127,7 @@
             "决策树",
             "随机森林"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.math.linear",
             "fnd.ml.learning",
@@ -692,8 +1191,8 @@
             },
             {
               "id": "fnd.ml.classical.probabilistic-hmm",
-              "title": "朴素贝叶斯、HMM 与概率图模型",
-              "summary": "朴素贝叶斯用条件独立假设做生成式分类，HMM 用隐状态马尔可夫链建模观测序列，CRF 等判别式模型则直接条件建模。它们体现了生成式与判别式路线的经典对照。",
+              "title": "朴素贝叶斯、HMM 与序列模型",
+              "summary": "朴素贝叶斯用条件独立假设做生成式分类，HMM 用隐状态马尔可夫链建模观测序列，CRF 等判别式模型则直接条件建模。它们体现了生成式与判别式路线的经典对照，是序列标注与序列概率建模的入口。",
               "keypoints": [
                 "朴素贝叶斯的条件独立假设与拉普拉斯平滑",
                 "HMM 的转移/发射概率与前向-后向算法",
@@ -703,6 +1202,27 @@
               "sources": [
                 "bishop-prml",
                 "slp3"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "经典模型推导",
+              "standard": "能推导线性/逻辑回归、SVM 对偶、树集成与 HMM/CRF 的目标与假设。"
+            },
+            {
+              "capability": "模型选择与适用边界",
+              "standard": "能根据数据规模、特征类型与可解释性选择经典模型并诊断过拟合/欠拟合。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "经典模型在基础模型时代的定位",
+              "year": 2026,
+              "kind": "预印本",
+              "summary": "在同一文本分类任务上比较经典 ML、现代编码器与少样本 LLM，重新审视经典基线的价值。",
+              "sources": [
+                "nlp-textclass-llm-2026"
               ]
             }
           ]
@@ -718,7 +1238,7 @@
             "Self-Supervised Learning",
             "对比学习"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.dl.neural"
           ],
@@ -793,12 +1313,34 @@
                 "gpt3-2020"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "自监督目标设计",
+              "standard": "能解释对比、掩码、自回归目标的原理、坍塌风险与评估方法。"
+            },
+            {
+              "capability": "表示性质评估",
+              "standard": "能用线性探测、对齐/均匀性与数据增强消融诊断表示质量。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "表示几何、激活 steering 与低秩适配",
+              "year": 2026,
+              "kind": "会议/预印本",
+              "summary": "用 Fisher/几何分析表示空间与激活干预，连接表示学习与可控生成。",
+              "sources": [
+                "fishback-2026",
+                "ng-lora-2026"
+              ]
+            }
           ]
         },
         {
           "id": "fnd.ml.statistics",
           "title": "模型评估与统计推断",
-          "summary": "模型评估决定“模型是否真的更好”，涉及数据划分、指标选择、重采样与不确定性量化。本主题覆盖交叉验证与自助法、假设检验与置信区间、效应量与多重比较，以及分布偏移下的评估陷阱，为基准比较和 A/B 实验提供统计工具。",
+          "summary": "模型评估决定“模型是否真的更好”，涉及数据划分、指标选择、重采样与不确定性量化。本主题覆盖交叉验证与自助法、假设检验与置信区间、效应量、多重比较与指标校准，为基准比较和 A/B 实验提供统计工具；分布偏移下的评估方法见相邻主题。",
           "aliases": [
             "模型评估",
             "Model Evaluation",
@@ -806,7 +1348,7 @@
             "交叉验证",
             "Bootstrap"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.math.probability",
             "fnd.ml.learning"
@@ -857,9 +1399,10 @@
               "summary": "假设检验量化观测差异是否超出随机波动，p 值与置信区间需配合效应量解读。比较多个模型时多重比较会膨胀假阳性，需校正或使用预注册与统一评估协议。",
               "keypoints": [
                 "原假设、p 值、第一/二类错误与检验功效",
-                "配对 t 检验、Wilcoxon 与 Nemenyi 检验",
+                "配对 t 检验、McNemar、Wilcoxon 与 Nemenyi 检验",
                 "效应量、置信区间与统计显著性的区别",
-                "多重比较校正（Bonferroni/FDR）与可复现性"
+                "Holm/Bonferroni、FDR 与多重比较校正",
+                "等价/非劣性检验、预注册与可复现性"
               ],
               "sources": [
                 "demsar-2006",
@@ -869,18 +1412,516 @@
             {
               "id": "fnd.ml.statistics.metrics-calibration",
               "title": "指标、校准与分布偏移",
-              "summary": "不同指标对应不同错误代价：精确率/召回率权衡类别不平衡，ROC-AUC 评估排序能力，校准衡量预测概率是否可信。分布偏移下平均指标可能掩盖子群失败。",
+              "summary": "不同指标对应不同错误代价：精确率/召回率权衡类别不平衡，PR-AUC 对正类稀少更敏感，校准衡量预测概率是否可信。本单元覆盖混淆矩阵、ROC/PR 曲线、Brier/ECE 与 proper scoring；分布偏移与选择性预测见分布偏移主题。",
               "keypoints": [
                 "混淆矩阵、精确率、召回率与 F1 的取舍",
-                "ROC-AUC 与 PR-AUC 对类别不平衡的敏感性",
-                "校准曲线、Brier 分数与温度缩放",
-                "协变量/标签偏移、子群评估与选择性预测"
+                "ROC-AUC 与 PR-AUC 的性质差异及类别不平衡",
+                "校准曲线、Brier 分数、ECE 与温度缩放",
+                "proper scoring rule 与概率预测评估",
+                "阈值选择、代价敏感决策与置信区间"
               ],
               "sources": [
                 "scikit-eval",
                 "nadeau-bengio-2003"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "评估与不确定性",
+              "standard": "能选择交叉验证/重采样方案并给出置信区间、效应量与多重比较校正。"
+            },
+            {
+              "capability": "指标与校准",
+              "standard": "能解释 ROC/PR、F1、Brier/ECE 的差异并设计代价敏感评估。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "评估误差棒与可信不确定性",
+              "year": 2024,
+              "kind": "预印本/综述",
+              "summary": "为 LLM 评估加入统计误差棒，并系统比较不确定性量化方法。",
+              "sources": [
+                "errorbars-2024",
+                "uncertainty-uq-2026"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fnd.ml.bayes",
+          "title": "贝叶斯推断与概率建模",
+          "summary": "贝叶斯推断以先验与似然构造后验，用后验预测量化不确定性。本主题覆盖概率图模型与层次贝叶斯、MCMC、变分推断、高斯过程与贝叶斯神经网络，讨论可计算性、近似误差、校准与 OOD 不确定性，并区分精确贝叶斯、近似推断与经验贝叶斯。",
+          "aliases": [
+            "贝叶斯推断",
+            "Bayesian Inference",
+            "概率图模型",
+            "Probabilistic Graphical Models",
+            "变分推断",
+            "MCMC"
+          ],
+          "status": "published",
+          "requires": [
+            "fnd.math.probability"
+          ],
+          "related": [
+            "fnd.ml.learning",
+            "fnd.ml.classical",
+            "fnd.dl.generative",
+            "fnd.ml.statistics"
+          ],
+          "sources": [
+            "bishop-prml",
+            "murphy-pml1",
+            "murphy-pml2",
+            "blei-2017-vi"
+          ],
+          "units": [
+            {
+              "id": "fnd.ml.bayes.foundations",
+              "title": "贝叶斯推断、概率图模型与证据",
+              "summary": "从先验、似然到后验与预测分布的完整推导；有向/无向概率图模型、因子图与条件独立提供建模语言；共轭族（Beta-Binomial、Dirichlet-Categorical、Normal-Inverse-Wishart）给出闭式更新，边缘似然用于模型比较，但高维与非线性模型需要近似推断。",
+              "keypoints": [
+                "贝叶斯定理、后验预测分布与决策",
+                "有向/无向图模型、因子图与 d-分离",
+                "共轭先验与超参数更新",
+                "边缘似然/证据、贝叶斯因子与模型比较",
+                "层次先验、经验贝叶斯、收缩与先验敏感性"
+              ],
+              "sources": [
+                "bishop-prml",
+                "murphy-pml1",
+                "murphy-pml2"
+              ]
+            },
+            {
+              "id": "fnd.ml.bayes.mcmc",
+              "title": "马尔可夫链蒙特卡洛：Metropolis–Hastings 到 HMC",
+              "summary": "MCMC 构造以目标后验为平稳分布的马尔可夫链，用样本平均近似后验积分。Metropolis–Hastings、Gibbs、HMC/NUTS 在维度、混合时间与梯度代价间权衡；诊断依赖有效样本量、多链 R-hat 与散度。",
+              "keypoints": [
+                "平稳分布、细致平衡与混合时间",
+                "Metropolis–Hastings 接受率与提议分布",
+                "Gibbs 采样与条件共轭结构",
+                "HMC/NUTS 的哈密顿动力学与自适应路径",
+                "收敛诊断、有效样本量、预热与偏差-方差"
+              ],
+              "sources": [
+                "metropolis-1953",
+                "hastings-1970",
+                "hoffman-2014-nuts",
+                "murphy-pml2"
+              ]
+            },
+            {
+              "id": "fnd.ml.bayes.vi",
+              "title": "变分推断、ELBO 与黑盒变分",
+              "summary": "变分推断用可优化分布族近似后验，最大化 ELBO 等价于最小化 KL(q||p)。平均场分解带来可计算性但低估后验方差；重参数化、控制变量与黑盒变分使梯度估计可扩展；与 MCMC 在近似方向、偏差和计算成本上形成两条路线。",
+              "keypoints": [
+                "ELBO 的 Jensen 与 KL 两种推导",
+                "平均场分解与坐标上升 VI",
+                "重参数化梯度与得分函数估计",
+                "黑盒变分、归一化流与分层近似",
+                "后验坍塌、mode-seeking 与贝叶斯深度学习"
+              ],
+              "sources": [
+                "blei-2017-vi",
+                "kingma-2014-vae",
+                "murphy-pml2"
+              ]
+            },
+            {
+              "id": "fnd.ml.bayes.gp",
+              "title": "高斯过程、核函数与贝叶斯非参数",
+              "summary": "高斯过程是函数空间上的贝叶斯模型，核函数编码先验，预测均值与方差有闭式解；边缘似然可用于核超参数学习。稀疏/诱导点近似把三次方复杂度降到可扩展规模，与核岭回归、SVM 和神经正切核共享核视角但推断语义不同。",
+              "keypoints": [
+                "高斯过程回归、预测均值与方差",
+                "核函数、平稳性与超参数边缘似然",
+                "高斯过程分类与拉普拉斯近似",
+                "稀疏/诱导点 GP 与大规模近似",
+                "与核岭回归、NTK 的联系及适用边界"
+              ],
+              "sources": [
+                "rasmussen-williams-2006-gpml",
+                "bishop-prml",
+                "murphy-pml2"
+              ]
+            },
+            {
+              "id": "fnd.ml.bayes.bnn",
+              "title": "贝叶斯神经网络、不确定性分解与校准",
+              "summary": "贝叶斯神经网络用分布权重刻画认知不确定性，可通过拉普拉斯近似、Bayes by Backprop、MC Dropout 与深度集成近似。认知/偶然不确定性分解、后验校准与 OOD 检测是核心目标，但后验近似质量与可扩展性仍是争议点。",
+              "keypoints": [
+                "贝叶斯神经网络与后验权重分布",
+                "拉普拉斯近似、Bayes by Backprop 与变分 BNN",
+                "MC Dropout、深度集成及其贝叶斯解释",
+                "认知/偶然不确定性分解与校准",
+                "OOD 检测、后验近似质量与证据边界"
+              ],
+              "sources": [
+                "blundell-2015-bayes-by-backprop",
+                "gal-2016-dropout-bayes",
+                "kendall-gal-2017",
+                "uncertainty-uq-2026",
+                "farquhar-2024-semantic-entropy"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "后验计算与近似",
+              "standard": "能推导共轭更新、MCMC 与 ELBO，并比较 VI/MCMC 的近似方向与代价。"
+            },
+            {
+              "capability": "不确定性建模",
+              "standard": "能区分认知/偶然不确定性，解释 GP/BNN/MC Dropout/深度集成的校准与边界。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "语义熵、校准与可信不确定性",
+              "year": 2024,
+              "kind": "同行评议/预印本",
+              "summary": "语义熵用于检测幻觉，新综述比较贝叶斯/集成/拉普拉斯等不确定性方法。",
+              "sources": [
+                "farquhar-2024-semantic-entropy",
+                "uncertainty-uq-2026"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fnd.ml.causal",
+          "title": "因果推断与因果机器学习",
+          "summary": "因果推断研究“如果干预会怎样”，区分相关与因果。本主题从因果图、d-分离与结构因果模型出发，覆盖潜在结果、识别假设、效应估计（元学习器、双重稳健/双重机器学习）与因果发现，并讨论因果表示学习及其假设边界。",
+          "aliases": [
+            "因果推断",
+            "Causal Inference",
+            "因果机器学习",
+            "Causal ML",
+            "do-演算"
+          ],
+          "status": "published",
+          "requires": [
+            "fnd.math.probability",
+            "fnd.ml.statistics"
+          ],
+          "related": [
+            "fnd.ml.classical",
+            "fnd.ml.shift",
+            "ev.res.experiment",
+            "ev.res.method"
+          ],
+          "sources": [
+            "pearl-2009-causality",
+            "peters-2017-causal-inference",
+            "hernan-robin-2020-whatif",
+            "kunzel-2019-metalearners"
+          ],
+          "units": [
+            {
+              "id": "fnd.ml.causal.graphs",
+              "title": "因果图、d-分离与结构因果模型",
+              "summary": "有向无环图编码条件独立与生成机制，d-分离给出图上的独立性判定；结构因果模型把每个变量写成外生噪声与父节点的函数，定义干预 do(X=x) 与反事实，为识别与估计提供语义。本单元聚焦因果图与 SCM，不展开通用概率图模型的推断算法。",
+              "keypoints": [
+                "有向无环图、贝叶斯网络与 d-分离",
+                "v-结构、马尔可夫等价类与忠实性",
+                "结构因果模型、结构方程与外生噪声",
+                "干预 do-算子、图手术与反事实",
+                "无环假设、未观测混杂与模型可检验性"
+              ],
+              "sources": [
+                "pearl-2009-causality",
+                "peters-2017-causal-inference"
+              ]
+            },
+            {
+              "id": "fnd.ml.causal.identification",
+              "title": "潜在结果、识别假设与 do-演算",
+              "summary": "Neyman–Rubin 潜在结果把因果效应定义为同一单位不同处理的潜在结果之差，随机化保证可识别；观测数据下需后门/前门准则、工具变量、断点回归或双重差分等识别策略，且都依赖不可检验假设。",
+              "keypoints": [
+                "潜在结果、ATE/ATT/CATE 与 SUTVA",
+                "随机实验、区组与整群随机化",
+                "后门准则、前门准则与 do-演算",
+                "工具变量、断点回归与双重差分",
+                "一致性、正性、可忽略性与敏感性分析"
+              ],
+              "sources": [
+                "pearl-2009-causality",
+                "hernan-robin-2020-whatif",
+                "pearl-1995-causal-diagrams",
+                "rubin-1974"
+              ]
+            },
+            {
+              "id": "fnd.ml.causal.estimation",
+              "title": "因果效应估计、元学习器与双重稳健",
+              "summary": "识别之后要在有限样本估计处理效应。倾向得分、匹配、IPW、双重稳健与双重机器学习提供不同偏差-方差权衡；T/S/X-learner 与因果森林面向异质效应，交叉拟合避免过拟合偏差，正性/重叠与敏感性分析决定结论可信度。",
+              "keypoints": [
+                "倾向得分、匹配、分层与逆概率加权",
+                "双重稳健与 Neyman 正交估计",
+                "元学习器（S/T/X）与异质效应 CATE",
+                "双重机器学习、交叉拟合与去偏",
+                "因果森林、置信区间、重叠诊断与敏感性"
+              ],
+              "sources": [
+                "kunzel-2019-metalearners",
+                "chernozhukov-2018-dml",
+                "athey-wager-2017-causal-forest",
+                "rosenbaum-rubin-1983"
+              ]
+            },
+            {
+              "id": "fnd.ml.causal.discovery",
+              "title": "因果发现、因果表示学习与稳健性",
+              "summary": "因果发现从观测数据推断图结构，PC/FCI、GES 与函数因果模型依赖忠实性、无未观测混杂等假设；因果表示学习希望从高维观测中恢复潜在因果因子，用于分布外泛化与可解释性，但其可识别性条件与 LLM 时代的应用仍在快速发展。",
+              "keypoints": [
+                "约束型因果发现（PC/FCI）与条件独立检验",
+                "分数型发现、GES 与马尔可夫等价类",
+                "函数因果模型、非高斯/非线性可识别性",
+                "因果表示学习、解耦与可识别性条件",
+                "干涉数据、稳健性、LLM 因果评估与假设边界"
+              ],
+              "sources": [
+                "peters-2017-causal-inference",
+                "scholkopf-2021-causal-rep",
+                "frauen-2026-causal-llm",
+                "zheng-2026-dsreg",
+                "causal-rl-survey-2025"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "因果识别",
+              "standard": "能写出因果图、潜在结果与识别假设，使用后门/前门/工具变量判断可识别性。"
+            },
+            {
+              "capability": "效应估计与发现",
+              "standard": "能选择元学习器/DML/因果森林估计 ATE/CATE，并识别因果发现的假设边界。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "因果方法用于 LLM 开发与评估",
+              "year": 2026,
+              "kind": "预印本",
+              "summary": "因果推断被用于数据配比、评估与潜在世界建模，因果 RL 综述连接序贯决策。",
+              "sources": [
+                "frauen-2026-causal-llm",
+                "zheng-2026-dsreg",
+                "causal-rl-survey-2025"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fnd.ml.shift",
+          "title": "分布偏移、鲁棒性与 OOD 泛化",
+          "summary": "训练与部署分布不一致是机器学习最常见的失败来源。本主题系统区分协变量偏移、标签偏移、概念偏移与子群偏移，覆盖重要性加权、领域适应、不变表示/IRM、OOD 检测、选择性预测与长尾学习，强调可识别性假设与基准设计。",
+          "aliases": [
+            "分布偏移",
+            "Distribution Shift",
+            "OOD 泛化",
+            "领域适应",
+            "长尾学习"
+          ],
+          "status": "published",
+          "requires": [
+            "fnd.ml.learning",
+            "fnd.ml.statistics"
+          ],
+          "related": [
+            "fnd.ml.representation",
+            "fnd.ml.causal",
+            "ev.eval.theory",
+            "core.posttrain.eval"
+          ],
+          "sources": [
+            "ben-david-2010-domains",
+            "sagawa-2020-group-dro",
+            "arjovsky-2019-irm",
+            "khan-2026-shift-survey"
+          ],
+          "units": [
+            {
+              "id": "fnd.ml.shift.taxonomy",
+              "title": "分布偏移的类型、假设与可识别性",
+              "summary": "按 P(X)、P(Y|X)、P(X|Y) 的变化区分协变量偏移、标签偏移、概念偏移与子群偏移；不同方法只在特定假设下有效，且从无标注目标域判断偏移类型本身往往不可识别。本单元给出统一分类、重要性权重来源与偏移检测的定位。",
+              "keypoints": [
+                "协变量/标签/概念/子群/领域偏移的定义",
+                "联合分布分解与偏移的可识别性",
+                "领域适应、领域泛化与持续学习设定",
+                "重要性权重 w(x)=p_t(x)/p_s(x) 及其方差",
+                "偏移检测、无标签性能估计与基准陷阱"
+              ],
+              "sources": [
+                "ben-david-2010-domains",
+                "quinonero-candela-2009-dataset-shift",
+                "khan-2026-shift-survey"
+              ]
+            },
+            {
+              "id": "fnd.ml.shift.correction",
+              "title": "重要性加权、协变量偏移与领域适应",
+              "summary": "协变量偏移下用密度比加权可得到无偏风险估计，密度比可通过分类器、核均值嵌入或概率模型估计；领域适应通过对齐特征分布（MMD、对抗、统计矩）学习域不变表示，但负迁移、支持重叠不足与标签偏移叠加会使对齐失败。",
+              "keypoints": [
+                "密度比估计与重要性加权风险",
+                "核均值嵌入、MMD 与最优传输对齐",
+                "对抗领域适应（DANN）与梯度反转",
+                "特征对齐的负迁移、支持重叠与诊断",
+                "测试时适应与无监督域适应"
+              ],
+              "sources": [
+                "ben-david-2010-domains",
+                "sugiyama-2012-density-ratio",
+                "ganin-2016-dann"
+              ]
+            },
+            {
+              "id": "fnd.ml.shift.invariance",
+              "title": "不变风险最小化、因果不变性与领域泛化",
+              "summary": "IRM 追求在各环境中同时最优的预测器，因果机制视角主张利用不变的因果特征而非伪相关；多环境数据、不变预测器与领域泛化的理论保证有限，实践中与 ERM 的对比结果不一，基准的域选择与超参搜索也常引发争议。",
+              "keypoints": [
+                "多环境风险、不变预测器与 IRM",
+                "因果不变性、反因果与伪相关/shortcut",
+                "VREx、group DRO 与多环境训练",
+                "IRM 的优化困难、理论局限与失败案例",
+                "领域泛化基准、DomainBed 式评估与争议"
+              ],
+              "sources": [
+                "arjovsky-2019-irm",
+                "sagawa-2020-group-dro",
+                "khan-2026-shift-survey"
+              ]
+            },
+            {
+              "id": "fnd.ml.shift.ood-selective",
+              "title": "OOD 检测、选择性预测与覆盖保证",
+              "summary": "OOD 检测用置信度、能量、距离或密度估计判断输入是否来自训练分布；选择性预测用拒识阈值换取覆盖-精度权衡，保形预测提供分布无关的覆盖保证。校准、子群评估与部署阈值选择决定这些方法能否真正降低风险。",
+              "keypoints": [
+                "置信度阈值、温度缩放与校准",
+                "基于能量/距离/密度的 OOD 检测",
+                "选择性预测、覆盖-风险曲线与拒识",
+                "保形预测与分布无关覆盖保证",
+                "子群评估、OOD 基准与失败模式"
+              ],
+              "sources": [
+                "yang-2021-ood-survey",
+                "hendrycks-2019-corruptions",
+                "ye-2021-ood-bench"
+              ]
+            },
+            {
+              "id": "fnd.ml.shift.longtail",
+              "title": "类别不平衡、长尾学习与子群公平性",
+              "summary": "长尾学习面对类别频率极端不均，重采样、重加权、logit adjustment 与解耦训练各有权衡；平均准确率会掩盖尾部类别的失败，需要 per-class、最差组与校准指标。子群评估与公平性要求把数据偏差和部署风险纳入训练目标。",
+              "keypoints": [
+                "长尾分布、不平衡率与尾部风险",
+                "重采样、重加权与 logit adjustment",
+                "解耦训练、分类器校准与表征学习",
+                "长尾指标、最差组与 per-class 评估",
+                "子群公平性、数据偏差与基础模型长尾"
+              ],
+              "sources": [
+                "menon-2020-logit-adjust",
+                "yang-2022-longtail-survey",
+                "koh-2020-wilds",
+                "sagawa-2020-group-dro"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "偏移诊断与校正",
+              "standard": "能区分协变量/标签/概念/子群偏移并选择密度比、领域适应或不变学习方法。"
+            },
+            {
+              "capability": "OOD 与长尾评估",
+              "standard": "能设计 OOD 检测、选择性预测与长尾/子群评估，解释覆盖-风险与校准权衡。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "从经典到基础模型的分布偏移统一视角",
+              "year": 2026,
+              "kind": "预印本综述",
+              "summary": "统一偏移术语、检测与适应方法，讨论基础模型时代的评估与部署挑战。",
+              "sources": [
+                "khan-2026-shift-survey"
+              ]
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "capability": "泛化与容量判断",
+          "standard": "能区分 VC/Rademacher/稳定性/PAC-Bayes 界及双下降现象，说明其适用条件与空洞风险。"
+        },
+        {
+          "capability": "优化算法分析",
+          "standard": "能推导 GD/SGD/动量/Adam 与预条件方法，解释收敛、方差、条件数与大规模优化权衡。"
+        },
+        {
+          "capability": "统计评估与因果推断",
+          "standard": "能设计带置信区间、多重比较校正的评估，并区分相关预测与因果干预的识别假设。"
+        },
+        {
+          "capability": "不确定性、偏移与鲁棒性",
+          "standard": "能选择贝叶斯/MCMC/VI/GP 或偏移校正/OOD/长尾方法，并评估校准与子群风险。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "语义熵与可信不确定性",
+          "year": 2024,
+          "kind": "同行评议/预印本",
+          "summary": "语义熵用于幻觉检测，新综述比较贝叶斯、集成与拉普拉斯等不确定性量化方法。",
+          "sources": [
+            "farquhar-2024-semantic-entropy",
+            "uncertainty-uq-2026"
+          ]
+        },
+        {
+          "title": "PAC-Bayes 与大模型的非空洞界",
+          "year": 2024,
+          "kind": "综述/预印本",
+          "summary": "从 PAC-Bayes 教程到 LLM 评估的紧界，尝试把先验/后验复杂度与真实泛化对齐。",
+          "sources": [
+            "alquier-2024-pacbayes",
+            "lamb-2026-pacbayes-llm-judges"
+          ]
+        },
+        {
+          "title": "分布偏移统一理论",
+          "year": 2026,
+          "kind": "预印本综述",
+          "summary": "统一经典与基础模型时代的偏移术语、检测与适应方法。",
+          "sources": [
+            "khan-2026-shift-survey"
+          ]
+        },
+        {
+          "title": "因果机器学习与 LLM 评估",
+          "year": 2026,
+          "kind": "预印本",
+          "summary": "因果方法被用于数据配比、评估与潜在世界建模，因果 RL 综述连接序贯决策。",
+          "sources": [
+            "frauen-2026-causal-llm",
+            "zheng-2026-dsreg",
+            "causal-rl-survey-2025"
+          ]
+        },
+        {
+          "title": "大规模优化器",
+          "year": 2025,
+          "kind": "会议/预印本",
+          "summary": "Muon、GaLore 等内存友好/正交化方法挑战 AdamW，证据边界与公平比较仍受关注。",
+          "sources": [
+            "liu-2025-muon",
+            "zhao-2024-galore",
+            "lion-2023"
           ]
         }
       ]
@@ -894,7 +1935,7 @@
         {
           "id": "fnd.dl.neural",
           "title": "神经网络与反向传播",
-          "summary": "神经网络通过多层非线性变换逼近复杂函数，反向传播用链式法则逆序复用中间梯度。本主题覆盖感知机到多层感知机、激活函数、反向传播推导、初始化、梯度流与残差连接，解释深度网络为何可训练、何时出现梯度消失或爆炸。",
+          "summary": "神经网络通过多层非线性变换逼近复杂函数，反向传播用链式法则逆序复用中间梯度。本主题覆盖感知机到多层感知机、激活函数、反向传播、初始化与梯度流，以及输出层、损失函数和概率校准，解释深度网络为何可训练、何时出现梯度消失或爆炸。",
           "aliases": [
             "神经网络",
             "Neural Networks",
@@ -902,7 +1943,7 @@
             "Backpropagation",
             "MLP"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.math.calculus",
             "fnd.math.linear",
@@ -927,7 +1968,8 @@
                 "感知机的线性决策边界与 XOR 不可分反例",
                 "隐藏层复合与特征重新表示",
                 "前向传播的矩阵形式与批量维度",
-                "万能逼近定理的连续函数假设与宽度代价"
+                "万能逼近定理的连续函数假设与宽度代价",
+                "输出层与损失：softmax/log-sum-exp、交叉熵、MSE 与校准"
               ],
               "sources": [
                 "goodfellow-dl",
@@ -956,7 +1998,7 @@
               "keypoints": [
                 "链式法则在任意计算图上的逆序组织",
                 "前向保存激活、反向累积伴随变量的过程",
-                "Jacobian-向量积避免显式计算完整 Jacobian",
+                "向量–Jacobian 积（VJP）避免显式计算完整 Jacobian；前向模式对应 JVP",
                 "数值梯度检验、有限差分与舍入误差"
               ],
               "sources": [
@@ -978,13 +2020,52 @@
                 "he-2015-prelu",
                 "he-2016-resnet"
               ]
+            },
+            {
+              "id": "fnd.dl.neural.loss-output",
+              "title": "输出层、损失函数与概率校准",
+              "summary": "输出层把隐藏表示映射为预测，损失函数定义优化目标。本单元比较回归与分类输出层、softmax 与 log-sum-exp 的数值稳定、交叉熵与最大似然的关系、MSE 与概率假设、类别不平衡下的重加权，以及 logits 校准与温度缩放。",
+              "keypoints": [
+                "回归/分类输出层与激活选择",
+                "softmax、log-sum-exp 与数值稳定性",
+                "交叉熵、最大似然与前向梯度 p−y",
+                "MSE、Huber 与不同噪声假设",
+                "类别不平衡、标签平滑、focal loss 与校准"
+              ],
+              "sources": [
+                "goodfellow-dl",
+                "bishop-dl",
+                "d2l"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "反向传播与梯度流",
+              "standard": "能推导计算图 VJP、初始化方差保持与残差梯度路径，诊断梯度消失/爆炸。"
+            },
+            {
+              "capability": "损失与输出设计",
+              "standard": "能解释 softmax/log-sum-exp、交叉熵/MSE、类别不平衡与校准对训练的影响。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "梯度流、层线性模型与模加法机制",
+              "year": 2026,
+              "kind": "预印本",
+              "summary": "用层线性近似、Fourier 特征与动力学分析反向传播训练中的特征出现。",
+              "sources": [
+                "layerwise-linear-2025",
+                "modular-grokking-2026"
+              ]
             }
           ]
         },
         {
           "id": "fnd.dl.architecture",
           "title": "深度网络架构与归一化",
-          "summary": "架构设计决定信息如何流动与复用：卷积利用局部性与平移不变性，循环模型共享时序参数，注意力建模任意依赖。本主题覆盖卷积与池化、归一化层、正则化、残差与注意力块，讨论归纳偏置、深度宽度与设计取舍。",
+          "summary": "架构设计决定信息如何流动与复用：卷积利用局部性与平移不变性，循环模型共享时序参数，状态空间与注意力建模长程依赖。本主题覆盖卷积与池化、归一化层、正则化、残差与架构谱系、序列架构与混合模型，讨论归纳偏置、深度宽度与设计取舍。",
           "aliases": [
             "深度网络架构",
             "CNN",
@@ -992,7 +2073,7 @@
             "Normalization",
             "Residual Block"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.dl.neural"
           ],
@@ -1025,16 +2106,18 @@
             {
               "id": "fnd.dl.architecture.normalization",
               "title": "批归一化、层归一化与 RMSNorm",
-              "summary": "归一化层稳定每层分布，允许更大学习率与更深网络。BatchNorm 用批统计量，训练/推理不同；LayerNorm 对单样本特征归一化，适配变长序列与 Transformer。",
+              "summary": "归一化层稳定激活尺度、改善优化条件，允许更大学习率与更深网络。BatchNorm 使用批统计量，训练/推理不同；LayerNorm 对单样本特征归一化，适配变长序列与 Transformer；后续研究认为其收益主要来自平滑优化景观，而非简单消除内部协变量偏移。",
               "keypoints": [
                 "BatchNorm 的批均值/方差与可学习缩放",
                 "训练与推理阶段统计量不一致及移动平均",
-                "LayerNorm 对通道维归一化与序列长度无关",
-                "Pre-LN/Post-LN 与 RMSNorm 的稳定性取舍"
+                "LayerNorm 对通道维归一化、GroupNorm/RMSNorm 与序列长度无关",
+                "Pre-LN/Post-LN 的稳定性取舍与核心边界",
+                "归一化收益来源的再审视：ICS 解释的局限与优化景观"
               ],
               "sources": [
                 "ioffe-2015",
-                "ba-2016"
+                "ba-2016",
+                "santurkar-2018-bn"
               ]
             },
             {
@@ -1042,10 +2125,11 @@
               "title": "Dropout、权重衰减与数据增强",
               "summary": "正则化通过噪声、约束或数据变换限制模型对训练集的依赖。Dropout 随机屏蔽单元抑制共适应，权重衰减施加参数先验，数据增强把领域不变性注入训练分布。",
               "keypoints": [
-                "Dropout 的训练随机性与推理缩放",
-                "倒置 Dropout 与模型集成解释",
+                "Dropout 的训练随机性与倒置 Dropout 的缩放",
+                "Dropout 与模型集成的近似解释",
                 "L2 权重衰减与高斯先验的对应",
-                "数据增强、标签平滑与早停的适用边界"
+                "数据增强、Mixup/CutMix、标签平滑与早停的适用边界",
+                "大模型训练中 Dropout 作用下降的经验观察"
               ],
               "sources": [
                 "hinton-2012-dropout",
@@ -1055,16 +2139,58 @@
             {
               "id": "fnd.dl.architecture.blocks-attention",
               "title": "残差块、注意力块与架构谱系",
-              "summary": "残差块便于堆叠深层网络，瓶颈结构以 1×1 卷积降维；注意力块用 token 加权混合替代卷积局部窗口。CNN、RNN 与 Transformer 的归纳偏置与并行性各异。",
+              "summary": "残差块、瓶颈结构与注意力块代表不同的归纳偏置：CNN 利用局部性与平移等变，RNN 共享时序参数，注意力提供全局依赖与并行性。本单元比较架构谱系在参数效率、数据需求、并行性与长度外推上的取舍；注意力计算细节见 core.arch.attention。",
               "keypoints": [
-                "ResNet 瓶颈块与 1×1 卷积压缩",
-                "注意力块的 Q/K/V 混合与全局感受野",
-                "CNN 局部性、RNN 时序递推、Transformer 并行性",
-                "架构选择的参数效率、数据需求与长度外推"
+                "ResNet 残差/瓶颈块与深度可训练性的结构演化",
+                "CNN 局部性、RNN 时序递推、Transformer 全局注意力的归纳偏置比较",
+                "参数效率、数据需求、并行性与长度外推的权衡",
+                "混合架构与模块化堆叠的设计空间",
+                "架构选择取决于先验与数据规模的匹配，而非越通用越好"
               ],
               "sources": [
                 "he-2016-resnet",
                 "vaswani-2017"
+              ]
+            },
+            {
+              "id": "fnd.dl.architecture.sequence",
+              "title": "序列架构、状态空间模型与混合架构",
+              "summary": "从 RNN 到线性注意力、状态空间模型（S4/Mamba）与混合 Transformer，序列架构在并行训练、长程记忆、推理状态与复杂度之间取舍；选择性状态空间与门控/卷积混合给出线性时间建模的不同路径。本单元只梳理架构谱系与归纳偏置，细节与工程实现分别见 fnd.nlp.seq2seq 与 core.arch.efficient。",
+              "keypoints": [
+                "序列建模的并行性、状态与复杂度谱系",
+                "线性注意力、核化与循环化对偶",
+                "S4 的结构化状态空间与长卷积",
+                "选择性状态空间、Mamba 与硬件感知扫描",
+                "混合架构（Jamba/Transformer-Mamba）与长上下文评估边界"
+              ],
+              "sources": [
+                "hippo-2020",
+                "s4-2021",
+                "mamba-2023",
+                "mamba2-2024",
+                "jamba-2024"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "架构归纳偏置",
+              "standard": "能比较 CNN/RNN/注意力/GNN/SSM 的局部性、等变性、并行性与数据需求。"
+            },
+            {
+              "capability": "归一化与正则化",
+              "standard": "能解释 BN/LN/RMSNorm、Dropout、权重衰减与数据增强的机制和边界。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "状态空间模型与混合序列架构",
+              "year": 2024,
+              "kind": "会议/预印本",
+              "summary": "Mamba-2 的结构化对偶与 Jamba 的 Transformer-Mamba 混合展示线性时间序列建模的工程取舍。",
+              "sources": [
+                "mamba2-2024",
+                "jamba-2024"
               ]
             }
           ]
@@ -1072,7 +2198,7 @@
         {
           "id": "fnd.dl.generative",
           "title": "生成模型基础",
-          "summary": "生成模型学习数据分布以便采样、密度估计与表征。本主题覆盖自回归分解、隐变量模型（VAE）、生成对抗网络（GAN）、扩散与流匹配的基本目标函数，比较似然、对抗与去噪三条路线的优劣、训练稳定性与评估困难。",
+          "summary": "生成模型学习数据分布以便采样、密度估计与表征。本主题覆盖自回归分解、隐变量模型（VAE）、生成对抗网络（GAN）、归一化流与能量模型五条路线，比较似然、对抗、可逆变换与能量的优劣、训练稳定性与评估困难；扩散与流匹配的详细理论见“扩散模型与流匹配”主题。",
           "aliases": [
             "生成模型",
             "Generative Models",
@@ -1080,7 +2206,7 @@
             "GAN",
             "Diffusion"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.math.probability",
             "fnd.dl.neural"
@@ -1102,8 +2228,8 @@
               "keypoints": [
                 "链式分解 p(x)=∏p(x_t|x_<t)",
                 "教师强制训练与时间步并行化",
-                "自回归采样的顺序性与延迟",
-                "WaveNet 等离散/连续序列生成例子"
+                "自回归采样的顺序性与误差累积",
+                "WaveNet 等离散序列生成例子；连续波形需量化或密度建模"
               ],
               "sources": [
                 "oord-2016-wavenet",
@@ -1113,7 +2239,7 @@
             {
               "id": "fnd.dl.generative.vae-elbo",
               "title": "隐变量模型与变分自编码器",
-              "summary": "VAE 引入连续隐变量，用变分分布近似不可解的后验，最大化证据下界（ELBO）。重参数化技巧使采样可导，ELBO 在重建质量与后验 KL 之间权衡。",
+              "summary": "VAE 引入连续隐变量，用变分分布近似不可解的后验，最大化证据下界（ELBO=重建项−KL）。重参数化技巧使采样可导，ELBO 在重建质量与后验 KL 之间权衡；一般变分推断算法见 fnd.ml.bayes.vi。",
               "keypoints": [
                 "边际似然不可解与变分近似",
                 "ELBO=重建项−KL(q||p) 的推导结构",
@@ -1141,18 +2267,62 @@
               ]
             },
             {
-              "id": "fnd.dl.generative.diffusion-flow",
-              "title": "扩散、去噪与流匹配",
-              "summary": "扩散模型定义前向加噪马尔可夫链，学习逆向去噪过程；训练目标可简化为预测噪声的加权平方误差。它用多步迭代换取稳定训练与高样本质量，代价是采样步数。",
+              "id": "fnd.dl.generative.flows",
+              "title": "归一化流、可逆变换与变量替换",
+              "summary": "归一化流用可逆变换把简单分布映射为复杂分布，借变量替换公式得到精确似然；耦合层、自回归流与连续流在可逆性、雅可比计算与表达能力间权衡，是理解生成建模、变分推断与扩散/流匹配的重要桥梁。",
               "keypoints": [
-                "前向扩散过程与闭式高斯转移",
-                "逆向去噪网络与简化噪声预测损失",
-                "采样加速：DDIM、蒸馏与流匹配",
-                "与 score matching、连续时间流的联系"
+                "变量替换公式与精确对数似然",
+                "可逆耦合层（RealNVP/Glow）与雅可比计算",
+                "自回归流与掩码卷积（MAF/IAF）",
+                "连续归一化流与神经常微分方程",
+                "可逆性约束、维度压缩与生成质量权衡"
               ],
               "sources": [
-                "ddpm-2020",
-                "murphy-pml2"
+                "rezende-2015-flows",
+                "dinh-2016-realnvp",
+                "goodfellow-dl"
+              ]
+            },
+            {
+              "id": "fnd.dl.generative.ebm",
+              "title": "能量模型、Hopfield 网络与生成建模统一视角",
+              "summary": "能量模型用未归一化势函数定义概率分布，通过对比散度、分数匹配或 MCMC 采样学习；Hopfield 网络把记忆编码为能量极小点，现代连续 Hopfield 与注意力、扩散/score 模型存在深层联系，但配分函数不可解与采样慢是核心困难。",
+              "keypoints": [
+                "能量函数、配分函数与 Boltzmann 分布",
+                "对比散度、受限 Boltzmann 机与训练困难",
+                "Hopfield 网络、能量极小点与记忆容量",
+                "现代 Hopfield、注意力与能量视角",
+                "与 score-based/diffusion 模型的统一与差异"
+              ],
+              "sources": [
+                "lecun-2006-ebm",
+                "hopfield-1982",
+                "hinton-2006-rbm",
+                "ramsauer-2020-hopfield",
+                "du-2019-ebm"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "生成模型家族",
+              "standard": "能比较自回归、VAE、GAN、归一化流与能量模型的似然、训练稳定性与样本质量。"
+            },
+            {
+              "capability": "目标函数推导",
+              "standard": "能推导 ELBO、GAN 最优判别器、变量替换与对比散度并说明假设。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "生成路线与连续流/能量的统一",
+              "year": 2024,
+              "kind": "预印本/经典",
+              "summary": "流匹配指南、能量模型与现代 Hopfield 把生成、score 与注意力联系在同一几何视角下。",
+              "sources": [
+                "flow-matching-guide-2024",
+                "du-2019-ebm",
+                "ramsauer-2020-hopfield"
               ]
             }
           ]
@@ -1168,7 +2338,7 @@
             "超参数",
             "混合精度"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.dl.neural",
             "fnd.ml.optimization"
@@ -1204,9 +2374,10 @@
               "summary": "学习率是最敏感的超参数：过大导致发散，过小导致停滞。大 batch 训练需要线性缩放学习率并配合 warmup 稳定早期，余弦退火、阶梯衰减与热重启在训练后期降低噪声。",
               "keypoints": [
                 "学习率过大/过小的损失曲线特征",
-                "线性学习率缩放规则与 warmup 迭代",
-                "余弦退火、阶梯衰减与 SGDR 热重启",
-                "AdamW 下学习率与权重衰减的解耦设置"
+                "线性缩放作为经验规则、临界批大小与失效条件",
+                "warmup、余弦退火、WSD 与阶梯衰减",
+                "AdamW 下学习率与权重衰减的解耦设置",
+                "μP/超参迁移与不同规模训练的适配"
               ],
               "sources": [
                 "goyal-2017-largebatch",
@@ -1243,6 +2414,28 @@
                 "d2l"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "训练诊断",
+              "standard": "能用小批量过拟合、损失/梯度范数曲线与消融实验定位实现或优化问题。"
+            },
+            {
+              "capability": "稳定扩展",
+              "standard": "能解释学习率调度、混合精度/损失缩放、梯度裁剪与批大小缩放的适用条件。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "低精度训练与缩放律",
+              "year": 2024,
+              "kind": "预印本",
+              "summary": "精度作为可预测变量进入缩放律，混合精度、损失缩放与数值稳定性成为规模训练核心。",
+              "sources": [
+                "precision-scaling-2024",
+                "pytorch-amp"
+              ]
+            }
           ]
         },
         {
@@ -1255,7 +2448,7 @@
             "Autograd",
             "Deep Learning Framework"
           ],
-          "status": "practice",
+          "status": "published",
           "requires": [
             "fnd.dl.neural",
             "fnd.math.linear"
@@ -1346,6 +2539,493 @@
                 "cs336"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "自动微分机制",
+              "standard": "能解释动态图、叶子张量、梯度累积、VJP 与推理模式。"
+            },
+            {
+              "capability": "高效训练实现",
+              "standard": "能说明 AMP、DataLoader、torch.compile、检查点与最小 GPT 的工程机制。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "编译、自动微分与性能工程",
+              "year": 2025,
+              "kind": "官方文档",
+              "summary": "torch.compile、autograd 与 AMP 把动态图逐步编译为高效内核，同时保留可调试性边界。",
+              "sources": [
+                "pytorch-compile",
+                "pytorch-autograd"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fnd.dl.diffusion",
+          "title": "扩散模型与流匹配",
+          "summary": "扩散模型定义前向加噪的马尔可夫链并学习逆向去噪；从变分下界与去噪分数匹配出发，可统一到连续时间 SDE/ODE 与流匹配。本主题覆盖前向过程、训练目标、采样器与加速、条件生成与 guidance，以及概率流与流匹配，讨论似然、采样质量与理论联系。",
+          "aliases": [
+            "扩散模型",
+            "Diffusion Models",
+            "流匹配",
+            "Flow Matching",
+            "score matching",
+            "DDPM"
+          ],
+          "status": "published",
+          "requires": [
+            "fnd.dl.generative",
+            "fnd.math.probability"
+          ],
+          "related": [
+            "fnd.math.information",
+            "fnd.ml.bayes",
+            "core.mm.generation",
+            "core.arch.attention"
+          ],
+          "sources": [
+            "ddpm-2020",
+            "song-2021-sde",
+            "flowmatching-2022",
+            "mirafzali-2026-diffusion-survey"
+          ],
+          "units": [
+            {
+              "id": "fnd.dl.diffusion.forward",
+              "title": "前向扩散、变分下界与闭式高斯转移",
+              "summary": "前向过程逐步向数据加入高斯噪声，任意时刻边缘有闭式表达；逆向过程用神经网络参数化高斯转移，变分下界可分解为逐时刻 KL 与重建项。DDPM 原始 ELBO 的每一项含时间权重，去掉权重后的简化目标才是等权噪声 MSE。",
+              "keypoints": [
+                "前向马尔可夫链、β_t 调度与闭式边缘 q(x_t|x_0)",
+                "逆过程参数化与变分下界分解",
+                "原始加权 ELBO 与简化等权噪声 MSE 的区别",
+                "噪声预测、x_0 预测与信噪比参数化",
+                "连续时间极限、最初与 VAE 层次隐变量的关系"
+              ],
+              "sources": [
+                "sohl-dickstein-2015",
+                "ddpm-2020",
+                "dhariwal-2021-diffusion"
+              ]
+            },
+            {
+              "id": "fnd.dl.diffusion.score",
+              "title": "去噪分数匹配、Score SDE 与概率流 ODE",
+              "summary": "扩散模型可视为学习数据对数密度的梯度（score）。去噪分数匹配避免显式计算配分函数，噪声预测与 score 通过信噪比对应；连续时间下前向 SDE 的逆向 SDE 由 score 驱动，概率流 ODE 给出确定性采样，并与 DDPM 噪声预测建立等价关系。",
+              "keypoints": [
+                "score 函数 ∇_x log p_t(x) 与退火 Langevin",
+                "去噪分数匹配与去噪自编码器",
+                "噪声预测参数化与 score 的对应",
+                "score SDE、Fokker–Planck 与逆向 SDE",
+                "概率流 ODE 与确定性采样"
+              ],
+              "sources": [
+                "song-2019-ncsn",
+                "song-2021-sde",
+                "vincent-2011-denoising",
+                "ddpm-2020"
+              ]
+            },
+            {
+              "id": "fnd.dl.diffusion.sampling",
+              "title": "采样器、DDIM、高阶求解器与蒸馏加速",
+              "summary": "从 DDPM 的数百步祖先采样到 DDIM 的确定性非马尔可夫采样，再到高阶 ODE 求解器、EDM 参数化、一致性模型与渐进蒸馏，采样加速在步数、质量与多样性之间取舍。误差分析需区分离散化误差与分数估计误差。",
+              "keypoints": [
+                "祖先采样与 DDPM 离散反向过程",
+                "DDIM 非马尔可夫族与确定性采样",
+                "高阶 ODE 求解器、DPM-Solver 与 EDM 参数化",
+                "渐进蒸馏、一致性模型与少步生成",
+                "采样步数、FID/似然、多样性与误差来源"
+              ],
+              "sources": [
+                "ddpm-2020",
+                "song-2021-ddim",
+                "karras-2022-edm",
+                "song-2023-consistency",
+                "salimans-2022-progressive-distill"
+              ]
+            },
+            {
+              "id": "fnd.dl.diffusion.guidance",
+              "title": "条件生成、分类器 Guidance 与 CFG",
+              "summary": "条件生成通过分类器 guidance、classifier-free guidance 或交叉注意力注入条件；CFG 在条件与无条件噪声预测之间插值，以牺牲多样性换取条件一致性。本单元推导 guidance 的 score 解释、训练目标与条件 dropout，并讨论 guidance scale 的权衡。",
+              "keypoints": [
+                "条件扩散与 score 的 Bayes 分解",
+                "分类器 guidance 的梯度修正",
+                "classifier-free guidance 与条件 dropout",
+                "交叉注意力与条件注入架构",
+                "guidance scale、多样性-保真度权衡与评估"
+              ],
+              "sources": [
+                "cfg-2022",
+                "dhariwal-2021-diffusion",
+                "ddpm-2020"
+              ]
+            },
+            {
+              "id": "fnd.dl.diffusion.flow",
+              "title": "流匹配、Rectified Flow 与概率路径",
+              "summary": "流匹配直接回归沿概率路径的速度场，把噪声分布沿连续时间 ODE 传输到数据分布；条件流匹配、rectified flow 与随机插值给出不同路径设计，直线化可减少采样步数。与扩散的联系在于共享概率路径与 score/速度场对偶，区别在于目标与采样几何。",
+              "keypoints": [
+                "连续流、速度场与连续性方程",
+                "条件流匹配与边际流匹配目标",
+                "概率路径、最优传输耦合与直线化",
+                "Rectified Flow、随机插值与蒸馏",
+                "与扩散/score 的对偶、训练稳定性与采样效率"
+              ],
+              "sources": [
+                "flowmatching-2022",
+                "rectifiedflow-2022",
+                "flow-matching-guide-2024",
+                "unified-diffusion-view-2026"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "扩散目标推导",
+              "standard": "能推导 DDPM ELBO、简化噪声损失与 score/去噪分数匹配的等价关系。"
+            },
+            {
+              "capability": "采样与条件生成",
+              "standard": "能比较 DDIM/高阶采样/蒸馏/CFG/流匹配的步数、质量与多样性权衡。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "扩散/流匹配的几何与测度统一",
+              "year": 2026,
+              "kind": "预印本综述",
+              "summary": "从 SDE/ODE、概率路径与测度论统一扩散、score 与流匹配，梳理采样器与理论边界。",
+              "sources": [
+                "mirafzali-2026-diffusion-survey",
+                "unified-diffusion-view-2026",
+                "flow-matching-guide-2024"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fnd.dl.theory",
+          "title": "深度学习理论",
+          "summary": "深度学习理论研究深度网络为何能表达、优化与泛化。本主题覆盖函数逼近与深度分离、无限宽极限与神经正切核、特征学习与损失景观、过参数化下的双下降与良性过拟合，以及经验规律与严格理论之间的差距。",
+          "aliases": [
+            "深度学习理论",
+            "Deep Learning Theory",
+            "NTK",
+            "神经正切核",
+            "双下降"
+          ],
+          "status": "published",
+          "requires": [
+            "fnd.ml.learning",
+            "fnd.dl.neural"
+          ],
+          "related": [
+            "fnd.ml.optimization",
+            "fnd.math.highdim",
+            "core.arch.theory"
+          ],
+          "sources": [
+            "jacot-2018-ntk",
+            "zhang-2017-rethinking",
+            "nakkiran-2020-double-descent",
+            "chizat-2019-lazy"
+          ],
+          "units": [
+            {
+              "id": "fnd.dl.theory.approximation",
+              "title": "表示能力、万能逼近与深度分离",
+              "summary": "万能逼近定理说明单隐层网络可逼近紧集上的连续函数，但所需宽度可能指数增长；深度网络通过组合与层次结构获得更高表达效率，深度分离结果刻画深度相对宽度的优势及其假设限制。表达存在性不等于可学习性。",
+              "keypoints": [
+                "万能逼近定理与激活函数、紧域条件",
+                "宽度-深度权衡与参数计数",
+                "深度分离与分层组合表达",
+                "结构归纳偏置与等变表示",
+                "表达存在性与梯度可学习性的差距"
+              ],
+              "sources": [
+                "cybenko-1989",
+                "hornik-1991",
+                "telgarsky-2016-depth",
+                "goodfellow-dl"
+              ]
+            },
+            {
+              "id": "fnd.dl.theory.ntk",
+              "title": "无限宽极限、神经正切核与特征学习",
+              "summary": "当网络宽度趋于无穷且学习率按比例缩放时，训练输出近似为关于初始参数的线性模型，其核为神经正切核（NTK）；NTK 给出核回归式收敛与泛化分析，但依赖“惰性训练”假设。有限宽的真实网络会进入特征学习（rich）区域，NTK 不能完整解释。",
+              "keypoints": [
+                "无限宽极限与高斯过程等价",
+                "神经正切核定义与梯度流",
+                "核回归视角、泛化界与 μP 缩放",
+                "惰性（lazy）vs 丰富（rich）训练区域",
+                "NTK 的适用边界、特征学习与争议"
+              ],
+              "sources": [
+                "jacot-2018-ntk",
+                "chizat-2019-lazy",
+                "allen-zhu-2019-convergence",
+                "grokking-lazy-2024",
+                "layerwise-linear-2025"
+              ]
+            },
+            {
+              "id": "fnd.dl.theory.landscape",
+              "title": "损失景观、隐式偏置与优化动力学",
+              "summary": "深度学习损失非凸，但过参数化使大多局部极小具有相近或较低损失；损失景观的平坦/尖锐、模式连通性与 Hessian 谱刻画优化难度，梯度下降的隐式偏置与参数化对称性决定最终解。本单元聚焦深网特有几何，优化算法细节见 fnd.ml.optimization。",
+              "keypoints": [
+                "局部极小、鞍点与临界点几何",
+                "平坦/尖锐极小与泛化的争议",
+                "模式连通性与线性插值",
+                "隐式偏置、最小范数解与参数化对称性",
+                "边缘稳定性（edge of stability）与学习率动力学"
+              ],
+              "sources": [
+                "li-2018-loss-landscape",
+                "neyshabur-2017-generalization",
+                "jacot-2018-ntk"
+              ]
+            },
+            {
+              "id": "fnd.dl.theory.generalization",
+              "title": "过参数化、双下降、良性过拟合与 Grokking",
+              "summary": "经典容量界预测过参数化必过拟合，但深度网络可拟合随机标签仍泛化；双下降曲线在插值阈值处出现峰值后再次下降，良性过拟合与隐式正则解释部分现象，grokking 则展示延迟泛化的相变。本单元聚焦深网机制，双下降的现象定义与统计视角见 fnd.ml.learning.overparameterization。",
+              "keypoints": [
+                "随机标签记忆与经典容量界冲突",
+                "插值解、最小范数与良性过拟合",
+                "双下降的模型/样本/训练轮次维度",
+                "grokking 相变、延迟泛化与机制解释",
+                "数据几何、标签噪声与样本复杂度"
+              ],
+              "sources": [
+                "zhang-2017-rethinking",
+                "nakkiran-2020-double-descent",
+                "belkin-2019-double-descent-weak",
+                "bartlett-2020-benign",
+                "power-2022-grokking",
+                "nanda-2023-grokking",
+                "modular-grokking-2026",
+                "belkin-2019-reconciling"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "逼近与 NTK",
+              "standard": "能区分万能逼近、深度分离与 NTK/惰性假设，并解释特征学习为何超出 NTK。"
+            },
+            {
+              "capability": "泛化现象解释",
+              "standard": "能用良性过拟合、双下降与 grokking 讨论过参数化下的泛化机制与争议。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "Grokking、特征学习与动力学理论",
+              "year": 2024,
+              "kind": "会议/预印本",
+              "summary": "从惰性到丰富训练、层线性模型与模加法机制，推进对延迟泛化与特征出现的研究。",
+              "sources": [
+                "grokking-lazy-2024",
+                "layerwise-linear-2025",
+                "modular-grokking-2026"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fnd.dl.gnn",
+          "title": "图神经网络与几何深度学习",
+          "summary": "图神经网络在非欧几里得结构上学习节点、边与图的表示。本主题从消息传递范式与 WL 表达能力出发，覆盖谱图卷积、GCN、GraphSAGE/GAT、图 Transformer、过平滑与过挤压，并延伸到等变网络、几何深度学习与图生成。",
+          "aliases": [
+            "图神经网络",
+            "Graph Neural Networks",
+            "GNN",
+            "几何深度学习",
+            "GCN"
+          ],
+          "status": "published",
+          "requires": [
+            "fnd.dl.neural",
+            "fnd.math.linear",
+            "fnd.math.discrete"
+          ],
+          "related": [
+            "fnd.dl.architecture",
+            "fnd.ml.representation",
+            "app.rag.structured"
+          ],
+          "sources": [
+            "kipf-2017-gcn",
+            "hamilton-2017-graphsage",
+            "velickovic-2018-gat",
+            "bronstein-2021-geometric"
+          ],
+          "units": [
+            {
+              "id": "fnd.dl.gnn.message-passing",
+              "title": "图表示、消息传递与 WL 表达能力",
+              "summary": "图由节点、边与邻接结构组成；消息传递范式通过聚合邻居消息更新节点表示，GIN 证明在足够条件下其表达能力等价于 1-WL 测试，无法区分某些正则图，并受过度压缩与长程依赖限制。",
+              "keypoints": [
+                "图的表示、邻接矩阵与置换等变性",
+                "消息传递框架与聚合/更新函数",
+                "WL 测试、GIN 与 1-WL 表达能力上界",
+                "过度压缩（over-squashing）与长程信息瓶颈",
+                "图级任务、读出函数与高阶结构"
+              ],
+              "sources": [
+                "gilmer-2017-mpnn",
+                "xu-2019-gin",
+                "battaglia-2018-relational",
+                "alon-yahav-2021-bottleneck"
+              ]
+            },
+            {
+              "id": "fnd.dl.gnn.spectral",
+              "title": "谱图理论、谱卷积与过平滑",
+              "summary": "图拉普拉斯矩阵的特征基给出图上的傅里叶变换，谱卷积通过截断多项式/Chebyshev 近似实现局部化；GCN 用一阶近似简化传播，深层堆叠导致节点表示趋同（过平滑），残差与归一化无法完全消除。",
+              "keypoints": [
+                "图拉普拉斯、特征值与谱图理论",
+                "谱卷积与 Chebyshev 多项式近似",
+                "GCN 的一阶近似与重归一化",
+                "过平滑、过压缩与深度限制",
+                "谱与空间方法的等价与差异"
+              ],
+              "sources": [
+                "bruna-2014-spectral",
+                "defferrard-2016-chebnet",
+                "kipf-2017-gcn",
+                "oono-2020-oversmoothing",
+                "li-2018-gcn-oversmoothing"
+              ]
+            },
+            {
+              "id": "fnd.dl.gnn.attention",
+              "title": "GraphSAGE、GAT 与图 Transformer",
+              "summary": "面向大图与归纳学习，GraphSAGE 采样邻居并聚合，GAT 用注意力加权邻居，图 Transformer 引入全局注意力并编码结构偏置；各方法在可扩展性、表达能力与位置/结构编码上权衡。",
+              "keypoints": [
+                "归纳学习、邻居采样与 GraphSAGE",
+                "图注意力、多头与边特征",
+                "图 Transformer 与结构/位置编码",
+                "局部消息传递与全局注意力的混合架构",
+                "大规模图、采样偏置与表达力争议"
+              ],
+              "sources": [
+                "hamilton-2017-graphsage",
+                "velickovic-2018-gat",
+                "ying-2021-graphormer",
+                "higher-order-graph-transformer-2024",
+                "gnn-global-readout-2026"
+              ]
+            },
+            {
+              "id": "fnd.dl.gnn.geometric",
+              "title": "等变与不变网络、几何深度学习与图生成",
+              "summary": "几何深度学习把对称群与等变性作为归纳偏置：CNN 对平移、GNN 对置换、群等变网络对旋转/反射；等变层通过群表示与特征场构造，图生成则需建模节点/边集合的分布与排列不变性。",
+              "keypoints": [
+                "群、群作用、等变与不变特征",
+                "群等变卷积与 Steerable CNN",
+                "几何图神经网络、流形与点云",
+                "图生成、图匹配与置换不变性",
+                "分子/蛋白质/物理应用与分布外泛化"
+              ],
+              "sources": [
+                "bronstein-2021-geometric",
+                "cohen-welling-2016-gconv",
+                "zaheer-2017-deepsets",
+                "scarselli-2009-gnn",
+                "gnn-modal-logic-2026"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "消息传递与表达力",
+              "standard": "能用 WL 测试解释 GNN 的表达上界以及过平滑/过挤压的成因。"
+            },
+            {
+              "capability": "图架构与几何先验",
+              "standard": "能比较 GCN/GAT/图 Transformer 与等变几何网络的设计取舍。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "高阶图 Transformer 与全局读出表达力",
+              "year": 2024,
+              "kind": "会议/预印本",
+              "summary": "研究高阶图 Transformer 的设计空间、全局读出对 GNN 表达力的提升，以及 GNN 与模态逻辑的联系。",
+              "sources": [
+                "higher-order-graph-transformer-2024",
+                "gnn-global-readout-2026",
+                "gnn-modal-logic-2026"
+              ]
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "capability": "反向传播与可训练性",
+          "standard": "能推导 VJP、初始化方差保持与残差梯度路径，诊断梯度消失/爆炸与训练故障。"
+        },
+        {
+          "capability": "架构与归纳偏置",
+          "standard": "能比较 CNN/RNN/注意力/GNN/SSM 的局部性、等变性、并行性与数据需求。"
+        },
+        {
+          "capability": "生成建模与采样",
+          "standard": "能区分自回归/VAE/GAN/流/能量/扩散的目标函数、训练稳定性与评估方法。"
+        },
+        {
+          "capability": "理论边界判断",
+          "standard": "能用逼近、NTK/特征学习、损失景观与双下降/grokking 讨论理论结论的适用范围。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "扩散与流匹配的理论统一",
+          "year": 2026,
+          "kind": "预印本综述",
+          "summary": "从 SDE/ODE、概率路径与测度论统一扩散、score 与流匹配。",
+          "sources": [
+            "mirafzali-2026-diffusion-survey",
+            "unified-diffusion-view-2026",
+            "flow-matching-guide-2024"
+          ]
+        },
+        {
+          "title": "Grokking 与惰性—丰富训练转变",
+          "year": 2024,
+          "kind": "会议/预印本",
+          "summary": "延迟泛化被解释为从惰性核区域到特征学习区域的转变，层线性模型与模加法机制提供可分析案例。",
+          "sources": [
+            "grokking-lazy-2024",
+            "layerwise-linear-2025",
+            "modular-grokking-2026"
+          ]
+        },
+        {
+          "title": "高阶图 Transformer 与 GNN 表达力",
+          "year": 2024,
+          "kind": "会议/预印本",
+          "summary": "高阶图 Transformer、全局读出与模态逻辑刻画 GNN 的表达边界。",
+          "sources": [
+            "higher-order-graph-transformer-2024",
+            "gnn-global-readout-2026",
+            "gnn-modal-logic-2026"
+          ]
+        },
+        {
+          "title": "状态空间模型与混合架构",
+          "year": 2024,
+          "kind": "会议/预印本",
+          "summary": "Mamba-2 的结构化对偶与 Jamba 的混合堆叠展示线性时间序列建模的工程取舍。",
+          "sources": [
+            "mamba2-2024",
+            "jamba-2024"
           ]
         }
       ]
@@ -1359,7 +3039,7 @@
         {
           "id": "fnd.nlp.lm",
           "title": "统计语言模型与序列标注",
-          "summary": "统计语言模型用概率分布描述词序列，是困惑度、平滑、解码与序列标注的经典基础，也孕育了现代自回归模型。本主题覆盖 n-gram 估计与平滑、困惑度、HMM/Viterbi、CRF 与神经序列标注，以及数据稀疏和回退插值的处理。",
+          "summary": "统计语言模型用概率分布描述词序列，是困惑度、平滑、解码与序列标注的经典基础，也孕育了现代自回归模型。本主题覆盖 n-gram 估计与平滑、困惑度、HMM/Viterbi、CRF 与神经语言模型，以及数据稀疏和回退插值的处理。",
           "aliases": [
             "统计语言模型",
             "N-gram",
@@ -1368,7 +3048,7 @@
             "CRF",
             "困惑度"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.math.probability",
             "fnd.math.information"
@@ -1392,22 +3072,26 @@
                 "马尔可夫假设与链式分解 p(w_t|w_<t)≈p(w_t|w_{t-n+1:t-1})",
                 "语料计数极大似然与参数规模爆炸",
                 "零概率、数据稀疏与 Zipf 分布",
-                "困惑度 perplexity 作为平均分支因子"
+                "困惑度 PPL=exp(−1/N Σ log p)=exp(H)，并非总是“平均分支因子”",
+                "bits/token、交叉熵与熵率的区别"
               ],
               "sources": [
                 "slp3",
-                "bengio-2003"
+                "bengio-2003",
+                "incontext-ngram-2025",
+                "unigram-surprisal-2026"
               ]
             },
             {
               "id": "fnd.nlp.lm.smoothing",
               "title": "平滑方法：Add-k、Good-Turing 与 Kneser-Ney",
-              "summary": "平滑把部分概率质量分给未见事件。Add-k 简单，Good-Turing 用频次频率调整，Kneser-Ney 结合绝对折扣与延续概率，长期是最强 n-gram 基线。",
+              "summary": "平滑把部分概率质量分给未见事件。Add-k 简单，Good-Turing 用频次频率调整，Kneser-Ney 结合绝对折扣与延续概率，是神经语言模型兴起前极强的 n-gram 基线。",
               "keypoints": [
                 "Add-k/Laplace 平滑对稀疏计数的修正",
                 "Good-Turing 频率-of-频率与缺失质量",
-                "绝对折扣与 Kneser-Ney 延续概率",
-                "回退、插值与 perplexity 的验证选择"
+                "绝对折扣、插值/回退与（modified）Kneser-Ney 延续概率",
+                "Witten–Bell 平滑与回退/插值区别",
+                "困惑度验证；Kneser-Ney 是历史最强 n-gram 基线（神经 LM 后不再“长期”）"
               ],
               "sources": [
                 "chen-goodman-1999",
@@ -1422,7 +3106,8 @@
                 "隐状态、转移概率与发射概率的生成假设",
                 "前向-后向算法与似然计算",
                 "Viterbi 动态规划解码及回溯",
-                "BIO 标注、词性标注与特征独立性假设"
+                "有监督计数 MLE 与无监督 Baum–Welch/EM 参数学习",
+                "HMM 在词性标注/生物序列的应用；通用 HMM 推导交叉引用 fnd.ml.classical"
               ],
               "sources": [
                 "slp3",
@@ -1434,14 +3119,55 @@
               "title": "CRF 与神经序列标注",
               "summary": "条件随机场直接建模 P(y|x)，用全局特征与转移势函数避免 HMM 的生成式假设和历史独立性。神经序列标注进一步用上下文表示替代手工特征，但结构化解码与 BIO 约束仍然重要。",
               "keypoints": [
-                "线性链 CRF 的条件似然与配分函数",
+                "线性链 CRF 的条件似然与配分函数（一般理论见 fnd.ml.classical）",
                 "特征函数、转移矩阵与 Viterbi 解码",
-                "CRF 相对 HMM 的判别式优势",
-                "Collobert 等人的统一神经标注架构"
+                "BiLSTM–CRF 与编码器 token 分类 + 转移矩阵",
+                "CRF 相对 HMM 的判别式优势与结构化约束",
+                "BIO/BIOES 标签体系与精确解码约束"
               ],
               "sources": [
                 "slp3",
                 "collobert-2011"
+              ]
+            },
+            {
+              "id": "fnd.nlp.lm.neural",
+              "title": "神经语言模型：NPLM 与 RNN LM",
+              "summary": "神经语言模型用分布式表示与神经网络估计条件概率。Bengio 的 NPLM 用词嵌入与共享隐藏层替代 n-gram 计数，RNN LM 进一步压缩历史状态并支持变长上下文；它们缓解数据稀疏并催生词向量，但仍面临顺序计算、长程依赖、大词表输出与训练稳定性问题。上下文表示只作为向预训练模型过渡的桥接。",
+              "keypoints": [
+                "NPLM：嵌入表、共享隐藏层、窗口拼接与直接 softmax",
+                "RNN LM：隐状态递推、输出分布与 BPTT/截断 BPTT",
+                "正则与规模：LSTM dropout、大词表输出层与训练稳定性",
+                "困惑度与数据稀疏的缓解；与 n-gram 的偏差-方差对比",
+                "向静态词向量与上下文表示过渡（细节见 words 与 core.token.repr）"
+              ],
+              "sources": [
+                "bengio-2003",
+                "mikolov-2010-rnnlm",
+                "zaremba-2014-rnn-reg",
+                "jozefowicz-2016-limits"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "序列概率建模",
+              "standard": "能推导 n-gram 平滑、HMM/Viterbi、CRF 与神经语言模型目标。"
+            },
+            {
+              "capability": "困惑度与解码",
+              "standard": "能计算并解释困惑度、回退/插值、束搜索与标注约束。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "神经模型与形式语言的边界",
+              "year": 2026,
+              "kind": "预印本",
+              "summary": "用形式语言层级系统测试网络的可计算能力，反思 n-gram/神经语言模型的表达边界。",
+              "sources": [
+                "formal-lang-bench-2026",
+                "bengio-2003"
               ]
             }
           ]
@@ -1449,7 +3175,7 @@
         {
           "id": "fnd.nlp.words",
           "title": "词表示与分布语义",
-          "summary": "词表示把离散词映射到连续向量空间，使语义相似性可计算。本主题覆盖分布语义假设、PMI 与共现矩阵分解、Word2vec 的 CBOW/Skip-gram 与负采样、GloVe 的全局共现目标、上下文相关表示，以及多义词与评估争议。",
+          "summary": "词表示把离散词映射到连续向量空间，使语义相似性可计算。本主题覆盖分布语义假设、PMI 与共现矩阵分解、Word2vec 的 CBOW/Skip-gram 与负采样、GloVe 的全局共现目标、子词与 fastText，以及上下文相关表示与评估争议。",
           "aliases": [
             "词向量",
             "Word Embedding",
@@ -1457,7 +3183,7 @@
             "分布语义",
             "GloVe"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.math.linear"
           ],
@@ -1479,8 +3205,9 @@
               "keypoints": [
                 "上下文窗口、共现计数与距离加权",
                 "点互信息 PMI、PPMI 与高频词偏差",
-                "共现矩阵的 SVD 降维与潜在语义分析",
-                "计数式与预测式方法的系统对比与统一"
+                "word–context 共现矩阵的 PPMI+SVD（与 SGNS 的 shifted PMI 统一）",
+                "计数式与预测式方法的系统对比与统一",
+                "term–document 的 LSA 归 fnd.nlp.textclass.topic-models，避免重复"
               ],
               "sources": [
                 "baroni-2014",
@@ -1490,12 +3217,12 @@
             {
               "id": "fnd.nlp.words.word2vec",
               "title": "Skip-gram、CBOW 与层次 Softmax",
-              "summary": "Word2vec 把词向量学习变为上下文预测：CBOW 用上下文预测中心词，Skip-gram 用中心词预测上下文。层次 softmax 以二叉树近似全词表归一化，降低训练复杂度。",
+              "summary": "Word2vec 把词向量学习变为上下文预测：CBOW 用上下文预测中心词，Skip-gram 用中心词预测上下文。层次 softmax 用树路径分解提供不同的归一化参数化，降低训练复杂度。",
               "keypoints": [
                 "CBOW 与 Skip-gram 的目标函数和窗口",
-                "层次 softmax 的树结构与路径概率",
+                "层次 softmax：Huffman 树路径分解，O(log V) 的不同参数化，不是全 softmax 的无偏近似",
                 "词向量维度、窗口大小与训练语料影响",
-                "类比任务与几何性质的经验观察"
+                "类比任务与几何性质的经验观察（存在偏置与评估噪声）"
               ],
               "sources": [
                 "mikolov-2013-word2vec",
@@ -1508,9 +3235,10 @@
               "summary": "负采样把多分类 softmax 转为二分类判别，使用噪声分布采样负例，显著降低每步计算。高频词下采样抑制停用词主导，负样本分布与采样数量影响向量质量。",
               "keypoints": [
                 "softmax 全词表归一化的 O(V) 代价",
-                "负采样目标与 sigmoid 二分类近似",
-                "噪声分布取 P(w)^0.75 的经验原因",
-                "高频词子采样与 OOV 处理"
+                "负采样（NEG）判别式替代目标，不是精确 softmax 代理或严格 NCE",
+                "噪声分布取 P(w)^0.75 只是平衡高低频的经验启发式",
+                "SGNS 与 shifted PMI 的统一视角（Levy & Goldberg）",
+                "高频词下采样；OOV/形态问题移入 words.subword"
               ],
               "sources": [
                 "mikolov-2013-neg"
@@ -1518,17 +3246,66 @@
             },
             {
               "id": "fnd.nlp.words.glove-contextual",
-              "title": "GloVe、全局共现与上下文相关表示",
+              "title": "GloVe、全局共现与上下文表示的过渡",
               "summary": "GloVe 用全局共现比值的加权最小二乘目标学习词向量，结合计数统计与预测训练。静态词向量难以区分多义词，ELMo/BERT 等上下文相关表示按句子动态生成向量，成为后续主流。",
               "keypoints": [
                 "共现概率比值及其对数线性建模",
                 "加权最小二乘目标与高频词权重截断",
                 "静态向量的多义、词性歧义局限",
-                "上下文相关表示与预训练语言模型的转变"
+                "ELMo 等上下文表示的出现与静态/动态边界",
+                "上下文预训练目标细节见 core.token.repr 与 core.pretrain"
               ],
               "sources": [
                 "glove-2014",
-                "bert-2018"
+                "bert-2018",
+                "peters-2018-elmo"
+              ]
+            },
+            {
+              "id": "fnd.nlp.words.subword",
+              "title": "子词、fastText 与形态感知词表示",
+              "summary": "子词表示把词拆成字符 n-gram 或形态片段，缓解未登录词与形态丰富语言的问题；fastText 用字符 n-gram 向量求和表示词，形态分割与组合表示研究词的内部结构。分词算法（BPE/WordPiece/Unigram/SentencePiece）的推导与实现归 core.token.algorithms，本单元只讨论词表示、OOV 与评估边界。",
+              "keypoints": [
+                "OOV、罕见词与形态丰富语言的表示问题",
+                "字符 n-gram、fastText 的 hashing/bucket 与 skip-gram 子词目标",
+                "形态分割/组合表示与子词组合性",
+                "子词表示的 OOV/相似度/类比评估与偏差",
+                "分词算法边界：BPE/WordPiece/Unigram/子词正则归 core.token.algorithms"
+              ],
+              "sources": [
+                "fasttext-2016",
+                "botha-blunsom-2014-morph",
+                "mielke-2021-tokenization",
+                "subword-compositionality-2025"
+              ],
+              "related": [
+                "fnd.nlp.words",
+                "core.token.algorithms",
+                "fnd.nlp.linguistics",
+                "core.token.vocab"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "分布语义与词向量",
+              "standard": "能推导 PMI/SVD、Word2vec 负采样与 GloVe 目标，并评价静态嵌入局限。"
+            },
+            {
+              "capability": "子词与上下文表示",
+              "standard": "能解释 fastText 与形态感知子词表示、从静态到上下文表示的转变，并与 core.token 分词算法划清边界。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "子词组合性与表示评估",
+              "year": 2025,
+              "kind": "会议/预印本",
+              "summary": "子词/形态表示、上下文表示与组合性评估持续发展，静态嵌入的几何解释仍受分布假设限制。",
+              "sources": [
+                "subword-compositionality-2025",
+                "mielke-2021-tokenization",
+                "botha-blunsom-2014-morph"
               ]
             }
           ]
@@ -1544,7 +3321,7 @@
             "Seq2Seq",
             "注意力机制前身"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.dl.neural",
             "fnd.nlp.lm"
@@ -1596,9 +3373,10 @@
               "summary": "编码器把输入序列压缩为定长向量，解码器据此逐步生成输出，实现端到端翻译。固定向量难以承载长句全部信息，教师强制训练与暴露偏差、beam search 解码成为标准技巧。",
               "keypoints": [
                 "编码器-解码器结构与定长上下文向量",
-                "多层 LSTM 与输入反转等工程技巧",
+                "多层 LSTM、双向编码器与输入反转等工程技巧",
                 "教师强制、暴露偏差与序列损失",
-                "beam search、长度归一化与 BLEU 评估"
+                "beam search、长度归一化与解码（BLEU 细节见 fnd.nlp.tasks）",
+                "copy/pointer 与 coverage 等经典扩展"
               ],
               "sources": [
                 "sutskever-2014-seq2seq",
@@ -1608,16 +3386,41 @@
             {
               "id": "fnd.nlp.seq2seq.attention-alignment",
               "title": "加性/乘性注意力与软对齐",
-              "summary": "注意力让解码器每步对编码器全部状态加权求和，权重由当前状态与各输入位置匹配度决定。它缓解定长瓶颈、提供可解释对齐，其 Q/K/V 思路直接演化为 Transformer。",
+              "summary": "注意力让解码器每步对编码器全部状态加权求和，权重由当前状态与各输入位置匹配度决定，缓解定长瓶颈；其查询–键–值式匹配启发并连接 Transformer，但注意力权重不能直接等同可解释对齐。",
               "keypoints": [
                 "编码器状态加权和与动态上下文向量",
                 "Bahdanau 加性注意力与 Luong 乘性/点积",
                 "对齐矩阵、软对齐与硬对齐",
-                "注意力计算复杂度与并行化动机"
+                "RNN 每步 O(T) vs Transformer 总 O(T²) 与并行性",
+                "Transformer 把查询-键匹配一般化为 Q/K/V 缩放点积注意力"
               ],
               "sources": [
                 "bahdanau-2015-attention",
                 "luong-2015-attention"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "循环网络与 BPTT",
+              "standard": "能推导 RNN/LSTM/GRU 的梯度路径、门控机制与梯度消失/爆炸。"
+            },
+            {
+              "capability": "编码器—解码器与注意力",
+              "standard": "能推导 Seq2Seq 注意力对齐、教师强制、暴露偏差与 beam search。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "线性时间序列架构、SSM 与注意力对偶",
+              "year": 2024,
+              "kind": "会议/预印本",
+              "summary": "状态空间/线性注意力与 Seq2Seq 注意力在长程依赖、并行性与状态跟踪能力上形成新对照。",
+              "sources": [
+                "s4-2021",
+                "mamba-2023",
+                "mamba2-2024",
+                "illusion-state-ssm-2024"
               ]
             }
           ]
@@ -1633,7 +3436,7 @@
             "NLP Evaluation",
             "Benchmark"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.nlp.lm"
           ],
@@ -1655,8 +3458,9 @@
               "keypoints": [
                 "文档/句子分类与多标签设定",
                 "BIO/IOB 标签体系与实体边界",
-                "精确率/召回率/F1 的宏/微平均",
-                "标注一致性、噪声与困难样本"
+                "精确率/召回率/F1 的宏/微平均与长尾",
+                "标注一致性、噪声与困难样本",
+                "分类器与特征工程见 fnd.nlp.textclass，不在本单元重复"
               ],
               "sources": [
                 "conll2003",
@@ -1668,10 +3472,11 @@
               "title": "句法分析、语义角色与共指",
               "summary": "句法分析恢复句子的成分或依存结构，语义角色标注识别谓词的论元，共指消解连接指向同一实体的提及。结构化输出与组合式评估使这些任务区别于简单分类。",
               "keypoints": [
-                "成分句法树、CKY 与依存句法",
-                "转移式/图式依存分析与项目性",
+                "成分句法树、依存树与项目性定义",
+                "转移式/图式依存解析的任务设置（CKY 算法见 formal.cfg）",
                 "语义角色标注的谓词与论元角色",
-                "共指链、指代消解与评估指标"
+                "共指链、指代消解与 MUC/B³/CEAF 口径",
+                "UAS/LAS、SRL 与共指指标边界"
               ],
               "sources": [
                 "slp3",
@@ -1684,28 +3489,54 @@
               "summary": "机器翻译与摘要属于序列生成任务。BLEU 用 n-gram 精确率加长度惩罚评估翻译，ROUGE 用 n-gram 召回评估摘要；它们与人类判断相关但不一致，易受表面匹配影响。",
               "keypoints": [
                 "BLEU 的修正 n-gram 精确率与 brevity penalty",
-                "ROUGE-N/L 的召回导向设计",
-                "METEOR、TER 与人工评估的必要性",
-                "摘要的抽取式 vs 生成式评估差异"
+                "ROUGE-N/L（LCS 的 F 形式）与摘要评估",
+                "chrF/COMET/BERTScore、显著性检验与人工评估指向 ev.eval",
+                "摘要的抽取式 vs 生成式评估差异",
+                "现代 soft 指标、LLM 评估与基准污染见 ev.eval.generation"
               ],
               "sources": [
                 "bleu-2002",
-                "rouge-2004"
+                "rouge-2004",
+                "soft-metrics-2026"
               ]
             },
             {
               "id": "fnd.nlp.tasks.qa-understanding",
               "title": "阅读理解、问答与 GLUE/SQuAD",
-              "summary": "抽取式阅读理解给定段落与问题定位答案片段，SQuAD 以 EM/F1 评测。GLUE 汇集多任务 NLU 诊断语言理解，但基准饱和、捷径学习与训练集污染使评估可信度受到质疑。",
+              "summary": "抽取式阅读理解给定段落与问题定位答案片段，SQuAD 以 EM/F1 评测。GLUE 汇集多任务 NLU 诊断语言理解，但基准饱和、捷径学习与基准污染/数据泄漏使评估可信度受到质疑。",
               "keypoints": [
-                "SQuAD 的答案跨度、EM 与 token-F1",
-                "问答中的不可回答与对抗样本",
-                "GLUE 多任务集合与诊断集设计",
-                "基准饱和、训练污染与人工评估补充"
+                "SQuAD 1.1/2.0 的答案跨度、EM 与 token-F1、不可回答设定",
+                "问答中的对抗样本与鲁棒性",
+                "GLUE 与 SuperGLUE 多任务集合",
+                "预训练/评测泄漏、捷径学习与基准饱和",
+                "评估方法学与动态基准见 ev.eval.benchmarks/dynamic"
               ],
               "sources": [
                 "rajpurkar-2016-squad",
-                "wang-2018-glue"
+                "wang-2018-glue",
+                "benchleaking-2026"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "任务形式化",
+              "standard": "能把分类、标注、句法、问答、翻译与摘要写成明确输入输出与标签体系。"
+            },
+            {
+              "capability": "评估指标诊断",
+              "standard": "能使用并批判 BLEU/ROUGE/EM/F1，识别基准饱和、污染与人工评估角色。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "评估的可信度：误差棒与动态基准",
+              "year": 2024,
+              "kind": "预印本/基准",
+              "summary": "统计误差棒、动态基准与污染控制成为任务评估的必要组成。",
+              "sources": [
+                "errorbars-2024",
+                "livebench-2024"
               ]
             }
           ]
@@ -1721,7 +3552,7 @@
             "语料库",
             "Universal Dependencies"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [],
           "related": [
             "core.pretrain.sources",
@@ -1769,10 +3600,11 @@
               "title": "语料库、标注规范与一致性",
               "summary": "语料库是经验语言学的数据基础，标注规范把语言学概念固化为可操作标签。标注一致性、树库转换与跨语言对齐决定监督数据的质量，也影响模型评估的可靠性。",
               "keypoints": [
-                "树库、依存标注与 Universal Dependencies 规范",
-                "标注指南、歧义裁决与 kappa 一致性",
+                "树库、依存标注与 Universal Dependencies 规范（CoNLL-U）",
+                "标注指南、歧义裁决与一致性系数（Cohen/Fleiss κ、Krippendorff α、ICC）",
                 "众包标注与专家标注的成本/质量差异",
-                "语料许可、隐私与再分发限制"
+                "语料许可、隐私与再分发限制",
+                "UD 版本、语言覆盖与树库转换"
               ],
               "sources": [
                 "ud",
@@ -1794,6 +3626,355 @@
                 "slp3"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "语言结构与歧义",
+              "standard": "能解释音系/形态/句法/语义/语用层级与歧义消解的证据类型。"
+            },
+            {
+              "capability": "语料与公平性",
+              "standard": "能评价标注规范、一致性、低资源语言与数据偏差对模型的影响。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "类型学、依存树库与多语言覆盖",
+              "year": 2024,
+              "kind": "项目/资源",
+              "summary": "Universal Dependencies 与 WALS 继续为多语言句法、类型学与低资源评估提供基础数据。",
+              "sources": [
+                "ud",
+                "wals"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fnd.nlp.textclass",
+          "title": "文本特征、主题模型与经典分类",
+          "summary": "在神经表示之前，文本分类与检索依赖词袋、n-gram、TF-IDF 与 BM25 等特征，以及朴素贝叶斯、逻辑回归、SVM 等线性模型；主题模型（LSA、pLSA、LDA）用低维潜在主题概括文档集合。本主题系统整理这些经典方法及其在 LLM/RAG 时代的定位与评估陷阱。",
+          "aliases": [
+            "文本分类",
+            "Text Classification",
+            "TF-IDF",
+            "BM25",
+            "主题模型",
+            "LDA"
+          ],
+          "status": "published",
+          "requires": [
+            "fnd.nlp.lm",
+            "fnd.math.linear"
+          ],
+          "related": [
+            "fnd.ml.classical",
+            "fnd.nlp.words",
+            "app.rag.ir",
+            "app.rag.hybrid"
+          ],
+          "sources": [
+            "bm25-2009",
+            "slp3",
+            "blei-2003-lda",
+            "salton-buckley-1988",
+            "nlp-textclass-llm-2026"
+          ],
+          "units": [
+            {
+              "id": "fnd.nlp.textclass.features",
+              "title": "文本预处理、词袋、n-gram 与特征选择",
+              "summary": "文本分类先要定义词项与特征：分词、归一化、停用词、词袋与 n-gram 捕获一元/多元搭配；高维稀疏特征需要特征选择（卡方、互信息、频率/文档频率）与稀疏表示，预处理选择会显著影响泛化与公平性。",
+              "keypoints": [
+                "分词、归一化、大小写与词形还原",
+                "词袋表示、词项-文档矩阵与稀疏存储",
+                "n-gram、字符 n-gram 与词项位置",
+                "特征选择：卡方、互信息、DF 与信息增益",
+                "维数灾难、稀疏性与预处理偏差"
+              ],
+              "sources": [
+                "slp3",
+                "manning-schutze-1999",
+                "mccallum-nigam-1998"
+              ]
+            },
+            {
+              "id": "fnd.nlp.textclass.tfidf-bm25",
+              "title": "向量空间模型、TF-IDF 与 BM25",
+              "summary": "向量空间模型把文档与查询表示为加权词向量；TF-IDF 用逆文档频率抑制常见词，BM25 进一步用饱和度与长度归一化建模概率相关性，是稀疏检索与 RAG 的强基线，仍与语义相似度互补。",
+              "keypoints": [
+                "向量空间模型与余弦相似度",
+                "TF、IDF 与 TF-IDF 权重推导",
+                "BM25 的概率相关性框架与参数 k1/b",
+                "倒排索引、查询处理与效率",
+                "BM25 的假设、局限与稠密检索互补性"
+              ],
+              "sources": [
+                "bm25-2009",
+                "salton-buckley-1988",
+                "slp3",
+                "tfidf-bm25-kl-2026",
+                "bm25-scale-2026"
+              ]
+            },
+            {
+              "id": "fnd.nlp.textclass.nb-linear",
+              "title": "朴素贝叶斯、逻辑回归与线性文本分类",
+              "summary": "朴素贝叶斯以生成式条件独立假设实现快速分类，多项式/伯努利事件模型适合不同特征；逻辑回归以判别式最大熵建模，SVM 用间隔最大化处理高维稀疏文本，三者构成经典基线且与损失/假设紧密相关。",
+              "keypoints": [
+                "朴素贝叶斯条件独立假设与平滑",
+                "多项式 vs 伯努利事件模型",
+                "逻辑回归/最大熵与 L2 正则",
+                "线性 SVM、软间隔与核",
+                "类别不平衡、多标签与概率校准"
+              ],
+              "sources": [
+                "mccallum-nigam-1998",
+                "joachims-1998-svm",
+                "esl"
+              ]
+            },
+            {
+              "id": "fnd.nlp.textclass.topic-models",
+              "title": "LSA、pLSA 与 LDA 主题模型",
+              "summary": "LSA 用截断 SVD 发现词-文档共现的低维语义空间，pLSA 引入潜在主题的概率模型，LDA 进一步给主题分布加 Dirichlet 先验。主题模型提供可解释的文档表示，但词袋假设、主题数指定与推断近似带来局限。",
+              "keypoints": [
+                "潜在语义分析（LSA）与截断 SVD",
+                "pLSA 的概率图模型与 EM",
+                "LDA 的 Dirichlet 主题先验与 Gibbs/变分推断",
+                "主题数选择、困惑度与可解释性",
+                "词袋假设、短文本与神经主题模型"
+              ],
+              "sources": [
+                "deerwester-1990-lsa",
+                "hofmann-1999-plsa",
+                "blei-2003-lda"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "文本特征与稀疏打分",
+              "standard": "能推导 TF-IDF/BM25 打分与概率解释，并说明稀疏与稠密检索的互补及实现边界。"
+            },
+            {
+              "capability": "经典分类与主题模型",
+              "standard": "能比较 NB/逻辑回归/SVM 与 LSA/pLSA/LDA 的假设、代价与评估。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "经典文本分类与少样本 LLM 的对照",
+              "year": 2026,
+              "kind": "同行评议（KONVENS 2026 接收）",
+              "summary": "在共享任务中比较经典 ML、现代编码器与少样本 LLM；同时 TF-IDF/BM25 的 KL 解释与大规模 RAG 缩放研究持续更新。",
+              "sources": [
+                "nlp-textclass-llm-2026",
+                "tfidf-bm25-kl-2026",
+                "bm25-scale-2026"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fnd.nlp.formal",
+          "title": "形式语言、句法与语义",
+          "summary": "形式语言理论用文法、自动机与计算模型刻画语言的结构与可判定性；句法分析从 CFG/PCFG 到依存语法恢复句子结构，形式语义则把句法组合映射为可计算的逻辑意义。本主题为理解语言学、解析算法与神经模型的表达能力提供理论框架。",
+          "aliases": [
+            "形式语言",
+            "Formal Languages",
+            "句法分析",
+            "Parsing",
+            "形式语义",
+            "计算语言学"
+          ],
+          "status": "published",
+          "requires": [
+            "fnd.math.discrete"
+          ],
+          "related": [
+            "fnd.nlp.linguistics",
+            "fnd.nlp.tasks",
+            "fnd.nlp.seq2seq"
+          ],
+          "sources": [
+            "chomsky-1956",
+            "kozen-1997-automata",
+            "slp3",
+            "klein-manning-2003",
+            "formal-lang-bench-2026"
+          ],
+          "units": [
+            {
+              "id": "fnd.nlp.formal.grammar",
+              "title": "形式文法、乔姆斯基层级与文法等价",
+              "summary": "形式文法用产生式定义语言；乔姆斯基层级按产生式形式划分为正则、上下文无关、上下文有关与无限制文法，对应逐级增强的计算模型，为分析算法复杂度与神经网络表达能力提供标尺。",
+              "keypoints": [
+                "字母表、字符串、语言与产生式",
+                "乔姆斯基层级与包含关系",
+                "正则/上下文无关/上下文有关/递归可枚举",
+                "文法歧义、左递归与范式转换",
+                "形式语言与自然语言的边界"
+              ],
+              "sources": [
+                "chomsky-1956",
+                "kozen-1997-automata",
+                "illusion-state-ssm-2024"
+              ]
+            },
+            {
+              "id": "fnd.nlp.formal.automata",
+              "title": "有限状态自动机、转导与形态分析",
+              "summary": "有限状态自动机识别正则语言，确定化与最小化给出规范形式；有限状态转导器把输入串映射为输出串，用于词形分析、拼写纠错与序列标签，但无法捕获跨括号/远程依存的结构。",
+              "keypoints": [
+                "DFA/NFA 与子集构造、最小化",
+                "正则表达式、泵引理与语言闭包",
+                "有限状态转导、加权 FST 与 Viterbi",
+                "形态分析、拼写纠错与形态切分",
+                "FST 的局限与上下文无关扩展"
+              ],
+              "sources": [
+                "kozen-1997-automata",
+                "slp3",
+                "mohri-1997-fst"
+              ]
+            },
+            {
+              "id": "fnd.nlp.formal.cfg",
+              "title": "上下文无关文法、CKY 与 PCFG",
+              "summary": "CFG 用非终结符、终结符与产生式描述句法嵌套，CKY/Earley 算法在 O(n³) 时间做识别与解析；PCFG 为产生式加概率，用 inside 算法求边际、Viterbi 求最可能树，但独立性假设与标注不一致限制效果。",
+              "keypoints": [
+                "CFG、推导树与歧义",
+                "Chomsky 范式与 CKY 动态规划",
+                "Earley 算法与复杂度",
+                "PCFG、inside-outside 与 EM 估计",
+                "语言模型化、标注不一致与结构监督"
+              ],
+              "sources": [
+                "manning-schutze-1999",
+                "klein-manning-2003",
+                "slp3"
+              ]
+            },
+            {
+              "id": "fnd.nlp.formal.dependency",
+              "title": "依存句法、转移式与图式解析",
+              "summary": "依存语法用词间有向关系表示句法结构，转移式（arc-standard/arc-eager）与图式（Eisner/MST）解析给出不同的时间-搜索权衡；投影性、非投影性与 UD 标注规范决定可解析性与评估口径。",
+              "keypoints": [
+                "依存树、投影性与非投影性",
+                "转移式解析（arc-standard/arc-eager）与复杂度",
+                "图式解析（Eisner/MST）与全局优化",
+                "依存标注规范与 UD 的边界（语料与规范见 linguistics）",
+                "UAS/LAS 评估与典型错误"
+              ],
+              "sources": [
+                "kubler-2009-dependency",
+                "slp3",
+                "ud"
+              ]
+            },
+            {
+              "id": "fnd.nlp.formal.semantics",
+              "title": "组合范畴文法、λ-演算与形式语义",
+              "summary": "形式语义把句法结构组合映射为可计算的逻辑意义：λ-演算与类型论提供组合机制，蒙塔古语法把自然语言表达式解释为模型论对象，CCG 统一句法与语义组合；本单元还讨论量词辖域、事件语义、语义解析与组合泛化。",
+              "keypoints": [
+                "λ-演算、类型与 β-归约",
+                "蒙塔古语法、模型论语义与类型提升",
+                "组合范畴文法（CCG）的句法—语义接口",
+                "量词辖域、事件语义与语义解析",
+                "组合泛化、神经符号与语义评测前沿"
+              ],
+              "sources": [
+                "steedman-2000",
+                "montague-1970",
+                "heim-kratzer-1998",
+                "imperfective-paradox-2026"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "形式文法与自动机",
+              "standard": "能把正则/CFG 语言与 DFA/NFA/PDA 对应，并解释乔姆斯基层级。"
+            },
+            {
+              "capability": "句法与语义分析",
+              "standard": "能运行 CKY/Viterbi/inside 推导并解释依存语法与组合语义。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "神经网络的乔姆斯基层级基准",
+              "year": 2026,
+              "kind": "预印本",
+              "summary": "系统评测网络在不同形式语言类别上的学习与泛化，连接形式语言理论与深度学习。",
+              "sources": [
+                "formal-lang-bench-2026"
+              ]
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "capability": "序列概率建模",
+          "standard": "能推导 n-gram 平滑、HMM/Viterbi、CRF、神经语言模型与 Seq2Seq 注意力。"
+        },
+        {
+          "capability": "表示、子词与语义",
+          "standard": "能评价分布语义、Word2vec/GloVe/fastText、子词与上下文表示的性质与局限。"
+        },
+        {
+          "capability": "形式语言与句法语义",
+          "standard": "能把正则/CFG/依存/CCG 与自动机、CKY/PCFG、组合语义对应并分析复杂度。"
+        },
+        {
+          "capability": "任务评估与数据",
+          "standard": "能设计任务形式化、指标与人类评估，识别基准污染、低资源与数据偏差问题。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "神经模型与形式语言层级",
+          "year": 2026,
+          "kind": "会议/预印本",
+          "summary": "自动机/上下文无关文法表达能力与神经模型经验行为之间的差距被系统基准化，理论可表达不等于可学习或可泛化。",
+          "sources": [
+            "formal-lang-bench-2026",
+            "illusion-state-ssm-2024"
+          ]
+        },
+        {
+          "title": "经典文本分类、稀疏检索与少样本 LLM",
+          "year": 2026,
+          "kind": "会议/预印本",
+          "summary": "TF-IDF/BM25 的概率与信息检索解释持续更新，经典方法在少样本与 RAG 场景与 LLM 形成互补而非简单替代。",
+          "sources": [
+            "nlp-textclass-llm-2026",
+            "tfidf-bm25-kl-2026",
+            "bm25-scale-2026"
+          ]
+        },
+        {
+          "title": "上下文学习与 n-gram 记忆边界",
+          "year": 2025,
+          "kind": "会议/预印本",
+          "summary": "上下文示例、n-gram 统计与 unigram surprisal 被用于解释语言模型的条件预测与“记忆/泛化”边界，但线性/局部解释仍有争议。",
+          "sources": [
+            "incontext-ngram-2025",
+            "unigram-surprisal-2026",
+            "errorbars-2024"
+          ]
+        },
+        {
+          "title": "评估可信度、软指标与基准污染",
+          "year": 2026,
+          "kind": "会议/预印本",
+          "summary": "基准泄漏、学习型软指标与动态评测协议成为核心议题，促使评估从一次性排行榜转向可证伪、可复现的实验设计。",
+          "sources": [
+            "benchleaking-2026",
+            "soft-metrics-2026",
+            "livebench-2024"
           ]
         }
       ]
@@ -1815,7 +3996,7 @@
             "pytest",
             "可复现性"
           ],
-          "status": "practice",
+          "status": "published",
           "requires": [],
           "related": [
             "fnd.dl.pytorch",
@@ -1831,16 +4012,19 @@
             {
               "id": "fnd.eng.python.python-core",
               "title": "Python 语义、容器与性能陷阱",
-              "summary": "Python 的对象模型、可变别名与迭代协议影响正确性；容器操作的均摊复杂度与解释器开销影响性能。理解 GIL 与 C 扩展边界，才能解释何时需要向量化、多进程或原生扩展。",
+              "summary": "Python 的对象模型、可变别名与迭代协议影响正确性；容器操作的均摊复杂度与解释器开销影响性能。默认 CPython 构建的 GIL 序列化字节码执行但不保证用户不变量与复合操作原子性，Python 3.13/3.14 提供可选 free-threaded 构建，C 扩展需声明 GIL 依赖。",
               "keypoints": [
                 "可变对象的别名、浅拷贝与深拷贝",
                 "生成器、迭代协议与惰性求值",
                 "list/dict/set 的摊还复杂度",
-                "GIL、解释器开销与 NumPy 向量化"
+                "默认 GIL 构建、自由线程构建（PEP 703/779）与 C 扩展声明",
+                "解释器开销与 NumPy 向量化边界"
               ],
               "sources": [
                 "python-tut",
-                "python-timecomplexity"
+                "python-timecomplexity",
+                "pep779-2025",
+                "python-free-threading-docs"
               ]
             },
             {
@@ -1849,13 +4033,16 @@
               "summary": "可复现实验从隔离环境与锁定依赖开始。虚拟环境、配置管理、包布局与命令行入口让代码可安装、可测试、可移交，避免“在我机器上能跑”的依赖漂移。",
               "keypoints": [
                 "虚拟环境、解释器版本与隔离",
-                "依赖声明、版本锁定与可复现构建",
+                "pyproject.toml（PEP 517/518/621）、依赖声明与锁文件哈希固定",
+                "CUDA/cuDNN/驱动、系统库与构建依赖指纹",
                 "项目布局、模块导入与入口点",
-                "配置、环境变量与密钥管理"
+                "配置、环境变量与密钥管理边界"
               ],
               "sources": [
                 "missing-semester",
-                "software-carpentry"
+                "software-carpentry",
+                "python-tut",
+                "numpy-docs"
               ]
             },
             {
@@ -1864,9 +4051,10 @@
               "summary": "测试用可重复的断言保护实现正确性。单元测试覆盖边界与错误路径，属性测试用随机输入寻找反例并自动收缩，fixture 管理共享步骤与资源清理。",
               "keypoints": [
                 "单元测试的结构、断言语义与边界样例",
-                "pytest fixture 的作用域与参数化",
+                "pytest fixture 作用域与参数化",
                 "属性测试、随机生成与最小反例收缩",
-                "回归测试、慢测试分层与 CI 执行"
+                "浮点容差（绝对/相对误差、ULP）与数值回归测试",
+                "GPU 标记、慢测试分层、mock 与 CI 执行"
               ],
               "sources": [
                 "pytest-docs",
@@ -1878,8 +4066,9 @@
               "title": "静态检查、格式化与类型标注",
               "summary": "类型标注与静态检查在运行前暴露接口错误，linter/formatter 统一风格并捕获常见缺陷。它们降低大仓库协作成本，但不能替代测试，需与 CI 集成形成质量门禁。",
               "keypoints": [
-                "类型提示、泛型与 mypy 的类型收窄",
+                "类型提示、泛型、Protocol 与 mypy 严格模式",
                 "Ruff 规则集、自动修复与格式化",
+                "NumPy/PyTorch 类型 stub 与运行时 schema 校验",
                 "未使用变量、可变默认参数等常见缺陷",
                 "pre-commit/CI 质量门禁与增量迁移"
               ],
@@ -1891,16 +4080,39 @@
             {
               "id": "fnd.eng.python.experiment-repro",
               "title": "版本控制、实验记录与实验追踪",
-              "summary": "Git 记录代码演化与协作历史，实验追踪系统记录参数、指标、产物与环境。两者结合代码哈希、数据版本与随机种子，才能把一次结果追溯到可复现的运行。",
+              "summary": "Git 以快照与不可变对象模型记录代码演化；实验追踪系统记录参数、指标、产物与环境。两者结合代码哈希、数据版本、容器 digest、随机种子与硬件指纹，才能把一次结果追溯到可复现的运行；研究设计层面的统计复现见 ev.res 领域。",
               "keypoints": [
-                "Git 提交原子性、分支与代码审查",
-                "实验配置、种子、数据版本与结果归档",
-                "MLflow 的参数/指标/模型注册",
-                "可复现清单与从检查点恢复"
+                "Git 快照模型、提交/引用更新与代码审查",
+                "实验配置、种子、数据版本、容器镜像 digest 与结果归档",
+                "代码/数据/配置/环境/指标/产物的绑定与实验追踪",
+                "GPU 非确定性来源（归约顺序、原子加、cuDNN benchmark）",
+                "可复现清单、从检查点恢复与硬件指纹"
               ],
               "sources": [
                 "git-book",
                 "mlflow"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "可复现工程",
+              "standard": "能组织隔离环境、锁定依赖、编写测试与类型检查并记录实验。"
+            },
+            {
+              "capability": "Python 并发与性能",
+              "standard": "能解释 GIL/free-threaded、容器复杂度与向量化边界并定位性能瓶颈。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "自由线程 Python 与官方支持状态",
+              "year": 2025,
+              "kind": "标准/PEP",
+              "summary": "PEP 779 与 Python 自由线程文档明确无 GIL 构建的支持状态、迁移与兼容约束。",
+              "sources": [
+                "pep779-2025",
+                "python-free-threading-docs"
               ]
             }
           ]
@@ -1908,7 +4120,7 @@
         {
           "id": "fnd.eng.algorithms",
           "title": "算法、数据结构与复杂度",
-          "summary": "算法与数据结构决定程序在时间、内存与 I/O 上的扩展性，也是理解优化器、索引与调度器的基础。本主题覆盖渐近复杂度、数组/哈希/树/堆、排序与分治、图算法、动态规划，以及摊还分析与缓存友好的数据布局。",
+          "summary": "算法与数据结构决定程序在时间、内存与 I/O 上的扩展性，也是理解优化器、索引与调度器的基础。本主题覆盖渐近复杂度、数组/哈希/树/堆、排序与分治、图算法与概率数据结构、动态规划，以及摊还分析与缓存友好的数据布局。",
           "aliases": [
             "算法",
             "数据结构",
@@ -1916,7 +4128,7 @@
             "Big-O",
             "动态规划"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.math.discrete"
           ],
@@ -1936,10 +4148,11 @@
               "title": "渐近分析、递归式与复杂度类别",
               "summary": "渐近记号忽略常数与低阶项，描述输入规模增长时的资源增长率。递归式可用主定理求解，摊还分析解释单次操作的最坏与序列平均差异，复杂性类别界定可解性边界。",
               "keypoints": [
-                "O、Ω、Θ 的定义与最坏/平均/摊还分析",
+                "O、Ω、Θ 的定义与最好/最坏/平均情况分析",
                 "递归式与主定理的适用条件",
-                "摊还分析方法与势能法证明",
-                "P、NP、NP-hard 与判定问题边界"
+                "摊还分析（势能法）作为分析技术而非输入分布",
+                "P、NP、NP-complete、NP-hard 与归约边界；P vs NP 开放",
+                "RAM/字模型、位复杂度与随机算法的期望复杂度"
               ],
               "sources": [
                 "mit6006",
@@ -1951,10 +4164,11 @@
               "title": "数组、哈希表、树与堆",
               "summary": "数组提供随机访问与缓存友好遍历，哈希表提供期望 O(1) 查找，平衡树支持有序操作，堆实现优先队列。不同结构的扩容、冲突处理与内存布局决定实际性能。",
               "keypoints": [
-                "动态数组扩容与摊还 O(1) 追加",
-                "哈希冲突、链接法/开放定址与装载因子",
-                "二叉搜索树、平衡树与 B 树",
-                "二叉堆、建堆 O(n) 与优先队列"
+                "动态数组扩容、摊还 O(1) 追加与连续布局",
+                "哈希冲突、开放定址聚集、对抗性哈希与最坏情况",
+                "二叉搜索树、平衡树、B 树与 B+ 树",
+                "二叉堆、建堆 O(n) 与优先队列",
+                "指针追逐、缓存行与内存布局对常数的影响"
               ],
               "sources": [
                 "algs4",
@@ -1966,10 +4180,11 @@
               "title": "排序、分治与动态规划",
               "summary": "比较排序存在 Ω(n log n) 下界，快速排序、归并排序与堆排序在常数与稳定性上取舍。动态规划通过最优子结构与重叠子问题避免指数枚举，状态设计是核心难点。",
               "keypoints": [
-                "比较排序下界与计数/基数排序前提",
+                "比较排序下界、计数/基数排序前提与 Timsort（自适应、稳定）",
                 "快速排序、归并排序、堆排序的复杂度与稳定性",
-                "分治策略与主定理递归分析",
-                "最优子结构、状态定义与空间压缩"
+                "分治策略、主定理与外部排序的多路归并",
+                "最优子结构、状态定义、记忆化 vs 表格与空间压缩",
+                "状态数×转移代价分析、伪多项式与 NP-hard 边界"
               ],
               "sources": [
                 "mit6006",
@@ -1978,17 +4193,40 @@
             },
             {
               "id": "fnd.eng.algorithms.graph-approximation",
-              "title": "图算法与近似/概率结构",
-              "summary": "图遍历支撑拓扑排序与连通性，Dijkstra 与最小生成树解决加权网络问题。布隆过滤器与局部敏感哈希用概率换空间与速度，是向量检索与去重的工程基础。",
+              "title": "图算法、图存储与概率数据结构",
+              "summary": "图遍历支撑拓扑排序与连通性，Dijkstra/Bellman-Ford 与最小生成树解决加权网络问题；邻接表/CSR/邻接矩阵的表示影响实际代价。布隆过滤器与局部敏感哈希用概率换空间与速度，是向量检索与去重的工程基础；近似算法比与 PTAS 属于算法设计拓展。",
               "keypoints": [
-                "BFS/DFS、拓扑排序与连通分量",
-                "Dijkstra、Bellman-Ford 与优先队列",
-                "最小生成树、并查集与最大流",
-                "布隆过滤器、LSH 与近似查询的误报率"
+                "BFS/DFS、拓扑排序、强连通分量与连通分量",
+                "Dijkstra、Bellman–Ford、负权/负环与 A*",
+                "最小生成树、并查集、最大流（Ford–Fulkerson/Dinic）",
+                "邻接表/邻接矩阵/CSR 与缓存友好性",
+                "布隆过滤器、LSH、HyperLogLog/Count-Min Sketch 与误报率"
               ],
               "sources": [
                 "algs4",
                 "mit6006"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "复杂度与结构选择",
+              "standard": "能分析摊还/最坏/期望复杂度，并选择数组、哈希、树、堆或概率结构。"
+            },
+            {
+              "capability": "图与动态规划",
+              "standard": "能实现/分析 BFS/DFS/Dijkstra/最小生成树/最大流与 DP 状态设计。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "IO 感知与缓存友好的算法分析",
+              "year": 2024,
+              "kind": "预印本",
+              "summary": "FlashAttention 的图示分析把算法复杂度与内存层次/IO 结合，推动性能感知算法设计。",
+              "sources": [
+                "flash-attention-napkin-2024",
+                "mit-6172"
               ]
             }
           ]
@@ -1996,7 +4234,7 @@
         {
           "id": "fnd.eng.os",
           "title": "操作系统、内存与并发",
-          "summary": "操作系统管理 CPU、内存、文件与调度，其抽象决定训练与推理程序的性能与正确性。本主题覆盖进程/线程、虚拟内存与页缓存、并发与同步、I/O 与系统调用、内存层次与性能分析，帮助解释 Python 与 GPU 程序的瓶颈。",
+          "summary": "操作系统管理 CPU、内存、文件与调度，其抽象决定训练与推理程序的性能与正确性。本主题覆盖进程/线程、虚拟内存与页缓存、并发与同步、I/O 与系统调用、内存层次与性能分析，以及虚拟化、容器与隔离，帮助解释 Python 与 GPU 程序的瓶颈。",
           "aliases": [
             "操作系统",
             "Operating Systems",
@@ -2004,7 +4242,7 @@
             "并发",
             "虚拟内存"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.eng.algorithms"
           ],
@@ -2024,10 +4262,11 @@
               "title": "进程、线程与调度",
               "summary": "进程是资源隔离单位，线程共享地址空间但各自拥有栈与寄存器。系统调用完成内核态切换，调度器分配 CPU 时间片；上下文切换与隔离成本影响高并发服务与训练数据加载。",
               "keypoints": [
-                "虚拟地址空间、进程隔离与创建",
-                "用户态/内核态、系统调用与中断",
-                "线程共享内存、栈与上下文切换",
-                "调度策略、时间片与优先级"
+                "虚拟地址空间、进程隔离、fork/exec 与写时复制",
+                "用户态/内核态、系统调用与中断；模式切换 vs 上下文切换",
+                "线程共享内存、NPTL 1:1 模型与上下文切换成本",
+                "调度策略：CFS 到 EEVDF、cgroup CPU 配额与亲和性/NUMA",
+                "信号、并发模型与数据加载/服务并发的联系"
               ],
               "sources": [
                 "mit61810",
@@ -2037,12 +4276,13 @@
             {
               "id": "fnd.eng.os.virtual-memory",
               "title": "虚拟内存、页表与缓存层次",
-              "summary": "虚拟内存通过页表把虚拟地址翻译为物理帧，TLB 与多级页表加速翻译；缺页触发换入。CPU 缓存按行组织，局部性、预取与 NUMA 决定内存访问的实际带宽。",
+              "summary": "虚拟内存通过页表把虚拟地址翻译为物理帧，TLB 缓存翻译、多级页表节省空间但带来页表遍历；缺页处理按文件页、匿名页、写时复制等类型区分。地址翻译、大页、OOM 与 NUMA 共同决定内存访问代价，缓存层次与数据布局在数值计算与高性能计算基础中展开。",
               "keypoints": [
-                "分页、页表、TLB 与缺页处理",
-                "按需分页、页面换出与写回",
-                "多级缓存、缓存行与伪共享",
-                "局部性、预取与 NUMA 访问代价"
+                "分页、多级页表与页表遍历（page walk）",
+                "TLB 缓存地址翻译、TLB shootdown 与大页",
+                "缺页类型：文件页、匿名页 swap、写时复制与零页",
+                "overcommit/OOM、madvise 与 memory cgroup",
+                "局部性、NUMA 与地址翻译对性能的影响（缓存层次见 fnd.eng.hpc.memory）"
               ],
               "sources": [
                 "csapp",
@@ -2052,12 +4292,13 @@
             {
               "id": "fnd.eng.os.concurrency-sync",
               "title": "锁、原子操作与内存模型",
-              "summary": "并发共享状态需要同步：互斥锁保护临界区，条件变量等待事件，原子操作实现无锁计数。数据竞争、死锁与内存重排是正确性隐患，Python 的 GIL 只提供粗粒度互斥。",
+              "summary": "并发共享状态需要同步：互斥锁保护临界区，条件变量等待事件，原子操作实现无锁计数。数据竞争、死锁与内存重排是正确性隐患；Python 的默认 GIL 只序列化字节码执行，不保证复合操作原子性或用户不变量，free-threaded 构建与事件循环提供不同并发模型。",
               "keypoints": [
                 "竞态条件、临界区与互斥锁",
-                "条件变量、信号量与生产者-消费者",
-                "原子操作、CAS 与内存序",
-                "死锁四条件、避免策略与 Python GIL"
+                "条件变量、信号量、生产者-消费者与反压",
+                "原子操作、CAS、内存序与 C++/CUDA 内存模型",
+                "死锁四条件、活锁/饥饿、优先级反转与避免策略",
+                "Python 默认 GIL 不保护用户不变量；复合操作非原子；free-threaded 与 asyncio 边界"
               ],
               "sources": [
                 "ostep",
@@ -2067,16 +4308,62 @@
             {
               "id": "fnd.eng.os.io-fs-perf",
               "title": "文件系统、I/O、mmap 与性能剖析",
-              "summary": "文件系统通过页缓存缓冲读写，write-back 与 fsync 决定持久性；mmap 把文件映射到地址空间减少拷贝。系统调用开销、页错误与缓存未命中需要采样剖析来定位。",
+              "summary": "文件系统通过页缓存异步缓冲读写，write-back 不等于持久，fsync 的语义依赖设备缓存与 flush，创建/重命名后还需目录 fsync；mmap 把文件映射到地址空间减少拷贝但引入缺页与 TLB 代价。系统调用开销、页错误与缓存未命中需要采样剖析来定位。",
               "keypoints": [
-                "页缓存、write-back 与 fsync 持久性",
-                "inode、目录项与文件描述符",
-                "mmap 共享映射与缺页装入",
-                "strace/perf 采样与火焰图定位瓶颈"
+                "页缓存、write-back、fsync/fdatasync 与设备缓存 flush",
+                "inode、目录项、文件描述符与原子 rename/目录 fsync",
+                "mmap 共享映射、缺页装入与 TLB shootdown 的反例",
+                "O_DIRECT、epoll/io_uring 与异步 I/O",
+                "strace/perf 采样、eBPF 与火焰图的定位及局限"
               ],
               "sources": [
                 "xv6",
-                "man-mmap"
+                "man-mmap",
+                "ostep"
+              ]
+            },
+            {
+              "id": "fnd.eng.os.containers",
+              "title": "虚拟化、容器与隔离",
+              "summary": "虚拟化通过 Hypervisor 提供完整虚拟机，容器则利用命名空间、cgroups、seccomp 与文件系统隔离在共享内核上提供轻量执行环境；理解隔离边界、资源限制与逃逸面，是构建可靠 Agent 沙箱与多租户推理平台的基础。",
+              "keypoints": [
+                "虚拟机、Hypervisor、半虚拟化与硬件辅助虚拟化",
+                "Linux namespaces、cgroups 与文件系统视图",
+                "seccomp、能力集与最小权限",
+                "容器镜像、联合文件系统与可复现环境",
+                "隔离边界、安全逃逸与 Agent 沙箱"
+              ],
+              "sources": [
+                "linux-namespaces",
+                "linux-cgroups",
+                "linux-seccomp",
+                "oci-runtime-spec",
+                "oci-image-spec",
+                "ai-code-sandboxes-2026",
+                "shielded-containers-2026"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "进程、内存与并发",
+              "standard": "能解释虚拟内存/页表/TLB/缺页、调度、锁/原子与内存模型。"
+            },
+            {
+              "capability": "持久化与隔离",
+              "standard": "能解释 fsync/mmap、容器 namespaces/cgroups/seccomp 的语义与边界。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "容器隔离与 Agent 沙箱安全",
+              "year": 2026,
+              "kind": "预印本/手册",
+              "summary": "namespaces/cgroups/seccomp 的隔离原语与 Agent 代码执行沙箱的安全边界成为新焦点。",
+              "sources": [
+                "ai-code-sandboxes-2026",
+                "shielded-containers-2026",
+                "linux-namespaces"
               ]
             }
           ]
@@ -2084,7 +4371,7 @@
         {
           "id": "fnd.eng.networks",
           "title": "网络、数据库与分布式基础",
-          "summary": "模型系统运行在网络、存储与多副本之上：HTTP/TLS 承载 API，数据库保证事务，分布式协议处理一致性与故障。本主题覆盖网络分层与协议、关系数据库与索引/事务、缓存与存储、复制与共识，以及 CAP 与容错的实践权衡。",
+          "summary": "模型系统运行在网络、存储与多副本之上：HTTP/TLS 承载 API，数据库保证事务，分布式协议处理一致性与故障，RPC、消息队列与对象存储支撑服务解耦。本主题覆盖网络分层与协议、关系数据库与索引/事务、缓存与存储、复制与共识，以及 CAP 与容错的实践权衡。",
           "aliases": [
             "计算机网络",
             "数据库",
@@ -2092,7 +4379,7 @@
             "TCP/IP",
             "Consensus"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.eng.os"
           ],
@@ -2110,63 +4397,308 @@
             {
               "id": "fnd.eng.networks.networking-http",
               "title": "分层模型、TCP/IP 与 HTTP/TLS",
-              "summary": "网络协议分层把应用、传输、网络与链路职责分离。TCP 提供可靠字节流、拥塞控制与重传，HTTP 定义方法、幂等与缓存语义，TLS 在传输层之上提供加密与身份认证。",
+              "summary": "网络协议分层把应用、传输、网络与链路职责分离。TCP 提供可靠字节流、拥塞控制与重传；HTTP/1.1、HTTP/2 多路复用与 HTTP/3（QUIC）演进应用语义，TLS 1.3 提供 1-RTT 握手与前向保密；流式 API（SSE/WebSocket/gRPC streaming）支撑 LLM 服务。",
               "keypoints": [
-                "OSI/TCP-IP 分层与封装",
-                "TCP 三次握手、重传与拥塞控制",
-                "HTTP 方法、状态码、幂等与缓存",
-                "TLS 握手、证书链与前向保密"
+                "OSI/TCP-IP 分层与封装；DNS/NAT",
+                "TCP 三次握手、重传、CUBIC/BBR 拥塞控制",
+                "HTTP/1.1 语义、HTTP/2 多路复用与 HTTP/3/QUIC",
+                "TLS 1.3 握手、证书链与前向保密；0-RTT 重放风险",
+                "连接池、超时/重试与 SSE/WebSocket/gRPC 流式接口"
               ],
               "sources": [
                 "kurose-ross",
-                "rfc9110"
+                "rfc9110",
+                "rfc9113-http2",
+                "rfc9114-http3",
+                "rfc8446-tls13"
               ]
             },
             {
               "id": "fnd.eng.networks.db-index-tx",
               "title": "关系模型、索引与事务",
-              "summary": "关系数据库用表与约束组织数据，B+ 树索引加速范围查询，查询优化器选择连接顺序。事务通过 ACID 与锁/MVCC 隔离并发操作，隔离级别在一致性与并发度之间取舍。",
+              "summary": "关系数据库用表与约束组织数据，B+ 树索引加速范围查询，查询优化器基于统计信息选择连接算法与顺序。事务通过 ACID 与锁/MVCC 隔离并发操作；ANSI 隔离级别与实际实现（如 PostgreSQL 的快照隔离与 SSI）并不一一对应，理解写偏斜、幻读与实现差异才是正确性关键。",
               "keypoints": [
-                "关系模型、键、范式与连接",
-                "B+ 树索引、覆盖索引与查询计划",
-                "ACID 与读已提交/可重复读/串行化",
+                "关系模型、键、范式与连接；nested loop/hash/sort-merge",
+                "B+ 树索引、覆盖索引、统计信息与 EXPLAIN",
+                "ACID、四种隔离级别与异常（lost update/write skew/phantom）",
+                "PostgreSQL Repeatable Read 实为快照隔离，SSI 实现串行化",
                 "MVCC 版本链、快照隔离与写冲突"
               ],
               "sources": [
                 "postgres-docs",
-                "postgres-mvcc"
+                "postgres-mvcc",
+                "postgres-isolation"
               ]
             },
             {
               "id": "fnd.eng.networks.storage-wal-cache",
-              "title": "存储、WAL 与缓存一致性",
-              "summary": "持久化结构需要在崩溃后恢复：WAL 先写日志再改页，检查点截断日志；缓存层减少数据库压力但引入失效与一致性难题。行存适事务、列存适分析。",
+              "title": "存储布局、WAL 与缓存语义",
+              "summary": "存储引擎在 B+ 树与 LSM-tree/SSTable 之间权衡写放大与读延迟；WAL 先写日志再改页，检查点截断日志，redo/undo 与 fsync 决定崩溃恢复与持久性。应用缓存（cache-aside/write-through/write-behind）减少后端压力但引入失效与一致性难题；行存适事务、列存适分析。",
               "keypoints": [
-                "行存/列存、压缩与扫描模式",
-                "WAL 顺序写、重做日志与检查点",
-                "缓存失效、TTL 与一致性窗口",
-                "主从复制、读己之写与延迟"
+                "行存/列存、字典/RLE/bitpacking 与向量化执行",
+                "B+ 树 vs LSM-tree/SSTable、compaction 与写放大",
+                "WAL、redo/undo、检查点、fsync 与持久性边界",
+                "应用缓存模式、TTL、失效、缓存击穿/雪崩",
+                "副本复制延迟与读己之写（细节见复制与共识单元）"
               ],
               "sources": [
                 "sqlite-wal",
-                "sqlite-docs"
+                "sqlite-docs",
+                "postgres-docs"
               ]
             },
             {
               "id": "fnd.eng.networks.replication-consensus",
               "title": "复制、共识与容错",
-              "summary": "复制提升可用性与读吞吐，但副本网络分区时需在一致性与可用性间选择。共识算法用多数派日志复制保证线性一致，Raft 以领导者选举与日志匹配简化 Paxos；超时重试需幂等。",
+              "summary": "复制提升可用性与读吞吐，但副本网络分区时需在一致性与可用性间选择。共识算法用多数派日志复制保证状态机复制，Raft 以领导者选举与日志匹配简化 Paxos；线性一致读需要 leader lease/ReadIndex 等协议，线性一致性（并发历史）与可串行化（事务）是不同概念，2PC、幂等与重试处理跨分区事务。",
               "keypoints": [
-                "主从/多主复制与数据分区",
-                "线性一致性、CAP 与实践中的 PACELC",
-                "Raft 领导者选举、日志复制与安全性",
-                "Paxos、超时重试、幂等与故障检测"
+                "主从/多主复制、数据分区与状态机复制",
+                "线性一致性、顺序/因果/最终一致性、CAP 与 PACELC",
+                "Raft 领导者选举、日志复制、安全性与线性一致读",
+                "Paxos、FLP 不可能性、quorum 与 Byzantine 共识",
+                "2PC/分布式事务、超时重试、幂等与 exactly-once 前提"
               ],
               "sources": [
                 "raft",
                 "paxos-simple"
               ]
+            },
+            {
+              "id": "fnd.eng.networks.rpc-messaging",
+              "title": "RPC、消息队列与对象存储",
+              "summary": "除了 HTTP 请求-响应，分布式系统还用 RPC、消息队列与对象存储解耦控制面与数据面；RPC 需要处理序列化、超时、重试与幂等，队列提供异步、削峰与至少一次投递，对象存储承担大规模不可变数据，理解语义边界才能避免重复与不一致。",
+              "keypoints": [
+                "RPC 语义、序列化、超时与重试",
+                "幂等性、去重与至少一次/恰好一次",
+                "消息队列、发布订阅与消费位点",
+                "对象存储、不可变性与一致性模型",
+                "API 网关、请求限流与可观测性"
+              ],
+              "sources": [
+                "rfc9110",
+                "grpc-docs",
+                "kafka-docs",
+                "s3-docs",
+                "kafka-paper-2011"
+              ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "网络与协议语义",
+              "standard": "能解释 HTTP/1.1-3、TCP、TLS 1.3、RPC 的超时/重试与幂等。"
+            },
+            {
+              "capability": "存储与一致性",
+              "standard": "能区分事务隔离级别、WAL/缓存、复制/共识与线性一致读。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "HTTP/3、TLS 1.3 与流式 RPC",
+              "year": 2022,
+              "kind": "标准",
+              "summary": "QUIC、TLS 1.3 与 gRPC streaming 成为大模型 API 的低延迟传输基础。",
+              "sources": [
+                "rfc9113-http2",
+                "rfc9114-http3",
+                "rfc8446-tls13",
+                "grpc-docs"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fnd.eng.hpc",
+          "title": "数值计算与性能基础",
+          "summary": "模型的训练与推理最终落在浮点运算、内存层次与并行硬件上。本主题解释 IEEE 754 浮点与误差分析、数据布局与缓存友好性、BLAS/LAPACK 与向量化、Roofline 与并行性能建模，帮助定位数值不稳定与算力/带宽瓶颈；GPU 硬件与内核实现细节见系统领域。",
+          "aliases": [
+            "高性能计算",
+            "HPC",
+            "数值计算",
+            "Roofline",
+            "BLAS",
+            "GPU 性能"
+          ],
+          "status": "published",
+          "requires": [
+            "fnd.eng.os",
+            "fnd.eng.algorithms",
+            "fnd.math.linear"
+          ],
+          "related": [
+            "fnd.dl.training",
+            "fnd.dl.pytorch",
+            "fnd.eng.python",
+            "sys.hw.gpu",
+            "sys.hw.measure",
+            "sys.hw.kernels"
+          ],
+          "sources": [
+            "goldberg-1991-float",
+            "goto-vandegeijn-2008",
+            "roofline-2009",
+            "cuda-guide"
+          ],
+          "units": [
+            {
+              "id": "fnd.eng.hpc.floating",
+              "title": "IEEE 754、舍入误差、条件数与数值稳定性",
+              "summary": "IEEE 754 定义二进制浮点的符号位、指数与尾数，规定舍入模式与特殊值；浮点运算不满足结合律，灾难性抵消、溢出/下溢与累积误差会在长训练中放大，需要条件数、误差传播与稳定算法设计的分析。",
+              "keypoints": [
+                "binary32/binary64 格式、精度与动态范围；次正规数、NaN/Inf",
+                "舍入误差、单位舍入、ulp 与误差的 forward/backward 分析",
+                "灾难性抵消、稳定性与条件数",
+                "非结合性、归约顺序、并行误差与数值可复现性",
+                "FP16/BF16/TF32/FP8 与混合精度、随机舍入与饱和语义"
+              ],
+              "sources": [
+                "goldberg-1991-float",
+                "ieee754-2019",
+                "higham-2002",
+                "samepath-2026"
+              ]
+            },
+            {
+              "id": "fnd.eng.hpc.memory",
+              "title": "内存层次、数据布局与缓存友好性",
+              "summary": "现代 CPU/GPU 的性能由数据移动而非算力主导。缓存行、局部性、行/列主序、分块（tiling）与 AoS/SoA 布局决定有效带宽；理解访存模型与带宽上界，才能解释为何转置、融合与批处理如此关键。",
+              "keypoints": [
+                "寄存器、缓存、DRAM 与带宽/延迟层次",
+                "空间/时间局部性、缓存行、伪共享与预取",
+                "行/列主序、stride/padding、AoS/SoA 与转置代价",
+                "分块、融合、数据复用与算术强度初步",
+                "缓存受限 vs 带宽受限；NUMA 与访问代价"
+              ],
+              "sources": [
+                "drepper-cpumem",
+                "csapp",
+                "roofline-2009",
+                "hennessy-patterson-2017",
+                "mit-6172"
+              ]
+            },
+            {
+              "id": "fnd.eng.hpc.blas",
+              "title": "向量化、BLAS/LAPACK 与并行分解",
+              "summary": "向量化、SIMD/多线程与缓存分块共同决定稠密线性代数性能；BLAS 分层（Level 1/2/3）与 LAPACK 把矩阵乘、分解与求解标准化，算术强度随分块提升；数据并行、任务并行与通信-计算重叠是扩展的关键。",
+              "keypoints": [
+                "SIMD/向量化与循环优化",
+                "BLAS Level 1/2/3、访存模式与算术强度",
+                "矩阵乘分块、打包、微内核与 Goto/BLIS 方法",
+                "LAPACK 的 LU/QR/Cholesky/SVD、复杂度与稳定性",
+                "线程级/块级并行分解与通信开销"
+              ],
+              "sources": [
+                "goto-vandegeijn-2008",
+                "roofline-2009",
+                "trefethen-bau",
+                "demmel-1997",
+                "blas-standard-2002",
+                "lapack-users-guide-1999"
+              ]
+            },
+            {
+              "id": "fnd.eng.hpc.perf-model",
+              "title": "Roofline、算术强度与并行性能建模",
+              "summary": "Roofline 模型以峰值算力和带宽上界估计 kernel 可达性能，算术强度决定受限于记忆还是计算；多级 Roofline 把缓存/HBM/网络纳入分析，Amdahl/Gustafson 与强/弱扩展刻画并行加速极限，GEMM、注意力与 decode 是典型计算/访存/通信受限案例。",
+              "keypoints": [
+                "Roofline 公式、脊点（ridge point）与算术强度",
+                "多级 Roofline：缓存、DRAM/HBM 与网络/通信",
+                "Amdahl/Gustafson、强/弱扩展与加速比上界",
+                "GPU 最小必要执行模型（SIMT、内存层次）作为案例",
+                "GEMM/attention/decode 的计算/访存/通信受限分析"
+              ],
+              "sources": [
+                "cuda-guide",
+                "roofline-2009",
+                "flash-attention-napkin-2024",
+                "pmpp-4e",
+                "kv-cache-memory-wall-2026"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "浮点与误差",
+              "standard": "能分析舍入、灾难性抵消、条件数与混合精度对训练/推理的影响。"
+            },
+            {
+              "capability": "性能建模",
+              "standard": "能用缓存/带宽、BLAS 分块与 Roofline 定位计算/访存/通信瓶颈。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "确定性推理与内存墙",
+              "year": 2026,
+              "kind": "预印本",
+              "summary": "SamePath 讨论跨 GPU 全栈确定性推理，KV Cache 被视作新的内存墙，IO 感知算子持续演进。",
+              "sources": [
+                "samepath-2026",
+                "kv-cache-memory-wall-2026",
+                "flash-attention-napkin-2024"
+              ]
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "capability": "复杂度与结构选择",
+          "standard": "能分析摊还/最坏/期望复杂度，选择适合的数据结构、图算法或概率结构。"
+        },
+        {
+          "capability": "内存、并发与持久化语义",
+          "standard": "能解释虚拟内存/TLB/缺页、锁与内存模型、fsync/mmap 与容器隔离的边界。"
+        },
+        {
+          "capability": "网络与分布式正确性",
+          "standard": "能解释 HTTP/2-3、TLS 1.3、RPC 失败语义、事务隔离与共识/线性一致读。"
+        },
+        {
+          "capability": "数值与性能建模",
+          "standard": "能分析浮点误差、混合精度、缓存/BLAS 分块与 Roofline 瓶颈。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "全栈确定性推理与数值可复现",
+          "year": 2026,
+          "kind": "预印本",
+          "summary": "SamePath 讨论跨 GPU 全栈确定性推理，IO 感知算子持续演进。",
+          "sources": [
+            "samepath-2026",
+            "flash-attention-napkin-2024"
+          ]
+        },
+        {
+          "title": "KV Cache 与内存墙",
+          "year": 2026,
+          "kind": "预印本",
+          "summary": "KV Cache 成为长上下文推理的主要内存瓶颈，推动容量/带宽优化。",
+          "sources": [
+            "kv-cache-memory-wall-2026"
+          ]
+        },
+        {
+          "title": "容器隔离与 Agent 沙箱",
+          "year": 2026,
+          "kind": "预印本/手册",
+          "summary": "namespaces/cgroups/seccomp 隔离原语与 Agent 代码执行沙箱的安全边界成为新焦点。",
+          "sources": [
+            "ai-code-sandboxes-2026",
+            "shielded-containers-2026"
+          ]
+        },
+        {
+          "title": "自由线程 Python 与并发模型",
+          "year": 2025,
+          "kind": "标准/PEP",
+          "summary": "PEP 779 明确无 GIL 构建的官方支持状态，影响并发、C 扩展与性能。",
+          "sources": [
+            "pep779-2025",
+            "python-free-threading-docs"
           ]
         }
       ]

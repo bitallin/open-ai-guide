@@ -39,6 +39,17 @@ export interface Unit {
   keypoints: string[]
   sources: string[]
 }
+export interface Outcome {
+  capability: string
+  standard: string
+}
+export interface FrontierWork {
+  title: string
+  year: number
+  summary: string
+  sources: string[]
+  kind?: string
+}
 export interface Topic {
   id: string
   title: string
@@ -49,6 +60,8 @@ export interface Topic {
   related: string[]
   sources: string[]
   units: Unit[]
+  outcomes?: Outcome[]
+  frontier?: FrontierWork[]
 }
 export interface Branch {
   id: string
@@ -56,6 +69,8 @@ export interface Branch {
   question: string
   summary: string
   topics: Topic[]
+  outcomes?: Outcome[]
+  frontier?: FrontierWork[]
 }
 export interface Domain {
   id: string
@@ -153,6 +168,14 @@ export const domainHref = (id: string) => url('learn/' + id + '/')
 export const topicHref = (id: string) => {
   const [prefix, branch] = id.split('.')
   return url(`learn/${prefixDomain[prefix]}/${branch}/${seg(id)}/`)
+}
+export const branchPageHref = (id: string) => {
+  const [prefix, branch] = id.split('.')
+  return url(`learn/${prefixDomain[prefix]}/${branch}/`)
+}
+export const unitHref = (id: string) => {
+  const [prefix, branch, topic, unit] = id.split('.')
+  return url(`learn/${prefixDomain[prefix]}/${branch}/${topic}/${unit}/`)
 }
 export const branchHref = (id: string) => {
   const [prefix, branch] = id.split('.')

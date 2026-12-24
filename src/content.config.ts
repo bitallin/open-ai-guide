@@ -1,7 +1,21 @@
 import { defineCollection } from 'astro:content'
 import { z } from 'astro/zod'
+import { glob } from 'astro/loaders'
 import { docsLoader } from '@astrojs/starlight/loaders'
 import { docsSchema } from '@astrojs/starlight/schema'
+
+const handbook = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/handbook' }),
+  schema: z.object({
+    uid: z.string().regex(/^(foundations|core|systems|apps|agents|eval)(\.[a-z0-9-]+)*$|^fnd(\.[a-z0-9-]+)+$/),
+    kind: z.enum(['domain', 'branch', 'topic', 'unit']),
+    title: z.string().min(2),
+    description: z.string().min(20),
+    order: z.number().int().min(1).optional(),
+    reviewed: z.preprocess((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v), z.iso.date()),
+    status: z.enum(['draft', 'published']).default('published'),
+  }),
+})
 
 export const collections = {
   docs: defineCollection({
@@ -20,4 +34,5 @@ export const collections = {
       }),
     }),
   }),
+  handbook,
 }

@@ -2,8 +2,8 @@
 import { ArrowUpRight, ChevronDown } from '@lucide/astro'
 import CatalogIcon from './CatalogIcon.astro'
 import StatusBadge from './StatusBadge.astro'
-import { domains, domainHref, topicHref, storylineByBranch, storyHref, type Domain } from '../lib/knowledge'
-const { only }: { only?: Domain } = Astro.props
+import { domains, domainHref, topicHref, unitHref, branchPageHref, storylineByBranch, storyHref, type Domain } from '../lib/knowledge'
+const { only, unitPages = new Set<string>() }: { only?: Domain; unitPages?: Set<string> } = Astro.props
 const list = only ? [only] : domains
 ---
 
@@ -30,10 +30,13 @@ const list = only ? [only] : domains
             <section class="tree-branch" id={b.id}>
               <header>
                 <div>
-                  <h3>{b.title}</h3>
+                  <h3><a href={branchPageHref(b.id)}>{b.title}</a></h3>
                   <p>{b.question}</p>
                 </div>
-                {story && <a class="tree-story" href={storyHref(story)}>演进主线</a>}
+                <div class="tree-links">
+                  <a class="tree-story" href={branchPageHref(b.id)}>方向六维</a>
+                  {story && <a class="tree-story" href={storyHref(story)}>演进主线</a>}
+                </div>
               </header>
               <div class="tree-topics">
                 {b.topics.map((t, i) => (
@@ -49,7 +52,7 @@ const list = only ? [only] : domains
                       <ul>
                         {t.units.map((u) => (
                           <li id={u.id}>
-                            <a href={topicHref(t.id) + '#' + u.id}>{u.title}</a>
+                            <a href={unitPages.has(u.id) ? unitHref(u.id) : topicHref(t.id) + '#' + u.id}>{u.title}</a>
                             <span>{u.summary}</span>
                           </li>
                         ))}

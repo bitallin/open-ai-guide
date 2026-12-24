@@ -127,6 +127,57 @@ test('knowledge tree, storylines, paths, resources and coverage are published', 
   assert.ok(cov('.notice:not(.error)').length === 1)
 })
 
+test('foundations theory handbook renders every unit, topic and branch page', () => {
+  const fndTopics = topics.filter((t) => t.uid.startsWith('topic.fnd.'))
+  const fndUnits = topics.filter((t) => t.uid.startsWith('unit.fnd.'))
+  const assertNoRawMath = ($, label) => {
+    const prose = $('.theory-prose').clone()
+    prose.find('.katex, code, pre, script, style, svg').remove()
+    const text = prose.text()
+    assert.ok(!text.includes('$'), `${label}: unrendered $ in visible text`)
+    assert.doesNotMatch(text, /\\[A-Za-z]+/, `${label}: unrendered TeX command`)
+  }
+  assert.equal(fndTopics.length, 34)
+  assert.equal(fndUnits.length, 155)
+  for (const u of fndUnits) {
+    const [path] = u.href.slice(base.length).split('#')
+    const $ = html.get(path + 'index.html')
+    assert.ok($, 'missing unit page ' + u.uid)
+    assert.equal($('h1').length, 1, u.uid)
+    assert.equal($('.unit-layout').length, 1, u.uid)
+    assert.equal($('.toc-box').length, 1, u.uid)
+    assert.equal($('.katex-error').length, 0, u.uid)
+    assertNoRawMath($, u.uid)
+    assert.ok($('.relation-card').length >= 2, u.uid)
+  }
+  for (const t of fndTopics) {
+    const [path] = t.href.slice(base.length).split('#')
+    const $ = html.get(path + 'index.html')
+    assert.ok($, 'missing topic page ' + t.uid)
+    assert.equal($('.six-dim').length, 1, t.uid)
+    assert.equal($('.katex-error').length, 0, t.uid)
+    assertNoRawMath($, t.uid)
+  }
+  for (const b of ['math', 'ml', 'dl', 'nlp', 'eng']) {
+    const $ = html.get('learn/foundations/' + b + '/index.html')
+    assert.ok($, 'missing branch page ' + b)
+    assert.equal($('.six-block').length, 6, b)
+    assert.ok($('.dep-layer').length >= 1, b)
+    assert.equal($('.katex-error').length, 0, b)
+    assertNoRawMath($, b)
+  }
+  const domain = html.get('learn/foundations/index.html')
+  assert.ok(domain('.theory-domain-intro').length >= 1)
+  assertNoRawMath(domain, 'foundations')
+  const css = domain('link[rel=stylesheet]')
+    .map((_, el) => domain(el).attr('href'))
+    .get()
+    .filter((href) => href && !/^https?:/.test(href))
+    .map((href) => read(href.slice(base.length).replace(/^\//, '')))
+    .join('\n')
+  assert.match(css, /\.katex-mathml/, 'handbook pages must load KaTeX stylesheet')
+})
+
 test('legacy URLs redirect with noindex and stay out of the sitemap', () => {
   const sitemap = read('sitemap-0.xml')
   const oldLearn = Object.keys(legacy.learnPages).map((s) => 'learn/' + s + '/')

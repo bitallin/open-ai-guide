@@ -2,6 +2,7 @@
 import Shell from '../components/Shell.astro'
 import Breadcrumbs from '../components/Breadcrumbs.astro'
 import { domains, paths, storylines, sources, knowledgeStats, validateKnowledge, pathCoverage, allTopics, url } from '../lib/knowledge'
+import { getHandbookEntries } from '../lib/theory'
 import { repo } from '../lib/catalog'
 const s = knowledgeStats()
 const v = validateKnowledge()
@@ -9,37 +10,56 @@ const covered = new Set<string>()
 for (const p of paths) for (const id of pathCoverage(p)) covered.add(id)
 const uncovered = allTopics.filter((t) => !covered.has(t.id) && !paths.some((p) => p.prerequisites.includes(t.id)))
 const unverified = sources.filter((x) => !x.verified)
+const handbookUids = new Set((await getHandbookEntries()).map((e) => e.data.uid))
 const domainRows = domains.map((d) => {
   const topics = d.branches.flatMap((b) => b.topics)
   const units = topics.reduce((n, t) => n + t.units.length, 0)
   const keys = topics.reduce((n, t) => n + t.units.reduce((m, u) => m + u.keypoints.length, 0), 0)
   const edges = topics.reduce((n, t) => n + t.requires.length, 0)
   const pending = topics.filter((t) => t.status !== 'published').length
-  return { d, branches: d.branches.length, topics: topics.length, units, keys, edges, pending }
+  const publishedTopics = topics.filter((t) => handbookUids.has(t.id) && t.units.every((u) => handbookUids.has(u.id))).length
+  const publishedUnits = topics.reduce((n, t) => n + t.units.filter((u) => handbookUids.has(u.id)).length, 0)
+  return { d, branches: d.branches.length, topics: topics.length, units, keys, edges, pending, publishedTopics, publishedUnits }
 })
-const totalKeys = s.keypoints
+const theoryDomains = [
+  { id: 'foundations', docs: 'docs/theory', report: 'output/theory-report.json', design: 'docs/design/12-foundations-theory.md' },
+  { id: 'core', docs: 'docs/core-theory', report: 'output/core-theory-report.json', design: 'docs/design/13-core-theory.md' },
+].flatMap((cfg) => {
+  const d = domains.find((x) => x.id === cfg.id)
+  if (!d) return []
+  const rows = d.branches.map((b) => {
+    const topics = b.topics
+    const units = topics.flatMap((t) => t.units)
+    const topicDone = topics.filter((t) => handbookUids.has(t.id)).length
+    const unitDone = units.filter((u) => handbookUids.has(u.id)).length
+    return { b, topics: topics.length, units: units.length, topicDone, unitDone }
+  })
+  return [{ d, rows, ...cfg }]
+})
+const totalPublishedUnits = domainRows.reduce((n, r) => n + r.publishedUnits, 0)
+const totalPublishedTopics = domainRows.reduce((n, r) => n + r.publishedTopics, 0)
 ---
 
-<Shell title="知识覆盖报告" description="知识体系的覆盖统计、先修图检验、岗位路径覆盖、资料核对状态与后续建设建议。">
+<Shell title="知识覆盖报告" description="知识体系的覆盖统计、先修图检验、岗位路径覆盖、理论正文建设进度、资料核对状态与后续建设建议。">
   <div class="wrap hub-section coverage-page">
     <Breadcrumbs items={[{ label: '首页', href: url() }, { label: '覆盖报告' }]} />
     <h1>知识覆盖与质量报告</h1>
     <p class="lead">
-      由构建时的知识数据自动生成。本阶段只完成知识架构：主题范围、知识单元、先修关联、演进主线、岗位路径与资料来源；所有理论正文均标记为待建设。
+      由构建时的知识数据与理论正文内容集合自动生成。除覆盖统计外，本页同时报告已启动理论正文建设领域的完成度；其余领域仍处于知识架构阶段。
     </p>
     <dl class="stat-band">
       <div><dt>领域</dt><dd>{s.domains}</dd></div>
       <div><dt>方向</dt><dd>{s.branches}</dd></div>
       <div><dt>知识主题</dt><dd>{s.topics}</dd></div>
       <div><dt>知识单元</dt><dd>{s.units}</dd></div>
-      <div><dt>要点</dt><dd>{totalKeys}</dd></div>
+      <div><dt>已发布主题</dt><dd>{totalPublishedTopics}</dd></div>
+      <div><dt>已发布单元</dt><dd>{totalPublishedUnits}</dd></div>
       <div><dt>硬先修边</dt><dd>{s.hardEdges}</dd></div>
       <div><dt>关联合计</dt><dd>{s.relatedEdges}</dd></div>
       <div><dt>跨域先修</dt><dd>{s.crossDomainRequires}</dd></div>
       <div><dt>演进主线</dt><dd>{s.storylines}</dd></div>
       <div><dt>岗位路径</dt><dd>{s.paths}</dd></div>
       <div><dt>研究资料</dt><dd>{s.sources}</dd></div>
-      <div><dt>路径覆盖率</dt><dd>{s.coverage}%</dd></div>
     </dl>
     <p class:list={['notice', v.errors.length ? 'error' : '']}>
       <strong>结构校验</strong>
@@ -52,18 +72,41 @@ const totalKeys = s.keypoints
       <h2>分领域覆盖</h2>
       <div class="table-scroll">
         <table class="coverage-table">
-          <thead><tr><th>领域</th><th>方向</th><th>主题</th><th>单元</th><th>要点</th><th>硬先修</th><th>未发布正文</th></tr></thead>
+          <thead><tr><th>领域</th><th>方向</th><th>主题</th><th>单元</th><th>要点</th><th>硬先修</th><th>已发布主题</th><th>已发布单元</th><th>未发布正文</th></tr></thead>
           <tbody>
             {domainRows.map((r) => (
               <tr>
                 <td><a href={url('learn/' + r.d.id + '/')}>{r.d.title}</a></td>
-                <td>{r.branches}</td><td>{r.topics}</td><td>{r.units}</td><td>{r.keys}</td><td>{r.edges}</td><td>{r.pending}</td>
+                <td>{r.branches}</td><td>{r.topics}</td><td>{r.units}</td><td>{r.keys}</td><td>{r.edges}</td>
+                <td>{r.publishedTopics}/{r.topics}</td><td>{r.publishedUnits}/{r.units}</td><td>{r.pending}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
     </section>
+
+    {theoryDomains.map((td) => (
+      <section>
+        <h2>「{td.d.title}」理论正文进度</h2>
+        <p class="section-note">按方向列出模块导论与知识单元正文的发布情况；单元正文的深入程度与审查记录见 <code>{td.docs}/qa-log.md</code>，机器可读报告见 <code>{td.report}</code>，建设方案见 <a href={repo + '/blob/main/' + td.design}>设计文档</a>。</p>
+        <div class="table-scroll">
+          <table class="coverage-table">
+            <thead><tr><th>方向</th><th>模块导论</th><th>知识单元</th><th>状态</th></tr></thead>
+            <tbody>
+              {td.rows.map((r) => (
+                <tr>
+                  <td><a href={url('learn/' + td.d.id + '/' + r.b.id.split('.')[1] + '/')}>{r.b.title}</a></td>
+                  <td>{r.topicDone}/{r.topics}</td>
+                  <td>{r.unitDone}/{r.units}</td>
+                  <td>{r.topicDone === r.topics && r.unitDone === r.units ? '正文已建设' : '建设中'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    ))}
 
     <section>
       <h2>岗位路径覆盖</h2>
@@ -90,27 +133,27 @@ const totalKeys = s.keypoints
     <section>
       <h2>已识别缺口与限制</h2>
       <ul class="gap-list">
-        <li><strong>理论正文尚未建设：</strong>全部 {s.topics} 个主题均未发布系统正文；其中 {s.practice} 个主题已有配套工程实践（状态为“有配套实践”），其余 {s.pending} 个为“待建设”。当前页面只表达知识范围与关系，不提供占位文章。</li>
+        <li><strong>理论正文覆盖：</strong>全站 {s.topics} 个主题中已发布 {totalPublishedTopics} 个模块导论、{totalPublishedUnits}/{s.units} 个知识单元正文；当前集中于「数学与人工智能基础」与「大语言模型核心」领域。其余四个领域的理论正文仍待建设，其中 {s.practice} 个主题已有配套工程实践（状态为“有配套实践”）。</li>
         <li><strong>岗位路径未覆盖主题：</strong>{uncovered.length === 0 ? '无（全部主题至少出现在一条路径的核心、进阶、前沿或先修闭包中）。' : uncovered.map((t) => t.title).join('、')}</li>
-        <li><strong>资料核对：</strong>{sources.length} 份资料中 {unverified.length} 份尚未在构建环境内逐条在线核验；均已给出可追溯链接，下一阶段需要人工与网络复核并补充版本/访问日期。</li>
+        <li><strong>资料核对：</strong>{sources.length} 份资料中 {unverified.length} 份尚未在构建环境内逐条在线核验；新增基础理论来源已逐条核对 arXiv 元数据或官方页面，非 arXiv 链接中部分站点限制自动抓取，仍需人工复核。</li>
         <li><strong>动态前沿：</strong>2025–2026 年预印本与工程博客标注为预印本/一手工程来源，结论可能被后续工作修正；需按季度复查。</li>
-        <li><strong>评估证据：</strong>知识树的覆盖、深度与学习效果尚未经过真实读者试学与专家外审。</li>
+        <li><strong>评估证据：</strong>知识树的覆盖、深度与学习效果已进行结构自检与独立审读，但仍未经过真实读者试学与外部专家外审。</li>
       </ul>
     </section>
 
     <section>
       <h2>下一阶段建设建议</h2>
       <ol class="gap-list">
-        <li>按先修拓扑与岗位需求排序，优先为高频路径上的核心主题撰写理论正文，严格遵循问题背景 → 推导 → 算法/伪代码 → 手算示例 → 比较与局限 → 前沿 → 面试 → 来源的结构。</li>
+        <li>以已验证的领域为模板，按先修拓扑与岗位需求为其余领域建设理论正文，并共享同一套单元结构与审读流程。</li>
         <li>为现有 8 篇工程实践与新主题建立双向链接，补充每篇实践的阶段验收证据与范围限制。</li>
-        <li>逐条复核来源链接、版本与许可，建立季度更新机制并记录变更。</li>
+        <li>建立来源维护清单：对自动核验失败的非 arXiv 链接逐条人工确认，建立季度复查与勘误流程。</li>
         <li>邀请目标读者试学并记录卡点、耗时与退出原因，校准岗位路径的阶段掌握标准。</li>
-        <li>在正文覆盖达到门槛前，保持「待建设」标记，不用目录规模替代内容质量。</li>
+        <li>持续用内容审读与可验证的读者结果评估质量，不以目录规模或字数替代内容质量。</li>
       </ol>
     </section>
 
     <aside class="ref-links" data-pagefind-ignore>
-      相关 <a href={url('learn/')}>知识地图</a> <a href={url('resources/')}>研究资料</a> <a href={repo + '/blob/main/docs/design/10-knowledge-system.md'}>知识体系设计</a> <a href={repo + '/blob/main/docs/design/11-theory-content-standard.md'}>正文质量标准</a> <a href={repo + '/blob/main/docs/engineering/phase-1-research.md'}>调研记录</a>
+      相关 <a href={url('learn/')}>知识地图</a> <a href={url('resources/')}>研究资料</a> <a href={repo + '/blob/main/docs/design/12-foundations-theory.md'}>基础理论建设方案</a> <a href={repo + '/blob/main/docs/design/13-core-theory.md'}>核心理论建设方案</a> <a href={repo + '/blob/main/docs/design/11-theory-content-standard.md'}>正文质量标准</a> <a href={repo + '/blob/main/docs/theory/qa-log.md'}>基础质量验收</a> <a href={repo + '/blob/main/docs/core-theory/qa-log.md'}>核心质量验收</a>
     </aside>
   </div>
 </Shell>

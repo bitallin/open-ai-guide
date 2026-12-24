@@ -1,0 +1,159 @@
+---
+import { getCollection } from 'astro:content'
+import Shell from '../../../../../components/Shell.astro'
+import Breadcrumbs from '../../../../../components/Breadcrumbs.astro'
+import StatusBadge from '../../../../../components/StatusBadge.astro'
+import SourceList from '../../../../../components/SourceList.astro'
+import {
+  domainById, topic as getTopic, topicHref, unitHref, branchPageHref, domainHref,
+  pathsForTopic, pathHref, storiesForTopic, storyHref, url,
+} from '../../../../../lib/knowledge'
+import { getHandbook, bodyLength, readingMinutes, renderHandbook } from '../../../../../lib/theory'
+
+export async function getStaticPaths() {
+  const prefixDomain: Record<string, string> = { fnd: 'foundations', core: 'core' }
+  const entries = await getCollection('handbook', ({ data }) => data.kind === 'unit' && data.status !== 'draft')
+  return entries.map((entry) => {
+    const [prefix, branch, topic, unit] = entry.data.uid.split('.')
+    return {
+      params: { domain: prefixDomain[prefix] ?? prefix, branch, topic, unit },
+      props: { uid: entry.data.uid },
+    }
+  })
+}
+
+const { uid } = Astro.props
+const [prefix, branchSlug, topicSlug] = uid.split('.')
+const topicId = `${prefix}.${branchSlug}.${topicSlug}`
+const t = getTopic(topicId)
+const domain = domainById.get(t.domainId)!
+const branch = domain.branches.find((b) => b.id === t.branchId)!
+const unitIndex = t.units.findIndex((u) => u.id === uid)
+const u = t.units[unitIndex]
+if (!u) throw Error('Unknown unit ' + uid)
+const entry = await getHandbook(uid)
+if (!entry) throw Error('Missing handbook entry ' + uid)
+const rendered = await renderHandbook(entry)
+const Content = rendered.Content
+const toc = rendered.headings.filter((h: { depth: number }) => h.depth === 2 || h.depth === 3)
+const prev = unitIndex > 0 ? t.units[unitIndex - 1] : null
+const next = unitIndex < t.units.length - 1 ? t.units[unitIndex + 1] : null
+const paths = pathsForTopic(t.id)
+const stories = storiesForTopic(t.id)
+---
+
+<Shell title={`${u.title} · ${t.title}`} description={entry.data.description}>
+  <div class="wrap hub-section unit-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() },
+      { label: '知识地图', href: url('learn/') },
+      { label: domain.short, href: domainHref(domain.id) },
+      { label: branch.title, href: branchPageHref(branch.id) },
+      { label: t.title, href: topicHref(t.id) },
+      { label: u.title },
+    ]} />
+    <header class="unit-hero">
+      <div class="unit-hero-top">
+        <p class="eyebrow">{domain.title} / {branch.title} / {t.title}</p>
+        <StatusBadge status={t.status} />
+      </div>
+      <p class="unit-kicker">知识单元 {String(unitIndex + 1).padStart(2, '0')} / {String(t.units.length).padStart(2, '0')}</p>
+      <h1>{u.title}</h1>
+      <p class="lead">{entry.data.description}</p>
+      <dl class="unit-meta">
+        <div><dt>稳定标识</dt><dd><code>{u.id}</code></dd></div>
+        <div><dt>所属模块</dt><dd><a href={topicHref(t.id)}>{t.title}</a></dd></div>
+        <div><dt>篇幅</dt><dd>约 {bodyLength(entry).toLocaleString('zh-CN')} 字 · {readingMinutes(entry)} 分钟</dd></div>
+        <div><dt>复核日期</dt><dd><time datetime={entry.data.reviewed}>{entry.data.reviewed}</time></dd></div>
+      </dl>
+    </header>
+
+    <div class="unit-layout">
+      <article class="theory-prose sl-markdown-content" id="article">
+        <Content />
+      </article>
+      <aside class="unit-aside" data-pagefind-ignore>
+        {toc.length > 0 && (
+          <details class="toc-box" open>
+            <summary>本页目录</summary>
+            <nav aria-label="本页目录">
+              <ol>
+                {toc.map((h: { depth: number; slug: string; text: string }) => (
+                  <li class:list={[{ sub: h.depth === 3 }]}><a href={'#' + h.slug}>{h.text}</a></li>
+                ))}
+              </ol>
+            </nav>
+          </details>
+        )}
+        <nav class="sibling-box" aria-label="本模块知识单元">
+          <p class="aside-title">本模块知识单元</p>
+          <ol>
+            {t.units.map((x, i) => (
+              <li class:list={[{ current: x.id === u.id }]}>
+                <a href={x.id === u.id ? topicHref(t.id) + '#' + x.id : unitHref(x.id)} aria-current={x.id === u.id ? 'page' : undefined}>
+                  <span>{String(i + 1).padStart(2, '0')}</span>{x.title}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+        {t.requires.length > 0 && (
+          <section class="aside-box">
+            <p class="aside-title">开始前应掌握</p>
+            <div class="chip-row">
+              {t.requires.map((r) => <a href={topicHref(r)}>{getTopic(r).title}</a>)}
+            </div>
+          </section>
+        )}
+        {t.related.length > 0 && (
+          <section class="aside-box">
+            <p class="aside-title">相关知识点</p>
+            <div class="chip-row">
+              {t.related.map((r) => <a href={topicHref(r)}>{getTopic(r).title}</a>)}
+            </div>
+          </section>
+        )}
+        <section class="aside-box">
+          <p class="aside-title">继续学习</p>
+          <a href={topicHref(t.id)}>返回「{t.title}」模块页 →</a>
+        </section>
+      </aside>
+    </div>
+
+    <nav class="unit-pager" aria-label="单元前后导航">
+      {prev ? (
+        <a href={unitHref(prev.id)}><small>上一单元</small><strong>{prev.title}</strong></a>
+      ) : <span />}
+      {next ? (
+        <a href={unitHref(next.id)}><small>下一单元</small><strong>{next.title}</strong></a>
+      ) : (
+        <a href={topicHref(t.id)}><small>本模块完成</small><strong>返回「{t.title}」总览</strong></a>
+      )}
+    </nav>
+
+    <div class="unit-relations">
+      <section class="relation-card">
+        <h2>本单元引用来源</h2>
+        {u.sources.length > 0 ? <SourceList ids={u.sources} /> : <p class="muted">来源见正文参考文献与模块来源。</p>}
+      </section>
+      <section class="relation-card">
+        <h2>关联岗位路径与演进</h2>
+        {paths.length > 0 && (
+          <div class="chip-row">
+            {paths.map((p) => <a href={pathHref(p)}>{p.title}</a>)}
+          </div>
+        )}
+        {stories.length > 0 && (
+          <div class="chip-row">
+            {stories.map((s) => <a href={storyHref(s)}>{s.title}</a>)}
+          </div>
+        )}
+        {paths.length === 0 && stories.length === 0 && <p class="muted">暂无直接关联。</p>}
+      </section>
+    </div>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={topicHref(t.id)}>返回{t.title}</a> <a href={branchPageHref(branch.id)}>{branch.title}</a> <a href={url('learn/')}>知识地图</a>
+    </aside>
+  </div>
+</Shell>

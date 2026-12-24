@@ -1,7 +1,7 @@
 import { getCollection } from 'astro:content'
 import {
   domains, paths, storylines, sources, topicsAll, allUnits, url, domainHref,
-  pathHref, storyHref, validateKnowledge, pathCoverage, sourceUsage,
+  pathHref, storyHref, unitHref, branchPageHref, validateKnowledge, pathCoverage, sourceUsage,
 } from '../lib/catalog'
 import { validateGraph } from '../lib/graph.mjs'
 
@@ -9,6 +9,9 @@ export async function GET() {
   const report = validateKnowledge()
   if (report.errors.length) throw Error('Knowledge validation failed:\n' + report.errors.join('\n'))
   const docs = await getCollection('docs', ({ data }) => !data.draft)
+  const handbookUnits = new Set(
+    (await getCollection('handbook', ({ data }) => data.kind === 'unit' && data.status !== 'draft')).map((e) => e.data.uid),
+  )
   const entries = [
     ...domains.map((d) => ({
       uid: 'learn.' + d.id,
@@ -50,7 +53,7 @@ export async function GET() {
         kind: '知识地图',
         title: b.title,
         context: d.title + ' · 方向',
-        href: domainHref(d.id) + '#' + b.id.split('.')[1],
+        href: branchPageHref(b.id),
         summary: b.question + ' ' + b.summary,
         aliases: [],
       })),
@@ -71,7 +74,7 @@ export async function GET() {
       kind: '知识地图',
       title: u.title,
       context: u.topic.title + ' · 知识单元',
-      href: u.href,
+      href: handbookUnits.has(u.id) ? unitHref(u.id) : u.href,
       summary: u.summary + ' ' + u.keypoints.join('；'),
       aliases: [],
     })),

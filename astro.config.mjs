@@ -5,6 +5,7 @@ import starlight from '@astrojs/starlight'
 import { unified } from '@astrojs/markdown-remark'
 import math from 'remark-math'
 import katex from 'rehype-katex'
+import rehypeTheoryLinks from './src/lib/rehype-theory-links.mjs'
 
 const excluded = new Set([
   'library/',
@@ -20,10 +21,13 @@ export default defineConfig({
   base,
   trailingSlash: 'always',
   markdown: {
-    processor: unified({ remarkPlugins: [math], rehypePlugins: [[katex, { trust: false }]] }),
+    processor: unified({
+      remarkPlugins: [math],
+      rehypePlugins: [[katex, { trust: false }], [rehypeTheoryLinks, { base }]],
+    }),
   },
   integrations: [
-    sitemap({ filter: (page) => !excluded.has(new URL(page).pathname.slice(base.length)) }),
+    sitemap({ filter: (page) => !excluded.has(new URL(page).pathname.slice(base.length).replace(/^\//, '')) }),
     starlight({
       title: 'Open AI Guide',
       locales: { root: { label: '简体中文', lang: 'zh-CN' } },

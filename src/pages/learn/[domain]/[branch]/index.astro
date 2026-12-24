@@ -1,0 +1,268 @@
+---
+import Shell from '../../../../components/Shell.astro'
+import Breadcrumbs from '../../../../components/Breadcrumbs.astro'
+import StatusBadge from '../../../../components/StatusBadge.astro'
+import SourceList from '../../../../components/SourceList.astro'
+import {
+  domains, domainHref, topicHref, unitHref, storyHref, pathHref, url,
+  storylineByBranch, paths, pathsForTopic, stageMeta, topic as getTopic,
+} from '../../../../lib/knowledge'
+import { getHandbook, getHandbookEntries, renderHandbook } from '../../../../lib/theory'
+
+export function getStaticPaths() {
+  return domains.flatMap((d) =>
+    d.branches.map((b) => ({
+      params: { domain: d.id, branch: b.id.split('.')[1] },
+      props: { domainId: d.id, branchId: b.id },
+    })),
+  )
+}
+
+const { domainId, branchId } = Astro.props
+const domain = domains.find((d) => d.id === domainId)!
+const branch = domain.branches.find((b) => b.id === branchId)!
+const story = storylineByBranch.get(branch.id)
+const branchTopics = branch.topics
+const branchTopicIds = new Set(branchTopics.map((t) => t.id))
+
+// Layered dependency graph inside the direction (hard prerequisites outside the branch are listed separately).
+const level = new Map<string, number>()
+const compute = (id: string, seen = new Set<string>()): number => {
+  if (level.has(id)) return level.get(id)!
+  if (seen.has(id)) return 0
+  seen.add(id)
+  const t = branchTopics.find((x) => x.id === id)!
+  const internal = t.requires.filter((r) => branchTopicIds.has(r))
+  const l = internal.length ? 1 + Math.max(...internal.map((r) => compute(r, seen))) : 0
+  level.set(id, l)
+  return l
+}
+branchTopics.forEach((t) => compute(t.id))
+const layers = [...new Set([...level.values()])].sort((a, b) => a - b).map((l) => ({
+  level: l,
+  topics: branchTopics.filter((t) => level.get(t.id) === l),
+}))
+const externalRequires = [...new Set(branchTopics.flatMap((t) => t.requires.filter((r) => !branchTopicIds.has(r))))]
+const externalRelated = [...new Set(branchTopics.flatMap((t) => t.related.filter((r) => !branchTopicIds.has(r))))]
+const ordered = layers.flatMap((l) => l.topics)
+const branchPaths = paths.filter((p) => branchTopics.some((t) => pathsForTopic(t.id).some((x) => x.id === p.id)))
+const unitCount = branchTopics.reduce((n, t) => n + t.units.length, 0)
+const publishedUnits = new Set((await getHandbookEntries()).filter((e) => e.data.kind === 'unit').map((e) => e.data.uid))
+const branchEntry = await getHandbook(branch.id)
+const branchRendered = branchEntry ? await renderHandbook(branchEntry) : null
+const BranchContent = branchRendered?.Content
+---
+
+<Shell title={branch.title} description={branch.summary}>
+  <div class="wrap hub-section branch-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() },
+      { label: '知识地图', href: url('learn/') },
+      { label: domain.short, href: domainHref(domain.id) },
+      { label: branch.title },
+    ]} />
+    <header class="branch-hero">
+      <p class="eyebrow">知识方向 · {domain.title}</p>
+      <h1>{branch.title}</h1>
+      <p class="lead">{branch.question}</p>
+      <p class="branch-summary">{branch.summary}</p>
+      <p class="topic-id">{branchTopics.length} 个知识模块 · {unitCount} 个知识单元 · 稳定标识 <code>{branch.id}</code></p>
+    </header>
+
+    {branchEntry && BranchContent ? (
+      <section class="theory-branch-intro">
+        <div class="theory-prose sl-markdown-content"><BranchContent /></div>
+      </section>
+    ) : (
+      <p class="notice" role="note"><strong>方向导论待建设</strong> 本方向的六维数据已由知识树、演进主线与岗位路径派生；系统导论将在后续阶段补齐。</p>
+    )}
+
+    <nav class="dim-nav" aria-label="本方向六维导览" data-pagefind-ignore>
+      <a href="#tree">知识树</a>
+      <a href="#evolution">技术演进</a>
+      <a href="#prereq">先修图</a>
+      <a href="#roadmap">学习路线</a>
+      <a href="#outcomes">学习成果</a>
+      <a href="#frontier">研究前沿</a>
+    </nav>
+
+    <section class="six-block" id="tree">
+      <div class="six-block-head">
+        <p class="eyebrow">01 · Knowledge Tree</p>
+        <h2>知识树：{branchTopics.length} 个模块与 {unitCount} 个单元</h2>
+        <p>模块按学习顺序排列，每个模块下是该模块的独立知识单元；点击模块进入导论与单元导航。</p>
+      </div>
+      <ol class="branch-topic-list">
+        {branchTopics.map((t, i) => (
+          <li class="branch-topic" id={t.id}>
+            <div class="branch-topic-head">
+              <span class="unit-no">{String(i + 1).padStart(2, '0')}</span>
+              <h3><a href={topicHref(t.id)}>{t.title}</a></h3>
+              <StatusBadge status={t.status} />
+            </div>
+            <p>{t.summary}</p>
+            <ul class="unit-inline">
+              {t.units.map((u) => <li><a href={publishedUnits.has(u.id) ? unitHref(u.id) : topicHref(t.id) + '#' + u.id}>{u.title}</a></li>)}
+            </ul>
+            <div class="topic-card-meta">
+              <span>{t.units.length} 个单元</span>
+              <span>前置 {t.requires.length}</span>
+              <a href={topicHref(t.id)}>进入模块 →</a>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="six-block" id="evolution">
+      <div class="six-block-head">
+        <p class="eyebrow">02 · Technology Evolution</p>
+        <h2>技术演进：核心问题如何演化</h2>
+        <p>{story?.summary || '本方向暂无演进主线。'}</p>
+      </div>
+      {story ? (
+        <>
+          <ol class="stage-compact">
+            {story.stages.map((st, i) => (
+              <li>
+                <span class="stage-no">{String(i + 1).padStart(2, '0')}</span>
+                <div>
+                  <strong>{stageMeta[st.key]} · {st.title}</strong>
+                  <p>{st.summary}</p>
+                  <p class="stage-limit">局限：{st.limitation}</p>
+                  <div class="chip-row" data-pagefind-ignore>
+                    {st.nodes.filter((n) => branchTopicIds.has(n)).map((n) => <a href={topicHref(n)}>{getTopic(n).title}</a>)}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+          {story.threads.length > 0 && (
+            <div class="thread-grid branch-threads">
+              {story.threads.map((th) => (
+                <article class="thread-card">
+                  <h3>{th.title}</h3>
+                  <p>{th.summary}</p>
+                  <div class="chip-row">{th.nodes.filter((n) => branchTopicIds.has(n)).map((n) => <a href={topicHref(n)}>{getTopic(n).title}</a>)}</div>
+                </article>
+              ))}
+            </div>
+          )}
+          <div class="six-links">
+            <a href={storyHref(story)}>完整九阶段主线与开放问题 →</a>
+          </div>
+        </>
+      ) : <p class="muted">暂无演进主线。</p>}
+    </section>
+
+    <section class="six-block" id="prereq">
+      <div class="six-block-head">
+        <p class="eyebrow">03 · Prerequisite Graph</p>
+        <h2>先修图：分层依赖与跨方向入口</h2>
+        <p>同一层内的模块没有方向内硬先修；箭头方向表示“先学 → 后学”。跨方向先修在下方单独列出。</p>
+      </div>
+      <div class="dep-layers">
+        {layers.map((layer) => (
+          <div class="dep-layer">
+            <p class="dep-level">第 {layer.level + 1} 层</p>
+            {layer.topics.map((t) => (
+              <article class="dep-node">
+                <a href={topicHref(t.id)}><strong>{t.title}</strong></a>
+                <small>先修：{t.requires.filter((r) => branchTopicIds.has(r)).map((r) => getTopic(r).title).join('、') || '无方向内先修'}</small>
+                {t.requires.some((r) => !branchTopicIds.has(r)) && (
+                  <small>跨方向：{t.requires.filter((r) => !branchTopicIds.has(r)).map((r) => getTopic(r).title).join('、')}</small>
+                )}
+              </article>
+            ))}
+          </div>
+        ))}
+      </div>
+      {externalRequires.length > 0 && (
+        <div class="cross-prereqs">
+          <p class="aside-title">跨方向硬先修</p>
+          <div class="chip-row">{externalRequires.map((r) => <a href={topicHref(r)}>{getTopic(r).title}</a>)}</div>
+        </div>
+      )}
+      {externalRelated.length > 0 && (
+        <div class="cross-prereqs">
+          <p class="aside-title">跨方向软关联</p>
+          <div class="chip-row">{externalRelated.map((r) => <a href={topicHref(r)}>{getTopic(r).title}</a>)}</div>
+        </div>
+      )}
+    </section>
+
+    <section class="six-block" id="roadmap">
+      <div class="six-block-head">
+        <p class="eyebrow">04 · Learning Roadmap</p>
+        <h2>学习路线：从入口到前沿</h2>
+        <p>建议按拓扑顺序推进；具备相应基础的学习者可从标注的入口进入，不必重复已掌握内容。</p>
+      </div>
+      <ol class="roadmap-list">
+        {ordered.map((t, i) => (
+          <li>
+            <span class="roadmap-no">{String(i + 1).padStart(2, '0')}</span>
+            <div>
+              <a href={topicHref(t.id)}><strong>{t.title}</strong></a>
+              <p>{t.summary}</p>
+              <p class="roadmap-meta">先修：{t.requires.length ? t.requires.map((r) => getTopic(r).title).join('、') : '无'} · {t.units.length} 个单元</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {branchPaths.length > 0 && (
+        <div class="six-links">
+          <span>关联岗位路径：</span>
+          {branchPaths.map((p) => <a href={pathHref(p)}>{p.title}</a>)}
+        </div>
+      )}
+    </section>
+
+    <section class="six-block" id="outcomes">
+      <div class="six-block-head">
+        <p class="eyebrow">05 · Learning Outcomes</p>
+        <h2>学习成果：可观察、可验证的能力</h2>
+        <p>完成本方向后，你应能独立完成下列任务，并能用推导、手算或对照实验证明。</p>
+      </div>
+      {branch.outcomes?.length ? (
+        <ul class="outcome-list wide">
+          {branch.outcomes.map((o) => (
+            <li><strong>{o.capability}</strong><span>{o.standard}</span></li>
+          ))}
+        </ul>
+      ) : <p class="muted">方向级学习成果待补齐；当前可参考各模块的学习成果与岗位路径掌握标准。</p>}
+    </section>
+
+    <section class="six-block" id="frontier">
+      <div class="six-block-head">
+        <p class="eyebrow">06 · Research Frontier</p>
+        <h2>研究前沿：代表工作、争议与开放问题</h2>
+        <p>区分成熟共识、经验规律、前沿预印本与开放问题；每个条目给出可追溯来源。</p>
+      </div>
+      {branch.frontier?.length ? (
+        <ul class="frontier-list wide">
+          {branch.frontier.map((f) => (
+            <li>
+              <div class="frontier-head"><strong>{f.title}</strong><small>{f.year} · {f.kind || '前沿工作'}</small></div>
+              <p>{f.summary}</p>
+              <SourceList ids={f.sources} compact />
+            </li>
+          ))}
+        </ul>
+      ) : <p class="muted">方向级研究前沿待补齐；各主题页与单元正文提供领域内前沿。</p>}
+      {story && story.open.length > 0 && (
+        <div class="open-questions">
+          <p class="aside-title">开放问题</p>
+          <ul>{story.open.map((q) => <li>{q}</li>)}</ul>
+        </div>
+      )}
+      <div class="six-links">
+        <a href={url('resources/')}>研究资料库</a>
+        <a href={url('storylines/')}>全部技术演进</a>
+      </div>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={domainHref(domain.id)}>返回{domain.title}</a> <a href={url('learn/')}>知识地图</a> <a href={url('paths/')}>岗位路径</a>
+    </aside>
+  </div>
+</Shell>
