@@ -886,7 +886,8 @@
         "nodes": [
           "core.arch.families",
           "core.arch.moe",
-          "core.arch.efficient"
+          "core.arch.efficient",
+          "core.arch.diffusion"
         ]
       },
       {
@@ -909,7 +910,8 @@
         "nodes": [
           "core.arch.efficient",
           "core.arch.moe",
-          "core.arch.theory"
+          "core.arch.theory",
+          "core.arch.diffusion"
         ]
       },
       {
@@ -920,7 +922,8 @@
         "nodes": [
           "core.arch.theory",
           "core.arch.efficient",
-          "core.arch.moe"
+          "core.arch.moe",
+          "core.arch.diffusion"
         ]
       }
     ],
@@ -949,13 +952,23 @@
           "core.arch.attention",
           "core.arch.efficient"
         ]
+      },
+      {
+        "title": "并行路线：自回归 vs 扩散去噪",
+        "summary": "自回归解码每次预测一个 token 并复用 KV 缓存；扩散语言模型在离散噪声或掩码上迭代去噪，可双向利用上下文并并行确定多个位置。块扩散在两者间插值，开放问题是精确似然、长上下文检索、可控生成与真实服务延迟能否在统一预算下优于自回归。",
+        "nodes": [
+          "core.arch.diffusion",
+          "core.pretrain.objective",
+          "core.mm.generation"
+        ]
       }
     ],
     "open": [
       "固定训练与推理算力下，MoE、混合 SSM/注意力与稠密模型各自的最优边界与切换阈值是什么？",
       "百万级上下文下如何兼顾长距离检索质量、位置外推与可接受的服务成本？",
       "线性注意力与 SSM 能否在复制、检索与多步推理上追平 softmax 注意力，还是必须依赖混合层？",
-      "如何用统一理论解释长度泛化、归纳头与突现能力，并与规模化训练现实校准？"
+      "如何用统一理论解释长度泛化、归纳头与突现能力，并与规模化训练现实校准？",
+      "扩散语言模型与块扩散能否在相同训练/推理算力下，于长上下文检索、精确复制和可控生成上稳定超越自回归基线？"
     ],
     "sources": [
       "vaswani-2017",

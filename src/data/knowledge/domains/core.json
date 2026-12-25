@@ -11,7 +11,7 @@
       "id": "core.arch",
       "title": "Transformer 与模型架构",
       "question": "如何在序列上高效建模依赖，并扩展参数量与上下文长度？",
-      "summary": "覆盖注意力、位置编码、Transformer 块、MoE、高效长上下文架构、模型家族与理论分析。核心张力是精确注意力与次二次替代、稠密与稀疏专家、训练稳定性与规模化效率之间的取舍；内容沿 RNN/CNN 到 Transformer 及后续分化展开。",
+      "summary": "覆盖注意力、位置编码、Transformer 块、MoE、高效长上下文架构、模型家族与理论分析。核心张力是精确注意力与次二次替代、稠密与稀疏专家、训练稳定性与规模化效率之间的取舍；内容沿 RNN/CNN 到 Transformer 及后续分化展开；近年扩散语言模型把并行去噪与非自回归生成带入架构讨论，构成与自回归解码并行的新路线。",
       "topics": [
         {
           "id": "core.arch.attention",
@@ -23,7 +23,7 @@
             "Self-Attention",
             "多头注意力"
           ],
-          "status": "practice",
+          "status": "published",
           "requires": [
             "fnd.dl.neural",
             "fnd.nlp.seq2seq"
@@ -98,6 +98,44 @@
                 "deepseek-v2"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "推导与计算",
+              "standard": "能写出 Q/K/V 投影、缩放点积、多头与因果掩码，推导 1/√d_k 的方差动机，并估算 O(n²d) 计算与 KV 缓存字节。"
+            },
+            {
+              "capability": "信息流与结构选择",
+              "standard": "能区分自注意力、交叉注意力与双向/因果/前缀/打包掩码，解释 MHA→MQA→GQA→MLA 的容量—缓存权衡与适用条件。"
+            },
+            {
+              "capability": "诊断与边界判断",
+              "standard": "能识别 softmax 饱和、掩码泄漏、头维/缓存估算错误，并说明注意力权重不等于因果贡献。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "长上下文注意力与 KV 缓存系统",
+              "year": 2026,
+              "kind": "技术报告/预印本",
+              "summary": "MLA、GQA、KV 量化、分页与 IO 感知内核共同决定长上下文成本，真实服务受带宽而非仅 FLOPs 限制。",
+              "sources": [
+                "deepseek-v2",
+                "kv-cache-memory-wall-2026",
+                "flashinfer"
+              ]
+            },
+            {
+              "title": "注意力头功能分工与机制解释",
+              "year": 2024,
+              "kind": "预印本/会议",
+              "summary": "注意力可视化、探针与因果消融结合检验头分工和归纳头，相关权重不能直接解释为因果贡献。",
+              "sources": [
+                "induction-heads-2022",
+                "monosemanticity-2024",
+                "physics-lm-2023"
+              ]
+            }
           ]
         },
         {
@@ -110,7 +148,7 @@
             "RoPE",
             "长度外推"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.arch.attention"
           ],
@@ -182,6 +220,43 @@
                 "yarn-2023"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "位置机制推导",
+              "standard": "能从置换等变性说明位置的必要性，推导正弦旋转关系、绝对编码交叉项、ALiBi 偏置与 RoPE 相对内积。"
+            },
+            {
+              "capability": "长度扩展分析",
+              "standard": "能区分位置插值、频率缩放、NTK 感知与继续预训练，计算旋转角/缩放映射并指出外推失效条件。"
+            },
+            {
+              "capability": "实验与评测判断",
+              "standard": "能设计短训练—长测试的位置消融，区分位置编码、训练分布、注意力病态与评测任务的影响。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "长上下文频率缩放与继续训练",
+              "year": 2024,
+              "kind": "会议/预印本",
+              "summary": "PI、YaRN、NTK 感知缩放把位置频率重映射；扩展长度依赖训练日程、数据与评测，而非单一公式。",
+              "sources": [
+                "yarn-2023",
+                "pi-2023",
+                "llama3-2024"
+              ]
+            },
+            {
+              "title": "多模态时空位置编码",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "动态分辨率图像与视频需要时间、高度、宽度分量，M-RoPE 等方案探索结构化位置表示。",
+              "sources": [
+                "qwen2vl-2024",
+                "qwen25omni-2025"
+              ]
+            }
           ]
         },
         {
@@ -194,7 +269,7 @@
             "Pre-LN",
             "SwiGLU"
           ],
-          "status": "practice",
+          "status": "published",
           "requires": [
             "fnd.dl.neural",
             "core.arch.attention"
@@ -270,6 +345,45 @@
                 "llama-2023"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "块结构与推导",
+              "standard": "能写出 Post-LN/Pre-LN/DeepNorm 与完整块前向，推导残差展开、LayerNorm 雅可比与深层梯度路径。"
+            },
+            {
+              "capability": "成本核算",
+              "standard": "能估算注意力/FFN 参数量与 FLOPs，推导 SwiGLU 的 8/3 倍中间维及 RMSNorm/QK-Norm 的计算与参数节省。"
+            },
+            {
+              "capability": "稳定性诊断",
+              "standard": "能根据梯度范数、激活方差、logits 尺度区分归一化位置、初始化、残余缩放与数值精度问题。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "现代归一化与深层稳定化组合",
+              "year": 2025,
+              "kind": "技术报告/预印本",
+              "summary": "final norm、QK-Norm、soft-capping、权重衰减与优化器改动共同影响深层稳定性，证据多来自技术报告与预印本。",
+              "sources": [
+                "qwen3-2025",
+                "olmo2-2024",
+                "llama3-2024",
+                "liu-2025-muon"
+              ]
+            },
+            {
+              "title": "深层梯度理论与非高斯初始化",
+              "year": 2024,
+              "kind": "会议/预印本",
+              "summary": "归一化雅可比、残差缩放与宽度缩放条件仍是活跃理论问题，需要脱离特定初始化与优化器的可检验分析。",
+              "sources": [
+                "preln-2022",
+                "deepnet-2022",
+                "rmsnorm-2019"
+              ]
+            }
           ]
         },
         {
@@ -282,7 +396,7 @@
             "稀疏混合专家",
             "Sparse MoE"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.arch.block",
             "fnd.dl.neural"
@@ -374,6 +488,34 @@
                 "upcycling-2025"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "路由与均衡推导",
+              "standard": "能写出 top-k 路由、辅助负载均衡损失、router z-loss、容量因子/丢弃与无辅助损失动态偏置，并计算期望负载。"
+            },
+            {
+              "capability": "专家结构与成本核算",
+              "standard": "能计算稠密/细粒度/共享专家/top-k 配置的参数量与激活量，解释 Mixtral、DeepSeekMoE、DeepSeek-V3 等配置的取舍。"
+            },
+            {
+              "capability": "并行、缩放与诊断",
+              "standard": "能估算专家并行的通信/显存，区分总参/激活/训练 FLOPs，解释 MoE 缩放律、上循环与负载坍缩的失效条件。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "细粒度 MoE、无辅助损失均衡与上循环",
+              "year": 2025,
+              "kind": "会议/预印本/技术报告",
+              "summary": "DeepSeekMoE/DeepSeek-V3 探索细粒度与共享专家、动态偏置均衡；细粒度缩放律与上循环研究如何利用稠密检查点。",
+              "sources": [
+                "deepseek-moe-2024",
+                "deepseek-v3-2024",
+                "moe-scaling-2024",
+                "upcycling-2025"
+              ]
+            }
           ]
         },
         {
@@ -391,7 +533,7 @@
             "MLA",
             "分组查询注意力"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.arch.attention",
             "core.arch.position"
@@ -482,6 +624,44 @@
                 "jamba-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "成本模型与 roofline",
+              "standard": "能估算注意力的 FLOPs、HBM 访存与算术强度，判断实现受计算还是带宽限制，并解释 FlashAttention 精确分块与反向重算。"
+            },
+            {
+              "capability": "KV 与稀疏结构计算",
+              "standard": "能计算给定配置的 KV 缓存字节、滑窗/全局可见边数与感受野，比较 MQA/GQA/MLA/量化/分页及稀疏模式的得失。"
+            },
+            {
+              "capability": "替代架构与混合取舍",
+              "standard": "能推导线性注意力/S4/Mamba 的递归形式，比较状态大小、复制检索、训练并行性，并解释混合层比例和 BLT 等无分词izer路线的条件。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "KV 缓存、长上下文与推理系统",
+              "year": 2026,
+              "kind": "预印本/技术报告",
+              "summary": "KV 容量与带宽在高并发长上下文下成为主瓶颈，MLA/GQA、量化、分页和多层混合共同进入设计空间。",
+              "sources": [
+                "kv-cache-memory-wall-2026",
+                "deepseek-v2",
+                "flashinfer"
+              ]
+            },
+            {
+              "title": "SSM/线性注意力与混合架构",
+              "year": 2024,
+              "kind": "会议/预印本",
+              "summary": "Mamba-2 的结构化对偶、Jamba 的 Mamba/Attention/MoE 混合与 BLT 的动态字节分块探索次二次与精确注意力的组合。",
+              "sources": [
+                "mamba2-2024",
+                "jamba-2024",
+                "blt-2024"
+              ]
+            }
           ]
         },
         {
@@ -494,7 +674,7 @@
             "Llama 架构",
             "Decoder-only"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.arch.block",
             "core.arch.efficient"
@@ -570,6 +750,35 @@
                 "olmo-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "架构谱系比较",
+              "standard": "能比较 encoder-only、encoder-decoder、decoder-only 的信息流、训练目标与适用任务，并在控制变量下评价其扩展性。"
+            },
+            {
+              "capability": "现代配方与成本核算",
+              "standard": "能拆解 Llama 式 RMSNorm/SwiGLU/RoPE/无偏置与 GQA 设计，估算不同模型家族的参数、激活与推理成本。"
+            },
+            {
+              "capability": "消融与证据判断",
+              "standard": "能识别模型报告与受控实验的差异，设计控制参数/算力/数据的消融并避免把单模型最佳结果泛化。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "开放模型配方与规模化对比",
+              "year": 2025,
+              "kind": "技术报告",
+              "summary": "Llama 3、Qwen2/Qwen3、Gemma 2、DeepSeek-V2/V3 与 OLMo 公开不同词表、注意力、MoE 与训练细节，但报告间口径不完全可比。",
+              "sources": [
+                "llama3-2024",
+                "qwen3-2025",
+                "qwen2-2024",
+                "deepseek-v3-2024",
+                "olmo2-2024"
+              ]
+            }
           ]
         },
         {
@@ -582,7 +791,7 @@
             "表达力",
             "Induction Head"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.arch.attention",
             "fnd.math.linear"
@@ -596,7 +805,9 @@
           "sources": [
             "attention-rank-2021",
             "rasp-2021",
-            "induction-heads-2022"
+            "induction-heads-2022",
+            "shortcuts-2022",
+            "physics-lm-2023"
           ],
           "units": [
             {
@@ -658,6 +869,244 @@
                 "physics-lm-2023"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "计算模型与表达力边界",
+              "standard": "能陈述 RASP/电路类/自动机结果的关键假设（深度、精度、位置编码、硬注意力），并区分表达力与可学习性。"
+            },
+            {
+              "capability": "秩塌缩与机制分析",
+              "standard": "能推导/解释纯注意力秩衰减与残差/MLP 修复，描述归纳头两步电路及消融/激活修补的因果标准。"
+            },
+            {
+              "capability": "泛化与证据分级",
+              "standard": "能解释捷径学习、长度外推失败与知识存储/提取条件，并区分定理、玩具模型与大规模经验证据。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "电路、特征与因果可解释性",
+              "year": 2024,
+              "kind": "工程报告/预印本",
+              "summary": "归纳头与电路发现推进到大规模特征与干预，但叠加、头多义与因果归因仍限制结论外推。",
+              "sources": [
+                "induction-heads-2022",
+                "monosemanticity-2024",
+                "physics-lm-2023"
+              ]
+            },
+            {
+              "title": "长度泛化、捷径解与训练分布",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "自动机与合成任务研究显示模型可学训练长度内捷径解；位置编码与训练分布如何决定外推仍是开放问题。",
+              "sources": [
+                "shortcuts-2022",
+                "physics-lm-2023",
+                "rasp-2021"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "core.arch.diffusion",
+          "title": "扩散语言模型与并行解码",
+          "summary": "扩散语言模型把文本生成从自回归下一 token 预测改写为对离散噪声序列的迭代去噪：训练学习不同噪声水平下的恢复分布，推理从噪声或掩码序列并行预测并逐步确定 token。块扩散在扩散与自回归之间插值，也带来训练目标、似然界、并行解码与长上下文服务的新问题。",
+          "aliases": [
+            "扩散语言模型",
+            "Diffusion Language Model",
+            "dLLM",
+            "Masked Diffusion",
+            "Block Diffusion",
+            "并行解码"
+          ],
+          "status": "published",
+          "requires": [
+            "core.arch.attention",
+            "core.arch.efficient"
+          ],
+          "related": [
+            "core.pretrain.objective",
+            "core.mm.generation",
+            "core.reasoning.tts",
+            "sys.inf.kv"
+          ],
+          "sources": [
+            "d3pm-2021",
+            "mdlm-2024",
+            "llada-2025",
+            "bd3lm-2025",
+            "mercury-2025"
+          ],
+          "units": [
+            {
+              "id": "core.arch.diffusion.masking",
+              "title": "离散扩散、掩码过程与训练目标",
+              "summary": "在离散 token 空间定义前向加噪与掩码过程，推导任意时刻的边缘分布、吸收态与时间分解的变分目标，并说明它与连续高斯扩散及掩码语言模型的联系和差别。",
+              "keypoints": [
+                "离散状态空间的前向转移与吸收/掩码过程，[MASK] 作为吸收态",
+                "任意时刻边缘 q(x_t|x_0) 由累积保留率决定，可写出闭式采样与替代日程",
+                "变分目标按时间步分解为重构项与 KL 项，训练需处理时间加权与噪声日程",
+                "扩散目标可建模双向依赖与并行去噪，但似然界的紧致性与采样步数存在权衡"
+              ],
+              "sources": [
+                "d3pm-2021",
+                "mdlm-2024"
+              ]
+            },
+            {
+              "id": "core.arch.diffusion.objective",
+              "title": "训练目标、参数化与似然界",
+              "summary": "比较掩码语言模型目标与扩散 ELBO 的差别，推导 MDLM 的简化/Rao-Blackwell 化目标、D3PM 转移设计及 SEDD 的比率估计，理解不同参数化与 loss weighting 的取舍。",
+              "keypoints": [
+                "固定掩码率 MLM 与多噪声级扩散目标的区别，以及时间加权的必要性",
+                "MDLM 的连续时间 NELBO、Rao-Blackwell 化与无需显式似然网络的设计",
+                "D3PM 通过转移矩阵统一均匀、吸收与离散化高斯等离散扩散核",
+                "SEDD 用 score entropy/比率估计学习状态转移并控制方差，目标不等于样本质量"
+              ],
+              "sources": [
+                "d3pm-2021",
+                "sedd-2024",
+                "mdlm-2024"
+              ]
+            },
+            {
+              "id": "core.arch.diffusion.parallel",
+              "title": "并行解码、重掩码与块扩散",
+              "summary": "解释从噪声序列恢复文本时的并行解码器：如何决定哪些位置解掩码、何时重掩码，以及块扩散如何用块内扩散加块间自回归在并行性与因果结构中插值。",
+              "keypoints": [
+                "逆向解码每一步预测干净 token，并按置信度或采样策略选择保留、重掩码与提交位置",
+                "采用双向上下文时可同时修正多位置，但错误提交与步数分配会影响质量与延迟",
+                "块扩散把序列分为块，块内用扩散、块间保持因果前缀，在精确似然与并行生成间插值",
+                "训练掩码、块大小、采样器与 KV/状态复用的共同设计决定推理吞吐和生成稳定性"
+              ],
+              "sources": [
+                "bd3lm-2025",
+                "llada-2025",
+                "mercury-2025"
+              ]
+            },
+            {
+              "id": "core.arch.diffusion.scaling",
+              "title": "规模化、系统与开放问题",
+              "summary": "梳理从零训练扩散语言模型到大规模服务的证据：模型、数据与去噪步数如何联合缩放，推理系统为何不同于自回归 KV 缓存，以及评测、长上下文、可控生成与精确检索上的争议和开放问题。",
+              "keypoints": [
+                "LLaDA 从零训练掩码扩散语言模型并扩展至 8B 量级，检验规模化可行性",
+                "Mercury 以扩散式并行去噪追求低延迟服务，但评测需与同算力自回归基线对齐",
+                "计算最优需同时分配模型规模、训练 token、噪声水平与推理去噪步数，比较口径影响结论",
+                "双向去噪、填充编辑与并行生成是潜在优势；长上下文、精确复制、安全与似然评测仍存在争议"
+              ],
+              "sources": [
+                "llada-2025",
+                "mercury-2025",
+                "bd3lm-2025"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "离散扩散概率建模",
+              "standard": "能定义吸收态掩码过程，推导边缘分布、反向后验与时间分解 ELBO，区分掩码扩散与 BERT MLM/连续高斯扩散。"
+            },
+            {
+              "capability": "目标与参数化比较",
+              "standard": "能比较 D3PM/MDLM/SEDD 的转移、权重、方差缩减与似然界，说明训练目标、ELBO 与样本质量的关系。"
+            },
+            {
+              "capability": "并行解码、系统与评测",
+              "standard": "能设计置信度解掩码/重掩码与块扩散采样，建立训练/推理成本模型，并按同算力/同延迟口径评价扩散与自回归。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "掩码扩散目标、从零训练与块扩散",
+              "year": 2025,
+              "kind": "会议/预印本",
+              "summary": "MDLM 简化连续时间目标，LLaDA 报告 8B 级从零训练，BD3LM 在块内扩散与块间因果之间插值。",
+              "sources": [
+                "mdlm-2024",
+                "llada-2025",
+                "bd3lm-2025",
+                "sedd-2024"
+              ]
+            },
+            {
+              "title": "并行去噪服务与公平评测",
+              "year": 2025,
+              "kind": "技术报告/预印本",
+              "summary": "扩散语言模型的低延迟服务报告出现，但速度与质量高度依赖步数、批处理、硬件与基线，需要统一算力口径。",
+              "sources": [
+                "mercury-2025",
+                "llada-2025"
+              ]
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "capability": "架构前向与复杂度推导",
+          "standard": "能写出注意力、块归一化、位置编码、MoE 路由、SSM/线性注意力与扩散目标的公式、假设与复杂度，说明掩码、缩放和残差位置的影响。"
+        },
+        {
+          "capability": "成本估算与系统取舍",
+          "standard": "能按层数、宽度、头数、词表与精度估算参数、FLOPs、KV 缓存、稀疏边数与 MoE 通信，并比较稠密/MoE、精确/稀疏与 AR/扩散路线。"
+        },
+        {
+          "capability": "受控比较与失效诊断",
+          "standard": "能解释模型家族/配方差异并设计控制规模/数据/算力的消融，诊断长度外推、路由塌缩、梯度异常与表示退化，区分证据类型。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "长上下文、KV 缓存与混合架构",
+          "year": 2026,
+          "kind": "预印本/技术报告",
+          "summary": "MLA/GQA、FlashAttention、稀疏/滑窗、SSM 与混合层围绕显存、带宽和长程检索继续重构成本曲线。",
+          "sources": [
+            "deepseek-v2",
+            "kv-cache-memory-wall-2026",
+            "mamba2-2024",
+            "jamba-2024",
+            "flashinfer"
+          ]
+        },
+        {
+          "title": "细粒度 MoE、均衡与上循环",
+          "year": 2025,
+          "kind": "预印本/技术报告",
+          "summary": "DeepSeek-V3 等以细粒度专家、无辅助损失均衡、共享专家与通信重叠扩展容量；上循环探索从稠密继续训练到 MoE。",
+          "sources": [
+            "deepseek-moe-2024",
+            "deepseek-v3-2024",
+            "moe-scaling-2024",
+            "upcycling-2025"
+          ]
+        },
+        {
+          "title": "离散扩散语言模型与并行解码",
+          "year": 2025,
+          "kind": "会议/预印本/技术报告",
+          "summary": "D3PM/MDLM/SEDD/LLaDA 与 Block Diffusion 将掩码扩散用于语言，Mercury 探索并行去噪；质量、可控性、长上下文与系统效率仍待独立复现。",
+          "sources": [
+            "d3pm-2021",
+            "mdlm-2024",
+            "sedd-2024",
+            "llada-2025",
+            "bd3lm-2025",
+            "mercury-2025"
+          ]
+        },
+        {
+          "title": "表示秩、电路与长度泛化",
+          "year": 2024,
+          "kind": "预印本/同行评议",
+          "summary": "秩塌缩、归纳头/电路与长度泛化研究连接表达力、训练动力学和外推失败，但因果可解释性与跨规模复现仍有限。",
+          "sources": [
+            "attention-rank-2021",
+            "induction-heads-2022",
+            "monosemanticity-2024"
           ]
         }
       ]
@@ -682,7 +1131,7 @@
             "Tokenizer",
             "tokenizer"
           ],
-          "status": "practice",
+          "status": "published",
           "requires": [
             "fnd.nlp.words",
             "fnd.nlp.lm"
@@ -694,8 +1143,11 @@
           ],
           "sources": [
             "bpe-2015",
+            "gpt2-2019",
+            "bert-2018",
+            "subword-reg-2018",
             "sentencepiece-2018",
-            "subword-reg-2018"
+            "blt-2024"
           ],
           "units": [
             {
@@ -771,6 +1223,44 @@
                 "blt-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "算法流程与手算",
+              "standard": "能写出 BPE 合并、WordPiece 似然评分、Unigram EM/Viterbi 与 SentencePiece 流程的伪代码，并手算小语料合并、剪枝或分割。"
+            },
+            {
+              "capability": "目标与边界比较",
+              "standard": "能比较频次、似然增益与生成概率目标，解释确定性/采样、可逆性、byte fallback 与无分词器方案的条件和代价。"
+            },
+            {
+              "capability": "控制变量评估",
+              "standard": "能设计固定语料、词表大小与预处理的比较，区分算法差异与训练数据或实现差异。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "字节级动态分块与无分词器路线",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "Byte Latent Transformer 等工作以字节与动态 patch 替代固定词表，探索压缩效率、序列长度与规模化的新权衡。",
+              "sources": [
+                "blt-2024",
+                "tokenization-compression-2024"
+              ]
+            },
+            {
+              "title": "子词组合性与多语言词表公平",
+              "year": 2025,
+              "kind": "会议/预印本",
+              "summary": "2025 年工作继续检验子词组合性、跨语言 fertility 与词表缩放对下游的影响，强调受控比较。",
+              "sources": [
+                "subword-compositionality-2025",
+                "vocab-scaling-2024",
+                "qwen2-2024",
+                "llama3-2024"
+              ]
+            }
           ]
         },
         {
@@ -783,7 +1273,7 @@
             "压缩率",
             "多语言分词"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.token.algorithms"
           ],
@@ -795,8 +1285,10 @@
           ],
           "sources": [
             "vocab-scaling-2024",
+            "qwen2-2024",
             "llama3-2024",
-            "qwen2-2024"
+            "tokenization-compression-2024",
+            "tiktoken"
           ],
           "units": [
             {
@@ -858,6 +1350,43 @@
                 "tiktoken"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "词表成本建模",
+              "standard": "能计算嵌入/输出参数 $2Vd$、绑定收益、序列长度与注意力/softmax 成本，解释词表—模型—数据联合缩放。"
+            },
+            {
+              "capability": "压缩指标与实验设计",
+              "standard": "能区分 chars/token、bytes/token、fertility 与 bpb，设计固定算力或固定 token 的比较并说明换分词器的重训需求。"
+            },
+            {
+              "capability": "多语言与接口审计",
+              "standard": "能估算脚本 fertility 差异与字节回退边界，审计数字、代码、空白、特殊 token 与聊天模板冲突。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "词表规模联合缩放律",
+              "year": 2024,
+              "kind": "预印本",
+              "summary": "Scaling Laws with Vocabulary 指出最优词表随模型参数与数据量增长；Qwen2/Llama 3 以 12.8 万–15 万词表实践多语言与代码覆盖。",
+              "sources": [
+                "vocab-scaling-2024",
+                "qwen2-2024",
+                "llama3-2024"
+              ]
+            },
+            {
+              "title": "压缩率—下游非单调与多语言公平",
+              "year": 2024,
+              "kind": "同行评议/预印本",
+              "summary": "受控比较显示更高压缩率不必然带来更好下游表现，高压缩还可能在低资源语言与边界符号上产生新偏差。",
+              "sources": [
+                "tokenization-compression-2024",
+                "blt-2024"
+              ]
+            }
           ]
         },
         {
@@ -870,7 +1399,7 @@
             "Weight Tying",
             "输出头"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.token.algorithms",
             "fnd.dl.neural"
@@ -946,6 +1475,35 @@
                 "gemma-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "嵌入与输出前向/反向",
+              "standard": "能写出查表、one-hot 等价、输出 logits 与交叉熵梯度，计算参数量、FLOPs 与稀疏行梯度。"
+            },
+            {
+              "capability": "绑定与尺度取舍",
+              "standard": "能推导权重绑定的共享梯度、参数节省与表达限制，比较绑定/解绑与 μP 宽度缩放、归一化和 soft-capping 的作用。"
+            },
+            {
+              "capability": "几何诊断",
+              "standard": "能区分范数增长、各向异性、logits 饱和与校准问题，并用分层抽样、有效秩和干预实验诊断。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "嵌入绑定、logit 尺度与宽度缩放",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "现代模型在绑定/解绑、logit soft-capping 与宽度依赖初始化之间做不同选择；μP 与优化器缩放研究仍在扩展。",
+              "sources": [
+                "gemma-2024",
+                "gemma2-2024",
+                "llama3-2024",
+                "mup-2022",
+                "liu-2025-muon"
+              ]
+            }
           ]
         },
         {
@@ -958,7 +1516,7 @@
             "Bits-per-byte",
             "Fertility"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.token.algorithms",
             "core.token.vocab"
@@ -971,7 +1529,9 @@
           "sources": [
             "tokenization-compression-2024",
             "sentencepiece-2018",
-            "vocab-scaling-2024"
+            "vocab-scaling-2024",
+            "cs336",
+            "llama3-2024"
           ],
           "units": [
             {
@@ -1034,6 +1594,43 @@
                 "tokenization-compression-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "内在与跨分词器指标",
+              "standard": "能推导 bits-per-byte 与 perplexity 的换算，计算 bytes/token、fertility 与熵，解释为何原 perplexity 不可直接跨分词器比较。"
+            },
+            {
+              "capability": "受控下游比较",
+              "standard": "能设计固定算力与固定 token 两种实验，说明换分词器后嵌入/输出头或整模型重训要求，并识别混淆因素。"
+            },
+            {
+              "capability": "鲁棒性与复现审计",
+              "standard": "能构造 Unicode、空白、大小写、罕见/故障 token 与特殊符号测试，写出留出语料、公开配置和可逆性检查的复现清单。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "分词器评估协议与安全鲁棒性",
+              "year": 2025,
+              "kind": "课程/技术报告/预印本",
+              "summary": "评估从平均压缩率转向受控算力、bytes 级指标、故障 token、模板冲突与可复现公开；CS336 等课程提供端到端审计框架。",
+              "sources": [
+                "cs336",
+                "llama3-2024",
+                "tokenization-compression-2024"
+              ]
+            },
+            {
+              "title": "无分词器模型的公平比较",
+              "year": 2024,
+              "kind": "预印本",
+              "summary": "字节/动态分块模型无法直接用 token 级 benchmark 对照，需要以 bytes 为统一分母并同时报告计算与序列长度。",
+              "sources": [
+                "blt-2024",
+                "tokenization-compression-2024"
+              ]
+            }
           ]
         },
         {
@@ -1046,7 +1643,7 @@
             "Superposition",
             "稀疏自编码器"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.token.embedding",
             "fnd.dl.neural"
@@ -1059,7 +1656,9 @@
           "sources": [
             "linear-rep-2023",
             "superposition-2022",
-            "sae-features-2023"
+            "sae-features-2023",
+            "monosemanticity-2024",
+            "refusal-direction-2024"
           ],
           "units": [
             {
@@ -1122,6 +1721,107 @@
                 "physics-lm-2023"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "表示与证据分层",
+              "standard": "能解释分布式假设、静态/上下文嵌入与线性探针/CCS，按“相关—可解码—可干预—因果必要”评估表示结论。"
+            },
+            {
+              "capability": "叠加与稀疏字典",
+              "standard": "能推导叠加几何与稀疏性权衡，解释 SAE 重构、稀疏与字典宽度三角，并指出各向异性/多义性争议。"
+            },
+            {
+              "capability": "可解释性审计",
+              "standard": "能审查 SAE、探针与激活干预的稳定性、选择偏差与样本外泛化，区分描述性读出与因果用途。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "大规模 SAE 与特征干预的稳定性",
+              "year": 2024,
+              "kind": "工程报告/会议",
+              "summary": "Scaling Monosemanticity 等报告展示了百万级稀疏特征与干预，但字典依赖超参、种子与语料，稳定性与可复现性仍受争议。",
+              "sources": [
+                "monosemanticity-2024",
+                "sae-features-2023",
+                "refusal-direction-2024"
+              ]
+            },
+            {
+              "title": "线性表示、因果干预与安全应用",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "拒答方向与激活 steering 提供可操作干预，但跨提示、语言、模型稳定性及能力副作用需要更严格因果评估。",
+              "sources": [
+                "refusal-direction-2024",
+                "linear-rep-2023"
+              ]
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "capability": "分词机制与可逆性",
+          "standard": "能写出 BPE/WordPiece/Unigram/SentencePiece 的训练与解码伪代码，解释合并/剪枝/采样/字节回退与可逆条件。"
+        },
+        {
+          "capability": "词表成本与多语言审计",
+          "standard": "能计算词表规模对嵌入/softmax/序列长度的影响，设计并评估跨语言 fertility、parity 与特殊 token 审计。"
+        },
+        {
+          "capability": "嵌入/输出与表示诊断",
+          "standard": "能推导绑定/解绑参数与梯度、logits 几何与范数/温度作用，区分分布式表示、线性读出、叠加与因果用途。"
+        },
+        {
+          "capability": "评估与复现",
+          "standard": "能以 bytes 级指标、受控算力与固定 token 预算比较分词器，公开词表/规范化/合并规则并检查鲁棒性边界。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "词表联合缩放与压缩—下游关系",
+          "year": 2024,
+          "kind": "预印本/同行评议",
+          "summary": "最优词表随模型与数据规模增长；压缩率与下游表现不单调，需固定算力并同时报告 bytes 级指标。",
+          "sources": [
+            "vocab-scaling-2024",
+            "tokenization-compression-2024",
+            "llama3-2024",
+            "qwen2-2024"
+          ]
+        },
+        {
+          "title": "无分词器与动态分块架构",
+          "year": 2024,
+          "kind": "预印本",
+          "summary": "以字节与动态 patch 替代固定词表，试图减少脚本偏差但带来序列长度、边界学习与训练成本的权衡。",
+          "sources": [
+            "blt-2024",
+            "tokenization-compression-2024"
+          ]
+        },
+        {
+          "title": "特殊 token、模板与鲁棒性安全",
+          "year": 2025,
+          "kind": "技术报告/课程",
+          "summary": "聊天模板、工具调用与 Unicode 规范化差异将分词器边界变成接口与安全面，需审计冲突、注入与故障 token。",
+          "sources": [
+            "llama3-2024",
+            "cs336"
+          ]
+        },
+        {
+          "title": "表示几何、叠加与因果解释",
+          "year": 2024,
+          "kind": "工程报告/预印本",
+          "summary": "SAE、线性探针与激活干预推进表示解释，但字典稳定性、选择偏差与跨模型复现仍限制因果结论。",
+          "sources": [
+            "monosemanticity-2024",
+            "refusal-direction-2024",
+            "linear-rep-2023",
+            "superposition-2022"
           ]
         }
       ]
@@ -1142,7 +1842,7 @@
             "MLM",
             "Autoregressive LM"
           ],
-          "status": "practice",
+          "status": "published",
           "requires": [
             "fnd.nlp.lm",
             "fnd.math.information",
@@ -1156,7 +1856,12 @@
           "sources": [
             "gpt3-2020",
             "bert-2018",
-            "t5-2019"
+            "t5-2019",
+            "electra-2020",
+            "arch-objective-2022",
+            "ul2-2022",
+            "fim-2022",
+            "deepseek-v3-2024"
           ],
           "units": [
             {
@@ -1218,6 +1923,44 @@
                 "deepseek-v3-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "目标损失推导",
+              "standard": "能写出 AR、MLM、span corruption、ELECTRA、FIM 与 MTP 的损失/掩码，解释可见上下文与训练/推理一致性。"
+            },
+            {
+              "capability": "架构—目标比较",
+              "standard": "能比较 encoder-only/decoder-only/encoder-decoder 及混合去噪器在零样本、生成与条件任务上的优劣，并识别规模/数据/工程混淆。"
+            },
+            {
+              "capability": "接口与评测",
+              "standard": "能解释 perplexity/bpb/NELBO 的可比性、教师强制与暴露偏差，以及 FIM/MTP 对训练与推理接口的影响。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "目标—架构协同与 decoder-only 收敛",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "大规模模型普遍采用 decoder-only AR 并叠加 FIM/MTP；控制算力下的目标/架构归因仍不充分。",
+              "sources": [
+                "arch-objective-2022",
+                "deepseek-v3-2024",
+                "fim-2022"
+              ]
+            },
+            {
+              "title": "FIM、多 token 预测与推理加速",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "DeepSeek-V3 等把 MTP 用于训练信号与投机式解码，但损失权重、推理集成与稳定收益仍依模型而变。",
+              "sources": [
+                "deepseek-v3-2024",
+                "fim-2022",
+                "ul2-2022"
+              ]
+            }
           ]
         },
         {
@@ -1230,7 +1973,7 @@
             "Common Crawl",
             "开放语料"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.token.algorithms",
             "fnd.nlp.linguistics"
@@ -1242,9 +1985,13 @@
             "ev.safe.privacy"
           ],
           "sources": [
+            "ccnet-2019",
             "pile-2020",
+            "stack-2022",
+            "dolma-2024",
             "fineweb-2024",
-            "dclm-2024"
+            "dclm-2024",
+            "wimbd-2023"
           ],
           "units": [
             {
@@ -1307,6 +2054,45 @@
                 "dolma-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "来源与流水线辨析",
+              "standard": "能比较网页、书籍、百科、学术、代码的来源价值/风险，说明 CCNet/C4/FineWeb/DCLM 的清洗层次。"
+            },
+            {
+              "capability": "token 口径与审计",
+              "standard": "能解释分词器/过滤/去重对 token 计数的影响，设计原始/清洗/混合三阶段的重复、污染、PII 与版本审计。"
+            },
+            {
+              "capability": "许可与治理",
+              "standard": "能说明 robots、服务条款、代码许可、PII 脱敏与数据卡的作用和残余风险，区分可获取/许可/合规声明。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "可复现数据池与受控比较",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "FineWeb/DCLM/Dolma 公开语料、过滤/配比消融与数据卡，把数据策略变成可比较对象。",
+              "sources": [
+                "fineweb-2024",
+                "dclm-2024",
+                "dolma-2024",
+                "wimbd-2023"
+              ]
+            },
+            {
+              "title": "许可、PII 与数据退出治理",
+              "year": 2025,
+              "kind": "技术报告/预印本",
+              "summary": "来源级元数据、许可清单、PII 过滤与退出机制进入数据治理，但法律判断与技术审计仍难标准化。",
+              "sources": [
+                "dolma-2024",
+                "stack-2022",
+                "wimbd-2023"
+              ]
+            }
           ]
         },
         {
@@ -1319,7 +2105,7 @@
             "Quality Filtering",
             "Data Curation"
           ],
-          "status": "practice",
+          "status": "published",
           "requires": [
             "core.pretrain.sources"
           ],
@@ -1329,7 +2115,9 @@
             "core.pretrain.eval"
           ],
           "sources": [
+            "ccnet-2019",
             "gopher-2021",
+            "t5-2019",
             "fineweb-2024",
             "dclm-2024"
           ],
@@ -1394,6 +2182,44 @@
                 "dclm-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "规则与抽取保真",
+              "standard": "能设计语言/长度/符号/模板等启发式规则与正文抽取规范化流程，并分析对代码、数学和文体/语言的偏差。"
+            },
+            {
+              "capability": "分类器与偏差审计",
+              "standard": "能描述质量分类器训练集、打分、阈值、标注偏差与基准泄漏路径，比较规则 vs 模型过滤。"
+            },
+            {
+              "capability": "过滤消融与权衡",
+              "standard": "能计算过滤率/有效 token/重复曝光，设计固定算力或 token 预算下报告语言/域覆盖与多样性的消融。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "质量—多样性权衡与教育价值过滤",
+              "year": 2024,
+              "kind": "预印本",
+              "summary": "FineWeb/DCLM/FineWeb-Edu 在万亿 token 规模比较过滤策略，显示质量提升可能伴随文体/语言覆盖损失。",
+              "sources": [
+                "fineweb-2024",
+                "dclm-2024",
+                "gopher-2021"
+              ]
+            },
+            {
+              "title": "分类器偏差、泄漏与可复现",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "fastText/教育价值分类器扩展了语义过滤，但依赖正样本来源与阈值，需审计标注偏差和污染。",
+              "sources": [
+                "dclm-2024",
+                "fineweb-2024",
+                "t5-2019"
+              ]
+            }
           ]
         },
         {
@@ -1409,7 +2235,7 @@
             "数据去重",
             "去重与污染"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.pretrain.sources",
             "core.pretrain.quality"
@@ -1423,7 +2249,11 @@
           "sources": [
             "dedup-2021",
             "contamination-2023",
-            "scalable-extract-2023"
+            "extract-training-2020",
+            "mia-2021",
+            "wimbd-2023",
+            "dolma-2024",
+            "fineweb-2024"
           ],
           "units": [
             {
@@ -1486,6 +2316,44 @@
                 "dolma-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "去重算法与规模",
+              "standard": "能区分精确哈希、MinHash/LSH、后缀数组与语义近重复，计算 shingle/Jaccard、候选与内存/时间代价。"
+            },
+            {
+              "capability": "污染与隐私证据",
+              "standard": "能设计 n-gram/改写/时间切分污染检查，解释逐字记忆、提取攻击与成员推断的证据、假设与误判。"
+            },
+            {
+              "capability": "流水线与审计",
+              "standard": "能组合 URL/文档/段落/n-gram 去重、污染扫描、PII 与审计记录，说明过度去重、残余风险与版本追踪。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "语义近重复、改写与去污染攻防",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "n-gram 匹配易被改写/翻译绕过，语义相似度更灵活但阈值不透明；动态/私有基准与标准披露仍待建立。",
+              "sources": [
+                "wimbd-2023",
+                "contamination-2023",
+                "fineweb-2024"
+              ]
+            },
+            {
+              "title": "对齐模型中的记忆提取与成员推断",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "对齐后模型仍可被前缀/重复采样提取训练数据；去重、PII 过滤、DP 与遗忘构成多层但有代价的防护。",
+              "sources": [
+                "extract-training-2020",
+                "mia-2021",
+                "dedup-2021"
+              ]
+            }
           ]
         },
         {
@@ -1499,7 +2367,7 @@
             "Data Selection",
             "退火"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.pretrain.sources",
             "core.pretrain.quality"
@@ -1513,7 +2381,11 @@
           "sources": [
             "doremi",
             "mixing-laws-2024",
-            "llama3-2024"
+            "regmix-2024",
+            "dsir-2023",
+            "llama3-2024",
+            "minicpm-2024",
+            "dclm-2024"
           ],
           "units": [
             {
@@ -1576,6 +2448,44 @@
                 "minicpm-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "域配比建模",
+              "standard": "能写出域权重单纯形与固定 token 预算的期望，解释 DoReMi/Mixing Laws/RegMix 的假设、输入输出与外推限制。"
+            },
+            {
+              "capability": "样本选择与方差",
+              "standard": "能推导 DSIR 重要性权重，分析方差、目标分布泄漏与 OOD/通用能力代价。"
+            },
+            {
+              "capability": "课程与退火归因",
+              "standard": "能设计主训练+退火阶段、WSD 冷却与多任务评测/消融，区分数据质量、学习率与基准相关性。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "混合规律外推与配比争议",
+              "year": 2024,
+              "kind": "预印本",
+              "summary": "Data Mixing Laws/RegMix 用小规模实验预测配比，但域交互、训练时长与分词器改变系数，外推稳定性受质疑。",
+              "sources": [
+                "mixing-laws-2024",
+                "regmix-2024",
+                "doremi"
+              ]
+            },
+            {
+              "title": "退火、WSD 与数据调度联合设计",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "Llama 3/MiniCPM 把后期高质量数据、学习率冷却与配比结合，收益归因和基准特化仍待消融。",
+              "sources": [
+                "llama3-2024",
+                "minicpm-2024",
+                "dsir-2023"
+              ]
+            }
           ]
         },
         {
@@ -1592,7 +2502,7 @@
             "扩展定律",
             "Scaling Law"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.pretrain.objective",
             "fnd.math.probability"
@@ -1605,8 +2515,15 @@
           ],
           "sources": [
             "kaplan-2020",
+            "autoregressive-scaling-2020",
             "chinchilla-2022",
-            "data-constrained-2023"
+            "gopher-2021",
+            "beyond-horizon-2024",
+            "inference-optimal-2024",
+            "data-constrained-2023",
+            "moe-scaling-2024",
+            "observational-scaling-2024",
+            "mirage-2023"
           ],
           "units": [
             {
@@ -1683,6 +2600,55 @@
                 "observational-scaling-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "幂律与计算最优",
+              "standard": "能写出 $L(N,D)$ 幂律并推导固定算力最优配比，解释 Kaplan 与 Chinchilla 的拟合/日程/计数差异。"
+            },
+            {
+              "capability": "日程、过训练与推理成本",
+              "standard": "能把固定 token 预算日程、过训练和推理请求/延迟/硬件成本纳入工作点选择，区分训练最优与部署最优。"
+            },
+            {
+              "capability": "数据受限与新维度",
+              "standard": "能估算重复 epoch 的衰减/记忆风险，说明 MoE 总参数/激活参数、词表、精度与突现指标对缩放外推的影响。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "固定预算日程与推理感知缩放",
+              "year": 2024,
+              "kind": "预印本",
+              "summary": "Beyond Fixed Training Durations 与 Beyond Chinchilla-Optimal 把日程和推理成本纳入目标，挑战一次性固定算力训练最优。",
+              "sources": [
+                "beyond-horizon-2024",
+                "inference-optimal-2024",
+                "chinchilla-2022"
+              ]
+            },
+            {
+              "title": "数据墙、重复训练与合成数据",
+              "year": 2024,
+              "kind": "同行评议/预印本",
+              "summary": "唯一数据受限时重复 epoch 仍有效但递减并增加记忆；合成数据与数据墙改变有效 token 与缩放曲线。",
+              "sources": [
+                "data-constrained-2023",
+                "beyond-horizon-2024",
+                "kaplan-2020"
+              ]
+            },
+            {
+              "title": "MoE/词表/精度维度与突现能力争议",
+              "year": 2024,
+              "kind": "预印本",
+              "summary": "细粒度 MoE 与词表/精度缩放需区分总参数、激活参数与新维度；Mirage 等指出突现可能来自指标选择。",
+              "sources": [
+                "moe-scaling-2024",
+                "observational-scaling-2024",
+                "mirage-2023"
+              ]
+            }
           ]
         },
         {
@@ -1699,7 +2665,7 @@
             "checkpoint",
             "恢复训练"
           ],
-          "status": "practice",
+          "status": "published",
           "requires": [
             "fnd.ml.optimization",
             "fnd.dl.training"
@@ -1713,7 +2679,16 @@
           "sources": [
             "kingma-2015-adam",
             "adamw-2017",
-            "mup-2022"
+            "adafactor-2018",
+            "lamb-2019",
+            "critical-batch-2018",
+            "dont-decay-2017",
+            "mup-2022",
+            "spike-2023",
+            "precision-scaling-2024",
+            "deepseek-v3-2024",
+            "minicpm-2024",
+            "beyond-horizon-2024"
           ],
           "units": [
             {
@@ -1791,6 +2766,44 @@
                 "deepseek-v3-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "优化器与显存",
+              "standard": "能写出 Adam/AdamW 更新与偏差校正、Adafactor 因子化与 LAMB trust ratio，比较显存/收敛/大批量适用性。"
+            },
+            {
+              "capability": "调度与批大小缩放",
+              "standard": "能解释 warmup/cosine/WSD、线性缩放与临界批大小/噪声尺度，说明大批量与自适应优化器的失效条件。"
+            },
+            {
+              "capability": "稳定性与数值格式",
+              "standard": "能诊断 loss spike 并组合裁剪/归一化/QK-Norm/soft-capping/μP，估算混合精度显存与 loss scaling/FP8 缩放。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "低精度训练与缩放",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "FP8 训练通过块级/张量级缩放与高精度累积落地；低精度对损失、稳定性和缩放律常数的影响仍需跨模型复现。",
+              "sources": [
+                "precision-scaling-2024",
+                "deepseek-v3-2024"
+              ]
+            },
+            {
+              "title": "调度、续训与优化器稳定性",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "WSD 稳定-衰减支持退火/续训；loss spike 与注意力 logits、数据、精度相关，但预测与自动恢复仍不成熟。",
+              "sources": [
+                "beyond-horizon-2024",
+                "minicpm-2024",
+                "spike-2023",
+                "mup-2022"
+              ]
+            }
           ]
         },
         {
@@ -1803,7 +2816,7 @@
             "Batch Size",
             "数据加载"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.pretrain.objective",
             "core.token.algorithms"
@@ -1814,9 +2827,13 @@
             "sys.train.data"
           ],
           "sources": [
+            "critical-batch-2018",
+            "dont-decay-2017",
             "packing-2021",
             "llama3-2024",
-            "critical-batch-2018"
+            "yarn-2023",
+            "curriculum-survey-2021",
+            "dolma-2024"
           ],
           "units": [
             {
@@ -1879,6 +2896,43 @@
                 "dolma-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "批大小与显存口径",
+              "standard": "能计算全局 batch、microbatch/DP/累积、tokens/step 与按 token/样本口径差异，解释梯度噪声与显存。"
+            },
+            {
+              "capability": "序列打包与边界",
+              "standard": "能设计 packing、EOS/BOS/分隔符与块对角文档掩码，解释跨文档注意力泄漏与位置分布。"
+            },
+            {
+              "capability": "截断/长上下文与复现",
+              "standard": "能比较截断/切分/padding/长度课程，设计长上下文评测，并记录 shuffle/温度/epoch/检查点数据状态。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "长上下文数据课程与位置编码协同",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "Llama 3 等报告长上下文继续训练、长度渐进与数据混合；真实长文档稀缺，合成针任务可能高估能力。",
+              "sources": [
+                "llama3-2024",
+                "yarn-2023"
+              ]
+            },
+            {
+              "title": "序列打包、文档边界与可复现数据加载",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "打包/块对角掩码与数据顺序/检查点状态影响有效上下文、吞吐与复现；Dolma 等公开流水线细节。",
+              "sources": [
+                "packing-2021",
+                "dolma-2024",
+                "llama3-2024"
+              ]
+            }
           ]
         },
         {
@@ -1892,7 +2946,7 @@
             "Self-Instruct",
             "教科书数据"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.pretrain.sources",
             "core.pretrain.quality"
@@ -1905,8 +2959,12 @@
           ],
           "sources": [
             "phi-2023",
+            "tinystories-2023",
             "self-instruct-2022",
-            "curse-2023"
+            "restem-2023",
+            "curse-2023",
+            "collapse-2024",
+            "fineweb-2024"
           ],
           "units": [
             {
@@ -1984,6 +3042,44 @@
                 "qwen3-2025"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "动机与可控性",
+              "standard": "能解释合成数据在规模/难度/分布/格式控制上的动机与真实数据缺口，判断适用边界与成本。"
+            },
+            {
+              "capability": "生成/过滤/验证流水线",
+              "standard": "能设计指令/自训练/蒸馏/程序化/拒绝采样与规则/模型/执行验证、去重/去污染、迭代刷新流程。"
+            },
+            {
+              "capability": "坍塌与证据审计",
+              "standard": "能分析模型崩溃/自消费/尾部丢失/错误放大条件，审计预训练/SFT/推理蒸馏收益、污染/许可/教师偏差。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "模型崩溃、自消费与累积混合",
+              "year": 2024,
+              "kind": "预印本",
+              "summary": "纯合成递归可致分布尾部丢失/坍塌，累积真实+合成/保留种子/多教师可缓解；真实训练中的阈值/度量仍待复现。",
+              "sources": [
+                "collapse-2024",
+                "curse-2023",
+                "tinystories-2023"
+              ]
+            },
+            {
+              "title": "验证器、程序化生成与可追溯合成",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "执行/单测/规则验证与程序化生成扩大可验证合成数据，但验证器覆盖/可被利用、许可/污染/来源标注仍是难题。",
+              "sources": [
+                "restem-2023",
+                "self-instruct-2022",
+                "phi-2023"
+              ]
+            }
           ]
         },
         {
@@ -1997,7 +3093,7 @@
             "长上下文扩展",
             "退火"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.pretrain.objective",
             "core.pretrain.mixture"
@@ -2011,7 +3107,11 @@
           "sources": [
             "olmo2-2024",
             "llama3-2024",
-            "dont-stop-2020"
+            "dont-stop-2020",
+            "fim-2022",
+            "minicpm-2024",
+            "qwen3-2025",
+            "yarn-2023"
           ],
           "units": [
             {
@@ -2088,6 +3188,45 @@
                 "qwen3-2025"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "阶段定位与预算",
+              "standard": "能区分 mid-training/持续预训练/领域适应/退火，建立阶段数据/目标/学习率/算力与归因框架。"
+            },
+            {
+              "capability": "长上下文与数据形态",
+              "standard": "能设计长度课程、RoPE 调整/插值、长文档打包与 FIM/合成/推理数据配比，并匹配真实长文评测。"
+            },
+            {
+              "capability": "退火与回退审计",
+              "standard": "能比较退火/WSD/DAPT/TAPT，诊断灾难性遗忘/能力回退/安全稀释，设计逐阶段消融与污染审计。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "多阶段预训练、退火与数据配方",
+              "year": 2025,
+              "kind": "技术报告/预印本",
+              "summary": "OLMo 2 两阶段预训练+mid-training、Llama 3/Qwen3 多阶段高质量/退火配方公开更多数据与消融，但阶段归因仍困难。",
+              "sources": [
+                "olmo2-2024",
+                "llama3-2024",
+                "qwen3-2025",
+                "minicpm-2024"
+              ]
+            },
+            {
+              "title": "长上下文继续训练与位置调整",
+              "year": 2024,
+              "kind": "技术报告/同行评议",
+              "summary": "长度渐进、RoPE 插值/YaRN 与长文档数据成为中段标准，但真实长文/跨文档评测与百万上下文成本仍需探索。",
+              "sources": [
+                "llama3-2024",
+                "yarn-2023",
+                "qwen3-2025"
+              ]
+            }
           ]
         },
         {
@@ -2101,7 +3240,7 @@
             "Benchmark",
             "缩放外推"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.pretrain.scaling",
             "fnd.ml.statistics"
@@ -2115,7 +3254,16 @@
           "sources": [
             "mmlu-2020",
             "bigbench-2022",
-            "helm-2022"
+            "helm-2022",
+            "humaneval-2021",
+            "mirage-2023",
+            "emergent-2022",
+            "wimbd-2023",
+            "contamination-2023",
+            "pythia-2023",
+            "olmo-2024",
+            "observational-scaling-2024",
+            "livebench-2024"
           ],
           "units": [
             {
@@ -2178,6 +3326,55 @@
                 "olmo-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "损失/单位与可比性",
+              "standard": "能推导交叉熵/perplexity/BPB，解释分词器/数据分布对比较的影响与跨词表条件。"
+            },
+            {
+              "capability": "基准与协议设计",
+              "standard": "能设计基座/少样本/生成评测，识别提示、选项顺序、解码、采样与聚合偏差并报告方差。"
+            },
+            {
+              "capability": "突现/污染与可复现科学",
+              "standard": "能分析突现指标/污染/选择偏差，设计多提示/多种子/连续指标/去污染检查，并审计报告可复现性。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "突现能力与指标选择的争议",
+              "year": 2023,
+              "kind": "预印本/同行评议",
+              "summary": "Mirage 等工作指出突现可能来自阈值/不连续指标，连续指标更平滑；真实相变与测量伪影需多指标区分。",
+              "sources": [
+                "mirage-2023",
+                "emergent-2022",
+                "mmlu-2020"
+              ]
+            },
+            {
+              "title": "观测缩放与能力预测",
+              "year": 2024,
+              "kind": "预印本",
+              "summary": "观测缩放律尝试用少量模型预测能力，但基准/提示/数据选择与外推假设受质疑；损失—下游关系仍不稳定。",
+              "sources": [
+                "observational-scaling-2024",
+                "pythia-2023",
+                "olmo-2024"
+              ]
+            },
+            {
+              "title": "污染、动态基准与可复现评估",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "静态基准污染/排行榜过拟合推动动态/私有/时间切分与污染披露；WIMBD 等揭示泄漏规模。",
+              "sources": [
+                "wimbd-2023",
+                "contamination-2023",
+                "livebench-2024"
+              ]
+            }
           ]
         },
         {
@@ -2190,7 +3387,7 @@
             "Model Card",
             "Technical Report"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.pretrain.objective",
             "core.pretrain.sources"
@@ -2267,6 +3464,44 @@
                 "olmo-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "报告提取与口径核对",
+              "standard": "能从 GPT-3/Gopher/PaLM/Chinchilla、Llama/Qwen/Gemma/Mistral/Phi、DeepSeek/Qwen3 等报告提取参数/激活参数、token 数、数据来源、算力气与评测协议并识别不可比口径。"
+            },
+            {
+              "capability": "披露与可复现性审计",
+              "standard": "能区分开放权重、开放数据、训练代码、日志与检查点，按披露矩阵评估可复现程度并解释等算力比较的前提。"
+            },
+            {
+              "capability": "批判阅读与证据边界",
+              "standard": "能识别选择性披露、后训练混入、评测污染与未受控消融，写出带证据边界的报告审计摘要。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "开放训练报告与可复现分级",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "OLMo 等公开数据、代码、日志与检查点，推动披露分级；开放权重不等于开放数据，许可与污染审计仍缺统一标准。",
+              "sources": [
+                "olmo-2024",
+                "gpt4-2023",
+                "llama3-2024"
+              ]
+            },
+            {
+              "title": "MoE、稀疏激活与推理成本",
+              "year": 2025,
+              "kind": "技术报告/预印本",
+              "summary": "DeepSeek-V3/Qwen3 等披露细粒度 MoE、无辅助损失均衡与多 token 预测，训练最优与推理/服务成本需分开比较。",
+              "sources": [
+                "deepseek-v3-2024",
+                "qwen3-2025",
+                "cs336-2025"
+              ]
+            }
           ]
         },
         {
@@ -2279,7 +3514,7 @@
             "数据墙",
             "2025 研究"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.pretrain.scaling",
             "core.pretrain.eval"
@@ -2292,8 +3527,16 @@
           ],
           "sources": [
             "data-constrained-2023",
+            "collapse-2024",
+            "precision-scaling-2024",
+            "snell-2024-tts",
             "observational-scaling-2024",
-            "upcycling-2025"
+            "mirage-2023",
+            "upcycling-2025",
+            "gemma3-2025",
+            "deepseek-v3-2024",
+            "livebench-2024",
+            "wimbd-2023"
           ],
           "units": [
             {
@@ -2356,6 +3599,126 @@
                 "gemma3-2025"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "数据可持续性",
+              "standard": "能分析数据墙供需、重复 epoch 衰减、纯合成递归/累积混合条件、多模态/私有/执行轨迹增量与风险。"
+            },
+            {
+              "capability": "成本/架构规模化",
+              "standard": "能比较精度缩放/FP8、MoE/稀疏/混合、推理感知与测试时计算的收益、硬件约束与公平比较口径。"
+            },
+            {
+              "capability": "方法学与开放问题",
+              "standard": "能审计缩放外推/观测缩放/突现/污染/复现，列出可证伪开放问题与验证实验。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "数据墙与合成数据可持续性",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "重复训练有限有效、纯合成递归可丢尾部，累积真实+合成可缓解；多模态/执行轨迹/私有数据成为增量来源但许可/污染待解。",
+              "sources": [
+                "data-constrained-2023",
+                "collapse-2024",
+                "gemma3-2025",
+                "deepseek-v3-2024"
+              ]
+            },
+            {
+              "title": "精度、稀疏、推理感知与测试时计算",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "FP8/低精度、MoE/上循环、推理感知缩放与测试时计算改变最优规模/成本，需统一总成本与延迟口径。",
+              "sources": [
+                "precision-scaling-2024",
+                "snell-2024-tts",
+                "upcycling-2025",
+                "deepseek-v3-2024"
+              ]
+            },
+            {
+              "title": "缩放/评测可预测性与可信度争议",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "观测缩放/突现指标/基准污染与饱和使外推与排名可信度受质疑；动态/私有评测与开放日志/检查点成为方法学前沿。",
+              "sources": [
+                "observational-scaling-2024",
+                "mirage-2023",
+                "livebench-2024",
+                "wimbd-2023"
+              ]
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "capability": "目标与数据建模",
+          "standard": "能写出 AR/MLM/FIM/MTP 等目标损失，设计来源审计、清洗/去重/污染/PII/配比与 token 口径，解释数据对能力/偏见/记忆的影响。"
+        },
+        {
+          "capability": "缩放与资源分配",
+          "standard": "能推导幂律与计算最优配比，估算模型/数据/词表/精度/重复/推理成本，区分训练最优与部署最优并识别外推假设。"
+        },
+        {
+          "capability": "训练诊断与样本组织",
+          "standard": "能根据显存/吞吐/loss spike/梯度/精度诊断训练问题，设计 batch/packing/截断/长度课程与可复现数据加载器。"
+        },
+        {
+          "capability": "报告审计与证据分级",
+          "standard": "能阅读技术报告/实验并核对计数口径、日程、数据、评测/污染与预印本/同行评议状态，区分定理、受控实验与工程报告。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "缩放律外推、日程与推理感知最优",
+          "year": 2024,
+          "kind": "预印本/技术报告",
+          "summary": "固定预算日程、过训练与推理请求/延迟/硬件成本被纳入缩放目标；跨架构/数据/精度外推仍受质疑。",
+          "sources": [
+            "beyond-horizon-2024",
+            "inference-optimal-2024",
+            "chinchilla-2022",
+            "llama3-2024"
+          ]
+        },
+        {
+          "title": "数据墙、重复训练与合成数据",
+          "year": 2024,
+          "kind": "预印本/技术报告",
+          "summary": "高质量公开数据趋紧，重复 epoch/合成/蒸馏成为扩展手段，但价值衰减、记忆、偏差与模型坍塌风险需审计。",
+          "sources": [
+            "data-constrained-2023",
+            "fineweb-2024",
+            "dclm-2024",
+            "self-instruct-2022"
+          ]
+        },
+        {
+          "title": "MoE/词表/精度与突现能力方法学",
+          "year": 2024,
+          "kind": "预印本",
+          "summary": "总参数/激活参数、词表/精度缩放与突现指标选择改变外推结论；观测缩放律与 Mirage 等引发可信度争议。",
+          "sources": [
+            "moe-scaling-2024",
+            "observational-scaling-2024",
+            "mirage-2023",
+            "deepseek-v3-2024"
+          ]
+        },
+        {
+          "title": "开源数据治理、污染与可复现科学",
+          "year": 2024,
+          "kind": "预印本/同行评议",
+          "summary": "Dolma/FineWeb/DCLM/WIMBD 将语料、过滤、去重、许可与审计公开化，但语义污染、许可/PII 与口径标准化仍未解决。",
+          "sources": [
+            "dolma-2024",
+            "fineweb-2024",
+            "wimbd-2023",
+            "dclm-2024"
           ]
         }
       ]
@@ -2376,7 +3739,7 @@
             "SFT",
             "Supervised Fine-Tuning"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.pretrain.objective",
             "core.pretrain.sources",
@@ -2391,7 +3754,9 @@
           "sources": [
             "instructgpt-2022",
             "flan-2021",
-            "lima-2023"
+            "lima-2023",
+            "self-instruct-2022",
+            "tulu3-2024"
           ],
           "units": [
             {
@@ -2452,6 +3817,44 @@
                 "tulu3-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "SFT 目标与格式",
+              "standard": "能写出条件 NLL、response mask 与梯度，说明模板/角色/EOS 如何成为跨阶段接口。"
+            },
+            {
+              "capability": "指令数据工程",
+              "standard": "能设计人工/模板/合成数据构造、过滤、去重/去污染与配比，解释 FLAN 与 LIMA 的证据与边界。"
+            },
+            {
+              "capability": "配方与阶段衔接",
+              "standard": "能给出学习率/epoch/packing/截断配方，分析记忆化、能力回退及对 DPO/RL 初始策略的传导。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "合成指令、多阶段配方与回退评估",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "Tulu 3 等公开 SFT/偏好/RL 分阶段数据与配方，把回退、安全和逐阶段消融纳入报告；合成数据配比与污染仍是难点。",
+              "sources": [
+                "tulu3-2024",
+                "self-instruct-2022",
+                "lima-2023"
+              ]
+            },
+            {
+              "title": "表层对齐假说与能力新增边界",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "LIMA 的少量精选示范支持格式/风格快速对齐，但复杂工具使用、长程推理与安全边界是否需要更多监督仍开放。",
+              "sources": [
+                "lima-2023",
+                "instructgpt-2022",
+                "flan-2021"
+              ]
+            }
           ]
         },
         {
@@ -2464,7 +3867,7 @@
             "RM",
             "偏好数据"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.posttrain.sft",
             "fnd.math.probability"
@@ -2478,7 +3881,9 @@
           "sources": [
             "christiano-2017",
             "summarize-rlhf-2020",
-            "rm-overopt-2022"
+            "helpful-harmless-2022",
+            "rm-overopt-2022",
+            "reward-hacking-2022"
           ],
           "units": [
             {
@@ -2540,6 +3945,44 @@
                 "reward-hacking-2022"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "偏好数据协议",
+              "standard": "能设计候选分布、位置随机化、一致性/平局与主动采样协议，并分析覆盖不足与偏差。"
+            },
+            {
+              "capability": "奖励建模推导",
+              "standard": "能推导 BT/Plackett–Luce 损失与平移自由度，解释奖励模型结构、集成、长度/格式偏置与分布外排序。"
+            },
+            {
+              "capability": "过优化诊断",
+              "standard": "能定义/测量代理失配、奖励黑客与过优化曲线，说明 KL、早停、集成与数据刷新的作用与局限。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "奖励模型评测、集成与过优化控制",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "RewardBench 等分片评测暴露奖励模型分布外差距；集成/不确定性、KL/早停与多奖励聚合仍缺统一理论。",
+              "sources": [
+                "rm-overopt-2022",
+                "reward-hacking-2022",
+                "summarize-rlhf-2020"
+              ]
+            },
+            {
+              "title": "RLAIF、宪法式反馈与模型标注偏差",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "模型标注扩大偏好规模，但位置/长度/自偏好偏差与合成反馈回路需要校准和人类锚点。",
+              "sources": [
+                "helpful-harmless-2022",
+                "christiano-2017",
+                "reward-hacking-2022"
+              ]
+            }
           ]
         },
         {
@@ -2552,7 +3995,7 @@
             "RLAIF",
             "三阶段对齐"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.posttrain.reward",
             "core.posttrain.sft"
@@ -2565,8 +4008,12 @@
           ],
           "sources": [
             "instructgpt-2022",
+            "ppo-2017",
             "helpful-harmless-2022",
-            "rlaif-2023"
+            "rlaif-2023",
+            "constitutional-ai-2022",
+            "llama3-2024",
+            "tulu3-2024"
           ],
           "units": [
             {
@@ -2628,6 +4075,44 @@
                 "llama3-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "KL 正则目标与流水线",
+              "standard": "能写出 RLHF 目标与最优策略形式，说明参考策略、KL 系数、在线采样和三阶段数据流/留出。"
+            },
+            {
+              "capability": "token 级 PPO 实现",
+              "standard": "能描述 token MDP、逐 token KL/GAE、value head、rollout 同步与裁剪/归一化，并诊断熵坍缩/长度漂移/价值失准。"
+            },
+            {
+              "capability": "RLAIF/规范与工程诊断",
+              "standard": "能分析宪法式 AI/RLAIF 流程与裁判/规范偏差，设计多奖励/安全约束、监控指标、回滚和开源配方比较。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "在线 RL、DPO 与策略优化变体",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "DPO 等离线方法简单稳定，但工业配方仍保留在线 RL/拒绝采样；GRPO/在线 DPO 等变体减少价值网络与方差。",
+              "sources": [
+                "llama3-2024",
+                "tulu3-2024",
+                "instructgpt-2022"
+              ]
+            },
+            {
+              "title": "RLAIF、宪法规范与多目标安全",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "模型反馈扩大规模但存在位置/长度/自偏好偏差；规范覆盖、多奖励聚合、过度拒答与能力回退仍需审计。",
+              "sources": [
+                "rlaif-2023",
+                "constitutional-ai-2022",
+                "helpful-harmless-2022"
+              ]
+            }
           ]
         },
         {
@@ -2641,7 +4126,7 @@
             "IPO",
             "KTO"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.posttrain.rlhf",
             "fnd.math.probability"
@@ -2655,6 +4140,11 @@
           "sources": [
             "dpo-2023",
             "ipo-2023",
+            "kto-2024",
+            "orpo-2024",
+            "simpo-2024",
+            "online-ai-feedback-2024",
+            "self-rewarding-2024",
             "spo-2024"
           ],
           "units": [
@@ -2717,6 +4207,47 @@
                 "dpo-2023"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "闭式推导",
+              "standard": "能从 KL 正则 RLHF 推导隐式奖励与 DPO 损失/梯度，解释配分函数消去与离线/BT 假设。"
+            },
+            {
+              "capability": "变体比较",
+              "standard": "能比较 IPO/KTO/ORPO/SimPO 对过自信、成对/非成对、参考模型与长度的处理与代价。"
+            },
+            {
+              "capability": "实践诊断",
+              "standard": "能诊断 β/reference/似然位移/长度偏置/数据质量，设计迭代/在线变体并说明 DPO vs PPO/RLVR 选型。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "DPO 家族与在线/迭代偏好优化",
+              "year": 2024,
+              "kind": "同行评议/预印本",
+              "summary": "SimPO/ORPO/KTO 等修正 DPO 的长度/参考模型/成对假设；在线/迭代与自博弈方法缓解离线分布偏移。",
+              "sources": [
+                "simpo-2024",
+                "orpo-2024",
+                "kto-2024",
+                "self-rewarding-2024",
+                "spo-2024",
+                "online-ai-feedback-2024"
+              ]
+            },
+            {
+              "title": "似然位移、长度偏置与评测",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "DPO 可能降低 chosen 绝对似然并改变长度/多样性；与 PPO/RLVR 的边界及评测口径仍受争议。",
+              "sources": [
+                "dpo-2023",
+                "simpo-2024",
+                "self-rewarding-2024"
+              ]
+            }
           ]
         },
         {
@@ -2730,7 +4261,7 @@
             "QLoRA",
             "知识蒸馏"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.posttrain.sft",
             "fnd.dl.neural"
@@ -2743,7 +4274,11 @@
           "sources": [
             "lora-2021",
             "qlora-2023",
-            "hinton-kd-2015"
+            "hinton-kd-2015",
+            "self-instruct-2022",
+            "llama3-2024",
+            "tulu3-2024",
+            "self-rewarding-2024"
           ],
           "units": [
             {
@@ -2804,6 +4339,45 @@
                 "qlora-2023"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "LoRA 机制与参数",
+              "standard": "能推导 LoRA 前向/梯度、参数量与合并等价，解释 α/r/初始化/目标模块与容量限制。"
+            },
+            {
+              "capability": "量化显存账本",
+              "standard": "能计算 QLoRA 权重/激活/梯度/优化器显存，解释 NF4、双重量化、分页优化器与误差/校准。"
+            },
+            {
+              "capability": "蒸馏与选型",
+              "standard": "能推导温度 KD 损失、比较 logit/序列/CoT/合成监督与教师偏差，按显存/任务/部署选型并做全参基线评估。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "多适配器、量化微调与全参比较",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "LoRA/QLoRA 成为后训练低成本默认；多适配器复用、量化误差/校准及与全参差距仍缺统一基准。",
+              "sources": [
+                "lora-2021",
+                "qlora-2023",
+                "llama3-2024"
+              ]
+            },
+            {
+              "title": "蒸馏、合成监督与反馈回路",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "教师生成/序列蒸馏扩大监督规模，但继承教师偏差与许可问题；合成反馈回路影响学生上限与可塑性。",
+              "sources": [
+                "hinton-kd-2015",
+                "self-instruct-2022",
+                "self-rewarding-2024",
+                "tulu3-2024"
+              ]
+            }
           ]
         },
         {
@@ -2816,7 +4390,7 @@
             "可扩展监督",
             "AI 对齐"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.posttrain.rlhf",
             "fnd.ml.learning"
@@ -2828,9 +4402,13 @@
             "core.posttrain.dpo"
           ],
           "sources": [
+            "concrete-problems",
             "casper-2023",
+            "rlhf-survey-2023",
+            "debate-2018",
+            "weak-to-strong-2023",
             "scalable-oversight-2022",
-            "rlhf-survey-2023"
+            "constitutional-ai-2022"
           ],
           "units": [
             {
@@ -2893,6 +4471,45 @@
                 "casper-2023"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "对齐层次与失效",
+              "standard": "能区分外部/内部对齐与五类经典失效，分析 RLHF 噪声/策略利用/泛化边界。"
+            },
+            {
+              "capability": "偏好可辨识性",
+              "standard": "能推导奖励相对可辨识/DPO 关系，解释 BT/标量/传递性/异质及 Arrow 不可能。"
+            },
+            {
+              "capability": "可扩展监督与规范治理",
+              "standard": "能比较 debate/弱到强/递归分解的假设/证据/差距，分析规范/宪法/透明/权力与多元张力。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "内部对齐、欺骗与偏好多元",
+              "year": 2024,
+              "kind": "预印本/综述",
+              "summary": "RLHF 可能被策略利用/产生内部目标偏离；异质/循环偏好与 Arrow 不可能挑战单一标量奖励，需群体/多维建模。",
+              "sources": [
+                "casper-2023",
+                "rlhf-survey-2023",
+                "constitutional-ai-2022"
+              ]
+            },
+            {
+              "title": "可扩展监督与规范治理",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "debate/弱到强/递归分解在基准有进展但差距显著；宪法/规范作者/解释/透明/权力集中/多元同意仍缺合法性与实证保证。",
+              "sources": [
+                "debate-2018",
+                "weak-to-strong-2023",
+                "scalable-oversight-2022",
+                "constitutional-ai-2022"
+              ]
+            }
           ]
         },
         {
@@ -2906,7 +4523,7 @@
             "过度拒答",
             "行为控制"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.posttrain.rlhf",
             "core.posttrain.dpo"
@@ -2919,8 +4536,15 @@
           ],
           "sources": [
             "helpful-harmless-2022",
+            "xstest-2023",
+            "jailbroken-2023",
+            "refusal-direction-2024",
             "deliberative-alignment-2024",
-            "xstest-2023"
+            "safety-finetune-2023",
+            "sleeper-agents-2024",
+            "harmbench-2024",
+            "jailbreakbench-2024",
+            "manyshot-2024"
           ],
           "units": [
             {
@@ -2981,6 +4605,48 @@
                 "safety-finetune-2023"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "安全数据/训练流程",
+              "standard": "能设计有害/良性分类、拒答/安全改写、红队回流、有用/无害分离与监控，并评估能力/校准副作用。"
+            },
+            {
+              "capability": "过度拒答与边界度量",
+              "standard": "能计算漏拒/假拒答与分层差异，解释来源并设计 XSTest 式边界评估与缓解。"
+            },
+            {
+              "capability": "越狱/表示与多层防御",
+              "standard": "能分析竞争目标/不匹配泛化/拒答方向，评估 Deliberative Alignment、系统提示、表示干预、护栏与自适应攻击。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "过度拒答、安全—有用性边界与推理式安全",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "XSTest 揭示假拒答普遍；Deliberative Alignment 用规范推理提升越狱鲁棒性与精准度，但规范覆盖/一致性/推理忠实性仍待验证。",
+              "sources": [
+                "xstest-2023",
+                "deliberative-alignment-2024",
+                "refusal-direction-2024"
+              ]
+            },
+            {
+              "title": "越狱泛化、对抗微调与多层防御",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "竞争目标/不匹配泛化解释模板越狱；拒答方向提供表示层干预线索，但少量有害微调即可破坏对齐，需训练+提示+分类器+权限多层防御。",
+              "sources": [
+                "jailbroken-2023",
+                "refusal-direction-2024",
+                "safety-finetune-2023",
+                "sleeper-agents-2024",
+                "harmbench-2024",
+                "jailbreakbench-2024",
+                "manyshot-2024"
+              ]
+            }
           ]
         },
         {
@@ -2993,7 +4659,7 @@
             "对齐评估",
             "能力回退"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.posttrain.sft",
             "fnd.ml.statistics"
@@ -3005,9 +4671,16 @@
             "core.pretrain.eval"
           ],
           "sources": [
+            "instructgpt-2022",
+            "helpful-harmless-2022",
+            "xstest-2023",
+            "arena-2024",
+            "mtbench-2023",
+            "truthfulqa-2021",
+            "self-preference-2024",
             "tulu3-2024",
-            "llama3-2024",
-            "cs336-2025"
+            "safety-finetune-2023",
+            "deliberative-alignment-2024"
           ],
           "units": [
             {
@@ -3022,7 +4695,8 @@
               ],
               "sources": [
                 "tulu3-2024",
-                "xstest-2023"
+                "xstest-2023",
+                "cs336-2025"
               ]
             },
             {
@@ -3067,9 +4741,130 @@
               ],
               "sources": [
                 "tulu3-2024",
-                "llama3-2024"
+                "llama3-2024",
+                "cs336-2025"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "维度与度量",
+              "standard": "能定义能力/指令/安全/校准/多样性指标，设计分层评估、置信区间/样本量与红队矩阵。"
+            },
+            {
+              "capability": "回退与归因",
+              "standard": "能区分对齐税/能力回退/灾难性遗忘，设计多任务矩阵、逐阶段追踪与匹配算力/数据消融。"
+            },
+            {
+              "capability": "裁判与协议审计",
+              "standard": "能审计人评/LLM judge 的位置/长度/自偏好/污染/饱和问题，设计三角验证、预注册与可复现报告。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "LLM-as-a-Judge 偏差、校准与评估效度",
+              "year": 2024,
+              "kind": "预印本/会议",
+              "summary": "LLM 裁判存在位置/长度/自偏好/格式/知识偏差且模型版本漂移；需人类锚定、多裁判、配对/随机化与一致性/不确定度报告。",
+              "sources": [
+                "arena-2024",
+                "mtbench-2023",
+                "self-preference-2024"
+              ]
+            },
+            {
+              "title": "对齐税、能力回退与安全微调代价",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "SFT/偏好/RL/安全微调可能损害通用能力/校准并产生过度拒答；少量有害微调可破坏安全，需逐阶段多任务评估与多层防御。",
+              "sources": [
+                "safety-finetune-2023",
+                "helpful-harmless-2022",
+                "xstest-2023",
+                "tulu3-2024"
+              ]
+            },
+            {
+              "title": "多阶段配方归因、污染与可复现评估",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "SFT→DPO/RLHF→RLVR→安全叠加使归因困难；基准污染/饱和、裁判偏差与统计不充分要求预注册/逐阶段消融/开放报告。",
+              "sources": [
+                "tulu3-2024",
+                "instructgpt-2022",
+                "deliberative-alignment-2024"
+              ]
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "capability": "目标与偏好推导",
+          "standard": "能写出 SFT 条件 NLL/掩码、BT/Plackett–Luce 偏好、KL 正则 RLHF 最优策略、PPO/GAE、DPO 闭式与 KD 温度损失。"
+        },
+        {
+          "capability": "数据与训练配方",
+          "standard": "能设计指令/偏好/安全/合成数据与 SFT/RLHF/DPO/RLVR 多阶段配方，处理去重/去污染/许可、参考模型/KL/β 与回退监控。"
+        },
+        {
+          "capability": "安全与评估",
+          "standard": "能诊断奖励过优化、长度/格式偏置、似然位移、过度拒答、越狱与能力回退，设计能力/指令/安全/校准评估与裁判偏差控制。"
+        },
+        {
+          "capability": "效率与治理",
+          "standard": "能估算 LoRA/QLoRA/全参/蒸馏的显存/参数/质量取舍，设计多适配器/版本治理与可复现实验记录。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "偏好优化：DPO 家族、在线/迭代与 RLHF 边界",
+          "year": 2024,
+          "kind": "同行评议/预印本/技术报告",
+          "summary": "DPO 及其变体降低显存成本，在线/迭代/自博弈方法缓解分布偏移；何时需在线 RL 与可验证奖励仍按任务/规模辩论。",
+          "sources": [
+            "dpo-2023",
+            "simpo-2024",
+            "self-rewarding-2024",
+            "spo-2024",
+            "tulu3-2024"
+          ]
+        },
+        {
+          "title": "奖励模型过优化、RLAIF 与规范治理",
+          "year": 2024,
+          "kind": "预印本/会议",
+          "summary": "奖励模型分布外与过优化是核心瓶颈；AI 反馈/宪法式 AI 扩大规模但带裁判偏差与规范覆盖/一致性问题。",
+          "sources": [
+            "rm-overopt-2022",
+            "reward-hacking-2022",
+            "rlaif-2023",
+            "constitutional-ai-2022",
+            "self-preference-2024"
+          ]
+        },
+        {
+          "title": "PEFT/量化/蒸馏与多适配器治理",
+          "year": 2024,
+          "kind": "预印本/技术报告",
+          "summary": "LoRA/QLoRA 与蒸馏普及，但全参差距、量化误差、教师偏差/许可、多适配器冲突与版本治理仍需统一评估。",
+          "sources": [
+            "lora-2021",
+            "qlora-2023",
+            "tulu3-2024",
+            "llama3-2024"
+          ]
+        },
+        {
+          "title": "行为安全、过度拒答与后训练评估协议",
+          "year": 2024,
+          "kind": "预印本/技术报告",
+          "summary": "安全微调可能在过度拒答/能力回退/越狱鲁棒性之间权衡；LLM-as-Judge 与多阶段评估存在位置/长度/自偏好偏差。",
+          "sources": [
+            "helpful-harmless-2022",
+            "self-preference-2024",
+            "tulu3-2024",
+            "harmbench-2024"
           ]
         }
       ]
@@ -3090,7 +4885,7 @@
             "Bellman 方程",
             "动态规划"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.math.probability"
           ],
@@ -3164,6 +4959,43 @@
                 "spinningup-2018"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "MDP 与回报",
+              "standard": "能写出 MDP/策略/折扣回报，解释 Markov 性、POMDP 与奖励塑形的边界。"
+            },
+            {
+              "capability": "Bellman 与最优性",
+              "standard": "能推导期望/最优 Bellman 方程、压缩映射与贪心最优性，定义优势函数。"
+            },
+            {
+              "capability": "DP、MC/TD 与探索",
+              "standard": "能比较值/策略迭代与 MC/TD/n-step 的偏差—方差，解释 on/off-policy 与探索机制。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "函数逼近、自举与异策略稳定性",
+              "year": 2024,
+              "kind": "课程/教材/预印本",
+              "summary": "表格 DP/TD 的收敛条件在函数逼近、自举与 off-policy 下不再成立（deadly triad），大模型 RL 需方差/稳定方法。",
+              "sources": [
+                "cs234-2024",
+                "sutton-barto-2018",
+                "spinningup-2018"
+              ]
+            },
+            {
+              "title": "语言动作空间、探索与长程信用分配",
+              "year": 2024,
+              "kind": "预印本/课程",
+              "summary": "巨大语言动作空间与部分可观测多轮 Agent 使探索、优势估计与信用分配成为 LLM RL 的核心挑战。",
+              "sources": [
+                "cs234-2024",
+                "spinningup-2018"
+              ]
+            }
           ]
         },
         {
@@ -3176,7 +5008,7 @@
             "Actor-Critic",
             "GAE"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.rl.foundations",
             "fnd.math.calculus"
@@ -3188,9 +5020,13 @@
             "core.rl.policy-opt"
           ],
           "sources": [
+            "sutton-barto-2018",
+            "cs234-2024",
             "spinningup-2018",
             "gae-2015",
-            "sutton-barto-2018"
+            "ppo-2017",
+            "deepseekmath-2024",
+            "deepseek-r1-2025"
           ],
           "units": [
             {
@@ -3252,6 +5088,44 @@
                 "gae-2015"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "策略梯度推导",
+              "standard": "能推导 REINFORCE/对数导数/基线无偏条件，说明 on-policy、方差与长轨迹信用。"
+            },
+            {
+              "capability": "AC/优势与 GAE",
+              "standard": "能写 Actor-Critic 目标、TD 误差/优势、GAE 望远镜/几何混合及 λ,γ 偏差—方差。"
+            },
+            {
+              "capability": "方差/off-policy/诊断",
+              "standard": "能解释重要性比/裁剪、基线/优势归一化/RLOO/组相对、方差诊断与训练失效。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "无 critic 组相对优势与方差控制",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "GRPO/RLOO 等用组内相对优势省 critic，但全同组零梯度/方差、长度与归一化偏差引发争议；需与 PPO/GAE 比较。",
+              "sources": [
+                "deepseekmath-2024",
+                "deepseek-r1-2025",
+                "gae-2015"
+              ]
+            },
+            {
+              "title": "off-policy 复用、裁剪与长序列信用",
+              "year": 2024,
+              "kind": "课程/预印本",
+              "summary": "大规模 rollout 昂贵，实践复用旧策略/异步采样/多 epoch；重要性比/clip/序列级比率与 GAE 在长 CoT/多轮中的偏差仍开放。",
+              "sources": [
+                "ppo-2017",
+                "deepseek-r1-2025",
+                "cs234-2024"
+              ]
+            }
           ]
         },
         {
@@ -3265,7 +5139,7 @@
             "SAC",
             "PPO 算法"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.rl.policy-gradient",
             "fnd.dl.neural"
@@ -3340,6 +5214,44 @@
                 "td3-2018"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "目标与稳定性推导",
+              "standard": "能推导 DQN TD 目标、Double/Dueling 过估计修正、TRPO 性能差下界与 KL 约束、PPO 裁剪目标，解释各自稳定化机制。"
+            },
+            {
+              "capability": "算法比较与实现",
+              "standard": "能比较 DQN、TRPO、PPO、DDPG/TD3/SAC 的 on/off-policy、critic 设计、探索与样本效率，并识别多 epoch/实现细节的风险。"
+            },
+            {
+              "capability": "迁移边界判断",
+              "standard": "能判断经典 RL 稳定化技巧迁移到 LLM 高维动作、长轨迹与稀疏奖励时的成立条件与失效模式。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "PPO 的简化与序列级信任域",
+              "year": 2025,
+              "kind": "预印本/技术报告",
+              "summary": "GSPO 等以序列级比值与裁剪替代 token 级近似，换取 MoE/异步场景的数值稳定性；单调改进与方差保证仍有限。",
+              "sources": [
+                "gspo-2025",
+                "dapo-2025",
+                "rlhf-book-2024"
+              ]
+            },
+            {
+              "title": "无 critic 组相对方法与样本效率",
+              "year": 2025,
+              "kind": "预印本/技术报告",
+              "summary": "GRPO/Dr. GRPO 等用组内基线替代 critic，降低显存并引入归一化偏差；与 replay/SAC 的样本效率权衡尚存争议。",
+              "sources": [
+                "deepseekmath-2024",
+                "dr-grpo-2025",
+                "rlhf-book-2024"
+              ]
+            }
           ]
         },
         {
@@ -3353,7 +5265,7 @@
             "行为克隆",
             "分布偏移"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.rl.foundations",
             "core.rl.policy-gradient"
@@ -3372,7 +5284,7 @@
           "units": [
             {
               "id": "core.rl.offline.problem",
-              "title": "离线 RL 问题设定与分布偏移",
+              "title": "离线 RL 的问题设定与分布偏移",
               "summary": "离线 RL 从固定数据集 D 学习策略，训练中不能与环境交互。最大化数据中 Q 值会把策略推向未见过的高估动作，产生分布偏移与外推误差；朴素 off-policy RL 往往因贝尔曼备份中的 OOD 动作而发散。解决思路是约束策略贴近行为分布、对 Q 做保守估计，或重新表述为监督学习。",
               "keypoints": [
                 "数据由行为策略 μ 收集，评估与目标策略 π 不一致；π 可能访问数据支撑之外的状态与动作",
@@ -3401,7 +5313,7 @@
             },
             {
               "id": "core.rl.offline.value",
-              "title": "保守值方法：BCQ、CQL、IQL、AWAC",
+              "title": "保守值方法：BCQ、CQL、IQL 与 AWAC",
               "summary": "值保守类方法直接抑制 OOD 动作的值：BCQ 用生成模型把候选动作限制在数据支撑内；CQL 在训练目标中惩罚数据外动作的 Q 值；IQL 避免查询 OOD 动作，用期望分位数回归拟合 V 再取优势；AWAC 通过优势加权回归更新策略，把离线与在线微调衔接。",
               "keypoints": [
                 "CQL 在 Bellman 误差外加入 log-sum-exp Q 下压项，让 OOD 动作值低于数据动作值",
@@ -3429,6 +5341,44 @@
                 "dpo-2023"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "分布偏移与高估分析",
+              "standard": "能形式化离线 RL 的支持约束、行为/目标策略不一致与贝尔曼备份 OOD 高估，解释为什么低 TD 损失不代表策略好。"
+            },
+            {
+              "capability": "方法推导与选择",
+              "standard": "能推导 BC 复合误差、BCQ/CQL/IQL/AWAC 目标与 DT/DPO 序列/偏好视角，并依数据覆盖、动作空间与在线微调需求选择方法。"
+            },
+            {
+              "capability": "离线评估设计",
+              "standard": "能设计 FQE/IS/DR/模拟器评估、行为克隆基线与 OOD 诊断，识别过度保守与数据外策略发现的边界。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "离线评估与覆盖下界",
+              "year": 2024,
+              "kind": "预印本/综述",
+              "summary": "FQE、重要性采样与双重稳健估计存在偏差—方差与迁移动态问题，如何给出可置信策略价值下界仍是开放难题。",
+              "sources": [
+                "offline-rl-tutorial-2020",
+                "cql-2020",
+                "cs234-2024"
+              ]
+            },
+            {
+              "title": "大动作空间与序列/偏好替代",
+              "year": 2024,
+              "kind": "预印本/会议",
+              "summary": "Decision Transformer、DPO 等以序列建模或隐式奖励绕开显式 Q 值，在 LLM 偏好数据上流行，但探索与分布外保证有限。",
+              "sources": [
+                "decision-transformer-2021",
+                "rlhf-book-2024",
+                "farquhar-2024-semantic-entropy"
+              ]
+            }
           ]
         },
         {
@@ -3441,7 +5391,7 @@
             "token 级 MDP",
             "KL 正则 RL"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.posttrain.rlhf",
             "core.rl.policy-gradient",
@@ -3519,6 +5469,44 @@
                 "verl-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "MDP 形式化",
+              "standard": "能将自回归生成写成 token 级 MDP/bandit，定义状态、动作、终止与终端奖励，并区分序列级修正与 token 级奖励。"
+            },
+            {
+              "capability": "KL 目标与优势推导",
+              "standard": "能推导 KL 正则目标、逐 token KL 估计 k1/k2/k3、闭式最优策略，以及 GAE/优势如何把终端奖励传播到 token。"
+            },
+            {
+              "capability": "失效诊断",
+              "standard": "能诊断长度偏置、稀疏奖励、reward hacking、critic 拟合误差与采样/训练引擎不一致，并估计 rollout 与 critic 成本。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "Critic-free 组相对优势",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "GRPO 与组相对基线减少 critic 成本，但改变方差与长度归一化偏差；组小、奖励尺度变化时估计不稳。",
+              "sources": [
+                "deepseekmath-2024",
+                "dr-grpo-2025",
+                "rlhf-book-2024"
+              ]
+            },
+            {
+              "title": "异步采样与长序列信用分配",
+              "year": 2025,
+              "kind": "预印本/技术报告",
+              "summary": "推理引擎与训练引擎分离、异步 rollout 陈旧度与长思维链使 off-policy 偏差与信用时域问题凸显，序列级比值和过程奖励仍在探索。",
+              "sources": [
+                "verl-2024",
+                "gspo-2025",
+                "rewarding-progress-2024"
+              ]
+            }
           ]
         },
         {
@@ -3531,7 +5519,7 @@
             "可验证奖励强化学习",
             "Verifiable Rewards"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.rl.llm-rl",
             "core.posttrain.sft"
@@ -3607,6 +5595,44 @@
                 "sws-2025"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "验证器与奖励设计",
+              "standard": "能为数学/代码/形式化任务设计规则或测试验证器，处理等价答案、格式奖励、容错与抗作弊，并估算验证器偏差与成本。"
+            },
+            {
+              "capability": "监督信号比较",
+              "standard": "能推导 ORM/PRM 目标与聚合，比较人工/自动过程标注的偏差、成本与跨任务泛化。"
+            },
+            {
+              "capability": "动力学与能力边界评估",
+              "standard": "能解释长度增长、熵坍缩、pass@k 覆盖变化与能力上限争议，设计包含留出集、基线与消融的 RLVR 评测。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "极少样本、弱点合成与锐度控制",
+              "year": 2025,
+              "kind": "预印本/技术报告",
+              "summary": "少量示例 RLVR、SwS 弱点驱动题目合成、Group DRO 与 Flat-RLVR 探索样本效率、防污染与多样性保持，结论依赖实现与任务设置。",
+              "sources": [
+                "one-shot-rlvr-2025",
+                "sws-2025",
+                "flat-rlvr-2026"
+              ]
+            },
+            {
+              "title": "RL 能力边界与覆盖收缩争议",
+              "year": 2025,
+              "kind": "预印本",
+              "summary": "研究质疑 RL 是否真正扩展基座能力：pass@1 提升可能伴随高 k 覆盖率下降，需区分策略分布、采样预算与评测口径。",
+              "sources": [
+                "rl-capacity-2025",
+                "deepseek-r1-2025",
+                "dr-grpo-2025"
+              ]
+            }
           ]
         },
         {
@@ -3623,7 +5649,7 @@
             "策略优化",
             "GRPO 算法"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.rl.llm-rl",
             "core.rl.policy-gradient"
@@ -3699,6 +5725,44 @@
                 "group-dro-rl-2026"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "目标推导",
+              "standard": "能写出 PPO/GRPO/DAPO/GSPO/Flat-RLVR 的损失差异，推导组内优势、序列级几何平均比、token/长度归一化对梯度权重的影响。"
+            },
+            {
+              "capability": "稳定性与偏置诊断",
+              "standard": "能解释 k1/k2/k3 KL、clip-higher、标准差/长度归一化、动态采样与超长惩罚各自的偏差—方差与长度行为，并诊断熵坍缩与 MoE 发散。"
+            },
+            {
+              "capability": "消融与报告",
+              "standard": "能设计包含基线、组大小、采样温度、归一化与独立评测的 RL 配方消融，控制模型/数据/实现混杂。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "DAPO、Dr. GRPO 与序列级比值",
+              "year": 2025,
+              "kind": "预印本/技术报告",
+              "summary": "DAPO 解耦裁剪/采样/损失/长度处理，Dr. GRPO 批判长度与标准差归一化，GSPO 以序列级比值提升 MoE 与 off-policy 稳定性；均需跨设置复现。",
+              "sources": [
+                "dapo-2025",
+                "dr-grpo-2025",
+                "gspo-2025"
+              ]
+            },
+            {
+              "title": "分布鲁棒、锐度感知与探索",
+              "year": 2026,
+              "kind": "预印本/技术报告",
+              "summary": "Flat-RLVR 与 Group DRO RL 尝试缓解分布锐化、多样性下降与组间不均衡，但优化代价、长期能力影响与评测口径仍开放。",
+              "sources": [
+                "flat-rlvr-2026",
+                "group-dro-rl-2026",
+                "kimi-k15-2025"
+              ]
+            }
           ]
         },
         {
@@ -3711,7 +5775,7 @@
             "多轮 RL",
             "Credit Assignment"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.rl.policy-gradient",
             "core.rl.llm-rl"
@@ -3788,6 +5852,44 @@
                 "kimi-k15-2025"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "信用分配推导",
+              "standard": "能推导 token 级/轮次级 GAE、过程奖励与 HER 重标注的偏差—方差结构，比较长度归一化对梯度权重的影响。"
+            },
+            {
+              "capability": "探索机制与诊断",
+              "standard": "能解释温度/熵/组采样/UCB/新颖性内在奖励的作用与代价，诊断组内零方差、探索不足与奖励 hacking。"
+            },
+            {
+              "capability": "多轮与长程设计",
+              "standard": "能为多轮工具轨迹定义掩码、折扣、截断与优势，为长程任务设计过程奖励/课程并估算成本与偏差。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "过程奖励与长程信用",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "过程奖励/步骤验证器为长推理提供更密信用，但步骤切分、标注噪声与作为训练奖励的过优化仍未解决。",
+              "sources": [
+                "rewarding-progress-2024",
+                "lets-verify-2023",
+                "dr-grpo-2025"
+              ]
+            },
+            {
+              "title": "多轮 Agent 信用与组探索",
+              "year": 2025,
+              "kind": "预印本/综述",
+              "summary": "Agentic RL 把信用分配到工具调用与轮次，异步 rollout、截断与探索组设计成为稳定性核心。",
+              "sources": [
+                "agentic-rl-survey-2025",
+                "search-r1-2025",
+                "kimi-k15-2025"
+              ]
+            }
           ]
         },
         {
@@ -3800,7 +5902,7 @@
             "工具使用 RL",
             "多轮环境 RL"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.rl.rlvr",
             "core.rl.credit"
@@ -3877,6 +5979,44 @@
                 "openrlhf"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "环境与奖励设计",
+              "standard": "能形式化 Agentic MDP，设计工具 schema、沙箱隔离、超时/错误语义与可验证/裁判奖励。"
+            },
+            {
+              "capability": "多轮轨迹训练",
+              "standard": "能构造多轮轨迹数据、动作/观察掩码、截断与异步采样训练循环，识别版本滞后与信用偏差。"
+            },
+            {
+              "capability": "系统安全与成本",
+              "standard": "能分析代表工作设置，设计沙箱/权限/奖励服务、防注入与吞吐/延迟/成本核算。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "搜索与代码工具 RL",
+              "year": 2025,
+              "kind": "预印本/技术报告",
+              "summary": "Search-R1/ReTool 等把检索与代码执行纳入 RL 循环，用答案/测试验证奖励训练多轮工具使用；环境真实性与奖励可验证性仍是瓶颈。",
+              "sources": [
+                "search-r1-2025",
+                "re-tool-2025",
+                "agentic-rl-survey-2025"
+              ]
+            },
+            {
+              "title": "安全沙箱与可复现环境",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "沙箱逃逸、提示注入与工具参数错误扩大攻击面；高并发 rollout 与奖励服务成本要求系统—安全协同设计。",
+              "sources": [
+                "verl-2024",
+                "injecagent-2024",
+                "openhands-2024"
+              ]
+            }
           ]
         },
         {
@@ -3889,7 +6029,7 @@
             "策略梯度理论",
             "训练动力学"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.rl.policy-gradient",
             "core.rl.foundations",
@@ -3909,7 +6049,7 @@
           "units": [
             {
               "id": "core.rl.theory.estimator",
-              "title": "估计量性质：偏差、方差与函数逼近",
+              "title": "策略梯度估计：偏差、方差与函数逼近",
               "summary": "策略梯度估计的核心是优势估计的偏差-方差权衡：蒙特卡洛回报无偏但高方差，自举引入偏差换低方差；重要性采样在 off-policy 下需要连乘比值，方差随步长指数增长。函数逼近还破坏表格 RL 的收敛保证，产生 deadly triad（函数逼近、自举、离策略）与性能震荡。",
               "keypoints": [
                 "基线不引入偏差但可显著降方差；最优基线与状态价值相关，偏离只影响方差",
@@ -3967,6 +6107,94 @@
                 "dr-grpo-2025"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "估计器偏差—方差分析",
+              "standard": "能推导 MC/自举/GAE、基线与重要性采样的偏差—方差，解释函数逼近下的 deadly triad。"
+            },
+            {
+              "capability": "稳定性与奖励失配分析",
+              "standard": "能分析 KL 估计、裁剪、序列级比值、熵/长度归一化与奖励失配/过优化的机制，提出可检验假设与诊断指标。"
+            },
+            {
+              "capability": "开放问题形式化",
+              "standard": "能把组相对优势、异步采样、能力上限等开放问题写成可证伪命题与实验设计。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "组相对估计与归一化偏差",
+              "year": 2025,
+              "kind": "预印本/技术报告",
+              "summary": "GRPO/Dr. GRPO/GSPO 等对组内优势、长度与标准差归一化提出不同修正，但有限样本理论与跨设置复现仍不足。",
+              "sources": [
+                "dr-grpo-2025",
+                "gspo-2025",
+                "deepseekmath-2024"
+              ]
+            },
+            {
+              "title": "能力上限、采样与奖励失配",
+              "year": 2025,
+              "kind": "预印本",
+              "summary": "RL 是否扩展基座能力上限、异步/低精度采样偏差及奖励过优化边界仍是理论空白。",
+              "sources": [
+                "rl-capacity-2025",
+                "flat-rlvr-2026",
+                "deepseek-r1-2025"
+              ]
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "capability": "MDP 与策略梯度推导",
+          "standard": "能写出 MDP/Bellman/策略梯度/AC/GAE/PPO/KL/离线值目标，解释假设、偏差—方差与 on/off-policy。"
+        },
+        {
+          "capability": "算法比较与 LLM RL",
+          "standard": "能比较 DQN/TRPO/PPO/SAC、离线 RL/BC/DT、PPO/GRPO/DAPO/GSPO 与 ORM/PRM，解释 token MDP/奖励/长度/熵/rollout 成本。"
+        },
+        {
+          "capability": "信用分配、Agentic 与稳定诊断",
+          "standard": "能设计多轮/工具 RL 的探索、信用分配、沙箱/奖励服务与多层评估，诊断 reward hacking、熵坍缩与失配。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "RLVR、可验证奖励与策略优化家族",
+          "year": 2025,
+          "kind": "预印本/技术报告",
+          "summary": "DeepSeek-R1/Z1 等用规则奖励/GRPO 训练长思维链；DAPO/Dr.GRPO/GSPO 等调整组相对优势、裁剪/归一化与长度偏差，收益/上限争议持续。",
+          "sources": [
+            "deepseek-r1-2025",
+            "dapo-2025",
+            "gspo-2025",
+            "dr-grpo-2025"
+          ]
+        },
+        {
+          "title": "Agentic RL 与多轮工具环境",
+          "year": 2025,
+          "kind": "预印本/技术报告",
+          "summary": "Search-R1/ReTool 等把检索/代码执行/工具调用纳入 RL；环境真实性、跨轮信用分配、沙箱/奖励服务与安全成为新瓶颈。",
+          "sources": [
+            "search-r1-2025",
+            "re-tool-2025",
+            "react-2022"
+          ]
+        },
+        {
+          "title": "推理时计算、RL 与训练动力学",
+          "year": 2024,
+          "kind": "预印本/课程",
+          "summary": "Snell 等分析固定预算下采样/长链分配；RL 训练中的长度/熵/方差与奖励失配需理论与可复现诊断。",
+          "sources": [
+            "snell-2024-tts",
+            "deepseek-r1-2025",
+            "cs234-2024"
           ]
         }
       ]
@@ -3988,7 +6216,7 @@
             "zero-shot CoT",
             "提示式推理"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.pretrain.objective",
             "core.posttrain.sft"
@@ -4002,7 +6230,13 @@
           "sources": [
             "cot-2022",
             "kojima-2022-zcot",
-            "reasoning-survey-2022"
+            "least-to-most-2022",
+            "plan-and-solve-2023",
+            "self-ask-2022",
+            "reasoning-survey-2022",
+            "overthinking-2024",
+            "reasoning-faithful-2025",
+            "longcot-survey-2025"
           ],
           "units": [
             {
@@ -4043,7 +6277,11 @@
                 "Self-Ask 生成子问题并插入外部搜索，是 ReAct 与搜索增强推理的前身",
                 "结构化提示增加调用轮次与 token 开销，收益依赖分解质量与任务可分解性"
               ],
-              "sources": []
+              "sources": [
+                "cot-2022",
+                "kojima-2022-zcot",
+                "self-discover-2024"
+              ]
             },
             {
               "id": "core.reasoning.cot.conditions",
@@ -4057,6 +6295,44 @@
               ],
               "sources": [
                 "reasoning-survey-2022"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "CoT 机制与规模条件",
+              "standard": "能解释少样本示范/零样本触发/额外前向计算与规模涌现，分析小模型错误链与任务依赖。"
+            },
+            {
+              "capability": "结构化分解与成本",
+              "standard": "能比较 Least-to-Most/Plan-and-Solve/Self-Ask 的分解方式、调用轮次/token/延迟与失败边界。"
+            },
+            {
+              "capability": "忠实性与证据评价",
+              "standard": "能区分输出步骤、答案正确与内部计算忠实，设计成本/准确率/忠实性评估并识别事后合理化。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "测试时扩展、过度思考与长思维链",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "CoT 的额外计算与采样/搜索/RL 长思维链相互交织；过长推理可能过度思考，预算分配与收益条件仍需统一评估。",
+              "sources": [
+                "overthinking-2024",
+                "longcot-survey-2025",
+                "cot-2022"
+              ]
+            },
+            {
+              "title": "推理忠实性与可监控性",
+              "year": 2025,
+              "kind": "预印本/综述",
+              "summary": "模型写出的推理可能遗漏关键因素或事后合理化；忠实性定义、干预/过程监督与安全监控成为 2024+ 研究重点。",
+              "sources": [
+                "reasoning-faithful-2025",
+                "reasoning-survey-2022",
+                "kojima-2022-zcot"
               ]
             }
           ]
@@ -4073,7 +6349,7 @@
             "Best-of-N",
             "pass@k"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.reasoning.cot",
             "fnd.math.probability"
@@ -4087,7 +6363,9 @@
           "sources": [
             "wang-2022-sc",
             "tot-2023",
-            "cobbe-2021-verifier"
+            "cobbe-2021-verifier",
+            "snell-2024-tts",
+            "overthinking-2024"
           ],
           "units": [
             {
@@ -4146,6 +6424,44 @@
                 "snell-2024-tts"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "采样/投票与覆盖选择",
+              "standard": "能计算 maj@k/pass@k/Best-of-N 的覆盖选择、相关性/系统偏差与验证器瓶颈。"
+            },
+            {
+              "capability": "树搜索与验证器",
+              "standard": "能设计树状态/评估/回溯/BFS-DFS 与验证器重排，分析状态评估误差/分布外/成本。"
+            },
+            {
+              "capability": "预算与难度分配",
+              "standard": "能在固定预算/难度下分配顺序长链/并行采样/树深/验证器调用并报告成本。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "覆盖—选择错配与验证器泛化",
+              "year": 2024,
+              "kind": "预印本/同行评议",
+              "summary": "N 增大可提高覆盖但验证器分布外/校准差会放大高置信错误；验证器训练需匹配策略分布并防搜索利用。",
+              "sources": [
+                "cobbe-2021-verifier",
+                "snell-2024-tts",
+                "tot-2023"
+              ]
+            },
+            {
+              "title": "测试时搜索预算与难度自适应",
+              "year": 2024,
+              "kind": "预印本",
+              "summary": "固定 compute 下并行采样 vs 顺序长链/树搜索按难度分配可优于单纯扩大模型；过度思考/成本与评估口径仍挑战。",
+              "sources": [
+                "snell-2024-tts",
+                "wang-2022-sc",
+                "overthinking-2024"
+              ]
+            }
           ]
         },
         {
@@ -4159,7 +6475,7 @@
             "ORM",
             "PRM800K"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.reasoning.cot",
             "core.posttrain.reward"
@@ -4234,6 +6550,44 @@
                 "lets-verify-2023"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "监督信号设计",
+              "standard": "能定义 ORM/PRM 标签、步骤切分与训练目标，推导交叉熵梯度、PRM 乘积/最小聚合和 Best-of-N 覆盖上界。"
+            },
+            {
+              "capability": "自动标注与偏差分析",
+              "standard": "能说明蒙特卡洛补全与模型自评自动过程标注的原理、同源偏差、方差与校准难点。"
+            },
+            {
+              "capability": "对比与应用边界",
+              "standard": "能区分训练奖励与推理时选择器，控制模型、采样预算、步骤切分与评测污染比较 ORM/PRM，并识别过优化风险。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "自动过程验证器与规模化",
+              "year": 2024,
+              "kind": "预印本",
+              "summary": "Rewarding Progress 等工作研究自动过程验证器的训练、规模化与“奖励进展”性质，试图降低人工步骤标注成本。",
+              "sources": [
+                "rewarding-progress-2024",
+                "math-shepherd-2023",
+                "lets-verify-2023"
+              ]
+            },
+            {
+              "title": "推理模型中的过程/结果监督融合",
+              "year": 2025,
+              "kind": "预印本/技术报告",
+              "summary": "长链推理与 RLVR 兴起后，PRM/ORM 与搜索、过程奖励混合及防过优化成为焦点，跨任务泛化与标签噪声仍缺标准。",
+              "sources": [
+                "deepseek-r1-2025",
+                "longcot-survey-2025",
+                "uesato-2023-process"
+              ]
+            }
           ]
         },
         {
@@ -4248,7 +6602,7 @@
             "Kimi k1.5",
             "rejection sampling"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.posttrain.rlhf",
             "core.rl.rlvr",
@@ -4326,6 +6680,44 @@
                 "reasoning-faithful-2025"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "自训练与可验证 RL",
+              "standard": "能推导 STaR/RFT 过滤偏差与 GRPO/规则奖励目标，解释 R1-Zero 类训练机制与验证器作用。"
+            },
+            {
+              "capability": "长 CoT 与课程设计",
+              "standard": "能设计冷启动、长度塑造、多阶段课程与预算控制，分析可读性、长度与熵行为。"
+            },
+            {
+              "capability": "边界与泛化评估",
+              "standard": "能诊断 reward hacking、验证器覆盖、域外退化与能力上限争议，设计包含留出集/算力控制的评测。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "R1-Zero 与长思维链 RL",
+              "year": 2025,
+              "kind": "预印本/技术报告",
+              "summary": "DeepSeek-R1/Kimi k1.5 展示纯 RL 与多阶段配方激发长推理，但训练数据、奖励与长度塑造细节仍影响结论。",
+              "sources": [
+                "deepseek-r1-2025",
+                "kimi-k15-2025",
+                "deepseekmath-2024"
+              ]
+            },
+            {
+              "title": "能力边界、验证器覆盖与极小样本",
+              "year": 2025,
+              "kind": "预印本",
+              "summary": "RL 可能提升 pass@1 同时压缩覆盖；极少样本与弱点课程能否泛化、验证器漏洞如何防，仍存在争议。",
+              "sources": [
+                "rl-capacity-2025",
+                "one-shot-rlvr-2025",
+                "sws-2025"
+              ]
+            }
           ]
         },
         {
@@ -4340,7 +6732,7 @@
             "budget forcing",
             "overthinking"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.reasoning.search",
             "core.reasoning.cot"
@@ -4416,6 +6808,44 @@
                 "efficient-reasoning-survey-2025"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "并行/顺序预算建模",
+              "standard": "能区分并行采样与顺序长 CoT 两条轴，建立算力—准确率—延迟模型并分配预算。"
+            },
+            {
+              "capability": "覆盖与选择分析",
+              "standard": "能推导 pass@k/maj@k，解释采样温度、候选数与验证器质量对选择收益的影响。"
+            },
+            {
+              "capability": "长 CoT 与过度思考诊断",
+              "standard": "能解释 budget forcing、早停/压缩与过度思考，按难度分层设计推理策略并报告成本。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "计算最优测试时扩展",
+              "year": 2024,
+              "kind": "预印本",
+              "summary": "Snell 等比较测试时计算与参数缩放及最优分配，指出策略随题目难度变化，但评测/成本口径仍需统一。",
+              "sources": [
+                "snell-2024-tts",
+                "monkeys-2024",
+                "s1-2025"
+              ]
+            },
+            {
+              "title": "过度思考与高效推理",
+              "year": 2025,
+              "kind": "预印本/综述",
+              "summary": "o1 类模型在简单题上过度生成；压缩、早停、自适应推理与预算控制试图降低推理成本并保持可靠。",
+              "sources": [
+                "overthinking-2024",
+                "efficient-reasoning-survey-2025",
+                "longcot-survey-2025"
+              ]
+            }
           ]
         },
         {
@@ -4429,7 +6859,7 @@
             "critic",
             "process reward"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.reasoning.supervision",
             "core.posttrain.reward"
@@ -4504,6 +6934,44 @@
                 "criticgpt-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "验证器设计与校准",
+              "standard": "能推导验证器精确率/召回率、选择阈值与早停收益，解释共享盲区与校准问题。"
+            },
+            {
+              "capability": "自我修正机制与边界",
+              "standard": "能描述 Self-Refine/Reflexion 流程，解释无外部反馈时确认偏误、信息不足与改错条件。"
+            },
+            {
+              "capability": "Critic 与可扩展监督",
+              "standard": "能设计 critic 模型训练/评测与人类复核，识别分布偏移、奖励黑客与监督假设。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "Critic 模型与可扩展监督",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "CriticGPT 等用独立 critic 帮助发现错误，展示可扩展监督潜力，但 critic 偏差、成本与过优化仍是挑战。",
+              "sources": [
+                "criticgpt-2024",
+                "rewarding-progress-2024",
+                "self-correct-limits-2023"
+              ]
+            },
+            {
+              "title": "验证器校准与自我修正边界",
+              "year": 2023,
+              "kind": "预印本/会议",
+              "summary": "验证器与生成器共享盲区、无外部反馈时自我修正常失效，如何引入独立信息并校准仍是核心问题。",
+              "sources": [
+                "self-refine-2023",
+                "self-correct-limits-2023",
+                "lets-verify-2023"
+              ]
+            }
           ]
         },
         {
@@ -4516,7 +6984,7 @@
             "reasoning limits",
             "faithfulness"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.reasoning.cot"
           ],
@@ -4592,6 +7060,44 @@
                 "turpin-2023-unfaithful"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "忠实性实验设计",
+              "standard": "能设计提示/步骤/答案干预与对照，度量 CoT 对答案的因果作用并识别混淆因素。"
+            },
+            {
+              "capability": "背诵与复杂度边界",
+              "standard": "能解释反事实/重命名任务与组合深度/复杂度崩溃，区分记忆模式与算法泛化。"
+            },
+            {
+              "capability": "监控与安全含义",
+              "standard": "能分析不忠实推理对监控/安全评估的影响，设计多层防线与证据边界报告。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "推理模型忠实性",
+              "year": 2025,
+              "kind": "预印本",
+              "summary": "对推理模型做干预后发现其不一定按 CoT 所述因素决策，监测与安全评估需谨慎对待 CoT 可信度。",
+              "sources": [
+                "reasoning-faithful-2025",
+                "turpin-2023-unfaithful",
+                "lanham-2023-faithfulness"
+              ]
+            },
+            {
+              "title": "符号化扰动与复杂度崩溃",
+              "year": 2024,
+              "kind": "预印本/会议",
+              "summary": "GSM-Symbolic 与组合深度研究显示基准结果对数字/无关子句与深度敏感，暴露推理边界与评测脆弱性。",
+              "sources": [
+                "gsm-symbolic-2024",
+                "illusion-thinking-2025",
+                "counterfactual-2023"
+              ]
+            }
           ]
         },
         {
@@ -4605,7 +7111,7 @@
             "tool-augmented reasoning",
             "ReAct"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.reasoning.cot",
             "agt.harness.tools"
@@ -4682,6 +7188,94 @@
                 "tora-2023"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "工具增强流程设计",
+              "standard": "能设计 PoT/PAL 执行流程与 ReAct 循环，处理代码错误、反馈格式与停止条件。"
+            },
+            {
+              "capability": "工具代理训练与比较",
+              "standard": "能比较 Toolformer 自监督与 ToRA/MathCoder 轨迹训练，分析工具选择、参数错误与泛化。"
+            },
+            {
+              "capability": "检索/执行安全",
+              "standard": "能识别工具错误传播与注入风险，设计沙箱/权限/校验并估算延迟与成本。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "工具集成与推理 RL",
+              "year": 2025,
+              "kind": "预印本/技术报告",
+              "summary": "ReTool/Search-R1 等把代码执行与检索纳入 RL，工具增强推理从提示走向训练，但可靠性与安全仍难。",
+              "sources": [
+                "re-tool-2025",
+                "search-r1-2025",
+                "react-2022"
+              ]
+            },
+            {
+              "title": "工具注入、沙箱与评测",
+              "year": 2024,
+              "kind": "预印本/综述",
+              "summary": "外部内容注入、参数伪造与沙箱逃逸扩大攻击面；工具使用增益也需排除基准工具化偏差。",
+              "sources": [
+                "injecagent-2024",
+                "agentdojo-2024",
+                "trail-2025"
+              ]
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "capability": "提示/搜索与覆盖—选择",
+          "standard": "能解释 CoT/结构化提示、自洽/树搜索/Best-of-N 的覆盖选择/成本，设计固定预算与验证器重排。"
+        },
+        {
+          "capability": "监督/RL 与验证器",
+          "standard": "能比较 ORM/PRM、STaR/RLVR/长 CoT、验证器/自我修正与过度思考，诊断长度/熵/奖励 hacking/忠实性。"
+        },
+        {
+          "capability": "边界与工具执行",
+          "standard": "能分析忠实性/组合性/记忆边界，设计程序执行/ReAct/检索工具增强并评估误差/安全。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "长思维链 RL、推理上限与过度思考",
+          "year": 2025,
+          "kind": "预印本/技术报告/综述",
+          "summary": "DeepSeek-R1 等以 RLVR/长 CoT 提升推理，但训练是扩展上限还是 elicitation、长度/熵/过度思考与成本仍争议。",
+          "sources": [
+            "deepseek-r1-2025",
+            "overthinking-2024",
+            "reasoning-faithful-2025"
+          ]
+        },
+        {
+          "title": "测试时扩展、搜索与验证器",
+          "year": 2024,
+          "kind": "预印本/同行评议",
+          "summary": "自洽/树搜索/Best-of-N/验证器及 Snell TTS 将推理计算转为准确率；验证器覆盖/校准/泛化与选择瓶颈是核心。",
+          "sources": [
+            "snell-2024-tts",
+            "wang-2022-sc",
+            "tot-2023",
+            "cobbe-2021-verifier"
+          ]
+        },
+        {
+          "title": "推理忠实性、监控与工具/Agent",
+          "year": 2025,
+          "kind": "预印本/综述",
+          "summary": "推理链可能不忠实/事后合理化，影响监控；程序/工具/检索增强可缓解计算/知识错误但引入工具选择/误差/安全。",
+          "sources": [
+            "reasoning-faithful-2025",
+            "react-2022",
+            "deepseek-r1-2025"
           ]
         }
       ]
@@ -4703,7 +7297,7 @@
             "dynamic resolution",
             "visual token"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.arch.block",
             "fnd.dl.architecture"
@@ -4778,6 +7372,44 @@
                 "internvl-2023"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "编码器机制推导",
+              "standard": "能推导 ViT patch 化、位置嵌入与自注意力复杂度，计算分辨率/patch/寄存器下的 token 数与注意力成本。"
+            },
+            {
+              "capability": "动态分辨率与接口比较",
+              "standard": "能比较 NaViT 打包、Qwen2-VL 原生分辨率/M-RoPE 与 InternVL 切块，并比较 MLP、Q-Former、交叉注意力的预算与信息损失。"
+            },
+            {
+              "capability": "伪影与诊断",
+              "standard": "能解释高范数异常 token 与寄存器作用，诊断小字/细粒度/长视频场景的感知瓶颈并设计受控消融。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "原生分辨率与统一时空位置编码",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "Qwen2-VL/InternVL 等把动态分辨率、任意纵横比与视频时空位置编码结合，长序列注意力与 token 压缩仍关键。",
+              "sources": [
+                "qwen2vl-2024",
+                "internvl-2023",
+                "gemini15-2024"
+              ]
+            },
+            {
+              "title": "视觉 token 压缩与表示伪影",
+              "year": 2023,
+              "kind": "预印本/会议",
+              "summary": "寄存器 token 缓解高范数伪影，重采样/合并降低视觉 token，但压缩损失与文本/细节保真缺少统一评测。",
+              "sources": [
+                "registers-2023",
+                "navit-2023",
+                "blip2-2023"
+              ]
+            }
           ]
         },
         {
@@ -4791,7 +7423,7 @@
             "image-text alignment",
             "SigLIP"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.ml.representation",
             "fnd.dl.neural"
@@ -4866,6 +7498,43 @@
                 "emu-2023"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "对比损失推导",
+              "standard": "能推导对称 InfoNCE 与 sigmoid 对比损失，解释温度、负样本/batch 大小、归一化与梯度方向。"
+            },
+            {
+              "capability": "方法演进比较",
+              "standard": "能比较 CLIP、ALIGN、SigLIP、SigLIP 2 的数据规模、噪声假设、损失与编码器演进，并解释零样本分类/检索流程。"
+            },
+            {
+              "capability": "局限与替代判断",
+              "standard": "能解释词袋偏差、组合/否定/计数/空间关系失败，并判断何时需要生成式、定位或指令微调监督。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "SigLIP 2 与多语言密集表示",
+              "year": 2025,
+              "kind": "技术报告/预印本",
+              "summary": "SigLIP 2 扩展多语言、定位与密集特征，保留 sigmoid 成对损失对 batch 的鲁棒性，并探索编码器蒸馏与多分辨率。",
+              "sources": [
+                "siglip2-2025",
+                "siglip-2023"
+              ]
+            },
+            {
+              "title": "生成式对齐与统一多模态目标",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "Emu 等用自回归/扩散目标学习图文关系，补足对比学习的判别式匹配与细粒度关系局限；与对比预训练的联合仍待验证。",
+              "sources": [
+                "emu-2023",
+                "chameleon-2024",
+                "transfusion-2024"
+              ]
+            }
           ]
         },
         {
@@ -4881,7 +7550,7 @@
             "Qwen-VL",
             "GPT-4o"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.mm.vision",
             "core.mm.alignment",
@@ -4959,6 +7628,44 @@
                 "gpt4v-2023"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "架构与接口比较",
+              "standard": "能比较 Flamingo 交叉注意力、BLIP-2 Q-Former、LLaVA MLP 投影与 InstructBLIP 的 token 成本、训练复杂度与信息瓶颈。"
+            },
+            {
+              "capability": "指令数据与训练设计",
+              "standard": "能设计视觉指令微调数据格式与多阶段训练，解释 LLaVA-1.5 学术数据配方、冻结/解冻与视觉遗忘权衡。"
+            },
+            {
+              "capability": "前沿能力与幻觉诊断",
+              "standard": "能分析动态分辨率、原生多模态与长视频机制，诊断物体幻觉、语言先验与 OCR 错误，并设计公平评测消融。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "原生多模态与长上下文",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "Qwen2-VL、Gemini 1.5 与 GPT-4o 推动原生分辨率、百万 token 视频与统一多模态交互，训练数据与延迟成本仍不透明。",
+              "sources": [
+                "qwen2vl-2024",
+                "gemini15-2024",
+                "gpt4o-2024"
+              ]
+            },
+            {
+              "title": "数据配方、幻觉与可复现消融",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "视觉塔/连接器/LLM 联合消融与数据配比决定能力与幻觉；模型分数受提示、基准污染与语言先验影响，需要公开数据卡与方差报告。",
+              "sources": [
+                "llava15-2023",
+                "llava-2023",
+                "mllm-survey-2023"
+              ]
+            }
           ]
         },
         {
@@ -4973,7 +7680,7 @@
             "speech-to-speech",
             "Moshi"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.dl.architecture",
             "core.arch.block"
@@ -5049,6 +7756,44 @@
                 "qwen25omni-2025"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "ASR 机制与核算",
+              "standard": "能解释 Whisper 的梅尔谱、30 秒窗口、编码器下采样、多任务特殊 token 与弱监督数据作用，并计算帧/token 数与长音频滑窗。"
+            },
+            {
+              "capability": "语音表示与生成比较",
+              "standard": "能比较语义/声学 token、VQ 与残差量化、AudioLM/VALL-E 克隆与 Voicebox/CosyVoice 流匹配，分析码率、音色与韵律。"
+            },
+            {
+              "capability": "统一音频模型与实时交互",
+              "standard": "能说明音频语言模型的编码器接入与离散 token 统一，分解全双工延迟、轮次/打断并设计音频评测协议。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "音频语言模型与统一多模态",
+              "year": 2025,
+              "kind": "技术报告/预印本",
+              "summary": "Qwen-Audio/AudioPaLM 等将音频编码器或离散音频 token 接入 LLM，Qwen2.5-Omni 推动端到端多模态；数据覆盖与任务统一仍受限。",
+              "sources": [
+                "qwenaudio-2023",
+                "audiopalm-2023",
+                "qwen25omni-2025"
+              ]
+            },
+            {
+              "title": "全双工实时语音对话",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "Moshi 用双流并行建模文本与语音并支持同时听说与打断，低延迟因果建模、轮次管理与安全控制仍是核心挑战。",
+              "sources": [
+                "moshi-2024",
+                "qwen25omni-2025",
+                "whisper-2022"
+              ]
+            }
           ]
         },
         {
@@ -5062,7 +7807,7 @@
             "VBench",
             "Sora"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.mm.vision",
             "core.mm.generation"
@@ -5139,6 +7884,44 @@
                 "sora-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "视频表征与成本估算",
+              "standard": "能推导视频帧/token 数、3D VAE 压缩与时空注意力复杂度，解释 VideoMAE 掩码自监督与长视频 LLM 抽帧/位置编码。"
+            },
+            {
+              "capability": "生成路线比较",
+              "standard": "能比较时空扩散、潜空间 DiT 与 VQ-VAE 自回归的训练/采样代价，解释 3D VAE、Sora 时空 patch 与长视频一致性机制。"
+            },
+            {
+              "capability": "多维度评估与诊断",
+              "standard": "能设计画质、主体一致性、运动合理性、物理与文本对齐的分解评估，识别自动指标与人类观感差距及数据偏差。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "时空潜空间扩散与 Sora 路线",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "Sora 将视频压为时空 latent patch 并结合扩散 Transformer，CogVideoX 公开 3D VAE 与大规模潜空间扩散细节；长时一致性与物理仍难。",
+              "sources": [
+                "sora-2024",
+                "cogvideox-2024",
+                "vdm-2022"
+              ]
+            },
+            {
+              "title": "长视频理解与分解评估",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "视频 LLM 通过抽帧、时空位置编码与长上下文处理分钟级视频，VBench 等把评估拆为画质/主体/运动/物理，自动指标与人类观感仍有差距。",
+              "sources": [
+                "videomae-2022",
+                "vbench-2023",
+                "gemini15-2024"
+              ]
+            }
           ]
         },
         {
@@ -5153,7 +7936,7 @@
             "Rectified Flow",
             "Flow Matching"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.dl.generative",
             "fnd.math.probability"
@@ -5229,6 +8012,44 @@
                 "rectifiedflow-2022"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "噪声/速度目标推导",
+              "standard": "能推导 DDPM 前向闭式、变分下界到噪声预测损失，以及流匹配速度回归与插值路径。"
+            },
+            {
+              "capability": "架构与条件化比较",
+              "standard": "能比较 U-Net/LDM/DiT/MMDiT、VAE 压缩、交叉注意力/adaLN 条件注入与 CFG 的代价。"
+            },
+            {
+              "capability": "采样与评估",
+              "standard": "能分析采样步数/引导/少步蒸馏与误差累积，设计质量/多样性/条件跟随评估。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "DiT、MMDiT 与流匹配规模化",
+              "year": 2024,
+              "kind": "预印本/技术报告",
+              "summary": "SD3 等把 MMDiT 与 Rectified Flow 结合；Transformer 主干的缩放、多模态 token 与少步采样仍是核心工程。",
+              "sources": [
+                "sd3-2024",
+                "dit-2022",
+                "flow-matching-guide-2024"
+              ]
+            },
+            {
+              "title": "少步生成与评估",
+              "year": 2024,
+              "kind": "预印本/综述",
+              "summary": "蒸馏、一致性/流匹配 reflow 降低采样步数，但模式覆盖、多样性与条件跟随的权衡仍缺统一评测。",
+              "sources": [
+                "flowmatching-2022",
+                "ldm-2021",
+                "ddpm-2020"
+              ]
+            }
           ]
         },
         {
@@ -5243,7 +8064,7 @@
             "Janus",
             "Transfusion"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.mm.vlm",
             "core.mm.generation",
@@ -5321,6 +8142,45 @@
                 "lmr-survey-2025"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "统一路线比较",
+              "standard": "能比较离散 token 早期融合、解耦视觉编码、AR+扩散混合与模块化任意到任意的共享/分开设计。"
+            },
+            {
+              "capability": "混合目标与模态干扰",
+              "standard": "能推导混合损失/归一化梯度权重，分析表示冲突、模态干扰与能力遗忘。"
+            },
+            {
+              "capability": "系统与评测设计",
+              "standard": "能设计编解码器/适配器/训练阶段与联合评测，识别不公平比较与错误传播。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "离散早期融合与混合目标",
+              "year": 2024,
+              "kind": "预印本",
+              "summary": "Chameleon/Emu3 用离散 token 统一，Janus 解耦视觉编码，Transfusion 混合 AR 与扩散；表示冲突与数据/算力门槛仍高。",
+              "sources": [
+                "chameleon-2024",
+                "emu3-2024",
+                "janus-2024",
+                "transfusion-2024"
+              ]
+            },
+            {
+              "title": "模块化任意到任意与联合评测",
+              "year": 2025,
+              "kind": "综述/预印本",
+              "summary": "模块化系统拼接编解码器与 LLM 实现多模态转换，但错误传播、成本与理解/生成联合评测标准仍缺。",
+              "sources": [
+                "lmr-survey-2025",
+                "chameleon-2024",
+                "transfusion-2024"
+              ]
+            }
           ]
         },
         {
@@ -5335,7 +8195,7 @@
             "on-device",
             "edge model"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.mm.vlm",
             "core.rl.offline",
@@ -5413,6 +8273,44 @@
                 "gemini-robotics-2025"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "VLA 动作表示与训练",
+              "standard": "能比较离散动作 token 与连续流匹配动作生成，解释 RT-1/RT-2/OpenVLA/Octo/π0 与动作块延迟。"
+            },
+            {
+              "capability": "数据与端侧预算",
+              "standard": "能设计机器人数据归一化/混合与端侧模型压缩，估算内存/带宽/延迟并选择端云分工。"
+            },
+            {
+              "capability": "安全与闭环评测",
+              "standard": "能设计控制频率、安全约束、失败恢复与仿真到现实评测，诊断演示与真实差距。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "VLA 基础模型与跨形态数据",
+              "year": 2025,
+              "kind": "技术报告/预印本",
+              "summary": "π0 用条件流匹配生成连续动作块，Gemini Robotics 等把多模态推理与机器人操作结合，跨形态泛化与数据规模仍关键。",
+              "sources": [
+                "pi0-2024",
+                "gemini-robotics-2025",
+                "rt2-2023"
+              ]
+            },
+            {
+              "title": "端侧多模态与实时安全",
+              "year": 2024,
+              "kind": "技术报告/预印本",
+              "summary": "MiniCPM-V/Phi-4 等小模型推动端侧部署，但高分辨率 token、控制延迟与物理安全约束仍是瓶颈。",
+              "sources": [
+                "minicpmv-2024",
+                "phi4-2024",
+                "openvla"
+              ]
+            }
           ]
         },
         {
@@ -5427,7 +8325,7 @@
             "MM-SafetyBench",
             "multimodal bias"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.mm.vlm",
             "ev.eval.benchmarks"
@@ -5503,6 +8401,108 @@
                 "lmr-survey-2025"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "基准设计与统计",
+              "standard": "能设计能力分组/circular eval、答案抽取与置信区间，识别污染与评分偏差。"
+            },
+            {
+              "capability": "幻觉与偏差诊断",
+              "standard": "能计算 POPE 指标、设计 HallusionBench 式反事实对照，并进行交叉群体偏差分层分析。"
+            },
+            {
+              "capability": "多模态安全评估",
+              "standard": "能设计视觉提示注入/跨通道攻击评估，报告攻击成功率、误拒率与人类复核一致性。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "综合基准与抗污染评估",
+              "year": 2025,
+              "kind": "预印本/综述",
+              "summary": "MMBench/MMMU 等静态基准面临饱和/污染；EasyARC 与多模态推理综述强调多图多步、真推理与评估效度。",
+              "sources": [
+                "mmbench-2023",
+                "mmmu-2023",
+                "easyarc-2025",
+                "lmr-survey-2025"
+              ]
+            },
+            {
+              "title": "幻觉、偏差与多模态安全",
+              "year": 2024,
+              "kind": "预印本/会议",
+              "summary": "POPE/HallusionBench 诊断物体幻觉与语言先验，Gender Shades 式交叉群体分析暴露偏差，MM-SafetyBench 评估图像诱导有害输出与过度拒绝。",
+              "sources": [
+                "pope-2023",
+                "hallusionbench-2023",
+                "gender-shades-2018",
+                "mmsafetybench-2023"
+              ]
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "capability": "表征/对齐与 VLM 架构",
+          "standard": "能解释 ViT/动态分辨率/register、CLIP/SigLIP 对齐与局限，比较 Flamingo/Q-Former/LLaVA/原生多模态/VLA 与语音/视频模型。"
+        },
+        {
+          "capability": "生成与统一模型",
+          "standard": "能推导 DDPM/LDM/DiT/流匹配目标、条件化/CFG/少步，比较离散/连续/混合/模块化统一路线与成本。"
+        },
+        {
+          "capability": "数据/评估与安全",
+          "standard": "能分析图文/音频/视频/机器人数据/许可，设计幻觉/偏差/安全/多模态基准评估，并估算 token/显存/延迟。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "原生多模态、任意分辨率与实时语音",
+          "year": 2024,
+          "kind": "技术报告/预印本",
+          "summary": "Qwen2-VL 动态分辨率、GPT-4o/Gemini 原生多模态与 Moshi 全双工语音推向任意输入/实时交互，成本/时延/评估仍挑战。",
+          "sources": [
+            "qwen2vl-2024",
+            "moshi-2024",
+            "whisper-2022"
+          ]
+        },
+        {
+          "title": "扩散/流匹配与视频生成规模化",
+          "year": 2024,
+          "kind": "技术报告/预印本",
+          "summary": "DiT/流匹配/少步蒸馏与时空扩散/Sora 路线提升图像/视频生成；数据/许可/一致性/可控性与计算成本仍受限。",
+          "sources": [
+            "dit-2022",
+            "sora-2024",
+            "ddpm-2020"
+          ]
+        },
+        {
+          "title": "统一任意到任意与 AR+扩散融合",
+          "year": 2024,
+          "kind": "预印本",
+          "summary": "Chameleon 离散早期融合、Transfusion AR+扩散与模块化任意到任意探索统一理解/生成，但模态干扰/训练稳定/评估仍难。",
+          "sources": [
+            "chameleon-2024",
+            "transfusion-2024",
+            "llava-2023"
+          ]
+        },
+        {
+          "title": "VLA/具身与多模态安全/幻觉评估",
+          "year": 2024,
+          "kind": "预印本/技术报告",
+          "summary": "RT-2/OpenVLA 把 VLM 转动作但数据/实时/安全受限；POPE/HallusionBench/MM-SafetyBench 揭示幻觉/偏差/图像诱导风险。",
+          "sources": [
+            "rt2-2023",
+            "openvla",
+            "pope-2023",
+            "mmsafetybench-2023",
+            "hallusionbench-2023"
           ]
         }
       ]

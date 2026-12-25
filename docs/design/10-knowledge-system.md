@@ -107,6 +107,7 @@
     core.arch.efficient 高效序列建模与长上下文架构 · 5 单元  ← core.arch.attention、core.arch.position
     core.arch.families 模型家族与结构设计 · 4 单元  ← core.arch.block、core.arch.efficient
     core.arch.theory Transformer 理论与分析 · 4 单元  ← core.arch.attention、fnd.math.linear
+    core.arch.diffusion 扩散语言模型与并行解码 · 4 单元  ← core.arch.attention、core.arch.efficient
   Tokenization 与表示学习  #token
     core.token.algorithms 分词算法 · 5 单元  ← fnd.nlp.words、fnd.nlp.lm
     core.token.vocab 词表、压缩率与多语言 · 4 单元  ← core.token.algorithms
