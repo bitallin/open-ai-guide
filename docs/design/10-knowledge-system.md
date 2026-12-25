@@ -240,19 +240,19 @@ Agent 智能体  /learn/agents/
     agt.found.concepts Agent 定义、类型与历史 · 5 单元
     agt.found.llm LLM Agent 架构范式 · 5 单元  ← agt.found.concepts、core.posttrain.sft
     agt.found.reasoning Agent 推理 · 5 单元  ← agt.found.llm、core.reasoning.cot
-    agt.found.planning 任务分解与规划 · 4 单元  ← agt.found.reasoning、fnd.math.discrete
-    agt.found.search 搜索与树搜索 · 4 单元  ← core.reasoning.search、fnd.eng.algorithms
+    agt.found.planning 任务分解与规划 · 5 单元  ← agt.found.reasoning、fnd.math.discrete
+    agt.found.search 搜索与树搜索 · 5 单元  ← core.reasoning.search、fnd.eng.algorithms
     agt.found.memory 记忆机制 · 5 单元  ← agt.found.llm
-    agt.found.decision 决策理论、不确定性与风险 · 4 单元  ← fnd.math.probability、fnd.ml.learning
+    agt.found.decision 决策理论、不确定性与风险 · 5 单元  ← fnd.math.probability、fnd.ml.learning
     agt.found.reflection 反思、自我修正与元认知 · 5 单元  ← agt.found.reasoning
     agt.found.world 世界模型与环境交互 · 4 单元  ← agt.found.decision、core.rl.foundations
     agt.found.limits 失败模式、可靠性与理论边界 · 5 单元  ← agt.found.reasoning、agt.found.llm
   Agent Harness  #harness
-    agt.harness.loop Agent Loop 与状态机 · 4 单元  ← agt.found.concepts、agt.found.llm、core.posttrain.sft
+    agt.harness.loop Agent Loop 与状态机 · 5 单元  ← agt.found.concepts、agt.found.llm、core.posttrain.sft
     agt.harness.tools 工具定义与函数调用 · 5 单元  ← agt.harness.loop
     agt.harness.protocols 工具协议与互操作 · 5 单元  ← agt.harness.tools
     agt.harness.context 上下文管理、压缩与工件 · 5 单元  ← agt.harness.loop
-    agt.harness.permissions 权限、审批与安全边界 · 4 单元  ← agt.harness.tools
+    agt.harness.permissions 权限、审批与安全边界 · 5 单元  ← agt.harness.tools
     agt.harness.recovery 持久化、幂等与故障恢复 · 5 单元  ← agt.harness.loop
     agt.harness.verification 验证器、测试与反馈 · 4 单元  ← agt.harness.loop
     agt.harness.coding Coding Agent · 5 单元  ← agt.harness.tools、agt.harness.verification、agt.harness.context
@@ -260,23 +260,25 @@ Agent 智能体  /learn/agents/
     agt.harness.subagent 子代理与任务委派 · 4 单元  ← agt.harness.tools、agt.harness.context
     agt.harness.patterns 设计模式与编排 · 5 单元  ← agt.harness.loop、agt.found.planning
     agt.harness.eval Harness 评估与可观测性 · 5 单元  ← agt.harness.loop、agt.harness.verification
+    agt.harness.research 深度研究 Agent（Deep Research） · 4 单元  ← agt.harness.loop、agt.harness.tools、agt.harness.context
+    agt.harness.realtime 实时语音与全双工 Agent · 4 单元  ← agt.harness.loop、agt.harness.tools、agt.harness.context
   Agent Infrastructure  #infra
-    agt.infra.runtime 沙箱、容器与执行环境 · 4 单元  ← fnd.eng.os
+    agt.infra.runtime 沙箱、容器与执行环境 · 5 单元  ← fnd.eng.os
     agt.infra.workspace 文件系统、工作区与版本 · 4 单元  ← fnd.eng.os
     agt.infra.scheduling 队列、租约、并发与配额 · 4 单元  ← fnd.eng.os、fnd.eng.networks、sys.train.cluster
-    agt.infra.persistence 状态存储与事件日志 · 4 单元  ← fnd.eng.networks
+    agt.infra.persistence 状态存储与事件日志 · 5 单元  ← fnd.eng.networks
     agt.infra.observability 追踪、审计与成本 · 4 单元  ← agt.harness.loop
     agt.infra.tools 工具注册中心与权限网关 · 4 单元  ← agt.harness.tools、agt.harness.permissions
     agt.infra.scaling 多租户与弹性扩缩容 · 4 单元  ← agt.infra.scheduling、sys.inf.reliability
-    agt.infra.security 供应链、密钥与网络隔离 · 4 单元  ← fnd.eng.networks
+    agt.infra.security 供应链、密钥与网络隔离 · 5 单元  ← fnd.eng.networks
     agt.infra.deployment 平台部署与运维 · 4 单元  ← agt.infra.scaling、sys.inf.reliability
   Multi-Agent 与自主学习  #multi
-    agt.multi.protocols 多 Agent 通信与协议 · 4 单元  ← agt.harness.protocols、agt.harness.loop
-    agt.multi.topology 协作拓扑与角色分工 · 4 单元  ← agt.found.llm、agt.found.planning
+    agt.multi.protocols 多 Agent 通信与协议 · 5 单元  ← agt.harness.protocols、agt.harness.loop
+    agt.multi.topology 协作拓扑与角色分工 · 5 单元  ← agt.found.llm、agt.found.planning
     agt.multi.coordination 规划、协商与冲突解决 · 4 单元  ← agt.found.planning、agt.multi.topology
     agt.multi.frameworks 多 Agent 框架 · 4 单元  ← agt.multi.topology、agt.multi.protocols
     agt.multi.failure 通信开销与错误传播 · 4 单元  ← agt.multi.protocols、agt.multi.topology
-    agt.multi.learning 多 Agent 学习与经验迁移 · 4 单元  ← agt.found.memory、core.rl.foundations
+    agt.multi.learning 多 Agent 学习与经验迁移 · 5 单元  ← agt.found.memory、core.rl.foundations
     agt.multi.evolve 自我进化与开放式学习 · 4 单元  ← agt.multi.learning、agt.found.reflection
     agt.multi.eval 多 Agent 评估 · 4 单元  ← ev.eval.agent、agt.multi.failure
     agt.multi.emergence 涌现行为、社会模拟与安全 · 4 单元  ← agt.multi.topology、ev.safe.agent
