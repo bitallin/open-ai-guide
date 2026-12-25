@@ -206,21 +206,21 @@
 
 LLM 应用与知识增强  /learn/apps/
   Prompt Engineering 与 Context Engineering  #prompt
-    app.prompt.basics 提示设计基础 · 4 单元  ← core.arch.block、core.posttrain.sft
+    app.prompt.basics 提示设计基础 · 5 单元  ← core.arch.block、core.posttrain.sft
     app.prompt.reasoning 推理提示与反思 · 4 单元  ← app.prompt.basics
     app.prompt.context 上下文工程 · 4 单元  ← app.prompt.basics
     app.prompt.structured 结构化输出与约束 · 4 单元  ← app.prompt.basics
-    app.prompt.optimization 提示优化与自动提示 · 4 单元  ← app.prompt.basics
+    app.prompt.optimization 提示优化与自动提示 · 5 单元  ← app.prompt.basics
     app.prompt.injection 提示注入与不可信输入 · 4 单元  ← app.prompt.basics
     app.prompt.workflow 从提示到工作流 · 4 单元  ← app.prompt.basics、app.prompt.structured
   信息检索与 RAG  #rag
     app.rag.ir 信息检索基础 · 4 单元  ← fnd.nlp.words、fnd.ml.statistics
     app.rag.dense 稠密检索与表示 · 5 单元  ← fnd.ml.representation、core.arch.attention、app.rag.ir
     app.rag.index 文档解析、分块与索引 · 4 单元  ← app.rag.ir
-    app.rag.ann 向量索引与近似最近邻 · 4 单元  ← fnd.eng.algorithms、app.rag.dense
+    app.rag.ann 向量索引与近似最近邻 · 5 单元  ← fnd.eng.algorithms、app.rag.dense
     app.rag.hybrid 混合检索与查询理解 · 4 单元  ← app.rag.ir、app.rag.dense
     app.rag.rerank 重排与学习排序 · 4 单元  ← app.rag.hybrid
-    app.rag.arch RAG 架构演进 · 4 单元  ← app.rag.dense、app.rag.index
+    app.rag.arch RAG 架构演进 · 5 单元  ← app.rag.dense、app.rag.index
     app.rag.grounded 证据核验、引用与幻觉 · 4 单元  ← app.rag.arch
     app.rag.structured 图检索与结构化 RAG · 4 单元  ← app.rag.arch
     app.rag.multimodal 多模态与长文档 RAG · 4 单元  ← app.rag.index、core.mm.vlm
@@ -233,7 +233,7 @@ LLM 应用与知识增强  /learn/apps/
     app.product.memory 记忆与用户状态 · 4 单元  ← app.prompt.context、app.product.architecture
     app.product.eval 应用评估与质量门禁 · 4 单元  ← app.product.architecture、app.rag.eval
     app.product.safety 应用安全、隐私与合规 · 4 单元  ← app.prompt.injection、app.product.architecture
-    app.product.delivery 需求、交付与体验 · 4 单元  ← app.product.eval
+    app.product.delivery 需求、交付与体验 · 5 单元  ← app.product.eval
 
 Agent 智能体  /learn/agents/
   Agent 基础、推理、规划与决策  #found

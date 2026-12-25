@@ -16,26 +16,31 @@
         {
           "id": "app.prompt.basics",
           "title": "提示设计基础",
-          "summary": "提示设计是把任务目标、约束与示例转写为模型可执行输入的基础工程；涵盖指令分层、角色设定、few-shot 示例与失效模式，决定后续推理、工具与检索的输入端质量。",
+          "summary": "提示设计是把任务目标、约束与示例转写为模型可执行输入的基础工程；涵盖指令分层、角色设定、few-shot 示例、多模态输入与失效模式，决定后续推理、工具与检索的输入端质量。",
           "aliases": [
             "prompt engineering",
             "提示工程",
             "prompt design",
-            "指令设计"
+            "指令设计",
+            "multimodal prompting",
+            "多模态提示"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "core.arch.block",
             "core.posttrain.sft"
           ],
           "related": [
             "app.prompt.context",
-            "app.prompt.structured"
+            "app.prompt.structured",
+            "core.mm.vlm"
           ],
           "sources": [
             "instructgpt-2022",
             "gpt3-2020",
-            "prompt-report-2024"
+            "prompt-report-2024",
+            "anthropic-vision-docs",
+            "openai-vision-docs"
           ],
           "units": [
             {
@@ -46,11 +51,13 @@
                 "指令应显式给出目标、可用输入、禁止行为与验收标准，避免“尽量准确”式空泛要求",
                 "正向指令优先于连续否定约束，减少注意力分散与规则冲突",
                 "系统消息、用户消息与上下文字段分区承载稳定规则、临时任务与证据材料",
-                "多条指令冲突时声明优先级，并要求模型说明无法同时满足的部分"
+                "多条指令冲突时声明优先级，并要求模型说明无法同时满足的部分",
+                "指令中显式引用证据块、定义不确定或信息不足时的处理，并给出可检查的验收标准"
               ],
               "sources": [
                 "instructgpt-2022",
-                "anthropic-prompt-engineering"
+                "anthropic-prompt-engineering",
+                "prompt-report-2024"
               ]
             },
             {
@@ -61,11 +68,13 @@
                 "角色设定改变词汇、语气与默认假设，但不自动赋予模型新的专业知识",
                 "系统提示固化身份、禁区与输出规范，用户轮次中的覆盖指令应降权",
                 "角色描述过载会挤占上下文并引入刻板回答，需以消融实验验证增益",
-                "多轮对话中保持角色一致性，需与工具说明和政策约束统一编排"
+                "多轮对话中保持角色一致性，需与工具说明和政策约束统一编排",
+                "系统提示应把角色设定、工具规则与安全边界分开，避免角色扮演覆盖权限与政策"
               ],
               "sources": [
                 "gpt3-2020",
-                "anthropic-prompt-engineering"
+                "anthropic-prompt-engineering",
+                "prompt-report-2024"
               ]
             },
             {
@@ -95,7 +104,49 @@
               ],
               "sources": [
                 "prompt-report-2024",
-                "anthropic-prompt-engineering"
+                "anthropic-prompt-engineering",
+                "anthropic-develop-tests"
+              ]
+            },
+            {
+              "id": "app.prompt.basics.multimodal",
+              "title": "多模态输入的提示与约束",
+              "summary": "图像、文档页面、音频与视频以视觉/音频 token 进入上下文；分辨率与分块、指代顺序、结构化定位输出与隐式 OCR 局限共同决定模型能否可靠读取证据。",
+              "keypoints": [
+                "图像经缩放/分块转为视觉 token，分辨率档位同时改变成本、延迟与小字识别上限",
+                "用明确的图号、区域与任务顺序组织多图比较或文档问答，避免模糊指代与无关画面干扰",
+                "定位与计数任务应要求结构化坐标并尽量用工具校验，模型复述图像文字可能出现 OCR 错字与视觉幻觉",
+                "视频与音频提示需时间戳、采样帧与转写对齐，长媒体先检索/切片再进入上下文"
+              ],
+              "sources": [
+                "anthropic-vision-docs",
+                "openai-vision-docs",
+                "gemini15-2024",
+                "qwen2vl-2024"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "指令与验收标准设计",
+              "standard": "能写出含目标、输入、约束与验收标准的系统/用户指令，并说明系统/用户分层与冲突优先级；能选择与组织 few-shot 示例。"
+            },
+            {
+              "capability": "多模态输入组织",
+              "standard": "能组织图像、文档页面与音视频证据，控制分辨率/分块与指代顺序，识别隐式 OCR 局限并设计校验。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "提示分类、多模态输入与工程规范",
+              "year": 2025,
+              "kind": "综述/官方文档",
+              "summary": "Prompt Report 2024 系统分类提示技术；Anthropic/OpenAI 文档把缓存、工具与多模态输入规范化为工程接口。",
+              "sources": [
+                "prompt-report-2024",
+                "anthropic-prompt-engineering",
+                "anthropic-vision-docs",
+                "openai-vision-docs"
               ]
             }
           ]
@@ -111,7 +162,7 @@
             "self-ask",
             "reflection"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.prompt.basics"
           ],
@@ -122,7 +173,11 @@
           "sources": [
             "cot-2022",
             "kojima-2022-zcot",
-            "self-refine-2023"
+            "self-refine-2023",
+            "deepseek-r1-2025",
+            "s1-2025",
+            "cot-faithfulness-2025",
+            "prompt-report-2024"
           ],
           "units": [
             {
@@ -133,11 +188,16 @@
                 "Wei et al. 的 few-shot CoT 在算术、常识与符号推理上随参数规模涌现",
                 "零样本 CoT 仅凭触发短语激活循序推理，无需人工编写步骤示例",
                 "中间步骤占用输出 token 并可能合理化错误答案，忠实性需要单独评测",
-                "对简单抽取或格式转换任务，CoT 只增加成本并可能引入无关假设"
+                "对简单抽取或格式转换任务，CoT 只增加成本并可能引入无关假设",
+                "RL 内化的推理模型（如 DeepSeek-R1）会自行生成长思考，显式 CoT 提示收益变小，且思维链未必忠实反映内部计算"
               ],
               "sources": [
                 "cot-2022",
-                "kojima-2022-zcot"
+                "kojima-2022-zcot",
+                "deepseek-r1-2025",
+                "cot-faithfulness-2025",
+                "s1-2025",
+                "prompt-report-2024"
               ]
             },
             {
@@ -148,11 +208,13 @@
                 "self-ask 先生成子问题再逐条作答，适合需要桥接实体的组合性问题",
                 "least-to-most 先分解再顺序求解，后一子问题可复用前一步结论",
                 "分解粒度需与工具和检索能力对齐，避免生成无法验证的中间假设",
-                "分解链会放大单步错误，需要子问题答案校验或回退策略"
+                "分解链会放大单步错误，需要子问题答案校验或回退策略",
+                "分解子问题适合多跳检索与复杂计算，但每步子问题需可验证或由检索、工具闭环校验，否则误差沿链放大"
               ],
               "sources": [
                 "self-ask-2022",
-                "least-to-most-2022"
+                "least-to-most-2022",
+                "prompt-report-2024"
               ]
             },
             {
@@ -163,11 +225,14 @@
                 "Self-Consistency 对多条推理路径多数投票，边际收益随采样数递减",
                 "Tree of Thoughts 将状态展开为可回溯分支，需要评估器给中间状态打分",
                 "PAL 等程序辅助方法把计算与逻辑交给解释器，模型只生成可执行步骤",
-                "搜索类方法显著抬高 token 与延迟，需按任务价值设置预算上限"
+                "搜索类方法显著抬高 token 与延迟，需按任务价值设置预算上限",
+                "并行采样与测试时预算控制（如 s1 的 budget forcing）用更多推理计算换准确率，边际收益随任务与采样数递减"
               ],
               "sources": [
                 "wang-2022-sc",
-                "tot-2023"
+                "tot-2023",
+                "s1-2025",
+                "prompt-report-2024"
               ]
             },
             {
@@ -178,11 +243,39 @@
                 "Self-Refine 以生成-批评-修改的单模型循环提升可读性与约束遵循",
                 "Reflexion 把失败轨迹转成语言化经验存入记忆，供下一次尝试调用",
                 "反思需外部信号（测试、检索、规则）校准，纯自评易出现确认偏误",
-                "反思轮次设停止条件与预算，防止无限自我修改或收益递减"
+                "反思轮次设停止条件与预算，防止无限自我修改或收益递减",
+                "缺少外部反馈时模型难以可靠纠正自身推理错误，自我反思需要测试、检索、验证器或人工反馈锚定"
               ],
               "sources": [
                 "self-refine-2023",
-                "reflexion-2023"
+                "reflexion-2023",
+                "self-correct-limits-2023",
+                "prompt-report-2024",
+                "agent-as-judge"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "提示式推理设计",
+              "standard": "能选择 CoT、分解、自洽、树搜索与反射提示，写出触发与验证步骤并估算 token/延迟代价。"
+            },
+            {
+              "capability": "推理模型判断",
+              "standard": "能解释推理模型内化推理与提示 CoT 的边界、忠实性局限及自我修正所需的反馈条件。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "推理模型与测试时预算",
+              "year": 2025,
+              "kind": "预印本",
+              "summary": "DeepSeek-R1 通过 RL 激励长思考；s1 用预算强制激发推理；Anthropic 发现思维链未必忠实，提示式推理的定位因此改变。",
+              "sources": [
+                "deepseek-r1-2025",
+                "s1-2025",
+                "cot-faithfulness-2025",
+                "self-correct-limits-2023"
               ]
             }
           ]
@@ -198,19 +291,26 @@
             "context window",
             "context budget"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.prompt.basics"
           ],
           "related": [
             "app.prompt.reasoning",
             "app.rag.arch",
-            "sys.inf.kv"
+            "sys.inf.kv",
+            "agt.harness.context"
           ],
           "sources": [
             "anthropic-context",
             "lost-middle-2023",
-            "rag-longcontext-2024"
+            "rag-longcontext-2024",
+            "ruler-2024",
+            "nolima-2025",
+            "chroma-context-rot",
+            "acon-2025",
+            "longcontext-survey-2025",
+            "manus-context-2025"
           ],
           "units": [
             {
@@ -221,11 +321,15 @@
                 "窗口上限同时约束输入与输出，长输出任务需倒推可用证据空间",
                 "按任务阶段做 token 预算表：指令、检索、历史、草稿与最终答案各占配额",
                 "超窗时优先压缩历史与冗余证据，而非删除安全规则和用户约束",
-                "统计 p95 长度与截断率，避免长尾请求静默丢失关键材料"
+                "统计 p95 长度与截断率，避免长尾请求静默丢失关键材料",
+                "窗口上限不等于有效利用率；长上下文的检索与推理性能随长度、干扰与任务类型下降，需按任务实测有效预算"
               ],
               "sources": [
                 "anthropic-context-windows",
-                "anthropic-context"
+                "anthropic-context",
+                "ruler-2024",
+                "nolima-2025",
+                "longcontext-survey-2025"
               ]
             },
             {
@@ -236,11 +340,15 @@
                 "Lost in the Middle 发现关键文档位于长上下文中间时准确率显著下降",
                 "相似干扰文档越多，检索证据被淹没的风险越高，需控制噪声比例",
                 "将最关键证据放在首尾、按相关性排序并显式编号可缓解位置偏置",
-                "长上下文不是越长越好，需用位置扰动测试模型的实际利用能力"
+                "长上下文不是越长越好，需用位置扰动测试模型的实际利用能力",
+                "RULER 与 NoLiMa 表明真实任务的位置利用更复杂，模型可能依赖字面匹配而非真正理解，关键证据仍应放在显眼位置"
               ],
               "sources": [
                 "lost-middle-2023",
-                "anthropic-context"
+                "anthropic-context",
+                "ruler-2024",
+                "nolima-2025",
+                "chroma-context-rot"
               ]
             },
             {
@@ -251,11 +359,15 @@
                 "LLMLingua 用小模型估计 token 信息量并删除低价值片段，实现高倍压缩",
                 "LongLLMlingua 针对长文档问答先重排再压缩，缓解位置偏置与成本",
                 "摘要压缩会引入失真，关键数字、引用与约束应保留原文或校验字段",
-                "历史对话可转入外部记忆与工件，主上下文只保留索引和近期状态"
+                "历史对话可转入外部记忆与工件，主上下文只保留索引和近期状态",
+                "上下文压缩与摘要需保留约束、数字与引用；ACON 等以反馈优化压缩策略，仍须按任务校准失真"
               ],
               "sources": [
                 "llmlingua-2023",
-                "longllmlingua-2023"
+                "longllmlingua-2023",
+                "acon-2025",
+                "chroma-context-rot",
+                "manus-context-2025"
               ]
             },
             {
@@ -266,11 +378,39 @@
                 "长上下文省去检索器，但 token 成本与首 token 延迟随长度上升",
                 "RAG 降低输入成本并支持频繁更新与权限过滤，但受召回质量瓶颈约束",
                 "混合方案先用检索筛选候选，再以长上下文承载关键章节或完整文档",
-                "选择需按查询分布、语料规模与延迟 SLO 做 A/B，而非押注单一范式"
+                "选择需按查询分布、语料规模与延迟 SLO 做 A/B，而非押注单一范式",
+                "长上下文不是 RAG 的免费替代：二者在成本、延迟、位置效应与可更新性上互补，常以检索筛选证据再用长上下文承载"
               ],
               "sources": [
                 "rag-longcontext-2024",
-                "in-defense-rag-2024"
+                "in-defense-rag-2024",
+                "longcontext-survey-2025"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "上下文预算与布局",
+              "standard": "能为指令、证据、历史与输出分配 token 预算，解释位置偏置与上下文腐蚀并用实验测量有效利用率。"
+            },
+            {
+              "capability": "压缩与 RAG/长上下文取舍",
+              "standard": "能选择摘要、压缩、外部工件或检索策略，估算成本/失真并说明 RAG 与长上下文的互补条件。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "上下文腐蚀与压缩/编排前沿",
+              "year": 2025,
+              "kind": "报告/预印本/博客",
+              "summary": "RULER、NoLiMa 与 Context Rot 显示长度与干扰导致利用下降；ACON 以反馈优化压缩，Manus 总结文件系统记忆与 KV 复用工程经验。",
+              "sources": [
+                "ruler-2024",
+                "nolima-2025",
+                "chroma-context-rot",
+                "acon-2025",
+                "manus-context-2025",
+                "longcontext-survey-2025"
               ]
             }
           ]
@@ -286,7 +426,7 @@
             "function calling",
             "constrained decoding"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.prompt.basics"
           ],
@@ -297,7 +437,9 @@
           "sources": [
             "openai-structured-outputs",
             "grammar-decoding-2023",
-            "openai-function-calling"
+            "openai-function-calling",
+            "xgrammar-2024",
+            "anthropic-tools"
           ],
           "units": [
             {
@@ -323,11 +465,13 @@
                 "语法引导解码把 JSON schema 转为状态机，在词表上掩码非法 token",
                 "实现需处理 tokenizer 边界对齐与预计算掩码，否则引入额外延迟",
                 "受限解码保证语法合法但不保证语义正确，仍需字段级校验",
-                "对开放文本字段保留自由生成，避免过度约束造成内容质量下降"
+                "对开放文本字段保留自由生成，避免过度约束造成内容质量下降",
+                "XGrammar 等语法引擎用预计算 token 掩码与持久化栈降低受限解码开销，但只保证语法合法，不保证语义正确"
               ],
               "sources": [
                 "grammar-decoding-2023",
-                "outlines-2023"
+                "outlines-2023",
+                "xgrammar-2024"
               ]
             },
             {
@@ -338,11 +482,14 @@
                 "工具描述与参数模式是模型决策的一部分，名称清晰、粒度单一比数量堆叠重要",
                 "模型可能编造参数、选错工具或不调用，需要校验、重试与权限控制",
                 "工具结果回填后应标记来源与错误状态，防止把异常输出当事实",
-                "并行调用、流式参数与部分失败需要编排层的状态管理"
+                "并行调用、流式参数与部分失败需要编排层的状态管理",
+                "工具描述与参数模式是模型决策的一部分；MCP 等协议把发现、调用与权限边界标准化（协议架构归 Agent Harness 工具协议主题）"
               ],
               "sources": [
                 "openai-function-calling",
-                "anthropic-tool-use"
+                "anthropic-tool-use",
+                "anthropic-tools",
+                "mcp-security-survey-2025"
               ]
             },
             {
@@ -353,11 +500,36 @@
                 "先做语法解析再按 schema 校验，区分可修复错误与不可恢复失败",
                 "重试时附带具体错误路径与合法示例，通常比原样重试更有效",
                 "对长输出设置字段级流式解析与完整性检查，防止半截 JSON",
-                "高价值流程保留人工复核或安全默认值，避免错误结构进入写操作"
+                "高价值流程保留人工复核或安全默认值，避免错误结构进入写操作",
+                "解析失败需区分语法错误与业务约束错误，采用有上限的重试或修复，并保留原始输出用于审计"
               ],
               "sources": [
                 "openai-structured-outputs",
                 "anthropic-structured-outputs"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "Schema 与约束解码",
+              "standard": "能设计扁平、枚举明确的 JSON Schema，解释受限解码的掩码机制与开销，并区分语法合法与语义正确。"
+            },
+            {
+              "capability": "工具调用与校验",
+              "standard": "能设计工具描述、参数校验、重试与审计，说明函数调用与工具协议的边界。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "高效约束解码与工具协议",
+              "year": 2025,
+              "kind": "同行评议/官方文档",
+              "summary": "XGrammar 用预计算掩码与持久化栈降低约束解码开销；MCP 等协议将工具发现、调用与权限标准化（协议细节归 Agent Harness）。",
+              "sources": [
+                "xgrammar-2024",
+                "anthropic-tools",
+                "mcp-security-survey-2025",
+                "openai-structured-outputs"
               ]
             }
           ]
@@ -365,15 +537,17 @@
         {
           "id": "app.prompt.optimization",
           "title": "提示优化与自动提示",
-          "summary": "自动提示优化把提示当作可搜索、可学习的参数，用搜索、文本梯度或声明式程序编译改进指令与示例；关注泛化、成本与可复现，而非在测试集上过拟合。",
+          "summary": "自动提示优化把提示当作可搜索、可学习的参数，用离散搜索、文本梯度、反思式进化（GEPA）或声明式程序编译改进指令与示例；关注泛化、成本与可复现，而非在测试集上过拟合。",
           "aliases": [
             "automatic prompt optimization",
             "自动提示优化",
             "APE",
             "DSPy",
-            "OPRO"
+            "OPRO",
+            "GEPA",
+            "reflective prompt evolution"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.prompt.basics"
           ],
@@ -384,7 +558,9 @@
           "sources": [
             "ape-2022",
             "dspy-2023",
-            "opro-2023"
+            "opro-2023",
+            "gepa-2025",
+            "promptwizard-2024"
           ],
           "units": [
             {
@@ -395,11 +571,14 @@
                 "APE 让 LLM 生成候选指令并按验证集准确率选择，属于提示级搜索",
                 "OPRO 把优化轨迹与目标值写进提示，让模型充当优化器迭代候选解",
                 "AutoPrompt 用梯度引导触发词搜索，Promptbreeder 用进化式变异指令",
-                "搜索目标必须使用独立验证集，避免对测试集过拟合与评测污染"
+                "搜索目标必须使用独立验证集，避免对测试集过拟合与评测污染",
+                "离散搜索覆盖指令与示例空间；进化与反思式方法（PromptWizard、GEPA）在候选多样性、成本与评测过拟合间权衡"
               ],
               "sources": [
                 "ape-2022",
-                "opro-2023"
+                "opro-2023",
+                "promptwizard-2024",
+                "gepa-2025"
               ]
             },
             {
@@ -410,7 +589,8 @@
                 "模块签名声明输入输出语义，优化器据此生成指令与 few-shot 演示",
                 "多阶段程序可联合优化各模块提示，避免局部手工拼接失配",
                 "优化依赖指标函数与训练/验证划分，指标设计直接决定模型行为",
-                "编译产物需版本化与回归评测，防止模型升级后性能漂移"
+                "编译产物需版本化与回归评测，防止模型升级后性能漂移",
+                "DSPy 程序由签名、模块与优化器组成；换模型或任务需重新编译并回归评测，编译产物需版本管理"
               ],
               "sources": [
                 "dspy-2023",
@@ -425,10 +605,12 @@
                 "TextGrad 用 LLM 生成对输出与目标的批评，作为“梯度”更新文本变量",
                 "优化对象可以是提示、推理步骤、代码片段或任意文本产物",
                 "反馈质量依赖评判模型与任务描述，缺乏可验证指标时容易漂移",
-                "文本更新应保留候选历史并设早停，控制调用成本与偶然波动"
+                "文本更新应保留候选历史并设早停，控制调用成本与偶然波动",
+                "文本梯度依赖自然语言批评的质量、预算与回滚策略；与标量搜索、反思式进化在不同任务上各有适用面"
               ],
               "sources": [
-                "textgrad-2024"
+                "textgrad-2024",
+                "gepa-2025"
               ]
             },
             {
@@ -439,11 +621,54 @@
                 "记录提示版本、模型版本、解码参数与评测样本，保证结果可复现",
                 "用多次采样与置信区间区分真实改进与随机噪声",
                 "优化后的提示可能牺牲鲁棒性，需加入对抗、越界与多语言用例",
-                "把自动优化纳入 CI 门禁，并保留人工否决与回滚机制"
+                "把自动优化纳入 CI 门禁，并保留人工否决与回滚机制",
+                "自动优化容易过拟合评测集；需独立留出集、成本预算、统计不确定性与回归门禁共同判定收益"
               ],
               "sources": [
                 "dspy-mipro-2024",
+                "prompt-report-2024",
+                "gepa-2025"
+              ]
+            },
+            {
+              "id": "app.prompt.optimization.gepa",
+              "title": "反思式提示进化与 GEPA",
+              "summary": "GEPA 用自然语言反思执行轨迹与多目标反馈来进化提示或程序，维护 Pareto 候选前沿；它把优化从标量搜索推进到可解释文本批评，但依赖可靠反馈并需要防过拟合。",
+              "keypoints": [
+                "GEPA 读取轨迹、失败原因与多目标反馈，生成自然语言修改并保留多个 Pareto 候选",
+                "论文报告以显著更少的 rollout 在多项任务上优于 GRPO 等 RL 微调，属于 ICLR 2026 同行评议结果、仍需独立复现",
+                "反思信号取决于评测器或奖励质量，噪声与单一指标会被放大并导致提示过拟合",
+                "适合提示与程序级迭代；需要独立留出集、预算上限、版本管理与回归门禁"
+              ],
+              "sources": [
+                "gepa-2025",
+                "dspy-mipro-2024",
+                "textgrad-2024",
                 "prompt-report-2024"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "优化方法选择",
+              "standard": "能比较搜索、DSPy 编译、文本梯度与 GEPA 反思式进化的假设、成本与适用条件。"
+            },
+            {
+              "capability": "优化评测与防过拟合",
+              "standard": "能设计留出集、预算与回归门禁，识别评测过拟合与反馈噪声。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "反思式提示进化与声明式编译",
+              "year": 2025,
+              "kind": "同行评议",
+              "summary": "GEPA 用轨迹反思与 Pareto 候选进化提示，报告以更少 rollout 优于 GRPO 等 RL；DSPy/MIPRO、PromptWizard 与 TextGrad 构成互补优化工具链。",
+              "sources": [
+                "gepa-2025",
+                "dspy-mipro-2024",
+                "promptwizard-2024",
+                "textgrad-2024"
               ]
             }
           ]
@@ -451,7 +676,7 @@
         {
           "id": "app.prompt.injection",
           "title": "提示注入与不可信输入",
-          "summary": "提示注入把恶意指令混入用户输入、网页、文档或工具结果，诱导模型越权或泄露信息；防御需要隔离不可信内容、最小权限与系统级监控，而非仅靠提示词提醒。",
+          "summary": "提示注入把恶意指令混入用户输入、网页、文档、工具结果或协议资源，诱导模型越权或泄露信息；防御需要隔离不可信内容、最小权限、设计级能力控制与系统监控，而非只靠提示词提醒。",
           "aliases": [
             "prompt injection",
             "提示注入",
@@ -459,7 +684,7 @@
             "untrusted input",
             "jailbreak"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.prompt.basics"
           ],
@@ -471,7 +696,10 @@
           "sources": [
             "indirect-inject-2023",
             "promptinject-2022",
-            "owasp-llm-top10"
+            "owasp-llm-top10",
+            "camel-2025",
+            "prompt-injection-protocol-2025",
+            "nist-prompt-injection-taxonomy-2026"
           ],
           "units": [
             {
@@ -482,11 +710,14 @@
                 "攻击模板包括忽略先前指令、伪造系统或开发者消息与多轮渐进诱导",
                 "越狱与注入共享指令层级混淆，但目标分别偏向绕过安全与劫持任务",
                 "提示层防御（分界标记、拒绝规则）可被改写和翻译绕过，只能降低风险",
-                "需结合输入分类器、输出过滤与速率限制，并记录攻击样例"
+                "需结合输入分类器、输出过滤与速率限制，并记录攻击样例",
+                "直接注入常与越狱、系统提示泄露组合；模型级拒答不可靠，需指令-数据分割、输出约束与行为监控共同使用"
               ],
               "sources": [
                 "promptinject-2022",
-                "prompt-injection-bench-2023"
+                "prompt-injection-bench-2023",
+                "prompt-injection-protocol-2025",
+                "agentdojo-2024"
               ]
             },
             {
@@ -497,11 +728,14 @@
                 "Greshake et al. 展示了检索内容、邮件与网页如何远程操纵应用行为",
                 "攻击可利用隐藏文本、注释与多模态内容，绕过仅检查用户输入的方案",
                 "RAG、浏览器与邮件助手是高风险入口，必须把外部内容视为不可信数据",
-                "评估应使用含真实工具与动态攻击的基准，而非仅测试静态短语"
+                "评估应使用含真实工具与动态攻击的基准，而非仅测试静态短语",
+                "检索文档、网页、邮件、工具返回与 MCP 资源都可能携带间接注入；2025 综述把威胁扩展到协议通道与工作流"
               ],
               "sources": [
                 "indirect-inject-2023",
-                "agentdojo-2024"
+                "agentdojo-2024",
+                "prompt-injection-protocol-2025",
+                "mcp-security-survey-2025"
               ]
             },
             {
@@ -512,11 +746,13 @@
                 "用结构化标记与转义区分数据与指令，避免把外部文本拼进系统提示",
                 "工具与数据访问遵循最小权限，高危操作需人工审批或二次确认",
                 "关键凭据不进入模型上下文，工具网关按会话与租户隔离权限",
-                "StruQ 等结构化查询防御可降低注入成功率，但并非绝对保证"
+                "StruQ 等结构化查询防御可降低注入成功率，但并非绝对保证",
+                "CaMeL 用能力控制与信息流隔离实现设计级防御，StruQ 用结构化查询分离指令与数据；隔离会牺牲可用性与延迟"
               ],
               "sources": [
                 "struq-2024",
-                "anthropic-agents-2024"
+                "anthropic-agents-2024",
+                "camel-2025"
               ]
             },
             {
@@ -527,11 +763,38 @@
                 "对输入输出做注入检测与敏感信息脱敏，命中后阻断或降级处理",
                 "记录工具调用链、权限变更与外部内容来源，支持事后追溯",
                 "红队使用自动攻击生成与真实应用环境，定期更新绕过样本",
-                "用成功率、误报率与任务完成率联合评估防御，避免只追求拦截率"
+                "用成功率、误报率与任务完成率联合评估防御，避免只追求拦截率",
+                "动态基准（AgentDojo）与分类器监控需面对自适应攻击与误报成本；NIST 防御分类修订强调纵深防御而非单一检测器"
               ],
               "sources": [
                 "prompt-injection-bench-2023",
-                "agentdojo-2024"
+                "agentdojo-2024",
+                "nist-prompt-injection-taxonomy-2026"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "威胁建模",
+              "standard": "能区分直接/间接注入、越狱与协议层利用，列出输入、检索、工具与输出通道的信任边界。"
+            },
+            {
+              "capability": "防御设计",
+              "standard": "能组合指令-数据隔离、最小权限、设计级能力控制与监控，并说明误报与可用性代价。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "设计级防御与协议层威胁",
+              "year": 2025,
+              "kind": "预印本/综述",
+              "summary": "CaMeL 以能力控制与信息流隔离实现设计级防御；StruQ 结构化查询分离指令与数据；2025–2026 综述把注入扩展到 MCP 等协议通道并修订 NIST 防御分类。",
+              "sources": [
+                "camel-2025",
+                "struq-2024",
+                "prompt-injection-protocol-2025",
+                "mcp-security-survey-2025",
+                "nist-prompt-injection-taxonomy-2026"
               ]
             }
           ]
@@ -547,7 +810,7 @@
             "human-in-the-loop",
             "编排"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.prompt.basics",
             "app.prompt.structured"
@@ -560,7 +823,9 @@
           "sources": [
             "anthropic-agents-2024",
             "langgraph-docs",
-            "prompt-report-2024"
+            "prompt-report-2024",
+            "langgraph-interrupts",
+            "langgraph-persistence"
           ],
           "units": [
             {
@@ -616,13 +881,80 @@
                 "定义人工介入触发条件：低置信度、高金额、敏感操作或政策命中",
                 "提供足够上下文、建议动作与差异对比，降低审批者的认知负担",
                 "审批结果要回到状态机并记录理由，支持审计与后续学习",
-                "人工节点引入延迟与吞吐瓶颈，需按风险分级设置服务时限"
+                "人工节点引入延迟与吞吐瓶颈，需按风险分级设置服务时限",
+                "审批需与权限系统、幂等和审计日志结合；中断后的恢复依赖持久化检查点与明确状态"
               ],
               "sources": [
                 "anthropic-agents-2024",
-                "langgraph-docs"
+                "langgraph-docs",
+                "langgraph-interrupts",
+                "langgraph-persistence"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "确定性编排设计",
+              "standard": "能把任务拆成链、路由、并行与回退步骤，选择确定性 workflow 或 Agent 并定义停止条件。"
+            },
+            {
+              "capability": "韧性与人机协作",
+              "standard": "能设计重试、幂等、审批与审计，解释预算、延迟与可控性的权衡。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "工作流韧性与人机审批工程化",
+              "year": 2025,
+              "kind": "技术博客/官方文档",
+              "summary": "Anthropic 给出 workflow vs agent 的设计模式；LangGraph 等把中断、检查点与人工审批封装为持久化状态机。",
+              "sources": [
+                "anthropic-agents-2024",
+                "langgraph-docs",
+                "langgraph-interrupts",
+                "langgraph-persistence"
+              ]
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "capability": "提示与上下文设计",
+          "standard": "能针对任务写出分层指令、验收标准与少样本示例，按 token 预算组织证据与历史，显式处理位置偏置、压缩失真与引用要求。"
+        },
+        {
+          "capability": "优化与防御",
+          "standard": "能选择手工/搜索/文本梯度/反思式优化（GEPA）并设计独立留出评测；能识别直接/间接注入、协议层威胁与设计级隔离（StruQ/CaMeL）的边界。"
+        },
+        {
+          "capability": "推理提示判断",
+          "standard": "能区分提示式推理与推理模型内化推理，解释 CoT 忠实性、自我修正局限与测试时预算取舍。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "上下文工程、自动优化与设计级防御",
+          "year": 2025,
+          "kind": "预印本/工程博客",
+          "summary": "GEPA 以反思式进化、ACON 以反馈压缩、CaMeL 以能力隔离推进提示工程；Context Rot、RULER 与 NoLiMa 表明上下文长度与有效利用率并不相同。",
+          "sources": [
+            "gepa-2025",
+            "acon-2025",
+            "camel-2025",
+            "chroma-context-rot",
+            "ruler-2024"
+          ]
+        },
+        {
+          "title": "推理模型与提示式推理的分工",
+          "year": 2025,
+          "kind": "预印本",
+          "summary": "DeepSeek-R1 等内化长思考后，显式 CoT 的收益与忠实性需要重新评估；s1 与并行采样仍显示测试时预算控制的价值。",
+          "sources": [
+            "deepseek-r1-2025",
+            "cot-faithfulness-2025",
+            "s1-2025"
           ]
         }
       ]
@@ -644,7 +976,7 @@
             "TF-IDF",
             "检索基础"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.nlp.words",
             "fnd.ml.statistics"
@@ -656,7 +988,10 @@
           "sources": [
             "bm25-2009",
             "trec",
-            "beir-2021"
+            "beir-2021",
+            "cs276",
+            "bm25-scale-2026",
+            "cmu-anlp-2025"
           ],
           "units": [
             {
@@ -671,7 +1006,9 @@
               ],
               "sources": [
                 "ir-book",
-                "trec"
+                "trec",
+                "cs276",
+                "trec-rag"
               ]
             },
             {
@@ -682,11 +1019,14 @@
                 "TF-IDF 权重随词项在文档中出现次数上升、随语料文档频率下降",
                 "余弦相似度对向量长度归一化，便于跨长度文档比较",
                 "向量空间假设词项独立，难以表达同义、词序与否定关系",
-                "稀疏向量可扩展到字段加权与词项邻近度，但维度随词表增长"
+                "稀疏向量可扩展到字段加权与词项邻近度，但维度随词表增长",
+                "TF-IDF 与向量空间模型是稀疏/稠密检索的共同语言，但不建模长度归一与词频饱和，常作为强基线对照"
               ],
               "sources": [
                 "ir-book",
-                "sparse-dense-2021"
+                "sparse-dense-2021",
+                "cs276",
+                "bm25-scale-2026"
               ]
             },
             {
@@ -697,11 +1037,14 @@
                 "打分对词频采用饱和函数，避免高频词无限线性加分",
                 "参数 k1 控制词频饱和速度，b 控制文档长度归一化强度",
                 "查询词项权重由 IDF 决定，可结合字段权重与词项邻近度扩展",
-                "BM25 在零样本与领域外场景仍是强基线，常与稠密检索融合"
+                "BM25 在零样本与领域外场景仍是强基线，常与稠密检索融合",
+                "BM25 的 $k_1$、$b$ 与 IDF 处理词频饱和与长度归一；2026 年预印本在大规模 RAG 对比中发现强稀疏基线仍具竞争力，条件依赖语料与嵌入模型"
               ],
               "sources": [
                 "bm25-2009",
-                "beir-2021"
+                "beir-2021",
+                "bm25-scale-2026",
+                "cs276"
               ]
             },
             {
@@ -712,11 +1055,37 @@
                 "TREC 以主题、文档集与相关性判断池构建可复现的评测任务",
                 "nDCG 按位置折损增益并支持分级相关性，适合排序质量评估",
                 "MRR 关注首个相关结果，适合问答与导航型检索",
-                "判断池不完整会造成指标偏差，需用多层池与统计显著性检验"
+                "判断池不完整会造成指标偏差，需用多层池与统计显著性检验",
+                "离线相关性指标（nDCG/MRR）与端到端生成收益不总一致，需用 eRAG 等下游效用评估检索质量"
               ],
               "sources": [
                 "trec",
-                "ir-book"
+                "ir-book",
+                "cs276",
+                "erag-2024"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "经典检索模型",
+              "standard": "能推导 TF-IDF 与 BM25 打分，解释 $k_1$、$b$ 与 IDF 的作用并手算排序得分。"
+            },
+            {
+              "capability": "检索评估与边界",
+              "standard": "能计算 recall@k、MRR、nDCG 等指标并说明离线相关性指标与端到端收益的差异。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "稀疏基线再评估与推理密集型检索",
+              "year": 2026,
+              "kind": "预印本/综述",
+              "summary": "BM25 at Scale 在大规模 RAG 对比中发现强稀疏基线仍有竞争力；BRIGHT 强调推理密集型查询对检索的挑战。",
+              "sources": [
+                "bm25-scale-2026",
+                "bright-2024",
+                "cs276"
               ]
             }
           ]
@@ -733,7 +1102,7 @@
             "bi-encoder",
             "ColBERT"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.ml.representation",
             "core.arch.attention",
@@ -747,7 +1116,10 @@
           "sources": [
             "dpr-2020",
             "realm-2020",
-            "colbert-2020"
+            "colbert-2020",
+            "rag-survey-2024",
+            "qwen3-embedding-2025",
+            "bright-2024"
           ],
           "units": [
             {
@@ -758,11 +1130,14 @@
                 "查询塔与文档塔独立编码，文档向量可离线索引，在线延迟低",
                 "训练目标通常是批内负例的对比损失，正例来自标注或弱监督",
                 "表示维度、归一化与温度系数影响相似度分布与训练稳定性",
-                "双塔交互只发生在向量层，细粒度匹配能力弱于交叉编码器"
+                "双塔交互只发生在向量层，细粒度匹配能力弱于交叉编码器",
+                "现代嵌入模型（如 BGE-M3、Qwen3-Embedding）支持多语言、多粒度与指令/任务前缀，选型需看 MTEB 与领域基准"
               ],
               "sources": [
                 "dpr-2020",
-                "sentence-bert-2019"
+                "sentence-bert-2019",
+                "m3-embedding-2024",
+                "qwen3-embedding-2025"
               ]
             },
             {
@@ -773,11 +1148,14 @@
                 "训练数据来自问答对的正段落与随机段落负例",
                 "批内负例提高训练效率，但缺少困难负例，易过拟合简单负例",
                 "BM25 负例采样与困难负例挖掘是提升 DPR 的关键",
-                "检索器与阅读器解耦，可按召回率与下游 QA 指标分别评估"
+                "检索器与阅读器解耦，可按召回率与下游 QA 指标分别评估",
+                "双塔依赖三元组与困难负例；域外与推理密集型查询（BRIGHT）仍是薄弱场景"
               ],
               "sources": [
                 "dpr-2020",
-                "ance-2020"
+                "ance-2020",
+                "rag-survey-2024",
+                "bright-2024"
               ]
             },
             {
@@ -788,11 +1166,13 @@
                 "把检索建模为潜在变量，用边际似然对检索器与生成器联合优化",
                 "检索结果作为上下文输入掩码语言模型，促进知识密集型任务",
                 "非可微检索需 REINFORCE 或近似梯度，训练不稳定且成本高",
-                "后续 RAG 等转向“预训练检索器 + 条件生成器”的较简单范式"
+                "后续 RAG 等转向“预训练检索器 + 条件生成器”的较简单范式",
+                "端到端检索增强预训练需刷新索引并承担训练成本；2024 后主流转向推理期 RAG 与轻量适配"
               ],
               "sources": [
                 "realm-2020",
-                "rag-2020"
+                "rag-2020",
+                "rag-survey-2024"
               ]
             },
             {
@@ -803,11 +1183,14 @@
                 "查询与文档均编码为 token 级向量，相关性由查询词 MaxSim 聚合",
                 "后期交互保留词级匹配信号，优于单向量双塔但存储更大",
                 "ColBERTv2 引入残差压缩与去噪监督，降低索引体积与训练噪声",
-                "工程实现需要多向量索引与剪枝策略控制延迟"
+                "工程实现需要多向量索引与剪枝策略控制延迟",
+                "后期交互保留 token 级多向量，以索引与存储换精度；ColPali 将同思路扩展到页面图像检索"
               ],
               "sources": [
                 "colbert-2020",
-                "colbertv2-2021"
+                "colbertv2-2021",
+                "colpali-2024",
+                "late-chunking-2024"
               ]
             },
             {
@@ -818,11 +1201,40 @@
                 "InfoNCE 目标拉近正例、推远负例，批大小与负例构造影响显著",
                 "困难负例提升区分度，但假负例与噪声标签会误导模型",
                 "Contriever、E5、OpenAI CPT 用大规模对比预训练提升零样本检索",
-                "通用嵌入基准 MTEB 与 BEIR 用于比较模型迁移性与鲁棒性"
+                "通用嵌入基准 MTEB 与 BEIR 用于比较模型迁移性与鲁棒性",
+                "合成数据、困难负例、多任务蒸馏与指令微调是 2024–2025 嵌入训练主线，需同时评估检索任务与领域分布"
               ],
               "sources": [
                 "contriever-2021",
-                "mteb-2022"
+                "mteb-2022",
+                "qwen3-embedding-2025",
+                "m3-embedding-2024",
+                "e5-2022",
+                "openai-cpt-2022"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "双塔与对比学习",
+              "standard": "能推导双塔相似度与对比损失，解释负例、困难负例与指令前缀对检索的影响。"
+            },
+            {
+              "capability": "表示模型选型",
+              "standard": "能比较 DPR、ColBERT、ColPali 与 BGE-M3、Qwen3-Embedding 的表示粒度、索引成本与适用场景。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "多粒度嵌入与推理式重排",
+              "year": 2025,
+              "kind": "预印本",
+              "summary": "BGE-M3 与 Qwen3-Embedding 把多语言、多粒度与指令能力带入嵌入与重排；BRIGHT 暴露推理密集型检索缺口，Rank-R1 用 RL 训练推理式重排。",
+              "sources": [
+                "m3-embedding-2024",
+                "qwen3-embedding-2025",
+                "bright-2024",
+                "rank-r1-2025"
               ]
             }
           ]
@@ -841,7 +1253,7 @@
             "分块策略",
             "向量数据库"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.rag.ir"
           ],
@@ -868,7 +1280,8 @@
               ],
               "sources": [
                 "docling-2024",
-                "nougat-2023"
+                "nougat-2023",
+                "mmrag-survey-2025"
               ]
             },
             {
@@ -916,21 +1329,49 @@
                 "pinecone-delete-docs"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "解析与分块",
+              "standard": "能针对 PDF、表格与扫描件选择版面解析与分块策略，解释粒度、重叠与上下文增强对召回的影响。"
+            },
+            {
+              "capability": "索引元数据与增量",
+              "standard": "能设计元数据过滤、父子块与增量/删除更新流程，评估解析错误的下游传播。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "版面感知解析与上下文增强分块",
+              "year": 2025,
+              "kind": "预印本/综述",
+              "summary": "Docling 与 Nougat 提升复杂文档保真度；上下文检索与 late chunking 把文档语境写入块表示；MM-RAG Survey 2025 总结多模态解析与检索管线。",
+              "sources": [
+                "docling-2024",
+                "nougat-2023",
+                "anthropic-contextual-retrieval",
+                "late-chunking-2024",
+                "mmrag-survey-2025"
+              ]
+            }
           ]
         },
         {
           "id": "app.rag.ann",
           "title": "向量索引与近似最近邻",
-          "summary": "精确最近邻在大规模向量上代价过高，ANN 索引以少量召回损失换取亚线性查询；HNSW、IVF、PQ 及其组合、过滤器与磁盘方案构成向量库的核心数据结构。",
+          "summary": "精确最近邻在大规模向量上代价过高，ANN 索引以少量召回损失换取亚线性查询；HNSW、IVF、PQ 及其组合、过滤器与磁盘索引（DiskANN/SPANN）构成向量库的核心数据结构。",
           "aliases": [
             "ANN",
             "approximate nearest neighbor",
             "HNSW",
             "IVF",
             "Faiss",
-            "向量索引"
+            "向量索引",
+            "DiskANN",
+            "SPANN",
+            "磁盘索引"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "fnd.eng.algorithms",
             "app.rag.dense"
@@ -938,12 +1379,17 @@
           "related": [
             "app.rag.ir",
             "app.rag.production",
-            "sys.inf.serving"
+            "sys.inf.serving",
+            "sys.hw.storage"
           ],
           "sources": [
             "hnsw-2016",
             "faiss-2017",
-            "annbench-2018"
+            "annbench-2018",
+            "diskann-2019",
+            "spann-2021",
+            "filtered-ann-survey-2025",
+            "faiss-wiki"
           ],
           "units": [
             {
@@ -954,11 +1400,14 @@
                 "多层结构让上层负责长程跳跃、底层负责精细邻域搜索",
                 "参数 M 与 efConstruction/efSearch 分别控制连通性、构建与查询精度",
                 "图索引内存占用高且更新需处理邻居重连，删除常用墓碑标记",
-                "召回率随 efSearch 提升而上升，延迟近似线性增长，需压测选点"
+                "召回率随 efSearch 提升而上升，延迟近似线性增长，需压测选点",
+                "HNSW 的 $M$、$efConstruction$、$efSearch$ 权衡图构建与查询；过滤条件会改变图导航的有效性"
               ],
               "sources": [
                 "hnsw-2016",
-                "annbench-2018"
+                "annbench-2018",
+                "filtered-ann-survey-2025",
+                "faiss-wiki"
               ]
             },
             {
@@ -969,11 +1418,13 @@
                 "IVF 的 nlist 与 nprobe 控制候选簇数量，nprobe 越大召回越高",
                 "乘积量化把向量切为子空间分别聚类，用码字 ID 近似存储",
                 "PQ 大幅降低内存但引入量化误差，可结合残差编码与重排修正",
-                "Faiss 提供 IVF、PQ、HNSW 与 GPU 实现，是常用索引工具"
+                "Faiss 提供 IVF、PQ、HNSW 与 GPU 实现，是常用索引工具",
+                "IVF 的 $nlist$/$nprobe$ 与 PQ 子空间数共同决定召回、内存与延迟，需按数据分布调参"
               ],
               "sources": [
                 "faiss-2017",
-                "faiss-wiki"
+                "faiss-wiki",
+                "filtered-ann-survey-2025"
               ]
             },
             {
@@ -984,11 +1435,14 @@
                 "以 recall@k 对照暴力检索，并同时记录 p50/p99 延迟与内存占用",
                 "百万级与十亿级场景的参数与结构选择差异巨大，需按规模压测",
                 "ANN-Benchmarks 提供标准化数据集与算法比较，但需警惕过拟合基准",
-                "量化、降维与 HNSW+IVF/PQ 组合可在成本约束下逼近目标召回"
+                "量化、降维与 HNSW+IVF/PQ 组合可在成本约束下逼近目标召回",
+                "没有普适最优索引；召回-延迟-内存-更新成本需在真实查询与硬件上画帕累托曲线"
               ],
               "sources": [
                 "annbench-2018",
-                "vectordb-2023"
+                "vectordb-2023",
+                "faiss-wiki",
+                "filtered-ann-survey-2025"
               ]
             },
             {
@@ -999,11 +1453,54 @@
                 "范围过滤与后过滤可能在目标子集中召回不足，需要过滤感知的索引遍历",
                 "删除与更新通过墓碑、压缩与周期重建平衡一致性与查询性能",
                 "多租户常用分区、命名空间或标量过滤隔离，避免跨租户召回",
-                "索引参数需随数据分布与规模漂移重调，并监控召回抽样"
+                "索引参数需随数据分布与规模漂移重调，并监控召回抽样",
+                "过滤选择性从低到高会改变预过滤/后过滤/过滤图策略的最优选择，权限过滤必须早于生成"
               ],
               "sources": [
                 "faiss-wiki",
-                "hnsw-2016"
+                "hnsw-2016",
+                "filtered-ann-survey-2025"
+              ]
+            },
+            {
+              "id": "app.rag.ann.disk",
+              "title": "磁盘索引与内存层级（DiskANN 与 SPANN）",
+              "summary": "十亿级向量超出内存时，索引须利用 SSD 与压缩编码做磁盘感知搜索；DiskANN 的 Vamana 图与 SPANN 的质心-倒排混合结构代表两条路线，核心是减少随机读并控制延迟。",
+              "keypoints": [
+                "内存索引容量受 RAM 约束；磁盘索引把完整向量与邻接放在 SSD，内存只保留压缩导航信息",
+                "DiskANN/Vamana 用内存中的压缩编码导航、按需从 SSD 读邻居，以少量随机读换取高召回",
+                "SPANN 在内存保留质心与剪枝信息、磁盘保存倒排列表，按质心邻近与边界剪枝减少访问",
+                "页面缓存、分区与副本、更新合并及查询过滤都会改变延迟与召回，必须基准化而非只看复杂度"
+              ],
+              "sources": [
+                "diskann-2019",
+                "spann-2021",
+                "filtered-ann-survey-2025",
+                "faiss-wiki"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "索引算法与复杂度",
+              "standard": "能解释 HNSW、IVF-PQ、DiskANN 与 SPANN 的数据结构、构建与查询复杂度及内存/磁盘开销。"
+            },
+            {
+              "capability": "召回-延迟权衡",
+              "standard": "能设计过滤检索与基准实验，在同一召回下比较 QPS、延迟与内存并说明参数影响。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "过滤、磁盘与十亿级向量索引",
+              "year": 2025,
+              "kind": "综述/预印本/同行评议",
+              "summary": "过滤 ANN 综述（2025）系统整理向量-标量混合查询；DiskANN 与 SPANN 把索引推向 SSD 分层；FAISS 等文档持续更新工程参数。",
+              "sources": [
+                "filtered-ann-survey-2025",
+                "diskann-2019",
+                "spann-2021",
+                "faiss-wiki"
               ]
             }
           ]
@@ -1020,7 +1517,7 @@
             "RRF",
             "多路召回"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.rag.ir",
             "app.rag.dense"
@@ -1032,7 +1529,10 @@
           "sources": [
             "beir-2021",
             "hyde-2022",
-            "rewrite-read-2023"
+            "rewrite-read-2023",
+            "bm25-scale-2026",
+            "fusion-tax-2026",
+            "rafe-2024"
           ],
           "units": [
             {
@@ -1043,11 +1543,14 @@
                 "稀疏模型对稀有词与精确匹配敏感，稠密模型对词面差异更鲁棒",
                 "领域外与零样本场景下 BM25 常是强基线，融合可降低单路失败",
                 "SPLADE 等学习稀疏模型结合词项扩展与倒排效率",
-                "融合前需统一分数尺度或改用排名融合，避免量纲主导结果"
+                "融合前需统一分数尺度或改用排名融合，避免量纲主导结果",
+                "稀疏擅长精确术语与编号，稠密擅长同义改写；混合不是单调增益，融合权重与查询分布决定收益"
               ],
               "sources": [
                 "beir-2021",
-                "splade-2021"
+                "splade-2021",
+                "bm25-scale-2026",
+                "fusion-tax-2026"
               ]
             },
             {
@@ -1058,11 +1561,14 @@
                 "指代消解与对话历史补全可恢复被省略的实体与约束",
                 "查询改写或扩展用 LLM 生成同义表达与子查询，提高召回但引入噪声",
                 "Rewrite-Retrieve-Read 让模型先重写查询再检索，改善下游回答",
-                "多查询可并行召回后合并，需控制查询数量与额外成本"
+                "多查询可并行召回后合并，需控制查询数量与额外成本",
+                "多查询改写用排序反馈或多样性目标提升召回，但引入查询漂移、延迟与额外 token 成本"
               ],
               "sources": [
                 "rewrite-read-2023",
-                "hyde-2022"
+                "hyde-2022",
+                "rafe-2024",
+                "dmqr-rag-2024"
               ]
             },
             {
@@ -1073,10 +1579,13 @@
                 "生成假设文档虽含幻觉，但其向量更接近真实相关文档的语义分布",
                 "适用于无标注领域与零样本稠密检索，无需训练检索器",
                 "假设文档质量影响召回，幻觉实体可能导致检索偏离",
-                "可与多查询、重排结合，但增加一次生成调用与延迟"
+                "可与多查询、重排结合，但增加一次生成调用与延迟",
+                "HyDE 用模型生成的假设文档桥接查询-文档语义；假设文档可能幻觉并放大偏差，需与真实改写与重排对比"
               ],
               "sources": [
-                "hyde-2022"
+                "hyde-2022",
+                "revisiting-hyde-2025",
+                "rag-survey-2024"
               ]
             },
             {
@@ -1087,11 +1596,39 @@
                 "RRF 以 1/(k+rank) 累加各路排名，无需分数校准且对异构检索器友好",
                 "k 值控制头部排名权重，需在验证集上调参并注意候选深度",
                 "融合候选需去重并保留来源与分数元数据，便于重排与引用",
-                "多路召回提升召回上限，但索引、延迟与维护成本同步增加"
+                "多路召回提升召回上限，但索引、延迟与维护成本同步增加",
+                "RRF 对分数尺度不敏感，但融合前召回质量与权重比公式更关键；多路噪声可能让混合检索变差（Fusion Tax）"
               ],
               "sources": [
                 "rrf-2009",
-                "rag-best-practices-2024"
+                "rag-best-practices-2024",
+                "fusion-tax-2026",
+                "bm25-scale-2026"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "混合策略设计",
+              "standard": "能选择稀疏/稠密/多路召回与 RRF/学习融合，解释互补与冲突条件并估算成本。"
+            },
+            {
+              "capability": "查询理解",
+              "standard": "能设计改写、多查询、HyDE 与路由策略，诊断查询漂移和过度检索。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "混合检索代价与查询改写",
+              "year": 2026,
+              "kind": "预印本",
+              "summary": "Fusion Tax 指出混合检索可能变差；RaFe 与 DMQR-RAG 用排序反馈与多查询改写提升召回；HyDE 再评估（2025）检查假设文档的收益与偏差。",
+              "sources": [
+                "fusion-tax-2026",
+                "rafe-2024",
+                "dmqr-rag-2024",
+                "revisiting-hyde-2025",
+                "bm25-scale-2026"
               ]
             }
           ]
@@ -1107,7 +1644,7 @@
             "learning to rank",
             "学习排序"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.rag.hybrid"
           ],
@@ -1118,7 +1655,10 @@
           "sources": [
             "passage-bert-2019",
             "monot5-2020",
-            "lambdamart-2010"
+            "lambdamart-2010",
+            "rerank-survey-2025",
+            "rank-r1-2025",
+            "qwen3-embedding-2025"
           ],
           "units": [
             {
@@ -1129,11 +1669,14 @@
                 "交叉编码器捕获词级交互与上下文依赖，适合对小候选集重排",
                 "推理代价与候选数线性相关，常见做法是召回 top100 再重排 top10",
                 "Passage Re-ranking with BERT 与 MonoT5 展示预训练模型的重排能力",
-                "重排模型需在目标领域校准，跨域分布差异会导致分数失真"
+                "重排模型需在目标领域校准，跨域分布差异会导致分数失真",
+                "交叉编码器逐候选打分精度高但成本随候选数线性增长；现代重排模型支持多语言与指令，宜放在召回之后"
               ],
               "sources": [
                 "passage-bert-2019",
-                "monot5-2020"
+                "monot5-2020",
+                "qwen3-embedding-2025",
+                "rerank-survey-2025"
               ]
             },
             {
@@ -1144,11 +1687,13 @@
                 "RankNet 用成对比较与概率损失学习排序，LambdaRank 引入位置折损梯度",
                 "LambdaMART 将梯度提升树与排序梯度结合，长期是工业基线",
                 "标注成本高时可用点击、行为信号或 LLM 生成的偏好作弱监督",
-                "特征工程、位置偏差校正与冷启动是学习排序落地的关键问题"
+                "特征工程、位置偏差校正与冷启动是学习排序落地的关键问题",
+                "学习排序从特征工程/LambdaMART 演进到预训练模型与生成式重排，训练目标从点式走向列表式与生成式"
               ],
               "sources": [
                 "lambdamart-2010",
-                "passage-bert-2019"
+                "passage-bert-2019",
+                "rerank-survey-2025"
               ]
             },
             {
@@ -1159,10 +1704,13 @@
                 "RankGPT 用滑动窗口让 LLM 按相关性重排候选并逐步前移",
                 "列表式比较受位置偏置与候选长度影响，需随机化与多轮聚合",
                 "LLM 重排延迟与费用高，适合高价值查询或小候选集",
-                "需把重排理由与不确定性记录，便于调试和置信度阈值"
+                "需把重排理由与不确定性记录，便于调试和置信度阈值",
+                "LLM 重排与推理式重排（Rank-R1）提升复杂相关性判断，但延迟、成本与输出解析是瓶颈"
               ],
               "sources": [
-                "rankgpt-2023"
+                "rankgpt-2023",
+                "rank-r1-2025",
+                "rerank-survey-2025"
               ]
             },
             {
@@ -1173,11 +1721,36 @@
                 "召回追求高上限，重排追求高精度，阶段间以候选数预算衔接",
                 "重排分数与生成证据选择需阈值化，低分候选不应强行送入上下文",
                 "延迟预算需分解到每阶段，可用并行、蒸馏与缓存控制",
-                "监控每阶段召回率与端到端命中率，定位瓶颈在召回还是排序"
+                "监控每阶段召回率与端到端命中率，定位瓶颈在召回还是排序",
+                "多阶段管线需按预算分配候选数与模型，端到端召回上限由首阶段决定"
               ],
               "sources": [
                 "rag-best-practices-2024",
-                "cohere-rerank-docs"
+                "cohere-rerank-docs",
+                "rerank-survey-2025"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "重排器选择",
+              "standard": "能推导交叉编码器复杂度并比较 LTR、LLM 重排与推理式重排的效果、延迟与成本。"
+            },
+            {
+              "capability": "管线设计",
+              "standard": "能设计召回到重排级联的候选数与预算，解释首轮召回上限与重排收益递减。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "生成式与推理式重排",
+              "year": 2025,
+              "kind": "综述/预印本",
+              "summary": "Reranking Survey（2025）梳理启发式到 LLM 重排的演进；Rank-R1 用 RL 激励重排推理；Qwen3-Embedding 提供统一嵌入与重排基座。",
+              "sources": [
+                "rerank-survey-2025",
+                "rank-r1-2025",
+                "qwen3-embedding-2025"
               ]
             }
           ]
@@ -1185,15 +1758,18 @@
         {
           "id": "app.rag.arch",
           "title": "RAG 架构演进",
-          "summary": "RAG 从朴素检索-拼接-生成起步，发展为含查询改写、多路召回、重排、核验与迭代的 Advanced 与 Modular RAG；核心问题是如何编排检索与生成的时序、粒度与反馈，并延伸至 Agentic RAG 形态。",
+          "summary": "RAG 从朴素检索-拼接-生成起步，发展为含查询改写、多路召回、重排、核验与迭代的 Advanced 与 Modular RAG，并延伸到检索增强微调与 Agentic RAG；核心问题是如何编排检索与生成的时序、粒度与反馈。",
           "aliases": [
             "RAG",
             "retrieval-augmented generation",
             "Advanced RAG",
             "Modular RAG",
-            "检索增强生成"
+            "检索增强生成",
+            "RAFT",
+            "REPLUG",
+            "检索增强微调"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.rag.dense",
             "app.rag.index"
@@ -1201,12 +1777,17 @@
           "related": [
             "app.prompt.context",
             "app.rag.agentic",
-            "app.rag.grounded"
+            "app.rag.grounded",
+            "core.posttrain.sft"
           ],
           "sources": [
             "rag-2020",
             "rag-survey-2023",
-            "modular-rag-2024"
+            "modular-rag-2024",
+            "raft-2024",
+            "replug-2023",
+            "rag-vs-finetune-2024",
+            "rag-survey-2024"
           ],
           "units": [
             {
@@ -1217,11 +1798,13 @@
                 "RAG 原论文将预训练检索器与生成器联合微调，用于知识密集任务",
                 "在线流程为查询编码、top-k 检索、拼接上下文与条件生成",
                 "主要缺陷包括检索噪声、上下文冗余以及查询与语料表达失配",
-                "FiD 等把逐文档编码再融合，缓解长上下文拼接压力"
+                "FiD 等把逐文档编码再融合，缓解长上下文拼接压力",
+                "Naive RAG 的分块、检索、生成三段误差会传播；单次检索无法处理多跳与需澄清查询"
               ],
               "sources": [
                 "rag-2020",
-                "fid-2020"
+                "fid-2020",
+                "rag-survey-2024"
               ]
             },
             {
@@ -1232,11 +1815,13 @@
                 "前置阶段处理查询理解、改写、多查询与元数据过滤",
                 "后置阶段使用重排、去重、压缩与顺序优化，控制噪声与位置偏置",
                 "迭代检索可按证据缺口追加查询，形成多轮检索-验证循环",
-                "各组件需联合评估，单点优化不一定带来端到端增益"
+                "各组件需联合评估，单点优化不一定带来端到端增益",
+                "检索前改写与检索后重排/压缩提升精度，但增加延迟与组件耦合，需端到端评估"
               ],
               "sources": [
                 "rag-best-practices-2024",
-                "rag-survey-2023"
+                "rag-survey-2023",
+                "rag-survey-2024"
               ]
             },
             {
@@ -1247,11 +1832,13 @@
                 "Gao et al. 用 Naive、Advanced、Modular 三阶段梳理 RAG 技术谱系",
                 "模块包括查询变换、检索选择、融合、记忆与后处理，可组合成有向流程",
                 "不同任务需选择不同模式：单跳、多跳、条件路由或迭代检索",
-                "模块化带来配置与运维复杂度，需要标准化接口与评测"
+                "模块化带来配置与运维复杂度，需要标准化接口与评测",
+                "模块化 RAG 将检索、路由、融合、记忆与生成解耦，编排灵活但引入接口与一致性成本"
               ],
               "sources": [
                 "rag-survey-2023",
-                "modular-rag-2024"
+                "modular-rag-2024",
+                "rag-survey-2024"
               ]
             },
             {
@@ -1262,11 +1849,56 @@
                 "Adaptive-RAG 用查询复杂度分类器选择无检索、单步或多步策略",
                 "Self-RAG 训练模型生成是否检索与自我批评的反思标记",
                 "按需检索可节省成本并避免无关证据干扰，但增加决策错误面",
-                "路由阈值与回退策略需用端到端指标联合调优"
+                "路由阈值与回退策略需用端到端指标联合调优",
+                "自适应检索先判断是否需要检索、检索轮数与来源；路由错误会导致遗漏或多余调用"
               ],
               "sources": [
                 "adaptive-rag-2024",
-                "self-rag-2023"
+                "self-rag-2023",
+                "agentic-rag-survey-2025"
+              ]
+            },
+            {
+              "id": "app.rag.arch.finetune",
+              "title": "检索增强微调（REPLUG 与 RAFT）",
+              "summary": "检索增强不必只在推理时拼接上下文：REPLUG 冻结黑盒语言模型并训练检索器，RAFT 训练模型在含干扰文档的域内问答中忽略噪声并引用证据；需与纯 RAG、纯微调的收益与更新成本一起权衡。",
+              "keypoints": [
+                "REPLUG 把语言模型视为冻结黑盒，用目标答案的似然监督训练可调检索器，并可在黑盒场景集成多检索器与多模型",
+                "RAFT 构造「问题 + 检索文档 + 思维链证据 + 答案」训练数据，让模型学会区分有用文档与干扰项",
+                "检索增强微调改善领域格式、抗噪与引用行为，但行为/格式写入参数或检索器，事实仍依赖外部索引，更新与删除需索引治理、重训或混合 RAG",
+                "与纯 RAG、纯微调对比时需控制训练数据、检索召回与推理成本，避免把检索收益误归因于微调"
+              ],
+              "sources": [
+                "replug-2023",
+                "raft-2024",
+                "rag-vs-finetune-2024",
+                "rag-survey-2024"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "RAG 架构演进",
+              "standard": "能比较 Naive、Advanced、Modular、Adaptive、微调与 Agentic 架构的组件、反馈回路与适用条件。"
+            },
+            {
+              "capability": "架构选择与取舍",
+              "standard": "能针对多跳、时效、噪声与成本选择架构，并说明检索与生成误差传播的边界。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "模块化、自适应与检索增强微调",
+              "year": 2024,
+              "kind": "预印本/综述",
+              "summary": "Modular RAG 与 Adaptive-RAG 把检索路由与模块编排系统化；REPLUG 与 RAFT 把检索增强写入训练；RAG Survey 2024 与 Best Practices 2024 给出工程配方。",
+              "sources": [
+                "modular-rag-2024",
+                "adaptive-rag-2024",
+                "replug-2023",
+                "raft-2024",
+                "rag-survey-2024",
+                "rag-best-practices-2024"
               ]
             }
           ]
@@ -1282,7 +1914,7 @@
             "hallucination",
             "归因"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.rag.arch"
           ],
@@ -1294,7 +1926,9 @@
           "sources": [
             "webgpt-2021",
             "cove-2023",
-            "factscore-2023"
+            "factscore-2023",
+            "citeguard-2025",
+            "rarr-2023"
           ],
           "units": [
             {
@@ -1305,11 +1939,13 @@
                 "生成时要求为每个事实句标注文档 ID 与引文片段，输出后做对齐校验",
                 "WebGPT 与 ALCE 展示了带引用问答的训练与自动评估范式",
                 "引用可能指向不支持该陈述的片段，需检查引用与陈述的蕴含关系",
-                "长文档中定位精确支撑句比给出文档标题更可核验"
+                "长文档中定位精确支撑句比给出文档标题更可核验",
+                "引用评估区分引用存在、引用正确与引用支持结论；CiteGuard 等后验校验提升句级归因可信度"
               ],
               "sources": [
                 "webgpt-2021",
-                "alce-2023"
+                "alce-2023",
+                "citeguard-2025"
               ]
             },
             {
@@ -1320,11 +1956,15 @@
                 "CoVe 先生成校验问题并独立作答，再据结果修正原始回答",
                 "RARR 通过检索与修订使模型输出更可归因",
                 "CRAG 先评估检索质量，低质时回退到网络搜索或改写查询",
-                "验证可用 NLI、LLM 裁判或人工抽检，需控制校验器自身误差"
+                "验证可用 NLI、LLM 裁判或人工抽检，需控制校验器自身误差",
+                "验证与纠错在检索错误或答案冲突时提升可靠性，但增加调用成本与误拒风险，需设定停止条件"
               ],
               "sources": [
                 "crag-2024",
-                "cove-2023"
+                "cove-2023",
+                "citeguard-2025",
+                "ragchecker-2024",
+                "rarr-2023"
               ]
             },
             {
@@ -1335,11 +1975,13 @@
                 "区分知识冲突来源：文档间矛盾、文档与参数记忆矛盾、时效版本差异",
                 "可按来源可信度、时间与多数一致性裁决，并向用户展示分歧",
                 "证据不足时输出无法确定并说明缺少什么，避免强行补全",
-                "拒答与澄清策略需权衡覆盖率与错误回答成本"
+                "拒答与澄清策略需权衡覆盖率与错误回答成本",
+                "知识冲突需按时间、来源权威、证据一致性与用户上下文裁决；系统应记录元数据并支持拒答或并列证据"
               ],
               "sources": [
                 "knowledge-conflicts-2024",
-                "self-rag-2023"
+                "self-rag-2023",
+                "rag-survey-2024"
               ]
             },
             {
@@ -1350,11 +1992,36 @@
                 "FActScore 把长文本拆成原子事实并计算被知识源支持的精度",
                 "RAGTruth 提供带词级幻觉标注的语料，区分无依据与矛盾",
                 "内在幻觉指与上下文矛盾，外在幻觉指无法由输入验证",
-                "分解粒度与裁判模型会影响结论，需报告一致性并抽样复核"
+                "分解粒度与裁判模型会影响结论，需报告一致性并抽样复核",
+                "RAG 幻觉可发生在检索缺失、证据误读与生成无依据三段，RAGTruth 等细粒度标注语料用于诊断"
               ],
               "sources": [
                 "factscore-2023",
                 "ragtruth-2024"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "引用与核验",
+              "standard": "能设计句级引用、后验验证与拒答策略，区分引用存在、正确与支持结论。"
+            },
+            {
+              "capability": "冲突与幻觉",
+              "standard": "能诊断检索缺失、证据误读与生成无依据三类幻觉，并说明冲突裁决与 CoVe/CRAG 的边界。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "细粒度归因与后验校验",
+              "year": 2025,
+              "kind": "预印本/综述",
+              "summary": "CiteGuard 以检索增强验证提升引用忠实度；RAGTruth 提供细粒度幻觉语料；知识冲突综述区分来源、时间与上下文冲突。",
+              "sources": [
+                "citeguard-2025",
+                "ragtruth-2024",
+                "knowledge-conflicts-2024",
+                "alce-2023"
               ]
             }
           ]
@@ -1370,7 +2037,7 @@
             "知识图谱",
             "RAPTOR"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.rag.arch"
           ],
@@ -1381,7 +2048,12 @@
           "sources": [
             "graphrag-2024",
             "graph-rag-survey-2024",
-            "raptor-2024"
+            "raptor-2024",
+            "lightrag-2024",
+            "hipporag2-2025",
+            "graphrag-under-fire-2025",
+            "text2sql-survey-2024",
+            "spider2-2025"
           ],
           "units": [
             {
@@ -1392,11 +2064,14 @@
                 "从文本抽取实体-关系三元组并链接到图谱，可支持多跳推理",
                 "Think-on-Graph 让 LLM 在图上游走并交互式扩展证据路径",
                 "图查询可用 Cypher 等语言精确表达结构条件与约束",
-                "抽取噪声、别名消解与图谱覆盖率限制下游效果"
+                "抽取噪声、别名消解与图谱覆盖率限制下游效果",
+                "知识图谱检索可沿关系路径推理，但三元组抽取、实体链接与图更新是工程瓶颈"
               ],
               "sources": [
                 "graph-rag-survey-2024",
-                "think-on-graph-2023"
+                "think-on-graph-2023",
+                "lightrag-2024",
+                "graphrag-under-fire-2025"
               ]
             },
             {
@@ -1407,11 +2082,14 @@
                 "索引阶段抽取实体、关系并做社区检测与分层摘要",
                 "局部查询沿实体邻域扩展，全局查询用社区摘要回答概括性问题",
                 "图构建与摘要成本高，适合相对静态、需要全局视角的语料",
-                "图结构与向量、关键词检索可并存，按问题类型路由"
+                "图结构与向量、关键词检索可并存，按问题类型路由",
+                "GraphRAG 用实体-关系图与社区摘要支持全局问题，索引成本高、增量难，且对图投毒敏感（GraphRAG under Fire 2025）"
               ],
               "sources": [
                 "graphrag-2024",
-                "graphrag-repo"
+                "graphrag-repo",
+                "lightrag-2024",
+                "graphrag-under-fire-2025"
               ]
             },
             {
@@ -1422,11 +2100,13 @@
                 "叶子为原始块，递归聚类后用 LLM 生成父节点摘要，形成树结构",
                 "树检索可跨层匹配查询粒度，提升长文档整体理解问题",
                 "摘要会压缩细节并可能失真，关键事实仍应回溯原文",
-                "构建成本与更新复杂度高于平面索引，适合稳定长文档"
+                "构建成本与更新复杂度高于平面索引，适合稳定长文档",
+                "层级树（RAPTOR）与图记忆（HippoRAG 2）用多粒度抽象连接局部证据与全局问题，代价是构建与更新成本"
               ],
               "sources": [
                 "raptor-2024",
-                "hipporag-2024"
+                "hipporag-2024",
+                "hipporag2-2025"
               ]
             },
             {
@@ -1437,11 +2117,40 @@
                 "先做 schema 检索与列语义匹配，再生成并校验 SQL，防止语法或越权",
                 "表格可用行列摘要、嵌入与单元检索混合定位，保留表头与单位",
                 "查询结果应附带来源、时间与聚合口径，便于审计",
-                "结构化源与文档证据可融合，但需统一实体与时间语义"
+                "结构化源与文档证据可融合，但需统一实体与时间语义",
+                "表格与数据库问答需要 schema 链接、查询生成与结果校验，不能只把表格文本化"
               ],
               "sources": [
                 "rag-survey-2023",
-                "neo4j-genai-docs"
+                "neo4j-genai-docs",
+                "rag-survey-2024",
+                "text2sql-survey-2024",
+                "spider2-2025"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "图与层级检索",
+              "standard": "能比较 KG、GraphRAG、RAPTOR、LightRAG 与 HippoRAG 2 的索引结构、适用问题与构建成本。"
+            },
+            {
+              "capability": "结构化数据与安全",
+              "standard": "能设计表格/数据库问答的 schema 链接与结果校验，并说明图投毒与更新边界。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "图/层级 RAG 演进与攻击面",
+              "year": 2025,
+              "kind": "预印本",
+              "summary": "GraphRAG 社区摘要、LightRAG 轻量图检索、HippoRAG 2 结构化记忆扩展全局问题；GraphRAG under Fire 揭示图投毒风险。",
+              "sources": [
+                "graphrag-2024",
+                "lightrag-2024",
+                "hipporag2-2025",
+                "graphrag-under-fire-2025",
+                "raptor-2024"
               ]
             }
           ]
@@ -1457,7 +2166,7 @@
             "ColPali",
             "文档理解"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.rag.index",
             "core.mm.vlm"
@@ -1469,7 +2178,8 @@
           "sources": [
             "colpali-2024",
             "visrag-2024",
-            "longrag-2024"
+            "longrag-2024",
+            "mmrag-survey-2025"
           ],
           "units": [
             {
@@ -1480,11 +2190,13 @@
                 "表格需保留行列结构与表头，公式需转为可读文本或 LaTeX",
                 "版面分析识别标题层级、分栏、图注与页眉页脚，避免噪声混入",
                 "Docling、Nougat 等工具把文档转为结构化 Markdown 或 JSON",
-                "纯文本抽取会遗漏图表与空间关系，视觉文档需保留页面图像"
+                "纯文本抽取会遗漏图表与空间关系，视觉文档需保留页面图像",
+                "版面、表格与公式解析质量决定多模态 RAG 上限；OCR 错误会贯穿检索与生成"
               ],
               "sources": [
                 "docling-2024",
-                "nougat-2023"
+                "nougat-2023",
+                "mmrag-survey-2025"
               ]
             },
             {
@@ -1495,11 +2207,13 @@
                 "ColPali 用 VLM 生成多向量页面表示并做后期交互检索",
                 "VisRAG 以页面图像为检索单元，减少 OCR 文本损失",
                 "视觉嵌入需处理分辨率、页数与延迟，索引体积显著大于文本",
-                "检索结果可直接作为多模态模型上下文或再转文本供生成"
+                "检索结果可直接作为多模态模型上下文或再转文本供生成",
+                "页面图像直接嵌入（ColPali）保留版面与图表信息，避免解析损失，但存储与检索延迟更高"
               ],
               "sources": [
                 "colpali-2024",
-                "visrag-2024"
+                "visrag-2024",
+                "mmrag-survey-2025"
               ]
             },
             {
@@ -1510,11 +2224,13 @@
                 "LongRAG 用较长检索单元与长上下文生成器减少检索次数",
                 "分层摘要树把章节级与文档级信息组织为可检索结构",
                 "跨章节问题需要多证据召回与聚合，单块相似度不够",
-                "需报告长上下文下的位置偏置与证据遗漏率"
+                "需报告长上下文下的位置偏置与证据遗漏率",
+                "长文档需分层摘要、检索或两者结合；全局摘要易丢细节，局部检索难回答跨章问题"
               ],
               "sources": [
                 "longrag-2024",
-                "raptor-2024"
+                "raptor-2024",
+                "mmrag-survey-2025"
               ]
             },
             {
@@ -1525,11 +2241,38 @@
                 "检索证据需保留模态类型、页码与区域坐标，便于引用和展示",
                 "图像内容可先转描述再融合，或直接以视觉 token 送入模型",
                 "跨模态证据一致性需校验，如图表数字与文本叙述冲突",
-                "生成回答应标注图像或表格来源，并支持缩略图与定位链接"
+                "生成回答应标注图像或表格来源，并支持缩略图与定位链接",
+                "多模态 RAG 管线需决定何时文本化、视觉检索或混合融合，按任务类型与成本预算选择"
               ],
               "sources": [
                 "visrag-2024",
-                "colpali-2024"
+                "colpali-2024",
+                "mmrag-survey-2025"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "多模态解析与检索",
+              "standard": "能比较文本化解析、视觉页面嵌入（ColPali）与混合检索的精度/成本，设计版面与表格解析管线。"
+            },
+            {
+              "capability": "长文档与融合",
+              "standard": "能设计长文档分层聚合或视觉检索策略，解释跨页推理与信息损失。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "多模态与长文档 RAG",
+              "year": 2025,
+              "kind": "预印本/综述",
+              "summary": "ColPali 与 VisRAG 直接以视觉表示检索页面；LongRAG 结合长上下文；MM-RAG Survey 2025 总结多模态解析、检索与生成路线。",
+              "sources": [
+                "colpali-2024",
+                "visrag-2024",
+                "longrag-2024",
+                "mmrag-survey-2025",
+                "docling-2024"
               ]
             }
           ]
@@ -1545,7 +2288,7 @@
             "ReAct RAG",
             "自主检索"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.prompt.workflow",
             "app.rag.arch"
@@ -1557,7 +2300,9 @@
           "sources": [
             "agentic-rag-survey-2025",
             "react-2022",
-            "ircot-2022"
+            "ircot-2022",
+            "r1-searcher-2025",
+            "deepresearcher-2025"
           ],
           "units": [
             {
@@ -1583,11 +2328,13 @@
                 "IRCoT 用链式思考的中间句指导检索，再用检索内容扩展推理",
                 "多跳查询可基于已发现实体与缺失槽位动态构造",
                 "迭代检索需合并去重证据，并跟踪每条事实的来源",
-                "单跳检索器在多跳基准上召回不足，需专门训练或规划"
+                "单跳检索器在多跳基准上召回不足，需专门训练或规划",
+                "多跳问题需分解子问题、跨轮维护证据与实体；错误子问题会级联污染后续检索"
               ],
               "sources": [
                 "ircot-2022",
-                "multihop-rag-2024"
+                "multihop-rag-2024",
+                "deepresearcher-2025"
               ]
             },
             {
@@ -1598,11 +2345,14 @@
                 "Search-R1 用结果奖励训练模型在推理中调用搜索引擎",
                 "Search-o1 让推理模型按需触发搜索并管理检索文档",
                 "奖励需区分答案正确、检索有效与步数成本，防止过度搜索",
-                "训练环境依赖可复现的搜索引擎与防作弊的检索缓存"
+                "训练环境依赖可复现的搜索引擎与防作弊的检索缓存",
+                "RL 训练搜索策略（Search-R1、R1-Searcher、DeepResearcher）将检索决策内化到策略，依赖可验证奖励与稳定环境"
               ],
               "sources": [
                 "search-r1-2025",
-                "search-o1-2025"
+                "search-o1-2025",
+                "r1-searcher-2025",
+                "deepresearcher-2025"
               ]
             },
             {
@@ -1620,6 +2370,31 @@
                 "anthropic-agents-2024"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "迭代检索设计",
+              "standard": "能设计推理-检索循环、多跳分解与停止条件，控制步数、预算与错误累积。"
+            },
+            {
+              "capability": "搜索策略学习",
+              "standard": "能解释 RL 训练搜索（Search-R1、R1-Searcher、DeepResearcher）的奖励与环境要求，比较多代理编排的代价。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "RL 驱动的自主检索",
+              "year": 2025,
+              "kind": "同行评议与预印本",
+              "summary": "Agentic RAG Survey 整理自主检索范式；Search-R1、Search-o1、R1-Searcher 与 DeepResearcher 覆盖结果奖励 RL、推理期按需搜索、结果监督 RL 与真实网页 RL（其中 R1-Searcher 与综述仍为预印本）；强调可验证奖励、环境复现与成本。",
+              "sources": [
+                "agentic-rag-survey-2025",
+                "search-r1-2025",
+                "r1-searcher-2025",
+                "deepresearcher-2025",
+                "search-o1-2025"
+              ]
+            }
           ]
         },
         {
@@ -1633,19 +2408,23 @@
             "hit@k",
             "faithfulness"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.rag.arch"
           ],
           "related": [
             "ev.eval.rag",
             "ev.eval.judge",
-            "app.product.eval"
+            "app.product.eval",
+            "ev.eval.stats"
           ],
           "sources": [
             "ragas-2023",
             "ares-2023",
-            "ragchecker-2024"
+            "ragchecker-2024",
+            "ragtruth-2024",
+            "crag-benchmark-2024",
+            "rag-enterprises-2024"
           ],
           "units": [
             {
@@ -1656,11 +2435,13 @@
                 "hit@k 与 recall@k 衡量相关文档是否出现在前 k，MRR 关注首个命中位置",
                 "nDCG 考虑分级相关与位置折损，适合多相关文档排序",
                 "检索标签可来自人工、答案跨度或 LLM 标注，需说明口径与噪声",
-                "eRAG 用下游生成收益评估检索质量，接近端到端，但计算成本更高"
+                "eRAG 用下游生成收益评估检索质量，接近端到端，但计算成本更高",
+                "检索评估覆盖 recall/hit/nDCG/MRR，但高召回不等于高生成收益；BRIGHT 展示推理密集型检索的失败"
               ],
               "sources": [
                 "beir-2021",
-                "erag-2024"
+                "erag-2024",
+                "bright-2024"
               ]
             },
             {
@@ -1671,11 +2452,14 @@
                 "faithfulness 衡量回答陈述被上下文蕴含的比例，answer relevance 看是否回应问题",
                 "context precision 与 recall 评估检索内容中有用信息占比与覆盖度",
                 "ARES 用轻量裁判模型加少量标注与置信区间评估各维度",
-                "LLM 裁判有位置、长度与风格偏置，需校准并抽样人工复核"
+                "LLM 裁判有位置、长度与风格偏置，需校准并抽样人工复核",
+                "生成评估分开测忠实性、答案相关性与上下文利用；RAGChecker 与 RAGTruth 支持细粒度诊断"
               ],
               "sources": [
                 "ragas-2023",
-                "ares-2023"
+                "ares-2023",
+                "ragchecker-2024",
+                "ragtruth-2024"
               ]
             },
             {
@@ -1686,11 +2470,15 @@
                 "RGB 测试噪声鲁棒、负例拒答、信息整合与反事实鲁棒",
                 "CRUD-RAG、MultiHop-RAG 与 RAGBench 覆盖中文、多跳与可解释标签",
                 "RAGChecker 用细粒度声明级指标定位检索与生成瓶颈",
-                "端到端分数需与组件指标关联分析，否则难以指导改进"
+                "端到端分数需与组件指标关联分析，否则难以指导改进",
+                "端到端基准覆盖噪声、多跳、拒答与时效，需报告数据分布与评测器"
               ],
               "sources": [
                 "rgb-2023",
-                "crud-rag-2024"
+                "crud-rag-2024",
+                "crag-benchmark-2024",
+                "multihop-rag-2024",
+                "ragbench-2024"
               ]
             },
             {
@@ -1701,11 +2489,39 @@
                 "从日志采样真实问题，按意图、难度与语言分层，保留长尾与对抗样本",
                 "标注需给证据、答案与拒答标准，计算标注者一致性",
                 "在线指标包括任务成功率、引用点击、追问率与投诉，而非只看满意度",
-                "把评测集版本化并接入 CI，防止提示或索引更新悄悄回退"
+                "把评测集版本化并接入 CI，防止提示或索引更新悄悄回退",
+                "企业 RAG 失败常来自数据质量、权限与流程而非模型；离线 rubric 与在线指标需相互校准"
               ],
               "sources": [
                 "ragas-docs",
-                "trec-rag"
+                "trec-rag",
+                "rag-enterprises-2024"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "指标与诊断",
+              "standard": "能选择召回/排序/忠实度/端到端指标，用 RAGChecker 与 RAGTruth 等做组件级归因并报告评测条件。"
+            },
+            {
+              "capability": "评测集与在线闭环",
+              "standard": "能构建含噪声、多跳与拒答的评测集，说明离线 rubric 与在线指标的校准及局限。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "细粒度诊断与端到端基准",
+              "year": 2025,
+              "kind": "同行评议/项目/官方文档",
+              "summary": "RAGChecker、RAGTruth 与 eRAG 把评估细化到组件与原子事实；CRAG、MultiHop-RAG、RGB、BRIGHT 与 RAGBench 提供多维或可解释基准；RAGAS 文档与 TREC RAG Track 推动工程化。",
+              "sources": [
+                "ragchecker-2024",
+                "ragtruth-2024",
+                "erag-2024",
+                "crag-benchmark-2024",
+                "multihop-rag-2024",
+                "ragas-docs"
               ]
             }
           ]
@@ -1721,7 +2537,7 @@
             "permission-aware RAG",
             "增量索引"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.rag.arch",
             "app.rag.index"
@@ -1734,7 +2550,11 @@
           "sources": [
             "poisonedrag-2024",
             "rag-best-practices-2024",
-            "ragcache-2024"
+            "ragcache-2024",
+            "cacheblend-2024",
+            "vcache-2025",
+            "graphrag-under-fire-2025",
+            "cacheprobe-2026"
           ],
           "units": [
             {
@@ -1745,7 +2565,8 @@
                 "在块与向量层附加 ACL 与租户标签，并在查询时做强制过滤",
                 "权限变更需实时传播，缓存与预生成结果同样要校验",
                 "多租户可用物理隔离或命名空间隔离，按合规要求选择",
-                "审计检索与引用日志，检测越权访问异常"
+                "审计检索与引用日志，检测越权访问异常",
+                "权限过滤需贯穿检索、重排、缓存与生成上下文，避免检索后截断与跨租户缓存泄露"
               ],
               "sources": [
                 "pinecone-index-docs",
@@ -1760,7 +2581,8 @@
                 "以内容哈希识别变更块，仅重算受影响解析与嵌入，降低重建成本",
                 "删除文档需同步清理向量、倒排、缓存、摘要与引用元数据",
                 "更新采用版本化与原子切换，避免新旧块混检索造成矛盾",
-                "定期重建索引修复墓碑堆积与图、量化结构漂移"
+                "定期重建索引修复墓碑堆积与图、量化结构漂移",
+                "增量索引、删除与回滚需传播到向量、摘要、图与缓存，并支持重载与版本化"
               ],
               "sources": [
                 "pinecone-delete-docs",
@@ -1775,11 +2597,14 @@
                 "对查询、检索结果与回答分层缓存，需设失效与权限校验",
                 "RAGCache 缓存检索知识的 KV 状态以复用前缀、降低重复计算",
                 "按查询难度路由不同模型与检索深度，控制 p95 延迟",
-                "监控 token、调用次数与索引存储的单位成本，建立预算告警"
+                "监控 token、调用次数与索引存储的单位成本，建立预算告警",
+                "缓存检索结果、KV 前缀与答案可降本，但需处理陈旧、权限、失效与提示缓存侧信道"
               ],
               "sources": [
                 "ragcache-2024",
-                "anthropic-prompt-caching"
+                "anthropic-prompt-caching",
+                "cacheblend-2024",
+                "vcache-2025"
               ]
             },
             {
@@ -1790,13 +2615,85 @@
                 "PoisonedRAG 展示少量恶意文档即可操纵特定问题的检索与回答",
                 "语料入库需来源认证、去重、隔离与异常检测，防止投毒",
                 "检索日志与回答可能泄露成员信息，需访问控制与最小化留存",
-                "把 RAG 纳入 OWASP LLM Top 10 风险清单与红队流程"
+                "把 RAG 纳入 OWASP LLM Top 10 风险清单与红队流程",
+                "知识库投毒、成员推断、图投毒与缓存审计构成 RAG 特有攻击面；需来源认证、去重审查与最小权限"
               ],
               "sources": [
                 "poisonedrag-2024",
-                "mia-rag-2025"
+                "mia-rag-2025",
+                "graphrag-under-fire-2025",
+                "cacheprobe-2026"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "权限与生命周期",
+              "standard": "能设计贯穿检索、重排、缓存与生成的权限过滤，以及增量索引、删除传播与版本化。"
+            },
+            {
+              "capability": "成本与安全治理",
+              "standard": "能估算缓存与索引成本，识别投毒、成员推断、图投毒与缓存侧信道并设计防护。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "RAG 缓存、隔离与安全治理",
+              "year": 2026,
+              "kind": "预印本/官方文档",
+              "summary": "RAGCache、CacheBlend 与 vCache 降低检索与 KV 成本；CacheProbe 与提示缓存审计揭示隔离风险；MIA-RAG 与 GraphRAG under Fire 展示隐私与投毒攻击。",
+              "sources": [
+                "ragcache-2024",
+                "cacheblend-2024",
+                "vcache-2025",
+                "cacheprobe-2026",
+                "mia-rag-2025",
+                "graphrag-under-fire-2025"
+              ]
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "capability": "检索与排序建模",
+          "standard": "能推导 BM25、双塔、交叉编码器与 ANN 的复杂度与代价，按语料与延迟预算选择稀疏/稠密/混合、HNSW/IVF/DiskANN 与重排管线，并说明召回-延迟-内存权衡。"
+        },
+        {
+          "capability": "证据化生成与评测",
+          "standard": "能设计分块、查询理解、证据核验与引用策略，用 recall@k、nDCG、忠实度与端到端基准诊断 RAG 失败，并区分预印本与同行评议证据。"
+        },
+        {
+          "capability": "生产治理",
+          "standard": "能设计权限过滤、增量索引、删除传播、缓存与投毒防护，并量化成本、延迟与安全边界。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "Agentic、图与多模态检索的规模化",
+          "year": 2025,
+          "kind": "综述/预印本",
+          "summary": "GraphRAG/LightRAG/HippoRAG 2、ColPali/VisRAG、Agentic RAG 与 RL 搜索把检索增强扩展到结构化、多模态与多跳；索引构建与调用成本仍是瓶颈。",
+          "sources": [
+            "graphrag-2024",
+            "lightrag-2024",
+            "hipporag2-2025",
+            "colpali-2024",
+            "agentic-rag-survey-2025",
+            "search-r1-2025"
+          ]
+        },
+        {
+          "title": "混合检索与评测可信度争议",
+          "year": 2026,
+          "kind": "预印本/综述",
+          "summary": "BM25 at Scale 与 Fusion Tax 对“稠密优于稀疏”“混合总更好”提出条件化反例；RAGChecker、RAGTruth 与 BRIGHT 要求细粒度诊断并报告评测条件。",
+          "sources": [
+            "bm25-scale-2026",
+            "fusion-tax-2026",
+            "ragchecker-2024",
+            "ragtruth-2024",
+            "bright-2024"
           ]
         }
       ]
@@ -1818,7 +2715,7 @@
             "LLM API",
             "流式输出"
           ],
-          "status": "practice",
+          "status": "published",
           "requires": [
             "app.prompt.basics"
           ],
@@ -1830,7 +2727,11 @@
           "sources": [
             "anthropic-streaming-docs",
             "anthropic-prompt-caching",
-            "openai-function-calling"
+            "openai-function-calling",
+            "prompt-cache-2023",
+            "auditing-prompt-caching-2025",
+            "openai-vision-docs",
+            "anthropic-vision-docs"
           ],
           "units": [
             {
@@ -1841,11 +2742,14 @@
                 "系统、用户与助手消息构成对话历史，工具结果以特定角色或块回传",
                 "温度、最大输出、停止序列与工具选择等参数直接改变模型行为",
                 "不同供应商在字段、多模态块与工具格式上存在差异，需适配层",
-                "记录请求 ID、模型版本与用量，便于复现与计费核对"
+                "记录请求 ID、模型版本与用量，便于复现与计费核对",
+                "多模态内容块、工具定义与系统提示格式因供应商而异，网关需适配并记录模型版本与用量"
               ],
               "sources": [
                 "anthropic-tool-use",
-                "openai-function-calling"
+                "openai-function-calling",
+                "openai-vision-docs",
+                "anthropic-vision-docs"
               ]
             },
             {
@@ -1856,7 +2760,8 @@
                 "SSE 事件包含增量文本、工具参数片段、结束原因与用量统计",
                 "客户端需按事件类型重组内容，并处理半截 JSON 与连接中断",
                 "流式输出无法事后撤回，界面需提示生成中状态并支持停止",
-                "缓存前缀、排队与首 token 延迟是体验指标，不只是总延迟"
+                "缓存前缀、排队与首 token 延迟是体验指标，不只是总延迟",
+                "取消、断线与幂等重试需配合服务端状态；半截 JSON 与工具参数需缓冲或增量解析"
               ],
               "sources": [
                 "anthropic-streaming-docs",
@@ -1871,7 +2776,8 @@
                 "区分 429/5xx 等可重试错误与 4xx 参数或权限错误，采用不同处理",
                 "指数退避加抖动并尊重 Retry-After，避免惊群导致二次拥塞",
                 "为请求设置超时、预算与幂等键，防止重复扣费或重复副作用",
-                "降级到备用模型、缓存答案或排队队列，并监控错误预算"
+                "降级到备用模型、缓存答案或排队队列，并监控错误预算",
+                "超时、重试与幂等键需区分只读与有副作用调用；退避抖动与预算上限防止重试放大拥塞"
               ],
               "sources": [
                 "anthropic-rate-limits",
@@ -1886,11 +2792,38 @@
                 "区分输入、输出、缓存写入与缓存读取的计费倍率及有效期",
                 "Prompt caching 复用稳定前缀，降低长系统提示与文档的重复开销",
                 "Batch API 以更高延迟换取折扣，适合离线评测与批量处理",
-                "通过用量日志把成本归因到功能与租户，设置配额与成本告警"
+                "通过用量日志把成本归因到功能与租户，设置配额与成本告警",
+                "提示缓存命中计费、TTL 与批处理折扣共同决定单位任务成本；提示缓存还带来计时侧信道与隐私风险"
               ],
               "sources": [
                 "anthropic-prompt-caching",
-                "anthropic-batch-docs"
+                "anthropic-batch-docs",
+                "prompt-cache-2023",
+                "auditing-prompt-caching-2025"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "API 协议与流式",
+              "standard": "能设计消息、工具与多模态请求适配层与流式组装，处理取消、半截 JSON 与错误语义。"
+            },
+            {
+              "capability": "成本与韧性",
+              "standard": "能解释缓存与批处理计费、限流重试与幂等，估算容量与单位成本。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "提示缓存计费与缓存审计",
+              "year": 2025,
+              "kind": "同行评议/官方文档",
+              "summary": "Anthropic 与 OpenAI 文档把提示缓存、批处理与流式参数标准化；ICML 2025 的提示缓存审计研究与 SAGAI 2026 的 CacheProbe 暴露跨用户时序侧信道。",
+              "sources": [
+                "anthropic-prompt-caching",
+                "anthropic-batch-docs",
+                "auditing-prompt-caching-2025",
+                "openai-streaming-docs"
               ]
             }
           ]
@@ -1906,7 +2839,7 @@
             "cache",
             "应用架构"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.prompt.workflow",
             "app.rag.arch"
@@ -1919,7 +2852,10 @@
           "sources": [
             "anthropic-agents-2024",
             "route-llm-2024",
-            "langgraph-docs"
+            "langgraph-docs",
+            "model-routing-survey-2026",
+            "cacheprobe-2026",
+            "otel-genai"
           ],
           "units": [
             {
@@ -1930,11 +2866,14 @@
                 "API 网关负责鉴权、限流、租户隔离与请求日志",
                 "编排层管理工作流、状态、重试与工具调用，避免散落在业务代码",
                 "模型抽象层统一供应商协议、模型版本与参数配置",
-                "数据层承载会话、向量索引、工件与审计日志，需一致性设计"
+                "数据层承载会话、向量索引、工件与审计日志，需一致性设计",
+                "可观测层通过统一 trace 与指标贯通网关、编排、检索与模型调用，支撑容量与质量治理"
               ],
               "sources": [
                 "langgraph-docs",
-                "anthropic-agents-2024"
+                "anthropic-agents-2024",
+                "otel-genai",
+                "langfuse-docs"
               ]
             },
             {
@@ -1945,11 +2884,13 @@
                 "RouteLLM 用偏好数据训练路由器，在强模型与弱模型间按预算动态选择",
                 "路由器可用规则、分类器或 LLM 打分，需置信度与兜底策略",
                 "RouterBench 提供多模型路由评估，关注质量-成本帕累托前沿",
-                "路由决策需记录并离线回放，防止分布漂移导致降级"
+                "路由决策需记录并离线回放，防止分布漂移导致降级",
+                "2024–2026 从偏好学习路由器扩展到多模型通用路由与级联；误判需兜底并记录决策以便回放"
               ],
               "sources": [
                 "route-llm-2024",
-                "routerbench-2024"
+                "routerbench-2024",
+                "model-routing-survey-2026"
               ]
             },
             {
@@ -1960,11 +2901,14 @@
                 "精确前缀缓存复用 KV 与提示，语义缓存按嵌入相似度复用历史答案",
                 "缓存键需包含模型版本、提示版本、用户权限与上下文指纹",
                 "语义缓存存在误命中与陈旧答案风险，需阈值、失效与人工校验",
-                "对个性化与敏感内容禁用共享缓存，避免跨用户泄露"
+                "对个性化与敏感内容禁用共享缓存，避免跨用户泄露",
+                "语义缓存存在误命中、陈旧与跨用户风险；提示缓存侧信道与网关隔离审计要求缓存键包含权限、租户与版本"
               ],
               "sources": [
                 "mean-cache-2024",
-                "vcache-2025"
+                "vcache-2025",
+                "auditing-prompt-caching-2025",
+                "cacheprobe-2026"
               ]
             },
             {
@@ -1982,6 +2926,30 @@
                 "anthropic-rate-limits"
               ]
             }
+          ],
+          "outcomes": [
+            {
+              "capability": "分层与路由",
+              "standard": "能设计网关、编排、能力、数据与可观测分层，选择路由与级联策略并设计兜底。"
+            },
+            {
+              "capability": "缓存与降级",
+              "standard": "能设计语义与提示缓存键、TTL、隔离与降级链，分析误命中、陈旧与成本收益。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "动态路由与缓存隔离",
+              "year": 2026,
+              "kind": "同行评议/研讨会论文",
+              "summary": "TMLR 2026 动态路由与级联综述系统化路由；IPDPS 2025 的 MeanCache、ICLR 2026 的 vCache、ICML 2025 的缓存审计与 SAGAI 2026 的 CacheProbe 推进缓存隔离与正确性。",
+              "sources": [
+                "model-routing-survey-2026",
+                "cacheprobe-2026",
+                "mean-cache-2024",
+                "vcache-2025"
+              ]
+            }
           ]
         },
         {
@@ -1995,19 +2963,26 @@
             "long-term memory",
             "会话状态"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.prompt.context",
             "app.product.architecture"
           ],
           "related": [
             "agt.found.memory",
-            "app.rag.arch"
+            "app.rag.arch",
+            "agt.harness.context"
           ],
           "sources": [
             "memgpt-2023",
             "longmemeval-2024",
-            "mem0-2025"
+            "mem0-2025",
+            "a-mem-2025",
+            "memory-survey-2024",
+            "awm-2024",
+            "llm-agents-mooc-2024",
+            "generative-agents",
+            "reflexion-2023"
           ],
           "units": [
             {
@@ -2018,11 +2993,14 @@
                 "保留近期轮次与关键槽位，历史按需摘要而非全量堆叠",
                 "任务状态机跟踪步骤、工具结果与待确认项，避免只靠自然语言历史",
                 "压缩会丢失细节，重要实体与用户约束应结构化保存",
-                "多标签页与多端会话需定义状态合并与同步规则"
+                "多标签页与多端会话需定义状态合并与同步规则",
+                "短期记忆是上下文预算与状态机问题；分层（工作记忆/会话状态/外部工件）比全量堆叠更可控"
               ],
               "sources": [
                 "memgpt-2023",
-                "anthropic-context-windows"
+                "anthropic-context-windows",
+                "memory-survey-2024",
+                "anthropic-context"
               ]
             },
             {
@@ -2033,11 +3011,14 @@
                 "写入策略决定记什么：显式用户偏好、稳定事实与可复用经验优先",
                 "记忆条目需带来源、时间、作用域与置信度，支持冲突消解",
                 "Mem0 等系统以抽取-存储-检索管线管理多类长期记忆",
-                "召回需结合时间衰减、重要性与语义相似度，并限制注入数量"
+                "召回需结合时间衰减、重要性与语义相似度，并限制注入数量",
+                "长期记忆写入需抽取、冲突消解、来源与置信度；Mem0 与 A-MEM 探索图化与自组织记忆，但评估与隐私仍不成熟"
               ],
               "sources": [
                 "mem0-2025",
-                "memorybank-2023"
+                "memorybank-2023",
+                "a-mem-2025",
+                "memory-survey-2024"
               ]
             },
             {
@@ -2048,11 +3029,14 @@
                 "Generative Agents 用记忆流记录事件，并按新近、重要与相关检索",
                 "反思把零散观察综合为高层判断，减少每次从原始事件推理",
                 "经验条目需可归因与可更新，避免错误经验固化放大",
-                "跨任务共享记忆要有隔离与遗忘机制，防止污染"
+                "跨任务共享记忆要有隔离与遗忘机制，防止污染",
+                "情节记忆与经验复用（Generative Agents、Reflexion、AWM）支持跨任务迁移，但错误经验会固化，需要隔离、淘汰与验证"
               ],
               "sources": [
                 "generative-agents",
-                "reflexion-2023"
+                "reflexion-2023",
+                "awm-2024",
+                "a-mem-2025"
               ]
             },
             {
@@ -2063,11 +3047,40 @@
                 "LongMemEval 评估信息抽取、多会话推理、知识更新与时间推理",
                 "指标包括召回准确、过时信息抑制与错误改写率",
                 "用户应能查看、纠正与删除记忆，删除需传播到摘要与缓存",
-                "记忆是隐私敏感数据，需最小化收集与加密存储"
+                "记忆是隐私敏感数据，需最小化收集与加密存储",
+                "记忆评估覆盖抽取、多会话推理、知识更新与时间推理（LongMemEval）；删除与更正需传播到摘要、索引与缓存"
               ],
               "sources": [
                 "longmemeval-2024",
-                "mem0-2025"
+                "mem0-2025",
+                "memory-survey-2024",
+                "llm-agents-mooc-2024",
+                "locomo-2024"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "记忆架构设计",
+              "standard": "能区分短期、长期与情节记忆并设计写入、抽取、召回、更新与遗忘流程，划清与 Agent 上下文的边界。"
+            },
+            {
+              "capability": "记忆评估与隐私",
+              "standard": "能设计 LongMemEval 类评估与删除传播，分析记忆投毒、过时信息与隐私风险。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "可扩展记忆与长期对话评估",
+              "year": 2025,
+              "kind": "同行评议/综述",
+              "summary": "Mem0（ECAI 2025）与 A-MEM（NeurIPS 2025）探索可扩展与自组织记忆，AWM（ICML 2025）归纳可复用工作流；Memory Survey（ACM TOIS 2025）系统分类记忆机制；LongMemEval 评估长期交互中的抽取、多会话推理与知识更新。",
+              "sources": [
+                "mem0-2025",
+                "a-mem-2025",
+                "memory-survey-2024",
+                "longmemeval-2024",
+                "awm-2024"
               ]
             }
           ]
@@ -2083,7 +3096,7 @@
             "regression testing",
             "LLM-as-a-judge"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.product.architecture",
             "app.rag.eval"
@@ -2091,12 +3104,21 @@
           "related": [
             "ev.eval.judge",
             "ev.eval.theory",
-            "app.prompt.optimization"
+            "app.prompt.optimization",
+            "ev.eval.stats"
           ],
           "sources": [
             "anthropic-develop-tests",
             "mtbench-2023",
-            "promptfoo-docs"
+            "promptfoo-docs",
+            "llm-judge-survey-2024",
+            "prometheus-2-2024",
+            "errorbars-2024",
+            "inspect-docs",
+            "arena-2024",
+            "self-preference-2024",
+            "psychometric-judge-2026",
+            "se-judge-2025"
           ],
           "units": [
             {
@@ -2107,11 +3129,14 @@
                 "按意图、难度、语言与渠道分层采样，保留真实用户表达与上下文",
                 "为每条样本定义输入、期望行为、可接受答案与评分细则",
                 "纳入历史失败与对抗样例形成回归集，定期补充新分布",
-                "调参集与最终评测集分离，避免过拟合与基准污染"
+                "调参集与最终评测集分离，避免过拟合与基准污染",
+                "分层采样需考虑样本量与统计功效；评测集需版本化并定期审计污染"
               ],
               "sources": [
                 "anthropic-develop-tests",
-                "promptfoo-docs"
+                "promptfoo-docs",
+                "errorbars-2024",
+                "arena-2024"
               ]
             },
             {
@@ -2122,11 +3147,17 @@
                 "能用程序判定的格式、检索命中与工具调用优先用规则",
                 "LLM 裁判需明确 rubric、参考证据与评分档位，并校准位置偏置",
                 "人工抽检用于建立金标与监控裁判漂移，报告一致性系数",
-                "对主观体验质量采用成对比较胜率而非绝对分"
+                "对主观体验质量采用成对比较胜率而非绝对分",
+                "LLM 裁判存在位置、冗长、自我偏好与对自家输出的识别偏差；可用开源裁判模型（Prometheus 2）、多裁判与人工抽检校准"
               ],
               "sources": [
                 "mtbench-2023",
-                "anthropic-develop-tests"
+                "anthropic-develop-tests",
+                "llm-judge-survey-2024",
+                "prometheus-2-2024",
+                "self-preference-2024",
+                "psychometric-judge-2026",
+                "se-judge-2025"
               ]
             },
             {
@@ -2137,11 +3168,14 @@
                 "为关键指标设置阈值与最大退化容忍，并区分阻断项与告警项",
                 "在预发环境回放固定集合并比对基线，记录差异与统计显著性",
                 "模型升级、提示变更与索引重建都触发门禁，支持一键回滚",
-                "门禁需控制运行成本与时长，采用分层抽样和并行评测"
+                "门禁需控制运行成本与时长，采用分层抽样和并行评测",
+                "门禁阈值需考虑抽样方差与置信区间，避免把噪声当回归；可用 Inspect/promptfoo 组织评测与回放"
               ],
               "sources": [
                 "promptfoo-docs",
-                "anthropic-develop-tests"
+                "anthropic-develop-tests",
+                "errorbars-2024",
+                "inspect-docs"
               ]
             },
             {
@@ -2152,11 +3186,40 @@
                 "小流量金丝雀先观察错误率、延迟与成本，再逐步放量",
                 "在线指标包括任务完成、追问率、采纳率、投诉与人工接管率",
                 "建立失败案例回流通道，把线上问题转成离线回归集",
-                "防止指标博弈：质量、成本与延迟需联合设约束"
+                "防止指标博弈：质量、成本与延迟需联合设约束",
+                "在线实验（金丝雀/A-B）与用户反馈应回流离线集；质量、成本与延迟需联合约束，防指标博弈"
               ],
               "sources": [
                 "promptfoo-docs",
-                "anthropic-develop-tests"
+                "anthropic-develop-tests",
+                "arena-2024",
+                "errorbars-2024"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "评测设计",
+              "standard": "能构建分层评测集、选择规则/裁判/人工评审并校准位置、冗长与自我偏好。"
+            },
+            {
+              "capability": "门禁与在线实验",
+              "standard": "能设计带统计不确定性的 CI 门禁与金丝雀/A-B 实验，形成失败回流闭环。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "LLM 裁判校准与统计门禁",
+              "year": 2026,
+              "kind": "同行评议/预印本/官方文档",
+              "summary": "LLM-as-a-Judge 综述（The Innovation 2026）、Prometheus 2（EMNLP 2024）、self-preference 与心理测量研究刻画裁判偏差；Error Bars 提醒抽样方差；Inspect 与 promptfoo 将评测工程化。",
+              "sources": [
+                "llm-judge-survey-2024",
+                "prometheus-2-2024",
+                "self-preference-2024",
+                "psychometric-judge-2026",
+                "errorbars-2024",
+                "promptfoo-docs"
               ]
             }
           ]
@@ -2172,7 +3235,7 @@
             "内容安全",
             "AI 合规"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.prompt.injection",
             "app.product.architecture"
@@ -2185,7 +3248,17 @@
           "sources": [
             "owasp-llm-top10",
             "nist-ai-rmf",
-            "gdpr"
+            "gdpr",
+            "wildguard-2024",
+            "harmbench-2024",
+            "mia-rag-2025",
+            "nist-sp-800-61r3",
+            "llamaguard-2023",
+            "nemo-guardrails-2023",
+            "guardrails-2024",
+            "nist-genai-600-1-2024",
+            "eu-ai-act-2024",
+            "iso-42001-2023"
           ],
           "units": [
             {
@@ -2196,11 +3269,16 @@
                 "按危害类型与严重度建立风险矩阵，明确拒绝、降级与升级人工的阈值",
                 "区分禁止内容、受控内容与需披露内容，避免一刀切影响体验",
                 "政策应覆盖模型输出、工具调用与生成文件的全链路",
-                "参考 OWASP LLM Top 10 与 NIST AI RMF 建立控制项清单"
+                "参考 OWASP LLM Top 10 与 NIST AI RMF 建立控制项清单",
+                "风险矩阵需覆盖提示注入、过度代理、供应链与隐私；政策要落到入口、工具与输出三个拦截点"
               ],
               "sources": [
                 "owasp-llm-top10",
-                "nist-ai-rmf"
+                "nist-ai-rmf",
+                "nist-prompt-injection-taxonomy-2026",
+                "nist-genai-600-1-2024",
+                "eu-ai-act-2024",
+                "gdpr"
               ]
             },
             {
@@ -2211,11 +3289,19 @@
                 "Llama Guard 等安全分类器可对输入输出按风险政策打标",
                 "NeMo Guardrails 用可编程对话护栏约束主题、动作与工具调用",
                 "多级过滤减少误杀：先规则与轻量模型，再对高风险样本复核",
-                "护栏存在漏检与误报，需用对抗集与人工复核持续调优"
+                "护栏存在漏检与误报，需用对抗集与人工复核持续调优",
+                "安全分类器与可编程护栏需应对越狱、RAG 上下文脆化与误杀；用 HarmBench 等对抗基准校准"
               ],
               "sources": [
                 "llamaguard-2023",
-                "nemo-guardrails-2023"
+                "nemo-guardrails-2023",
+                "guardrails-2024",
+                "wildguard-2024",
+                "harmbench-2024",
+                "xstest-2023",
+                "mia-rag-2025",
+                "nist-genai-600-1-2024",
+                "eu-ai-act-2024"
               ]
             },
             {
@@ -2226,11 +3312,16 @@
                 "不向第三方模型发送超范围个人信息，必要时脱敏或本地处理",
                 "日志与训练数据需最小化、加密、限权并设定保留期",
                 "防范模型与 RAG 记忆泄露：抽取攻击、成员推断与越权检索",
-                "对接 GDPR、EU AI Act 等要求，提供访问、更正与删除机制"
+                "对接 GDPR、EU AI Act 等要求，提供访问、更正与删除机制",
+                "RAG、记忆与日志增加泄露面；成员推断与抽取攻击要求数据最小化、权限隔离、保留期与删除传播"
               ],
               "sources": [
                 "gdpr",
-                "extract-training-2020"
+                "extract-training-2020",
+                "mia-rag-2025",
+                "eu-ai-act-2024",
+                "nist-genai-600-1-2024",
+                "scalable-extract-2023"
               ]
             },
             {
@@ -2241,11 +3332,44 @@
                 "记录何时用哪个模型处理了哪些数据与调用了哪些工具",
                 "对第三方模型、库与数据集做来源审查、版本锁定与漏洞监控",
                 "建立事件分级、遏制、通知与复盘流程，保留证据链",
-                "高风险场景进行红队与上线前评估，保留模型卡与决策记录"
+                "高风险场景进行红队与上线前评估，保留模型卡与决策记录",
+                "供应链（模型/数据/工具）审查与版本锁定、事件响应与审计证据链；高风险场景上线前红队与评估"
               ],
               "sources": [
                 "nist-genai-600-1-2024",
-                "eu-ai-act-2024"
+                "eu-ai-act-2024",
+                "nist-sp-800-61r3",
+                "nist-ai-rmf",
+                "gdpr",
+                "owasp-llm-top10",
+                "iso-42001-2023",
+                "slsa"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "政策与护栏",
+              "standard": "能把风险政策落成输入、工具与输出拦截点，选择规则、分类器与模型护栏并校准误报漏报。"
+            },
+            {
+              "capability": "隐私合规与治理",
+              "standard": "能设计数据最小化、删除传播、审计与事故响应，映射 OWASP、NIST 与 EU AI Act 等要求。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "护栏鲁棒性、隐私攻击与合规标准",
+              "year": 2025,
+              "kind": "同行评议/标准/报告",
+              "summary": "WildGuard 与 HarmBench 提供开放护栏与红队基准；MIA-RAG 展示检索系统成员推断；NIST GenAI Profile、EU AI Act 与 NIST SP 800-61r3 明确风险治理与事件响应。",
+              "sources": [
+                "wildguard-2024",
+                "harmbench-2024",
+                "mia-rag-2025",
+                "nist-genai-600-1-2024",
+                "eu-ai-act-2024",
+                "nist-sp-800-61r3"
               ]
             }
           ]
@@ -2253,27 +3377,38 @@
         {
           "id": "app.product.delivery",
           "title": "需求、交付与体验",
-          "summary": "把 LLM 能力交付为产品，需要从真实问题定义需求、设计可纠错的交互、管理期望与不确定性，并以迭代方式验证价值、可用性与运营成本。",
+          "summary": "把 LLM 能力交付为产品，需要从真实问题定义需求、设计可纠错的交互、管理期望与不确定性，并以可观测性、评测门禁与迭代运营持续验证价值、可用性与成本。",
           "aliases": [
             "LLM product",
             "产品交付",
             "AI UX",
             "需求分析",
-            "用户体验"
+            "用户体验",
+            "LLM observability",
+            "应用可观测性",
+            "tracing"
           ],
-          "status": "pending",
+          "status": "published",
           "requires": [
             "app.product.eval"
           ],
           "related": [
             "app.product.memory",
             "app.rag.arch",
-            "ev.eval.agent"
+            "ev.eval.agent",
+            "agt.infra.observability",
+            "ev.eval.stats"
           ],
           "sources": [
             "apple-hig-ml",
             "anthropic-agents-2024",
-            "promptfoo-docs"
+            "pair-guidebook",
+            "microsoft-hax",
+            "otel-genai",
+            "langfuse-docs",
+            "sre-book",
+            "nist-sp-800-61r3",
+            "anthropic-develop-tests"
           ],
           "units": [
             {
@@ -2284,11 +3419,14 @@
                 "用任务成功率、时间节省与错误成本定义问题，而非追逐模型能力",
                 "判断容错度：高容错适合生成，低容错需检索、规则或人工复核",
                 "明确输入缺失、长尾与多语言场景的处理策略",
-                "先做小范围原型与基线对比，验证相对旧方案的真实增益"
+                "先做小范围原型与基线对比，验证相对旧方案的真实增益",
+                "问题定义需明确用户能力边界、失败代价与人工接管点，参照 People + AI Guidebook 的能力/置信度框架"
               ],
               "sources": [
                 "anthropic-agents-2024",
-                "apple-hig-ml"
+                "apple-hig-ml",
+                "pair-guidebook",
+                "anthropic-develop-tests"
               ]
             },
             {
@@ -2299,11 +3437,14 @@
                 "流式展示生成过程，但提供停止、重新生成与编辑入口",
                 "对不确定或检索得来的内容展示来源与置信提示，允许用户核实",
                 "提供结构化输入与澄清问题，减少模糊需求导致的失败",
-                "错误恢复优先于完美主义：让用户修正而非从头重来"
+                "错误恢复优先于完美主义：让用户修正而非从头重来",
+                "参照 People + AI Guidebook 与 HAX 人机交互准则，明确能力、置信度与人工接管入口"
               ],
               "sources": [
                 "apple-hig-ml",
-                "anthropic-agents-2024"
+                "anthropic-agents-2024",
+                "pair-guidebook",
+                "microsoft-hax"
               ]
             },
             {
@@ -2314,11 +3455,13 @@
                 "先用脚本与固定样例跑通端到端，再接入真实流量与权限",
                 "影子模式并行比较新方案，观察差异后再切换",
                 "建立发布检查清单：模型版本、提示、评测、监控与回滚",
-                "每次迭代聚焦一个变量，控制变更范围以便归因"
+                "每次迭代聚焦一个变量，控制变更范围以便归因",
+                "先影子模式与小流量验证，再灰度放量；每次变更保留提示、模型与索引版本及回滚点"
               ],
               "sources": [
                 "promptfoo-docs",
-                "anthropic-develop-tests"
+                "anthropic-develop-tests",
+                "pair-guidebook"
               ]
             },
             {
@@ -2329,13 +3472,98 @@
                 "仪表盘同时展示 p95 延迟、错误率、token 成本与任务成功率",
                 "按功能与租户核算成本，设置预算与异常用量告警",
                 "收集用户评分、纠错与未解决请求，定期标注并回流评测",
-                "跟进模型更新与供应商变更，做兼容性与回归评估"
+                "跟进模型更新与供应商变更，做兼容性与回归评估",
+                "线上以 SLO 管理延迟与可用性，追踪 token 成本与质量漂移；模型更新需回归与回滚"
               ],
               "sources": [
                 "anthropic-develop-tests",
+                "apple-hig-ml",
+                "otel-genai",
+                "sre-book",
+                "langfuse-docs"
+              ]
+            },
+            {
+              "id": "app.product.delivery.observability",
+              "title": "可观测性、追踪与事故响应",
+              "summary": "上线后的 LLM 应用需要以 trace、指标与日志刻画每次调用、检索与工具的质量、延迟和成本；可观测性把离线评测与线上反馈连接起来，并为模型、提示或索引变更的事故响应提供证据链。",
+              "keypoints": [
+                "按 OpenTelemetry GenAI 语义约定记录 span、模型、token 用量、工具调用与检索来源，敏感内容需脱敏与采样",
+                "仪表盘覆盖 p95/p99 延迟、TTFT、错误率、token 成本、检索命中与任务成功率，并按功能与租户归因",
+                "把用户反馈、低评分与失败轨迹回流为回归用例，用在线评测与影子回放监控质量漂移",
+                "建立告警、降级、回滚与无责复盘流程，变更前后保留提示、模型与索引版本及审计日志"
+              ],
+              "sources": [
+                "otel-genai",
+                "langfuse-docs",
+                "sre-book",
+                "anthropic-develop-tests",
+                "nist-sp-800-61r3"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "需求与体验",
+              "standard": "能定义任务边界与失败代价，设计可纠正、渐进披露与人工接管的交互。"
+            },
+            {
+              "capability": "可观测性与迭代",
+              "standard": "能设计 trace、指标与 SLO、影子回放与灰度回滚，并组织事故复盘与持续改进。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "可观测性标准与生产运营",
+              "year": 2025,
+              "kind": "标准/报告/文档",
+              "summary": "OpenTelemetry GenAI 语义约定统一模型、工具与检索遥测；Langfuse 等 LLM 可观测性平台连接追踪与评估；NIST SP 800-61r3 与 SRE 实践规范事件响应。",
+              "sources": [
+                "otel-genai",
+                "langfuse-docs",
+                "sre-book",
+                "nist-sp-800-61r3",
                 "apple-hig-ml"
               ]
             }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "capability": "应用架构与成本控制",
+          "standard": "能设计网关/编排/检索/记忆分层，选择路由、缓存与降级策略，用 token 计费、缓存 TTL 与容量模型估算单位任务成本，并识别缓存侧信道与权限风险。"
+        },
+        {
+          "capability": "评估、安全与交付",
+          "standard": "能构建分层评测集、校准 LLM 裁判、设置统计门禁与在线实验；能设计输入输出护栏、隐私与事件响应流程，并把可观测性（trace/指标/审计）接入交付闭环。"
+        }
+      ],
+      "frontier": [
+        {
+          "title": "路由、记忆与评测校准",
+          "year": 2025,
+          "kind": "综述/预印本",
+          "summary": "动态路由综述、Mem0/A-MEM 记忆与 LLM-as-a-Judge 偏差及心理测量研究推动应用从经验调参走向可校准的评测与成本控制。",
+          "sources": [
+            "model-routing-survey-2026",
+            "mem0-2025",
+            "a-mem-2025",
+            "llm-judge-survey-2024",
+            "psychometric-judge-2026"
+          ]
+        },
+        {
+          "title": "缓存隔离、隐私与可观测性标准化",
+          "year": 2025,
+          "kind": "预印本/标准",
+          "summary": "提示缓存侧信道与网关隔离审计、RAG 成员推断、OpenTelemetry GenAI 语义约定与 NIST SP 800-61r3 把生产安全与事故响应纳入应用架构。",
+          "sources": [
+            "auditing-prompt-caching-2025",
+            "cacheprobe-2026",
+            "mia-rag-2025",
+            "otel-genai",
+            "nist-sp-800-61r3"
           ]
         }
       ]
