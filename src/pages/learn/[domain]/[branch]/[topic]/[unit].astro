@@ -11,7 +11,7 @@ import {
 import { getHandbook, bodyLength, readingMinutes, renderHandbook } from '../../../../../lib/theory'
 
 export async function getStaticPaths() {
-  const prefixDomain: Record<string, string> = { fnd: 'foundations', core: 'core' }
+  const prefixDomain: Record<string, string> = { fnd: 'foundations', core: 'core', sys: 'systems', app: 'apps', agt: 'agents', ev: 'eval' }
   const entries = await getCollection('handbook', ({ data }) => data.kind === 'unit' && data.status !== 'draft')
   return entries.map((entry) => {
     const [prefix, branch, topic, unit] = entry.data.uid.split('.')

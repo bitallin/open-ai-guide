@@ -170,31 +170,39 @@
 
 大模型系统与基础设施  /learn/systems/
   AI 计算与硬件基础  #hw
-    sys.hw.gpu GPU 架构与性能模型 · 4 单元  ← fnd.eng.os、fnd.dl.architecture
+    sys.hw.gpu GPU 架构与性能模型 · 5 单元  ← fnd.eng.os、fnd.dl.architecture
+    sys.hw.precision 低精度数值格式与训练数值 · 4 单元  ← sys.hw.gpu
     sys.hw.accelerators 专用加速器与互联 · 4 单元  ← sys.hw.gpu、fnd.eng.networks
-    sys.hw.kernels GPU 编程与算子 · 4 单元  ← fnd.eng.os、core.arch.attention、sys.hw.gpu
-    sys.hw.compilers 计算图与编译器 · 4 单元  ← fnd.dl.pytorch、fnd.eng.os
-    sys.hw.measure 性能剖析、基准与能耗 · 4 单元  ← sys.hw.gpu
-    sys.hw.storage 存储层次与数据供给 · 4 单元  ← sys.hw.gpu、fnd.eng.os
+    sys.hw.kernels GPU 编程与算子 · 5 单元  ← fnd.eng.os、core.arch.attention、sys.hw.gpu
+    sys.hw.compilers 计算图与编译器 · 5 单元  ← fnd.dl.pytorch、fnd.eng.os
+    sys.hw.autokernel 自动化内核生成与优化 · 4 单元  ← sys.hw.kernels、sys.hw.compilers
+    sys.hw.measure 性能剖析、基准与能耗 · 5 单元  ← sys.hw.gpu
+    sys.hw.storage 存储层次与数据供给 · 5 单元  ← sys.hw.gpu、fnd.eng.os
   大模型训练系统  #train
     sys.train.parallel 并行策略 · 5 单元  ← fnd.eng.networks、core.arch.attention
+    sys.train.moe 混合专家（MoE）训练系统 · 4 单元  ← sys.train.parallel、sys.train.communication
     sys.train.memory 显存管理与重计算 · 4 单元  ← sys.train.parallel、fnd.dl.training
-    sys.train.communication 集合通信与重叠 · 4 单元  ← fnd.eng.networks、sys.hw.accelerators、sys.train.parallel
-    sys.train.frameworks 训练框架 · 4 单元  ← sys.train.parallel、sys.train.memory、sys.train.communication
-    sys.train.cluster 集群调度、容错与检查点 · 4 单元  ← sys.train.frameworks、fnd.eng.os
-    sys.train.rl-infra RL 训练系统与 Rollout · 4 单元  ← sys.train.parallel、sys.inf.engine
-    sys.train.efficiency 吞吐、MFU 与成本 · 4 单元  ← sys.train.parallel、sys.hw.measure
+    sys.train.longctx 长上下文训练系统 · 4 单元  ← sys.train.parallel、sys.train.memory、sys.train.communication
+    sys.train.communication 集合通信与重叠 · 5 单元  ← fnd.eng.networks、sys.hw.accelerators、sys.train.parallel
+    sys.train.frameworks 训练框架 · 5 单元  ← sys.train.parallel、sys.train.memory、sys.train.communication
+    sys.train.cluster 集群调度、容错与检查点 · 5 单元  ← sys.train.frameworks、fnd.eng.os
+    sys.train.rl-infra RL 训练系统与 Rollout · 5 单元  ← sys.train.parallel、sys.inf.engine
+    sys.train.efficiency 吞吐、MFU 与成本 · 5 单元  ← sys.train.parallel、sys.hw.measure
     sys.train.data 数据预处理与加载系统 · 4 单元  ← fnd.eng.os、fnd.dl.training
   大模型推理系统  #inf
     sys.inf.kv KV Cache 与自回归解码 · 4 单元  ← core.arch.attention、sys.hw.gpu
+    sys.inf.kvcache KV Cache 压缩、分层与生命周期 · 3 单元  ← sys.inf.kv
     sys.inf.batching 连续批处理与内存管理 · 4 单元  ← sys.inf.kv、fnd.eng.os
-    sys.inf.engine 推理引擎架构 · 4 单元  ← sys.inf.kv、sys.inf.batching
-    sys.inf.quant 量化与压缩 · 4 单元  ← fnd.dl.neural、sys.inf.kv
-    sys.inf.spec 投机解码与并行解码 · 4 单元  ← sys.inf.kv
-    sys.inf.distributed 分布式推理与分离部署 · 4 单元  ← sys.inf.engine、fnd.eng.networks、sys.hw.accelerators
-    sys.inf.serving 服务指标、调度与容量 · 4 单元  ← sys.inf.engine、sys.inf.batching、sys.inf.distributed
+    sys.inf.engine 推理引擎架构 · 5 单元  ← sys.inf.kv、sys.inf.batching
+    sys.inf.quant 量化与压缩 · 5 单元  ← fnd.dl.neural、sys.inf.kv
+    sys.inf.spec 投机解码与并行解码 · 5 单元  ← sys.inf.kv
+    sys.inf.distributed 分布式推理与分离部署 · 5 单元  ← sys.inf.engine、fnd.eng.networks、sys.hw.accelerators
+    sys.inf.moe MoE 推理与专家并行 · 3 单元  ← sys.inf.distributed、sys.inf.kv
+    sys.inf.serving 服务指标、调度与容量 · 5 单元  ← sys.inf.engine、sys.inf.batching、sys.inf.distributed
     sys.inf.edge 端侧与边缘推理 · 4 单元  ← sys.inf.quant、sys.inf.kv、sys.hw.storage
-    sys.inf.reliability 可靠性、容错与多租户 · 4 单元  ← sys.inf.serving、sys.inf.distributed
+    sys.inf.multimodal 多模态与扩散推理服务 · 3 单元  ← sys.inf.engine、sys.inf.kv
+    sys.inf.reliability 可靠性、容错与多租户 · 5 单元  ← sys.inf.serving、sys.inf.distributed
+    sys.inf.reasoning 推理负载与 Test-Time Scaling 服务 · 4 单元  ← sys.inf.kv、sys.inf.serving
 
 LLM 应用与知识增强  /learn/apps/
   Prompt Engineering 与 Context Engineering  #prompt

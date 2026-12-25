@@ -1934,7 +1934,8 @@
         "nodes": [
           "sys.hw.kernels",
           "sys.hw.accelerators",
-          "sys.hw.gpu"
+          "sys.hw.gpu",
+          "sys.hw.precision"
         ]
       },
       {
@@ -1945,49 +1946,56 @@
         "nodes": [
           "sys.hw.compilers",
           "sys.hw.accelerators",
-          "sys.hw.kernels"
+          "sys.hw.kernels",
+          "sys.hw.autokernel"
         ]
       },
       {
         "key": "mainstream",
         "title": "当前主流",
-        "summary": "当前主流是 H100/H200 级 GPU 集群配 NVLink 与 rail-optimized InfiniBand，结合 FlashAttention 与融合内核、Triton 与编译栈，并用 Nsight、MFU 与 MLPerf 做系统化度量；编译器与内核协同设计成为默认工作方式。",
-        "limitation": "主流方案依赖高端 GPU 供给与高昂能耗，真实工作负载下的利用率与成本仍差异巨大。",
+        "summary": "当前主流是 Hopper（H100/H200）与 Blackwell（B200/GB200 NVL72）并存，配 NVLink 4/5 与 rail-optimized InfiniBand/RoCE 网络；FlashAttention-3/4、Triton/Inductor、CUDA Graph 与融合内核是默认组合，FP8 训练与推理普及、FP4 进入试点；用 Nsight、MFU 与 MLPerf 做系统化度量。",
+        "limitation": "主流方案依赖高端 GPU 供给、液冷与高昂能耗，真实工作负载下的利用率、精度口径与成本仍差异巨大。",
         "nodes": [
           "sys.hw.gpu",
           "sys.hw.accelerators",
           "sys.hw.compilers",
-          "sys.hw.measure"
+          "sys.hw.measure",
+          "sys.hw.precision"
         ]
       },
       {
         "key": "frontier",
         "title": "前沿探索",
-        "summary": "前沿包括光互联可重构拓扑（TPUv4 OCS）、FP8 及更低精度训练、CXL 与近存层级存储、面向异构硬件的编译与自动调度，以及以能耗和碳排为约束的系统设计，目标是延长内存墙之外的算力增长。",
-        "limitation": "新硬件与低精度方案的软件生态尚不成熟，能效和碳排测量口径也缺乏统一标准。",
+        "summary": "前沿包括 Blackwell/Blackwell Ultra 的 FP4/NVFP4 与块缩放、TMA/WGMMA/tcgen05 异步内核与 FlashAttention-4、LLM/Agent 生成与验证内核（KernelBench、KDA、VeriTile）、光互联与 NVL72 机架级 scale-up、Ultra Ethernet/CXL、HBM3e/HBM4，以及功耗封顶、液冷与 GPU 可靠性度量。",
+        "limitation": "新硬件与低精度方案的软件生态仍不成熟，生成内核的正确性/可复现性缺乏统一契约，能效与碳排口径也尚未统一。",
         "nodes": [
           "sys.hw.accelerators",
           "sys.hw.compilers",
           "sys.hw.storage",
-          "sys.hw.measure"
+          "sys.hw.measure",
+          "sys.hw.autokernel",
+          "sys.hw.precision",
+          "sys.hw.gpu"
         ]
       },
       {
         "key": "open",
         "title": "开放问题",
-        "summary": "开放问题包括如何把真实负载上的 Roofline 与 MFU 损失逐项归因到内核、通信与数据供给；通用 GPU 与专用加速器在总拥有成本与能耗上的边界在哪里；编译器生成内核能否在稀疏、动态形状与长上下文下达到手写水平。",
+        "summary": "开放问题包括如何把真实负载上的 Roofline 与 MFU 损失逐项归因到内核、通信与数据供给；FP4/低精度训练的精度—吞吐—可复现契约如何验证；Agent 生成内核能否在稀疏、动态形状与真实系统中稳定替代手写实现；通用 GPU 与 TPU/Trainium/wafer-scale/LPU 在总拥有成本与能耗上的边界；功耗封顶与液冷约束下如何规划容量。",
         "limitation": "这些问题跨越硬件、编译与测量方法，需要可复现基准与开放数据支撑，现有结论常依赖厂商配置。",
         "nodes": [
           "sys.hw.measure",
           "sys.hw.kernels",
-          "sys.hw.accelerators"
+          "sys.hw.accelerators",
+          "sys.hw.autokernel",
+          "sys.hw.precision"
         ]
       }
     ],
     "threads": [
       {
-        "title": "并行路线：通用 GPU 与专用加速器",
-        "summary": "GPU 以可编程性和生态取胜，TPU 以脉动阵列、XLA 静态编译与光互联追求规模效率；二者在训练与推理场景长期并存，并相互借鉴低精度与互联设计。",
+        "title": "并行路线：通用 GPU 与专用/新型加速器",
+        "summary": "GPU 以可编程性和生态取胜，TPU 以脉动阵列、XLA 静态编译与光互联追求规模效率，Trainium、wafer-scale、LPU 与数据流架构在特定负载上探索不同成本曲线；多路线长期并存并相互借鉴。",
         "nodes": [
           "sys.hw.gpu",
           "sys.hw.accelerators",
@@ -1995,11 +2003,12 @@
         ]
       },
       {
-        "title": "并行路线：手写内核 vs 编译器生成",
-        "summary": "CUDA/CUTLASS 与 FlashAttention 代表手工极致优化，Triton、TVM、torch.compile/Inductor 试图把优化自动化，二者在性能上限与开发效率之间持续拉锯。",
+        "title": "并行路线：手写内核 vs 编译器/DSL 生成 vs Agent 生成",
+        "summary": "CUDA/CUTLASS 与 FlashAttention 代表手工极致优化，Triton、TVM、torch.compile/Inductor 把优化自动化，2025–2026 的 Agent/LLM 内核生成（KernelBench、KDA、CAKE）在反馈式搜索与验证上开辟第三条路线。",
         "nodes": [
           "sys.hw.kernels",
-          "sys.hw.compilers"
+          "sys.hw.compilers",
+          "sys.hw.autokernel"
         ]
       },
       {
@@ -2007,8 +2016,25 @@
         "summary": "一条路径提升 Tensor Core 与低精度吞吐，另一条路径压缩 HBM 流量、改进分片存储与预取；实际系统必须同时推进，否则会撞上新的内存墙或数据瓶颈。",
         "nodes": [
           "sys.hw.storage",
-          "sys.hw.measure",
-          "sys.hw.kernels"
+          "sys.hw.gpu",
+          "sys.hw.measure"
+        ]
+      },
+      {
+        "title": "并行路线：scale-up 机架域 vs scale-out 网络",
+        "summary": "NVLink/NVSwitch 把单域从 8 卡扩展到 NVL72，InfiniBand/RoCE/Ultra Ethernet 构成 scale-out；带宽、延迟与故障域的差异决定 TP/EP 与 DP 的放置。",
+        "nodes": [
+          "sys.hw.accelerators",
+          "sys.train.communication"
+        ]
+      },
+      {
+        "title": "并行路线：低精度吞吐 vs 数值保守回退",
+        "summary": "FP8/FP4 以吞吐、显存与带宽换收益，BF16/FP32 回退保证稳定性与可复现；如何验证长尾能力、跨硬件一致性与失败回退是持续张力。",
+        "nodes": [
+          "sys.hw.precision",
+          "sys.hw.gpu",
+          "sys.hw.measure"
         ]
       }
     ],
@@ -2022,7 +2048,18 @@
       "flash-2022",
       "hopper-blog",
       "tpu-v4",
-      "cs336"
+      "cs336",
+      "blackwell-blog",
+      "blackwell-tuning-guide",
+      "ptx-isa",
+      "nvlink-page",
+      "fa4-2026",
+      "kernelbench-2025",
+      "flashinfer-bench-2026",
+      "h200-page",
+      "dgx-b200-page",
+      "ai-hw-survey-2026",
+      "hopper-bench-2024"
     ]
   },
   {
@@ -2041,7 +2078,9 @@
         "nodes": [
           "sys.train.parallel",
           "sys.train.memory",
-          "sys.train.data"
+          "sys.train.data",
+          "sys.train.moe",
+          "sys.train.longctx"
         ]
       },
       {
@@ -2052,7 +2091,9 @@
         "nodes": [
           "sys.train.parallel",
           "sys.train.communication",
-          "sys.train.memory"
+          "sys.train.memory",
+          "sys.train.moe",
+          "sys.train.longctx"
         ]
       },
       {
@@ -2075,7 +2116,9 @@
           "sys.train.memory",
           "sys.train.communication",
           "sys.train.cluster",
-          "sys.train.data"
+          "sys.train.data",
+          "sys.train.moe",
+          "sys.train.longctx"
         ]
       },
       {
@@ -2086,7 +2129,9 @@
         "nodes": [
           "sys.train.memory",
           "sys.train.parallel",
-          "sys.train.communication"
+          "sys.train.communication",
+          "sys.train.moe",
+          "sys.train.longctx"
         ]
       },
       {
@@ -2097,52 +2142,61 @@
         "nodes": [
           "sys.train.frameworks",
           "sys.train.rl-infra",
-          "sys.hw.compilers"
+          "sys.hw.compilers",
+          "sys.train.moe",
+          "sys.train.longctx"
         ]
       },
       {
         "key": "mainstream",
         "title": "当前主流",
-        "summary": "当前主流是万卡同构集群上的 3D/4D 并行组合，Megatron/DeepSpeed/FSDP 与 NCCL 通信库协同，以 MFU 和端到端步时间监控效率，并用分布式检查点与自动化健康检查应对频繁故障，同时配套高质量数据管线。",
-        "limitation": "万卡训练资本与能耗门槛极高，故障率和恢复时间仍决定实际有效算力，调度碎片降低利用率。",
+        "summary": "当前主流是万卡同构集群上的 3D/4D 并行组合（DP/FSDP、TP、PP、SP/CP、EP），Megatron/DeepSpeed/FSDP/TorchTitan 与 NCCL 协同，以 MFU 和 goodput 监控效率，并用分布式检查点、自动化健康检查与快速恢复应对频繁故障；MoE 训练依赖 DeepEP/EPLB 与通信重叠，RL 训练系统（verl/OpenRLHF/AReaL）把 rollout 与权重同步纳入统一调度。",
+        "limitation": "万卡训练资本与能耗门槛极高，故障率和恢复时间仍决定实际有效算力；MoE 与长上下文的通信模式更难优化，异步 RL 的策略滞后需算法与系统共同控制。",
         "nodes": [
           "sys.train.frameworks",
           "sys.train.cluster",
           "sys.train.efficiency",
-          "sys.train.communication"
+          "sys.train.communication",
+          "sys.train.moe",
+          "sys.train.longctx"
         ]
       },
       {
         "key": "frontier",
         "title": "前沿探索",
-        "summary": "前沿方向包括 FP8 低精度训练、MoE 专家并行与动态负载均衡、长序列上下文并行、异步与弹性训练，以及把 rollout、奖励模型和权重同步纳入统一调度的 RL 训练系统，追求更高有效利用率。",
-        "limitation": "异步与弹性带来策略滞后与一致性难题，MoE 与长序列的通信模式更难优化，收敛也需重新验证。",
+        "summary": "前沿方向包括 FP8/FP4 训练、MoE 专家并行与无辅助损失负载均衡、长上下文 CP（Composable/Lightning CP、AutoSP）与变长序列并行（NSP/BASP）、4D 并行自动搜索、异步/弹性训练与 RL 训练系统（Agentic RL、训练-推理一致性）、以及数据管线的可复现与配比实验。",
+        "limitation": "异步与弹性带来策略滞后与一致性难题，MoE 与长序列通信更难优化，低精度收敛与跨硬件可复现性仍需验证。",
         "nodes": [
           "sys.train.rl-infra",
           "sys.train.memory",
           "sys.train.parallel",
-          "sys.train.cluster"
+          "sys.train.cluster",
+          "sys.train.moe",
+          "sys.train.longctx"
         ]
       },
       {
         "key": "open",
         "title": "开放问题",
-        "summary": "开放问题包括如何把 MFU 损失逐项归因并在不同并行组合间自动搜索；异步 RL rollout 的策略滞后如何用算法与系统手段共同控制；万卡集群中故障恢复与检查点开销的帕累托边界在哪里；低精度训练在超大规模下的稳定性如何保证。",
+        "summary": "开放问题包括如何把 MFU 与 goodput 损失逐项归因并自动搜索并行组合；MoE 的 all-to-all、专家放置与负载均衡如何随规模持续下降；长上下文训练中 CP/TP/PP 与重计算的最优组合；异步 RL rollout 的策略滞后如何用算法与系统手段共同控制；万卡故障恢复/检查点开销的帕累托边界；低精度训练在超大规模下的稳定性。",
         "limitation": "这些问题依赖昂贵的万卡级实验，公开可复现的对照数据仍有限，结论易受硬件与配置影响。",
         "nodes": [
           "sys.train.efficiency",
           "sys.train.cluster",
-          "sys.train.rl-infra"
+          "sys.train.rl-infra",
+          "sys.train.moe",
+          "sys.train.longctx"
         ]
       }
     ],
     "threads": [
       {
-        "title": "并行路线：手工 3D 并行 vs 自动分片编译",
-        "summary": "Megatron-LM/DeepSpeed 通过显式并行配置追求极限 MFU，GSPMD/Pathways 用编译器传播分片降低编程负担，当前实际系统常混合两者并按模型结构调整。",
+        "title": "并行路线：手工 3D/4D 并行 vs 自动分片编译",
+        "summary": "Megatron-LM/DeepSpeed 通过显式并行配置追求极限 MFU，GSPMD/Pathways/Alpa 用编译器传播分片降低编程负担，TorchTitan/FSDP2 以原生 DTensor 组合 4D 并行；实际系统常混合两者。",
         "nodes": [
           "sys.train.frameworks",
-          "sys.hw.compilers"
+          "sys.hw.compilers",
+          "sys.train.parallel"
         ]
       },
       {
@@ -2158,7 +2212,26 @@
         "summary": "同步训练保证收敛与可预测性，却浪费故障与慢卡时间；异步与弹性提高利用率，但引入权重陈旧、一致性维护与恢复复杂度，在 RL 与微调中更常见。",
         "nodes": [
           "sys.train.cluster",
-          "sys.train.rl-infra"
+          "sys.train.rl-infra",
+          "sys.train.efficiency"
+        ]
+      },
+      {
+        "title": "并行路线：稠密并行 vs MoE 稀疏专家系统",
+        "summary": "稠密模型依靠 DP/TP/PP/CP 线性切分，MoE 额外引入专家并行、all-to-all 路由与负载均衡；两者在显存、通信与 MFU 口径上不可直接比较。",
+        "nodes": [
+          "sys.train.moe",
+          "sys.train.parallel",
+          "sys.train.communication"
+        ]
+      },
+      {
+        "title": "并行路线：短上下文预训练 vs 长上下文训练阶段",
+        "summary": "长上下文通常作为独立 mid-training 阶段，组合 CP、分块注意力、重计算与长度课程；其通信与显存代价随长度增长，需要与数据管线协同。",
+        "nodes": [
+          "sys.train.longctx",
+          "sys.train.memory",
+          "sys.train.data"
         ]
       }
     ],
@@ -2172,7 +2245,16 @@
       "megatron-scale",
       "zero",
       "megascale",
-      "mit-6824"
+      "mit-6824",
+      "torchtitan-2024",
+      "context-parallel-2024",
+      "composable-cp-2026",
+      "autosp-2026",
+      "deepep-repo",
+      "eplb-repo",
+      "byte-robust-2025",
+      "areal-2025",
+      "agent-lightning-2025"
     ]
   },
   {
@@ -2222,7 +2304,10 @@
         "nodes": [
           "sys.inf.kv",
           "sys.inf.batching",
-          "sys.inf.serving"
+          "sys.inf.serving",
+          "sys.inf.kvcache",
+          "sys.inf.reasoning",
+          "sys.inf.moe"
         ]
       },
       {
@@ -2234,7 +2319,10 @@
           "sys.inf.kv",
           "sys.inf.batching",
           "sys.inf.quant",
-          "sys.inf.spec"
+          "sys.inf.spec",
+          "sys.inf.kvcache",
+          "sys.inf.reasoning",
+          "sys.inf.moe"
         ]
       },
       {
@@ -2246,66 +2334,104 @@
           "sys.inf.engine",
           "sys.inf.quant",
           "sys.inf.spec",
-          "sys.inf.distributed"
+          "sys.inf.distributed",
+          "sys.inf.kvcache",
+          "sys.inf.reasoning",
+          "sys.inf.moe",
+          "sys.inf.multimodal"
         ]
       },
       {
         "key": "mainstream",
         "title": "当前主流",
-        "summary": "当前主流是 vLLM/SGLang/TensorRT-LLM 等引擎组合 continuous batching、prefix caching、量化与 PD 分离，并以 TTFT/TPOT/goodput 和容量模型指导副本扩缩；端侧则有 llama.cpp 等轻量运行时与量化格式。",
-        "limitation": "服务栈碎片化带来可观测性与运维复杂度，GPU 供给与成本仍是规模化瓶颈。",
+        "summary": "当前主流是 vLLM/SGLang/TensorRT-LLM 等引擎组合 continuous batching、prefix caching、分页/分层 KV、量化与投机/MTP，并以 PD 分离、Wide-EP、缓存感知路由、TTFT/TPOT/goodput 与容量模型指导扩缩；端侧有 llama.cpp/MLC 等轻量运行时；推理模型与 Agent 负载推动 thinking budget、reasoning-aware compression 与会话级缓存进入引擎。",
+        "limitation": "服务栈碎片化带来可观测性与运维复杂度，KV 容量与缓存隔离在长上下文/多租户下更易失稳，GPU 供给与成本仍是规模化瓶颈。",
         "nodes": [
           "sys.inf.engine",
           "sys.inf.distributed",
-          "sys.inf.serving"
+          "sys.inf.serving",
+          "sys.inf.kvcache",
+          "sys.inf.reasoning",
+          "sys.inf.moe"
         ]
       },
       {
         "key": "frontier",
         "title": "前沿探索",
-        "summary": "前沿方向包括端云协同推理、MoE 专家并行与 attention 分离、以 KV cache 为中心的存算分离架构、多租户弹性调度与缓存隔离，以及更低精度与硬件协同设计，目标是在成本约束下继续提升 goodput。",
-        "limitation": "KV 传输、冷启动、多租户隔离与异构硬件适配仍缺乏统一抽象，系统收益强依赖具体负载。",
+        "summary": "前沿方向包括 KV 中心/分层池化架构（HiCache、LMCache、MonoKV）、PD 分离与 PD 复用（GreenContext）的取舍、推理模型与 Agent 会话级调度、并行采样/树搜索验证服务、NVFP4/MXFP4 与 4-bit KV、逐位确定性推理与训练-推理一致、缓存侧信道与差分隐私，以及 EPD 分离的扩散/全模态服务。",
+        "limitation": "KV 传输与缓存隔离、冷启动、多租户公平与异构硬件适配仍缺乏统一抽象，系统收益强依赖具体负载与模型。",
         "nodes": [
           "sys.inf.edge",
           "sys.inf.distributed",
-          "sys.inf.reliability"
+          "sys.inf.reliability",
+          "sys.inf.kvcache",
+          "sys.inf.reasoning",
+          "sys.inf.moe",
+          "sys.inf.multimodal"
         ]
       },
       {
         "key": "open",
         "title": "开放问题",
-        "summary": "开放问题包括投机解码在批量与长上下文下收益的量化边界；PD 分离中 KV cache 传输与缓存命中能否持续抵消分离开销；多租户共享前缀缓存如何兼顾命中率与隔离安全；端侧与云端在质量、延迟、隐私间的路由准则。",
+        "summary": "开放问题包括投机解码/MTP 在批量与长上下文下收益的量化边界；PD 分离与 PD 复用如何按负载选择；KV 分层/池化如何兼顾命中率、隔离与一致性；长 CoT/并行采样/Agent 会话如何定义与保障任务级 SLO；多租户共享前缀缓存的安全与公平；端侧与云端在质量、延迟、隐私间的路由准则。",
         "limitation": "这些问题需要真实生产负载与可复现实验，现有公开报告多来自特定模型与硬件配置。",
         "nodes": [
           "sys.inf.spec",
           "sys.inf.distributed",
           "sys.inf.edge",
-          "sys.inf.reliability"
+          "sys.inf.reliability",
+          "sys.inf.kvcache",
+          "sys.inf.reasoning",
+          "sys.inf.moe"
         ]
       }
     ],
     "threads": [
       {
         "title": "并行路线：vLLM vs SGLang vs TensorRT-LLM",
-        "summary": "vLLM 以分页注意力与开源生态见长，SGLang 以 RadixAttention 和结构化 LLM 程序为核心，TensorRT-LLM 以编译优化和 NVIDIA 硬件深度适配追求极限性能。",
+        "summary": "vLLM 以 PagedAttention 与开源生态见长，SGLang 以 RadixAttention 和结构化 LLM 程序为核心，TensorRT-LLM 以编译优化和 NVIDIA 硬件深度适配追求极限性能；2025–2026 均演进为 V1/新调度器与可插拔内核。",
         "nodes": [
           "sys.inf.engine"
         ]
       },
       {
-        "title": "并行路线：量化压缩 vs 投机解码",
-        "summary": "量化从表示层减少显存与带宽，投机解码从并行性减少串行步数；二者可叠加，但量化可能降低接受率，投机在高批量下收益递减。",
+        "title": "并行路线：量化压缩 vs 投机解码/MTP",
+        "summary": "量化从表示层减少显存与带宽，投机/MTP 从并行性减少串行步数；二者可叠加，但量化可能降低接受率，投机在高批量下收益递减。",
         "nodes": [
           "sys.inf.quant",
           "sys.inf.spec"
         ]
       },
       {
-        "title": "并行路线：单实例扩展 vs Prefill-Decode 分离",
-        "summary": "单实例内优化批处理与显存适合中等规模，PD 分离与分布式推理可独立扩缩两阶段并按 goodput 优化，但引入 KV 传输、路由与缓存一致性成本。",
+        "title": "并行路线：单实例扩展 vs PD 分离/PD 复用",
+        "summary": "单实例内优化批处理与显存适合中等规模，PD 分离与分布式推理可独立扩缩两阶段并按 goodput 优化，但引入 KV 传输、路由与缓存一致性成本；PD-Mux 用时分复用折中。",
         "nodes": [
           "sys.inf.distributed",
           "sys.inf.serving"
+        ]
+      },
+      {
+        "title": "并行路线：分页驻留 vs 分层 KV 缓存/池化",
+        "summary": "PagedAttention 在 GPU 内按页管理 KV，HiCache/LMCache/MonoKV 把冷 KV 放到 DRAM/SSD/集群池；命中率、传输带宽与隔离决定收益。",
+        "nodes": [
+          "sys.inf.kv",
+          "sys.inf.kvcache"
+        ]
+      },
+      {
+        "title": "并行路线：独立请求调度 vs 会话/程序级调度",
+        "summary": "传统引擎以单请求为调度单元，Agent 工作流与会话需要程序级依赖、工具等待切换与任务级 SLO；Autellix/InferCept 等探索新的调度抽象。",
+        "nodes": [
+          "sys.inf.batching",
+          "sys.inf.reasoning"
+        ]
+      },
+      {
+        "title": "并行路线：文本 decode 服务 vs 多模态/扩散服务",
+        "summary": "文本服务围绕 KV 与逐 token decode，视觉 encoder、扩散去噪步与流式音视频改变阶段特征与指标；EPD 分离与统一引擎是两条应对路线。",
+        "nodes": [
+          "sys.inf.engine",
+          "sys.inf.multimodal"
         ]
       }
     ],
@@ -2319,7 +2445,17 @@
       "vllm",
       "sglang",
       "distserve",
-      "speculative-decoding"
+      "speculative-decoding",
+      "vllm-v1-blog",
+      "sglang-hicache-blog",
+      "autellix-2025",
+      "samepath-2026",
+      "mooncake",
+      "kv-cache-memory-wall-2026",
+      "eagle3-2025",
+      "sglang-thinking-budget-doc",
+      "splitwise-2023",
+      "sglang-pd-doc"
     ]
   },
   {

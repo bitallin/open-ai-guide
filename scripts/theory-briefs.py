@@ -78,6 +78,6 @@ for b in found['branches']:
             if not where and t['id'] in p.get('prerequisites', []): where = '先修知识'
             if where: lines.append(f"- {p['title']}（`{p['id']}`）：{where}")
         lines.append("\n## 写作要求\n")
-        lines.append(f"严格遵循 `{standard}` 与范本 `src/content/handbook/foundations/math/linear/eigen-svd.md`。每个单元独立成文，禁止复制粘贴或把多个单元写成内容重复的摘要。写作前先核对单元的 keypoints 与相邻单元边界；写完后运行 `node scripts/theory-report.mjs --domain {domain}` 检查本主题条目，并修正所有 problems。frontmatter 的 description 用一句话说明本页价值（≥20 字），reviewed 填 `2026-12-24`。")
+        lines.append(f"严格遵循 `{standard}` 与范本 `src/content/handbook/foundations/math/linear/eigen-svd.md`。每个单元独立成文，禁止复制粘贴或把多个单元写成内容重复的摘要。写作前先核对单元的 keypoints 与相邻单元边界；写完后运行 `node scripts/theory-report.mjs --domain {domain}` 检查本主题条目，并修正所有 problems。frontmatter 的 description 用一句话说明本页价值（≥20 字），reviewed 填 `2026-12-25`。")
         open(f'{out_dir}/briefs/{t["id"]}.md', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
 print('briefs written:', len(os.listdir(f'{out_dir}/briefs')))

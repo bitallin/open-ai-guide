@@ -13,7 +13,7 @@ import evalDomain from '../data/knowledge/domains/eval.json' with { type: 'json'
 import sources from '../data/knowledge/sources.json' with { type: 'json' }
 
 const prefixDomain = { fnd: 'foundations', core: 'core', sys: 'systems', app: 'apps', agt: 'agents', ev: 'eval' }
-const handbookPrefixes = new Set(['fnd', 'core'])
+const handbookPrefixes = new Set(['fnd', 'core', 'sys'])
 const handbookRoot = fileURLToPath(new URL('../content/handbook/', import.meta.url))
 const sourceById = new Map(sources.map((s) => [s.id, s]))
 

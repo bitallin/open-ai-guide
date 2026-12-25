@@ -1,0 +1,1442 @@
+{
+  "goal": "完整建设「大模型系统与基础设施」领域知识体系：递归知识树、六维贯通、教材级单元正文与四级验收",
+  "updatedAt": "2026-12-25T06:12:41.327Z",
+  "progress": {
+    "expected": 173,
+    "present": 173,
+    "missing": 0,
+    "domainComplete": true,
+    "branchesComplete": 3,
+    "branchesTotal": 3,
+    "topicsComplete": 31,
+    "topicsTotal": 31,
+    "unitsComplete": 138,
+    "unitsTotal": 138,
+    "totalChars": 2156056,
+    "issues": 0,
+    "problemsByKind": {
+      "domain": 1,
+      "branch": 3,
+      "topic": 31,
+      "unit": 138
+    }
+  },
+  "milestones": [
+    {
+      "id": "M0-research",
+      "title": "方向调研、缺口分析与来源核验",
+      "status": "done",
+      "evidence": [
+        "docs/systems-theory/research/sys.hw.md",
+        "docs/systems-theory/research/sys.train.md",
+        "docs/systems-theory/research/sys.inf.md"
+      ]
+    },
+    {
+      "id": "M1-knowledge-tree",
+      "title": "知识树重构：主题、单元、先修、演进、路径与来源",
+      "status": "done",
+      "evidence": [
+        "src/data/knowledge/domains/systems.json",
+        "src/data/knowledge/storylines.json",
+        "src/data/knowledge/paths.json",
+        "src/data/knowledge/sources.json"
+      ]
+    },
+    {
+      "id": "M2-site-architecture",
+      "title": "理论正文站点架构：方向页、模块页、单元页、六维与检索",
+      "status": "done",
+      "evidence": [
+        "src/pages/learn/[domain]/[branch]/index.astro",
+        "src/pages/learn/[domain]/[branch]/[topic]/[unit].astro",
+        "src/lib/rehype-theory-links.mjs"
+      ]
+    },
+    {
+      "id": "M3-theory-content",
+      "title": "领域/方向/模块/单元正文建设",
+      "status": "done",
+      "evidence": [
+        "src/content/handbook/systems.md",
+        "src/content/handbook/systems/"
+      ]
+    },
+    {
+      "id": "M4-qa-acceptance",
+      "title": "单元/模块/方向/领域四级验收与构建验证",
+      "status": "pending",
+      "evidence": [
+        "docs/systems-theory/qa-log.md",
+        "output/systems-theory-report.json"
+      ]
+    }
+  ],
+  "directions": [
+    {
+      "uid": "sys.hw",
+      "title": "AI 计算与硬件基础",
+      "status": "complete",
+      "topics": [
+        {
+          "uid": "sys.hw.gpu",
+          "title": "GPU 架构与性能模型",
+          "status": "complete",
+          "requires": [
+            "fnd.eng.os",
+            "fnd.dl.architecture"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.hw.gpu.sm",
+              "title": "SM 与线程执行模型",
+              "status": "complete",
+              "chars": 11121,
+              "file": "src/content/handbook/systems/hw/gpu/sm.md"
+            },
+            {
+              "uid": "sys.hw.gpu.memory",
+              "title": "寄存器、共享内存与 HBM 层次",
+              "status": "complete",
+              "chars": 11266,
+              "file": "src/content/handbook/systems/hw/gpu/memory.md"
+            },
+            {
+              "uid": "sys.hw.gpu.tensorcore",
+              "title": "Tensor Core 与矩阵单元",
+              "status": "complete",
+              "chars": 11275,
+              "file": "src/content/handbook/systems/hw/gpu/tensorcore.md"
+            },
+            {
+              "uid": "sys.hw.gpu.roofline",
+              "title": "Roofline 与算术强度",
+              "status": "complete",
+              "chars": 11023,
+              "file": "src/content/handbook/systems/hw/gpu/roofline.md"
+            },
+            {
+              "uid": "sys.hw.gpu.generations",
+              "title": "Hopper/Blackwell 代际与异步执行",
+              "status": "complete",
+              "chars": 11193,
+              "file": "src/content/handbook/systems/hw/gpu/generations.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.hw.precision",
+          "title": "低精度数值格式与训练数值",
+          "status": "complete",
+          "requires": [
+            "sys.hw.gpu"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.hw.precision.formats",
+              "title": "数值格式、舍入与硬件支持",
+              "status": "complete",
+              "chars": 11098,
+              "file": "src/content/handbook/systems/hw/precision/formats.md"
+            },
+            {
+              "uid": "sys.hw.precision.training",
+              "title": "FP8/FP4 训练配方与工程实现",
+              "status": "complete",
+              "chars": 10993,
+              "file": "src/content/handbook/systems/hw/precision/training.md"
+            },
+            {
+              "uid": "sys.hw.precision.numerics",
+              "title": "块缩放数值稳定性与验证",
+              "status": "complete",
+              "chars": 11046,
+              "file": "src/content/handbook/systems/hw/precision/numerics.md"
+            },
+            {
+              "uid": "sys.hw.precision.scaling",
+              "title": "精度感知缩放律与成本权衡",
+              "status": "complete",
+              "chars": 11085,
+              "file": "src/content/handbook/systems/hw/precision/scaling.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.hw.accelerators",
+          "title": "专用加速器与互联",
+          "status": "complete",
+          "requires": [
+            "sys.hw.gpu",
+            "fnd.eng.networks"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.hw.accelerators.tpu",
+              "title": "TPU 与脉动阵列",
+              "status": "complete",
+              "chars": 13770,
+              "file": "src/content/handbook/systems/hw/accelerators/tpu.md"
+            },
+            {
+              "uid": "sys.hw.accelerators.nvlink",
+              "title": "NVLink 与 NVSwitch",
+              "status": "complete",
+              "chars": 13712,
+              "file": "src/content/handbook/systems/hw/accelerators/nvlink.md"
+            },
+            {
+              "uid": "sys.hw.accelerators.rdma",
+              "title": "InfiniBand、RoCE 与 RDMA",
+              "status": "complete",
+              "chars": 14487,
+              "file": "src/content/handbook/systems/hw/accelerators/rdma.md"
+            },
+            {
+              "uid": "sys.hw.accelerators.topology",
+              "title": "集群拓扑与通信域",
+              "status": "complete",
+              "chars": 14705,
+              "file": "src/content/handbook/systems/hw/accelerators/topology.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.hw.kernels",
+          "title": "GPU 编程与算子",
+          "status": "complete",
+          "requires": [
+            "fnd.eng.os",
+            "core.arch.attention",
+            "sys.hw.gpu"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.hw.kernels.cuda",
+              "title": "CUDA 执行模型与访存组织",
+              "status": "complete",
+              "chars": 17561,
+              "file": "src/content/handbook/systems/hw/kernels/cuda.md"
+            },
+            {
+              "uid": "sys.hw.kernels.triton",
+              "title": "Triton 块级编程",
+              "status": "complete",
+              "chars": 15661,
+              "file": "src/content/handbook/systems/hw/kernels/triton.md"
+            },
+            {
+              "uid": "sys.hw.kernels.flash",
+              "title": "FlashAttention 与 IO-aware 分块",
+              "status": "complete",
+              "chars": 15321,
+              "file": "src/content/handbook/systems/hw/kernels/flash.md"
+            },
+            {
+              "uid": "sys.hw.kernels.fusion",
+              "title": "算子融合与推理内核",
+              "status": "complete",
+              "chars": 14846,
+              "file": "src/content/handbook/systems/hw/kernels/fusion.md"
+            },
+            {
+              "uid": "sys.hw.kernels.decode",
+              "title": "Decode 注意力、KV 布局与生成内核",
+              "status": "complete",
+              "chars": 22103,
+              "file": "src/content/handbook/systems/hw/kernels/decode.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.hw.compilers",
+          "title": "计算图与编译器",
+          "status": "complete",
+          "requires": [
+            "fnd.dl.pytorch",
+            "fnd.eng.os"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.hw.compilers.ir",
+              "title": "计算图、IR 与 pass 管线",
+              "status": "complete",
+              "chars": 10986,
+              "file": "src/content/handbook/systems/hw/compilers/ir.md"
+            },
+            {
+              "uid": "sys.hw.compilers.xla",
+              "title": "XLA 与静态编译",
+              "status": "complete",
+              "chars": 10983,
+              "file": "src/content/handbook/systems/hw/compilers/xla.md"
+            },
+            {
+              "uid": "sys.hw.compilers.torch",
+              "title": "torch.compile 与 Inductor",
+              "status": "complete",
+              "chars": 10979,
+              "file": "src/content/handbook/systems/hw/compilers/torch.md"
+            },
+            {
+              "uid": "sys.hw.compilers.tvm",
+              "title": "TVM、调度与异构后端",
+              "status": "complete",
+              "chars": 10992,
+              "file": "src/content/handbook/systems/hw/compilers/tvm.md"
+            },
+            {
+              "uid": "sys.hw.compilers.codegen",
+              "title": "Inductor/Triton 代码生成与自动调优",
+              "status": "complete",
+              "chars": 10978,
+              "file": "src/content/handbook/systems/hw/compilers/codegen.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.hw.autokernel",
+          "title": "自动化内核生成与优化",
+          "status": "complete",
+          "requires": [
+            "sys.hw.kernels",
+            "sys.hw.compilers"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.hw.autokernel.bench",
+              "title": "内核生成基准与评价",
+              "status": "complete",
+              "chars": 11870,
+              "file": "src/content/handbook/systems/hw/autokernel/bench.md"
+            },
+            {
+              "uid": "sys.hw.autokernel.agent",
+              "title": "Agent 循环、反馈与强化学习",
+              "status": "complete",
+              "chars": 12086,
+              "file": "src/content/handbook/systems/hw/autokernel/agent.md"
+            },
+            {
+              "uid": "sys.hw.autokernel.verify",
+              "title": "正确性契约与形式化验证",
+              "status": "complete",
+              "chars": 11793,
+              "file": "src/content/handbook/systems/hw/autokernel/verify.md"
+            },
+            {
+              "uid": "sys.hw.autokernel.crosshw",
+              "title": "跨硬件 DSL 与可移植性",
+              "status": "complete",
+              "chars": 12041,
+              "file": "src/content/handbook/systems/hw/autokernel/crosshw.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.hw.measure",
+          "title": "性能剖析、基准与能耗",
+          "status": "complete",
+          "requires": [
+            "sys.hw.gpu"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.hw.measure.nsight",
+              "title": "Nsight 与性能剖析工具",
+              "status": "complete",
+              "chars": 9645,
+              "file": "src/content/handbook/systems/hw/measure/nsight.md"
+            },
+            {
+              "uid": "sys.hw.measure.roofline",
+              "title": "Roofline 分析与 MFU",
+              "status": "complete",
+              "chars": 11045,
+              "file": "src/content/handbook/systems/hw/measure/roofline.md"
+            },
+            {
+              "uid": "sys.hw.measure.benchmark",
+              "title": "基准与可复现对比",
+              "status": "complete",
+              "chars": 10996,
+              "file": "src/content/handbook/systems/hw/measure/benchmark.md"
+            },
+            {
+              "uid": "sys.hw.measure.energy",
+              "title": "能耗与成本度量",
+              "status": "complete",
+              "chars": 10613,
+              "file": "src/content/handbook/systems/hw/measure/energy.md"
+            },
+            {
+              "uid": "sys.hw.measure.power",
+              "title": "数据中心电力、散热与可靠性度量",
+              "status": "complete",
+              "chars": 10980,
+              "file": "src/content/handbook/systems/hw/measure/power.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.hw.storage",
+          "title": "存储层次与数据供给",
+          "status": "complete",
+          "requires": [
+            "sys.hw.gpu",
+            "fnd.eng.os"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.hw.storage.hierarchy",
+              "title": "存储层次与带宽/容量权衡",
+              "status": "complete",
+              "chars": 15953,
+              "file": "src/content/handbook/systems/hw/storage/hierarchy.md"
+            },
+            {
+              "uid": "sys.hw.storage.dataloading",
+              "title": "数据加载管线与预取",
+              "status": "complete",
+              "chars": 14506,
+              "file": "src/content/handbook/systems/hw/storage/dataloading.md"
+            },
+            {
+              "uid": "sys.hw.storage.sharding",
+              "title": "分片、流式与 WebDataset 格式",
+              "status": "complete",
+              "chars": 14566,
+              "file": "src/content/handbook/systems/hw/storage/sharding.md"
+            },
+            {
+              "uid": "sys.hw.storage.caching",
+              "title": "缓存、打包与预取调度",
+              "status": "complete",
+              "chars": 16272,
+              "file": "src/content/handbook/systems/hw/storage/caching.md"
+            },
+            {
+              "uid": "sys.hw.storage.gds",
+              "title": "GPUDirect Storage、CXL 与分层 I/O",
+              "status": "complete",
+              "chars": 18863,
+              "file": "src/content/handbook/systems/hw/storage/gds.md"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": "sys.train",
+      "title": "大模型训练系统",
+      "status": "complete",
+      "topics": [
+        {
+          "uid": "sys.train.parallel",
+          "title": "并行策略",
+          "status": "complete",
+          "requires": [
+            "fnd.eng.networks",
+            "core.arch.attention"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.train.parallel.dp",
+              "title": "数据并行（DP / FSDP）",
+              "status": "complete",
+              "chars": 9698,
+              "file": "src/content/handbook/systems/train/parallel/dp.md"
+            },
+            {
+              "uid": "sys.train.parallel.tp",
+              "title": "张量并行（TP）",
+              "status": "complete",
+              "chars": 10847,
+              "file": "src/content/handbook/systems/train/parallel/tp.md"
+            },
+            {
+              "uid": "sys.train.parallel.pp",
+              "title": "流水线并行（PP）",
+              "status": "complete",
+              "chars": 10684,
+              "file": "src/content/handbook/systems/train/parallel/pp.md"
+            },
+            {
+              "uid": "sys.train.parallel.sp-cp",
+              "title": "序列并行与上下文并行（SP / CP）",
+              "status": "complete",
+              "chars": 10974,
+              "file": "src/content/handbook/systems/train/parallel/sp-cp.md"
+            },
+            {
+              "uid": "sys.train.parallel.ep",
+              "title": "专家并行（EP）",
+              "status": "complete",
+              "chars": 10994,
+              "file": "src/content/handbook/systems/train/parallel/ep.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.train.moe",
+          "title": "混合专家（MoE）训练系统",
+          "status": "complete",
+          "requires": [
+            "sys.train.parallel",
+            "sys.train.communication"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.train.moe.comm",
+              "title": "专家并行与 All-to-All 通信",
+              "status": "complete",
+              "chars": 14340,
+              "file": "src/content/handbook/systems/train/moe/comm.md"
+            },
+            {
+              "uid": "sys.train.moe.balance",
+              "title": "负载均衡、EPLB 与专家放置",
+              "status": "complete",
+              "chars": 16027,
+              "file": "src/content/handbook/systems/train/moe/balance.md"
+            },
+            {
+              "uid": "sys.train.moe.kernels",
+              "title": "MoE 内核、token 置换与路由重放",
+              "status": "complete",
+              "chars": 14298,
+              "file": "src/content/handbook/systems/train/moe/kernels.md"
+            },
+            {
+              "uid": "sys.train.moe.training",
+              "title": "MoE 训练配方、FP8 与吞吐",
+              "status": "complete",
+              "chars": 17105,
+              "file": "src/content/handbook/systems/train/moe/training.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.train.memory",
+          "title": "显存管理与重计算",
+          "status": "complete",
+          "requires": [
+            "sys.train.parallel",
+            "fnd.dl.training"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.train.memory.mixed",
+              "title": "混合精度与优化器状态",
+              "status": "complete",
+              "chars": 13681,
+              "file": "src/content/handbook/systems/train/memory/mixed.md"
+            },
+            {
+              "uid": "sys.train.memory.activation",
+              "title": "激活检查点与重计算",
+              "status": "complete",
+              "chars": 17708,
+              "file": "src/content/handbook/systems/train/memory/activation.md"
+            },
+            {
+              "uid": "sys.train.memory.offload",
+              "title": "CPU/NVMe 卸载与层级显存",
+              "status": "complete",
+              "chars": 15044,
+              "file": "src/content/handbook/systems/train/memory/offload.md"
+            },
+            {
+              "uid": "sys.train.memory.fragment",
+              "title": "内存分配、碎片与峰值控制",
+              "status": "complete",
+              "chars": 17277,
+              "file": "src/content/handbook/systems/train/memory/fragment.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.train.longctx",
+          "title": "长上下文训练系统",
+          "status": "complete",
+          "requires": [
+            "sys.train.parallel",
+            "sys.train.memory",
+            "sys.train.communication"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.train.longctx.cp",
+              "title": "上下文并行实现与选择",
+              "status": "complete",
+              "chars": 15544,
+              "file": "src/content/handbook/systems/train/longctx/cp.md"
+            },
+            {
+              "uid": "sys.train.longctx.memory",
+              "title": "长序列激活、重计算与显存",
+              "status": "complete",
+              "chars": 16336,
+              "file": "src/content/handbook/systems/train/longctx/memory.md"
+            },
+            {
+              "uid": "sys.train.longctx.curriculum",
+              "title": "长上下文数据、packing 与课程",
+              "status": "complete",
+              "chars": 16132,
+              "file": "src/content/handbook/systems/train/longctx/curriculum.md"
+            },
+            {
+              "uid": "sys.train.longctx.throughput",
+              "title": "长上下文吞吐与成本核算",
+              "status": "complete",
+              "chars": 19694,
+              "file": "src/content/handbook/systems/train/longctx/throughput.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.train.communication",
+          "title": "集合通信与重叠",
+          "status": "complete",
+          "requires": [
+            "fnd.eng.networks",
+            "sys.hw.accelerators",
+            "sys.train.parallel"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.train.communication.collectives",
+              "title": "AllReduce、AllGather 与 ReduceScatter",
+              "status": "complete",
+              "chars": 11437,
+              "file": "src/content/handbook/systems/train/communication/collectives.md"
+            },
+            {
+              "uid": "sys.train.communication.overlap",
+              "title": "计算-通信重叠",
+              "status": "complete",
+              "chars": 12086,
+              "file": "src/content/handbook/systems/train/communication/overlap.md"
+            },
+            {
+              "uid": "sys.train.communication.topology",
+              "title": "通信域与拓扑感知调度",
+              "status": "complete",
+              "chars": 14389,
+              "file": "src/content/handbook/systems/train/communication/topology.md"
+            },
+            {
+              "uid": "sys.train.communication.compression",
+              "title": "通信压缩与低精度同步",
+              "status": "complete",
+              "chars": 12721,
+              "file": "src/content/handbook/systems/train/communication/compression.md"
+            },
+            {
+              "uid": "sys.train.communication.transport",
+              "title": "NCCL 传输层、NVLS/SHARP 与 NVSHMEM",
+              "status": "complete",
+              "chars": 15132,
+              "file": "src/content/handbook/systems/train/communication/transport.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.train.frameworks",
+          "title": "训练框架",
+          "status": "complete",
+          "requires": [
+            "sys.train.parallel",
+            "sys.train.memory",
+            "sys.train.communication"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.train.frameworks.megatron",
+              "title": "Megatron-LM / Megatron-Core",
+              "status": "complete",
+              "chars": 15508,
+              "file": "src/content/handbook/systems/train/frameworks/megatron.md"
+            },
+            {
+              "uid": "sys.train.frameworks.deepspeed",
+              "title": "DeepSpeed 与 ZeRO 体系",
+              "status": "complete",
+              "chars": 16310,
+              "file": "src/content/handbook/systems/train/frameworks/deepspeed.md"
+            },
+            {
+              "uid": "sys.train.frameworks.fsdp",
+              "title": "PyTorch FSDP 与原生分布式",
+              "status": "complete",
+              "chars": 18108,
+              "file": "src/content/handbook/systems/train/frameworks/fsdp.md"
+            },
+            {
+              "uid": "sys.train.frameworks.jax",
+              "title": "JAX/Pathways 与编译式训练",
+              "status": "complete",
+              "chars": 15653,
+              "file": "src/content/handbook/systems/train/frameworks/jax.md"
+            },
+            {
+              "uid": "sys.train.frameworks.torchtitan",
+              "title": "TorchTitan、FSDP2 与 4D 并行组合",
+              "status": "complete",
+              "chars": 17892,
+              "file": "src/content/handbook/systems/train/frameworks/torchtitan.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.train.cluster",
+          "title": "集群调度、容错与检查点",
+          "status": "complete",
+          "requires": [
+            "sys.train.frameworks",
+            "fnd.eng.os"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.train.cluster.scheduling",
+              "title": "作业调度与拓扑放置",
+              "status": "complete",
+              "chars": 10997,
+              "file": "src/content/handbook/systems/train/cluster/scheduling.md"
+            },
+            {
+              "uid": "sys.train.cluster.fault",
+              "title": "故障、慢卡与长尾",
+              "status": "complete",
+              "chars": 10952,
+              "file": "src/content/handbook/systems/train/cluster/fault.md"
+            },
+            {
+              "uid": "sys.train.cluster.checkpoint",
+              "title": "检查点、恢复与版本管理",
+              "status": "complete",
+              "chars": 10997,
+              "file": "src/content/handbook/systems/train/cluster/checkpoint.md"
+            },
+            {
+              "uid": "sys.train.cluster.elastic",
+              "title": "弹性与异步训练",
+              "status": "complete",
+              "chars": 11000,
+              "file": "src/content/handbook/systems/train/cluster/elastic.md"
+            },
+            {
+              "uid": "sys.train.cluster.resilience",
+              "title": "超大规模可靠性、checkpointless 与快速恢复",
+              "status": "complete",
+              "chars": 10999,
+              "file": "src/content/handbook/systems/train/cluster/resilience.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.train.rl-infra",
+          "title": "RL 训练系统与 Rollout",
+          "status": "complete",
+          "requires": [
+            "sys.train.parallel",
+            "sys.inf.engine"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.train.rl-infra.rollout",
+              "title": "Rollout 生成与推理引擎",
+              "status": "complete",
+              "chars": 13244,
+              "file": "src/content/handbook/systems/train/rl-infra/rollout.md"
+            },
+            {
+              "uid": "sys.train.rl-infra.weightsync",
+              "title": "权重同步与并行重排",
+              "status": "complete",
+              "chars": 12025,
+              "file": "src/content/handbook/systems/train/rl-infra/weightsync.md"
+            },
+            {
+              "uid": "sys.train.rl-infra.orchestration",
+              "title": "编排框架：verl 与 OpenRLHF",
+              "status": "complete",
+              "chars": 14046,
+              "file": "src/content/handbook/systems/train/rl-infra/orchestration.md"
+            },
+            {
+              "uid": "sys.train.rl-infra.async",
+              "title": "异步 rollout 与策略滞后",
+              "status": "complete",
+              "chars": 14349,
+              "file": "src/content/handbook/systems/train/rl-infra/async.md"
+            },
+            {
+              "uid": "sys.train.rl-infra.agentic",
+              "title": "Agentic RL 训练系统",
+              "status": "complete",
+              "chars": 16780,
+              "file": "src/content/handbook/systems/train/rl-infra/agentic.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.train.efficiency",
+          "title": "吞吐、MFU 与成本",
+          "status": "complete",
+          "requires": [
+            "sys.train.parallel",
+            "sys.hw.measure"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.train.efficiency.mfu",
+              "title": "MFU 与有效算力",
+              "status": "complete",
+              "chars": 15198,
+              "file": "src/content/handbook/systems/train/efficiency/mfu.md"
+            },
+            {
+              "uid": "sys.train.efficiency.throughput",
+              "title": "吞吐、时间到收敛与成本",
+              "status": "complete",
+              "chars": 13269,
+              "file": "src/content/handbook/systems/train/efficiency/throughput.md"
+            },
+            {
+              "uid": "sys.train.efficiency.optimizations",
+              "title": "常见效率优化手段",
+              "status": "complete",
+              "chars": 13491,
+              "file": "src/content/handbook/systems/train/efficiency/optimizations.md"
+            },
+            {
+              "uid": "sys.train.efficiency.roofline",
+              "title": "容量规划与扩展效率",
+              "status": "complete",
+              "chars": 16327,
+              "file": "src/content/handbook/systems/train/efficiency/roofline.md"
+            },
+            {
+              "uid": "sys.train.efficiency.goodput",
+              "title": "Goodput、时间到训练与故障/排队修正",
+              "status": "complete",
+              "chars": 17174,
+              "file": "src/content/handbook/systems/train/efficiency/goodput.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.train.data",
+          "title": "数据预处理与加载系统",
+          "status": "complete",
+          "requires": [
+            "fnd.eng.os",
+            "fnd.dl.training"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.train.data.pipeline",
+              "title": "清洗、去重与过滤管线",
+              "status": "complete",
+              "chars": 11251,
+              "file": "src/content/handbook/systems/train/data/pipeline.md"
+            },
+            {
+              "uid": "sys.train.data.mixture",
+              "title": "数据配比与课程",
+              "status": "complete",
+              "chars": 11335,
+              "file": "src/content/handbook/systems/train/data/mixture.md"
+            },
+            {
+              "uid": "sys.train.data.packing",
+              "title": "Tokenize、打包与分片格式",
+              "status": "complete",
+              "chars": 11366,
+              "file": "src/content/handbook/systems/train/data/packing.md"
+            },
+            {
+              "uid": "sys.train.data.loading",
+              "title": "流式加载、预取与训练确定性",
+              "status": "complete",
+              "chars": 11575,
+              "file": "src/content/handbook/systems/train/data/loading.md"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "uid": "sys.inf",
+      "title": "大模型推理系统",
+      "status": "complete",
+      "topics": [
+        {
+          "uid": "sys.inf.kv",
+          "title": "KV Cache 与自回归解码",
+          "status": "complete",
+          "requires": [
+            "core.arch.attention",
+            "sys.hw.gpu"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.inf.kv.decode",
+              "title": "Prefill、Decode 与 KV cache 生成",
+              "status": "complete",
+              "chars": 15747,
+              "file": "src/content/handbook/systems/inf/kv/decode.md"
+            },
+            {
+              "uid": "sys.inf.kv.capacity",
+              "title": "KV Cache 容量与压缩",
+              "status": "complete",
+              "chars": 15281,
+              "file": "src/content/handbook/systems/inf/kv/capacity.md"
+            },
+            {
+              "uid": "sys.inf.kv.paging",
+              "title": "分页 KV Cache 与内存管理",
+              "status": "complete",
+              "chars": 13330,
+              "file": "src/content/handbook/systems/inf/kv/paging.md"
+            },
+            {
+              "uid": "sys.inf.kv.prefix",
+              "title": "前缀缓存与 KV 复用",
+              "status": "complete",
+              "chars": 16098,
+              "file": "src/content/handbook/systems/inf/kv/prefix.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.inf.kvcache",
+          "title": "KV Cache 压缩、分层与生命周期",
+          "status": "complete",
+          "requires": [
+            "sys.inf.kv"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.inf.kvcache.evict",
+              "title": "压缩、驱逐与稀疏保留",
+              "status": "complete",
+              "chars": 20036,
+              "file": "src/content/handbook/systems/inf/kvcache/evict.md"
+            },
+            {
+              "uid": "sys.inf.kvcache.tiered",
+              "title": "分层 KV 缓存与 Offload",
+              "status": "complete",
+              "chars": 21687,
+              "file": "src/content/handbook/systems/inf/kvcache/tiered.md"
+            },
+            {
+              "uid": "sys.inf.kvcache.lifecycle",
+              "title": "缓存生命周期、会话与隔离",
+              "status": "complete",
+              "chars": 23222,
+              "file": "src/content/handbook/systems/inf/kvcache/lifecycle.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.inf.batching",
+          "title": "连续批处理与内存管理",
+          "status": "complete",
+          "requires": [
+            "sys.inf.kv",
+            "fnd.eng.os"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.inf.batching.continuous",
+              "title": "迭代级调度与连续批处理",
+              "status": "complete",
+              "chars": 11089,
+              "file": "src/content/handbook/systems/inf/batching/continuous.md"
+            },
+            {
+              "uid": "sys.inf.batching.chunked",
+              "title": "Chunked Prefill 与混合批",
+              "status": "complete",
+              "chars": 11000,
+              "file": "src/content/handbook/systems/inf/batching/chunked.md"
+            },
+            {
+              "uid": "sys.inf.batching.scheduling",
+              "title": "抢占、优先级与公平性",
+              "status": "complete",
+              "chars": 11000,
+              "file": "src/content/handbook/systems/inf/batching/scheduling.md"
+            },
+            {
+              "uid": "sys.inf.batching.memory",
+              "title": "显存预算与 KV 分配器",
+              "status": "complete",
+              "chars": 10961,
+              "file": "src/content/handbook/systems/inf/batching/memory.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.inf.engine",
+          "title": "推理引擎架构",
+          "status": "complete",
+          "requires": [
+            "sys.inf.kv",
+            "sys.inf.batching"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.inf.engine.arch",
+              "title": "引擎分层与请求生命周期",
+              "status": "complete",
+              "chars": 10999,
+              "file": "src/content/handbook/systems/inf/engine/arch.md"
+            },
+            {
+              "uid": "sys.inf.engine.runtime",
+              "title": "执行后端与内核优化",
+              "status": "complete",
+              "chars": 11052,
+              "file": "src/content/handbook/systems/inf/engine/runtime.md"
+            },
+            {
+              "uid": "sys.inf.engine.sglang",
+              "title": "SGLang 与结构化程序执行",
+              "status": "complete",
+              "chars": 11045,
+              "file": "src/content/handbook/systems/inf/engine/sglang.md"
+            },
+            {
+              "uid": "sys.inf.engine.ecosystem",
+              "title": "模块化与硬件适配",
+              "status": "complete",
+              "chars": 10993,
+              "file": "src/content/handbook/systems/inf/engine/ecosystem.md"
+            },
+            {
+              "uid": "sys.inf.engine.kernels",
+              "title": "注意力内核、图捕获与编译",
+              "status": "complete",
+              "chars": 10997,
+              "file": "src/content/handbook/systems/inf/engine/kernels.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.inf.quant",
+          "title": "量化与压缩",
+          "status": "complete",
+          "requires": [
+            "fnd.dl.neural",
+            "sys.inf.kv"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.inf.quant.ptq",
+              "title": "后训练量化与 GPTQ",
+              "status": "complete",
+              "chars": 10997,
+              "file": "src/content/handbook/systems/inf/quant/ptq.md"
+            },
+            {
+              "uid": "sys.inf.quant.awq",
+              "title": "激活感知权重量化（AWQ）",
+              "status": "complete",
+              "chars": 11126,
+              "file": "src/content/handbook/systems/inf/quant/awq.md"
+            },
+            {
+              "uid": "sys.inf.quant.smooth",
+              "title": "SmoothQuant 与 W8A8",
+              "status": "complete",
+              "chars": 10990,
+              "file": "src/content/handbook/systems/inf/quant/smooth.md"
+            },
+            {
+              "uid": "sys.inf.quant.fp8kv",
+              "title": "FP8、KV Cache 量化与混合精度",
+              "status": "complete",
+              "chars": 10998,
+              "file": "src/content/handbook/systems/inf/quant/fp8kv.md"
+            },
+            {
+              "uid": "sys.inf.quant.lowbit",
+              "title": "FP4、NVFP4 与 W4A8 系统协同",
+              "status": "complete",
+              "chars": 10960,
+              "file": "src/content/handbook/systems/inf/quant/lowbit.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.inf.spec",
+          "title": "投机解码与并行解码",
+          "status": "complete",
+          "requires": [
+            "sys.inf.kv"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.inf.spec.draft",
+              "title": "草稿-验证与接受率",
+              "status": "complete",
+              "chars": 10996,
+              "file": "src/content/handbook/systems/inf/spec/draft.md"
+            },
+            {
+              "uid": "sys.inf.spec.medusa",
+              "title": "Medusa 多头预测",
+              "status": "complete",
+              "chars": 10991,
+              "file": "src/content/handbook/systems/inf/spec/medusa.md"
+            },
+            {
+              "uid": "sys.inf.spec.eagle",
+              "title": "EAGLE 特征级草稿",
+              "status": "complete",
+              "chars": 10999,
+              "file": "src/content/handbook/systems/inf/spec/eagle.md"
+            },
+            {
+              "uid": "sys.inf.spec.lookahead",
+              "title": "Lookahead 与并行解码",
+              "status": "complete",
+              "chars": 10972,
+              "file": "src/content/handbook/systems/inf/spec/lookahead.md"
+            },
+            {
+              "uid": "sys.inf.spec.mtp",
+              "title": "多 token 预测与自适应投机",
+              "status": "complete",
+              "chars": 10999,
+              "file": "src/content/handbook/systems/inf/spec/mtp.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.inf.distributed",
+          "title": "分布式推理与分离部署",
+          "status": "complete",
+          "requires": [
+            "sys.inf.engine",
+            "fnd.eng.networks",
+            "sys.hw.accelerators"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.inf.distributed.inference-tp",
+              "title": "推理的 TP/PP/EP",
+              "status": "complete",
+              "chars": 16437,
+              "file": "src/content/handbook/systems/inf/distributed/inference-tp.md"
+            },
+            {
+              "uid": "sys.inf.distributed.pd",
+              "title": "Prefill-Decode 分离",
+              "status": "complete",
+              "chars": 18678,
+              "file": "src/content/handbook/systems/inf/distributed/pd.md"
+            },
+            {
+              "uid": "sys.inf.distributed.kv-transfer",
+              "title": "KV 传输与缓存中心架构",
+              "status": "complete",
+              "chars": 19113,
+              "file": "src/content/handbook/systems/inf/distributed/kv-transfer.md"
+            },
+            {
+              "uid": "sys.inf.distributed.routing",
+              "title": "路由、弹性与多实例调度",
+              "status": "complete",
+              "chars": 19805,
+              "file": "src/content/handbook/systems/inf/distributed/routing.md"
+            },
+            {
+              "uid": "sys.inf.distributed.context",
+              "title": "长上下文并行与分块流水",
+              "status": "complete",
+              "chars": 24122,
+              "file": "src/content/handbook/systems/inf/distributed/context.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.inf.moe",
+          "title": "MoE 推理与专家并行",
+          "status": "complete",
+          "requires": [
+            "sys.inf.distributed",
+            "sys.inf.kv"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.inf.moe.ep",
+              "title": "专家并行与 all-to-all 推理",
+              "status": "complete",
+              "chars": 15609,
+              "file": "src/content/handbook/systems/inf/moe/ep.md"
+            },
+            {
+              "uid": "sys.inf.moe.balance",
+              "title": "专家负载均衡、冗余与迁移",
+              "status": "complete",
+              "chars": 15718,
+              "file": "src/content/handbook/systems/inf/moe/balance.md"
+            },
+            {
+              "uid": "sys.inf.moe.disagg",
+              "title": "Attention–Expert 解耦与专家分页",
+              "status": "complete",
+              "chars": 17826,
+              "file": "src/content/handbook/systems/inf/moe/disagg.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.inf.serving",
+          "title": "服务指标、调度与容量",
+          "status": "complete",
+          "requires": [
+            "sys.inf.engine",
+            "sys.inf.batching",
+            "sys.inf.distributed"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.inf.serving.metrics",
+              "title": "TTFT、TPOT 与 SLO",
+              "status": "complete",
+              "chars": 17497,
+              "file": "src/content/handbook/systems/inf/serving/metrics.md"
+            },
+            {
+              "uid": "sys.inf.serving.queue",
+              "title": "排队、批处理与延迟-吞吐权衡",
+              "status": "complete",
+              "chars": 20256,
+              "file": "src/content/handbook/systems/inf/serving/queue.md"
+            },
+            {
+              "uid": "sys.inf.serving.multiplex",
+              "title": "多模型复用与统计复用",
+              "status": "complete",
+              "chars": 19965,
+              "file": "src/content/handbook/systems/inf/serving/multiplex.md"
+            },
+            {
+              "uid": "sys.inf.serving.capacity",
+              "title": "容量规划与成本估算",
+              "status": "complete",
+              "chars": 24445,
+              "file": "src/content/handbook/systems/inf/serving/capacity.md"
+            },
+            {
+              "uid": "sys.inf.serving.lora",
+              "title": "多 LoRA 与多适配器服务",
+              "status": "complete",
+              "chars": 24745,
+              "file": "src/content/handbook/systems/inf/serving/lora.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.inf.edge",
+          "title": "端侧与边缘推理",
+          "status": "complete",
+          "requires": [
+            "sys.inf.quant",
+            "sys.inf.kv",
+            "sys.hw.storage"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.inf.edge.constraints",
+              "title": "资源约束与模型压缩",
+              "status": "complete",
+              "chars": 12883,
+              "file": "src/content/handbook/systems/inf/edge/constraints.md"
+            },
+            {
+              "uid": "sys.inf.edge.offload",
+              "title": "Offload 与内存层级",
+              "status": "complete",
+              "chars": 15433,
+              "file": "src/content/handbook/systems/inf/edge/offload.md"
+            },
+            {
+              "uid": "sys.inf.edge.runtime",
+              "title": "端侧运行时与硬件适配",
+              "status": "complete",
+              "chars": 14268,
+              "file": "src/content/handbook/systems/inf/edge/runtime.md"
+            },
+            {
+              "uid": "sys.inf.edge.cloud",
+              "title": "端云协同与隐私",
+              "status": "complete",
+              "chars": 14171,
+              "file": "src/content/handbook/systems/inf/edge/cloud.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.inf.multimodal",
+          "title": "多模态与扩散推理服务",
+          "status": "complete",
+          "requires": [
+            "sys.inf.engine",
+            "sys.inf.kv"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.inf.multimodal.encoder",
+              "title": "多模态编码器与 EPD 分离",
+              "status": "complete",
+              "chars": 15576,
+              "file": "src/content/handbook/systems/inf/multimodal/encoder.md"
+            },
+            {
+              "uid": "sys.inf.multimodal.diffusion",
+              "title": "扩散/视频生成推理的并行与缓存",
+              "status": "complete",
+              "chars": 16562,
+              "file": "src/content/handbook/systems/inf/multimodal/diffusion.md"
+            },
+            {
+              "uid": "sys.inf.multimodal.omni",
+              "title": "全模态与流式服务",
+              "status": "complete",
+              "chars": 17093,
+              "file": "src/content/handbook/systems/inf/multimodal/omni.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.inf.reliability",
+          "title": "可靠性、容错与多租户",
+          "status": "complete",
+          "requires": [
+            "sys.inf.serving",
+            "sys.inf.distributed"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.inf.reliability.fault",
+              "title": "故障检测、重试与降级",
+              "status": "complete",
+              "chars": 14282,
+              "file": "src/content/handbook/systems/inf/reliability/fault.md"
+            },
+            {
+              "uid": "sys.inf.reliability.coldstart",
+              "title": "冷启动、模型加载与弹性",
+              "status": "complete",
+              "chars": 13871,
+              "file": "src/content/handbook/systems/inf/reliability/coldstart.md"
+            },
+            {
+              "uid": "sys.inf.reliability.tenant",
+              "title": "多租户隔离与配额",
+              "status": "complete",
+              "chars": 15649,
+              "file": "src/content/handbook/systems/inf/reliability/tenant.md"
+            },
+            {
+              "uid": "sys.inf.reliability.update",
+              "title": "模型更新、回滚与一致性",
+              "status": "complete",
+              "chars": 16308,
+              "file": "src/content/handbook/systems/inf/reliability/update.md"
+            },
+            {
+              "uid": "sys.inf.reliability.determinism",
+              "title": "确定性推理与训练-推理一致性",
+              "status": "complete",
+              "chars": 18942,
+              "file": "src/content/handbook/systems/inf/reliability/determinism.md"
+            }
+          ]
+        },
+        {
+          "uid": "sys.inf.reasoning",
+          "title": "推理负载与 Test-Time Scaling 服务",
+          "status": "complete",
+          "requires": [
+            "sys.inf.kv",
+            "sys.inf.serving"
+          ],
+          "topicFile": "complete",
+          "units": [
+            {
+              "uid": "sys.inf.reasoning.load",
+              "title": "推理负载与 Test-Time Scaling 特征",
+              "status": "complete",
+              "chars": 18055,
+              "file": "src/content/handbook/systems/inf/reasoning/load.md"
+            },
+            {
+              "uid": "sys.inf.reasoning.parallel",
+              "title": "并行采样、树搜索与验证服务",
+              "status": "complete",
+              "chars": 15801,
+              "file": "src/content/handbook/systems/inf/reasoning/parallel.md"
+            },
+            {
+              "uid": "sys.inf.reasoning.agent",
+              "title": "Agent 工作流与会话级服务",
+              "status": "complete",
+              "chars": 17168,
+              "file": "src/content/handbook/systems/inf/reasoning/agent.md"
+            },
+            {
+              "uid": "sys.inf.reasoning.control",
+              "title": "思考预算、压缩与尾延迟控制",
+              "status": "complete",
+              "chars": 20849,
+              "file": "src/content/handbook/systems/inf/reasoning/control.md"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "knownGaps": [
+    "所有规划内容已通过结构检查；仍需人工审读与构建验证记录"
+  ]
+}
