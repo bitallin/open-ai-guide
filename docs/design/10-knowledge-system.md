@@ -285,36 +285,42 @@ Agent 智能体  /learn/agents/
 
 评估、安全与研究  /learn/eval/
   模型与 Agent 评估  #eval
-    ev.eval.theory 评估理论、指标与基准设计 · 4 单元  ← fnd.ml.statistics
+    ev.eval.theory 评估理论、指标与基准设计 · 5 单元  ← fnd.ml.statistics
     ev.eval.benchmarks 静态基准与能力测量 · 5 单元  ← ev.eval.theory
     ev.eval.dynamic 动态、自适应与抗污染评估 · 4 单元  ← ev.eval.benchmarks
     ev.eval.human 人评、标注一致性与盲评 · 4 单元  ← ev.eval.theory、fnd.ml.statistics
-    ev.eval.judge LLM-as-a-Judge 与裁判校准 · 4 单元  ← ev.eval.human
+    ev.eval.judge LLM-as-a-Judge 与裁判校准 · 5 单元  ← ev.eval.human
     ev.eval.generation 生成质量评估 · 4 单元  ← ev.eval.theory、core.reasoning.limits
     ev.eval.agent Agent 与多轮任务评估 · 4 单元  ← ev.eval.theory
     ev.eval.rag 检索与 RAG 评估 · 4 单元  ← ev.eval.generation
     ev.eval.safety 安全与红队评估 · 4 单元  ← ev.eval.theory、core.posttrain.behavior
-    ev.eval.stats 统计显著性与不确定性 · 4 单元  ← fnd.ml.statistics
+    ev.eval.stats 统计显著性与不确定性 · 5 单元  ← fnd.ml.statistics
+    ev.eval.context 长上下文评估 · 4 单元  ← ev.eval.benchmarks、ev.eval.stats
   AI 安全、对齐与可解释性  #safe
-    ev.safe.alignment 对齐问题与理论 · 4 单元  ← core.posttrain.rlhf、core.posttrain.theory
+    ev.safe.alignment 对齐问题与理论 · 5 单元  ← core.posttrain.rlhf、core.posttrain.theory
     ev.safe.harm 风险分类与危害 · 5 单元  ← core.mm.eval
     ev.safe.attack 越狱、注入与对抗攻击 · 4 单元  ← core.posttrain.behavior
     ev.safe.defense 防御、红队与系统卡 · 5 单元  ← ev.safe.attack、ev.safe.alignment
     ev.safe.privacy 隐私、记忆与数据保护 · 5 单元  ← core.pretrain.dedup、fnd.ml.statistics
-    ev.safe.interp 可解释性方法与探测 · 4 单元  ← core.arch.attention、fnd.dl.neural
+    ev.safe.interp 可解释性方法与探测 · 5 单元  ← core.arch.attention、fnd.dl.neural
     ev.safe.mech 机制可解释性与电路 · 5 单元  ← ev.safe.interp、core.arch.theory
-    ev.safe.agent Agent 安全与权限滥用 · 4 单元  ← ev.safe.attack
+    ev.safe.agent Agent 安全与权限滥用 · 5 单元  ← ev.safe.attack
     ev.safe.governance 治理、法规与标准 · 5 单元  ← ev.safe.harm、core.posttrain.theory
     ev.safe.science 对齐科学与可扩展监督 · 5 单元  ← ev.safe.alignment、core.posttrain.rlhf
+    ev.safe.control AI Control：抗颠覆的部署协议 · 5 单元  ← ev.safe.attack、ev.safe.defense、core.posttrain.behavior
+    ev.safe.capability 危险能力、评估感知与策略行为 · 4 单元  ← ev.safe.harm、ev.safe.alignment
+    ev.safe.multimodal 多模态安全：视觉、音频与跨模态攻击 · 4 单元  ← ev.safe.attack、ev.safe.defense、core.mm.vlm
   科学研究方法与实验理论  #res
     ev.res.method 研究问题、假设与可证伪性 · 4 单元  ← fnd.ml.statistics
-    ev.res.experiment 对照实验、消融与混杂 · 4 单元  ← ev.res.method、fnd.ml.statistics
-    ev.res.stats 统计推断与效应量 · 4 单元  ← fnd.ml.statistics
-    ev.res.repro 可复现性与实验管理 · 4 单元  ← fnd.eng.python、ev.res.experiment
+    ev.res.experiment 对照实验、消融与混杂 · 5 单元  ← ev.res.method、fnd.ml.statistics
+    ev.res.stats 统计推断与效应量 · 5 单元  ← fnd.ml.statistics
+    ev.res.repro 可复现性与实验管理 · 5 单元  ← fnd.eng.python、ev.res.experiment
     ev.res.artifact 论文、模型卡、数据卡与开源 · 4 单元  ← ev.res.method、ev.res.repro
     ev.res.literature 文献阅读、综述与证据分级 · 4 单元  ← ev.res.method
-    ev.res.scaling 小规模实验与规模化外推 · 4 单元  ← ev.res.experiment、core.pretrain.scaling
+    ev.res.scaling 小规模实验与规模化外推 · 5 单元  ← ev.res.experiment、core.pretrain.scaling
     ev.res.ethics 研究伦理、许可与审稿 · 4 单元  ← ev.res.method、ev.res.literature
+    ev.res.automation AI 驱动的科研自动化与自动发现 · 5 单元  ← ev.res.method、ev.res.experiment、ev.res.repro
+    ev.res.integrity 元科学、泄漏与科研诚信 · 4 单元  ← ev.res.method、ev.res.literature
 ```
 
 <!-- catalog:end -->

@@ -7,7 +7,7 @@ import { docsSchema } from '@astrojs/starlight/schema'
 const handbook = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/handbook' }),
   schema: z.object({
-    uid: z.string().regex(/^(foundations|core|systems|apps|agents|eval)(\.[a-z0-9-]+)*$|^(fnd|sys|app|agt)(\.[a-z0-9-]+)+$/),
+    uid: z.string().regex(/^(foundations|core|systems|apps|agents|eval)(\.[a-z0-9-]+)*$|^(fnd|sys|app|agt|ev)(\.[a-z0-9-]+)+$/),
     kind: z.enum(['domain', 'branch', 'topic', 'unit']),
     title: z.string().min(2),
     description: z.string().min(20),
