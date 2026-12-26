@@ -1,0 +1,150 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import CareerDataDomainGraph from '../../../components/CareerDataDomainGraph.astro'
+import { model, careerHref, capabilityById, topicTitle, validateCareer, profile, sections } from '../../../lib/careers-data'
+import { url, topicHref, topic } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const edges = model.graph.edges
+const incoming = new Map<string, typeof edges>()
+const outgoing = new Map<string, typeof edges>()
+for (const e of edges) {
+  incoming.set(e.to, [...(incoming.get(e.to) ?? []), e])
+  outgoing.set(e.from, [...(outgoing.get(e.from) ?? []), e])
+}
+const cross = edges.filter((e) => capabilityById.get(e.from)?.domain.id !== capabilityById.get(e.to)?.domain.id)
+const closure = (id: string) => {
+  const seen = new Set<string>()
+  const out: string[] = []
+  const visit = (x: string) => {
+    for (const e of incoming.get(x) ?? []) if (!seen.has(e.from)) { seen.add(e.from); out.push(e.from); visit(e.from) }
+  }
+  visit(id)
+  return out
+}
+const anchorCaps = ['DT-C04', 'DT-C12', 'DT-C17', 'DT-C20', 'DT-C31', 'DT-C39']
+const anchorTopics = ['core.pretrain.sources', 'core.pretrain.dedup', 'core.pretrain.quality', 'core.pretrain.mixture', 'core.posttrain.sft', 'sys.train.data', 'ev.eval.stats', 'core.rl.rlvr']
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/data/'), pathLabel: '岗位路径卡 · data' }
+---
+
+<Shell title="先修知识与能力依赖图" description="大模型数据工程师的先修关系：能力依赖、跨领域连接、典型闭包、常见先修断层与补救顺序。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: '大模型数据工程师', href: careerHref() }, { label: '先修图' },
+    ]} />
+    <CareerNav active="prerequisites" {...nav} />
+    <CareerMeta section="prerequisites" eyebrow="大模型数据工程师 · 职业指南" updated={profile.updated} href={careerHref} title="先修图：能力如何相互解锁" lead={`共 ${s.capabilities} 项能力、${s.graphEdges} 条直接依赖，其中 ${s.graphHard} 条硬依赖。硬依赖表示缺少前项会导致后项学习或决策失真；软依赖表示有助理解、可以并行补。所有依赖无环，并满足学习阶段顺序。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>领域级主干</h2><small>八个领域不是并列课程，而是一条“战略许可—采集解析—去重质量—配比合成—分词形态—管线平台—人工数据—评估治理”链，跨领域边贯穿数据权利、质量、版本、成本与合规</small></div>
+      <CareerDataDomainGraph />
+      <div class="career-three">
+        <div class="career-card"><h3>硬依赖</h3><p>不先掌握前项，后项会退化为背结论。例如不懂许可/来源与隐私边界，就无法决定哪些数据能进入训练与版本；不懂去重/质量/污染与分词/打包，就无法解释配比、合成与评测收益，也无法复现数据形态与回填范围。</p></div>
+        <div class="career-card"><h3>软依赖</h3><p>前项能显著提高理解质量，但可以在项目中并行补。例如先懂预训练目标与评估方法，能更合理设计配比和消融；先懂系统与存储，能更早把管线成本、回填与 I/O 做成可复现证据。</p></div>
+        <div class="career-card"><h3>跨领域连接</h3><p>数据工程的难点几乎都在边界：来源权利约束采集与版本，质量/污染决定配比与评估诚信，分词/打包改变数据形态并影响训练加载契约，管线血统把质量、成本与审计连到训练 run，人工数据与评估治理相互校验。</p></div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>典型先修闭包</h2><small>想掌握一项能力，最少要先补哪些能力？</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>目标能力</th><th>传递先修（按依赖追踪）</th><th>为什么看这个闭包</th></tr></thead>
+          <tbody>
+            {anchorCaps.map((id) => {
+              const cl = closure(id)
+              const c = capabilityById.get(id)!
+              return (
+                <tr>
+                  <th scope="row"><a href={careerHref('competency') + '#cap-' + id}>{id.replace('DT-', '')} {c.title}</a></th>
+                  <td><div class="chip-row">{cl.map((x) => <a href={careerHref('competency') + '#cap-' + x}>{x.replace('DT-', '')}</a>)}</div></td>
+                  <td>共 {cl.length} 项前置；若缺其中关键项，先补再看目标能力，避免“会写清洗脚本不会定义许可、质量、版本与合规语义”。</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>跨领域依赖</h2><small>{cross.length} 条连接战略许可、采集解析、去重质量、配比合成、分词形态、管线平台、人工数据与评估治理</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>从</th><th>到</th><th>类型</th><th>为什么</th></tr></thead>
+          <tbody>
+            {cross.map((e) => {
+              const a = capabilityById.get(e.from)!, b = capabilityById.get(e.to)!
+              return (
+                <tr>
+                  <td><a href={careerHref('competency') + '#cap-' + a.id}>{a.id.replace('DT-', '')} {a.title}</a><br/><small>{a.domain.short}</small></td>
+                  <td><a href={careerHref('competency') + '#cap-' + b.id}>{b.id.replace('DT-', '')} {b.title}</a><br/><small>{b.domain.short}</small></td>
+                  <td><span class={`edge-type edge-${e.type}`}>{e.type === 'hard' ? '硬' : '软'}</span></td>
+                  <td>{e.why}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>能力依赖表</h2><small>每项能力的直接先修与解锁</small></div>
+      <div class="table-wrap">
+        <table class="career-table career-dep-table">
+          <thead><tr><th>能力</th><th>阶段</th><th>直接先修</th><th>解锁</th></tr></thead>
+          <tbody>
+            {model.domains.flatMap((d) => d.modules.flatMap((m) => m.capabilities)).map((c) => (
+              <tr id={'dep-' + c.id}>
+                <th scope="row"><a href={careerHref('competency') + '#cap-' + c.id}>{c.id.replace('DT-', '')} {c.title}</a></th>
+                <td><a href={careerHref('outcomes') + '#' + capabilityById.get(c.id)?.stage?.id}>{capabilityById.get(c.id)?.stage?.id}</a></td>
+                <td><div class="chip-row">{(incoming.get(c.id) ?? []).map((e) => <a class={e.type === 'soft' ? 'soft-chip' : ''} href={'#dep-' + e.from}>{e.from.replace('DT-', '')}</a>) || '—'}</div></td>
+                <td><div class="chip-row">{(outgoing.get(c.id) ?? []).map((e) => <a href={'#dep-' + e.to}>{e.to.replace('DT-', '')}</a>) || '—'}</div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>常见先修断层与补救</h2><small>不是“零基础能不能学”，而是“缺哪一层会卡住”</small></div>
+      <div class="career-two">
+        <article class="career-card"><h3>断层 1：会做规则过滤，不懂数据契约与来源/许可边界</h3><p><strong>表现</strong>：能写过滤器跑通数据，但说不清目标能力对应什么数据规格、哪些来源可训练/可商用、证据在哪里，采集后才发现许可冲突或缺失。</p><p><strong>补救</strong>：补 DT-C01–DT-C05，写数据契约/schema、来源清单与许可矩阵，用抽样审计与证据包核对。</p></article>
+        <article class="career-card"><h3>断层 2：只信规则阈值，不懂去重/质量统计与污染审计</h3><p><strong>表现</strong>：会按长度/标点过滤，但说不清精确/近似去重阈值对保留率与重复记忆的影响，也不做基准污染与 PII/毒性审计。</p><p><strong>补救</strong>：补 DT-C06–DT-C17，做 MinHash/语义去重手算、分类器误伤/收益曲线、污染检出与泄漏复核、隐私残余风险报告。</p></article>
+        <article class="career-card"><h3>断层 3：会调学习率/换数据，不懂配比、合成风险与消融归因</h3><p><strong>表现</strong>：换上一批新数据后指标变了，却分不清来自配比、合成、过滤还是训练/评测噪声；合成数据缺验证与分布治理。</p><p><strong>补救</strong>：补 DT-C18–DT-C23，做配比律/小模型代理实验、合成漏斗与去重/多样性/许可检查、成对消融与置信区间。</p></article>
+        <article class="career-card"><h3>断层 4：会调 tokenizer/打包，不懂数据形态契约与版本血统</h3><p><strong>表现</strong>：能用现成脚本打包，但换 tokenizer/序列长度后旧数据不可复现；说不清训练样本 schema、掩码/边界与数据版本如何对应到训练 run。</p><p><strong>补救</strong>：补 DT-C24–DT-C27、DT-C30–DT-C31，写 tokenizer/打包/格式对照、manifest 与内容寻址版本、回填影响分析。</p></article>
+        <article class="career-card"><h3>断层 5：依赖单机脚本/一次性管线，不懂幂等回填、成本与可观测</h3><p><strong>表现</strong>：管线一变就全量重跑；重试产生重复/半写；PB 级作业被小文件、倾斜与慢任务拖垮；算不清每有效 token 成本。</p><p><strong>补救</strong>：补 DT-C28–DT-C33，做 DAG/重试/幂等设计、物化与流式边界、列裁剪与小文件治理、成本模型与回填演练。</p></article>
+        <article class="career-card"><h3>断层 6：把标注当“找人标”，不懂规范、质检、运营与治理证据</h3><p><strong>表现</strong>：只按数量验收，没有校准题/一致性统计/裁决/抽检；对标注者偏差、验证器噪声、同意与隐私、法规披露一问三不知。</p><p><strong>补救</strong>：补 DT-C34–DT-C40，设计规范/量表/校准题、κ 与多数投票误差分析、单位合格成本、审核抽样与监管证据字段映射；前沿判断补 DT-C41。</p></article>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>知识主题的直接先修示例</h2><small>能力图背后是真实主题依赖；完整图见知识地图</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>知识主题</th><th>直接先修主题</th><th>说明</th></tr></thead>
+          <tbody>
+            {anchorTopics.map((id) => (
+              <tr>
+                <th scope="row"><a href={topicHref(id)}>{topicTitle(id)}</a></th>
+                <td><div class="chip-row">{topic(id).requires.length ? topic(id).requires.map((r) => <a href={topicHref(r)}>{topicTitle(r)}</a>) : <span>无（入口主题）</span>}</div></td>
+                <td>{topic(id).requires.length ? '见能力模型' : '可直接进入'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="career-note">全部 {s.topics} 个岗位相关主题的完整先修、关联与知识单元见 <a href={url('learn/')}>全站知识地图</a>；数据校验脚本会检查主题引用存在、无环且阶段顺序正确。</p>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('roadmap')}>学习路线</a> <a href={careerHref('outcomes')}>学习成果</a> <a href={careerHref('matrix')}>能力矩阵</a>
+    </aside>
+  </div>
+</Shell>

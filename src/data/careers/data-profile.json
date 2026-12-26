@@ -1,0 +1,698 @@
+{
+  "id": "data",
+  "slug": "data-engineer",
+  "title": "大模型数据工程师",
+  "english": "LLM Data Engineer",
+  "updated": "2026-12-26",
+  "status": "published",
+  "tagline": "把原始、授权、人工与合成数据加工成可训练、可追溯、可复现、合规且能证明有效的数据资产。",
+  "summary": "大模型数据工程师对“模型吃什么数据、这些数据如何被可靠地生产出来、如何证明它们有效且可用”负责。工作横跨来源与许可、解析与规范化、去重与质量、污染与隐私、配比与合成、分词打包、分布式管线、标注运营与数据治理。它既不是只写清洗脚本的离线岗位，也不是只做模型训练或只做数仓 BI 的岗位，而是连接研究目标、数据基础设施、合规边界与训练系统的复合工程岗位。",
+  "definition": "大模型数据工程师是训练数据生产线与数据资产的负责人：把研究对能力与数据的具体需求翻译为数据规格与数据契约，组织来源获取、解析、清洗、去重、质量评估、配比、合成、打包与版本发布，建立可追溯、可复现、可审计、可回归的管线与质量体系，并用受控实验证明数据改动相对基线的真实收益、成本与风险。",
+  "mission": "用可验证的证据回答四个问题：需要什么数据（目标→数据规格）、数据从哪里来（来源、许可与采集）、怎样稳定地生产与迭代（管线、质量、版本、运营）、怎样证明它值得进入训练（污染、隐私、消融与成本）。",
+  "responsibility": [
+    "把能力目标、失败模式与研究需求翻译为数据规格、schema、质量门槛、验收标准与数据契约。",
+    "盘点与评估数据来源，统筹网页/文档/代码/领域/授权/人工/合成数据的采集、授权与合规证据。",
+    "设计并维护解析、语言识别、规则清洗、去重、质量打分、PII/毒性过滤与污染检测等处理原语。",
+    "设计数据配比、课程、退火、合成与选择方案，用小规模代理实验估计数据改动对损失与能力的边际收益。",
+    "建设或使用分布式处理、编排、存储、版本、血统与可观测平台，使 PB 级语料处理可复现、可回填、可算清成本。",
+    "设计标注规范、校准与质检体系，协同标注运营与供应商生产 SFT、偏好、评估与 RL 轨迹数据。",
+    "维护数据卡、许可矩阵、污染与隐私审计、删除/更正与合规证据包，在法规与内部政策变化时更新控制。",
+    "与预训练、后训练、评估、安全、法务、平台团队对齐接口与风险边界，推动数据改动从实验走到受控上线。"
+  ],
+  "scope": {
+    "owns": [
+      "训练数据规格、数据集 schema 与数据契约",
+      "来源清单、许可矩阵、溯源与数据合规证据",
+      "解析/清洗/去重/质量/污染/隐私过滤的处理原语与质量门槛",
+      "数据配比、课程、合成与选择方案的数据侧设计与消融",
+      "版本化数据集、数据卡、manifest、血缘与数据回归门禁",
+      "标注规范、质量体系与人类数据/RL 轨迹的数据侧生产"
+    ],
+    "collaborates": [
+      "与预训练工程师共同定义数据配方、训练侧读取接口与缩放/消融计划",
+      "与后训练/RL 团队共同定义 SFT、偏好、可验证奖励与轨迹数据规格",
+      "与数据平台/Infra 团队共建分布式执行、存储、编排、版本与成本能力",
+      "与评估/安全团队共建污染审计、隐私评估、红队测试集与发布门禁",
+      "与法务/隐私/政策团队把许可、版权、同意与删除义务转成可执行控制",
+      "与标注运营、供应商和领域专家共同设计任务、校准与交付节奏"
+    ],
+    "notOwns": [
+      "模型结构、优化器、训练并行与训练系统内核的最终设计",
+      "后训练算法、奖励模型结构与 RL 策略优化目标的选型",
+      "通用数仓/BI 平台的最终运维或企业级分析报表交付",
+      "标注员的劳动关系、招聘绩效与供应商商业合同的最终决策",
+      "法务合规风险接受、版权侵权认定与安全政策的最终签署"
+    ]
+  },
+  "boundaries": [
+    {
+      "role": "预训练工程师",
+      "theyOwn": "模型结构、训练目标、优化器/学习率/精度、并行与训练系统、缩放与训练稳定性；决定训练消费什么分布与课程。",
+      "dataOwns": "把来源变成可训练、可追溯、可复现的数据集：来源许可在边界内、清洗去重质量达标、污染与隐私可审计、配比与合成可执行、打包与版本可复现。",
+      "handoff": "带版本、manifest、数据卡、处理参数、质量/污染统计与许可清单的数据集；数据侧返回配比/合成消融结论与数据风险清单。",
+      "confusion": "“数据质量”不是单一方的责任：数据工程师保证数据可加工、可证明与可追溯，预训练工程师保证数据分布、训练目标与算力预算匹配。"
+    },
+    {
+      "role": "后训练 / 对齐工程师",
+      "theyOwn": "SFT、偏好优化、RLHF/RLVR、奖励模型与行为控制；定义需要什么能力数据与奖励信号。",
+      "dataOwns": "SFT/偏好/RL/轨迹数据的采集与标注规范、schema、质量体系、合成与过滤管线、版本化与许可/隐私控制。",
+      "handoff": "按 schema 交付的版本化后训练数据批次、标注指南与质检报告；后训练侧返回配方需求、模型行为诊断与数据返工单。",
+      "confusion": "后训练工程师负责“数据如何训练模型”，数据工程师负责“数据如何被可靠生产、验证与交付”；数据规格不是训练配方的附属表格。"
+    },
+    {
+      "role": "数据平台 / 通用数据工程师",
+      "theyOwn": "通用分布式计算、数仓/湖仓、流批存储、编排、BI 与安全访问的底座可靠性与成本。",
+      "dataOwns": "面向 LLM 训练数据的语义：处理原语、质量/去重/污染/配比逻辑、数据卡、数据消融与针对训练读取模式的数据接口。",
+      "handoff": "数据规格、处理算子接口、数据契约、质量指标与容量需求；平台侧返回 SLA、容量与运行可观测。",
+      "confusion": "会用 Spark/Snowflake/BI 不等于能定义 LLM 数据集；数据平台不决定“哪些数据该留下、如何配比、为何有效”。"
+    },
+    {
+      "role": "标注运营 / Human Data 运营",
+      "theyOwn": "标注员/专家网络、供应商关系、项目排期、培训与日常质量管理、采集活动执行。",
+      "dataOwns": "任务与量表设计、指南与黄金集、数据结构、质检抽样方案、工具与管线、质量指标与返工规则。",
+      "handoff": "标注任务规格、指南、rubric、黄金集、质检规则与工具接口；运营侧反馈产能、异常、标注员困惑与成本。",
+      "confusion": "数据工程师设计“怎么让信号可信”，运营负责“怎样把一批可信数据按时做出来”；两者需共同对质量与周期负责。"
+    },
+    {
+      "role": "评估 / 安全工程师",
+      "theyOwn": "评估构念与基准、红队、安全政策、风险分类与发布安全判断；定义“什么算有害/成功”。",
+      "dataOwns": "提供去污染、评测隔离、PII/毒性过滤、审计证据、隐私安全的访问接口与数据保留/删除机制，并让过滤策略可测量。",
+      "handoff": "污染检测报告、过滤阈值与误杀评估、隐私/保留证据、可用于回归的固定评估集切分；评估侧返回风险定义与基准版本。",
+      "confusion": "数据工程师不独立做安全政策判断，也不能把“过了正则过滤”当安全证明；安全团队不能假设数据已天然无污染。"
+    },
+    {
+      "role": "数据治理 / 法务与隐私",
+      "theyOwn": "法规解释、许可与合同判断、风险接受、隐私影响评估结论与对外披露责任。",
+      "dataOwns": "把义务转成可执行控制与证据：来源/许可元数据、访问控制、保留与删除流程、审计日志、训练数据披露字段与删除传播评估。",
+      "handoff": "来源与许可矩阵、处理日志、访问/保留证据、披露数据包与删除影响评估；法务侧给出行使清单与风险结论。",
+      "confusion": "“数据卡写得全”不等于合法合规，“技术可删除”不等于法律上已移除影响；最终风险接受属于治理与法务。"
+    },
+    {
+      "role": "多模态 / 领域数据团队",
+      "theyOwn": "图像/视频/音频/3D 或医疗、金融、法律等领域的数据获取、领域标注与领域评估。",
+      "dataOwns": "跨模态与跨领域的通用管线能力：解析、去重、质量过滤、合成监督、schema、版本与合规，并把领域团队的特殊需求产品化。",
+      "handoff": "通用数据平台、处理原语与质量框架；领域团队提供领域规范、专家标注、领域集与评估。",
+      "confusion": "多模态不是把文本管线套个扩展名：分辨率、对齐、OCR/caption、音视频抽取与同意问题需要单独建模。"
+    }
+  ],
+  "workflow": [
+    {
+      "id": "WF1",
+      "title": "数据需求与契约",
+      "question": "要解决什么能力或失败模式？训练需要什么数据形态、规模、质量、时效与合规边界？",
+      "deliverables": [
+        "数据需求单与数据规格",
+        "schema、质量门槛与验收标准",
+        "数据契约与停止条件"
+      ],
+      "capabilities": [
+        "DT-C01",
+        "DT-C02",
+        "DT-C22"
+      ]
+    },
+    {
+      "id": "WF2",
+      "title": "来源发现与授权",
+      "question": "哪些来源覆盖目标分布？许可、版权、隐私、服务条款与可验证性是否允许使用？",
+      "deliverables": [
+        "来源清单与许可矩阵",
+        "可行性/成本评估",
+        "授权与同意记录"
+      ],
+      "capabilities": [
+        "DT-C02",
+        "DT-C03",
+        "DT-C04",
+        "DT-C05"
+      ]
+    },
+    {
+      "id": "WF3",
+      "title": "接入、解析与规范化",
+      "question": "原始网页/文档/代码/多模态数据如何被稳定抽取、编码统一、语言识别并保住结构与内容？",
+      "deliverables": [
+        "抽取与规范化管线",
+        "语言/领域分层统计",
+        "解析失败与保真抽检报告"
+      ],
+      "capabilities": [
+        "DT-C06",
+        "DT-C07",
+        "DT-C08",
+        "DT-C09",
+        "DT-C10"
+      ]
+    },
+    {
+      "id": "WF4",
+      "title": "去重、质量与安全",
+      "question": "哪些是重复/低质/有害或会泄漏评测的数据？过滤阈值如何证明不是误杀？",
+      "deliverables": [
+        "去重与质量过滤管线",
+        "PII/毒性/污染审计报告",
+        "质量度量与回归报告"
+      ],
+      "capabilities": [
+        "DT-C11",
+        "DT-C12",
+        "DT-C13",
+        "DT-C14",
+        "DT-C15",
+        "DT-C16",
+        "DT-C17"
+      ]
+    },
+    {
+      "id": "WF5",
+      "title": "配比、合成与课程",
+      "question": "各域数据以什么比例、顺序、合成与选择策略进入训练？收益能否在预算内验证？",
+      "deliverables": [
+        "数据配方卡与配比/课程计划",
+        "合成数据流水线与过滤规则",
+        "小规模消融报告"
+      ],
+      "capabilities": [
+        "DT-C18",
+        "DT-C19",
+        "DT-C20",
+        "DT-C21",
+        "DT-C22"
+      ]
+    },
+    {
+      "id": "WF6",
+      "title": "打包、版本与发布",
+      "question": "数据怎样切成可训练的序列/样本/分片，如何固定 token 口径、schema、顺序与版本？",
+      "deliverables": [
+        "分词/打包后的版本化数据集",
+        "manifest 与哈希",
+        "数据卡与发布说明"
+      ],
+      "capabilities": [
+        "DT-C23",
+        "DT-C24",
+        "DT-C25",
+        "DT-C26",
+        "DT-C30",
+        "DT-C37"
+      ]
+    },
+    {
+      "id": "WF7",
+      "title": "消融、验证与归因",
+      "question": "相对基线，数据改动是否真实提升了验证损失或目标能力？污染、方差与成本是否解释得通？",
+      "deliverables": [
+        "受控消融报告",
+        "污染与数据效应分析",
+        "上线/回滚建议"
+      ],
+      "capabilities": [
+        "DT-C22",
+        "DT-C15",
+        "DT-C17",
+        "DT-C37"
+      ]
+    },
+    {
+      "id": "WF8",
+      "title": "监控、运营与审计",
+      "question": "上线后的数据管线、质量、标注、成本与合规如何持续监控？事故与法规变化如何响应？",
+      "deliverables": [
+        "数据看板与质量/成本告警",
+        "标注运营与返工机制",
+        "合规证据包与事故复盘"
+      ],
+      "capabilities": [
+        "DT-C28",
+        "DT-C31",
+        "DT-C33",
+        "DT-C34",
+        "DT-C35",
+        "DT-C36",
+        "DT-C38",
+        "DT-C39",
+        "DT-C40"
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "name": "数据源清单与许可矩阵",
+      "content": "每个来源的获取方式、规模、语言/领域覆盖、许可/服务条款/robots、隐私状态、合作方、到期与删除义务。",
+      "evidence": "任意一条训练数据都能追溯到来源与许可条目；法务与研究者能据此判断可用范围。"
+    },
+    {
+      "name": "数据处理管线与处理原语",
+      "content": "解析、语言识别、规则过滤、去重、质量打分、PII/毒性检测、污染检测、配比、合成与打包的代码/配置、参数与版本。",
+      "evidence": "他人按固定 manifest 重跑得到同一数据集哈希与同一统计；参数变更可解释。"
+    },
+    {
+      "name": "数据卡与配方卡",
+      "content": "数据用途、构建动机、组成、采集/处理流程、语言/领域/长度分布、去重与过滤率、许可/隐私、已知偏差、污染审计与局限。",
+      "evidence": "第三方仅凭数据卡与版本号即可复现核心统计并评估适用性。"
+    },
+    {
+      "name": "版本化数据集与 manifest",
+      "content": "输入源版本、处理代码版本、参数、输出分片、token 口径、行数/记录数、哈希、schema、随机种子与生成时间。",
+      "evidence": "同一版本可在另一个集群重建并校验哈希；相邻版本差异可解释。"
+    },
+    {
+      "name": "质量、污染与隐私审计报告",
+      "content": "质量分分布、抽检一致率、重复率、基准污染（n-gram/语义/时间）结果、PII/毒性检出与误杀评估、残余风险。",
+      "evidence": "报告能支持“这份数据没污染某基准、PII 残余率低于阈值”的可复核结论。"
+    },
+    {
+      "name": "数据消融与收益报告",
+      "content": "基线、数据干预、代理模型规模、token 预算、随机种子、验证损失/能力指标、置信区间、成本与结论边界。",
+      "evidence": "结论明确回答改动是否值得放大，并写明不成立的场景与停止条件。"
+    },
+    {
+      "name": "标注规范与质量体系",
+      "content": "任务定义、量表、指南与反例、黄金集、校准流程、抽检方案、一致性指标、返工规则、供应商与成本记录。",
+      "evidence": "新标注员按规范能达到要求的 κ/准确率；缺陷能根因到指南、培训或工具。"
+    },
+    {
+      "name": "合规证据包",
+      "content": "来源/许可/同意、披露字段（训练数据摘要）、访问与保留策略、删除/退出流程与记录、影响评估与审计日志。",
+      "evidence": "能在约定时限内回答监管、审计或合作方的可核验数据问题。"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "有效 token 产出率",
+      "definition": "进入最终可训练数据集的 token（按固定分词器/口径）占原始抓取或原始输入 token 的比例，分清洗/去重/质量/污染各阶段报告。",
+      "caution": "口径随分词器、规范化与统计阶段变化；只看最终 token 会掩盖瓶颈与误杀。"
+    },
+    {
+      "name": "重复率与去重率",
+      "definition": "精确/近重复文档与 token 的占比；去重前后保留率、跨 split 重复率与重复簇大小分布。",
+      "caution": "过度去重删掉模板化但合法的内容；去重率高不等于数据好。"
+    },
+    {
+      "name": "质量分分布与抽检一致率",
+      "definition": "分类器/LLM 裁判/人工质量分数的分位数、通过率，以及自动评分与人工盲审的一致率/κ。",
+      "caution": "质量分类器会被其训练分布与风格偏差主导；一致率高但都不看内容也会失真。"
+    },
+    {
+      "name": "污染检出率与残余率",
+      "definition": "基准/评测集与训练数据的 n-gram、语义与时间切分重叠比例；去污染后残余污染与误删比例。",
+      "caution": "不同检测方法召回不同；只测 n-gram 会漏改写污染，只看语义会误伤同主题合法文本。"
+    },
+    {
+      "name": "每有效 token 成本",
+      "definition": "总处理成本（计算、存储、带宽、人工、标注、模型推理）除以最终进入训练的有效 token 或有效样本数。",
+      "caution": "成本必须包含回填/重算、失败重试、看护人力与存储长期占用；不同质量档位不可直接比较。"
+    },
+    {
+      "name": "管线吞吐、延迟与回填时长",
+      "definition": "单位时间处理的输入/输出 token 或文档数、端到端 P50/P95 延迟、数据新鲜度与一次全量回填所需时间。",
+      "caution": "均值吞吐掩盖 straggler 与数据倾斜；只报完成量不报延迟分布会误判 SLO。"
+    },
+    {
+      "name": "标注一致性、返工率与单样本成本",
+      "definition": "标注者间一致性（κ/α）、黄金题通过率、质检驳回率/返工率、每个合格样本的人工与工具成本。",
+      "caution": "高一致性可能是任务太简单或串通；返工率下降也可能是指南放宽。"
+    },
+    {
+      "name": "下游收益与可复现通过率",
+      "definition": "固定模型/预算下对比基线的验证损失、目标能力、鲁棒性与安全指标差值及置信区间；重跑后的哈希/manifest 一致率。",
+      "caution": "小种子/小样本噪声、污染与评测选择偏差会放大“收益”；不能拿不可复现的提升做上线依据。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "数据配方成为一等研究对象",
+      "summary": "头部实验室把数据质量与 curation 当作核心研究问题：选择、组合、变换、合成、去重、质量控制与 tokenization 都要通过严格实验验证对模型学习的影响，而不是只比“原始 token 数”。",
+      "signal": "OpenAI 2026 年 Data Understanding 岗位（Foundations/MM）把 curation 与实验作为研究议程；DatologyAI 以数据策展平台与 BeyondWeb（2025）合成数据扩展研究为产品核心。"
+    },
+    {
+      "title": "数据混合从经验走向可预测优化",
+      "summary": "Data Mixing Laws、BiMix、RegMix、Data Mixing Agent 与 2026 年综述把领域配比建模成可外推的预测/搜索问题，并用小代理实验预测大训练；mid-training 的退火与数据策略也被系统化。",
+      "signal": "2024–2026 的混合律、回归/代理方法、数据混合代理与 mid-training 综述；Cohere 后训练数据基础设施岗位要求把研究配方产品化并保持可复现。"
+    },
+    {
+      "title": "合成数据规模化与验证式合成",
+      "summary": "合成数据从“补量”转向“补难例与覆盖”：采用程序化生成、执行反馈、蒸馏、验证器筛选与模型集合过滤；同时必须防分布坍缩、错误传播、许可与评测泄漏。",
+      "signal": "BeyondWeb（2025）万亿级合成数据缩放经验；合成数据缩放律（2025）与数据混合/模型崩溃研究；Snorkel FDE 合成数据岗位要求自动评估器、覆盖/多样性度量与下游效应实验。"
+    },
+    {
+      "title": "多语言与多模态数据管线工程化",
+      "summary": "多语言不再一套英文规则通吃，而是按语言文字系统、资源水平与领域定制过滤和配比；多模态从拼数据转向开放数据配方、合成监督、质量过滤与数据效应测量。",
+      "signal": "FineWeb2（2025）每语言管线；FineVision（2025）与 DataComp-VLM（2026）开放多模态数据；OpenAI Data Understanding (MM) 负责图像/音频/视频合成监督与质量过滤。"
+    },
+    {
+      "title": "RL、Agent 与人类数据平台化",
+      "summary": "人类反馈、SFT、偏好、评估与 RL 轨迹不再是临时标注项目，而是有采集界面、路由、schema、质量看板、版本和 SLA 的数据平台；编码/Agent 数据还要求任务、环境、黄金集与奖励信号设计。",
+      "signal": "Anthropic RL Data Platform、OpenAI Human Data 团队与 Surge/Scale 的编码/RL 环境岗位；2025–2026 的 agentic RL 与 SWE 环境数据工作。"
+    },
+    {
+      "title": "数据基础设施决定训练供给效率",
+      "summary": "PB 级语料与 checkpoint 的存储、跨区域搬运、Kubernetes 有状态系统与训练读取模式直接影响 GPU 空闲时间与 time-to-insight；数据平台要在吞吐、可靠性、成本与可移植性之间取舍。",
+      "signal": "Cohere Data Infrastructure 以 GPU 空闲时间/time-to-insight 为 KPI；OpenAI Data Platform 运行 Spark/Iceberg/Kafka/Flink；DatologyAI 需要容错、增量、资产复用与血缘的分布式执行引擎。"
+    },
+    {
+      "title": "数据溯源、许可与监管制度化",
+      "summary": "训练数据摘要、版权政策、来源/许可/合成数据披露与删除义务逐步成为合规要求；工程上需要来源元数据、许可矩阵、记录级/ token 级溯源、访问与保留控制、可审计证据包。",
+      "signal": "EU AI Act 第 53 条自 2025-08-02 适用；加州 AB 2013 要求生成式 AI 披露训练数据来源与处理（2026-01-01 生效，需跟踪后续修订）；Data Provenance Initiative（2023）审计揭示许可缺口。"
+    },
+    {
+      "title": "评测完整性与污染治理压力上升",
+      "summary": "基准污染与数据泄漏仍在扩大，单纯静态基准不足以证明能力；数据侧需要去污染、时间切分、私有/动态评测隔离与可复核审计，并把评测集保护纳入数据契约。",
+      "signal": "Benchleaking（2026）报告基准污染加速；2025–2026 数据污染与预训练暴露综述；OpenAI/Anthropic 评估与数据岗位都把去污染与访问控制列为职责。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "J-DE-01",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Data Infra Engineer, Pretraining",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/4973067008",
+      "signal": "LLM 训练数据处理基础设施（高性能、可复现、可追溯）；tokenization/dedup/chunking 原语；大规模质量保证与验证；端到端网页语料到训练集；与研究团队协作。",
+      "specific": "Staff 级、7+ 年经验、Spark、Python/Rust、高级学位、旧金山与 25% 到岗属于该岗位条件。"
+    },
+    {
+      "id": "J-DE-02",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Engineering Manager, Research Data Platform",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5297059008",
+      "signal": "研究数据平台组件与核心数据集端到端；schema/数据模型、RL transcript 核心数据模型、Spark/BigQuery/DuckDB/Parquet、目录/血缘、稳定接口与采用率。",
+      "specific": "EM/Staff 级、$405–850k、纽约/旧金山；把内部研究者当客户的组织上下文。"
+    },
+    {
+      "id": "J-DE-03",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Data Operations Manager, Human Data",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5238460008",
+      "signal": "为 RLHF/安全/工具使用/agentic workflow 制定数据战略；供应商合作与采集框架；研究需求→质量数据管线；评估框架与质量标准。",
+      "specific": "3+ 年运营/咨询/产品/项目背景；$270–365k；偏运营管理而非纯工程。"
+    },
+    {
+      "id": "J-DE-04",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff+ Research Engineer, RL Data Platform",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5404725008",
+      "signal": "人类反馈采集界面、模型样本路由与结构化反馈后端/管线；可靠性与延迟；研究需求→采集活动；数据质量/吞吐看板；压缩从需求到训练混合的周期。",
+      "specific": "TypeScript/React + Python 全栈、Staff+、研究-工程-运营交叉。"
+    },
+    {
+      "id": "J-DE-05",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff+ Software Engineer, Safeguards Data",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5379140008",
+      "signal": "Safeguards 检测/评估/复核系统的存储、管线、schema 与 API；隐私安全接口与内置血缘；跨云可靠性与成本；与法务/隐私/安全协作；on-call 与事故复盘。",
+      "specific": "8+ 年、系统语言（C/C++/Rust/Go）、受监管/高敏感数据背景加分。"
+    },
+    {
+      "id": "J-DE-06",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Technical Solutions Specialist, Data Operations",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5504612008",
+      "signal": "合作方数据 intake→合同结束的治理与合规；访问控制、敏感/受监管数据隔离、使用与留存义务打标并自动执行；入库检查；传输/格式排障；Claude 自动化与人工签核。",
+      "specific": "5+ 年生产软件/基础设施经验，Python/SQL，跨法务/隐私/研究协作。"
+    },
+    {
+      "id": "J-DE-07",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer / Scientist, Pretraining",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5468947008",
+      "signal": "模型架构、算法、data processing、优化器研究与实现；科学实验设计与分析；大规模 ETL 经验加分；准备大规模训练数据。",
+      "specific": "MS/PhD、PyTorch、GPU/Kubernetes、大型 ETL 加分；更偏研究综合岗。"
+    },
+    {
+      "id": "J-DE-08",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Data Infrastructure",
+      "url": "https://jobs.ashbyhq.com/openai/f763c6b3-5167-4a67-b691-4c3fa2c44156",
+      "signal": "支撑产品/研究/分析的数据栈；大规模 Spark；Iceberg/Delta 数据湖与元数据；Kafka/Flink 流式；Airflow 编排；ML 安全受治理访问；全生命周期与 on-call。",
+      "specific": "4+ 年数据/基础设施经验；旧金山每周 3 天到岗；具体技术栈为该团队条件。"
+    },
+    {
+      "id": "J-DE-09",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "RE/RS, Data Understanding - Foundations",
+      "url": "https://jobs.ashbyhq.com/openai/5d1a6c05-e18b-43a2-8808-6498929ac253",
+      "signal": "创建高质量数据集及其量化表示；合成、VQ 表示、处理/过滤/去重/质量控制/tokenization；把数据质量与 curation 当研究问题；严格实验度量数据干预；把研究转成可扩展管线。",
+      "specific": "研究岗（RE/RS）、苏黎世/旧金山；隐私、溯源、质量审慎加分。"
+    },
+    {
+      "id": "J-DE-10",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "RE/RS, Data Understanding (MM)",
+      "url": "https://jobs.ashbyhq.com/openai/d5331989-2a73-446c-be86-ca5379f27563",
+      "signal": "多模态数据合成/策展/理解；图像/音频/视频及监督合成；噪声管线、质量过滤、模型辅助数据准备；度量数据变化对模型表现的影响。",
+      "specific": "多模态/音视频/合成数据/数据驱动 ML 经验加分；旧金山。"
+    },
+    {
+      "id": "J-DE-11",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Research Program Manager, Data Acquisition",
+      "url": "https://jobs.ashbyhq.com/openai/71004494-9a55-4ed5-b458-2ff475f0d881",
+      "signal": "与研究者界定数据需求与成功标准；识别评估高价值数据机会；SQL/Python 看板与轻系统；与工程推进数据平台与访问管理；管理供应商与内部团队标准。",
+      "specific": "研究项目运营/BD 混合岗；旧金山；供应商/创始人对接经验。"
+    },
+    {
+      "id": "J-DE-12",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Research - Human Data",
+      "url": "https://jobs.ashbyhq.com/openai/4d6a5951-9838-434c-830a-22cb938ea228",
+      "signal": "反馈采集、数据标注与评估管线全栈系统；把对齐研究变成可扩展生产基础设施；工具与后端服务；高安全标准；内部研究工具到生产反馈循环。",
+      "specific": "全栈/生产系统经验；旧金山每周 3 天到岗。"
+    },
+    {
+      "id": "J-DE-13",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Data Program Manager, Human Data",
+      "url": "https://jobs.ashbyhq.com/openai/932c9cc1-c542-4f67-8d0d-443de87b8213",
+      "signal": "执行人类数据采集项目；对接供应商/AI 训练师/研究者；写说明、定成功标准、校准训练师；用内部工具评估标注质量并反馈；优化质量、吞吐与体验。",
+      "specific": "1–2 年相关经验即可；偏运营项目岗，非工程岗。"
+    },
+    {
+      "id": "J-DE-14",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Research Program Manager, Human Data Campaigns",
+      "url": "https://jobs.ashbyhq.com/openai/5edd5a13-2fc9-427c-ad88-2b67c97a0afe",
+      "signal": "界定采集需求、成功指标与质量测量框架；设计执行 data collection campaigns；SQL/Python 看板；与工程推进数据平台与访问管理；把模糊需求拆成部分成功。",
+      "specific": "研究项目运营岗；SQL/Python 是硬要求；旧金山。"
+    },
+    {
+      "id": "J-DE-15",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Software Engineer, Data Infrastructure",
+      "url": "https://jobs.ashbyhq.com/cohere/6aa3cb2b-ee8b-4c92-b505-3a7509f80d7f",
+      "signal": "训练/评估背后的统一存储与数据移动层；PB 级、多 Kubernetes 集群；与研究员/训练基础设施确定读写模式并转成吞吐/延迟/持久性需求；以 GPU 空闲时间与 time-to-insight 为指标；S3/POSIX/HPC 文件系统。",
+      "specific": "Python/Go、K8s 有状态系统、S3/POSIX 经验；远程友好。"
+    },
+    {
+      "id": "J-DE-16",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Member of Technical Staff - Post-training (Data Infrastructure)",
+      "url": "https://jobs.ashbyhq.com/cohere/eef82766-7e31-430f-a102-bc33a5022597",
+      "signal": "SFT、偏好与 RL 后训练数据管线（含合成与人工标注）；质量/版本/可复现；把研究配方变成生产可复用组件；扩展推理用于数据生成与模型打分；schema 设计与 SFT/RLHF/DPO 理解。",
+      "specific": "后训练数据基础设施方向；美国远程。"
+    },
+    {
+      "id": "J-DE-17",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Staff Software Engineer, Data Infrastructure",
+      "url": "https://jobs.ashbyhq.com/cohere/c4192057-43fa-45c9-a40e-6f29131bf11d",
+      "signal": "架构并领导 PB 级训练数据/checkpoint 存储层；跨多 K8s 集群部署；把作业读写模式转成平台 roadmap；跨区域/后端 I/O 与一致性；GPU 空闲时间与 time-to-insight。",
+      "specific": "Staff 级、架构与指导经验、Python/Go。"
+    },
+    {
+      "id": "J-DE-18",
+      "grade": "A",
+      "org": "DatologyAI",
+      "role": "Software Engineer, Data Infrastructure & Distributed Systems",
+      "url": "https://jobs.ashbyhq.com/DatologyAI/7a64144a-c612-4af8-bdf8-cdfff03240cc",
+      "signal": "curation 平台的分布式执行引擎；异构数据接入/注册；长跑管线容错、重试、checkpoint 与重启；可复用算子、增量计算与中间资产复用；元数据/血缘/版本/可复现/生命周期；CPU/GPU 吞吐与成本；稳定 API。",
+      "specific": "San Mateo 每周 4 天到岗；Ray/Spark/Arrow/Parquet 为加分。"
+    },
+    {
+      "id": "J-DE-19",
+      "grade": "A",
+      "org": "Scale AI",
+      "role": "Data Quality & Operations Lead, Gen AI",
+      "url": "https://job-boards.greenhouse.io/scaleai/jobs/4750929005",
+      "signal": "为高影响 GenAI 项目设定质量门槛；质量体系（产能、报告、效率、QC 政策）；模糊需求→可度量质量信号；QC 预算的覆盖/成本/风险权衡；缺陷根因；用 agentic 能力改进 QC。",
+      "specific": "运营管理岗（带团队）、3+ 年团队/流程经验；旧金山/纽约。"
+    },
+    {
+      "id": "J-DE-20",
+      "grade": "A",
+      "org": "Scale AI",
+      "role": "Data Acquisition Lead, Frontier Environments",
+      "url": "https://job-boards.greenhouse.io/scaleai/jobs/4725509005",
+      "signal": "为 RL 环境寻找并获取真实工作场景 operating data；设计交易结构、与法务合作；能和技术团队讨论“什么让数据集可训练”；手工流程→可重复管线；熟悉 post-training/RL/evals/合成数据/许可/IP/受监管数据。",
+      "specific": "5+ 年 BD/商业/GTM 经验；偏商务获取而非工程实现。"
+    },
+    {
+      "id": "J-DE-21",
+      "grade": "A",
+      "org": "Scale AI",
+      "role": "Staff Software Engineer, Data Platform",
+      "url": "https://job-boards.greenhouse.io/scaleai/jobs/4649903005",
+      "signal": "核心数据存储、流、缓存与索引平台架构/可靠性与成本；MongoDB/Postgres、Kinesis/Flink/Spark、ElasticSearch/Redis、Trino/Presto/Snowflake；数据生命周期与 GDPR 工具；跨团队架构领导。",
+      "specific": "8+ 年经验、Staff 级、广泛数据库栈；通用数据平台而非 LLM 语料专用。"
+    },
+    {
+      "id": "J-DE-22",
+      "grade": "A",
+      "org": "Snorkel AI",
+      "role": "Senior/Staff FDE - Synthetic Data Generation",
+      "url": "https://job-boards.greenhouse.io/snorkelai/jobs/6167063004",
+      "signal": "可扩展合成数据生成/变换/过滤/评估管线；把模型目标与失败模式转成合成策略与实验；LLM/ML 辅助工作流；自动评估器与质量检查（正确性、相关性、多样性、覆盖度）；度量合成数据对下游的影响；把模式产品化。",
+      "specific": "FDE/客户交付岗；5+ 年 ML/数据/应用经验；纽约/旧金山混合办公。"
+    },
+    {
+      "id": "J-DE-23",
+      "grade": "A",
+      "org": "Surge AI",
+      "role": "Software Engineer, Coding Evaluation & Training Data",
+      "url": "https://jobs.ashbyhq.com/surge-ai/9aaea669-395f-43dc-9108-3ba22ba7b806",
+      "signal": "编码数据项目端到端：任务设计、RL 环境与评估方案；agentic 训练工作流（重构/调试/代码评审/大仓导航/工具使用）；rubric/黄金集/奖励信号；编码工作者资格考试；容器/仓库/测试框架/沙箱环境。",
+      "specific": "2–6+ 年软件工程经验；领域数据+环境搭建；美国远程。"
+    },
+    {
+      "id": "J-DE-24",
+      "grade": "A",
+      "org": "Surge AI",
+      "role": "Human Data Architect",
+      "url": "https://jobs.ashbyhq.com/surge-ai/9c80ec29-43fd-4b11-9755-54ce037a0ed8",
+      "signal": "设计人类数据采集、结构化与交付系统；端到端任务设计→QA→交付；按 SFT/RL/评估用途设计数据结构；质量框架提前拦截问题；理解数据质量决策如何映射模型结果；与工程/产品改进吞吐。",
+      "specific": "人类数据方法学/众包研究背景；美国远程。"
+    },
+    {
+      "id": "J-DE-25",
+      "grade": "A",
+      "org": "Mercor",
+      "role": "Software Engineer - Data Infrastructure",
+      "url": "https://jobs.ashbyhq.com/mercor/415d2ee3-44b9-40e5-ab4b-04340faa3872",
+      "signal": "Snowflake/Fivetran/Airflow/Hex 数据基础设施；数据组织、访问与成本；RBAC、行级安全、PII 掩码；CDC/流式摄取；供应商工具健康与 on-call；迁移/重构生产数据系统。",
+      "specific": "数据治理/成本侧基础设施；旧金山五天到岗。"
+    },
+    {
+      "id": "J-DE-26",
+      "grade": "A",
+      "org": "Cognition",
+      "role": "Data Engineer",
+      "url": "https://jobs.ashbyhq.com/cognition/9ef920ff-de3d-4b5d-8733-f3bf92763b0f",
+      "signal": "全数据栈：数据库架构与数据模型、ETL/ELT 与编排、内外部集成、业务报表与自助分析；数据质量、可观测、治理与文档；SQL/Python、dbt/Airflow/Dagster、统计与实验。",
+      "specific": "通用数据工程岗（GTM/Core Product/Finance），非预训练语料岗；4+ 年经验。"
+    },
+    {
+      "id": "J-DE-27",
+      "grade": "A",
+      "org": "Decagon",
+      "role": "Senior Software Engineer, Data Infrastructure",
+      "url": "https://jobs.ashbyhq.com/decagon/97f14fcf-d8ff-41b2-9108-d35ddd9f595e",
+      "signal": "高吞吐数据管线与流式系统（Kafka/Flink/Airflow、ClickHouse/BigQuery）；SLO/runbook/可观测与 on-call；查询性能与成本；Terraform/GitOps；CDC（Debezium）。",
+      "specific": "产品分析/实时数据平台；与 LLM 训练数据共享底座但成功标准不同；旧金山。"
+    }
+  ],
+  "careerDirections": [
+    {
+      "id": "pretraining",
+      "title": "预训练 / 基座模型配方",
+      "next": [
+        "DT-C18",
+        "DT-C19",
+        "DT-C22",
+        "DT-C39"
+      ],
+      "adjacent": "大模型预训练工程师、Pretraining Scaling",
+      "evidence": "能设计并执行数据配方与多尺度消融，把数据改动对损失/能力的影响写成可复现报告，并能在算力/数据预算下给出配比与课程建议。",
+      "risk": "只做“清洗执行”不理解缩放、训练动力学与统计不确定性，就会把配比经验当结论；需要补齐数学/优化/评估。",
+      "path": "pretraining"
+    },
+    {
+      "id": "posttraining",
+      "title": "后训练 / 对齐数据工程",
+      "next": [
+        "DT-C25",
+        "DT-C26",
+        "DT-C33",
+        "DT-C35"
+      ],
+      "adjacent": "后训练工程师、对齐数据工程师",
+      "evidence": "能定义 SFT/偏好/RL 数据 schema、合成与人工采集流水线、质量与版本体系，并用实验证明数据对行为的改变。",
+      "risk": "不理解 RLHF/DPO/RLVR 目标与奖励失配，会把标注/合成数据做成脱离训练目标的堆积。",
+      "path": "posttraining"
+    },
+    {
+      "id": "rl-data",
+      "title": "RL / Agent 数据与可验证环境",
+      "next": [
+        "DT-C26",
+        "DT-C35",
+        "DT-C40",
+        "DT-C22"
+      ],
+      "adjacent": "RL 数据平台、Agent 数据工程师、RL 工程师",
+      "evidence": "能设计可验证任务、环境、黄金集、奖励/评分器与轨迹数据结构，并建设支撑采样-评审-回流的管线。",
+      "risk": "只追环境数量或轨迹长度，缺少可验证性、评测污染控制与成本判断，会训练出不可泛化的投机策略。",
+      "path": "rl"
+    },
+    {
+      "id": "data-platform",
+      "title": "数据平台 / 数据基础设施",
+      "next": [
+        "DT-C27",
+        "DT-C28",
+        "DT-C29",
+        "DT-C30",
+        "DT-C31"
+      ],
+      "adjacent": "Data Platform Engineer、Data Infrastructure Engineer、AI Infra",
+      "evidence": "能设计分布式/增量/可容错的数据管线、存储与版本/血统、成本与可观测体系，服务训练与研究的吞吐/SLA 需求。",
+      "risk": "只懂集群/存储而不懂数据语义与质量，会退化为通用平台运维，无法判断什么数据值得处理。",
+      "path": "ai-infra"
+    },
+    {
+      "id": "eval-safety",
+      "title": "评估、安全与数据治理",
+      "next": [
+        "DT-C04",
+        "DT-C15",
+        "DT-C16",
+        "DT-C17",
+        "DT-C38"
+      ],
+      "adjacent": "评估工程师、AI 安全/隐私工程师、数据治理",
+      "evidence": "能设计污染/隐私/合规审计与数据质量度量，给出可复核证据并推动过滤与披露控制落地。",
+      "risk": "把合规当文档工作、把过滤当安全证明；需要理解评估构念、攻击面与法规边界。",
+      "path": "eval-safety"
+    },
+    {
+      "id": "multimodal",
+      "title": "多模态数据工程",
+      "next": [
+        "DT-C10",
+        "DT-C14",
+        "DT-C20",
+        "DT-C37"
+      ],
+      "adjacent": "多模态算法工程师、多模态数据工程师",
+      "evidence": "能设计图像/音频/视频的采集、解析、合成 caption/监督、去重、质量过滤与数据消融，并度量多模态数据对模型的影响。",
+      "risk": "直接套文本清洗规则，忽略分辨率/对齐/字幕/模态质量与安全，数据规模大但信号弱。",
+      "path": "multimodal"
+    }
+  ]
+}

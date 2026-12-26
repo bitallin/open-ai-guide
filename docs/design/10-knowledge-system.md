@@ -116,7 +116,7 @@
     core.token.repr 表示学习与线性表示 · 4 单元  ← core.token.embedding、fnd.dl.neural
   预训练与数据  #pretrain
     core.pretrain.objective 预训练理论基础与目标 · 4 单元  ← fnd.nlp.lm、fnd.math.information、fnd.dl.neural
-    core.pretrain.sources 数据来源与分布 · 4 单元  ← core.token.algorithms、fnd.nlp.linguistics
+    core.pretrain.sources 数据来源与分布 · 5 单元  ← core.token.algorithms、fnd.nlp.linguistics
     core.pretrain.quality 数据清洗与质量控制 · 4 单元  ← core.pretrain.sources
     core.pretrain.dedup 去重、污染与隐私 · 4 单元  ← core.pretrain.sources、core.pretrain.quality
     core.pretrain.mixture 数据选择、配比与课程 · 4 单元  ← core.pretrain.sources、core.pretrain.quality
@@ -129,7 +129,7 @@
     core.pretrain.reports 经典模型与技术报告 · 4 单元  ← core.pretrain.objective、core.pretrain.sources
     core.pretrain.frontier 前沿研究与开放问题 · 4 单元  ← core.pretrain.scaling、core.pretrain.eval
   后训练与对齐  #posttrain
-    core.posttrain.sft 监督微调与指令数据 · 4 单元  ← core.pretrain.objective、core.pretrain.sources、fnd.ml.learning
+    core.posttrain.sft 监督微调与指令数据 · 5 单元  ← core.pretrain.objective、core.pretrain.sources、fnd.ml.learning
     core.posttrain.reward 奖励建模与偏好数据 · 4 单元  ← core.posttrain.sft、fnd.math.probability
     core.posttrain.rlhf RLHF 与 RLAIF · 4 单元  ← core.posttrain.reward、core.posttrain.sft
     core.posttrain.dpo 直接偏好优化 · 4 单元  ← core.posttrain.rlhf、fnd.math.probability
@@ -188,7 +188,7 @@
     sys.train.cluster 集群调度、容错与检查点 · 5 单元  ← sys.train.frameworks、fnd.eng.os
     sys.train.rl-infra RL 训练系统与 Rollout · 5 单元  ← sys.train.parallel、sys.inf.engine
     sys.train.efficiency 吞吐、MFU 与成本 · 5 单元  ← sys.train.parallel、sys.hw.measure
-    sys.train.data 数据预处理与加载系统 · 4 单元  ← fnd.eng.os、fnd.dl.training
+    sys.train.data 数据预处理与加载系统 · 5 单元  ← fnd.eng.os、fnd.dl.training
   大模型推理系统  #inf
     sys.inf.kv KV Cache 与自回归解码 · 4 单元  ← core.arch.attention、sys.hw.gpu
     sys.inf.kvcache KV Cache 压缩、分层与生命周期 · 3 单元  ← sys.inf.kv

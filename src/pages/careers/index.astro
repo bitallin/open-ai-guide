@@ -5,6 +5,7 @@ import { careerHref, profile, validateCareer } from '../../lib/careers'
 import { careerHref as agentHref, profile as agentProfile, validateCareer as validateAgent } from '../../lib/careers-agent'
 import { careerHref as harnessHref, profile as harnessProfile, validateCareer as validateHarness } from '../../lib/careers-harness'
 import { careerHref as infraHref, profile as infraProfile, validateCareer as validateInfra } from '../../lib/careers-infra'
+import { careerHref as dataHref, profile as dataProfile, validateCareer as validateData } from '../../lib/careers-data'
 import { url } from '../../lib/knowledge'
 const report = validateCareer()
 const s = report.stats
@@ -14,6 +15,8 @@ const harnessReport = validateHarness()
 const hs = harnessReport.stats
 const infraReport = validateInfra()
 const is = infraReport.stats
+const dataReport = validateData()
+const ds = dataReport.stats
 const guides = [
   {
     href: careerHref(), updated: profile.updated, title: profile.title, english: profile.english,
@@ -91,17 +94,36 @@ const guides = [
     use: ['后端/分布式、平台/SRE/云、Agent Harness/应用或安全/红队背景，共享平台底座但入口不同', '把“会开容器/上 Kubernetes/调框架”当成平台能力', '隔离等级与安全证据、会话/租约/恢复设计、多租户公平、单位成本与自建/托管决策'],
     path: url('paths/agent-infra/'),
   },
+  {
+    href: dataHref(), updated: dataProfile.updated, title: dataProfile.title, english: dataProfile.english,
+    tagline: dataProfile.tagline, summary: dataProfile.summary, stats: ds,
+    features: [
+      ['岗位全景', '定位、与预训练/后训练/平台/标注运营/法务的边界、八环节工作流、交付物、指标与 2024–2026 趋势。'],
+      ['能力模型', `${ds.domains} 个领域 → ${ds.modules} 个模块 → ${ds.capabilities} 项能力 → 可验证目标与四级资历标准。`],
+      ['知识树', '必学、重点、进阶、选修，以及每项能力的知识主题/单元支撑与深度。'],
+      ['技术演进', '从启发式规则与开放语料到受控数据配方、合成规模化、数据平台与监管证据链的六阶段主线与四条并行路线。'],
+      ['先修图', '战略许可、采集解析、去重质量、配比合成、分词形态、管线平台、人工数据与评估治理的依赖、闭包与断层补救。'],
+      ['学习路线', '五种基础入口（零基础、传统数据工程、ML 研究、预训练/后训练算法、标注运营/领域专家）、七阶段门禁与 15 题起点诊断。'],
+      ['能力矩阵', `${ds.capabilities} 项能力在 L1–L4 的掌握要求、检验任务与典型面试题。`],
+      ['学习成果', '每阶段能解释、推导、分析、比较与判断什么，以及可观察门禁。'],
+      ['面试体系', `${ds.questions} 道六类题、结构化答案与手算推导、追问、陷阱、来源与评分表。`],
+      ['研究前沿', `${ds.frontier} 个前沿专题、证据、开放问题、观察信号与持续学习回路。`],
+      ['调研证据', '27 条 A 级官方岗位原文、通用与特定条件区分、覆盖统计与真实局限。'],
+    ],
+    use: ['传统数据工程/数仓、ML/NLP 研究、预训练/后训练/评估算法或标注运营/领域专家背景，共享数据资产底座但入口不同', '把“会写清洗脚本/跑 Spark/多招标注员”当成大模型数据工程能力', '数据契约与许可证据、去重/质量/污染审计、配比与合成消融、版本血统与回填成本、标注质量与监管披露'],
+    path: url('paths/data/'),
+  },
 ]
 ---
 
-<Shell title="岗位职业指南" description="面向大模型预训练工程师、Agent 应用工程师、Agent Harness 工程师与 Agent Infra 工程师的完整职业指南：岗位全景、能力模型、知识树、先修图、学习路线、能力矩阵、学习成果、面试体系与研究前沿。">
+<Shell title="岗位职业指南" description="面向大模型预训练工程师、Agent 应用工程师、Agent Harness 工程师、Agent Infra 工程师与大模型数据工程师的完整职业指南：岗位全景、能力模型、知识树、先修图、学习路线、能力矩阵、学习成果、面试体系与研究前沿。">
   <div class="wrap hub-section career-index">
     <Breadcrumbs items={[{ label: '首页', href: url() }, { label: '岗位职业指南' }]} />
     <header class="career-page-head">
-      <p class="eyebrow">职业指南 · 2026-12 · 四份完整指南</p>
+      <p class="eyebrow">职业指南 · 2026-12 · 五份完整指南</p>
       <h1>从知识到岗位：把全站知识组织成可执行的能力路径</h1>
       <p class="lead">
-        岗位路径回答“学哪些主题”；职业指南进一步回答“为什么学、学到什么程度、按什么顺序学、如何证明自己会用，以及不同知识如何共同解决真实工作问题”。四份指南覆盖预训练、Agent 应用、Agent Harness 与 Agent Infra，全部复用全站唯一知识主题，不复制教材正文。
+        岗位路径回答“学哪些主题”；职业指南进一步回答“为什么学、学到什么程度、按什么顺序学、如何证明自己会用，以及不同知识如何共同解决真实工作问题”。五份指南覆盖预训练、Agent 应用、Agent Harness、Agent Infra 与大模型数据工程，全部复用全站唯一知识主题，不复制教材正文。
       </p>
     </header>
 
@@ -150,15 +172,15 @@ const guides = [
     <section class="career-section career-callout">
       <h2>如何使用</h2>
       <div class="career-three">
-        <div><span>01</span><h3>先定位</h3><p>读岗位全景与边界，判断你面对的是研究型、系统型、应用交付型、执行控制层（Harness）、多租户执行平台（Infra）还是方案型岗位；它们共享底座，但深度与产出不同。</p></div>
+        <div><span>01</span><h3>先定位</h3><p>读岗位全景与边界，判断你面对的是研究型、系统型、应用交付型、执行控制层（Harness）、多租户执行平台（Infra）还是数据资产型（数据工程师）岗位；它们共享底座，但深度与产出不同。</p></div>
         <div><span>02</span><h3>再做诊断</h3><p>用学习路线页的起点诊断确定入口，选择与你背景最接近的路线；不要从第一页盲目顺序读。</p></div>
-        <div><span>03</span><h3>用产出验收</h3><p>每个阶段都有“能解释/推导/分析/比较/判断”的成果与门禁；以评估报告、设计决策、事故复盘和可复现分析证明掌握。</p></div>
+        <div><span>03</span><h3>用产出验收</h3><p>每个阶段都有“能解释/推导/分析/比较/判断”的成果与门禁；以数据卡/审计报告、消融与配比实验、管线与回填设计、标注质检和可复现分析证明掌握。</p></div>
       </div>
-      <p class="career-note">当前已完成预训练、Agent 应用、Agent Harness 与 Agent Infra 四份指南；其他岗位的职业指南尚未建设，<a href={url('paths/')}>全部岗位路径</a> 仍可作为学习主题与先修闭包的入口。</p>
+      <p class="career-note">当前已完成预训练、Agent 应用、Agent Harness、Agent Infra 与大模型数据工程五份指南；其他岗位的职业指南尚未建设，<a href={url('paths/')}>全部岗位路径</a> 仍可作为学习主题与先修闭包的入口。</p>
     </section>
 
     <aside class="ref-links" data-pagefind-ignore>
-      继续探索 <a href={url('paths/pretraining/')}>预训练岗位路径卡</a> <a href={url('paths/agent-app/')}>Agent 应用岗位路径卡</a> <a href={url('paths/agent-harness/')}>Agent Harness 岗位路径卡</a> <a href={url('paths/agent-infra/')}>Agent Infra 岗位路径卡</a> <a href={url('careers/agent-infra-engineer/')}>Agent Infra 职业指南</a> <a href={url('learn/agents/')}>Agent 智能体知识分支</a> <a href={url('storylines/agents/infra/')}>Agent Infra 技术演进</a>
+      继续探索 <a href={url('paths/pretraining/')}>预训练岗位路径卡</a> <a href={url('paths/agent-app/')}>Agent 应用岗位路径卡</a> <a href={url('paths/agent-harness/')}>Agent Harness 岗位路径卡</a> <a href={url('paths/agent-infra/')}>Agent Infra 岗位路径卡</a> <a href={url('careers/data-engineer/')}>大模型数据工程师职业指南</a> <a href={url('paths/data/')}>数据工程师岗位路径卡</a> <a href={url('learn/core/pretrain/')}>预训练与数据知识分支</a> <a href={url('storylines/core/pretrain/')}>预训练与数据技术演进</a>
     </aside>
   </div>
 </Shell>

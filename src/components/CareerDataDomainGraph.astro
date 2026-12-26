@@ -1,0 +1,54 @@
+---
+const nodes = [
+  { id: 'strategy', label: '战略许可', x: 10 },
+  { id: 'ingest', label: '采集解析', x: 155 },
+  { id: 'quality', label: '去重质量', x: 300 },
+  { id: 'mixture', label: '配比合成', x: 445 },
+  { id: 'token', label: '分词形态', x: 590 },
+  { id: 'pipeline', label: '管线平台', x: 735 },
+  { id: 'human', label: '人工数据', x: 880 },
+  { id: 'governance', label: '评估治理', x: 1025 },
+]
+const w = 115
+const center = (x: number) => x + w / 2
+---
+
+<figure class="career-graph">
+  <svg viewBox="0 0 1160 340" role="img" aria-labelledby="data-graph-title data-graph-desc">
+    <title id="data-graph-title">大模型数据工程师能力领域依赖图</title>
+    <desc id="data-graph-desc">主干从数据战略、来源与许可依次流向采集解析、去重质量、配比合成、分词形态、管线平台、人工数据与评估治理；虚线表示跨领域依赖：战略许可到配比合成、管线平台与评估治理，采集解析到分词形态与评估治理，去重质量到评估治理，分词形态到人工数据与评估治理，管线平台到评估治理。</desc>
+    <defs>
+      <marker id="data-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker>
+    </defs>
+    <g class="career-graph-edges" fill="none" stroke="currentColor" stroke-width="1.8" marker-end="url(#data-arrow)">
+      {nodes.slice(0, -1).map((n, i) => (
+        <line x1={n.x + w} y1="104" x2={nodes[i + 1].x - 4} y2="104" />
+      ))}
+      <path d="M67.5 168 C67.5 282, 502.5 282, 502.5 172" stroke-dasharray="6 5" />
+      <path d="M67.5 168 C67.5 304, 792.5 304, 792.5 172" stroke-dasharray="6 5" />
+      <path d="M67.5 168 C67.5 322, 1082.5 322, 1082.5 172" stroke-dasharray="6 5" />
+      <path d="M212.5 168 C212.5 286, 647.5 286, 647.5 172" stroke-dasharray="6 5" />
+      <path d="M212.5 168 C212.5 310, 1082.5 310, 1082.5 178" stroke-dasharray="6 5" />
+      <path d="M357.5 168 C357.5 292, 1082.5 292, 1082.5 184" stroke-dasharray="6 5" />
+      <path d="M647.5 168 C647.5 278, 937.5 278, 937.5 172" stroke-dasharray="6 5" />
+      <path d="M647.5 168 C647.5 300, 1082.5 300, 1082.5 190" stroke-dasharray="6 5" />
+      <path d="M792.5 168 C792.5 286, 1082.5 286, 1082.5 196" stroke-dasharray="6 5" />
+    </g>
+    <g class="career-graph-nodes">
+      {nodes.map((n) => (
+        <g>
+          <rect x={n.x} y="72" width={w} height="64" rx="12" />
+          <text x={center(n.x)} y="97" text-anchor="middle" class="node-title">{n.label}</text>
+          <text x={center(n.x)} y="116" text-anchor="middle" class="node-id">{n.id}</text>
+        </g>
+      ))}
+    </g>
+    <g class="career-graph-legend">
+      <line x1="16" y1="324" x2="56" y2="324" stroke="currentColor" stroke-width="1.8" />
+      <text x="64" y="328">相邻领域主干</text>
+      <line x1="210" y1="324" x2="250" y2="324" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 5" />
+      <text x="258" y="328">跨领域依赖（部分主要路径，完整边见下表）</text>
+    </g>
+  </svg>
+  <figcaption>按学习阶段排列的主干与跨领域连接；箭头表示“先学左边，再到右边”。</figcaption>
+</figure>

@@ -1,14 +1,14 @@
 # 「大模型系统与基础设施」知识覆盖矩阵
 
-> 由 `node scripts/theory-report.mjs --write-coverage` 于 2026-12-25 生成。状态以 handbook 内容文件与结构检查为准；独立审读与构建验收见 docs/systems-theory/qa-log.md。
+> 由 `node scripts/theory-report.mjs --write-coverage` 于 2026-12-26 生成。状态以 handbook 内容文件与结构检查为准；独立审读与构建验收见 docs/systems-theory/qa-log.md。
 
 ## 总览
 
 - 领域总览：已完成
 - 方向导论：3 / 3
 - 主题导论：31 / 31
-- 知识单元正文：138 / 138
-- 正文字符数（非空白）：2,156,056
+- 知识单元正文：139 / 139
+- 正文字符数（非空白）：2,169,918
 - 报告问题数：0
 
 ## 分方向覆盖
@@ -16,7 +16,7 @@
 | 方向 | 主题完成 | 单元完成 | 单元总数 |
 | --- | ---: | ---: | ---: |
 | AI 计算与硬件基础（sys.hw） | 8/8 | 37/37 | 37 |
-| 大模型训练系统（sys.train） | 10/10 | 46/46 | 46 |
+| 大模型训练系统（sys.train） | 10/10 | 47/47 | 47 |
 | 大模型推理系统（sys.inf） | 13/13 | 55/55 | 55 |
 
 ## 逐主题与单元
@@ -221,7 +221,7 @@
 
 ### 数据预处理与加载系统（sys.train.data）
 
-- 主题导论：完成（4978 字符）
+- 主题导论：完成（5161 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -229,6 +229,7 @@
 | 数据配比与课程（sys.train.data.mixture） | complete | 11335 | 4821 |  |
 | Tokenize、打包与分片格式（sys.train.data.packing） | complete | 11366 | 4247 |  |
 | 流式加载、预取与训练确定性（sys.train.data.loading） | complete | 11575 | 3926 |  |
+| 语料处理平台：分布式执行、幂等回填与数据血统（sys.train.data.corpus-infra） | complete | 13679 | 7249 |  |
 
 ### KV Cache 与自回归解码（sys.inf.kv）
 

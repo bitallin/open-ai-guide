@@ -38,7 +38,7 @@
 
 ## 页面结构
 
-`/careers/` 当时为三指南入口（现为四指南入口，见 [21 号文档](21-agent-infra-career-guide.md)）；`/careers/agent-harness-engineer/` 有 11 个章节页面：
+`/careers/` 当时为三指南入口（现为五指南入口，见 [21 号文档](21-agent-infra-career-guide.md) 与 [22 号文档](22-data-engineer-career-guide.md)）；`/careers/agent-harness-engineer/` 有 11 个章节页面：
 
 1. 岗位全景（`/`）
 2. 能力模型（`competency/`）

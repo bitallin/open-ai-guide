@@ -1,0 +1,338 @@
+{
+  "updated": "2026-12-26",
+  "premise": "大模型数据工程的主线不是“更多清洗规则”，而是三个同时推进的转变：从抓取与规则清洗走向可审计的数据资产；从离线清洗走向以数据配方为对象的研究与实验；从一次性脚本走向可版本、可回填、可协作的数据平台。每一步都解决旧瓶颈，同时把瓶颈推到质量与多样性、合成与分布、许可与隐私、供应链与单位成本。",
+  "eras": [
+    {
+      "id": "E1",
+      "period": "2017–2020",
+      "title": "启发式规则与开放语料",
+      "question": "如何把网页、书籍与代码变成可用于预训练的大规模语料，并在不训练大模型的前提下判断“像不像好文本”？",
+      "driver": "Transformer 预训练范式需要 TB 级无标注文本；Common Crawl 的原始网页噪声巨大，早期工作缺少统一、可复现的清洗标准。",
+      "shift": "CCNet 用语言识别与段落质量过滤抽取单语文本，C4 用启发式规则清洗，The Pile 混合 22 个来源并公开语料构成，Gopher 系统化“语言识别+规则+重复行”的清洗规范。语料开始从“抓到什么用什么”变成“可描述、可复现的构建过程”。",
+      "roleImplication": "需要掌握网页正文抽取、语言识别、编码/Unicode 规范化与可解释的启发式规则；理解 token 计数依赖分词器与清洗阈值；养成报告各阶段保留率的习惯，而不是只报最终 token 数。",
+      "capabilities": [
+        "DT-C01",
+        "DT-C02",
+        "DT-C06",
+        "DT-C07",
+        "DT-C08",
+        "DT-C09",
+        "DT-C13"
+      ],
+      "topics": [
+        "core.pretrain.sources",
+        "core.pretrain.quality",
+        "core.token.algorithms",
+        "fnd.nlp.linguistics"
+      ],
+      "sources": [
+        "ccnet-2019",
+        "t5-2019",
+        "pile-2020",
+        "gopher-2021"
+      ]
+    },
+    {
+      "id": "E2",
+      "period": "2020–2022",
+      "title": "去重、质量证据与规模治理",
+      "question": "重复与低质数据到底造成多大损失？如何在大规模上找到近重复、控制误删并报告保留率？",
+      "driver": "网页语料里大量同文转载、模板与重复段落；Chinchilla 修正模型—数据配比，把“数据量”与“数据质量”同时推上台面；代码与文档来源带来许可与重复的新问题。",
+      "shift": "精确哈希、后缀数组与 MinHash/LSH 近去重进入标准流水线；Lee 等用受控实验证明去重后困惑度下降、逐字记忆减少、固定算力下训练更多步收益明显；Gopher、The Stack 等公布过滤与许可策略；WIMBD 类审计开始揭示语料里真实有什么。",
+      "roleImplication": "需要能推导 MinHash/LSH 碰撞概率、设置 shingle/签名/阈值与成本，区分文档级与段落级去重；知道去重的误删风险；能把去重、质量与保留率放进受控实验而不是“凭感觉过滤”。",
+      "capabilities": [
+        "DT-C11",
+        "DT-C12",
+        "DT-C14",
+        "DT-C17",
+        "DT-C24"
+      ],
+      "topics": [
+        "core.pretrain.dedup",
+        "core.pretrain.scaling",
+        "core.pretrain.quality",
+        "core.token.vocab"
+      ],
+      "sources": [
+        "dedup-2021",
+        "chinchilla-2022",
+        "gopher-2021",
+        "stack-2022"
+      ]
+    },
+    {
+      "id": "E3",
+      "period": "2022–2023",
+      "title": "开放数据堆、数据卡与审计",
+      "question": "开放可复现语料应包含哪些元数据、许可与审计信息，才能让研究可信、第三方能复核？",
+      "driver": "封闭数据让预训练研究难以复现；版权、隐私与数据来源争议上升；基准污染与记忆提取暴露“数据透明”的重要性。",
+      "shift": "Dolma 发布约 3T token 语料及逐来源许可文档，The Stack 聚焦许可可接受的代码，FineWeb/DCLM 进一步公开处理管线与消融；Datasheets for Datasets 进入实践，WIMBD 等审计工具揭示重复、基准重叠、PII 与词频；Data Provenance Initiative 审计大规模数据集许可与归属。",
+      "roleImplication": "需要会写数据卡、做来源/许可矩阵与可复现统计；理解审计不是“报告里加一节”，而是数据发布的一部分；能把污染/PII/许可审查设计成可复核流程。",
+      "capabilities": [
+        "DT-C04",
+        "DT-C05",
+        "DT-C15",
+        "DT-C31",
+        "DT-C38"
+      ],
+      "topics": [
+        "core.pretrain.sources",
+        "ev.res.artifact",
+        "ev.safe.privacy",
+        "ev.safe.governance",
+        "core.pretrain.dedup"
+      ],
+      "sources": [
+        "dolma-2024",
+        "wimbd-2023",
+        "datasheets-2018",
+        "data-provenance-2023",
+        "stack-2022",
+        "fineweb-2024"
+      ]
+    },
+    {
+      "id": "E4",
+      "period": "2024",
+      "title": "受控数据配方、混合律与数据受限",
+      "question": "在固定算力/数据上限下，怎样比较过滤、去重、配比与合成策略，并预测放大后的收益？",
+      "driver": "FineWeb/DCLM 把数据质量与过滤变成可复现实验；Chinchilla 之后数据需求持续增长，“数据墙”与重复价值衰减成为现实约束；合成数据与模型崩溃引起对数据来源可持续性的争论。",
+      "shift": "Data Mixing Laws、DoReMi、RegMix、DSIR 把配比/选择建模为可预测或可优化的问题；DCLM/FineWeb 用统一数据池与受控模型套件比较过滤策略；Data-constrained scaling 研究重复数据的价值衰减；合成数据管线（Self-Instruct/ReST/Phi）进入讨论；Nemotron-CC 等把合成改写与长期训练结合。",
+      "roleImplication": "需要会做预算内数据消融与混合实验、区分数据效应与训练噪声；理解过滤对多样性/长尾的代价；能设计合成数据漏斗与风控；能用成本/收益而不是单一 loss 做决策。",
+      "capabilities": [
+        "DT-C18",
+        "DT-C19",
+        "DT-C20",
+        "DT-C21",
+        "DT-C22",
+        "DT-C23"
+      ],
+      "topics": [
+        "core.pretrain.mixture",
+        "core.pretrain.synthetic",
+        "core.pretrain.scaling",
+        "core.pretrain.eval",
+        "core.pretrain.frontier",
+        "core.pretrain.midtrain"
+      ],
+      "sources": [
+        "fineweb-2024",
+        "dclm-2024",
+        "mixing-laws-2024",
+        "regmix-2024",
+        "doremi",
+        "dsir-2023",
+        "data-constrained-2023",
+        "collapse-2024",
+        "curse-2023",
+        "nemotron-cc-2024"
+      ]
+    },
+    {
+      "id": "E5",
+      "period": "2025",
+      "title": "数据理解、合成规模化与多语言/多模态",
+      "question": "当数据成为模型能力差异的核心变量，如何把数据选择/合成/过滤做成可测量、可扩展、覆盖多语言与多模态的研究与工程？",
+      "driver": "头部实验室把数据质量与 curation 当研究问题（OpenAI Data Understanding 等）；合成数据需要从“补量”走向“补难例/覆盖”；多语言与多模态训练依赖开放数据配方；mid-training 与退火数据策略系统化。",
+      "shift": "FineWeb2 给出每语言可调参数的通用管线；BeyondWeb 报告万亿级合成数据扩展的经验与边界；合成数据缩放律、组织网页领域、Data Filtering Networks 等工作研究如何选择/合成数据；FineVision 等开放多模态数据配方用合成 caption 挑战闭源；mid-training 综述梳理阶段、数据与目标；Data Mixing Agent 等探索用学习/代理方法优化配比。",
+      "roleImplication": "需要能评估并试点新数据方法而不追名词；掌握多语言管线（语言识别、阈值、词表与配比）和多模态数据质量/合成监督；能把合成数据放到分布、覆盖、去重、许可与成本框架下治理。",
+      "capabilities": [
+        "DT-C09",
+        "DT-C10",
+        "DT-C19",
+        "DT-C20",
+        "DT-C21",
+        "DT-C22",
+        "DT-C24",
+        "DT-C41"
+      ],
+      "topics": [
+        "core.pretrain.sources",
+        "core.pretrain.synthetic",
+        "core.pretrain.midtrain",
+        "core.pretrain.mixture",
+        "core.mm.alignment",
+        "core.mm.vision",
+        "core.token.eval"
+      ],
+      "sources": [
+        "fineweb2-2025",
+        "beyondweb-2025",
+        "finevision-2025",
+        "synthetic-scaling-2025",
+        "midtraining-survey-2025",
+        "organized-web-2025",
+        "data-filtering-networks-2023",
+        "data-mixing-agent-2025"
+      ]
+    },
+    {
+      "id": "E6",
+      "period": "2025–2026",
+      "title": "数据平台化、RL/人类数据与监管证据",
+      "question": "如何把数据生产变成有 SLA、可回填、可审计的平台，同时支撑人类数据、RL 轨迹、多模态/Agent 数据与训练供给性能？",
+      "driver": "模型训练规模与数据量让离线脚本不可持续；人类反馈、SFT、偏好、RL 环境与评估数据成为核心产物；PB 级存储与数据搬运影响 GPU 空闲时间；EU AI Act、加州 AB 2013 等把训练数据来源、合成数据与处理披露制度化。",
+      "shift": "Anthropic/OpenAI/Cohere 等设置 Data Infrastructure、Research Data Platform、RL Data Platform、Human Data 等岗位：数据管线、schema、血缘、版本、采集界面、标注运营与质量看板成为独立系统；DatologyAI 等建设容错、增量、资产复用与血缘的分布式执行；数据溯源/许可/披露进入工程控制；数据污染与评测完整性持续升温。",
+      "roleImplication": "需要掌握分布式/幂等/增量/回填、存储与 I/O、版本/血统、成本与可观测，并能和训练/研究侧定义数据接口；能设计人类数据与 RL 轨迹生产、标注规范/质检/运营与伦理合规；能把监管义务转成证据链与披露控制。",
+      "capabilities": [
+        "DT-C26",
+        "DT-C27",
+        "DT-C28",
+        "DT-C29",
+        "DT-C30",
+        "DT-C31",
+        "DT-C32",
+        "DT-C33",
+        "DT-C34",
+        "DT-C35",
+        "DT-C36",
+        "DT-C37",
+        "DT-C39",
+        "DT-C41"
+      ],
+      "topics": [
+        "sys.train.data",
+        "core.posttrain.sft",
+        "core.rl.agentic",
+        "ev.safe.governance",
+        "core.pretrain.frontier",
+        "core.rl.rlvr"
+      ],
+      "sources": [
+        "eu-ai-act-art53",
+        "california-ab-2013",
+        "originblame-2026",
+        "datatrove-2024",
+        "data-juicer-2023",
+        "generative-curation-2026",
+        "data-mixing-survey-2026",
+        "data-contamination-2026",
+        "datacomp-vlm-2026"
+      ]
+    }
+  ],
+  "threads": [
+    {
+      "id": "T1",
+      "title": "来源与权利：从开放抓取到可审计的数据供应链",
+      "summary": "早期以 Common Crawl + 规则清洗为主；随后开放语料（Dolma/FineWeb/DCLM/FineWeb2）要求公开处理管线与许可文档；2025–2026 年授权/合作/专家数据增加，监管要求训练数据摘要与来源披露。工程师必须把许可、同意、来源元数据、删除与披露变成数据血统的一部分，而不仅是法律附件。",
+      "evidence": "Dolma 逐来源许可、WIMBD/Data Provenance 审计、EU AI Act 第 53 条与加州 AB 2013；Anthropic/Safeguards Data 与 Data Operations 岗位要求隐私安全接口与合规控制。",
+      "capabilities": [
+        "DT-C02",
+        "DT-C03",
+        "DT-C04",
+        "DT-C05",
+        "DT-C31",
+        "DT-C39"
+      ],
+      "topics": [
+        "core.pretrain.sources",
+        "ev.safe.governance",
+        "ev.res.artifact",
+        "ev.safe.privacy"
+      ],
+      "sources": [
+        "dolma-2024",
+        "data-provenance-2023",
+        "eu-ai-act-art53",
+        "california-ab-2013",
+        "originblame-2026"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "质量与选择：从规则到模型化打分与自动配比",
+      "summary": "启发式规则可解释但粗；分类器/LLM 裁判捕捉语义质量却引入偏差、成本与漂移；数据选择与配比从经验权重走向混合律、回归/代理模型与自动搜索。前沿不是“更强分类器”，而是如何测量误杀、多样性与真实下游收益，并把成本纳入选择。",
+      "evidence": "FineWeb/MDCLM 的过滤器消融、DCLM 的 fastText 基线、Data Filtering Networks、Data Mixing Laws/RegMix/Data Mixing Agent、Data selection 综述与 OpenAI Data Understanding 岗位。",
+      "capabilities": [
+        "DT-C12",
+        "DT-C13",
+        "DT-C14",
+        "DT-C18",
+        "DT-C19",
+        "DT-C23"
+      ],
+      "topics": [
+        "core.pretrain.quality",
+        "core.pretrain.mixture",
+        "ev.eval.judge",
+        "ev.res.experiment"
+      ],
+      "sources": [
+        "fineweb-2024",
+        "dclm-2024",
+        "data-filtering-networks-2023",
+        "mixing-laws-2024",
+        "regmix-2024",
+        "data-mixing-agent-2025",
+        "data-selection-survey-2024"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "合成与人类数据：从临时补量到可验证的数据生产",
+      "summary": "合成数据从 Self-Instruct/蒸馏走向万亿级扩展与验证式生成（程序化、执行反馈、验证器/评分器）；同时模型崩溃与分布坍缩风险要求保留真实数据、监控多样性/尾部。人类数据也从“标注外包”变成有 schema、黄金集、质检看板与 RL 环境的数据平台，人机混合成为常态。",
+      "evidence": "BeyondWeb、合成数据缩放律、模型崩溃研究、Self-Instruct/Phi；OpenAI Human Data/Anthropic RL Data Platform/Surge/Scale 的标注与 RL 环境岗位；evals 与验证器相关工作。",
+      "capabilities": [
+        "DT-C21",
+        "DT-C22",
+        "DT-C34",
+        "DT-C35",
+        "DT-C36",
+        "DT-C37"
+      ],
+      "topics": [
+        "core.pretrain.synthetic",
+        "core.posttrain.sft",
+        "core.rl.rlvr",
+        "core.rl.agentic",
+        "ev.eval.human"
+      ],
+      "sources": [
+        "beyondweb-2025",
+        "synthetic-scaling-2025",
+        "collapse-2024",
+        "curse-2023",
+        "self-instruct-2022",
+        "phi-2023"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "数据基础设施：从离线脚本到可运营的数据平台",
+      "summary": "数据量到 PB 级后，分布式执行、幂等/增量/回填、存储格式/分片、版本/血统与单位成本成为核心；训练侧的读取模式（分片、预取、断点恢复）与 GPU 空闲时间决定数据平台的 KPI。平台能力必须与数据语义/质量结合，否则会退化成通用数仓运维。",
+      "evidence": "Cohere Data Infrastructure 以 GPU 空闲时间/time-to-insight 为指标；OpenAI Data Platform（Spark/Iceberg/Kafka/Flink）；DatologyAI 分布式执行/增量/血缘；Datatrove/Data-Juicer 等开源管线；Ray/Spark/Arrow/Parquet 文档。",
+      "capabilities": [
+        "DT-C26",
+        "DT-C28",
+        "DT-C29",
+        "DT-C30",
+        "DT-C31",
+        "DT-C32",
+        "DT-C33"
+      ],
+      "topics": [
+        "sys.train.data",
+        "sys.hw.storage",
+        "sys.train.efficiency",
+        "core.pretrain.batch"
+      ],
+      "sources": [
+        "datatrove-2024",
+        "data-juicer-2023",
+        "spark-docs",
+        "iceberg-docs",
+        "arrow-docs",
+        "parquet-docs",
+        "ray-data-docs",
+        "hf-datasets-docs"
+      ]
+    }
+  ],
+  "readingMethod": [
+    "先问瓶颈：旧方法在规模、质量、成本、合规或可复现性上卡在哪里？新技术是换算法、换系统还是换治理，而不是只看名字。",
+    "再问证据：它来自同行评议论文、预印本、技术报告、官方文档还是厂商宣称？基线、规模、数据与评测是否可比？有没有独立复现？",
+    "问工程代价：需要哪些数据、算力、存储、标注与合规成本？上线后如何监控、回滚与审计？会不会把偏差/污染/许可风险藏得更深？",
+    "问岗位含义：这项变化改变的是哪项能力、哪类交付物与失败代价？我是否能用小规模数据实验或审计证据来验证它？"
+  ]
+}

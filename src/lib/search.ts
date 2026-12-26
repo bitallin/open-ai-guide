@@ -78,6 +78,8 @@ async function search() {
             'path.agent-harness',
             'career.agent-infra',
             'path.agent-infra',
+            'career.data',
+            'path.data',
             'train.decoder',
             'agent.loop',
             'guide.start',

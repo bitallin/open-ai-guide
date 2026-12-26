@@ -1,14 +1,14 @@
 # 「大语言模型核心」知识覆盖矩阵
 
-> 由 `node scripts/theory-report.mjs --write-coverage` 于 2026-12-24 生成。状态以 handbook 内容文件与结构检查为准；独立审读与构建验收见 docs/core-theory/qa-log.md。
+> 由 `node scripts/theory-report.mjs --write-coverage` 于 2026-12-26 生成。状态以 handbook 内容文件与结构检查为准；独立审读与构建验收见 docs/core-theory/qa-log.md。
 
 ## 总览
 
 - 领域总览：已完成
 - 方向导论：7 / 7
 - 主题导论：61 / 61
-- 知识单元正文：251 / 251
-- 正文字符数（非空白）：4,115,071
+- 知识单元正文：253 / 253
+- 正文字符数（非空白）：4,138,489
 - 报告问题数：0
 
 ## 分方向覆盖
@@ -17,8 +17,8 @@
 | --- | ---: | ---: | ---: |
 | Transformer 与模型架构（core.arch） | 8/8 | 34/34 | 34 |
 | Tokenization 与表示学习（core.token） | 5/5 | 21/21 | 21 |
-| 预训练与数据（core.pretrain） | 13/13 | 56/56 | 56 |
-| 后训练与对齐（core.posttrain） | 8/8 | 32/32 | 32 |
+| 预训练与数据（core.pretrain） | 13/13 | 57/57 | 57 |
+| 后训练与对齐（core.posttrain） | 8/8 | 33/33 | 33 |
 | 强化学习与大模型强化学习（core.rl） | 10/10 | 40/40 | 40 |
 | 推理能力与 Test-Time Scaling（core.reasoning） | 8/8 | 32/32 | 32 |
 | 多模态与生成模型（core.mm） | 9/9 | 36/36 | 36 |
@@ -184,7 +184,7 @@
 
 ### 数据来源与分布（core.pretrain.sources）
 
-- 主题导论：完成（4393 字符）
+- 主题导论：完成（4593 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -192,6 +192,7 @@
 | 书籍、百科、学术与代码等来源（core.pretrain.sources.curated） | complete | 12426 | 5581 |  |
 | 规模、token 计数与组成审计（core.pretrain.sources.scale） | complete | 11706 | 5993 |  |
 | 许可、版权与数据治理（core.pretrain.sources.legality） | complete | 8467 | 5270 |  |
+| 数据溯源、许可兼容与监管证据链（core.pretrain.sources.provenance） | complete | 9696 | 5184 |  |
 
 ### 数据清洗与质量控制（core.pretrain.quality）
 
@@ -244,10 +245,10 @@
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
-| Adam、AdamW 与低显存优化器（core.pretrain.optim.optimizers） | complete | 15191 | 5724 |  |
+| Adam、AdamW 与低显存优化器（core.pretrain.optim.optimizers） | complete | 15720 | 6002 |  |
 | 学习率调度：warmup、cosine 与 WSD（core.pretrain.optim.schedules） | complete | 14722 | 7398 |  |
 | 批大小、学习率与临界批大小（core.pretrain.optim.batch-lr） | complete | 9675 | 3717 |  |
-| 稳定性：梯度裁剪、归一化与 loss spike（core.pretrain.optim.stability） | complete | 10308 | 4373 |  |
+| 稳定性：梯度裁剪、归一化与 loss spike（core.pretrain.optim.stability） | complete | 10581 | 4507 |  |
 | 混合精度、显存与数值格式（core.pretrain.optim.precision） | complete | 17164 | 9026 |  |
 
 ### 训练样本组织（core.pretrain.batch）
@@ -320,7 +321,7 @@
 
 ### 监督微调与指令数据（core.posttrain.sft）
 
-- 主题导论：完成（5212 字符）
+- 主题导论：完成（5415 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -328,6 +329,7 @@
 | 指令数据的构造：人工示范、模板与合成（core.posttrain.sft.data） | complete | 12670 | 7246 |  |
 | 数据规模与质量：多任务定标到 LIMA 假说（core.posttrain.sft.scaling） | complete | 18894 | 12817 |  |
 | 训练配方与多阶段衔接（core.posttrain.sft.recipe） | complete | 11047 | 4679 |  |
+| 人工数据运营：标注规范、质控统计与 RL 轨迹（core.posttrain.sft.annotation） | complete | 12517 | 6582 |  |
 
 ### 奖励建模与偏好数据（core.posttrain.reward）
 

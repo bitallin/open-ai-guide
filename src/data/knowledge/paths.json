@@ -445,215 +445,336 @@
       ],
       "icon": "Database",
       "tone": "teal",
-      "summary": "大模型数据工程师负责把原始网页、书籍、代码、图像与语音语料加工成可追溯、合规、可复现的训练数据集：覆盖来源盘点、文本抽取、语言识别、规则清洗、文档去重、隐私与版权筛查、配比与课程，以及数据管线吞吐优化。核心交付是数据配方卡、管线代码与质量报告；与预训练工程师协作定义验证集与消融，不负责模型架构与在线推理。",
-      "responsibility": "负责数据源清单、采集与许可审计、清洗去重配比管线、数据卡与污染检测；为预训练、后训练与多模态团队提供版本化数据集，和合规团队对齐隐私与授权边界，并维护数据质量监控与回归门禁。",
-      "entry": "给定一份混杂 HTML、PDF 与代码的 1GB 语料，能独立完成文本抽取、语言识别、规则清洗、MinHash 近去重与训练/评测污染检查，输出各类别 token 比例、重复率与带来源链接的数据卡。",
+      "summary": "大模型数据工程师负责把原始网页、文档、代码、多模态、人工与合成数据加工成可训练、可追溯、可复现、合规且能证明有效的数据资产：覆盖来源与许可、解析与规范化、去重与质量、污染与隐私、配比与合成、分词打包、分布式管线、标注运营与数据治理。核心交付是数据契约、版本化数据集、数据卡、质量/污染审计与数据消融报告；与预训练、后训练、数据平台、标注运营、安全/法务协作，不负责模型架构/训练系统、RL 算法设计、通用数仓 BI 或法律结论。",
+      "responsibility": "负责数据规格与契约、来源获取与许可/隐私证据、解析/清洗/去重/质量/污染处理原语、配比/课程/合成与数据消融、版本化数据集与数据卡、分布式管线与成本、标注规范与质量体系；与预训练/后训练团队对齐数据配方与接口，与数据平台共建执行/存储能力，与法务/安全/治理对齐风险边界。",
+      "entry": "给定一份混杂 HTML、PDF、代码与多语言文本的 10GB 语料，能独立完成来源/许可登记、正文抽取与规范化、语言识别、MinHash/LSH 近去重、质量与 PII/污染抽检，输出分阶段保留率、token 口径、版本 manifest 与数据卡，并说明误杀/残余风险与下一步小规模消融计划。",
       "stages": [
         {
-          "key": "corpus",
-          "title": "语料来源、语言与分词基础",
+          "key": "foundations",
+          "title": "文本、统计与数据工程基础",
           "topics": [
             "fnd.eng.python",
+            "fnd.eng.os",
+            "fnd.eng.networks",
             "fnd.nlp.linguistics",
-            "core.pretrain.sources",
-            "core.token.algorithms",
-            "core.pretrain.quality"
+            "fnd.nlp.lm",
+            "fnd.ml.learning",
+            "fnd.ml.statistics",
+            "fnd.ml.shift",
+            "fnd.math.probability",
+            "fnd.math.information"
           ],
-          "outcome": "能盘点多源语料的分布、语言与授权状态，设计抽取与初筛规则，并说明分词器词表选择如何影响清洗后的 token 统计与多语言公平性。",
+          "outcome": "能解释统计推断/实验不确定性、语言与文本表示、分词/网络/存储基础，并把它们用于数据质量、抽样审计与成本/吞吐分析。",
           "criteria": [
-            "能用 Python 对 HTML、PDF 与代码语料做结构化抽取与编码检测，输出按来源、语言、长度的统计表。",
-            "能区分 Common Crawl、书籍、代码与合成数据的分布偏差，并解释其对下游能力的潜在影响。",
-            "能评估一个分词器在中文、代码与低资源语言上的压缩率与 OOV 行为，说明词表扩充或替换的成本。",
-            "能对清洗规则做前后对照，量化保留率、毒性或垃圾文本比例的变化。"
+            "能写出置信区间/样本量与配对比较的基本公式，说明为什么单种子/单指标不足。",
+            "能解释 Unicode/语言/编码与 token 计数的关系，并在抽样上做分层统计。",
+            "能说明存储、网络、并发与作业调度对数据管线的基本约束，并读懂日志/资源指标。"
           ]
         },
         {
-          "key": "clean-compliance",
-          "title": "清洗、去重、隐私与合规",
+          "key": "sources-quality",
+          "title": "来源、许可、解析与去重质量",
           "topics": [
-            "fnd.ml.statistics",
+            "core.token.algorithms",
+            "core.pretrain.sources",
+            "core.pretrain.quality",
             "core.pretrain.dedup",
             "ev.safe.privacy",
-            "ev.safe.governance",
-            "ev.res.artifact"
+            "ev.safe.governance"
           ],
-          "outcome": "能实现文档级与段落级去重、隐私实体处理与合规筛查，并产出可审计的数据卡与版本化变更记录。",
+          "outcome": "能把多源语料从许可/隐私边界接入并解析规范化，建立去重、质量、PII 与污染的流水线与审计，报告保留率、误杀与残余风险。",
           "criteria": [
-            "能实现 MinHash/LSH 或精确哈希去重，并用重复率、保留 token 与下游 loss 评估去重收益。",
-            "能识别并脱敏邮箱、电话、身份证号等 PII，说明记忆化风险与可逆脱敏的边界。",
-            "能解释数据许可、robots 与版权合规要求，并把限制落实到采集白名单和删除流程。",
-            "能编写包含来源、许可、过滤规则、统计与已知风险的数据卡，使第三方复现数据版本。"
+            "能写出数据契约、来源清单/许可矩阵与 PII/隐私/治理方案，区分工程控制与法律判断。",
+            "能对 HTML/PDF/多语言样本完成抽取、规范化与语言识别评估，报告保真与误杀。",
+            "能推导/设置 MinHash/LSH 参数、质量阈值，并做去重/质量/污染/隐私的抽样审计与误杀分析。"
           ]
         },
         {
           "key": "mixture-synthetic",
-          "title": "配比、合成数据与课程",
+          "title": "配比、合成与数据实验",
           "topics": [
+            "core.pretrain.objective",
             "core.pretrain.mixture",
             "core.pretrain.synthetic",
             "core.pretrain.midtrain",
-            "core.pretrain.batch",
-            "core.pretrain.scaling"
+            "core.pretrain.scaling",
+            "core.pretrain.eval"
           ],
-          "outcome": "能依据目标能力设计领域配比、合成数据筛选与 mid-training 课程，用预算内消融判断数据改动是否值得放大训练。",
+          "outcome": "能设计域配比/课程/退火与合成数据方案，用预算内小消融估计收益、成本与外推边界，并治理合成数据的分布与污染风险。",
           "criteria": [
-            "能设计领域重加权与上采样策略，解释其对通用能力与领域能力 trade-off 的影响。",
-            "能比较规则过滤、模型打分与去重后合成数据的质量信号，识别自我训练导致的分布坍缩。",
-            "能为 mid-training 设计 annealing 数据与验证集，避免与后训练数据重叠。",
-            "能根据 scaling 曲线与 token 预算评估数据改动所需的最小消融规模。"
+            "能用混合律/RegMix/DoReMi/DSIR 设计配比实验并解释假设/失效条件，估算 epoch 与有效 token。",
+            "能设计合成数据生成/过滤/验证管线与多样性/覆盖/停止条件，说明模型崩溃/分布坍缩风险。",
+            "能写出带基线、配对种子、置信区间与放大条件的消融计划，并报告成本与结论边界。"
           ]
         },
         {
-          "key": "pipeline-eval",
-          "title": "数据管线系统与效果验证",
+          "key": "evaluation-audit",
+          "title": "数据评估、污染与可复现",
+          "topics": [
+            "ev.eval.theory",
+            "ev.eval.stats",
+            "ev.eval.human",
+            "ev.eval.dynamic",
+            "ev.eval.judge",
+            "ev.res.experiment",
+            "ev.res.repro",
+            "ev.res.artifact",
+            "ev.res.integrity"
+          ],
+          "outcome": "能设计数据评估/消融/人评/裁判校准与污染审计，写出可复现的数据卡/版本证据，并在评审与发布门禁中用统计与证据说话。",
+          "criteria": [
+            "能区分评估构念、内部/外部效度与污染类型，设计动态/私有评测与去污染门禁。",
+            "能设计标注量表/一致性度量与 LLM 裁判校准，报告偏差与人工抽检方案。",
+            "能写出数据卡、manifest/复现实验协议、审计报告与发布/拒绝条件。"
+          ]
+        },
+        {
+          "key": "token-format",
+          "title": "分词、打包与训练/后训练数据形态",
+          "topics": [
+            "core.token.vocab",
+            "core.token.eval",
+            "core.pretrain.batch",
+            "core.posttrain.sft",
+            "core.posttrain.reward",
+            "core.rl.rlvr",
+            "core.rl.agentic",
+            "ev.eval.agent",
+            "ev.eval.safety"
+          ],
+          "outcome": "能把分词、打包、schema 与后训练/RL 数据形态设计成与训练一致的契约，并评估 token 口径、多语言公平、样本边界与数据质量。",
+          "criteria": [
+            "能比较分词器/词表并评估多语言 bpb/压缩率，重算 token 统计与配比成本。",
+            "能设计 packing/文档掩码/长文本/FIM 与可复现顺序，估算 padding/泄漏风险。",
+            "能定义 SFT/偏好/RLVR/轨迹 schema 与质量/隔离规则，并说明与评测/安全的接口。"
+          ]
+        },
+        {
+          "key": "pipeline-storage",
+          "title": "数据管线、存储、版本与成本",
           "topics": [
             "sys.train.data",
             "sys.hw.storage",
-            "core.pretrain.eval",
-            "core.pretrain.reports",
-            "fnd.eng.networks",
-            "fnd.eng.os"
+            "sys.train.efficiency"
           ],
-          "outcome": "能把清洗与配比流程工程化为可扩展、可重放的管线，并建立基于验证损失与基准的数据质量监控。",
+          "outcome": "能把多阶段数据管线工程化为可扩展、幂等、增量/可回填、可追溯且成本可控的系统，并与训练加载接口对齐。",
           "criteria": [
-            "能设计分布式数据加载与预取流程，定位 CPU、磁盘、网络或解码成为吞吐瓶颈的位置。",
-            "能估算不同压缩格式、分片与缓存策略的存储和 I/O 成本，给出吞吐对比。",
-            "能构建固定验证集与污染检查的自动化门禁，在数据版本变更时触发回归测试。",
-            "能在技术报告中区分数据效应与训练噪声，给出可复现的实验编号与结论。"
+            "能画 DAG/分区/资源估算，解释分布式执行、倾斜、重试与容错机制。",
+            "能设计幂等/checkpoint/增量/回填与 manifest/血统方案，处理重跑不一致。",
+            "能比较存储格式/分片并计算吞吐、延迟与单位有效 token 成本，给出优化顺序。"
           ]
         }
       ],
       "advanced": [
-        {
-          "title": "分词器与多语言数据",
-          "topics": [
-            "core.token.vocab",
-            "core.token.eval",
-            "fnd.nlp.lm",
-            "fnd.nlp.words"
-          ],
-          "outcome": "能训练和评估面向多语言与代码的分词器，并分析词表变更对数据统计、模型容量与下游任务的影响。"
-        },
-        {
-          "title": "数据管线工程与吞吐",
-          "topics": [
-            "sys.hw.accelerators",
-            "sys.train.efficiency",
-            "sys.train.cluster",
-            "sys.train.frameworks",
-            "sys.hw.measure"
-          ],
-          "outcome": "能优化 PB 级数据处理任务的调度、存储与吞吐，建立端到端成本与延迟仪表盘。"
-        },
         {
           "title": "多模态与领域数据",
           "topics": [
             "core.mm.vision",
             "core.mm.alignment",
             "core.mm.audio",
+            "core.mm.video",
             "core.mm.eval"
           ],
-          "outcome": "能处理图文对、语音与视频数据，设计描述质量过滤与跨模态去重，并评估多模态数据对模型的影响。"
+          "outcome": "能处理图文/图像/视频/音频数据的采集、解析、合成 caption/监督、去重、质量/安全过滤与多模态数据消融，理解其与文本管线的差异。"
+        },
+        {
+          "title": "数据平台与系统深水区",
+          "topics": [
+            "sys.train.cluster",
+            "sys.train.parallel",
+            "sys.hw.measure",
+            "sys.hw.accelerators",
+            "sys.train.frameworks"
+          ],
+          "outcome": "能理解集群调度/容错、并行与通信、性能测量与加速器特性，为超大规模数据处理与训练供给做容量/系统取舍。"
+        },
+        {
+          "title": "后训练、RL 与对齐数据",
+          "topics": [
+            "core.posttrain.rlhf",
+            "core.posttrain.dpo",
+            "core.posttrain.eval",
+            "core.rl.llm-rl"
+          ],
+          "outcome": "能理解 RLHF/DPO/RL 训练目标与后训练评估/回退，设计对应的 SFT/偏好/可验证数据与隔离评测，避免数据与训练目标失配。"
         }
       ],
       "frontier": [
         {
-          "title": "数据配方与合成数据的可扩展性",
+          "title": "数据墙、合成数据与评测完整性",
           "topics": [
             "core.pretrain.frontier",
-            "ev.eval.dynamic",
-            "ev.res.experiment"
+            "ev.eval.context",
+            "ev.res.stats"
           ],
           "questions": [
-            "在固定算力下，人工筛选、模型打分与合成数据的边际收益如何量化，是否存在可复现的收益排序？",
-            "合成数据规模扩大后，如何检测重复模式、评测集泄漏与分布坍缩？",
-            "面向多语言与低资源领域，配比应基于 token 比例、采样概率还是信息密度来定义？"
+            "在高质量公开数据受限时，真实/授权/合成/人工数据的边际收益如何可靠估计并组合？",
+            "如何用动态/私有评测与去污染门禁衡量数据改动，避免污染与分布收窄掩盖真实退化？",
+            "长上下文/多模态/Agent 数据如何纳入数据配方与评测，而不只是堆 token？"
           ]
         }
       ],
       "interview": [
         {
-          "question": "URL 级去重与文档级去重分别用什么方法？MinHash 的 shingle 长度、签名维度与 Jaccard 阈值如何影响召回与误删？",
-          "focus": "去重算法与参数",
+          "question": "数据工程师与预训练/后训练/平台/标注运营的边界是什么？数据契约应包含哪些可验收字段？",
+          "focus": "岗位边界与数据契约",
+          "topics": [
+            "core.pretrain.sources",
+            "ev.res.artifact",
+            "ev.res.repro"
+          ]
+        },
+        {
+          "question": "从 HTML/PDF 到可训练 token 的流水线有哪些阶段、指标与口径？为什么只报最终 token 数不够？",
+          "focus": "端到端数据流与口径",
+          "topics": [
+            "core.pretrain.sources",
+            "core.pretrain.quality",
+            "core.token.vocab"
+          ]
+        },
+        {
+          "question": "URL/文档/段落去重与 MinHash/LSH 的参数如何影响召回、误删与成本？",
+          "focus": "去重机制与参数",
           "topics": [
             "core.pretrain.dedup"
           ]
         },
         {
-          "question": "怎样判断一份语料是否污染了评测集？n-gram 重叠、语义相似与时间切分各自检测什么？",
-          "focus": "污染检测",
+          "question": "质量过滤为什么会伤害多样性/低资源语言？如何抽检与校准？",
+          "focus": "质量—多样性权衡",
           "topics": [
+            "core.pretrain.quality",
+            "core.pretrain.mixture",
+            "fnd.ml.shift"
+          ]
+        },
+        {
+          "question": "如何检测和修复基准污染？n-gram、语义与时间切分各自能查什么、漏什么？",
+          "focus": "污染检测与去污染",
+          "topics": [
+            "core.pretrain.dedup",
             "core.pretrain.eval",
             "ev.eval.dynamic"
           ]
         },
         {
-          "question": "清洗规则导致保留率从 60% 降到 20%，你如何判断这是净化还是误杀？会看哪些分布？",
-          "focus": "清洗效果诊断",
-          "topics": [
-            "core.pretrain.quality"
-          ]
-        },
-        {
-          "question": "设计一个从 10T token 语料到 1T token 训练集的清洗管线，如何处理内存、并行与可复现性？",
-          "focus": "管线系统工程",
-          "topics": [
-            "sys.train.data",
-            "fnd.eng.os",
-            "fnd.eng.networks"
-          ]
-        },
-        {
-          "question": "领域数据上采样 5 倍后通用能力下降，你会如何设计消融与回滚？",
-          "focus": "配比消融",
+          "question": "数据配比/混合律/RegMix/DoReMi 的假设是什么？上采样稀缺域何时不划算？",
+          "focus": "数据配比与混合",
           "topics": [
             "core.pretrain.mixture",
+            "core.pretrain.scaling",
             "ev.res.experiment"
           ]
         },
         {
-          "question": "模型打分筛选数据会引入什么偏差？如何避免用同族模型筛数据造成的自我强化？",
-          "focus": "模型筛选偏差",
+          "question": "合成数据为何可能带来收益也可能导致模型崩溃/分布坍缩？如何设计门禁与停止条件？",
+          "focus": "合成数据与风险",
           "topics": [
             "core.pretrain.synthetic",
-            "ev.eval.dynamic",
-            "core.pretrain.quality"
+            "core.pretrain.frontier",
+            "fnd.ml.shift"
           ]
         },
         {
-          "question": "PII 与版权过滤会漏掉哪些情况？如何设计可审计的删除与重训流程？",
-          "focus": "隐私合规",
+          "question": "如何设计预算内数据消融、报告置信区间并决定是否放大？",
+          "focus": "消融与统计功效",
           "topics": [
-            "ev.safe.privacy",
+            "ev.res.experiment",
+            "ev.eval.stats",
+            "core.pretrain.eval"
+          ]
+        },
+        {
+          "question": "分词器词表/压缩率如何影响 token 统计、成本与多语言公平？跨词表为什么不能直接比 PPL？",
+          "focus": "分词与多语言",
+          "topics": [
+            "core.token.vocab",
+            "core.token.eval",
+            "fnd.nlp.linguistics"
+          ]
+        },
+        {
+          "question": "packing/文档掩码/FIM/长文本策略如何设计？中断续训如何保证数据顺序与版本一致？",
+          "focus": "打包与训练样本组织",
+          "topics": [
+            "core.pretrain.batch",
+            "sys.train.data",
+            "core.pretrain.midtrain"
+          ]
+        },
+        {
+          "question": "设计 10T 语料到 1T 训练数据的清洗/去重/质量/配比/版本管线，关键取舍是什么？",
+          "focus": "数据管线系统设计",
+          "topics": [
+            "sys.train.data",
+            "sys.hw.storage",
+            "core.pretrain.dedup",
+            "sys.train.efficiency"
+          ]
+        },
+        {
+          "question": "同一数据管线重跑结果不同，如何定位？如何设计幂等/增量/回填与 manifest？",
+          "focus": "幂等、回填与可复现",
+          "topics": [
+            "sys.train.data",
+            "ev.res.repro",
+            "fnd.eng.os"
+          ]
+        },
+        {
+          "question": "如何为 SFT/偏好/RLVR/轨迹设计 schema、采集/合成接口、质量门禁与评测隔离？",
+          "focus": "后训练/RL 数据平台",
+          "topics": [
+            "core.posttrain.sft",
+            "core.posttrain.reward",
+            "core.rl.agentic"
+          ]
+        },
+        {
+          "question": "标注指南/量表/黄金集/一致性（κ/α）如何设计？标注运营与成本/风险怎么权衡？",
+          "focus": "标注设计与质量运营",
+          "topics": [
+            "ev.eval.human",
+            "ev.eval.stats"
+          ]
+        },
+        {
+          "question": "数据溯源、许可矩阵、EU AI Act/AB 2013 披露与删除请求如何落成工程控制？",
+          "focus": "溯源、许可与合规证据",
+          "topics": [
             "ev.safe.governance",
+            "ev.safe.privacy",
+            "core.pretrain.sources",
             "ev.res.artifact"
           ]
         },
         {
-          "question": "中文、代码与多语言混在一起训练时，分词器压缩率如何影响数据配比和单位 token 成本？",
-          "focus": "分词与多语言",
+          "question": "数据墙下如何组合开放/授权/合成/人工数据？前沿方法（数据代理、多模态、Agent 数据）何时值得试点？",
+          "focus": "数据战略与前沿判断",
           "topics": [
-            "core.token.vocab",
-            "fnd.nlp.linguistics"
+            "core.pretrain.frontier",
+            "core.pretrain.synthetic",
+            "core.rl.agentic"
           ]
         }
       ],
       "mastery": [
         {
           "level": "入门",
-          "standard": "能对给定语料运行完整清洗脚本，产出语言分布、重复率与抽样检查报告。"
+          "standard": "能对给定多源小语料完成来源/许可登记、抽取、规范化、语言识别、MinHash 去重、质量/PII 抽检与数据卡初稿，输出各阶段保留率与口径。"
         },
         {
           "level": "独立",
-          "standard": "能独立交付一个版本化训练数据集：含来源审计、去重、配比与数据卡，并通过污染与合规门禁。"
+          "standard": "能独立交付一个版本化数据集/模块：含许可矩阵、manifest、质量/污染/隐私审计、配比/合成小规模消融与数据卡，并通过发布门禁。"
         },
         {
           "level": "进阶",
-          "standard": "能通过小规模消融量化数据配方收益，优化数据管线吞吐与存储成本，并影响预训练配方决策。"
+          "standard": "能设计跨来源数据配方、质量体系与分布式/增量管线，用消融、成本模型与审计证据影响预训练/后训练/评估决策，处理跨团队事故与合规要求。"
         },
         {
           "level": "专家",
-          "standard": "能主导大规模语料战略：在算力、授权与质量的约束下制定跨阶段数据计划，处理合规事故并建立组织级数据标准。"
+          "standard": "能主导组织级数据战略与投入组合（开放/授权/合成/人工/多模态），建立数据标准、治理与前沿方法评估体系，对长期数据供给、风险与单位经济负责。"
         }
       ],
       "practice": [
@@ -661,9 +782,13 @@
       ],
       "sources": [
         "dedup-2021",
-        "datacomp",
         "fineweb-2024",
-        "dclm-2024"
+        "dclm-2024",
+        "fineweb2-2025",
+        "data-provenance-2023",
+        "mixing-laws-2024",
+        "data-constrained-2023",
+        "datacomp"
       ],
       "prerequisites": [
         "core.arch.attention",
@@ -672,16 +797,17 @@
         "core.mm.eval",
         "core.mm.vision",
         "core.mm.vlm",
-        "core.posttrain.reward",
+        "core.posttrain.behavior",
+        "core.posttrain.dpo",
         "core.posttrain.rlhf",
-        "core.posttrain.sft",
         "core.posttrain.theory",
-        "core.pretrain.objective",
+        "core.rl.credit",
+        "core.rl.foundations",
+        "core.rl.llm-rl",
+        "core.rl.policy-gradient",
         "ev.eval.benchmarks",
-        "ev.eval.theory",
-        "ev.res.experiment",
+        "ev.res.literature",
         "ev.res.method",
-        "ev.res.repro",
         "ev.safe.harm",
         "fnd.dl.architecture",
         "fnd.dl.neural",
@@ -689,16 +815,14 @@
         "fnd.eng.algorithms",
         "fnd.math.calculus",
         "fnd.math.discrete",
-        "fnd.math.information",
         "fnd.math.linear",
-        "fnd.math.probability",
-        "fnd.ml.learning",
         "fnd.ml.optimization",
         "fnd.ml.representation",
-        "fnd.nlp.lm",
         "fnd.nlp.seq2seq",
         "fnd.nlp.words",
-        "sys.hw.gpu"
+        "sys.hw.gpu",
+        "sys.hw.measure",
+        "sys.train.parallel"
       ]
     },
     {

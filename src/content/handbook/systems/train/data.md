@@ -11,7 +11,7 @@ status: published
 
 预训练数据管线把原始网页、代码、书籍与论文转成喂给 GPU 的 token 批次，回答四问：洗掉多少、留下什么；各域占多少 token；文本如何变成定长序列；每个训练步如何按时、按序、不重复地取数。四问互相牵制：阈值改动成倍改变原始页面需求；按文档采样让长文档域占比翻倍；无文档掩码或边界损失制造伪依赖；预取读过头或按 step 切阶段让续训后顺序与曲线跳变。学完应能画出全链路并说明每步保留率、成本与元数据；判断供给瓶颈；设计预取、分片打包与可恢复续训；用受控实验评估配比与课程。
 
-## 知识树：四个单元的分工
+## 知识树：五个单元的分工
 
 | 顺序 | 知识单元 | 核心问题 | 主要产出 |
 | --- | --- | --- | --- |
@@ -19,6 +19,7 @@ status: published
 | 2 | [数据配比与课程](unit:sys.train.data.mixture) | 域权重如何影响能力？ | DoReMi group DRO；token/文档换算与轮次；token 赤字与退火 |
 | 3 | [Tokenize、打包与分片格式](unit:sys.train.data.packing) | 文本如何变成 token 分片并安全装箱？ | BPE 与 token id 宽度；BFD 装箱；掩码/varlen 成本；边界损失 |
 | 4 | [流式加载、预取与训练确定性](unit:sys.train.data.loading) | 每 rank 如何按 global batch 不重不漏取数？ | DP 切分；供给/预取/慢 rank 公式；无状态采样与可恢复游标 |
+| 5 | [语料处理平台：分布式执行、幂等回填与数据血统](unit:sys.train.data.corpus-infra) | 如何把前面的步骤组织成可复现、可回填、可审计的数据工厂？ | DAG 与重试/尾延迟；幂等写入与确定性；物化/流式边界；回填成本；列式与表格式；manifest/血统；单位 token 成本 |
 
 <figure class="theory-figure">
 <svg viewBox="0 0 720 190" role="img" aria-labelledby="data-map-title data-map-desc" xmlns="http://www.w3.org/2000/svg">
@@ -46,7 +47,7 @@ status: published
 </figcaption>
 </figure>
 
-四个单元回答“留什么、占多少、怎么装、怎么送”。过滤、去重、配比理论与打包等价性归 [数据质量过滤](topic:core.pretrain.quality)、[去重、污染与隐私](topic:core.pretrain.dedup)、[数据选择、配比与课程](topic:core.pretrain.mixture) 与 [序列打包、文档边界与注意力掩码](unit:core.pretrain.batch.packing)；本主题讲系统实现、成本、格式与确定性。
+前四个单元回答“留什么、占多少、怎么装、怎么送”，第五单元把这些步骤组织成可重放、可回填、可审计的语料平台。过滤、去重、配比理论与打包等价性归 [数据质量过滤](topic:core.pretrain.quality)、[去重、污染与隐私](topic:core.pretrain.dedup)、[数据选择、配比与课程](topic:core.pretrain.mixture) 与 [序列打包、文档边界与注意力掩码](unit:core.pretrain.batch.packing)；本主题讲系统实现、成本、格式与确定性。
 
 ## 在技术演进主线中的位置
 

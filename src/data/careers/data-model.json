@@ -1,0 +1,2111 @@
+{
+  "updated": "2026-12-26",
+  "importanceDefinitions": {
+    "must": {
+      "title": "必学",
+      "definition": "所有大模型数据工程师在独立工作前都应达到。缺失会直接导致数据不可训练、不可追溯、污染泄漏或合规事故。"
+    },
+    "focus": {
+      "title": "重点",
+      "definition": "区分普通执行者与高级工程师的主战场。要求理解机制，并能在 L3 独立设计、权衡与复盘。"
+    },
+    "advanced": {
+      "title": "进阶",
+      "definition": "面向高级/专家或特定路线（如前沿方法评估、Agent/RL 数据）。用于判断新方法是否值得试点，不要求初级全覆盖。"
+    },
+    "elective": {
+      "title": "选修",
+      "definition": "按团队方向选择：多模态、领域/行业数据等。用于形成个人差异化，不作为统一门槛。"
+    }
+  },
+  "levels": [
+    {
+      "id": "L1",
+      "name": "起步",
+      "alias": "初级 / 校招 / 转岗初期",
+      "scope": "在明确任务与评审下完成单步数据算子或小规模数据检查；理解数据口径、去重/质量/许可基本概念。",
+      "autonomy": "需要在明确指导下执行，按清单完成并在遇到异常或不确定时主动上报。",
+      "deliverable": "可复现的小批数据统计、单个处理算子的实现与抽样报告。",
+      "evidence": "能解释 token 计数、去重率、质量分与污染检测口径；能在小份公开语料上跑通抽取→清洗→去重→打包并写出局限。",
+      "boundary": "不独立承担生产数据集发布、合规判断或主训练配方。"
+    },
+    {
+      "id": "L2",
+      "name": "独立",
+      "alias": "独立模块 Owner / 中级",
+      "scope": "独立拥有一个数据集或模块（某来源完整管线、去重/质量模块、标注任务规范、打包与版本发布），定义口径并对结果负责。",
+      "autonomy": "在约定目标下自主拆解任务、选择方法与安排验证；对质量/成本/风险做第一轮判断。",
+      "deliverable": "带 manifest、数据卡、质量/污染报告与符号验收的版本化数据集；可复现的受控消融。",
+      "evidence": "能证明过滤不是误杀、污染与隐私有审计、配比/合成有小规模消融支持；能回答任意记录来自哪里。",
+      "boundary": "跨来源战略、法规最终解释与发布安全决策仍需上级/法务/安全确认。"
+    },
+    {
+      "id": "L3",
+      "name": "高级",
+      "alias": "高级 / 技术负责人 / Staff",
+      "scope": "跨多模块与跨团队设计数据配方、质量体系、平台架构、标注运营体系与合规证据链。",
+      "autonomy": "在模糊需求与多约束下定义问题、做架构与取舍，推动跨团队落地并建立标准。",
+      "deliverable": "组织级数据配方/质量/平台方案、跨来源投入与退出建议、重大质量或合规事故复盘。",
+      "evidence": "能用受控实验、成本模型与审计证据影响预训练/后训练决策；能处理跨团队争议并带教工程师。",
+      "boundary": "组织级风险接受、法务结论与长期战略由高层/治理机构决定，但需你的证据输入。"
+    },
+    {
+      "id": "L4",
+      "name": "专家",
+      "alias": "首席 / 方向负责人",
+      "scope": "定义组织级数据标准、数据战略与投入组合（开放/授权/合成/人工/多模态），对长期数据供给与质量经济学负责。",
+      "autonomy": "在高度不确定与技术转向中设定方向、边界与组织能力建设。",
+      "deliverable": "多年数据战略、行业/组织标准、新数据范式（模型化筛选、可验证合成、Agent/RL 数据）与关键合作/监管框架。",
+      "evidence": "能解释长期数据供给的约束与选择；推动的方法/平台成为组织标准并接受独立复现与外部审计。",
+      "boundary": "不单独决定公司法律立场与安全风险接受；对公共影响需与治理/政策共同负责。"
+    }
+  ],
+  "ratingScale": [
+    {
+      "value": 0,
+      "label": "不要求",
+      "meaning": "该级别无需具备，了解名词即可。"
+    },
+    {
+      "value": 1,
+      "label": "认知",
+      "meaning": "能解释是什么、为什么重要，能在提示下识别相关风险。"
+    },
+    {
+      "value": 2,
+      "label": "应用",
+      "meaning": "能独立在具体任务中正确使用，完成分析、实现或决策支持。"
+    },
+    {
+      "value": 3,
+      "label": "主导",
+      "meaning": "能设计方法、处理边界与冲突，对跨模块结果负责并指导他人。"
+    },
+    {
+      "value": 4,
+      "label": "引领",
+      "meaning": "能定义标准、判断长期方向，在组织或领域层面解决开放问题。"
+    }
+  ],
+  "domains": [
+    {
+      "id": "strategy",
+      "title": "数据战略、来源与许可",
+      "short": "战略许可",
+      "question": "为什么要做这份数据、从哪里来、以什么权利和隐私边界进入训练？",
+      "summary": "岗位从“数据契约”开始：把研究目标翻译为数据规格与验收标准，识别来源组合与获取方式，并把许可、版权、隐私与监管义务转成可执行的矩阵、控制与证据。这个领域决定后面所有工程工作的合法性与方向，缺失会让清洗、配比与合成变成高风险返工。",
+      "modules": [
+        {
+          "id": "role-strategy",
+          "title": "岗位契约与数据战略",
+          "question": "数据工程师对什么负责，如何把目标变成可验收的数据规格与获取策略？",
+          "capabilities": [
+            {
+              "id": "DT-C01",
+              "title": "岗位边界与数据契约",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.sources",
+                "ev.res.artifact",
+                "ev.res.repro"
+              ],
+              "statement": "能区分数据工程师与预训练、后训练、数据平台、标注运营、安全合规的职责边界，并把研究目标转成可验收的数据规格、schema、质量门槛与交接契约。",
+              "objective": "为给定模型目标写出数据需求单与数据契约，明确输入输出、统计口径、质量门槛、责任人与停止条件。",
+              "check": "给一份“提升代码能力”的需求，写出数据契约（来源/规模/语言/格式/污染/许可/验收/交接），并指出两个以上不该由数据工程师单独决定的边界。",
+              "failure": "把岗位做成脚本执行或只报 token 数；不定义口径就开工，导致上下游对“数据质量”理解不一致。",
+              "questions": [
+                "F01"
+              ]
+            },
+            {
+              "id": "DT-C02",
+              "title": "数据源组合与采集战略",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.sources",
+                "core.pretrain.scaling",
+                "core.pretrain.mixture",
+                "fnd.nlp.linguistics"
+              ],
+              "statement": "能按目标能力、语言/领域覆盖、规模、质量、时效、许可与成本比较网页、书籍、学术、代码、领域、授权、人工与合成来源，给出可解释的来源组合与获取优先级。",
+              "objective": "为目标语料设计来源组合表与获取路线，说明每类来源的不可替代性、风险与替代方案。",
+              "check": "为“中文+代码+数学”的 3T token 目标写出来源组合与各源占比区间，列出至少 3 个集中度/合规/质量风险及备选来源。",
+              "failure": "只列 Common Crawl 或只追单一“高质量”来源；忽略许可、可获得性与时效。",
+              "questions": [
+                "SD02",
+                "FU03"
+              ]
+            },
+            {
+              "id": "DT-C03",
+              "title": "数据获取、合作与授权",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "core.pretrain.sources",
+                "ev.safe.governance",
+                "ev.res.artifact"
+              ],
+              "statement": "能评估并推进数据获取（开放下载、合作/采购、专家数据、API 平台），把研究需求翻成外部数据机会的可行性、样本评估、交付与风险条款。",
+              "objective": "为一项外部数据获取写出一页评估：数据内容与覆盖、可训练性、许可与隐私、交付方式、成本/周期与退出条件。",
+              "check": "对一份候选合作数据做抽样审计与训练可用性评估，列出 5 个尽调问题与合同/技术验收条件。",
+              "failure": "把“能拿到”当“能训练”；不做抽样与许可尽调，忽略数据质量与条款随时间变化。",
+              "questions": [
+                "SD03",
+                "F01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "rights-privacy",
+          "title": "许可、隐私与合规证据",
+          "question": "数据以什么权利、隐私与监管边界被使用，如何留下可审计证据？",
+          "capabilities": [
+            {
+              "id": "DT-C04",
+              "title": "许可、版权与合规证据",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.sources",
+                "ev.safe.governance",
+                "ev.res.artifact",
+                "ev.res.integrity"
+              ],
+              "statement": "能说明 robots/服务条款/许可证兼容/版权与邻接权/数据库权利/退出机制等约束，并把来源、许可、使用条件、同意与处理记录组织成可审计的证据链。",
+              "objective": "为数据集建立许可矩阵与证据包，识别不可用/需隔离/需署名的数据并定义披露字段。",
+              "check": "对一份混合许可（MIT/CC-BY/CC-BY-NC/未知）的语料写出兼容性判断、可训练范围、需过滤/隔离的条目与披露清单，并标注法律判断边界。",
+              "failure": "把“公开可下载”当“可任意训练”；只做一次性许可审查不记录到数据血统。",
+              "questions": [
+                "SD03",
+                "FU06"
+              ]
+            },
+            {
+              "id": "DT-C05",
+              "title": "隐私、PII 与数据保护",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.safe.privacy",
+                "core.pretrain.dedup",
+                "ev.safe.governance"
+              ],
+              "statement": "能识别语料中的 PII/敏感信息与隐私风险（记忆、提取、成员推断、再识别），设计检测、脱敏/过滤、访问控制、保留删除与残余风险报告。",
+              "objective": "为语料设计分层 PII 处理方案（检测→分类→脱敏/剔除→审计），说明误杀/漏检与调用的风险。",
+              "check": "设计并评估一个 PII 过滤方案：抽样估计召回/精确率、说明至少 3 类误杀与 2 类漏检，给出残余风险与访问控制建议。",
+              "failure": "只靠正则把邮箱替换为占位符就宣称隐私安全；忽略与非 PII 的链接、上下文重识别及删除传播。",
+              "questions": [
+                "SD03",
+                "FU06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ingest",
+      "title": "采集、解析与规范化",
+      "short": "采集解析",
+      "question": "原始网页、文档与多模态数据如何被稳定抽取、编码统一、语言识别并保住结构？",
+      "summary": "这个领域把杂乱输入变成可加工文本/多模态记录：抓取与正文抽取、PDF/OCR/Office 结构保真、编码与 Unicode 规范化、语言识别与多语言分层，以及图文音视频接入。它决定了后续去重、质量与配比是在“干净的输入”还是“系统性噪声”上进行。",
+      "modules": [
+        {
+          "id": "extract",
+          "title": "网页与文档解析",
+          "question": "如何去掉模板噪声、保住代码/公式/表格结构，并量化解析质量？",
+          "capabilities": [
+            {
+              "id": "DT-C06",
+              "title": "网页抓取与正文抽取",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.sources",
+                "core.pretrain.quality",
+                "fnd.eng.networks",
+                "fnd.nlp.linguistics"
+              ],
+              "statement": "能描述并实现/评估网页抓取、去模板、正文抽取与元数据保留的流水线，处理导航/广告/乱码与抓取约束（robots、限速、可复现性）。",
+              "objective": "针对一组网页语料选择抽取方案并量化正文保真、模板残留、语言与格式损失。",
+              "check": "对 HTML 样本比较两种抽取器：给出正文保留率、模板残留率、代码/公式/表格保留情况与抽样误删分析。",
+              "failure": "直接去标签导致导航乱入或正文丢失；不保留 URL/时间/站点元数据而无法追溯。",
+              "questions": [
+                "F02",
+                "S01"
+              ]
+            },
+            {
+              "id": "DT-C07",
+              "title": "文档解析与格式保真",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.quality",
+                "core.pretrain.sources",
+                "fnd.eng.python",
+                "fnd.nlp.linguistics"
+              ],
+              "statement": "能处理 PDF/Office/OCR/扫描件等文档的解析与结构化保真，理解不同格式的噪声来源与数学/表格/代码/排版信息的保留策略。",
+              "objective": "为文档语料设计解析质量评估（字符错误率、结构保留、乱序）与失败回流方案。",
+              "check": "对 PDF/扫描样本写出 OCR+解析的质量指标、抽样验收方案与代码/公式/表格保真检查清单。",
+              "failure": "把 PDF 文本层当作无损；忽略 OCR 错误率、双栏顺序与表格结构，导致训练数据系统性错误。",
+              "questions": [
+                "F02",
+                "SD06"
+              ]
+            },
+            {
+              "id": "DT-C08",
+              "title": "编码、Unicode 与规范化",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "fnd.nlp.linguistics",
+                "core.token.algorithms",
+                "core.pretrain.quality"
+              ],
+              "statement": "能处理编码检测/转换、Unicode 规范化、控制字符与零宽字符、空白/换行/全半角等，理解规范化对分词、去重、匹配与可逆性的影响。",
+              "objective": "为语料设计可复现的规范化规则，说明哪些变换可逆、会损失什么、如何避免破坏代码/数学/多语言。",
+              "check": "给出一份含中日韩/阿拉伯/拉丁/代码的样本，写出规范化前后字节/字符/token 统计变化与至少 3 个陷阱。",
+              "failure": "全量 NFKC 破坏代码或化学式；把非法 UTF-8 直接丢弃导致特定语言语料被系统性删除。",
+              "questions": [
+                "F02",
+                "SD02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "language-mm",
+          "title": "语言分层与多模态接入",
+          "question": "如何识别语言与文字系统，并把图文音视频接入统一的数据治理？",
+          "capabilities": [
+            {
+              "id": "DT-C09",
+              "title": "语言识别与多语言分层",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "fnd.nlp.linguistics",
+                "core.token.vocab",
+                "core.pretrain.sources",
+                "core.token.eval"
+              ],
+              "statement": "能设计语言/文字系统识别与置信度治理，按语言与资源水平分层统计、采样与设定阈值，避免低资源语言系统性被误杀。",
+              "objective": "评估语言识别器在各语言/短文本/代码混合上的错误与阈值策略，并给出多语言采样与质量门槛方案。",
+              "check": "针对短文本与混合语言样本设计评测集，报告各语言精确/召回与阈值取舍，说明低资源语言的保护策略。",
+              "failure": "用单一置信度阈值把所有语言一刀切；不区分文字系统与语言，忽略代码/URL 对识别的干扰。",
+              "questions": [
+                "SD02",
+                "S01"
+              ]
+            },
+            {
+              "id": "DT-C10",
+              "title": "多模态数据采集与清洗",
+              "importance": "elective",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.vision",
+                "core.mm.alignment",
+                "core.mm.audio",
+                "core.mm.video",
+                "core.mm.eval"
+              ],
+              "statement": "能处理图文对、图像/视频/音频语料的采集、元数据、去重、质量过滤、合成标注/字幕与非文本内容安全，理解与文本管线的差异。",
+              "objective": "为多模态语料设计质量维度、去重/对齐检查与合成监督方案，并说明成本与许可约束。",
+              "check": "为图文/视频/语音各写 3 个质量维度与可测指标，设计一个合成 caption + 质量过滤 + 去重的最小管线并列出主要失效模式。",
+              "failure": "把文本启发式直接套用到图像/音视频；忽略分辨率、对齐、水印、隐私与合成标注偏差。",
+              "questions": [
+                "SD06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quality",
+      "title": "去重、质量与污染",
+      "short": "去重质量",
+      "question": "哪些数据是重复、低质、有害或会泄漏评测的？过滤阈值如何证明不是误杀？",
+      "summary": "这是数据工程师最核心的“信号工程”领域：精确/近重复/语义去重、启发式与模型化质量过滤、质量—多样性—安全权衡、基准污染与去污染、PII/毒性过滤，以及支撑发布决策的质量度量与审计。它的难点不是跑一个脚本，而是证明过滤改变带来了真实且可复核的收益与代价。",
+      "modules": [
+        {
+          "id": "dedup",
+          "title": "去重与近似去重",
+          "question": "如何在万亿 token 规模上找到重复，并控制误删、成本与跨 split 泄漏？",
+          "capabilities": [
+            {
+              "id": "DT-C11",
+              "title": "精确与近重复去重",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.dedup",
+                "core.pretrain.sources",
+                "core.pretrain.quality"
+              ],
+              "statement": "能实现/选择精确哈希、文档级与段落级 MinHash/LSH、后缀数组/子串去重等方法，正确设置 shingle、签名维度、桶数与阈值并评估召回/误删。",
+              "objective": "为给定语料与预算选择去重方法，估算参数与成本，并用抽样评估重复簇、保留率与误删。",
+              "check": "推导 MinHash/LSH 的碰撞概率并给出参数组合；解释 URL/文档/段落级去重的差别与一个误删案例。",
+              "failure": "只做 URL 去重导致同文多 URL 残留；把阈值设得过低删掉模板化但合法内容；忽略跨 split 泄漏。",
+              "questions": [
+                "F03",
+                "P01"
+              ]
+            },
+            {
+              "id": "DT-C12",
+              "title": "语义去重与去重阈值",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "core.pretrain.dedup",
+                "core.pretrain.quality",
+                "core.mm.alignment"
+              ],
+              "statement": "能比较 MinHash 与基于嵌入/聚类的语义去重，在相似度阈值、召回、语义多样性损失与算力成本间做条件化选择。",
+              "objective": "设计语义去重的嵌入、近邻检索、阈值校准与人工抽检方案，并量化误删/漏删。",
+              "check": "给出一个语义去重实验设计：嵌入模型、索引/算法、阈值、评测集、误删代价，并说明何时不应使用语义去重。",
+              "failure": "把语义相似当重复，删掉必要的改写/多语言对应样本；阈值无校准、无成本估计。",
+              "questions": [
+                "F03",
+                "D01",
+                "FU01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "quality-filter",
+          "title": "质量过滤与权衡",
+          "question": "如何用规则与模型识别高质量数据，同时不把分布收窄成同质化数据？",
+          "capabilities": [
+            {
+              "id": "DT-C13",
+              "title": "启发式与质量分类器",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.quality",
+                "core.pretrain.sources",
+                "ev.eval.judge",
+                "fnd.ml.learning"
+              ],
+              "statement": "能设计可解释的启发式规则（长度、符号、停用词、模板、重复行、语言置信度）与模型化质量分类器（fastText/Transformer/LLM 裁判），并控制其偏差与漂移。",
+              "objective": "为语料构建分层质量过滤流水线，选择正负样本与阈值，度量保留率、精确率、误杀与质量提升。",
+              "check": "给出规则+分类器的组合方案，画出去重/过滤漏斗，报告每一层保留率与抽检一致率，指出分类器最可能误杀的类型。",
+              "failure": "只按“分数高”选数据造成风格同质化；分类器训练集与目标域不一致却不复核；阈值只凭直觉。",
+              "questions": [
+                "F04",
+                "P02",
+                "S01"
+              ]
+            },
+            {
+              "id": "DT-C14",
+              "title": "质量—多样性—安全权衡",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.quality",
+                "core.pretrain.mixture",
+                "fnd.ml.shift",
+                "ev.eval.theory"
+              ],
+              "statement": "能解释过滤/选择在提升平均质量的同时如何收窄分布、伤害长尾/低资源/创意能力，并用分层抽样与消融量化权衡。",
+              "objective": "在给定 token 预算下比较“强过滤 vs 弱过滤 vs 分层保留”，报告质量、覆盖、下游与控制变量。",
+              "check": "设计一个识别“过滤过度”的实验：分层质量/领域/语言指标、保留长尾的对照、下游评测与结论阈值。",
+              "failure": "以单一平均质量分和平均 loss 决定过滤强度，忽略多样性与 OOD/长尾退化。",
+              "questions": [
+                "F04",
+                "P02",
+                "FU02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "contamination-safety",
+          "title": "污染、安全与质量度量",
+          "question": "怎样发现评测泄漏、有害内容与质量退化，并把审计做成发布门禁？",
+          "capabilities": [
+            {
+              "id": "DT-C15",
+              "title": "基准污染检测与去污染",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.dedup",
+                "core.pretrain.eval",
+                "ev.eval.dynamic",
+                "ev.res.integrity"
+              ],
+              "statement": "能设计基于 n-gram/子串、嵌入语义、题目改写与时间切分的污染检测，理解各类方法的漏检/误伤，并把去污染与评测隔离做成发布门禁。",
+              "objective": "对训练语料与基准集做污染审计，给出残余污染、误删、时间泄漏与不可检测项的估计。",
+              "check": "写出污染检测流程（数据、阈值、人工复核、报告字段），并解释为什么“n-gram 无重叠”不能证明无污染。",
+              "failure": "只在最后训练前查一次；忽略基准改写/翻译/答案泄漏；不知道评测集本身在互联网上被转载。",
+              "questions": [
+                "S02",
+                "P01"
+              ]
+            },
+            {
+              "id": "DT-C16",
+              "title": "PII、毒性与有害内容过滤",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.safe.privacy",
+                "ev.eval.safety",
+                "core.pretrain.dedup",
+                "ev.safe.governance"
+              ],
+              "statement": "能设计 PII 检测、毒性/仇恨/色情/自伤/违法内容分类与误杀评估，理解过滤阈值与安全/有用性取舍，并保留可审计记录。",
+              "objective": "搭建分层内容安全过滤与抽检方案，报告命中率、误杀率、漏检类型与残余风险。",
+              "check": "给出一份毒性/PII 过滤方案：分类器、规则、抽样、人工复核、误杀评估与对不同语言/方言的覆盖说明。",
+              "failure": "用单一英文模型过滤多语言；把敏感话题（医疗/性教育/历史）全删；没有人工抽检和申诉/复核机制。",
+              "questions": [
+                "S01",
+                "FU05",
+                "SD03"
+              ]
+            },
+            {
+              "id": "DT-C17",
+              "title": "数据质量度量与审计",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.quality",
+                "ev.res.repro",
+                "ev.eval.stats",
+                "ev.res.artifact",
+                "core.pretrain.eval"
+              ],
+              "statement": "能建立跨阶段的数据质量指标与审计体系：定义口径、抽样设计、统计不确定性与回归门禁，使数据发布可解释、可比较、可追溯。",
+              "objective": "为数据集定义指标字典、抽样/报告模板与质量回归门禁，并说明指标的失效条件。",
+              "check": "写出数据集审计表：各阶段 token 计数、保留率、重复率、质量分布、污染、PII、语言覆盖与置信区间，并给出发布/拒绝条件。",
+              "failure": "只报“总 token 数”与几张柱状图；指标无口径、无样本量、无置信区间，无法复现。",
+              "questions": [
+                "F02",
+                "S01",
+                "FU02"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mixture",
+      "title": "配比、合成与课程",
+      "short": "配比合成",
+      "question": "各域数据以什么比例、顺序、合成与选择策略进入训练，收益如何在预算内被证明？",
+      "summary": "从“把数据清干净”走向“把数据组织成训练信号”：数据域配比与混合律、样本级选择与重采样、课程/退火/mid-training、合成数据的生成/过滤/验证与风险治理，以及用小规模消融证明数据改动值得放大。这是数据工程师影响预训练与后训练结果的最直接杠杆。",
+      "modules": [
+        {
+          "id": "mix-curriculum",
+          "title": "配比、选择与课程",
+          "question": "如何决定各域权重、样本取舍与阶段顺序，并解释其收益与风险？",
+          "capabilities": [
+            {
+              "id": "DT-C18",
+              "title": "领域配比与数据混合",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.mixture",
+                "core.pretrain.scaling",
+                "core.pretrain.sources",
+                "ev.res.experiment"
+              ],
+              "statement": "能基于领域权重、混合律、重要性重采样与代理回归设计数据配比，解释配比对收敛、通用能力、领域能力与成本的 trade-off。",
+              "objective": "为给定 token 预算与能力目标给出配比方案、理由、代理实验与风险控制。",
+              "check": "用 Data Mixing Laws/RegMix/DoReMi 的思路写一份配比计划，包含基线、候选、代理模型规模、指标与放大条件。",
+              "failure": "把“多上采样领域数据”当免费收益；不做对照就认为配比有效；忽略有效 epoch 与重复衰减。",
+              "questions": [
+                "P03",
+                "D02",
+                "S03"
+              ]
+            },
+            {
+              "id": "DT-C19",
+              "title": "数据选择、剪枝与重采样",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "core.pretrain.mixture",
+                "core.pretrain.quality",
+                "fnd.ml.shift",
+                "ev.res.experiment"
+              ],
+              "statement": "能比较域权重、样本级重要性与质量筛选、数据剪枝/核心集与目标域重采样（如 DSIR），理解选择偏差、覆盖损失与评估泄漏。",
+              "objective": "为目标能力或领域设计数据选择方法并量化收益、偏差与风险。",
+              "check": "为目标任务设计一个数据选择对照实验（源分布、重要性权重、评测留出、OOD 评估），并说明如何防止选择泄漏。",
+              "failure": "用目标任务数据训练选择器导致评估泄漏；只追目标域相似度而丢掉通用能力。",
+              "questions": [
+                "P03",
+                "S03"
+              ]
+            },
+            {
+              "id": "DT-C20",
+              "title": "课程、退火与 mid-training 数据",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "core.pretrain.midtrain",
+                "core.pretrain.mixture",
+                "core.pretrain.scaling"
+              ],
+              "statement": "能设计阶段化数据配方（主训练→退火/decay→长上下文/领域 mid-training），把学习率日程与数据配比、重复轮次与合成比例联合考虑。",
+              "objective": "为一次 mid-training 设计数据阶段、配比、长度与评测方案，并说明遗忘/回退风险。",
+              "check": "给出一个从通用预训练到领域/长上下文 mid-training 的阶段表（数据、比例、长度、步数、学习率、评测与停止条件）。",
+              "failure": "把 mid-training 当“再喂一遍领域数据”；不评估通用能力回退；不退火就中途改配比导致结论不可归因。",
+              "questions": [
+                "S03",
+                "SD02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "synthetic-ablation",
+          "title": "合成数据与数据消融",
+          "question": "如何生产、治理合成数据，并用受控实验证明数据改动的真实收益？",
+          "capabilities": [
+            {
+              "id": "DT-C21",
+              "title": "合成数据生产流水线",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.synthetic",
+                "core.pretrain.quality",
+                "ev.eval.judge",
+                "core.posttrain.sft"
+              ],
+              "statement": "能设计合成数据生成、变换、过滤与验证流水线（种子任务、teacher 模型、程序化生成、执行反馈、去重、质量过滤），并定义可收敛的质量门槛。",
+              "objective": "设计一个针对目标能力的合成数据管线，明确生成规模、过滤漏斗、验证信号与成本。",
+              "check": "画出一个合成数据的生成-过滤-去重-验证-抽样评估流水线，给出每一步的通过率与需要监控的失败模式。",
+              "failure": "只追求生成量不做过滤；用同族模型自评自筛；忽略许可、去重与评测泄漏。",
+              "questions": [
+                "P04",
+                "D04",
+                "S05",
+                "SD05"
+              ]
+            },
+            {
+              "id": "DT-C22",
+              "title": "合成数据风险与分布治理",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "core.pretrain.synthetic",
+                "core.pretrain.frontier",
+                "fnd.ml.shift",
+                "ev.res.integrity"
+              ],
+              "statement": "能识别合成数据的分布坍缩、错误传播、偏差放大、模式重复与自我强化，设计累积真实数据、去重、多样性/覆盖监控与下限止损。",
+              "objective": "为合成数据上线设计风险门禁与监控（多样性、tail 覆盖、与真实分布距离、下游鲁棒性）。",
+              "check": "给出至少 4 个可测的合成数据风险指标与阈值，说明“何时停止增加合成比例”的实验依据。",
+              "failure": "认为“越多合成越好”或用合成数据替换真实数据；只在平均指标上监控，忽略尾部与多样性。",
+              "questions": [
+                "P04",
+                "S05",
+                "FU03"
+              ]
+            },
+            {
+              "id": "DT-C23",
+              "title": "数据消融与收益评估",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.experiment",
+                "ev.eval.stats",
+                "core.pretrain.eval",
+                "core.pretrain.scaling",
+                "ev.res.repro"
+              ],
+              "statement": "能设计预算内的小规模数据消融（代理模型/固定 token/配对种子/置信区间），区分数据效应与训练噪声，估计放大后的收益与停止条件。",
+              "objective": "为一项数据改动写消融计划：基线、变量、规模、指标、统计检验与放大判定。",
+              "check": "给定“某清洗规则提升 0.4% 验证 loss”的结果，判断是否可信、需要多少种子/数据，并写出放大到主训练的条件。",
+              "failure": "只跑单个种子或单条曲线；同时改多个数据变量无法归因；忽略污染/评测选择导致虚假收益。",
+              "questions": [
+                "D05",
+                "S03"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "token",
+      "title": "分词、打包与数据形态",
+      "short": "分词形态",
+      "question": "文本如何被切成 token、打包成序列，并组织成训练与后训练都能正确消费的数据形态？",
+      "summary": "数据工程师要保证“统计口径、训练形态与下游 schema”一致：分词器选择影响 token 计数、配比与成本；打包与掩码决定样本信号是否被污染；版本化 schema 让预训练、SFT、偏好、RL 与评估数据能正确衔接。这个领域是从语料到训练的直接接口。",
+      "modules": [
+        {
+          "id": "tokenize-pack",
+          "title": "分词、打包与长度",
+          "question": "如何选/训分词器，并把文档切成不泄漏上下文的训练序列？",
+          "capabilities": [
+            {
+              "id": "DT-C24",
+              "title": "分词器训练、评估与数据统计",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.token.algorithms",
+                "core.token.vocab",
+                "core.token.eval",
+                "fnd.nlp.linguistics",
+                "fnd.nlp.lm"
+              ],
+              "statement": "能在 BPE/WordPiece/Unigram/字节级等方案间按语料、语言、代码/数字与部署成本做选择与训练，并用压缩率、fertility、bpb 与多语言公平评估。",
+              "objective": "为多语言/代码/领域语料评估分词器，解释词表变更对 token 计数、配比与成本的影响。",
+              "check": "给出一组语料上的分词器对比表（bytes/token、tokens/word、按语言、OOV/回退），并写一个词表选择备忘录。",
+              "failure": "只按英文压缩率选词表；忽略特殊 token/模板兼容与多语言公平；中途换词表不重算 token 预算/配比。",
+              "questions": [
+                "P05",
+                "D02",
+                "SD02"
+              ]
+            },
+            {
+              "id": "DT-C25",
+              "title": "序列打包、文档边界与长文本策略",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.batch",
+                "core.token.algorithms",
+                "core.pretrain.objective",
+                "core.pretrain.midtrain"
+              ],
+              "statement": "能设计 tokenization→packing→分片的训练样本组织，正确处理文档边界/注意力掩码、截断/切分、FIM、长上下文课程与顺序可复现。",
+              "objective": "为给定训练配置设计打包/分片/掩码/顺序方案，估算 padding 浪费、边界泄漏与 shuffle 可复现性。",
+              "check": "解释 packing 为什么能提高吞吐、文档掩码缺失会发生什么，并设计一个含超长文档与 FIM 的打包方案。",
+              "failure": "打包不做文档掩码造成跨文档注意力；截断丢失关键信息；shuffle 顺序不可复现导致断点续训错位。",
+              "questions": [
+                "F06",
+                "SD04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "data-form",
+          "title": "数据格式与后训练/RL 数据",
+          "question": "训练数据以什么 schema/格式/加载契约交付，如何兼容后训练与 RL 数据？",
+          "capabilities": [
+            {
+              "id": "DT-C26",
+              "title": "训练数据 schema、格式与加载契约",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.data",
+                "core.pretrain.batch",
+                "core.posttrain.sft",
+                "ev.res.repro"
+              ],
+              "statement": "能定义面向训练的样本 schema、存储格式、分片与加载契约（流式、随机访问、断点恢复、版本对齐），兼顾训练吞吐与下游消费。",
+              "objective": "为预训练与后训练数据设计 schema、分片/索引布局与加载接口，并写清兼容/迁移规则。",
+              "check": "比较 JSONL/Parquet/Arrow/tar/MDS 在压缩、随机访问、流式与多语言下的取舍，给出一个 schema 与加载契约。",
+              "failure": "只考虑离线读取方便忽略训练吞吐；schema 不版本化导致模板/特殊 token 变更破坏兼容。",
+              "questions": [
+                "F06",
+                "SD04"
+              ]
+            },
+            {
+              "id": "DT-C27",
+              "title": "后训练/RL 数据与轨迹生产",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "core.posttrain.sft",
+                "core.posttrain.reward",
+                "core.rl.rlvr",
+                "core.rl.agentic",
+                "ev.eval.agent"
+              ],
+              "statement": "能设计 SFT/偏好/可验证奖励/RL 轨迹数据的结构、来源、合成与标注流程，理解提示多样性、评分器/验证器、环境状态与多轮工具调用的数据形态。",
+              "objective": "为一种后训练目标（SFT/偏好/RLVR/Agent RL）设计数据 schema、采集方案与质量门禁。",
+              "check": "对比 SFT 数据与 RL 轨迹数据的结构差异，给出一个含工具调用/环境状态/评分器的轨迹 schema 与质量检查项。",
+              "failure": "把 SFT 数据格式直接用于 RL；轨迹只存文本不存状态/工具/评分；忽略提示分布与评测泄漏。",
+              "questions": [
+                "SD04",
+                "SD05",
+                "FU05"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pipeline",
+      "title": "数据管线与基础设施",
+      "short": "管线平台",
+      "question": "如何把清洗、去重、质量、配比与合成变成可扩展、可回填、可算清成本与可复现的管线？",
+      "summary": "当语料到 PB 级、处理链十几步、模型打分占大头时，瓶颈从算法变成工程：分布式执行与编排、幂等与增量、存储格式与 I/O、版本/血统/可复现、吞吐/成本/可观测，以及和训练加载侧的契约。这个领域决定数据工程师能否把一次性实验变成持续的数据生产系统。",
+      "modules": [
+        {
+          "id": "distributed-pipeline",
+          "title": "分布式执行与增量管线",
+          "question": "如何在分布式引擎上编排多阶段处理，并在失败/重跑/增量更新下保持一致？",
+          "capabilities": [
+            {
+              "id": "DT-C28",
+              "title": "分布式数据处理与作业编排",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.data",
+                "sys.hw.storage",
+                "fnd.eng.os",
+                "fnd.eng.networks",
+                "sys.train.efficiency"
+              ],
+              "statement": "能选择并组合 Spark/Ray/Beam/Flink 等分布式引擎与 DAG 编排，理解分区、shuffle、数据倾斜、容错与重试机制，并为语料处理设计作业图。",
+              "objective": "为清洗/去重/过滤/打包等多阶段管线设计并行策略、分区与调度，说明瓶颈与失败恢复。",
+              "check": "画出 3 个阶段的 DAG，估算每阶段数据量/CPU/IO，指出最可能成为瓶颈与倾斜的算子及处理方案。",
+              "failure": "用单机脚本处理 PB 级数据；分区不当造成倾斜与 OOM；不保留中间产物导致每次全量重算。",
+              "questions": [
+                "D03",
+                "S04",
+                "SD01"
+              ]
+            },
+            {
+              "id": "DT-C29",
+              "title": "幂等、增量与回填管线",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.data",
+                "ev.res.repro",
+                "fnd.eng.os",
+                "fnd.eng.networks"
+              ],
+              "statement": "能设计幂等、可重试、增量与可回填的数据管线：稳定输入输出契约、分区分片重算、检查点、去重写入与版本 manifest。",
+              "objective": "让同一任务在失败重试/乱序/重复执行下产生同一结果，并让局部修数据无需全量重跑。",
+              "check": "解释“同一管线跑三次结果不同”的可能原因，设计幂等键、分区级 checkpoint 与回填影响范围。",
+              "failure": "用“时间戳文件名”当版本；失败后全量重跑或重复追加；忽略上游数据变化导致缓存不一致。",
+              "questions": [
+                "SD01",
+                "FU04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "storage-version",
+          "title": "存储、版本与成本",
+          "question": "如何选格式与分片、固定数据版本与血统，并让吞吐与成本可见可优化？",
+          "capabilities": [
+            {
+              "id": "DT-C30",
+              "title": "存储格式、分片与 I/O 性能",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.storage",
+                "sys.train.data",
+                "sys.train.efficiency",
+                "fnd.eng.os"
+              ],
+              "statement": "能比较对象存储/POSIX/HPC 文件系统与 JSONL/Parquet/Arrow/tar/MDS 等格式在压缩、随机访问、顺序读取、元数据与成本上的差异，按训练读取模式设计分片。",
+              "objective": "为给定训练与离线处理负载选择存储/格式/分片大小，并估算吞吐、IOPS 与单位成本。",
+              "check": "估算 1TB 语料以 3 种格式存储/读取的容量、吞吐与成本，并说明如何做分片与缓存。",
+              "failure": "只看压缩率不看解码/随机访问；分片过大造成慢启动与重试昂贵；忽略小文件与元数据开销。",
+              "questions": [
+                "S04",
+                "SD01"
+              ]
+            },
+            {
+              "id": "DT-C31",
+              "title": "数据版本、血统与可复现",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.repro",
+                "ev.res.artifact",
+                "sys.train.data",
+                "core.pretrain.sources"
+              ],
+              "statement": "能建立数据版本、manifest、哈希、处理参数、代码/环境版本与行级/记录级血缘，使任意数据集可重建、可比较、可审计。",
+              "objective": "设计数据版本与血缘模型，能回答“这条记录/这个分片从哪里来、经过了哪些变换、被哪个版本使用”。",
+              "check": "写出一份包含来源/代码/参数/分片/哈希/统计/seed 的 manifest 模板，并模拟一次上游修订的增量重建。",
+              "failure": "只存最终 Parquet 不留处理参数；版本号与内容不对应；无法从训练事故回溯到具体批次。",
+              "questions": [
+                "F05",
+                "SD01",
+                "SD03",
+                "FU04"
+              ]
+            },
+            {
+              "id": "DT-C32",
+              "title": "管线吞吐、成本与可观测",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "sys.train.efficiency",
+                "sys.train.data",
+                "sys.hw.storage",
+                "ev.eval.stats"
+              ],
+              "statement": "能建立管线的吞吐/延迟/失败/单位成本指标与告警，定位 CPU/IO/网络/倾斜/模型推理瓶颈，做容量与成本预算。",
+              "objective": "为管线定义 SLI/SLO、成本归因与扩容/限流策略，并给出能解释成本变化的模型。",
+              "check": "给出一条清洗+分类器管线的成本分解（CPU、存储、网络、模型推理、人工），计算每有效 token 成本并列出优化顺序。",
+              "failure": "只报“任务成功”不看长尾与重试成本；GPU/模型打分成为隐藏大头；不考虑质量变化对成本的抵消。",
+              "questions": [
+                "D02",
+                "D03",
+                "S04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "serving-training",
+          "title": "数据服务与训练协作",
+          "question": "数据如何以稳定接口喂给训练，并在更新/失败/恢复时不影响训练正确性？",
+          "capabilities": [
+            {
+              "id": "DT-C33",
+              "title": "数据服务与训练加载协作",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "sys.train.data",
+                "sys.hw.storage",
+                "core.pretrain.batch",
+                "sys.train.efficiency"
+              ],
+              "statement": "能与训练/平台团队定义数据供给接口（分片、索引、预取、检查点/断点恢复、局部重算）并对齐吞吐、延迟与一致性要求，避免 GPU 饥饿。",
+              "objective": "针对训练作业的读取模式设计数据供给与变更窗口，度量数据侧对 GPU 空闲时间的贡献。",
+              "check": "设计一次数据集热更新/重分片的兼容方案，说明它如何影响正在训练/恢复中的作业与回滚路径。",
+              "failure": "把离线数据发布节奏与训练作业耦合；数据更新不同步导致断点续训读到不同数据；只按平均吞吐报 SLO。",
+              "questions": [
+                "SD01",
+                "SD04"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "human",
+      "title": "人工数据与标注运营",
+      "short": "人工数据",
+      "question": "如何把人/专家的知识稳定地变成可信的训练数据，同时守住质量、成本与伦理边界？",
+      "summary": "SFT、偏好、评估、可验证奖励与 Agent 轨迹都依赖人类数据。数据工程师需要设计任务、量表、指南与黄金集，建立校准与一致性度量、质检与返工规则，组织供应商/专家与产能，并处理同意、隐私、公平报酬与有害内容暴露等伦理问题。这个领域与运营/研究高度交叉，但技术侧对数据结构和质量体系负责。",
+      "modules": [
+        {
+          "id": "annotation-design",
+          "title": "标注设计、质量与运营",
+          "question": "怎样设计可信的标注任务与质量体系，并管理产能、成本与专家数据？",
+          "capabilities": [
+            {
+              "id": "DT-C34",
+              "title": "标注规范、任务设计与校准",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "ev.eval.human",
+                "core.posttrain.sft",
+                "core.posttrain.reward",
+                "ev.eval.stats"
+              ],
+              "statement": "能设计标注任务、量表/rubric、指南与反例，通过黄金集、试标、校准与一致性度量（κ/α）控制标注质量与偏差。",
+              "objective": "为一种训练数据任务写规范、样本量表与质检方案，并能预测/度量标注一致性。",
+              "check": "为“偏好对/轨迹纠错/代码评分”之一写标注指南（含 2 个边界例）、黄金集设计、一致性指标与抽样方案。",
+              "failure": "指南只写“好/坏”没有可操作定义；不试标不定标；把一致性高当质量高。",
+              "questions": [
+                "P06",
+                "D06",
+                "S06",
+                "FU05"
+              ]
+            },
+            {
+              "id": "DT-C35",
+              "title": "标注运营、供应商与成本管理",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "ev.eval.human",
+                "core.posttrain.sft",
+                "ev.res.repro",
+                "ev.eval.stats"
+              ],
+              "statement": "能规划标注产能、培训、质检与返工流程，管理供应商/专家网络与项目周期，在质量、吞吐、成本与标注员体验间取舍。",
+              "objective": "为一个数据项目做产能/成本/质量计划与看板，并设计异常（漂移、低质、流失）响应。",
+              "check": "估算一个 10 万样本项目的周期/成本/质检人力，写出关键里程碑、质量阈值与返工触发条件。",
+              "failure": "只按单价选供应商；不预留试标/返工/质检与培训时间；用产量指标驱动导致质量下降。",
+              "questions": [
+                "D06",
+                "S06",
+                "SD05"
+              ]
+            },
+            {
+              "id": "DT-C36",
+              "title": "专家数据、RL 环境与反馈数据",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "core.rl.agentic",
+                "core.rl.rlvr",
+                "core.posttrain.reward",
+                "ev.eval.agent"
+              ],
+              "statement": "能组织领域专家数据、可验证任务/环境、黄金集与评分器，设计多轮轨迹的采集、评审与反馈闭环，理解任务难度/覆盖/可验证性。",
+              "objective": "为领域/Agent 能力设计专家数据与 RL 环境生产计划，定义任务、验证器、评分与质量控制。",
+              "check": "为编码/医疗/法律之一设计专家任务与 RL 环境清单（任务来源、难度分层、验证、评分、隐私、更新）。",
+              "failure": "只找“高分标注员”不验证领域能力；环境只建不维护；评分器只看格式/通过测试而被投机。",
+              "questions": [
+                "SD04",
+                "SD05",
+                "FU05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "annotation-governance",
+          "title": "标注治理与伦理",
+          "question": "标注员与数据主体的同意、隐私、公平与安全如何被保护并留下记录？",
+          "capabilities": [
+            {
+              "id": "DT-C37",
+              "title": "标注隐私、同意与伦理",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.safe.privacy",
+                "ev.safe.governance",
+                "ev.res.integrity",
+                "ev.eval.human"
+              ],
+              "statement": "能处理标注员与数据主体的同意、隐私、公平报酬、有害内容暴露防护、保密与数据回流，识别标注工作中的伦理与合规风险。",
+              "objective": "为标注项目设计同意/保密/内容防护/报酬公平与数据访问方案，并记录边界。",
+              "check": "列出标注项目中的 5 类伦理/隐私风险及控制（如 PII 脱敏、内容警告、心理支持、退出机制），说明不可由工程师单独决定的部分。",
+              "failure": "把标注员当无限可替换资源；有害内容无防护；将用户数据未经同意用于训练/披露。",
+              "questions": [
+                "S06",
+                "FU06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "governance",
+      "title": "数据评估、治理与前沿判断",
+      "short": "评估治理",
+      "question": "如何判断一份数据集是否值得使用、是否合规、是否代表未来方向，并做出投入与退出决策？",
+      "summary": "数据工程师最终要输出判断而不是只看指标：用数据卡与审计说明数据集适用性，把法规与治理要求转成控制与证据，在数据墙/许可/成本约束下决定开放、授权、合成与人工投入的组合，并持续评估前沿方法是否值得试点。这个领域把技术工作连接到组织决策与公共责任。",
+      "modules": [
+        {
+          "id": "dataset-eval",
+          "title": "数据集评估与数据治理",
+          "question": "怎样评估数据集、写出可复核的数据卡，并把合规义务落成工程控制？",
+          "capabilities": [
+            {
+              "id": "DT-C38",
+              "title": "数据集评估、数据卡与审计",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.artifact",
+                "core.pretrain.eval",
+                "ev.eval.theory",
+                "ev.eval.stats",
+                "core.pretrain.quality"
+              ],
+              "statement": "能评估数据集本身的适用性、偏差、覆盖、重复、污染、隐私与文档完整性，产出数据卡与可复核审计结论。",
+              "objective": "为一份数据集写出数据卡与审计报告，支持第三方复现统计并识别使用边界。",
+              "check": "按 Datasheets/Data Card 要素给一份隐藏来源的数据集写审计：缺什么、如何抽样验证、哪些使用场景应拒绝。",
+              "failure": "数据卡只写“来源公开、规模 X”；不报告局限、已知偏差、许可不确定与统计口径。",
+              "questions": [
+                "F05"
+              ]
+            },
+            {
+              "id": "DT-C39",
+              "title": "数据治理、法规与风险沟通",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "ev.safe.governance",
+                "ev.safe.privacy",
+                "ev.res.artifact",
+                "ev.res.integrity"
+              ],
+              "statement": "能理解并落实 EU AI Act（GPAI 训练内容摘要/版权政策）、加州 AB 2013 披露、GDPR/CCPA 数据保护、版权与合同义务等对数据工程的约束，向技术与非技术方沟通风险。",
+              "objective": "把法规/政策要求映射成数据清单、访问/保留/删除与披露控制，并说明证据与残余风险。",
+              "check": "给出一份“训练数据摘要/披露 + 删除请求响应”的草案字段与流程，标注哪些判断需要法务确认。",
+              "failure": "把法规当纯文档；只做一次性合规不做持续证据；向监管/合作方承诺超出数据能力的事情。",
+              "questions": [
+                "SD03",
+                "FU06"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "strategy-frontier",
+          "title": "数据战略与前沿判断",
+          "question": "在资源与约束下如何配置开放/授权/合成/人工数据，并判断前沿方法是否值得采用？",
+          "capabilities": [
+            {
+              "id": "DT-C40",
+              "title": "数据战略、投入与路线判断",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "core.pretrain.scaling",
+                "core.pretrain.frontier",
+                "core.pretrain.mixture",
+                "ev.res.experiment",
+                "ev.safe.governance"
+              ],
+              "statement": "能在算力、数据墙、许可、成本与时间约束下制定数据投入组合（开放/授权/合成/人工/多模态），给出优先级、停止条件与退出路径。",
+              "objective": "为组织写一份 6–12 个月的数据路线与投入组合备忘录，说明各选择的证据、成本、风险与触发点。",
+              "check": "在“高质量真实数据受限”的设定下比较 3 种投入组合（授权采购/合成/人工），给出成本/风险/预期收益与停止条件。",
+              "failure": "只按 token 成本选择来源；忽略许可与时间风险；把合成或人工当无限供给。",
+              "questions": [
+                "FU03",
+                "FU06"
+              ]
+            },
+            {
+              "id": "DT-C41",
+              "title": "前沿数据技术判断与跨团队协作",
+              "importance": "advanced",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.pretrain.frontier",
+                "core.pretrain.synthetic",
+                "core.rl.agentic",
+                "core.mm.eval",
+                "ev.eval.dynamic"
+              ],
+              "statement": "能基于方法、证据与成本评估合成数据规模化、模型化筛选/数据代理、多模态配方、Agent/RL 数据与动态评测等前沿方向，并跨研究、工程、运营与法务推动落地试验。",
+              "objective": "对一个前沿数据方法写出证据评估与试点计划（基线、指标、风险、成本、停止条件、跨团队接口）。",
+              "check": "评估“用 LLM 自动筛选数据”的试点方案：证据、偏差/噪声、评测泄漏、成本与人工抽检比例，并写出停止条件。",
+              "failure": "追名词不做基线；把论文/厂商宣称当结论；跨团队只发需求不共担验收与风险。",
+              "questions": [
+                "SD06",
+                "FU03"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "graph": {
+    "edges": [
+      {
+        "from": "DT-C01",
+        "to": "DT-C02",
+        "type": "soft",
+        "why": "数据契约界定了目标分布与验收口径，来源组合才能围绕目标取舍"
+      },
+      {
+        "from": "DT-C01",
+        "to": "DT-C03",
+        "type": "soft",
+        "why": "外部数据获取需先明确需要什么数据与不可越过的边界"
+      },
+      {
+        "from": "DT-C01",
+        "to": "DT-C23",
+        "type": "soft",
+        "why": "数据消融的验收指标来自数据契约，否则无法判断收益"
+      },
+      {
+        "from": "DT-C01",
+        "to": "DT-C26",
+        "type": "hard",
+        "why": "训练数据的 schema 与加载契约必须在数据契约中先定义"
+      },
+      {
+        "from": "DT-C01",
+        "to": "DT-C34",
+        "type": "soft",
+        "why": "标注任务的成功标准来自数据契约与用途定义"
+      },
+      {
+        "from": "DT-C02",
+        "to": "DT-C03",
+        "type": "hard",
+        "why": "来源组合决定哪些数据需要合作、采购或授权获取"
+      },
+      {
+        "from": "DT-C02",
+        "to": "DT-C06",
+        "type": "hard",
+        "why": "网页在来源中的角色决定抓取与正文抽取策略"
+      },
+      {
+        "from": "DT-C02",
+        "to": "DT-C09",
+        "type": "soft",
+        "why": "来源的多语言构成决定了语言识别与分层需求"
+      },
+      {
+        "from": "DT-C02",
+        "to": "DT-C18",
+        "type": "hard",
+        "why": "域配比只能在可用来源组合与各自质量约束下设计"
+      },
+      {
+        "from": "DT-C02",
+        "to": "DT-C40",
+        "type": "hard",
+        "why": "数据战略的投入组合以来源版图与可获得性为起点"
+      },
+      {
+        "from": "DT-C03",
+        "to": "DT-C04",
+        "type": "hard",
+        "why": "获取方式（许可、采购、合作）决定权利边界与证据要求"
+      },
+      {
+        "from": "DT-C04",
+        "to": "DT-C05",
+        "type": "soft",
+        "why": "许可与隐私合规共享来源记录与控制框架，但法律基础不同"
+      },
+      {
+        "from": "DT-C04",
+        "to": "DT-C21",
+        "type": "soft",
+        "why": "合成数据的训练来源与教师输出也受许可与条款约束"
+      },
+      {
+        "from": "DT-C04",
+        "to": "DT-C31",
+        "type": "hard",
+        "why": "数据血统必须携带许可与获取条件，才能支持审计与删除"
+      },
+      {
+        "from": "DT-C04",
+        "to": "DT-C38",
+        "type": "soft",
+        "why": "数据卡与审计需要引用许可与归属证据"
+      },
+      {
+        "from": "DT-C04",
+        "to": "DT-C39",
+        "type": "hard",
+        "why": "监管与披露义务要求可追溯的许可与版权证据链"
+      },
+      {
+        "from": "DT-C05",
+        "to": "DT-C16",
+        "type": "hard",
+        "why": "PII 与敏感信息处理是内容安全过滤的前置"
+      },
+      {
+        "from": "DT-C05",
+        "to": "DT-C37",
+        "type": "hard",
+        "why": "标注项目的隐私与同意控制以数据保护要求为基线"
+      },
+      {
+        "from": "DT-C05",
+        "to": "DT-C38",
+        "type": "soft",
+        "why": "隐私风险是数据集审计与数据卡的必要章节"
+      },
+      {
+        "from": "DT-C06",
+        "to": "DT-C07",
+        "type": "hard",
+        "why": "网页正文抽取与文档解析共享输入输出契约和保真评估"
+      },
+      {
+        "from": "DT-C06",
+        "to": "DT-C10",
+        "type": "soft",
+        "why": "多模态网页数据接入可复用抓取与元数据管线"
+      },
+      {
+        "from": "DT-C06",
+        "to": "DT-C11",
+        "type": "hard",
+        "why": "去重前必须完成正文抽取，否则模板会造成虚假重复"
+      },
+      {
+        "from": "DT-C06",
+        "to": "DT-C13",
+        "type": "hard",
+        "why": "启发式质量规则依赖抽取后的正文、长度与符号统计"
+      },
+      {
+        "from": "DT-C06",
+        "to": "DT-C17",
+        "type": "soft",
+        "why": "质量审计需要从抽取阶段开始记录保留率与抽样"
+      },
+      {
+        "from": "DT-C06",
+        "to": "DT-C28",
+        "type": "soft",
+        "why": "网页抽取是分布式管线中的第一类批处理负载"
+      },
+      {
+        "from": "DT-C07",
+        "to": "DT-C08",
+        "type": "hard",
+        "why": "解析出的文本需统一编码与规范化后才能比较与分词"
+      },
+      {
+        "from": "DT-C07",
+        "to": "DT-C10",
+        "type": "hard",
+        "why": "图像/视频/音频与文档解析共享结构保真与质量检查"
+      },
+      {
+        "from": "DT-C07",
+        "to": "DT-C30",
+        "type": "soft",
+        "why": "文档格式与解析输出决定存储与分片格式选择"
+      },
+      {
+        "from": "DT-C07",
+        "to": "DT-C41",
+        "type": "soft",
+        "why": "多模态与文档解析前沿（OCR/视觉理解）需要证据评估"
+      },
+      {
+        "from": "DT-C08",
+        "to": "DT-C09",
+        "type": "hard",
+        "why": "语言识别需要统一的编码与 Unicode 规范化输入"
+      },
+      {
+        "from": "DT-C08",
+        "to": "DT-C11",
+        "type": "hard",
+        "why": "规范化决定哈希与 shingle 的一致性，影响去重结果"
+      },
+      {
+        "from": "DT-C08",
+        "to": "DT-C24",
+        "type": "hard",
+        "why": "分词器训练与 token 统计依赖确定的规范化规则"
+      },
+      {
+        "from": "DT-C08",
+        "to": "DT-C29",
+        "type": "soft",
+        "why": "规范化版本变化会触发数据重算与回填"
+      },
+      {
+        "from": "DT-C09",
+        "to": "DT-C13",
+        "type": "soft",
+        "why": "多语言质量规则需要按语言/文字系统分层设定阈值"
+      },
+      {
+        "from": "DT-C09",
+        "to": "DT-C14",
+        "type": "hard",
+        "why": "多样性评估必须按语言分层，否则会被高资源语料掩盖"
+      },
+      {
+        "from": "DT-C09",
+        "to": "DT-C16",
+        "type": "soft",
+        "why": "内容安全模型需覆盖多语言与方言，覆盖度来自语言分层"
+      },
+      {
+        "from": "DT-C09",
+        "to": "DT-C17",
+        "type": "soft",
+        "why": "审计需报告各语言的保留率与分布变化"
+      },
+      {
+        "from": "DT-C09",
+        "to": "DT-C24",
+        "type": "hard",
+        "why": "词表与压缩率评估按语言进行，依赖语言识别结果"
+      },
+      {
+        "from": "DT-C10",
+        "to": "DT-C16",
+        "type": "soft",
+        "why": "多模态内容安全需要图像/音视频与文本联合过滤"
+      },
+      {
+        "from": "DT-C10",
+        "to": "DT-C41",
+        "type": "soft",
+        "why": "多模态数据配方与合成监督属于前沿判断方向"
+      },
+      {
+        "from": "DT-C11",
+        "to": "DT-C12",
+        "type": "hard",
+        "why": "近重复与精确去重是语义去重的基础与基线"
+      },
+      {
+        "from": "DT-C11",
+        "to": "DT-C15",
+        "type": "hard",
+        "why": "污染检测复用去重的 n-gram 与哈希匹配能力"
+      },
+      {
+        "from": "DT-C11",
+        "to": "DT-C17",
+        "type": "soft",
+        "why": "重复率与保留率是数据质量审计的必备指标"
+      },
+      {
+        "from": "DT-C11",
+        "to": "DT-C28",
+        "type": "soft",
+        "why": "大规模去重是分布式管线的典型重负载"
+      },
+      {
+        "from": "DT-C11",
+        "to": "DT-C32",
+        "type": "soft",
+        "why": "去重规模与参数直接影响计算/存储成本"
+      },
+      {
+        "from": "DT-C12",
+        "to": "DT-C15",
+        "type": "soft",
+        "why": "语义相似检测可补充 n-gram 污染检测的改写漏检"
+      },
+      {
+        "from": "DT-C12",
+        "to": "DT-C17",
+        "type": "soft",
+        "why": "语义去重会改变多样性与保留率，需要纳入审计"
+      },
+      {
+        "from": "DT-C13",
+        "to": "DT-C14",
+        "type": "hard",
+        "why": "质量分类器提供分数，权衡问题决定如何按分数取舍"
+      },
+      {
+        "from": "DT-C13",
+        "to": "DT-C16",
+        "type": "hard",
+        "why": "有害内容分类器属于质量过滤的安全子集，但需单独误杀评估"
+      },
+      {
+        "from": "DT-C13",
+        "to": "DT-C17",
+        "type": "hard",
+        "why": "质量分布与抽检一致率是质量审计的核心指标"
+      },
+      {
+        "from": "DT-C13",
+        "to": "DT-C18",
+        "type": "soft",
+        "why": "配比前需要质量分层，避免域权重掩盖质量差异"
+      },
+      {
+        "from": "DT-C13",
+        "to": "DT-C21",
+        "type": "hard",
+        "why": "合成数据过滤通常复用品类分类器或改写为裁判提示"
+      },
+      {
+        "from": "DT-C13",
+        "to": "DT-C28",
+        "type": "soft",
+        "why": "模型打分是管线中最可能成为成本瓶颈的阶段"
+      },
+      {
+        "from": "DT-C14",
+        "to": "DT-C17",
+        "type": "hard",
+        "why": "质量—多样性权衡只有通过审计指标才能被验证"
+      },
+      {
+        "from": "DT-C14",
+        "to": "DT-C18",
+        "type": "hard",
+        "why": "配比必须知道过滤后的域内质量与覆盖，否则无法规划权重"
+      },
+      {
+        "from": "DT-C14",
+        "to": "DT-C22",
+        "type": "soft",
+        "why": "合成数据同样面临质量—多样性—真实性的权衡"
+      },
+      {
+        "from": "DT-C15",
+        "to": "DT-C17",
+        "type": "soft",
+        "why": "污染结果进入数据审计与发布门禁"
+      },
+      {
+        "from": "DT-C15",
+        "to": "DT-C38",
+        "type": "soft",
+        "why": "数据集审计与数据卡必须披露污染检测结论"
+      },
+      {
+        "from": "DT-C16",
+        "to": "DT-C17",
+        "type": "hard",
+        "why": "PII/毒性过滤的命中率与误杀率需进入质量审计"
+      },
+      {
+        "from": "DT-C16",
+        "to": "DT-C27",
+        "type": "soft",
+        "why": "后训练/轨迹数据同样需要隐私与有害内容过滤"
+      },
+      {
+        "from": "DT-C16",
+        "to": "DT-C28",
+        "type": "soft",
+        "why": "内容安全推理是管线中的高成本阶段，需并行与缓存"
+      },
+      {
+        "from": "DT-C16",
+        "to": "DT-C37",
+        "type": "soft",
+        "why": "标注隐私与内容安全共享脱敏、访问控制与同意要求"
+      },
+      {
+        "from": "DT-C16",
+        "to": "DT-C41",
+        "type": "soft",
+        "why": "多语言/多模态安全过滤与模型化审核是前沿方向"
+      },
+      {
+        "from": "DT-C17",
+        "to": "DT-C18",
+        "type": "hard",
+        "why": "配比决策依赖过滤后的质量与覆盖度量，而非原始域规模"
+      },
+      {
+        "from": "DT-C17",
+        "to": "DT-C23",
+        "type": "hard",
+        "why": "消融前后都需要一致的质量指标来归因数据效应"
+      },
+      {
+        "from": "DT-C17",
+        "to": "DT-C26",
+        "type": "soft",
+        "why": "训练数据的 schema 与统计口径需要与质量指标对齐"
+      },
+      {
+        "from": "DT-C17",
+        "to": "DT-C35",
+        "type": "soft",
+        "why": "标注质量指标（κ、返工率）纳入整体数据质量度量"
+      },
+      {
+        "from": "DT-C17",
+        "to": "DT-C38",
+        "type": "hard",
+        "why": "数据卡与审计以质量度量为证据主体"
+      },
+      {
+        "from": "DT-C18",
+        "to": "DT-C19",
+        "type": "hard",
+        "why": "样本级选择建立在域配比与目标分布理解之上"
+      },
+      {
+        "from": "DT-C18",
+        "to": "DT-C20",
+        "type": "hard",
+        "why": "课程与退火阶段是配比随时间/学习率的变化"
+      },
+      {
+        "from": "DT-C18",
+        "to": "DT-C21",
+        "type": "soft",
+        "why": "合成数据应作为配比中的一类来源参与混合"
+      },
+      {
+        "from": "DT-C18",
+        "to": "DT-C23",
+        "type": "hard",
+        "why": "配比改动需要消融验证收益与成本"
+      },
+      {
+        "from": "DT-C18",
+        "to": "DT-C40",
+        "type": "hard",
+        "why": "投入组合需要理解各数据源的边际收益与配比空间"
+      },
+      {
+        "from": "DT-C19",
+        "to": "DT-C22",
+        "type": "soft",
+        "why": "数据选择偏差与合成数据分布坍缩共享分布治理视角"
+      },
+      {
+        "from": "DT-C20",
+        "to": "DT-C41",
+        "type": "soft",
+        "why": "mid-training 与退火数据策略是持续演进的前沿方向"
+      },
+      {
+        "from": "DT-C21",
+        "to": "DT-C22",
+        "type": "hard",
+        "why": "合成数据生产必须同时设计风险门禁与监控"
+      },
+      {
+        "from": "DT-C21",
+        "to": "DT-C27",
+        "type": "soft",
+        "why": "合成数据可用于 SFT/RL 轨迹与评分器数据生产"
+      },
+      {
+        "from": "DT-C21",
+        "to": "DT-C36",
+        "type": "soft",
+        "why": "专家数据与 RL 环境数据常与合成数据混合使用"
+      },
+      {
+        "from": "DT-C22",
+        "to": "DT-C23",
+        "type": "soft",
+        "why": "合成风险指标应在消融中验证，而不是事后补监控"
+      },
+      {
+        "from": "DT-C22",
+        "to": "DT-C40",
+        "type": "soft",
+        "why": "合成投入的边际收益与停止条件影响数据战略"
+      },
+      {
+        "from": "DT-C23",
+        "to": "DT-C38",
+        "type": "hard",
+        "why": "消融结论是数据集评估与发布报告的核心组成"
+      },
+      {
+        "from": "DT-C23",
+        "to": "DT-C40",
+        "type": "soft",
+        "why": "数据投入路线需要以消融证据支持优先级排序"
+      },
+      {
+        "from": "DT-C24",
+        "to": "DT-C25",
+        "type": "hard",
+        "why": "分词结果决定序列长度、打包与分片边界"
+      },
+      {
+        "from": "DT-C24",
+        "to": "DT-C26",
+        "type": "soft",
+        "why": "tokenizer/特殊 token/模板是 schema 与加载契约的一部分"
+      },
+      {
+        "from": "DT-C25",
+        "to": "DT-C26",
+        "type": "hard",
+        "why": "打包后的序列格式与分片布局直接构成训练数据形态"
+      },
+      {
+        "from": "DT-C25",
+        "to": "DT-C33",
+        "type": "soft",
+        "why": "训练侧加载依赖打包与分片组织方式"
+      },
+      {
+        "from": "DT-C25",
+        "to": "DT-C41",
+        "type": "soft",
+        "why": "长上下文与 FIM 等数据形态需评估前沿做法"
+      },
+      {
+        "from": "DT-C26",
+        "to": "DT-C27",
+        "type": "hard",
+        "why": "后训练/RL 轨迹数据在预训练 schema 之上定义扩展字段"
+      },
+      {
+        "from": "DT-C26",
+        "to": "DT-C33",
+        "type": "hard",
+        "why": "数据服务与训练加载需要稳定的 schema 与分片契约"
+      },
+      {
+        "from": "DT-C26",
+        "to": "DT-C34",
+        "type": "hard",
+        "why": "标注任务与导出的数据结构必须对齐训练 schema"
+      },
+      {
+        "from": "DT-C27",
+        "to": "DT-C36",
+        "type": "hard",
+        "why": "RL 环境与专家轨迹数据生产需要 schema、任务与评分器协同"
+      },
+      {
+        "from": "DT-C27",
+        "to": "DT-C37",
+        "type": "soft",
+        "why": "轨迹/反馈数据可能包含敏感内容，需同意与脱敏控制"
+      },
+      {
+        "from": "DT-C28",
+        "to": "DT-C29",
+        "type": "hard",
+        "why": "幂等与增量化建立在分布式执行和分区语义之上"
+      },
+      {
+        "from": "DT-C28",
+        "to": "DT-C30",
+        "type": "soft",
+        "why": "分布式执行决定中间产物格式与存储布局"
+      },
+      {
+        "from": "DT-C28",
+        "to": "DT-C31",
+        "type": "soft",
+        "why": "作业参数与数据分区记录是血缘与可复现的基础"
+      },
+      {
+        "from": "DT-C28",
+        "to": "DT-C32",
+        "type": "hard",
+        "why": "只有分布式管线才能谈吞吐、倾斜与单位成本优化"
+      },
+      {
+        "from": "DT-C28",
+        "to": "DT-C33",
+        "type": "soft",
+        "why": "训练数据供给需要与离线管线共享分片与调度认知"
+      },
+      {
+        "from": "DT-C29",
+        "to": "DT-C31",
+        "type": "hard",
+        "why": "幂等分区与 checkpoint 是版本化 manifest 可重建的前提"
+      },
+      {
+        "from": "DT-C29",
+        "to": "DT-C32",
+        "type": "soft",
+        "why": "回填与重算成本直接影响单位 token 成本"
+      },
+      {
+        "from": "DT-C29",
+        "to": "DT-C33",
+        "type": "soft",
+        "why": "训练侧恢复/局部重算依赖数据管线的增量语义"
+      },
+      {
+        "from": "DT-C30",
+        "to": "DT-C31",
+        "type": "soft",
+        "why": "存储格式与分片哈希是 manifest 与版本的一部分"
+      },
+      {
+        "from": "DT-C30",
+        "to": "DT-C32",
+        "type": "hard",
+        "why": "I/O 与格式选择是吞吐/成本模型的主变量"
+      },
+      {
+        "from": "DT-C30",
+        "to": "DT-C33",
+        "type": "hard",
+        "why": "训练读取模式直接决定存储格式与分片策略"
+      },
+      {
+        "from": "DT-C31",
+        "to": "DT-C32",
+        "type": "soft",
+        "why": "成本归因与性能定位需要版本/血缘信息关联到具体处理"
+      },
+      {
+        "from": "DT-C31",
+        "to": "DT-C33",
+        "type": "hard",
+        "why": "训练恢复与热更新依赖可复现的版本与哈希"
+      },
+      {
+        "from": "DT-C31",
+        "to": "DT-C34",
+        "type": "soft",
+        "why": "标注批次与模板版本也需要进入数据血缘"
+      },
+      {
+        "from": "DT-C31",
+        "to": "DT-C38",
+        "type": "hard",
+        "why": "数据卡中的版本/哈希/流程记录来自数据血统"
+      },
+      {
+        "from": "DT-C31",
+        "to": "DT-C39",
+        "type": "soft",
+        "why": "合规披露与审计追踪依赖数据血统与来源记录"
+      },
+      {
+        "from": "DT-C32",
+        "to": "DT-C33",
+        "type": "soft",
+        "why": "数据服务要以实测吞吐/延迟/SLO 与训练侧对齐"
+      },
+      {
+        "from": "DT-C32",
+        "to": "DT-C35",
+        "type": "soft",
+        "why": "标注与合成的产能/成本纳入整体单位成本核算"
+      },
+      {
+        "from": "DT-C32",
+        "to": "DT-C40",
+        "type": "hard",
+        "why": "数据投入决策依赖可比较的单位成本与容量模型"
+      },
+      {
+        "from": "DT-C33",
+        "to": "DT-C41",
+        "type": "soft",
+        "why": "训练—数据接口的演进需要跨团队协作与证据评估"
+      },
+      {
+        "from": "DT-C34",
+        "to": "DT-C35",
+        "type": "hard",
+        "why": "产能/成本计划建立在任务设计与质量标准之上"
+      },
+      {
+        "from": "DT-C34",
+        "to": "DT-C36",
+        "type": "hard",
+        "why": "专家任务与 RL 环境需要可操作的指南、黄金集与评分标准"
+      },
+      {
+        "from": "DT-C34",
+        "to": "DT-C37",
+        "type": "hard",
+        "why": "标注任务设计必须嵌入隐私、同意与内容防护"
+      },
+      {
+        "from": "DT-C34",
+        "to": "DT-C38",
+        "type": "soft",
+        "why": "标注规范与质量体系是数据卡与审计的证据来源"
+      },
+      {
+        "from": "DT-C35",
+        "to": "DT-C36",
+        "type": "soft",
+        "why": "专家网络与供应商管理同样适用于 RL 环境/领域专家数据"
+      },
+      {
+        "from": "DT-C35",
+        "to": "DT-C37",
+        "type": "soft",
+        "why": "标注运营的公平报酬、内容防护与知情同意需要制度落实"
+      },
+      {
+        "from": "DT-C35",
+        "to": "DT-C40",
+        "type": "soft",
+        "why": "标注/合成/采购的成本与周期影响数据投入组合"
+      },
+      {
+        "from": "DT-C36",
+        "to": "DT-C38",
+        "type": "soft",
+        "why": "RL 环境与轨迹数据需要单独的数据卡、评估与发布说明"
+      },
+      {
+        "from": "DT-C36",
+        "to": "DT-C41",
+        "type": "hard",
+        "why": "Agent/RL 环境数据是前沿数据能力判断的核心候选"
+      },
+      {
+        "from": "DT-C37",
+        "to": "DT-C38",
+        "type": "soft",
+        "why": "隐私/伦理审计进入数据集审计与数据卡结论"
+      },
+      {
+        "from": "DT-C37",
+        "to": "DT-C39",
+        "type": "hard",
+        "why": "同意、隐私与公平义务是数据治理合规的一部分"
+      },
+      {
+        "from": "DT-C38",
+        "to": "DT-C39",
+        "type": "hard",
+        "why": "数据卡与审计证据是监管沟通/披露的基础"
+      },
+      {
+        "from": "DT-C38",
+        "to": "DT-C40",
+        "type": "soft",
+        "why": "数据集评估结果指导投入优先级与退出决策"
+      },
+      {
+        "from": "DT-C38",
+        "to": "DT-C41",
+        "type": "soft",
+        "why": "前沿数据方法的试点需要可复现的数据集审计框架"
+      },
+      {
+        "from": "DT-C39",
+        "to": "DT-C40",
+        "type": "soft",
+        "why": "法规与许可约束塑造数据投入的可行集与退出路径"
+      },
+      {
+        "from": "DT-C39",
+        "to": "DT-C41",
+        "type": "soft",
+        "why": "合规风险是前沿数据方法试点是否允许的边界条件"
+      },
+      {
+        "from": "DT-C40",
+        "to": "DT-C41",
+        "type": "hard",
+        "why": "战略判断管理前沿试点组合；试点结果反哺投入决策"
+      }
+    ]
+  }
+}

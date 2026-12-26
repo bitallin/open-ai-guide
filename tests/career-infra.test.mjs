@@ -199,7 +199,7 @@ test('infra career guide pages are built, accessible and expose all sections', (
   const evolutionPage = load(readFileSync('dist/careers/agent-infra-engineer/evolution/index.html', 'utf8'))
   assert.equal(evolutionPage('.career-evolution > li').length, 6)
   const hub = load(readFileSync('dist/careers/index.html', 'utf8'))
-  assert.equal(hub('.career-role-card').length, 4)
+  assert.equal(hub('.career-role-card').length, 5)
   const path = load(readFileSync('dist/paths/agent-infra/index.html', 'utf8'))
   assert.ok(path('main').text().includes('完整职业指南'))
 })

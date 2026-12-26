@@ -8,6 +8,7 @@ import { careerHref, learning, profile, sections as careerSections } from '../li
 import { careerHref as agentCareerHref, learning as agentLearning, profile as agentProfile, sections as agentCareerSections } from '../lib/careers-agent'
 import { careerHref as harnessCareerHref, learning as harnessLearning, profile as harnessProfile, sections as harnessCareerSections } from '../lib/careers-harness'
 import { careerHref as infraCareerHref, learning as infraLearning, profile as infraProfile, sections as infraCareerSections } from '../lib/careers-infra'
+import { careerHref as dataCareerHref, learning as dataLearning, profile as dataProfile, sections as dataCareerSections } from '../lib/careers-data'
 
 export async function GET() {
   const report = validateKnowledge()
@@ -74,6 +75,17 @@ export async function GET() {
         ? [section.title, 'Infra ' + section.short, infraProfile.title + ' ' + section.title]
         : ['Agent Infra 工程师', 'Agent Infrastructure Engineer', 'Agent 平台工程师', 'Agent Runtime 工程师', '智能体基础设施工程师', '职业指南', ...infraProfile.responsibility.slice(0, 3)],
       stages: section.slug ? undefined : infraLearning.stages.map((s) => s.id),
+    })),
+    ...dataCareerSections.map((section) => ({
+      uid: section.slug ? 'career.data.' + section.slug : 'career.data',
+      title: section.slug ? dataProfile.title + ' · ' + section.title : dataProfile.title + ' · 职业指南',
+      href: dataCareerHref(section.slug),
+      kind: '职业指南',
+      summary: section.question,
+      aliases: section.slug
+        ? [section.title, '数据 ' + section.short, dataProfile.title + ' ' + section.title]
+        : ['大模型数据工程师', 'LLM Data Engineer', '数据工程师', '预训练数据工程师', '数据标注与质量工程师', '人类数据工程师', '职业指南', ...dataProfile.responsibility.slice(0, 3)],
+      stages: section.slug ? undefined : dataLearning.stages.map((s) => s.id),
     })),
     ...docs.map(({ id, data: d }) => {
       if (!d.reviewed || !d.uid || !d.description) throw Error('Missing publication fields: ' + id)

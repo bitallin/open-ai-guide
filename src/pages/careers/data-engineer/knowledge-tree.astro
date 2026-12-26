@@ -1,0 +1,140 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { model, learning, careerHref, topicTitle, validateCareer, profile, sections } from '../../../lib/careers-data'
+import { url, topicHref, topic, pathById } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const rank: Record<string, number> = { must: 0, focus: 1, advanced: 2, elective: 3 }
+const topicWeight = new Map<string, { importance: string; caps: string[] }>()
+for (const d of model.domains) for (const m of d.modules) for (const c of m.capabilities) for (const t of c.topics) {
+  const cur = topicWeight.get(t)
+  if (!cur) topicWeight.set(t, { importance: c.importance, caps: [c.id] })
+  else {
+    if (rank[c.importance] < rank[cur.importance]) cur.importance = c.importance
+    if (!cur.caps.includes(c.id)) cur.caps.push(c.id)
+  }
+}
+const grouped = Object.entries(model.importanceDefinitions).map(([id, v]) => ({
+  id, ...v,
+  caps: model.domains.flatMap((d) => d.modules.flatMap((m) => m.capabilities)).filter((c) => c.importance === id),
+}))
+const domainTopics = model.domains.map((d) => {
+  const caps = d.modules.flatMap((m) => m.capabilities)
+  const topics = [...new Set(caps.flatMap((c) => c.topics))]
+  return { d, topics, units: topics.reduce((n, t) => n + topic(t).units.length, 0) }
+})
+const maxTopics = Math.max(...domainTopics.map((x) => x.topics.length))
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/data/'), pathLabel: '岗位路径卡 · data' }
+---
+
+<Shell title="大模型数据工程师知识树" description="大模型数据工程师的完整知识子树：必学、重点、进阶与选修，逐项对应全站唯一知识主题与能力。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: '大模型数据工程师', href: careerHref() }, { label: '知识树' },
+    ]} />
+    <CareerNav active="knowledge-tree" {...nav} />
+    <CareerMeta section="knowledge-tree" eyebrow="大模型数据工程师 · 职业指南" updated={profile.updated} href={careerHref} title="岗位知识树" lead={`岗位需要 ${s.topics} 个知识主题、${s.units} 个知识单元，全部来自全站唯一归属的知识页面。这里不复制正文，而是说明每块知识为什么属于大模型数据工程师岗位、重要程度如何、与哪些能力对应，以及按什么顺序进入。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>四类知识，四种投入策略</h2><small>必学保底，重点形成区分度，进阶与选修按方向展开</small></div>
+      <div class="career-importance-grid">
+        {grouped.map((g) => (
+          <article class={`career-importance-card imp-card-${g.id}`}>
+            <div class="career-imp-head"><span class={`imp-badge imp-${g.id}`}>{g.title}</span><strong>{g.caps.length} 项能力</strong></div>
+            <p>{g.definition}</p>
+            <ul>
+              {g.caps.slice(0, 6).map((c) => <li><a href={careerHref('competency') + '#cap-' + c.id}>{c.title}</a></li>)}
+              {g.caps.length > 6 && <li class="career-more">另有 {g.caps.length - 6} 项，见能力模型</li>}
+            </ul>
+          </article>
+        ))}
+      </div>
+      <p class="career-note">数据工程师岗位的“必学”覆盖数据契约与需求翻译、来源盘点与许可/隐私证据、网页/文档/代码/领域解析与规范化、去重与近似去重、质量过滤与权衡、污染/安全与质量度量、配比/选择/课程、合成与消融、分词/打包/长度与数据形态、分布式执行/增量管线、存储/版本/血统与数据服务、人工数据生产与数据评估治理；它们构成“可训练且可审计的数据资产”的底线。“重点”形成区分度：来源权利与许可矩阵、语言分层与多模态接入、质量分类器与数据代理、配比律与自动配比、数据消融与归因、管线成本与回填、标注规范/质检/运营与标注治理、跨机构与合规证据。“进阶”与“选修”按数据战略、前沿判断与多模态/领域数据、RL 环境、数据平台深水区展开。</p>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>覆盖分布</h2><small>按能力领域统计去重后的主题与知识单元</small></div>
+      <div class="career-bars" role="img" aria-label="各能力领域关联的知识主题数量">
+        {domainTopics.map(({ d, topics }) => (
+          <div class="career-bar-row">
+            <span class="career-bar-label">{d.short}</span>
+            <span class="career-bar-track"><i style={`width:${Math.round((topics.length / maxTopics) * 100)}%`}></i></span>
+            <span class="career-bar-value">{topics.length} 主题</span>
+          </div>
+        ))}
+      </div>
+      <p class="career-note">一个主题可被多项能力复用（如去重同时支撑质量、隐私、成本与配比；污染审计同时支撑评估诚信、许可与发布门禁），因此按能力汇总后会大于 {s.topics} 个去重主题。岗位路径 <a href={url('paths/data/')}>{pathById.get('data')?.title}</a> 覆盖全部主题（含先修闭包）。</p>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>完整知识子树</h2><small>领域 → 模块 → 能力 → 主题；可展开查看</small></div>
+      <div class="career-tree">
+        {domainTopics.map(({ d, topics, units }, i) => (
+          <details class="career-tree-domain" open={i === 0}>
+            <summary>
+              <span class="career-tree-index">{String(i + 1).padStart(2, '0')}</span>
+              <span class="career-tree-title"><strong>{d.title}</strong><small>{topics.length} 主题 · {units} 单元 · {d.modules.length} 模块</small></span>
+              <span class="career-tree-question">{d.question}</span>
+            </summary>
+            <div class="career-tree-body">
+              <p>{d.summary}</p>
+              {d.modules.map((m) => (
+                <div class="career-tree-module">
+                  <h3>{m.title}</h3>
+                  <p class="career-tree-mq">{m.question}</p>
+                  {m.capabilities.map((c) => (
+                    <div class="career-tree-cap">
+                      <div class="career-tree-caphead">
+                        <a href={careerHref('competency') + '#cap-' + c.id}><span class="career-id">{c.id}</span> {c.title}</a>
+                        <span class={`imp-badge imp-${c.importance}`}>{model.importanceDefinitions[c.importance].title}</span>
+                      </div>
+                      <p>{c.objective}</p>
+                      <div class="chip-row" data-pagefind-ignore>
+                        {c.topics.map((t) => <a href={topicHref(t)}>{topicTitle(t)}</a>)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>按学习阶段进入</h2><small>知识顺序服从能力依赖，不按框架文档目录</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>阶段</th><th>主题目标</th><th>能力</th><th>主要知识入口</th></tr></thead>
+          <tbody>
+            {learning.stages.map((st) => {
+              const topics = [...new Set((st.capabilities.map((id) => model.domains.flatMap((d) => d.modules.flatMap((m) => m.capabilities)).find((c) => c.id === id)?.topics ?? []).flat()))]
+              return (
+                <tr>
+                  <th scope="row"><a href={careerHref('outcomes') + '#' + st.id}>{st.id} · {st.title}</a></th>
+                  <td>{topics.length} 主题 / {topics.reduce((n, t) => n + topic(t).units.length, 0)} 单元</td>
+                  <td>{st.capabilities.map((id, i) => <span>{i > 0 && '、'}<a href={careerHref('competency') + '#cap-' + id}>{id.replace('DT-', '')}</a></span>)}</td>
+                  <td class="career-chip-cell"><div class="chip-row">{topics.slice(0, 6).map((t) => <a href={topicHref(t)}>{topicTitle(t)}</a>)}</div>{topics.length > 6 && <small>等 {topics.length} 个主题</small>}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section career-callout">
+      <div class="section-head"><h2>知识如何共同解决问题</h2><small>不要孤立背知识点</small></div>
+      <p>本页主题在六个真实数据场景中被组合使用：从 10T 原始网页交付 1T 高质量训练集、评测分数异常上涨与污染排查、领域数据上采样 5 倍后通用能力下降、合成数据上线前的质量与风险门禁、标注项目质量事故与重设计、数据管线吞吐/成本回归与容量规划。每个场景都给出能力链、动作与输出，见 <a href={careerHref('roadmap')}>学习路线</a> 的剧本与 <a href={careerHref() + '#workflow'}>岗位全景</a>。</p>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('competency')}>能力模型</a> <a href={careerHref('prerequisites')}>先修图</a> <a href={careerHref('matrix')}>能力矩阵</a> <a href={url('learn/')}>全站知识地图</a>
+    </aside>
+  </div>
+</Shell>
