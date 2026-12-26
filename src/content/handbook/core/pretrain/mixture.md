@@ -15,7 +15,7 @@ status: published
 
 本模块只讲**数据采样与时间轴策略**。来源构成与许可在 [数据来源与分布](topic:core.pretrain.sources)，清洗与质量评分在 [数据清洗与质量控制](topic:core.pretrain.quality)，去重/污染/隐私在 [去重、污染与隐私](topic:core.pretrain.dedup)，缩放律在 [Scaling Laws](topic:core.pretrain.scaling)，优化器与学习率调度细节在 [训练优化与稳定性](topic:core.pretrain.optim)，持续/中段训练在 [持续预训练与 Mid-training](topic:core.pretrain.midtrain)，合成数据取舍在 [合成数据](topic:core.pretrain.synthetic)；本模块只讨论它们与配比/课程交叉的部分。
 
-## 知识树：四个单元的分工
+## 知识树：五个单元的分工
 
 | 顺序 | 知识单元 | 核心问题 | 主要产出与边界 |
 | --- | --- | --- | --- |
@@ -23,8 +23,9 @@ status: published
 | 2 | [数据选择与重要性重采样](unit:core.pretrain.mixture.selection) | 样本粒度如何挑数据并控制分布偏移？ | DSIR 似然比、重要性权重与方差、分类器/困惑度选择、目标分布泄漏与通用能力代价 |
 | 3 | [课程、数据顺序与阶段训练](unit:core.pretrain.mixture.curriculum) | 同一批数据按什么顺序看？ | 难度/长度/领域课程、主阶段与退火分段、顺序效应、与学习率和上下文扩展的协调 |
 | 4 | [退火、冷却与配比调度](unit:core.pretrain.mixture.annealing) | 末段切换高质量数据为何有效、如何归因？ | 退火配比、学习率冷却/WSD、Llama 3/MiniCPM 实践、多任务评测与消融、重复数据交互 |
+| 5 | [数据归因、影响函数与配比反事实](unit:core.pretrain.mixture.attribution) | 哪批数据/哪个领域贡献了提升？ | 影响函数、TracIn、Datamodels、混合规律反事实、HVP 复杂度与失效边界 |
 
-四单元从“域级静态权重”到“样本级动态选择”，再到“时间轴上的顺序与末段退火”。单元 1 给出配比优化的主要范式与预测方法，单元 2 处理选择造成的分布/方差问题，单元 3 引入数据顺序与阶段概念，单元 4 把阶段具体化为退火与调度联合设计。没有单元 2 的方差和偏移视角，容易把 DSIR 或分类器打分当成无代价筛选；没有单元 4 的消融设计，容易把学习率冷却的收益误归因于“换了更好的数据”。
+五单元从“域级静态权重”到“样本级动态选择”，再到“时间轴上的顺序与末段退火”，最后到“用归因方法反推数据贡献”。单元 5 为前四单元提供诊断与反事实工具，也提醒归因估计必须由受控实验确认。单元 1 给出配比优化的主要范式与预测方法，单元 2 处理选择造成的分布/方差问题，单元 3 引入数据顺序与阶段概念，单元 4 把阶段具体化为退火与调度联合设计。没有单元 2 的方差和偏移视角，容易把 DSIR 或分类器打分当成无代价筛选；没有单元 4 的消融设计，容易把学习率冷却的收益误归因于“换了更好的数据”。
 
 ## 在技术演进主线中的位置
 
@@ -73,5 +74,6 @@ status: published
 2. [数据选择与重要性重采样](unit:core.pretrain.mixture.selection)（order 2）——推导 DSIR 权重、方差与目标分布泄漏场景。
 3. [课程、数据顺序与阶段训练](unit:core.pretrain.mixture.curriculum)（order 3）——设计主阶段/退火阶段的数据顺序与学习率/上下文配合。
 4. [退火、冷却与配比调度](unit:core.pretrain.mixture.annealing)（order 4）——为一个退火提升设计多任务评测与归因消融，指出 WSD/冷却贡献。
+5. [数据归因、影响函数与配比反事实](unit:core.pretrain.mixture.attribution)（order 5）——手算影响函数与配比反事实，比较影响函数/TracIn/Datamodels/混合规律的假设与成本。
 
 完成标准：独立完成自测与手算；为一个给定模型与算力预算写出配比/退火方案、实验矩阵和评测指标；如果无法解释“为什么验证集最优可能不等于泛化最优”或“退火提升如何归因”，回到单元 1、2 或 4 重做推导，再进入 [持续预训练](topic:core.pretrain.midtrain) 与 [合成数据](topic:core.pretrain.synthetic)。

@@ -7,7 +7,7 @@
 
 | 命令 | 结果 |
 | --- | --- |
-| `node scripts/career-data-report.mjs --strict --write` | errors 0 / warnings 0；8 领域、18 模块、41 能力、46 主题、206 单元、36 题、5 路线、10 前沿、129 依赖（59 硬 / 70 软）、路径覆盖 46/46；写出 `output/career-data-report.json` |
+| `node scripts/career-data-report.mjs --strict --write` | errors 0 / warnings 0；8 领域、18 模块、41 能力、46 主题、209 单元、36 题、5 路线、10 前沿、129 依赖（59 硬 / 70 软）、路径覆盖 46/46；写出 `output/career-data-report.json` |
 | `npm run career:check` | 五份指南全部 errors 0 / warnings 0（预训练 35/78/354、Agent 应用 36/87/398、Agent Harness 40/63/292、Agent Infra 40/42/203、数据 41/46/206） |
 | `node scripts/theory-report.mjs --domain core --strict --write-coverage` | 61/61 主题，253/253 单元，issues 0；总非空白字符 4,138,489；生成 `docs/core-theory/coverage.md` |
 | `node scripts/theory-report.mjs --domain systems --strict --write-coverage` | 31/31 主题，139/139 单元，issues 0；总非空白字符 2,169,918；生成 `docs/systems-theory/coverage.md` |
@@ -32,7 +32,7 @@
 - `/careers/`：1 个 h1，`.career-role-card` = 5（预训练 + Agent 应用 + Agent Harness + Agent Infra + 大模型数据工程）；五份指南章节入口完整；搜索默认推荐包含 `career.data` 与 `path.data`。
 - `/careers/data-engineer/`：1 个 h1，`.career-nav a` = 11，`.career-boundary` = 7，`.career-flow > li` = 8；收藏 uid `career.data` 可保存并在 `/library/` 显示。
 - `/careers/data-engineer/competency/`：`.career-cap-card` = 41，`.career-level-card` = 4，`.career-domain-card` = 8；L1–L4 均渲染边界。
-- `/careers/data-engineer/knowledge-tree/`：`.career-tree-domain` = 8；显示 46 主题 / 206 单元。
+- `/careers/data-engineer/knowledge-tree/`：`.career-tree-domain` = 8；显示 46 主题 / 209 单元。
 - `/careers/data-engineer/prerequisites/`：`.career-graph svg` = 1；129 条依赖、6 个典型闭包、6 类先修断层完整。
 - `/careers/data-engineer/roadmap/`：`.career-diag-tier` = 3（15 题），`.career-playbook-steps` = 6，5 条路线均含 7 阶段。
 - `/careers/data-engineer/matrix/`：`.career-matrix tbody tr:not(.matrix-group)` = 41。

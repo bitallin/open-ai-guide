@@ -9,7 +9,7 @@ export function rank(rows, query) {
   const normalized = normalize(query)
   if (!normalized) return []
   const suffix = /(?:学习路线|学习路径|路线|roadmap)$/
-  const intent = suffix.test(normalized) || /工程师$/.test(normalized)
+  const intent = suffix.test(normalized) || /(工程师|研究员)$/.test(normalized)
   const q = normalized.replace(suffix, '') || normalized
   const parts = query.trim().split(/\s+/).map(normalize).filter(Boolean)
   const seenRoutes = new Set()

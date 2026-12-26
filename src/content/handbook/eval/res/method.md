@@ -15,7 +15,7 @@ status: published
 
 ## 知识树与单元分工
 
-四单元按「问题 → 假设 → 反驳 → 实践」递进，各单元边界如下。
+五单元按「问题 → 假设 → 反驳 → 实践 → 选题与组合」递进，各单元边界如下。
 
 | 单元 | 核心问题 | 主要产出 |
 | --- | --- | --- |
@@ -23,11 +23,12 @@ status: published
 | [假设、竞争解释与可证伪预测](unit:ev.res.method.hypothesis) | 如何把问题写成可反驳假设并区分竞争解释？ | 假设六元组、操作化与信度、功效规划、想法评分门槛 |
 | [可证伪性、反例与预注册](unit:ev.res.method.falsify) | 什么观测能反驳？如何固定分析自由度？ | 证伪区域、失败率上界、预注册/注册报告、多宇宙、等效性 |
 | [常见方法谬误与迭代研究管理](unit:ev.res.method.practice) | 快速迭代易犯哪些错？如何留下证据链？ | 谬误诊断、重复运行、部署权重、登记/版本/日志/harness/AI 披露 |
+| [研究品味、议程设定与项目组合](unit:ev.res.method.agenda) | 有限资源应该投给哪些问题？何时停止？ | 品味评分卡、期望价值/EVSI、等边际组合分配、LLM 辅助选题证据、kill criteria 与治理 |
 
 <figure class="theory-figure">
-<svg viewBox="0 0 760 180" role="img" aria-labelledby="method-map-title method-map-desc" xmlns="http://www.w3.org/2000/svg">
-<title id="method-map-title">研究问题、假设与可证伪性四单元结构</title>
-<desc id="method-map-desc">四单元依次为问题、假设、证伪与预注册、谬误与迭代管理，箭头表示顺序，底部横带是共同证据基线。</desc>
+<svg viewBox="0 0 960 190" role="img" aria-labelledby="method-map-title method-map-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="method-map-title">研究问题、假设与可证伪性五单元结构</title>
+<desc id="method-map-desc">五单元依次为问题、假设、证伪与预注册、谬误与迭代管理、研究品味与议程组合，箭头表示顺序，底部横带是共同证据基线。</desc>
 <defs><marker id="method-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#586779"/></marker></defs>
 <g font-family="sans-serif" font-size="12" fill="#152234">
 <rect x="20" y="16" width="160" height="58" rx="9" fill="#eef6f4" stroke="#057465" stroke-width="1.6"/>
@@ -42,21 +43,24 @@ status: published
 <rect x="570" y="16" width="170" height="58" rx="9" fill="#fff7ea" stroke="#b57b22" stroke-width="1.5"/>
 <text x="582" y="38" font-weight="700">4 谬误与迭代管理</text>
 <text x="582" y="58" font-size="10" fill="#586779">重复运行·登记·披露</text>
+<rect x="760" y="16" width="180" height="58" rx="9" fill="#eef2fb" stroke="#3b5bb2" stroke-width="1.5"/>
+<text x="772" y="38" font-weight="700">5 品味与议程组合</text>
+<text x="772" y="58" font-size="10" fill="#586779">期望价值·EVSI·停止规则</text>
 </g>
 <g stroke="#586779" stroke-width="1.7" fill="none" marker-end="url(#method-arrow)">
-<path d="M180 45 H197"/><path d="M360 45 H377"/><path d="M550 45 H567"/>
-<path d="M655 74 V94 H280 V78"/>
+<path d="M180 45 H197"/><path d="M360 45 H377"/><path d="M550 45 H567"/><path d="M740 45 H757"/>
+<path d="M845 74 V96 H285 V78"/>
 </g>
 <g font-family="sans-serif" font-size="10" fill="#152234">
-<rect x="20" y="112" width="720" height="56" rx="9" fill="#f3f0fa" stroke="#5b4b9a" stroke-width="1.5"/>
-<text x="34" y="134" font-weight="700">共同证据基线（贯穿 1–4）：污染审计 · 文献定位 · 预注册/登记 · 版本与日志 · harness 与 AI 披露</text>
-<text x="34" y="154">边界：统计见 fnd.ml.statistics；对照见 ev.res.experiment；诚信见 ev.res.integrity；自动研究见 ev.res.automation</text>
+<rect x="20" y="116" width="920" height="58" rx="9" fill="#f3f0fa" stroke="#5b4b9a" stroke-width="1.5"/>
+<text x="34" y="138" font-weight="700">共同证据基线（贯穿 1–5）：污染审计 · 文献定位 · 预注册/登记 · 版本与日志 · harness 与 AI 披露</text>
+<text x="34" y="160">边界：统计见 fnd.ml.statistics；对照见 ev.res.experiment；诚信见 ev.res.integrity；自动研究见 ev.res.automation</text>
 </g>
 </svg>
-<figcaption>图 1：四个单元从问题构造、假设与竞争解释，到证伪与预注册，最后落到常见谬误与迭代管理；底部横带是贯穿全流程的证据基线。</figcaption>
+<figcaption>图 1：五个单元从问题构造、假设与竞争解释，到证伪与预注册、常见谬误与迭代管理，再到研究品味与议程组合；底部横带是贯穿全流程的证据基线。</figcaption>
 </figure>
 
-四单元顺序：确认缺口 → 写假设 → 设计反驳 → 嵌入迭代管理。先修是 [模型评估与统计推断](topic:fnd.ml.statistics)。
+五单元顺序：确认缺口 → 写假设 → 设计反驳 → 嵌入迭代管理 → 配置议程与组合。先修是 [模型评估与统计推断](topic:fnd.ml.statistics)。
 
 ## 在技术演进主线中的位置
 
@@ -72,7 +76,7 @@ status: published
 
 ## 学习路线与学习成果
 
-按 [问题](unit:ev.res.method.question) → [假设](unit:ev.res.method.hypothesis) → [证伪与预注册](unit:ev.res.method.falsify) → [谬误与迭代管理](unit:ev.res.method.practice) 顺序阅读；只关心诊断可先读第 4 单元谬误总表。学完应能：① 写出问题规格并识别污染/饱和伪影；② 写出两条竞争假设及不同预测与先验样本量；③ 定义证伪区域与探针、解释失败率上界与不显著区间；④ 用登记、多宇宙与日志保存自由度；⑤ 划分 AI 辅助研究的人机责任。
+按 [问题](unit:ev.res.method.question) → [假设](unit:ev.res.method.hypothesis) → [证伪与预注册](unit:ev.res.method.falsify) → [谬误与迭代管理](unit:ev.res.method.practice) → [研究品味、议程设定与项目组合](unit:ev.res.method.agenda) 顺序阅读；只关心诊断可先读第 4 单元谬误总表。学完应能：① 写出问题规格并识别污染/饱和伪影；② 写出两条竞争假设及不同预测与先验样本量；③ 定义证伪区域与探针、解释失败率上界与不显著区间；④ 用登记、多宇宙与日志保存自由度；⑤ 划分 AI 辅助研究的人机责任。
 
 ## 研究前沿与开放问题
 
@@ -83,4 +87,4 @@ status: published
 
 ## 单元阅读顺序与检查方式
 
-按 1→2→3→4 顺序读；每单元末尾「覆盖检查与边界」说明与实验、统计、诚信、自动化与伦理主题的分工。每读完一单元做三项检查：复算一个手算示例（污染调整、功效、FWER/探针上界、种子方差或部署权重）；指出至少一个结论的成立条件与反例；说明它对应哪个可观察判据或记录字段。
+按 1→2→3→4→5 顺序读；每单元末尾「覆盖检查与边界」说明与实验、统计、诚信、自动化与伦理主题的分工。每读完一单元做三项检查：复算一个手算示例（污染调整、功效、FWER/探针上界、种子方差或部署权重）；指出至少一个结论的成立条件与反例；说明它对应哪个可观察判据或记录字段。

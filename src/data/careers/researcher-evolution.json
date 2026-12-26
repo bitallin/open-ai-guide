@@ -1,0 +1,351 @@
+{
+  "updated": "2026-12-26",
+  "premise": "大模型算法研究的主线不是“模型越来越大”，而是三层共同演化：可表达且可扩展的架构、可验证且可放大的学习信号、可信任且可复现的测量与研究流程。每一代突破都同时改写了“什么算证据”和“研究者需要会什么”。理解这条主线，才能在 2026 年的热点中判断哪些是真正改变问题定义的转折，哪些只是新名字。",
+  "eras": [
+    {
+      "id": "E1",
+      "period": "2012–2017",
+      "title": "表示学习与经验科学前夜",
+      "question": "如何用端到端表示学习替代手工特征，并用可复现实验建立关于优化、正则与泛化的经验规律？",
+      "driver": "大规模标注数据、GPU 与反向传播的成熟，让深度网络从“技巧”变成可规模化的工程与经验科学。",
+      "shift": "研究语言从“特征工程”转向“目标函数—优化—正则—误差分析”；对比实验、消融与统计开始成为论文的基本组成部分，但评测仍以任务专用为主。",
+      "roleImplication": "研究者需要扎实的概率/优化/学习理论、实验对照意识与代码实现；会做消融比会堆模型更重要。",
+      "capabilities": [
+        "RSR-C01",
+        "RSR-C02",
+        "RSR-C04",
+        "RSR-C05",
+        "RSR-C17"
+      ],
+      "topics": [
+        "fnd.ml.optimization",
+        "fnd.dl.neural",
+        "fnd.dl.training",
+        "fnd.ml.representation",
+        "fnd.nlp.words"
+      ],
+      "sources": [
+        "mikolov-2013-word2vec",
+        "goyal-2017-largebatch",
+        "bert-2018"
+      ]
+    },
+    {
+      "id": "E2",
+      "period": "2017–2021",
+      "title": "Transformer、自监督预训练与 Scaling Laws",
+      "question": "注意力架构 + 自监督预训练 + 算力扩展，能否让能力随规模可预测地提升？",
+      "driver": "Transformer 的并行性与可扩展性、BERT/GPT 系列的自监督预训练、以及 Kaplan/Chinchilla 对 Scaling Laws 的系统测量。",
+      "shift": "从任务专用模型走向通用预训练 + 提示/微调；研究的核心对象变成预训练目标、架构与数据配比，Scaling Laws 成为可外推的工程与科学工具。",
+      "roleImplication": "研究者必须理解注意力/位置/归一化、预训练目标、数据来源与缩放律；能用小规模实验推测大规模表现，同时知道幂律外推的假设与失效。",
+      "capabilities": [
+        "RSR-C07",
+        "RSR-C09",
+        "RSR-C11",
+        "RSR-C12",
+        "RSR-C13",
+        "RSR-C15"
+      ],
+      "topics": [
+        "core.arch.attention",
+        "core.arch.block",
+        "core.pretrain.objective",
+        "core.pretrain.scaling",
+        "core.pretrain.sources",
+        "core.pretrain.optim"
+      ],
+      "sources": [
+        "vaswani-2017",
+        "bert-2018",
+        "gpt3-2020",
+        "kaplan-2020",
+        "chinchilla-2022",
+        "scalingtransfer-2021",
+        "flash-2022"
+      ]
+    },
+    {
+      "id": "E3",
+      "period": "2021–2023",
+      "title": "后训练、人类反馈与对齐科学",
+      "question": "如何让基座模型遵循人类意图、有用且安全，并把偏好变成可优化的目标？",
+      "driver": "RLHF、Constitutional AI、指令微调、DPO 等偏好优化方法，以及基准/裁判/人评组成的评估基础设施。",
+      "shift": "从“预训练完就交付”变成“预训练—SFT—偏好/RLHF—评估”的完整后训练流水线；偏好数据、奖励模型与评估方法成为独立研究对象，对齐问题进入算法与理论议程。",
+      "roleImplication": "研究者需要理解偏好学习、奖励建模、KL 正则、DPO 的假设与失效，并会设计后训练评估与审计；安全从政策问题变成技术研究对象。",
+      "capabilities": [
+        "RSR-C18",
+        "RSR-C19",
+        "RSR-C20",
+        "RSR-C21",
+        "RSR-C34",
+        "RSR-C37"
+      ],
+      "topics": [
+        "core.posttrain.sft",
+        "core.posttrain.reward",
+        "core.posttrain.rlhf",
+        "core.posttrain.dpo",
+        "ev.eval.theory",
+        "ev.eval.judge"
+      ],
+      "sources": [
+        "summarize-rlhf-2020",
+        "instructgpt-2022",
+        "constitutional-ai-2022",
+        "dpo-2023",
+        "rm-overopt-2022",
+        "cobbe-2021-verifier",
+        "self-instruct-2022"
+      ]
+    },
+    {
+      "id": "E4",
+      "period": "2023–2025",
+      "title": "推理、RLVR 与测试时计算",
+      "question": "思维链、可验证奖励与推理时计算能把模型能力推到哪，RL 是在扩展能力还是激发既有能力？",
+      "driver": "CoT/自我一致性、过程监督与验证器、DeepSeek-R1 等 RLVR 工作、GRPO/DAPO/GSPO 等算法族，以及 pass@k 与测试时扩展研究。",
+      "shift": "RL 从“对齐微调”升级为推理能力训练的核心范式；测试时计算成为与预训练规模并列的新 scaling 轴；同时出现关于 RL 能力边界、多样性与评估伪影的激烈争论。",
+      "roleImplication": "研究者必须能推导策略梯度/优势/裁剪、设计 RLVR 消融、用 pass@k/多样性与 OOD 判断能力扩展；同时理解推理成本与验证器可靠性。",
+      "capabilities": [
+        "RSR-C23",
+        "RSR-C24",
+        "RSR-C25",
+        "RSR-C26",
+        "RSR-C27",
+        "RSR-C28",
+        "RSR-C45"
+      ],
+      "topics": [
+        "core.reasoning.cot",
+        "core.reasoning.supervision",
+        "core.reasoning.rl",
+        "core.reasoning.tts",
+        "core.rl.rlvr",
+        "core.rl.policy-opt",
+        "core.rl.theory"
+      ],
+      "sources": [
+        "cot-2022",
+        "wang-2022-sc",
+        "deepseek-r1-2025",
+        "dapo-2025",
+        "gspo-2025",
+        "snell-2024-tts",
+        "monkeys-2024",
+        "s1-2025",
+        "rl-capacity-2025"
+      ]
+    },
+    {
+      "id": "E5",
+      "period": "2023–2026",
+      "title": "机制可解释性、评估元科学与可复现研究",
+      "question": "模型内部发生了什么？我们的测量是否可信？一个结论能否被独立复现？",
+      "driver": "induction heads/电路/叠加假设、SAE 与特征分解、评估统计/裁判元评估/污染检测、可复现性危机与元科学。",
+      "shift": "可解释性从“可视化”变成安全审计工具；评估从跑分变成包含构念效度、统计功效、裁判一致性与抗污染的独立学科；预注册、数据/模型卡、复现审计成为研究规范。",
+      "roleImplication": "研究者必须区分相关与因果、设计可复现实验、报告不确定性与负结果；能审计自己和别人的评估，并把机制证据与安全判断结合。",
+      "capabilities": [
+        "RSR-C30",
+        "RSR-C31",
+        "RSR-C32",
+        "RSR-C33",
+        "RSR-C36",
+        "RSR-C38",
+        "RSR-C41",
+        "RSR-C44",
+        "RSR-C46",
+        "RSR-C48",
+        "RSR-C49"
+      ],
+      "topics": [
+        "ev.safe.interp",
+        "ev.safe.mech",
+        "ev.eval.stats",
+        "ev.eval.dynamic",
+        "ev.res.repro",
+        "ev.res.integrity",
+        "core.arch.theory"
+      ],
+      "sources": [
+        "induction-heads-2022",
+        "superposition-2022",
+        "ioi-2022",
+        "monosemanticity-2024",
+        "sae-scaling-2024",
+        "errorbars-2024",
+        "benchleaking-2026",
+        "evaluation-power-2026",
+        "kapoor-2023-leakage",
+        "neurips-repro",
+        "modelcards-2018"
+      ]
+    },
+    {
+      "id": "E6",
+      "period": "2025–2026+",
+      "title": "自动研究、Agentic 扩展与前沿安全",
+      "question": "当 AI 参与研究、Agent 长时程行动、模型开始自进化，我们如何验证贡献、控制风险并重新分配科学信用？",
+      "driver": "AI Scientist/研究代理与自动实验、Agentic RL 与长时程/环境规模化、多模态统一与生成模型、RL Scaling/异步系统、AI Control 与可扩展监督。",
+      "shift": "研究流程本身开始自动化；能力扩展与欺骗/评估感知/控制风险耦合在一起；安全、验证、监督与披露成为模型研究者的默认能力而不是附属审查。",
+      "roleImplication": "研究者需要跨模态/Agent/系统约束的研究品味，能为自动研究设计验证与责任框架，能在选题阶段做前沿风险分级并参与治理。",
+      "capabilities": [
+        "RSR-C40",
+        "RSR-C42",
+        "RSR-C47",
+        "RSR-C50",
+        "RSR-C51",
+        "RSR-C52",
+        "RSR-C53",
+        "RSR-C54",
+        "RSR-C55",
+        "RSR-C56",
+        "RSR-C57"
+      ],
+      "topics": [
+        "ev.res.automation",
+        "agt.found.reasoning",
+        "core.rl.agentic",
+        "core.mm.unified",
+        "ev.safe.control",
+        "ev.safe.capability"
+      ],
+      "sources": [
+        "ai-scientist-v2-2025",
+        "paperbench-2025",
+        "reprobench-2025",
+        "cot-monitorability-2025",
+        "control-safety-case-2025",
+        "anti-scheming-training-2025",
+        "async-posttrain-2026",
+        "agentic-rl-survey-2025"
+      ]
+    }
+  ],
+  "threads": [
+    {
+      "id": "T1",
+      "title": "架构与规模路线：Transformer → 稀疏/高效 → 统一与生成",
+      "summary": "从注意力与归一化，到 MoE、长上下文、线性/SSM 与扩散/并行解码；主线是表达力、训练稳定性、推理成本与数据效率的共同优化。",
+      "evidence": "Transformer/FlashAttention、Chinchilla 与数据受限缩放、Mamba/NSA/KDA 等高效序列模型、LLaDA/BD3LM 等扩散语言模型，以及 2025–2026 长上下文与 mid-training 研究。",
+      "capabilities": [
+        "RSR-C07",
+        "RSR-C09",
+        "RSR-C10",
+        "RSR-C12",
+        "RSR-C14"
+      ],
+      "topics": [
+        "core.arch.attention",
+        "core.arch.moe",
+        "core.arch.efficient",
+        "core.arch.diffusion",
+        "core.pretrain.scaling",
+        "core.pretrain.frontier"
+      ],
+      "sources": [
+        "vaswani-2017",
+        "chinchilla-2022",
+        "mamba2-2024",
+        "nsa-2025",
+        "llada-2025",
+        "bd3lm-2025",
+        "kda-2026",
+        "midtraining-survey-2025"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "学习信号路线：SFT → RLHF/DPO → RLVR → Agentic RL",
+      "summary": "从人类偏好到可验证奖励，再到环境/工具反馈与长时程任务；学习信号的可靠性、覆盖与成本决定能力上限。",
+      "evidence": "InstructGPT/Constitutional AI/DPO 建立偏好优化；DeepSeek-R1 与 DAPO/GSPO 推动 RLVR；Agentic RL、异步/解耦 RL 与 RL Scaling 把环境、rollout 与算力推到研究前台。",
+      "capabilities": [
+        "RSR-C18",
+        "RSR-C19",
+        "RSR-C20",
+        "RSR-C25",
+        "RSR-C26"
+      ],
+      "topics": [
+        "core.posttrain.sft",
+        "core.posttrain.dpo",
+        "core.rl.rlvr",
+        "core.rl.agentic",
+        "core.reasoning.rl"
+      ],
+      "sources": [
+        "instructgpt-2022",
+        "constitutional-ai-2022",
+        "dpo-2023",
+        "deepseek-r1-2025",
+        "dapo-2025",
+        "agentic-rl-survey-2025",
+        "async-posttrain-2026"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "测量与研究科学路线：基准 → 元评估 → 可复现与自动研究",
+      "summary": "测量从“跑分”演进为构念效度、统计不确定性、裁判校准、抗污染、复现审计的综合科学；自动研究进一步要求对验证与责任的设计。",
+      "evidence": "HELM/MMLU 确立多任务评估；error bars/统计功效/裁判元评估/污染检测成为方法论；可复现危机与元科学推动预注册/台账；AI Scientist/PaperBench/REPRO-Bench 把验证变成核心问题。",
+      "capabilities": [
+        "RSR-C34",
+        "RSR-C36",
+        "RSR-C37",
+        "RSR-C38",
+        "RSR-C44",
+        "RSR-C46",
+        "RSR-C51"
+      ],
+      "topics": [
+        "ev.eval.theory",
+        "ev.eval.stats",
+        "ev.eval.dynamic",
+        "ev.res.stats",
+        "ev.res.repro",
+        "ev.res.automation"
+      ],
+      "sources": [
+        "helm-2022",
+        "errorbars-2024",
+        "benchleaking-2026",
+        "evaluation-power-2026",
+        "neurips-repro",
+        "paperbench-2025",
+        "reprobench-2025"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "理解与控制路线：探针/电路 → SAE/特征 → 监控与 AI Control",
+      "summary": "从解释单个电路到可扩展特征分解，再到 CoT 可监控性、隐藏评估与抗颠覆部署协议；目标是让机制证据进入安全决策。",
+      "evidence": "Induction heads/IOI/电路、Superposition 与 SAE 规模化、CoT Monitorability、AI Control 安全案例与反欺骗训练构成连续主线；但可解释性与监控的忠实性/规避仍是开放问题。",
+      "capabilities": [
+        "RSR-C30",
+        "RSR-C31",
+        "RSR-C33",
+        "RSR-C57"
+      ],
+      "topics": [
+        "ev.safe.interp",
+        "ev.safe.mech",
+        "ev.safe.control",
+        "ev.safe.science"
+      ],
+      "sources": [
+        "induction-heads-2022",
+        "superposition-2022",
+        "monosemanticity-2024",
+        "sae-scaling-2024",
+        "cot-monitorability-2025",
+        "control-safety-case-2025",
+        "anti-scheming-training-2025"
+      ]
+    }
+  ],
+  "readingMethod": [
+    "先分清“架构/规模—学习信号—数据/环境—测量/统计—安全/治理”五层，再判断一篇工作改变了哪一层、是否同时改了多层；跨层声称需要跨层证据。",
+    "对每篇论文/技术报告固定记录：问题与假设、基线、数据、模型规模、算力/采样预算、指标与统计、消融、复现/开源情况；把预印本宣称、同行评议结论与独立复现分开。",
+    "区分“现象、机制、方法、工程配方”四种贡献：现象需要可复现测量，机制需要因果干预，方法需要预算匹配对照，配方需要跨规模/跨任务稳健性。",
+    "把每项工作放回两条时间线：它解决了什么旧瓶颈、又把瓶颈推到哪里（数据、验证器、系统、评估、安全）；不要只收集“新算法名”。"
+  ]
+}

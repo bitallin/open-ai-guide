@@ -7,8 +7,8 @@
 - 领域总览：已完成
 - 方向导论：7 / 7
 - 主题导论：61 / 61
-- 知识单元正文：260 / 260
-- 正文字符数（非空白）：4,211,608
+- 知识单元正文：264 / 264
+- 正文字符数（非空白）：4,256,853
 - 报告问题数：0
 
 ## 分方向覆盖
@@ -17,10 +17,10 @@
 | --- | ---: | ---: | ---: |
 | Transformer 与模型架构（core.arch） | 8/8 | 34/34 | 34 |
 | Tokenization 与表示学习（core.token） | 5/5 | 21/21 | 21 |
-| 预训练与数据（core.pretrain） | 13/13 | 57/57 | 57 |
-| 后训练与对齐（core.posttrain） | 8/8 | 35/35 | 35 |
-| 强化学习与大模型强化学习（core.rl） | 10/10 | 44/44 | 44 |
-| 推理能力与 Test-Time Scaling（core.reasoning） | 8/8 | 32/32 | 32 |
+| 预训练与数据（core.pretrain） | 13/13 | 58/58 | 58 |
+| 后训练与对齐（core.posttrain） | 8/8 | 36/36 | 36 |
+| 强化学习与大模型强化学习（core.rl） | 10/10 | 45/45 | 45 |
+| 推理能力与 Test-Time Scaling（core.reasoning） | 8/8 | 33/33 | 33 |
 | 多模态与生成模型（core.mm） | 9/9 | 37/37 | 37 |
 
 ## 逐主题与单元
@@ -218,7 +218,7 @@
 
 ### 数据选择、配比与课程（core.pretrain.mixture）
 
-- 主题导论：完成（4967 字符）
+- 主题导论：完成（5258 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -226,6 +226,7 @@
 | 数据选择与重要性重采样（core.pretrain.mixture.selection） | complete | 11061 | 5822 |  |
 | 课程、数据顺序与阶段训练（core.pretrain.mixture.curriculum） | complete | 11534 | 5922 |  |
 | 退火、冷却与配比调度（core.pretrain.mixture.annealing） | complete | 13794 | 7170 |  |
+| 数据归因、影响函数与配比反事实（core.pretrain.mixture.attribution） | complete | 9944 | 4335 |  |
 
 ### Scaling Laws（core.pretrain.scaling）
 
@@ -366,7 +367,7 @@
 
 ### 参数高效微调与蒸馏（core.posttrain.peft）
 
-- 主题导论：完成（4721 字符）
+- 主题导论：完成（4975 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -374,6 +375,7 @@
 | 量化微调与显存预算（core.posttrain.peft.qlora） | complete | 16898 | 8830 |  |
 | 知识蒸馏与合成监督（core.posttrain.peft.distill） | complete | 10698 | 5476 |  |
 | 方法选择、复用与代价（core.posttrain.peft.tradeoff） | complete | 16474 | 8771 |  |
+| 模型合并与权重空间迁移（core.posttrain.peft.merging） | complete | 9942 | 4838 |  |
 
 ### 对齐理论与规范（core.posttrain.theory）
 
@@ -513,7 +515,7 @@
 
 ### RL 理论、方差与稳定性（core.rl.theory）
 
-- 主题导论：完成（5224 字符）
+- 主题导论：完成（5519 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -523,6 +525,7 @@
 | LLM RL 的开放理论问题（core.rl.theory.open） | complete | 17866 | 8748 |  |
 | 约束 RL、安全探索与风险敏感目标（core.rl.theory.cmdp） | complete | 9937 | 4665 |  |
 | RL 扩展律与计算预算分配（core.rl.theory.scaling） | complete | 9962 | 4862 |  |
+| RL 泛化、多样性与能力边界（core.rl.theory.generalization） | complete | 13652 | 5746 |  |
 
 ### 思维链与提示式推理（core.reasoning.cot）
 
@@ -570,7 +573,7 @@
 
 ### Test-Time Scaling（core.reasoning.tts）
 
-- 主题导论：完成（4033 字符）
+- 主题导论：完成（4303 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -578,6 +581,7 @@
 | pass@k、maj@k 与采样覆盖（core.reasoning.tts.passmaj） | complete | 16324 | 7998 |  |
 | 长思维链与 budget forcing（core.reasoning.tts.longcot） | complete | 12405 | 5875 |  |
 | 过度思考、效率与能力边界（core.reasoning.tts.overthink） | complete | 12322 | 7075 |  |
+| 测试时扩展律与计算最优分配（core.reasoning.tts.scaling） | complete | 10597 | 4854 |  |
 
 ### 验证器与自我修正（core.reasoning.verifier）
 

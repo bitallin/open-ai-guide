@@ -2416,7 +2416,10 @@
             "bimix-2024",
             "data-mixing-survey-2026",
             "data-selection-survey-2024",
-            "data-mixing-agent-2025"
+            "data-mixing-agent-2025",
+            "influence-functions-2017",
+            "datamodels-2022",
+            "llm-influence-2023"
           ],
           "units": [
             {
@@ -2477,6 +2480,25 @@
               "sources": [
                 "llama3-2024",
                 "minicpm-2024"
+              ]
+            },
+            {
+              "id": "core.pretrain.mixture.attribution",
+              "title": "数据归因、影响函数与配比反事实",
+              "summary": "数据归因估计训练样本或领域配比对模型预测与损失的贡献。影响函数用 Hessian 逆的一阶近似估计删除效应；TracIn 沿训练轨迹累加梯度内积；Datamodels 用子集训练拟合线性代理；混合规律对配比做反事实预测。各方法在非凸、共线与分布漂移下需要外部验证。",
+              "keypoints": [
+                "影响函数用 −1/n ∇ℓ(z′)ᵀH⁻¹∇ℓ(z) 近似删除样本对测试损失的效应，Hessian 逆是它与简单梯度内积的本质区别",
+                "TracIn 累加训练轨迹上的梯度内积；Datamodels 用大量子集训练拟合包含/不包含的线性代理，不依赖凸性但成本高",
+                "混合规律与 DoReMi/RegMix 把配比映射到验证损失，可做领域级反事实外推，但受域共线与观测配比范围限制",
+                "非凸性、Hessian 病态、领域泄漏与 token 预算变化使一阶归因只能作诊断筛选，需抽样重训或留一领域实验确认"
+              ],
+              "sources": [
+                "influence-functions-2017",
+                "datamodels-2022",
+                "llm-influence-2023",
+                "mixing-laws-2024",
+                "regmix-2024",
+                "data-mixing-survey-2026"
               ]
             }
           ],
@@ -4345,7 +4367,12 @@
             "llama3-2024",
             "tulu3-2024",
             "self-rewarding-2024",
-            "unsupervised-posttrain-survey-2026"
+            "unsupervised-posttrain-survey-2026",
+            "task-arithmetic-2022",
+            "model-soups-2022",
+            "ties-merging-2023",
+            "model-merging-survey-2024",
+            "onpolicy-distill-tokens-2026"
           ],
           "units": [
             {
@@ -4404,6 +4431,24 @@
               "sources": [
                 "lora-2021",
                 "qlora-2023"
+              ]
+            },
+            {
+              "id": "core.posttrain.peft.merging",
+              "title": "模型合并与权重空间迁移",
+              "summary": "模型合并通过任务向量、权重平均与稀疏化把多个微调模型的能力组合到单一权重。任务算术要求任务向量弱干扰；模型汤依赖同初始化微调解的线性模式连通；TIES 以裁剪—选符号—合并缓解符号冲突。合并成本低，但不能创造新能力，且需审计安全对齐退化。",
+              "keypoints": [
+                "任务向量 τ_i=θ_i−θ_0；任务算术 θ=θ_0+λΣτ_i 只在任务梯度近似正交/弱干扰时有效",
+                "模型汤依赖同一预训练初始化与相近超参下的线性模式连通；不同初始化因置换对称性不可直接平均",
+                "TIES 三步：每任务 top-k 幅度裁剪降噪、按坐标多数（平票看幅值和）选符号、只对同符号更新取平均",
+                "合并只需 O(Kd) 权重运算且不增推理成本，但需完整评测、安全审计与验证集选超参；合并不能凭空生成训练数据中不存在的能力"
+              ],
+              "sources": [
+                "task-arithmetic-2022",
+                "model-soups-2022",
+                "ties-merging-2023",
+                "model-merging-survey-2024",
+                "onpolicy-distill-tokens-2026"
               ]
             }
           ],
@@ -6210,7 +6255,15 @@
             "cpo-2017",
             "safe-exploration-2018",
             "kimi-k15-2025",
-            "rl-capacity-2025"
+            "rl-capacity-2025",
+            "rlvr-invisible-leash-2025",
+            "spurious-rewards-2025",
+            "intuitor-2025",
+            "diversity-rlvr-2026",
+            "homogenization-2026",
+            "absolute-zero-2025",
+            "one-shot-rlvr-2025",
+            "deepseek-r1-2025"
           ],
           "units": [
             {
@@ -6310,6 +6363,28 @@
                 "one-shot-rlvr-2025",
                 "kaplan-2020",
                 "inference-optimal-2024"
+              ]
+            },
+            {
+              "id": "core.rl.theory.generalization",
+              "title": "RL 泛化、多样性与能力边界",
+              "summary": "研究 RLVR 在训练分布外是否扩展能力：KL 正则目标给出 Gibbs 重加权闭式解，策略难以离开参考分布支持集；熵坍缩与模式寻求导致多样性下降，虚假奖励与奖励失配造成分布外退化；能力扩展需用大 k 覆盖率、分布外迁移与奖励消融共同判定。",
+              "keypoints": [
+                "KL 正则最优策略 π*∝π_ref·exp(r/β)，只在参考策略支持集内重加权；有限 KL 预算下难以创造基座没有的解",
+                "GRPO 组相对优势在组内奖励全同（优势为零）或与虚假特征相关时会放大捷径；熵正则抬高参考尾部但降低奖励上限",
+                "同一采样分布下 pass@k 随合计正确概率 p 单调；pass@1 与 pass@k 分离只能来自分布外 p 下降、采样相关（温度/去重/截断）或口径差异",
+                "判定能力扩展需四类证据：同分布 pass@1、大 k pass@k、提示扰动/跨任务等分布外测试、奖励消融与污染审计"
+              ],
+              "sources": [
+                "rl-capacity-2025",
+                "rlvr-invisible-leash-2025",
+                "spurious-rewards-2025",
+                "intuitor-2025",
+                "diversity-rlvr-2026",
+                "homogenization-2026",
+                "absolute-zero-2025",
+                "one-shot-rlvr-2025",
+                "deepseek-r1-2025"
               ]
             }
           ],
@@ -6953,7 +7028,11 @@
           "sources": [
             "snell-2024-tts",
             "monkeys-2024",
-            "s1-2025"
+            "s1-2025",
+            "inference-scaling-laws-2024",
+            "efficient-scaling-inference-2022",
+            "inference-optimal-2024",
+            "rewarding-progress-2024"
           ],
           "units": [
             {
@@ -7013,6 +7092,26 @@
               "sources": [
                 "overthinking-2024",
                 "efficient-reasoning-survey-2025"
+              ]
+            },
+            {
+              "id": "core.reasoning.tts.scaling",
+              "title": "测试时扩展律与计算最优分配",
+              "summary": "测试时扩展律把推理预算映射为覆盖率与选择准确率：重复采样覆盖率按 1−(1−p)^k 饱和，多数投票仅在 p>0.5 时增益，Best-of-N 受验证器排序质量限制；顺序修正按题目难度分配预算，训练与推理在总成本下联合优化。",
+              "keypoints": [
+                "独立假设下重复采样覆盖率 1−(1−p)^k 按几何级数饱和，边际收益为 p(1−p)^k",
+                "maj@k 仅在单次正确率 p>0.5 时趋近 1；Best-of-N 上限由验证器质量系数 λ 决定，λ≈qp/(qp+(1−q)(1−p))",
+                "难度分箱后按等边际条件分配预算；受控实验中较小模型加更多测试时计算可在可验证任务上胜过大模型，但依赖验证器与任务",
+                "训练与推理共享总成本时应联合选择参数量 N 与采样数 k；外推需留出预算点并同时报告延迟、系统开销与验证器误差"
+              ],
+              "sources": [
+                "snell-2024-tts",
+                "inference-scaling-laws-2024",
+                "monkeys-2024",
+                "efficient-scaling-inference-2022",
+                "inference-optimal-2024",
+                "rewarding-progress-2024",
+                "s1-2025"
               ]
             }
           ],

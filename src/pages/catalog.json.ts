@@ -11,6 +11,7 @@ import { careerHref as infraCareerHref, learning as infraLearning, profile as in
 import { careerHref as dataCareerHref, learning as dataLearning, profile as dataProfile, sections as dataCareerSections } from '../lib/careers-data'
 import { careerHref as posttrainCareerHref, learning as posttrainLearning, profile as posttrainProfile, sections as posttrainCareerSections } from '../lib/careers-posttrain'
 import { careerHref as rlCareerHref, learning as rlLearning, profile as rlProfile, sections as rlCareerSections } from '../lib/careers-rl'
+import { careerHref as researcherCareerHref, learning as researcherLearning, profile as researcherProfile, sections as researcherCareerSections } from '../lib/careers-researcher'
 
 export async function GET() {
   const report = validateKnowledge()
@@ -110,6 +111,17 @@ export async function GET() {
         ? [section.title, 'RL ' + section.short, rlProfile.title + ' ' + section.title]
         : ['强化学习工程师', 'RL 工程师', 'Reinforcement Learning Engineer', '强化学习算法工程师', 'RL 算法工程师', 'RL 系统工程师', 'RLVR 工程师', 'Agentic RL 工程师', '职业指南', ...rlProfile.responsibility.slice(0, 3)],
       stages: section.slug ? undefined : rlLearning.stages.map((s) => s.id),
+    })),
+    ...researcherCareerSections.map((section) => ({
+      uid: section.slug ? 'career.researcher.' + section.slug : 'career.researcher',
+      title: section.slug ? researcherProfile.title + ' · ' + section.title : researcherProfile.title + ' · 职业指南',
+      href: researcherCareerHref(section.slug),
+      kind: '职业指南',
+      summary: section.question,
+      aliases: section.slug
+        ? [section.title, '研究 ' + section.short, researcherProfile.title + ' ' + section.title]
+        : ['大模型算法研究员', '算法研究员', 'LLM Research Scientist', 'Research Scientist', 'LLM Researcher', 'AI 研究员', '研究科学家', '职业指南', ...researcherProfile.responsibility.slice(0, 3)],
+      stages: section.slug ? undefined : researcherLearning.stages.map((s) => s.id),
     })),
     ...docs.map(({ id, data: d }) => {
       if (!d.reviewed || !d.uid || !d.description) throw Error('Missing publication fields: ' + id)

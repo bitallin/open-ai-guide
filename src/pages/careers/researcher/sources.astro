@@ -1,0 +1,170 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import SourceList from '../../../components/SourceList.astro'
+import { profile, frontier, careerHref, sourceById, validateCareer, sections } from '../../../lib/careers-researcher'
+import { url } from '../../../lib/knowledge'
+const report = validateCareer()
+const sourceName = (id: string) => sourceById.get(id)?.title ?? id
+const s = report.stats
+const keySources = [
+  'vaswani-2017', 'bert-2018', 'flash-2022', 'gpt3-2020', 'kaplan-2020', 'chinchilla-2022', 'scalingtransfer-2021', 'data-constrained-2023',
+  'beyond-horizon-2024', 'observational-scaling-2024', 'mixing-laws-2024', 'doremi', 'synthetic-scaling-2025', 'midtraining-survey-2025',
+  'instructgpt-2022', 'summarize-rlhf-2020', 'constitutional-ai-2022', 'dpo-2023', 'rm-overopt-2022', 'self-instruct-2022', 'lora-2021',
+  'cot-2022', 'wang-2022-sc', 'cobbe-2021-verifier', 'deepseek-r1-2025', 'dapo-2025', 'gspo-2025', 'dr-grpo-2025', 'snell-2024-tts', 'monkeys-2024', 's1-2025',
+  'rl-capacity-2025', 'spurious-rewards-2025', 'intuitor-2025', 'rlvr-invisible-leash-2025', 'diversity-rlvr-2026', 'homogenization-2026',
+  'induction-heads-2022', 'superposition-2022', 'ioi-2022', 'monosemanticity-2024', 'sae-scaling-2024', 'transcoders-2024', 'sparse-feature-circuits-2025', 'saebench-2025',
+  'helm-2022', 'errorbars-2024', 'dror-2018', 'evaluation-power-2026', 'benchleaking-2026', 'psychometric-judge-2026', 'judge-audit-2026', 'harness-leaderboard-audit-2026',
+  'zhang-2017-rethinking', 'nakkiran-2020-double-descent', 'alquier-2024-pacbayes', 'kingma-2015-adam', 'critical-batch-2018', 'lamb-2019',
+  'cos-prereg', 'ml-repro-checklist', 'neurips-repro', 'kapoor-2023-leakage', 'reprobench-2025', 'paperbench-2025', 'ai-scientist-v2-2025', 'ai-idea-bench-2025',
+  'novel-research-ideas-2024', 'research-taste-2026', 'integritybench-2026', 'phantom-references-2026',
+  'cot-monitorability-2025', 'control-safety-case-2025', 'anti-scheming-training-2025', 'covert-sandbagging-2025', 'deception-probes-2026',
+  'influence-functions-2017', 'datamodels-2022', 'llm-influence-2023', 'task-arithmetic-2022', 'model-soups-2022', 'ties-merging-2023', 'model-merging-survey-2024',
+  'inference-scaling-laws-2024', 'efficient-scaling-inference-2022', 'nsa-2025', 'mamba2-2024', 'llada-2025', 'bd3lm-2025', 'kda-2026', 'async-posttrain-2026', 'staleness-control-2026',
+].filter((id) => sourceById.has(id))
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/researcher/'), pathLabel: '岗位路径卡 · researcher' }
+---
+
+<Shell title="调研证据、覆盖与局限" description="大模型算法研究员职业指南的 30 条官方岗位原文、行业通用能力与公司特定要求区分、趋势证据、覆盖统计和真实局限。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() },
+      { label: '岗位职业指南', href: url('careers/') },
+      { label: '大模型算法研究员', href: careerHref() },
+      { label: '调研证据' },
+    ]} />
+    <CareerNav active="sources" {...nav} />
+    <CareerMeta section="sources" eyebrow="大模型算法研究员 · 职业指南" updated={profile.updated} href={careerHref} title="调研证据、覆盖与局限" lead="岗位模型不是把几家招聘 JD 拼在一起。这里记录可直接打开的一手岗位证据、官方技术报告/论文与预印本、通用能力与公司特定条件的区分，以及本指南仍存在的限制。" />
+
+    <section class="career-section">
+      <div class="section-head"><h2>证据等级与方法</h2><small>调研日期 2026-12-26；岗位样本来自 2026-12 可访问的企业官方招聘 ATS/页面与招聘接口</small></div>
+      <div class="career-three">
+        <div class="career-card"><h3>A 级</h3><p>企业官方招聘页/ATS/招聘接口可读到具体职责与条件。用于能力建模与边界判断。</p></div>
+        <div class="career-card"><h3>B 级</h3><p>官方目录/公告可见岗位名或方向，但动态页未读到稳定逐岗正文。用于检索线索，不推断层级/年限。</p></div>
+        <div class="career-card muted-card"><h3>不用于硬门槛</h3><p>第三方转载、搜索摘要、薪资传闻与单个公司年限不用于设置行业门槛。</p></div>
+      </div>
+      <p class="career-note">本次以企业官方 Greenhouse/Ashby ATS API、企业官方招聘页面与腾讯招聘接口直接抓取并逐条复核 {profile.evidence.length} 条 A 级岗位原文（Anthropic 8、OpenAI 6、Cohere 1、Thinking Machines 5、Mercor 2、Perplexity 1、Scale AI 2、Tencent 腾讯 5），并与 2024–2026 官方技术报告、预印本/论文交叉校验（入口见 <a href={url('resources/')}>研究资料库</a> 与 <code>docs/careers/researcher/research-log.md</code>）。搜索摘要、第三方招聘聚合页与单一公司年限/薪酬/地点不外推为行业通用条件。</p>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>岗位样本</h2><small>同一职责可能叫 Research Scientist、Research Engineer / Scientist、Researcher、算法研究员、高级研究员、预训练/后训练/推理/多模态算法研究员或 RL Scaling/Evaluations/Interpretability/Alignment 等；需按职责而非 title 判断</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>ID</th><th>组织 / 岗位</th><th>证据</th><th>可核验信号</th><th>特定条件（不外推）</th></tr></thead>
+          <tbody>
+            {profile.evidence.map((e) => (
+              <tr>
+                <th scope="row">{e.id}</th>
+                <td><a href={e.url} target="_blank" rel="noopener noreferrer">{e.org}<br/>{e.role}</a></td>
+                <td><span class="grade-badge">{e.grade}</span></td>
+                <td>{e.signal}</td>
+                <td><small>{e.specific}</small></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div class="career-two">
+        <div class="career-card">
+          <h3>行业通用能力</h3>
+          <ul class="career-compact">
+            <li>把开放现象转成可证伪研究问题、竞争假设与可检验预测，拥有从问题到结论的研究议程与预注册</li>
+            <li>设计强基线、预算匹配对照、消融与因子实验，控制数据/规模/超参/提示/评估混杂，报告效应量与置信区间</li>
+            <li>拟合与批判 Scaling Laws，理解数据受限、合成数据、训练日程、过训练/推理成本与规模外推的不确定性</li>
+            <li>分析 Transformer/MoE/长上下文/扩散架构、预训练目标、优化稳定性、数值精度与推理成本，做算法—系统协同判断</li>
+            <li>研究数据配比、质量/去重、合成数据、mid-training 与数据归因，用受控实验验证数据贡献</li>
+            <li>推导并比较 SFT/偏好学习/RLHF/DPO/RLVR/GRPO 等后训练与 RL 算法，诊断奖励作弊、熵坍缩、多样性与能力边界</li>
+            <li>分析思维链/过程与结果监督、验证器、搜索/采样与测试时计算最优分配，区分能力扩展与 elicitation</li>
+            <li>设计探针/SAE/电路/因果干预的机制可解释性研究，把证据用于安全审计与监控并评估规避风险</li>
+            <li>把评估当测量科学：构念效度、基准设计、统计功效、裁判校准、污染/泄漏与评估工程</li>
+            <li>具备统计推断、功效/样本量、多重比较、外推与可复现能力；遵守科研伦理、许可、双重用途与诚信规范</li>
+            <li>理解自动研究/研究代理的验证与监督，能在多模态/Agent/系统约束/前沿安全上设计验证与风险评估</li>
+          </ul>
+        </div>
+        <div class="career-card muted-card">
+          <h3>公司/岗位特定要求</h3>
+          <ul class="career-compact">
+            <li>语言/框架：Python、PyTorch、JAX/TPU、Megatron、分布式训练、推理引擎与低精度/量化</li>
+            <li>平台/产品：Anthropic RL Science/interpretability 工具链、OpenAI Research/RSI/搜索系统、Cohere/Scale/Mercor 评估与专家数据平台、腾讯微信/混元/腾讯云业务场景</li>
+            <li>细分方向：RL Frontiers/RL Scaling Science、Pretraining Scaling、Tokens、Interpretability、Alignment（可扩展监督/AI Control）、Post-Training Evaluations、Pre-Training Data、Mid Training、Model Behavior、Research Automation/RSI、Agentic Vision、多模态 RL、对话与记忆、AI for Science</li>
+            <li>职级/年限/学历（MS/PhD、2+ 年研究工程、5+ 年工程）、地点与现场要求（SF/NYC/Seattle/London/Toronto/北京/上海/深圳）、薪酬与股权、签证/安全审查</li>
+            <li>论文发表偏好（NeurIPS/ICML/ICLR/ACL/EMNLP/CVPR 等）、一作经历、开源模型/数据集贡献；加分信号而非统一门槛</li>
+            <li>团队/平台资源（超大算力、内部数据、评测基础设施、领域专家网络）与招聘批次/团队规模</li>
+          </ul>
+          <p class="career-warn">这些条件影响投递匹配，但不应被写成所有人必须满足的“行业标准”。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>趋势证据如何进入指南</h2><small>每个前沿专题都绑定来源、开放问题与观察信号</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>前沿专题</th><th>状态</th><th>关键问题</th><th>主要来源</th></tr></thead>
+          <tbody>
+            {frontier.frontier.map((f) => (
+              <tr>
+                <th scope="row"><a href={careerHref('frontier') + '#' + f.id}>{f.title}</a></th>
+                <td>{f.statusLabel}</td>
+                <td>{f.question}</td>
+                <td><small>{f.evidence.map((e) => sourceName(e.source)).join('；')}</small></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>覆盖与验收统计</h2><small>由校验脚本自动计算</small></div>
+      <dl class="stat-band career-stat-band">
+        <div><dt>能力领域</dt><dd>{s.domains}</dd></div>
+        <div><dt>能力模块</dt><dd>{s.modules}</dd></div>
+        <div><dt>具体能力</dt><dd>{s.capabilities}</dd></div>
+        <div><dt>必学 / 重点</dt><dd>{s.must} / {s.focus}</dd></div>
+        <div><dt>进阶 / 选修</dt><dd>{s.advanced} / {s.elective}</dd></div>
+        <div><dt>主题 / 单元</dt><dd>{s.topics} / {s.units}</dd></div>
+        <div><dt>依赖边</dt><dd>{s.graphEdges}</dd></div>
+        <div><dt>面试题</dt><dd>{s.questions}</dd></div>
+        <div><dt>学习路线</dt><dd>{s.roadmaps}</dd></div>
+        <div><dt>前沿专题</dt><dd>{s.frontier}</dd></div>
+      </dl>
+      <div class="career-two">
+        <div class="career-card">
+          <h3>覆盖检查</h3>
+          <ul class="career-compact">
+            <li>{report.coverage.withTopics}/{s.capabilities} 项能力至少映射 2 个知识主题</li>
+            <li>{report.coverage.withObjective}/{s.capabilities} 项能力有可观察学习目标</li>
+            <li>{report.coverage.withCheck}/{s.capabilities} 项能力有检验任务</li>
+            <li>{report.coverage.withQuestion}/{s.capabilities} 项能力映射面试题</li>
+            <li>{report.coverage.withStage}/{s.capabilities} 项能力归入学习阶段</li>
+            <li>全部 {s.topics} 个关联主题状态为已发布</li>
+            <li>{s.pathAligned}/{s.topics} 个主题被 <code>researcher</code> 岗位路径（含先修闭包）覆盖</li>
+            <li>岗位新增 5 个知识单元（研究品味/议程设定、数据归因与影响函数、测试时扩展律、RL 泛化与多样性、模型合并与权重空间迁移）已通过 core/eval 理论严格检查与内容审计 0 issues</li>
+          </ul>
+        </div>
+        <div class="career-card">
+          <h3>质量门禁</h3>
+          <ul class="career-compact">
+            <li>能力依赖无环且不违反阶段顺序</li>
+            <li>所有主题、来源、题号、阶段引用可解析</li>
+            <li>36 题覆盖 6 类，每类 6 题；每题有结构化答案、要点、追问、陷阱与来源（含 11 个公式，6 个推导题全部含公式）</li>
+            <li>能力—知识—目标—检验—面试题五向映射完整</li>
+            <li>构建后检查所有内部链接、锚点、h1 与页面渲染</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>本页与全站关键来源</h2><small>完整来源与核验日期见研究资料库</small></div>
+      <SourceList ids={keySources} />
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('frontier')}>研究前沿</a> <a href={careerHref('evolution')}>技术演进</a> <a href={url('resources/')}>研究资料库</a>
+    </aside>
+  </div>
+</Shell>

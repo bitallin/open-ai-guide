@@ -1747,261 +1747,463 @@
       "aliases": [
         "算法研究员",
         "Research Scientist",
-        "LLM Researcher"
+        "LLM Researcher",
+        "研究科学家",
+        "大模型研究员"
       ],
       "icon": "FlaskConical",
       "tone": "violet",
-      "summary": "大模型算法研究员负责把开放问题转化为可证伪假设、干净实验与可复用结论：在数学基础、学习与优化理论、Transformer 与 RL 理论之上设计消融、控制混杂、做统计推断并外推规模。核心交付是论文级实验、开源工件与研究议程；与预训练、后训练和对齐团队共享实验平台，强调证据等级而非单次跑分。",
-      "responsibility": "提出研究问题与假设，设计对照与消融，管理实验与复现，撰写论文与模型卡；为工程团队提供机制解释与可迁移方法，评审新方法的证据强度；维护从小规模实验到大规模外推的协议。",
-      "entry": "能对一个已知结论（如 RMSNorm 是否优于 LayerNorm）写出可证伪假设、控制变量的实验设计、样本量与统计检验方案；能读懂一篇 arXiv 论文的实验表格，指出其对照缺失或混杂因素。",
+      "summary": "大模型算法研究员把开放问题转化为可证伪假设、干净实验与可复用结论：以数学、学习理论、架构/预训练、后训练与 RL、可解释性、评估与研究科学为共同底座，设计对照与消融、控制混杂、做统计推断与外推规模，并以论文/技术报告、可复现工件与研究议程交付。核心不是单次跑分，而是机制解释、证据等级与可迁移的方法判断。",
+      "responsibility": "提出研究问题与竞争假设，设计预注册、对照与消融，管理实验台账与复现，做统计推断与规模外推；解释架构/训练/对齐/推理的机制与失效，评审新方法的证据强度，撰写论文、技术报告、模型卡与数据卡，并把验证过的方法转成工程团队可用的配方；以安全、伦理与可信发布作为研究默认项。",
+      "entry": "能对一个已知结论（如 RMSNorm 是否优于 LayerNorm，或一个 RLVR 变体是否更好）写出可证伪假设、控制变量与预算匹配的实验设计、样本量与统计检验方案；能读懂一篇 arXiv 论文的实验表格，指出其对照缺失、混杂因素、外推假设或评估缺陷。",
       "stages": [
         {
-          "key": "math",
-          "title": "数学语言与基础",
+          "key": "foundations",
+          "title": "数学、学习理论与优化基础",
           "topics": [
             "fnd.math.linear",
             "fnd.math.calculus",
             "fnd.math.probability",
             "fnd.math.information",
-            "fnd.math.discrete"
-          ],
-          "outcome": "能把模型问题写成优化、概率或图论形式，推导关键下界与复杂度，并用线性代数与信息论工具分析表示和泛化。",
-          "criteria": [
-            "能推导 softmax 交叉熵的梯度与 Hessian，或写出 log-sum-exp 的数值稳定形式。",
-            "能用概率图或组合计数分析采样、搜索与注意力的复杂度。",
-            "能解释熵、KL、互信息在语言建模与表示学习中的角色。",
-            "能用矩阵分解与谱分析讨论低秩结构、条件数与数值精度。"
-          ]
-        },
-        {
-          "key": "ml-theory",
-          "title": "学习、优化与表示理论",
-          "topics": [
+            "fnd.math.discrete",
+            "fnd.math.highdim",
             "fnd.ml.learning",
             "fnd.ml.optimization",
+            "fnd.ml.statistics",
             "fnd.ml.representation",
+            "fnd.ml.causal",
+            "fnd.ml.shift",
             "fnd.ml.classical",
-            "fnd.ml.statistics"
+            "fnd.dl.neural",
+            "fnd.dl.architecture",
+            "fnd.dl.training",
+            "fnd.dl.theory",
+            "fnd.dl.generative",
+            "fnd.dl.diffusion",
+            "fnd.dl.pytorch",
+            "fnd.nlp.lm",
+            "fnd.nlp.words",
+            "fnd.nlp.seq2seq",
+            "fnd.nlp.linguistics",
+            "fnd.eng.python",
+            "fnd.eng.algorithms",
+            "fnd.eng.os",
+            "fnd.eng.networks",
+            "fnd.eng.hpc"
           ],
-          "outcome": "能比较经典学习理论、优化收敛分析与表示学习解释，判断一个经验结论在何种假设下成立。",
+          "outcome": "能把模型现象写成概率、优化、信息论或因果对象，推导关键界与复杂度，并解释泛化与优化结论的假设和边界。",
           "criteria": [
-            "能区分 PAC、Rademacher 复杂度与泛化界，并指出其与深度网络实践的差距。",
-            "能推导 SGD 与 Adam 在凸与非凸设定下的收敛率及其假设。",
-            "能设计线性探针与对照任务评估表示质量。",
-            "能说明偏差-方差、重采样与置信区间在模型比较中的用法。"
+            "能推导 softmax 交叉熵梯度与 Hessian，写出 log-sum-exp 稳定形式，并解释高维几何/谱分析在注意力与表示中的作用。",
+            "能区分 PAC、VC、Rademacher、稳定性与 PAC-Bayes 泛化界，说明为何它们难以定量解释大模型泛化。",
+            "能推导 SGD/Adam 收敛条件、偏差修正与临界批大小，解释学习率、warmup 与稳定性的关系。",
+            "能用因果图/潜在结果判断一个模型比较是否可识别，并写出 OOD 评估的目标分布与假设。"
           ]
         },
         {
-          "key": "model-theory",
-          "title": "模型理论、推理边界与实验方法",
+          "key": "arch-pretrain",
+          "title": "模型架构与预训练科学",
           "topics": [
-            "core.pretrain.objective",
+            "core.arch.attention",
+            "core.arch.position",
+            "core.arch.block",
+            "core.arch.moe",
+            "core.arch.efficient",
+            "core.arch.families",
             "core.arch.theory",
-            "core.rl.theory",
-            "core.posttrain.theory",
-            "ev.res.method",
-            "core.reasoning.limits"
+            "core.arch.diffusion",
+            "core.token.algorithms",
+            "core.token.vocab",
+            "core.token.embedding",
+            "core.token.eval",
+            "core.token.repr",
+            "core.pretrain.objective",
+            "core.pretrain.sources",
+            "core.pretrain.quality",
+            "core.pretrain.dedup",
+            "core.pretrain.mixture",
+            "core.pretrain.scaling",
+            "core.pretrain.optim",
+            "core.pretrain.batch",
+            "core.pretrain.synthetic",
+            "core.pretrain.midtrain",
+            "core.pretrain.eval",
+            "core.pretrain.reports",
+            "core.pretrain.frontier"
           ],
-          "outcome": "能把具体模型现象（长度外推、RL 稳定、对齐失效、推理不忠实）还原为可检验理论问题，并设计最小反例实验。",
+          "outcome": "能分析 Transformer/MoE/扩散架构、预训练目标与训练配方、Scaling Laws、数据配比/合成/去重、长上下文与分词，并设计预算匹配的消融与外推实验。",
           "criteria": [
-            "能识别一篇理论论文的假设、结论与适用边界，并构造反例或边界检验。",
-            "能设计最小规模实验区分数据、架构与优化因素。",
-            "能形式化一个开放问题并给出可证伪的实验指标。",
-            "能解释奖励模型、偏好优化与推理链忠实性之间的张力。"
+            "能估算注意力 FLOPs 与 KV 缓存，比较 MHA/MQA/GQA/MLA 与归一化/位置编码的取舍，并设计架构消融。",
+            "能由 L(N,D)=E+A/N^α+B/D^β 与 C≈6ND 推导计算最优配比，解释 Kaplan/Chinchilla 差异与数据受限修正。",
+            "能设计数据配比、去重、合成数据与长上下文/mid-training 的受控实验，识别污染、泄漏与配比—算力混杂。",
+            "能诊断 loss spike、熵/长度漂移与低精度数值问题，提出机制假设与最小验证实验。"
           ]
         },
         {
-          "key": "science",
-          "title": "研究流程与科学交付",
+          "key": "posttrain-reasoning",
+          "title": "后训练、推理与强化学习",
           "topics": [
+            "core.posttrain.sft",
+            "core.posttrain.reward",
+            "core.posttrain.rlhf",
+            "core.posttrain.dpo",
+            "core.posttrain.peft",
+            "core.posttrain.theory",
+            "core.posttrain.behavior",
+            "core.posttrain.eval",
+            "core.rl.foundations",
+            "core.rl.policy-gradient",
+            "core.rl.algorithms",
+            "core.rl.offline",
+            "core.rl.llm-rl",
+            "core.rl.rlvr",
+            "core.rl.policy-opt",
+            "core.rl.credit",
+            "core.rl.agentic",
+            "core.rl.theory",
+            "core.reasoning.cot",
+            "core.reasoning.search",
+            "core.reasoning.supervision",
+            "core.reasoning.rl",
+            "core.reasoning.tts",
+            "core.reasoning.verifier",
+            "core.reasoning.limits",
+            "core.reasoning.tools",
+            "agt.found.concepts",
+            "agt.found.llm",
+            "agt.found.reasoning",
+            "agt.harness.loop",
+            "agt.harness.tools"
+          ],
+          "outcome": "能推导并比较 SFT/偏好学习/DPO/RLHF/RLVR 与策略优化算法，分析推理监督、验证器、测试时计算与工具使用，并判断 RL 是能力扩展还是 elicitation。",
+          "criteria": [
+            "能从 KL 正则 RLHF 目标推导最优策略与 DPO 损失，解释偏好数据假设、长度偏置与奖励作弊。",
+            "能推导策略梯度/GAE 偏差—方差与 KL/裁剪机制，解释 GRPO/GSPO/DAPO 等变体的目标与稳定性差异。",
+            "能设计 RLVR 消融（数据、验证器、组大小、KL/熵/长度、裁剪），区分能力扩展、采样增强与奖励作弊。",
+            "能分析 pass@k/maj@k、验证器质量与测试时计算最优分配，设计等成本比较“更大模型 vs 更多推理”的实验。",
+            "能解释思维链忠实性、过程/结果监督与工具/程序执行的评估与失败模式。"
+          ]
+        },
+        {
+          "key": "interpretability-safety",
+          "title": "可解释性、模型行为与对齐安全",
+          "topics": [
+            "ev.safe.interp",
+            "ev.safe.mech",
+            "ev.safe.alignment",
+            "ev.safe.attack",
+            "ev.safe.defense",
+            "ev.safe.control",
+            "ev.safe.science"
+          ],
+          "outcome": "能从探针/归因走到电路、SAE 与因果干预，区分相关与机制证据，并把可解释性、对齐科学与 AI Control 用于安全审计与行为研究。",
+          "criteria": [
+            "能设计探针/激活修补/转向/消融实验，并排除层选择、数据泄漏与重建误差等混杂。",
+            "能解释叠加假设、SAE、logit lens、电路与因果追踪，给出机制性证据的强度等级与失败案例。",
+            "能比较 debate、弱到强、IDA、AI Control 的假设与成本，设计对齐压力测试与隐藏评估。",
+            "能识别欺骗性对齐、评估感知与沙袋行为的证据边界，并把可解释性监控纳入安全审计。"
+          ]
+        },
+        {
+          "key": "evaluation-science",
+          "title": "评估、统计与研究科学",
+          "topics": [
+            "ev.eval.theory",
+            "ev.eval.benchmarks",
+            "ev.eval.dynamic",
+            "ev.eval.human",
+            "ev.eval.judge",
+            "ev.eval.generation",
+            "ev.eval.agent",
+            "ev.eval.safety",
+            "ev.eval.stats",
+            "ev.eval.context",
+            "ev.res.method",
             "ev.res.experiment",
             "ev.res.stats",
             "ev.res.repro",
+            "ev.res.artifact",
             "ev.res.literature",
             "ev.res.scaling",
-            "ev.res.automation",
-            "ev.res.integrity"
+            "ev.res.ethics",
+            "ev.res.integrity",
+            "ev.res.automation"
           ],
-          "outcome": "能完成从文献综述、预注册、对照实验、统计分析到可复现工件的研究闭环，并正确外推规模。",
+          "outcome": "能把能力与行为定义成可信测量：设计基准、统计与抗污染评估，完成从可证伪假设、对照/消融、统计推断、规模外推到可复现工件与诚实发布的研究闭环。",
           "criteria": [
-            "能写预注册文档，定义主指标、停止规则与多重比较校正。",
-            "能设计消融矩阵并识别混杂变量，报告效应量与置信区间。",
-            "能把实验整理为他人可复现的代码、配置与日志，并发布模型卡或数据卡。",
-            "能基于小规模趋势给出外推假设与检验点，避免把规模现象误读为机制。"
+            "能审计基准的构念效度、污染/泄漏、统计功效与裁判偏差，并设计改进方案。",
+            "能写出预注册、竞争假设、因子消融与等预算对照，报告效应量、置信区间与多重比较校正。",
+            "能用小规模实验做规模外推并报告不确定性、排名稳定性与涌现判据。",
+            "能设计可复现的实验台账、模型卡/数据卡与发布披露，识别科研伦理与诚信风险。"
           ]
         }
       ],
       "advanced": [
         {
-          "title": "可解释性与机制",
+          "title": "多模态与统一表示",
+          "outcome": "能设计多模态能力拆解、统一表示与生成模型的实验和评估，区分感知、对齐与推理失败。",
           "topics": [
-            "ev.safe.interp",
-            "ev.safe.mech",
-            "core.token.repr",
-            "core.arch.efficient"
-          ],
-          "outcome": "能设计探针、激活修补与因果干预实验，区分相关性解释与机制性证据。"
+            "core.mm.vision",
+            "core.mm.alignment",
+            "core.mm.vlm",
+            "core.mm.generation",
+            "core.mm.unified",
+            "core.mm.video",
+            "core.mm.embodied",
+            "core.mm.eval"
+          ]
         },
         {
-          "title": "科学产出与伦理",
+          "title": "Agent 能力、工具与长时程",
+          "outcome": "能设计 Agent 规划、记忆、工具使用与长时程任务的评估、信用分配与泛化实验。",
           "topics": [
-            "ev.res.artifact",
-            "ev.res.ethics",
-            "core.pretrain.reports",
-            "core.pretrain.eval"
-          ],
-          "outcome": "能按领域规范发布论文、模型卡与数据卡，处理双盲评审、许可与潜在滥用风险。"
+            "agt.found.decision",
+            "agt.found.planning",
+            "agt.found.limits",
+            "agt.found.world",
+            "agt.found.memory",
+            "agt.multi.learning"
+          ]
         },
         {
-          "title": "评估计量",
+          "title": "算法—系统协同设计",
+          "outcome": "能估算训练/推理的算力、显存、通信与成本，把并行、精度与算法改动放在同一成本模型下判断真实收益。",
           "topics": [
-            "ev.eval.theory",
-            "ev.eval.stats",
-            "ev.eval.dynamic",
-            "fnd.eng.python",
-            "ev.eval.context"
-          ],
-          "outcome": "能分析基准构造的效度与测量误差，搭建可复现的实验统计工具链。"
+            "sys.hw.gpu",
+            "sys.hw.precision",
+            "sys.hw.accelerators",
+            "sys.hw.measure",
+            "sys.train.parallel",
+            "sys.train.memory",
+            "sys.train.communication",
+            "sys.train.longctx",
+            "sys.train.efficiency"
+          ]
+        },
+        {
+          "title": "推理经济性与服务约束",
+          "outcome": "能分析 KV 缓存、批处理、服务调度与测试时推理负载对研究结论与推理成本的影响。",
+          "topics": [
+            "sys.inf.kv",
+            "sys.inf.batching",
+            "sys.inf.engine",
+            "sys.inf.distributed",
+            "sys.inf.serving",
+            "sys.inf.reasoning"
+          ]
+        },
+        {
+          "title": "安全、隐私与前沿风险",
+          "outcome": "能把危险能力、评估感知、隐私与双重用途纳入研究设计与发布判断，并理解治理边界。",
+          "topics": [
+            "ev.safe.capability",
+            "ev.safe.privacy"
+          ]
         }
       ],
       "frontier": [
         {
-          "title": "开放研究议程",
+          "title": "开放研究议程：可预测性、下一代架构与前沿治理",
           "topics": [
-            "core.pretrain.frontier",
-            "ev.safe.science",
-            "core.mm.unified",
-            "core.rl.agentic",
-            "core.arch.diffusion"
+            "ev.safe.harm",
+            "ev.safe.agent",
+            "ev.safe.multimodal",
+            "ev.safe.governance"
           ],
           "questions": [
-            "跨模态统一表示与离散/连续序列建模的关键瓶颈是数据、目标函数还是架构？",
-            "当评测与训练同源时，如何在封闭模型上建立可信的能力测量？",
-            "Agentic 系统的长程能力提升能否用小规模可复现实验预测？"
+            "Scaling Laws 能否在数据受限、合成数据与 RL/测试时计算共同作用下继续预测能力与安全边界？",
+            "多模态与 Agent 系统的能力评估如何避免评估感知、污染与 harness 混杂，并建立可比较的跨环境基准？",
+            "当研究产出本身可由 AI 加速，科学信用、验证与治理应如何重新分配？"
           ]
         },
         {
-          "title": "推理、搜索与泛化",
+          "title": "自动研究、自进化与多智能体前沿",
           "topics": [
-            "core.reasoning.search",
-            "core.reasoning.verifier",
-            "core.reasoning.tools"
+            "agt.harness.research",
+            "agt.multi.evolve",
+            "agt.multi.emergence",
+            "sys.train.rl-infra"
           ],
           "questions": [
-            "测试时搜索的收益来自更优解选择还是额外计算下的策略改进？",
-            "验证器与生成器共同训练时如何避免共谋与共享盲点？",
-            "工具调用是否改变了推理能力的定义与测量方式？"
+            "自动研究系统能否产生可验证的新颖贡献，如何设计不依赖自评的验收与人工监督？",
+            "模型自进化与持续学习如何避免多样性坍缩、能力回退与奖励作弊，并保持可审计？",
+            "多智能体/大规模 Agent 团队的收益与协调成本如何量化，何时出现涌现风险？"
           ]
         }
       ],
       "interview": [
         {
-          "question": "给定一篇声称新归一化层更好的论文，你会如何判断其结论是否成立？请列出必须控制和报告的实验要素。",
+          "question": "给定一篇声称新归一化层/新注意力变体更好的论文，你会如何判断其结论是否成立？列出必须控制和报告的实验要素。",
           "focus": "实验设计与证据判断",
           "topics": [
             "ev.res.experiment",
             "ev.res.stats",
-            "fnd.ml.classical"
+            "core.arch.block"
           ]
         },
         {
-          "question": "什么是 Rademacher 复杂度？它为什么难以解释大模型的泛化？",
-          "focus": "学习理论",
+          "question": "什么是 Scaling Law？Kaplan 与 Chinchilla 的结论为何不同？你会如何用小规模实验外推到 100 倍算力并报告不确定性？",
+          "focus": "Scaling 与外推",
           "topics": [
-            "fnd.ml.learning"
+            "core.pretrain.scaling",
+            "ev.res.scaling",
+            "fnd.ml.statistics"
           ]
         },
         {
-          "question": "解释 Adam 的一阶/二阶矩估计与偏差修正，为什么它对 Transformer 训练有效？",
-          "focus": "优化理论",
-          "topics": [
-            "fnd.ml.optimization"
-          ]
-        },
-        {
-          "question": "如何形式化测试长度外推能力？请区分训练分布内插值与分布外泛化。",
-          "focus": "推理与长度泛化",
+          "question": "Transformer 的表达力、长度泛化与归纳头告诉我们什么？为什么这些理论结论不能直接当作大模型定律？",
+          "focus": "架构理论",
           "topics": [
             "core.arch.theory",
+            "core.arch.attention",
             "core.reasoning.limits"
           ]
         },
         {
-          "question": "RL 理论中的策略梯度方差如何推导？baseline 和 GAE 对偏差-方差的影响是什么？",
-          "focus": "RL 理论",
+          "question": "Rademacher 复杂度、VC 维与 PAC-Bayes 分别如何刻画泛化？为什么它们难以定量解释大模型的泛化？",
+          "focus": "学习理论",
           "topics": [
-            "core.rl.theory"
+            "fnd.ml.learning",
+            "fnd.math.highdim",
+            "fnd.ml.statistics"
           ]
         },
         {
-          "question": "如何设计一个可解释性实验，证明某组神经元与某个能力存在因果关系而非相关？",
+          "question": "解释 Adam 的一阶/二阶矩与偏差修正；临界批大小是什么，为什么大批量训练需要调整学习率或 warmup？",
+          "focus": "优化理论",
+          "topics": [
+            "fnd.ml.optimization",
+            "core.pretrain.optim",
+            "fnd.dl.training"
+          ]
+        },
+        {
+          "question": "SFT、RLHF、DPO 与 RLVR 的目标、数据分布和失效模式有什么区别？如何用等预算实验比较它们？",
+          "focus": "后训练与 RL 基础",
+          "topics": [
+            "core.posttrain.rlhf",
+            "core.posttrain.dpo",
+            "core.rl.rlvr"
+          ]
+        },
+        {
+          "question": "RLVR 提升的是基座模型已有能力的 elicitation，还是扩展了能力上限？如何用 pass@k、多样性与 OOD 实验回答？",
+          "focus": "RL 能力边界",
+          "topics": [
+            "core.rl.rlvr",
+            "core.rl.theory",
+            "core.reasoning.tts"
+          ]
+        },
+        {
+          "question": "探针、归因、SAE 与激活修补分别提供了什么证据？怎样证明一个特征对目标行为有因果作用？",
           "focus": "机制可解释性",
           "topics": [
             "ev.safe.interp",
-            "ev.safe.mech"
+            "ev.safe.mech",
+            "ev.res.experiment"
           ]
         },
         {
-          "question": "小规模实验上观察到 scaling 趋势，你会如何外推到 100 倍算力？需要哪些假设？",
-          "focus": "规模化外推",
+          "question": "一个基准分数持续上涨但被质疑污染或被测的是捷径，你会如何审计它的构念效度、污染与统计不确定性？",
+          "focus": "评估科学",
+          "topics": [
+            "ev.eval.theory",
+            "ev.eval.dynamic",
+            "ev.eval.stats"
+          ]
+        },
+        {
+          "question": "数据配比与数据选择如何研究？从混合律到影响函数/数据归因，哪些结论可以外推，哪些只是相关？",
+          "focus": "数据科学",
+          "topics": [
+            "core.pretrain.mixture",
+            "core.pretrain.quality",
+            "ev.res.experiment"
+          ]
+        },
+        {
+          "question": "KL 正则 RLHF 的最优策略是什么？DPO 如何利用这一结构，又在哪些假设失效时会出问题？",
+          "focus": "对齐理论",
+          "topics": [
+            "core.posttrain.rlhf",
+            "core.posttrain.dpo",
+            "core.posttrain.theory"
+          ]
+        },
+        {
+          "question": "如何设计一个可复现的模型比较实验平台与预注册流程，使独立团队能复跑并复算结论？",
+          "focus": "可复现研究工程",
+          "topics": [
+            "ev.res.repro",
+            "ev.res.experiment",
+            "fnd.eng.python"
+          ]
+        },
+        {
+          "question": "给定小规模实验的三条曲线与相反的大规模排名，你如何判断是超参、数据、长度还是交互效应导致排名反转？",
+          "focus": "规模外推与排名反转",
           "topics": [
             "ev.res.scaling",
-            "core.pretrain.scaling"
+            "core.pretrain.scaling",
+            "ev.res.stats"
           ]
         },
         {
-          "question": "LLM-as-a-judge 的分数漂移如何测量？如何设计盲评与统计检验？",
-          "focus": "评估计量",
+          "question": "如何把“模型在长上下文/多轮 Agent 上更可靠”翻译成一个可证伪假设并设计实验？",
+          "focus": "研究问题定义",
+          "topics": [
+            "ev.res.method",
+            "ev.eval.context",
+            "ev.eval.agent"
+          ]
+        },
+        {
+          "question": "对 LLM-as-a-Judge 的评估结果，你会如何检查位置/长度/自我偏好偏差并设计去偏与人工抽检？",
+          "focus": "裁判与测量一致性",
           "topics": [
             "ev.eval.judge",
-            "ev.eval.stats",
-            "ev.eval.human"
+            "ev.eval.human",
+            "ev.eval.stats"
+          ]
+        },
+        {
+          "question": "研究代理（AI Scientist）生成的论文或想法，你如何验证其新颖性、实验充分性与复现性，并划分责任？",
+          "focus": "自动研究与验证",
+          "topics": [
+            "ev.res.automation",
+            "ev.res.integrity",
+            "ev.safe.science"
           ]
         }
       ],
       "mastery": [
         {
           "level": "入门",
-          "standard": "能复现一篇论文的小规模实验，指出配置差异，并写出包含对照与指标的实验报告。"
+          "standard": "能复现一篇论文的小规模实验，指出配置差异，并写出包含对照、统计口径与局限的实验报告。"
         },
         {
           "level": "独立",
-          "standard": "能提出可证伪假设并独立完成对照、消融、统计分析与可复现工件发布。"
+          "standard": "能提出可证伪假设并独立完成对照、消融、统计分析、可复现工件与结论；能判断常见评测与论文结论的可信度。"
         },
         {
           "level": "进阶",
-          "standard": "能设计跨规模实验区分机制与现象，形成可被同行采纳的方法论或理论结论。"
+          "standard": "能设计跨规模实验区分机制与现象，形成被同行或工程配方采纳的方法论/结论，并指导初/中级研究者。"
         },
         {
           "level": "专家",
-          "standard": "能定义研究议程并组织协作，在开放问题上给出可检验框架并影响领域标准。"
+          "standard": "能定义研究议程与标准，在开放问题上给出可检验框架并组织验证，影响领域方向或公共知识。"
         }
       ],
       "practice": [],
       "sources": [
         "cs336",
+        "cs336-2025",
         "chinchilla-2022",
+        "kaplan-2020",
         "neurips-repro",
-        "kaplan-2020"
+        "ml-repro-checklist"
       ],
-      "prerequisites": [
-        "core.arch.attention",
-        "core.posttrain.reward",
-        "core.posttrain.rlhf",
-        "core.posttrain.sft",
-        "core.pretrain.scaling",
-        "core.pretrain.sources",
-        "core.reasoning.cot",
-        "core.rl.foundations",
-        "core.rl.policy-gradient",
-        "core.token.algorithms",
-        "fnd.dl.neural",
-        "fnd.eng.python",
-        "fnd.nlp.linguistics",
-        "fnd.nlp.lm",
-        "fnd.nlp.seq2seq",
-        "fnd.nlp.words"
-      ]
+      "prerequisites": []
     },
     {
       "id": "multimodal",

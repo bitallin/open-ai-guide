@@ -4,7 +4,7 @@
 
 | 检查 | 结果 |
 | --- | --- |
-| `npm run career:rl:check` | `errors=0 warnings=0`；54 能力 / 89 主题 / 407 单元映射 / 36 题 / 5 路线 / 10 前沿；路径覆盖 89/89 |
+| `npm run career:rl:check` | `errors=0 warnings=0`；54 能力 / 89 主题 / 410 单元映射 / 36 题 / 5 路线 / 10 前沿；路径覆盖 89/89 |
 | `node scripts/career-rl-report.mjs --strict --write` | 生成 `output/career-rl-report.json`；`valid=true` |
 | `node scripts/career-rl-coverage.mjs` | 生成 `docs/careers/rl-engineer/coverage.md`（188 行） |
 | `validateKnowledge` | errors 0 / warnings 0；六领域 / 25 方向 / 228 主题 / 1,022 单元 / 1,590 来源 |
@@ -20,7 +20,7 @@
 
 ## 关键命令输出摘录
 
-- `npm run career:rl:check`：`Career guide: 强化学习工程师` / `capabilities=54 topics=89 units=407 questions=36 roadmaps=5 frontier=10` / `errors=0 warnings=0`。
+- `npm run career:rl:check`：`Career guide: 强化学习工程师` / `capabilities=54 topics=89 units=410 questions=36 roadmaps=5 frontier=10` / `errors=0 warnings=0`。
 - `npm run build`：`[build] 1446 page(s) built` / `[starlight:pagefind] Found 1446 HTML files` / `Complete!`。
 - `npm test`：`tests 78` / `pass 78` / `fail 0`。
 - `npm run test:browser`：退出码 0，`browser checks passed`。

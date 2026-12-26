@@ -7,7 +7,7 @@
 
 | 命令 | 结果 |
 | --- | --- |
-| `node scripts/career-agent-report.mjs --strict --write` | errors 0 / warnings 0；36 能力、87 主题、396 单元、36 题、5 路线、10 前沿、74 依赖（33 硬 / 41 软）、路径覆盖 87/87；写出 `output/career-agent-report.json` |
+| `node scripts/career-agent-report.mjs --strict --write` | errors 0 / warnings 0；36 能力、87 主题、401 单元、36 题、5 路线、10 前沿、74 依赖（33 硬 / 41 软）、路径覆盖 87/87；写出 `output/career-agent-report.json` |
 | `node scripts/career-report.mjs --strict` | errors 0 / warnings 0；预训练指南回归无变化（35 能力、78 主题、352 单元、36 题、10 前沿） |
 | `node scripts/theory-report.mjs --domain apps --strict` | 113/113 单元完整，issues 0；branch 3/3，topic 26/26 |
 | `node scripts/theory-report.mjs --domain apps --write-coverage` | 更新 `docs/apps-theory/coverage.md`（随 3 个新单元更新） |

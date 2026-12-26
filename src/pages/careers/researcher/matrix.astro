@@ -1,0 +1,80 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { model, careerHref, capabilityUnitCount, validateCareer, profile, sections } from '../../../lib/careers-researcher'
+import { url } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/researcher/'), pathLabel: '岗位路径卡 · researcher' }
+---
+
+<Shell title="大模型算法研究员能力矩阵" description={`大模型算法研究员 ${s.capabilities} 项能力在 L1–L4 的掌握要求、检验方式、典型问题与知识主题映射。`}>
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: '大模型算法研究员', href: careerHref() }, { label: '能力矩阵' },
+    ]} />
+    <CareerNav active="matrix" {...nav} />
+    <CareerMeta section="matrix" eyebrow="大模型算法研究员 · 职业指南" updated={profile.updated} href={careerHref} title="能力矩阵：知识、标准与问题的一张表" lead={`${s.capabilities} 项能力 × 4 个资历层级。数字表示该层级对这项能力的要求强度；每行同时给出知识主题、检验任务与对应面试题，便于自评、带教和面试校准。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>读表方法</h2><small>先确定目标层级，再看差距与证据</small></div>
+      <div class="career-rating-legend">
+        {model.ratingScale.map((r) => (
+          <div class={`rating-legend-item r-${r.value}`}><span>{r.value}</span><strong>{r.label}</strong><p>{r.meaning}</p></div>
+        ))}
+      </div>
+      <p class="career-note">“建议等级”是教学建模，不是招聘硬门槛。目标岗位的层级不同：校招/转岗通常看 L1–L2，独立模块 Owner L2，高级/技术负责人 L3，专家/方向负责人 L4。判断时用右侧“检验”要求的具体产出和证据，不用年限或头衔替代；在 RLVR/后训练算法、机制可解释性、评估科学、自动研究与前沿安全等快速变化方向，L3/L4 更看独立判断与可复现证据。</p>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>完整能力矩阵</h2><small>按领域分组；横向滚动查看全部列</small></div>
+      <div class="table-wrap">
+        <table class="career-table career-matrix">
+          <thead>
+            <tr>
+              <th>能力</th><th>分类</th><th>L1</th><th>L2</th><th>L3</th><th>L4</th><th>主题</th><th>检验任务</th><th>典型问题</th>
+            </tr>
+          </thead>
+          {model.domains.map((d) => (
+            <tbody>
+              <tr class="matrix-group"><th colspan="9">{d.title} · {d.modules.reduce((n, m) => n + m.capabilities.length, 0)} 项</th></tr>
+              {d.modules.flatMap((m) => m.capabilities).map((c) => (
+                <tr>
+                  <th scope="row"><span class="career-id">{c.id.replace('RSR-', '')}</span> <a href={careerHref('competency') + '#cap-' + c.id}>{c.title}</a></th>
+                  <td><span class={`imp-badge imp-${c.importance}`}>{model.importanceDefinitions[c.importance].title}</span></td>
+                  {c.rating.map((v) => (
+                    <td class={`matrix-cell r-${v}`}><span>{v}</span><small>{model.ratingScale[v].label}</small></td>
+                  ))}
+                  <td><strong>{c.topics.length}</strong><br/><small>{capabilityUnitCount(c)} 单元</small></td>
+                  <td><small>{c.check}</small></td>
+                  <td><div class="chip-row">{c.questions.map((q) => <a href={careerHref('interview') + '#q-' + q}>{q}</a>)}</div></td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>按目标层级自评</h2><small>把“我大概会”换成可检查的证据</small></div>
+      <div class="career-three">
+        <div class="career-card"><h3>L1 起步</h3><p><strong>看</strong>：所有必学能力是否达到 2（应用），还是只停在 1（认知）？</p><p><strong>证据</strong>：能解释概率/优化/学习理论的基本结论、Transformer 与预训练目标、Scaling Laws、SFT/DPO/RLHF/RLVR、策略梯度/GAE/GRPO 与 pass@k、探针/SAE/因果干预、评估构念与统计功效、预注册/对照/复现；能推导关键公式并设计小规模消融。</p><p><strong>优先补</strong>：C01–C05、C07、C11–C13、C15、C18–C20、C23–C25、C27、C30、C34、C36–C38、C41–C46。</p></div>
+        <div class="career-card"><h3>L2 独立</h3><p><strong>看</strong>：必学能力是否至少达到 2，关键能力是否达到 3？</p><p><strong>证据</strong>：独立完成研究闭环（可证伪假设、预注册、预算匹配消融、统计分析与可复现工件）；能定位 RLVR 失效、评估污染/裁判偏差、训练异常与规模翻转；能审计机制证据并写出模型卡/数据卡与局限。</p><p><strong>优先补</strong>：C06、C08–C09、C14、C16–C17、C21–C22、C26、C28、C31–C33、C35、C39–C40、C47–C49、C51、C53–C54、C56–C57。</p></div>
+        <div class="career-card"><h3>L3 高级</h3><p><strong>看</strong>：重点能力达到 2–3、必学达到 3–4，能否在不确定下定义子方向并带动跨团队研究？</p><p><strong>证据</strong>：主导跨规模/跨任务研究议程，设计 RL scaling、数据配比/归因、评估体系或机制审计方案；能在争议中给出可检验框架、处理负结果与安全/伦理取舍，并带教初/中级研究员。</p><p><strong>优先补</strong>：C10、C29、C50、C52、C55，并在已有必学/重点上做跨领域项目与发表/落地证据。</p></div>
+      </div>
+      <div class="career-callout">
+        <h3>自评记录模板</h3>
+        <p>对每项目标能力写四行：目标等级；当前证据（链接到评估报告/设计评审/事故复盘/上线指标）；差距原因；下一次可验证动作与截止时间。没有证据的“会”按 0 计，有证据的“做过”按能否独立复现与能否解释失败判断 2 或 3。</p>
+        <a class="button" href={careerHref('outcomes')}>对照阶段学习成果</a>
+      </div>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('outcomes')}>学习成果与门禁</a> <a href={careerHref('interview')}>面试体系</a> <a href={careerHref('roadmap')}>学习路线</a>
+    </aside>
+  </div>
+</Shell>

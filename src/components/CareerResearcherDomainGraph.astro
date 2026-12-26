@@ -1,0 +1,58 @@
+---
+const nodes = [
+  { id: 'foundations', label: '数学理论', x: 10 },
+  { id: 'pretraining', label: '架构预训练', x: 155 },
+  { id: 'posttraining', label: '后训练对齐', x: 300 },
+  { id: 'reasoning', label: '推理与 RL', x: 445 },
+  { id: 'interpretability', label: '可解释性', x: 590 },
+  { id: 'evaluation', label: '评估测量', x: 735 },
+  { id: 'science', label: '研究科学', x: 880 },
+  { id: 'automation', label: '自动研究', x: 1025 },
+  { id: 'extension', label: '前沿扩展', x: 1170 },
+]
+const w = 115
+const center = (x: number) => x + w / 2
+const arcs: Array<[number, number, number]> = [
+  [67.5, 212.5, 246], [67.5, 647.5, 328],
+  [212.5, 357.5, 250], [212.5, 502.5, 274], [212.5, 647.5, 296], [212.5, 792.5, 310], [212.5, 1227.5, 330],
+  [357.5, 502.5, 264], [357.5, 1227.5, 324],
+  [502.5, 647.5, 272], [502.5, 792.5, 292], [502.5, 937.5, 308], [502.5, 1227.5, 326],
+  [647.5, 792.5, 270], [647.5, 1227.5, 320],
+  [792.5, 937.5, 282], [792.5, 1227.5, 314],
+  [937.5, 1082.5, 288], [937.5, 1227.5, 302],
+]
+---
+
+<figure class="career-graph">
+  <svg viewBox="0 0 1300 360" role="img" aria-labelledby="rsr-graph-title rsr-graph-desc">
+    <title id="rsr-graph-title">大模型算法研究员能力领域依赖图</title>
+    <desc id="rsr-graph-desc">主干从数学与理论工具依次流向模型架构与预训练科学、后训练与对齐算法、推理/RRL 与测试时计算、可解释性与模型机制、评估与测量科学、研究设计与实验科学、研究自动化与科学发现、前沿扩展与协同设计；虚线表示跨领域依赖：数学理论到预训练、可解释性与前沿扩展，架构预训练到后训练、推理、可解释性、评估与前沿扩展，后训练到推理与前沿扩展，推理与 RL 到可解释性、评估、自动研究与前沿扩展，可解释性到评估与前沿扩展，评估到研究科学、自动研究与前沿扩展，研究科学到自动研究与前沿扩展。</desc>
+    <defs>
+      <marker id="rsr-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker>
+    </defs>
+    <g class="career-graph-edges" fill="none" stroke="currentColor" stroke-width="1.8" marker-end="url(#rsr-arrow)">
+      {nodes.slice(0, -1).map((n, i) => (
+        <line x1={n.x + w} y1="104" x2={nodes[i + 1].x - 4} y2="104" />
+      ))}
+      {arcs.map(([x1, x2, y]) => (
+        <path d={`M${x1} 168 C${x1} ${y}, ${x2} ${y}, ${x2} 172`} stroke-dasharray="6 5" />
+      ))}
+    </g>
+    <g class="career-graph-nodes">
+      {nodes.map((n) => (
+        <g>
+          <rect x={n.x} y="72" width={w} height="64" rx="12" />
+          <text x={center(n.x)} y="97" text-anchor="middle" class="node-title">{n.label}</text>
+          <text x={center(n.x)} y="116" text-anchor="middle" class="node-id">{n.id}</text>
+        </g>
+      ))}
+    </g>
+    <g class="career-graph-legend">
+      <line x1="16" y1="344" x2="56" y2="344" stroke="currentColor" stroke-width="1.8" />
+      <text x="64" y="348">相邻领域主干</text>
+      <line x1="210" y1="344" x2="250" y2="344" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 5" />
+      <text x="258" y="348">跨领域依赖（部分主要路径，完整边见下表）</text>
+    </g>
+  </svg>
+  <figcaption>按学习阶段排列的领域主干与跨领域连接；箭头表示“先学左边，再到右边”。前沿扩展（多模态、Agent、具身、系统协同与前沿安全）可与自动研究并行学习，但都需要前序领域作为判断基础。</figcaption>
+</figure>

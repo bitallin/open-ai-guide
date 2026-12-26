@@ -119,7 +119,7 @@
     core.pretrain.sources 数据来源与分布 · 5 单元  ← core.token.algorithms、fnd.nlp.linguistics
     core.pretrain.quality 数据清洗与质量控制 · 4 单元  ← core.pretrain.sources
     core.pretrain.dedup 去重、污染与隐私 · 4 单元  ← core.pretrain.sources、core.pretrain.quality
-    core.pretrain.mixture 数据选择、配比与课程 · 4 单元  ← core.pretrain.sources、core.pretrain.quality
+    core.pretrain.mixture 数据选择、配比与课程 · 5 单元  ← core.pretrain.sources、core.pretrain.quality
     core.pretrain.scaling Scaling Laws · 5 单元  ← core.pretrain.objective、fnd.math.probability
     core.pretrain.optim 训练优化与稳定性 · 5 单元  ← fnd.ml.optimization、fnd.dl.training
     core.pretrain.batch 训练样本组织 · 4 单元  ← core.pretrain.objective、core.token.algorithms
@@ -133,7 +133,7 @@
     core.posttrain.reward 奖励建模与偏好数据 · 4 单元  ← core.posttrain.sft、fnd.math.probability
     core.posttrain.rlhf RLHF 与 RLAIF · 4 单元  ← core.posttrain.reward、core.posttrain.sft
     core.posttrain.dpo 直接偏好优化 · 4 单元  ← core.posttrain.rlhf、fnd.math.probability
-    core.posttrain.peft 参数高效微调与蒸馏 · 4 单元  ← core.posttrain.sft、fnd.dl.neural
+    core.posttrain.peft 参数高效微调与蒸馏 · 5 单元  ← core.posttrain.sft、fnd.dl.neural
     core.posttrain.theory 对齐理论与规范 · 4 单元  ← core.posttrain.rlhf、fnd.ml.learning
     core.posttrain.behavior 行为控制与安全后训练 · 5 单元  ← core.posttrain.rlhf、core.posttrain.dpo
     core.posttrain.eval 后训练评估与能力回退 · 5 单元  ← core.posttrain.sft、fnd.ml.statistics
@@ -147,13 +147,13 @@
     core.rl.policy-opt 策略优化算法家族 · 4 单元  ← core.rl.llm-rl、core.rl.policy-gradient
     core.rl.credit 信用分配、探索与多轮 RL · 4 单元  ← core.rl.policy-gradient、core.rl.llm-rl
     core.rl.agentic Agentic RL 与环境 · 5 单元  ← core.rl.rlvr、core.rl.credit
-    core.rl.theory RL 理论、方差与稳定性 · 6 单元  ← core.rl.policy-gradient、core.rl.foundations、fnd.math.probability
+    core.rl.theory RL 理论、方差与稳定性 · 7 单元  ← core.rl.policy-gradient、core.rl.foundations、fnd.math.probability
   推理能力与 Test-Time Scaling  #reasoning
     core.reasoning.cot 思维链与提示式推理 · 4 单元  ← core.pretrain.objective、core.posttrain.sft
     core.reasoning.search 采样、搜索与自洽 · 4 单元  ← core.reasoning.cot、fnd.math.probability
     core.reasoning.supervision 过程监督与结果监督 · 4 单元  ← core.reasoning.cot、core.posttrain.reward
     core.reasoning.rl 推理强化学习 · 4 单元  ← core.posttrain.rlhf、core.rl.rlvr、core.rl.policy-opt
-    core.reasoning.tts Test-Time Scaling · 4 单元  ← core.reasoning.search、core.reasoning.cot
+    core.reasoning.tts Test-Time Scaling · 5 单元  ← core.reasoning.search、core.reasoning.cot
     core.reasoning.verifier 验证器与自我修正 · 4 单元  ← core.reasoning.supervision、core.posttrain.reward
     core.reasoning.limits 推理边界与忠实性 · 4 单元  ← core.reasoning.cot
     core.reasoning.tools 程序执行与工具增强推理 · 4 单元  ← core.reasoning.cot、agt.harness.tools
@@ -311,7 +311,7 @@ Agent 智能体  /learn/agents/
     ev.safe.capability 危险能力、评估感知与策略行为 · 4 单元  ← ev.safe.harm、ev.safe.alignment
     ev.safe.multimodal 多模态安全：视觉、音频与跨模态攻击 · 4 单元  ← ev.safe.attack、ev.safe.defense、core.mm.vlm
   科学研究方法与实验理论  #res
-    ev.res.method 研究问题、假设与可证伪性 · 4 单元  ← fnd.ml.statistics
+    ev.res.method 研究问题、假设与可证伪性 · 5 单元  ← fnd.ml.statistics
     ev.res.experiment 对照实验、消融与混杂 · 5 单元  ← ev.res.method、fnd.ml.statistics
     ev.res.stats 统计推断与效应量 · 5 单元  ← fnd.ml.statistics
     ev.res.repro 可复现性与实验管理 · 5 单元  ← fnd.eng.python、ev.res.experiment

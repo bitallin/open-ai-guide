@@ -1,0 +1,2475 @@
+{
+  "updated": "2026-12-26",
+  "importanceDefinitions": {
+    "must": {
+      "title": "必学",
+      "definition": "岗位底线。缺了它，实验结论不可信、论文结论站不住或无法与工程团队交接；L2 起必须达到“能应用”（评级 ≥2）。"
+    },
+    "focus": {
+      "title": "重点",
+      "definition": "形成研究区分度与独立选题能力的核心；L3 起必须达到“能应用”（评级 ≥2）。"
+    },
+    "advanced": {
+      "title": "进阶",
+      "definition": "面向高级/专家研究员的专门方向，建立在必学与重点之上；L4 必须达到能应用。"
+    },
+    "elective": {
+      "title": "选修",
+      "definition": "按研究兴趣与团队方向展开的领域扩展，用于拓宽视野与跨领域迁移；L4 必须达到能应用。"
+    }
+  },
+  "levels": [
+    {
+      "id": "L1",
+      "name": "入门研究者",
+      "alias": "Research Intern / Junior Researcher",
+      "scope": "在明确问题与导师指导下完成单点实验、复现、文献整理或评测实现；对已有结论做核查而不是提出新主张。",
+      "autonomy": "需要给定研究问题、基线与指标；在评审下修改实验方案。",
+      "deliverable": "可复现的小规模实验记录、文献证据表、评测脚本与结果报告。",
+      "evidence": "能解释实验设计中的对照与指标；能读出论文表格里的混杂与缺口；能复现一个已有小规模结果。",
+      "boundary": "不独立设定研究方向、不对外宣称普适结论、不单独签署发布或安全结论。"
+    },
+    {
+      "id": "L2",
+      "name": "独立研究员",
+      "alias": "Research Scientist / Senior Researcher",
+      "scope": "提出可证伪假设并独立完成一个研究闭环：文献—假设—预注册—对照/消融—统计—复现工件—结论与局限。",
+      "autonomy": "在方向内自主选题与迭代；能召集小范围评审并回应质疑。",
+      "deliverable": "论文级实验报告/技术报告、可复用评测或数据/模型分析工具、可复现配置与日志。",
+      "evidence": "至少一个被同行评审或团队采纳的结果，附带预算匹配基线、效应量与置信区间、失败案例与复现说明。",
+      "boundary": "不单独决定团队研究议程、不替代产品/安全/法务做发布决定。"
+    },
+    {
+      "id": "L3",
+      "name": "高级研究员",
+      "alias": "Senior / Staff Research Scientist",
+      "scope": "定义子方向：识别关键开放问题，设计跨规模/跨任务的研究规划，权衡科学价值、算力成本与风险，带教初/中级研究员。",
+      "autonomy": "在不确定下自主设定假设优先级、停止规则与资源申请；对跨团队项目负技术责任。",
+      "deliverable": "子方向研究议程与路线图、被生产配方或标准采纳的方法、可复用的实验/评估平台、带教与评审记录。",
+      "evidence": "能用小规模证据预测并指导大规模实验；能解释失败并调整议程；成果改变团队决策或形成公开共识。",
+      "boundary": "不单独承担组织级战略、合规或安全最终裁决；跨团队优先级需与产品/安全/Infra 共同决定。"
+    },
+    {
+      "id": "L4",
+      "name": "专家/方向负责人",
+      "alias": "Principal Scientist / Research Lead",
+      "scope": "定义并组织一个研究领域：提出议程、配置资源、建立标准与方法论，在开放问题上给出可检验框架并影响领域方向。",
+      "autonomy": "长期研究组合决策；跨组织协作；对方法、标准与人才判断负责。",
+      "deliverable": "领域研究议程与标准、里程碑级成果、培养出独立研究者、对外技术报告与公共影响。",
+      "evidence": "提出被独立团队验证或采纳的机制/结论；在争议问题上给出可复现证据与决策；建立可延续的研究体系。",
+      "boundary": "不以个人判断替代治理流程；对高风险能力的发布决定仍需组织治理、安全与法务的共同签署。"
+    }
+  ],
+  "ratingScale": [
+    {
+      "value": 0,
+      "label": "未涉及",
+      "meaning": "不需要理解该能力，或仅需知道其存在。"
+    },
+    {
+      "value": 1,
+      "label": "能认知",
+      "meaning": "能解释概念、适用条件与边界，在协助下读懂相关材料。"
+    },
+    {
+      "value": 2,
+      "label": "能应用",
+      "meaning": "能在给定任务中独立使用该能力产出正确结果，并解释关键取舍。"
+    },
+    {
+      "value": 3,
+      "label": "能主导",
+      "meaning": "能在不确定下设计方法/实验、处理异常并带教他人，对结果负责。"
+    },
+    {
+      "value": 4,
+      "label": "能定义",
+      "meaning": "能定义标准、提出新框架或方法，影响团队与领域方向。"
+    }
+  ],
+  "domains": [
+    {
+      "id": "foundations",
+      "title": "数学与理论工具",
+      "short": "数理基础",
+      "question": "怎样用概率、信息论、优化与学习理论的语言，把模型现象写成可分析、可反驳的对象？",
+      "summary": "研究员的第一个差别不在“记住更多算法”，而在能否把现象翻译成数学对象：优化目标、估计量、复杂度、泛化界或因果图。本领域覆盖线性代数与高维几何、概率集中不等式与统计推断、信息论、优化与学习理论，以及因果与分布偏移，让后续的架构、预训练、RL、评估与研究设计都有统一语言。",
+      "modules": [
+        {
+          "id": "foundations.math",
+          "title": "分析与概率工具",
+          "question": "高维、随机、有限样本下，哪些直觉会失效、哪些界仍然成立？",
+          "capabilities": [
+            {
+              "id": "RSR-C01",
+              "title": "线性代数、谱分析与高维几何",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "fnd.math.linear",
+                "fnd.math.highdim",
+                "fnd.math.calculus"
+              ],
+              "statement": "能用矩阵分解、谱范数、条件数与高维几何解释注意力、低秩结构、表示塌缩与数值稳定性。",
+              "objective": "能推导 softmax 交叉熵梯度、谱范数界与随机矩阵/集中现象，并用条件数与维度判断数值与泛化风险。",
+              "check": "给定一个注意力矩阵或残差流表示，写出其谱/秩性质，构造一个高维几何反例说明低维直觉为何失效，并给出可测指标。",
+              "failure": "把矩阵维度与条件数当实现细节；不理解低秩/谱论证，遇到秩塌缩、表示坍缩或数值爆炸时无法提出机制假设。",
+              "questions": [
+                "F03",
+                "D04"
+              ]
+            },
+            {
+              "id": "RSR-C02",
+              "title": "概率论、集中不等式与统计推断",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "fnd.math.probability",
+                "fnd.math.highdim",
+                "fnd.ml.statistics"
+              ],
+              "statement": "能用概率分布、集中不等式、抽样分布与置信区间刻画随机实验的不确定性，为后续统计推断奠定基础。",
+              "objective": "能区分样本分布与总体、推导 Hoeffding/McDiarmid 等界，并为评估与缩放拟合写出正确的抽样单位与不确定性口径。",
+              "check": "给定同一批评测题目的多次采样，正确识别独立单位，计算 95% 置信区间并解释为什么把重复采样当独立样本会低估方差。",
+              "failure": "把点估计当成真值、把题目当独立样本；混淆标准误与标准差；忽略分层/配对结构导致置信区间过窄。",
+              "questions": [
+                "F04",
+                "D06"
+              ]
+            },
+            {
+              "id": "RSR-C03",
+              "title": "信息论：熵、KL 与互信息",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "fnd.math.information",
+                "core.pretrain.objective",
+                "core.rl.theory"
+              ],
+              "statement": "能用熵、交叉熵、KL、互信息分析语言模型目标、蒸馏、RLHF 正则与表示学习中的信息流。",
+              "objective": "能从信息论推导交叉熵/困惑度关系、KL 正则最优策略与互信息瓶颈，并解释它们对训练目标与评估口径的含义。",
+              "check": "手推 KL 正则目标的闭式最优策略，解释 β 的作用；说明为什么困惑度不能跨分词器直接比较并给出 bits-per-byte 修正。",
+              "failure": "把 KL 当作距离（它不对称且不满足三角不等式）；把困惑度跨词表直接比较；说不清熵坍缩与 KL 约束的关系。",
+              "questions": [
+                "P06",
+                "D05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "foundations.optim",
+          "title": "优化与学习理论",
+          "question": "梯度方法为什么在过参数化网络上有效，泛化界又能解释到什么程度？",
+          "capabilities": [
+            {
+              "id": "RSR-C04",
+              "title": "优化理论、SGD/Adam 与收敛分析",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "fnd.ml.optimization",
+                "fnd.dl.theory",
+                "core.pretrain.optim"
+              ],
+              "statement": "能推导梯度下降/SGD/Adam 的更新与收敛条件，理解动量、偏差修正、自适应学习率与学习率调度的作用。",
+              "objective": "能写出凸与非凸假设下的收敛率、Adam 偏差修正与 AdamW 解耦权重衰减，并把临界批大小与学习率缩放联系起来。",
+              "check": "手推 Adam 偏差修正与一阶/二阶矩更新；给定批大小与梯度噪声尺度，估算临界批大小与配套学习率调整并说明假设。",
+              "failure": "只会背“Adam 好用”；把自适应学习率当作无条件加速；解释不了大批量训练为何需要调学习率或 warmup。",
+              "questions": [
+                "F05",
+                "D04"
+              ]
+            },
+            {
+              "id": "RSR-C05",
+              "title": "学习理论、泛化与过参数化",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "fnd.ml.learning",
+                "fnd.math.highdim",
+                "fnd.ml.statistics"
+              ],
+              "statement": "能区分 PAC、VC、Rademacher、稳定性与 PAC-Bayes 等泛化工具，理解它们与深度网络实践之间的差距。",
+              "objective": "能写出经典泛化界的形式与假设，解释双下降、隐式正则、最小范数解与压缩界对“大模型为何泛化”的启示与局限。",
+              "check": "给定一个泛化界，检查其假设是否满足、数量级是否有信息量；解释双下降与过参数化下经典界的失败并给出替代解释。",
+              "failure": "把 Rademacher 界当作对大模型的定量解释；把训练损失低等同于泛化好；混淆插值阈值与泛化阈值。",
+              "questions": [
+                "F04",
+                "P05"
+              ]
+            },
+            {
+              "id": "RSR-C06",
+              "title": "因果推断、分布偏移与 OOD 识别",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "fnd.ml.causal",
+                "fnd.ml.shift",
+                "ev.res.experiment"
+              ],
+              "statement": "能用因果图、潜在结果与分布偏移分类区分相关与因果，判断一个模型比较在什么条件下可识别、可外推。",
+              "objective": "能写出后门准则/潜在结果/do-演算的基本用法，区分协变量、标签与概念偏移，并为 OOD 评估写出明确的目标分布与假设。",
+              "check": "给定一个“新方法在分布内更好”的实验，画出因果图，指出至少三个混杂或偏移来源，并设计可区分它们的实验或准实验。",
+              "failure": "把相关当因果、把换数据分布当 OOD 的充分条件；用随机种子代替随机化；忽略选择偏差与测量噪声。",
+              "questions": [
+                "S06",
+                "P04"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pretraining",
+      "title": "模型架构与预训练科学",
+      "short": "架构预训练",
+      "question": "Transformer、MoE、扩散与 Scaling Laws 为什么有效，数据、目标、优化如何共同决定基座能力？",
+      "summary": "本领域是研究员对“基座从何而来”的科学理解：架构组件与理论分析、预训练目标与训练配方、Scaling Laws 与算力最优外推、训练稳定性与数值、长上下文与 mid-training、数据配比/质量/去重/合成、以及分词与表示。重点不是复述结构，而是能提出可检验的机制假设并设计预算匹配实验。",
+      "modules": [
+        {
+          "id": "pretraining.arch",
+          "title": "架构设计与分析",
+          "question": "注意力、位置、MoE 与生成范式各自解决了什么，代价与边界在哪里？",
+          "capabilities": [
+            {
+              "id": "RSR-C07",
+              "title": "Transformer 组件、注意力与位置编码",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.arch.attention",
+                "core.arch.position",
+                "core.arch.block"
+              ],
+              "statement": "能解释 QKV 注意力、多头、位置编码、残差与归一化的计算与动机，并分析其参数/计算/长度行为。",
+              "objective": "能从计算图出发推导注意力复杂度、KV 缓存显存与 RoPE 性质，比较 MHA/MQA/GQA/MLA 与 Pre/Post-LN 等设计取舍。",
+              "check": "给定上下文长度、层数、头数与精度，估算注意力 FLOPs 与 KV 缓存；设计一个消融区分位置编码与归一化对长上下文失败的影响。",
+              "failure": "把架构选择当“风格问题”；不能从计算/统计角度解释收益；忽略长上下文与推理成本带来的约束。",
+              "questions": [
+                "F03"
+              ]
+            },
+            {
+              "id": "RSR-C08",
+              "title": "表达能力、长度泛化与 Transformer 理论",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.arch.theory",
+                "core.arch.efficient",
+                "core.reasoning.limits"
+              ],
+              "statement": "能使用表达力、电路复杂度、归纳头与长度泛化等理论工具分析 Transformer 的能力边界与失败模式。",
+              "objective": "能解释 RASP/电路类、秩塌缩、归纳头与捷径学习，并设计最小反例实验区分“没学到算法”与“分布外泛化失败”。",
+              "check": "给定一个长度外推失败的现象，提出至少两个机制假设（位置编码、注意力模式、捷径/训练分布），并为每个假设写出最小可证伪实验。",
+              "failure": "把理论结论直接当大模型定律；只引用“表达力强/弱”而不给出假设、构造或边界条件。",
+              "questions": [
+                "F03",
+                "S01"
+              ]
+            },
+            {
+              "id": "RSR-C09",
+              "title": "MoE、高效序列建模与架构家族",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.arch.moe",
+                "core.arch.families",
+                "core.arch.efficient"
+              ],
+              "statement": "能分析 MoE 路由/负载均衡、稀疏与线性注意力、SSM/混合架构的效率—能力权衡及训练/推理约束。",
+              "objective": "能比较稀疏激活与稠密模型的参数/算力/显存关系，解释路由崩溃、专家并行与长序列建模的机制与评估口径。",
+              "check": "给定总参数、激活参数、专家数与 token 数，估算计算量与通信瓶颈；设计一个受控实验比较稀疏注意力与全注意力在长上下文的收益与代价。",
+              "failure": "只看总参数不看激活参数；忽略负载均衡与通信成本；把单一任务的效率收益外推为普适架构优势。",
+              "questions": [
+                "F03",
+                "SD03"
+              ]
+            },
+            {
+              "id": "RSR-C10",
+              "title": "扩散、并行解码与生成式架构",
+              "importance": "elective",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "core.arch.diffusion",
+                "fnd.dl.diffusion",
+                "core.mm.generation"
+              ],
+              "statement": "能解释扩散/流匹配与自回归生成的目标差异、并行解码与训练目标，以及它们对语言与多模态建模的启示。",
+              "objective": "能写出扩散/流匹配的基本目标与采样步骤，比较自回归与扩散语言模型在似然、并行性、长程一致性与评估上的取舍。",
+              "check": "设计一个比较自回归与扩散/并行解码模型在相同参数量与预算下的实验，明确指标（质量、延迟、多样性、似然）、基线与统计口径。",
+              "failure": "把扩散模型的图像经验直接套到文本；忽略似然与采样质量的评估差异；用离线指标替代端到端成本。",
+              "questions": [
+                "P03",
+                "FU04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pretraining.train",
+          "title": "预训练目标、优化与缩放",
+          "question": "预训练目标、优化动力学与 Scaling Laws 如何共同决定大模型的表现与可预测性？",
+          "capabilities": [
+            {
+              "id": "RSR-C11",
+              "title": "预训练目标、批次组织与训练配方",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.objective",
+                "core.pretrain.batch",
+                "core.pretrain.reports"
+              ],
+              "statement": "能解释自回归/MLM/FIM/MTP 等目标及其偏差，理解批次组织、序列打包与训练配方对优化与评估的影响。",
+              "objective": "能比较不同预训练目标的似然/效率/能力取舍，设计目标消融并解释为何技术报告中的配方差异会混淆结论。",
+              "check": "给定一个“新目标更好”的稿件，列出至少五个需要控制/报告的要素（数据、token 数、算力、目标归一化、评估协议、种子），并设计等预算对照。",
+              "failure": "把目标函数的差别与数据/算力差别混在一起；只看验证困惑度不看下游与公平比较；忽略归一化方式。",
+              "questions": [
+                "F01",
+                "P01"
+              ]
+            },
+            {
+              "id": "RSR-C12",
+              "title": "Scaling Laws、算力最优与数据受限外推",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.scaling",
+                "ev.res.scaling",
+                "core.pretrain.midtrain"
+              ],
+              "statement": "能拟合与批判性解读 Scaling Laws，推导计算最优配比，并在数据受限、MoE、推理成本等修正下做外推与不确定性评估。",
+              "objective": "能写出 L(N,D)=E+A/N^α+B/D^β 与 C≈6ND 的约束优化，解释 Kaplan/Chinchilla 结论差异、拟合区间与外推失效条件。",
+              "check": "给定 6 个小规模实验的 (N,D,L)，拟合幂律并外推到 100 倍算力；报告置信区间、假设与一个能证伪外推的检验点。",
+              "failure": "把幂律外推当保证；忽略学习率日程/分词器/数据分布的混杂；只看平均损失不看下游指标与分布变化。",
+              "questions": [
+                "F02",
+                "P01",
+                "D01",
+                "SD03"
+              ]
+            },
+            {
+              "id": "RSR-C13",
+              "title": "训练稳定性、优化器与数值精度",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.optim",
+                "sys.hw.precision",
+                "fnd.dl.training"
+              ],
+              "statement": "能解释 loss spike、梯度爆炸、精度溢出与优化器状态失败的机制，并设计诊断与稳定化方案。",
+              "objective": "能分析梯度裁剪、QK-Norm、RMSNorm、学习率 warmup/冷却、bf16/fp8 缩放与主权重精度对稳定性的作用与代价。",
+              "check": "给定一次含 loss spike 的训练日志，列出三个机制假设（数据/学习率/数值/架构）并给出区分指标、最小干预与回滚方案。",
+              "failure": "只会说“调小学习率”；把数值稳定性与算法稳定性混为一谈；忽略低精度与分布式实现引入的差异。",
+              "questions": [
+                "F05",
+                "S04"
+              ]
+            },
+            {
+              "id": "RSR-C14",
+              "title": "长上下文、Mid-training 与持续预训练",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.pretrain.midtrain",
+                "sys.train.longctx",
+                "core.arch.efficient"
+              ],
+              "statement": "能解释长上下文扩展、退火/mid-training 数据混合与持续预训练的目标、证据与遗忘风险。",
+              "objective": "能设计长上下文与 mid-training 的受控实验，区分“位置外推”“数据混合”“目标变化”与“评估口径”带来的收益。",
+              "check": "给定一个长上下文模型在 128K 通过率提升的报告，设计实验区分训练长度、RoPE 缩放、数据混合与评估污染的影响。",
+              "failure": "把 mid-training 当作超参数微调；不评估旧能力遗忘；用单一长度点替代完整上下文评估。",
+              "questions": [
+                "S01",
+                "SD03"
+              ]
+            },
+            {
+              "id": "RSR-C15",
+              "title": "数据配比、质量、去重与数据选择",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.mixture",
+                "core.pretrain.quality",
+                "core.pretrain.dedup"
+              ],
+              "statement": "能分析数据来源、质量过滤、去重、配比与选择方法（启发式、重要性重采样、混合律、DoReMi 等）的机制与偏差。",
+              "objective": "能设计数据消融区分质量、多样性、配比与规模效应，解释混合律拟合与外推的条件、数据归因与污染风险。",
+              "check": "给定一个“新配比提升困惑度”的实验，指出数据泄漏、评测集污染、配比—算力耦合等至少三个混杂，并设计干净的配比消融。",
+              "failure": "把清洗规则当好坏二元；忽略去重对分布与评测的影响；把配比收益归因于单一数据源。",
+              "questions": [
+                "P05",
+                "SD04"
+              ]
+            },
+            {
+              "id": "RSR-C16",
+              "title": "合成数据、自训练与数据循环",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.pretrain.synthetic",
+                "core.pretrain.sources",
+                "ev.res.integrity"
+              ],
+              "statement": "能分析合成数据的生成、过滤、验证与规模律，理解模型崩溃、分布收窄、自消费偏差与数据循环的机制。",
+              "objective": "能设计合成数据的生成/过滤/混合协议与收益/风险实验，识别合成数据污染评测或放大偏差的路径。",
+              "check": "设计一个比较“真实数据 vs 合成数据混合”的受控实验，定义多样性/尾部覆盖/污染检查与总体收益判据。",
+              "failure": "认为合成数据“免费且无限”；只测目标能力不测分布收窄与遗忘；忽略合成来源与验证器偏差。",
+              "questions": [
+                "P05",
+                "SD04"
+              ]
+            },
+            {
+              "id": "RSR-C17",
+              "title": "分词、词表与表示学习",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.token.algorithms",
+                "core.token.vocab",
+                "core.token.repr"
+              ],
+              "statement": "能分析分词算法、词表大小、语言覆盖与压缩率对模型能力、成本与评估的影响，并理解表示学习的可解释结构。",
+              "objective": "能解释 BPE/Unigram/字节级回退的差异，计算压缩率与跨分词器比较的陷阱，设计词表消融与表示分析方法。",
+              "check": "给定两套分词器的困惑度结果，说明为何不能直接比较，写出 bits-per-byte 换算并设计词表大小消融。",
+              "failure": "忽略分词器对评测与跨语言能力的影响；把词表大小当无关紧要的选择；表示分析只做可视化不给因果证据。",
+              "questions": [
+                "D05",
+                "SD04"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "posttraining",
+      "title": "后训练与对齐算法",
+      "short": "后训练对齐",
+      "question": "SFT、奖励建模、DPO 与 RLHF/RLAIF 如何把基座模型变成可用且可控的模型，理论假设与失效在哪？",
+      "summary": "本领域覆盖从指令微调到偏好学习、奖励建模、DPO、在线 RLHF/RLAIF、可扩展监督与对齐理论，并强调后训练评估、能力回退与数据混合。研究员需要在算法目标、数据分布、假设边界与评估证据之间建立联系，而不只是复现训练脚本。",
+      "modules": [
+        {
+          "id": "posttraining.align",
+          "title": "监督微调与偏好学习",
+          "question": "SFT、指令数据与偏好优化如何塑造模型行为，数据与目标假设如何检验？",
+          "capabilities": [
+            {
+              "id": "RSR-C18",
+              "title": "监督微调、指令数据与能力适配",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.posttrain.sft",
+                "core.posttrain.peft",
+                "core.posttrain.eval"
+              ],
+              "statement": "能解释 SFT 的数据构造、损失、混合与灾难性遗忘问题，并分析参数高效微调、蒸馏与适配器的机制与取舍。",
+              "objective": "能设计指令数据的配比/去重/难易分层与 SFT 消融，解释能力回退、格式偏置与数据暴露偏差，并用评估证据判断收益。",
+              "check": "给定一个 SFT 后通用能力下降的报告，列出数据配比、训练轮数、学习率、格式模板与评估方式五类假设并设计区分实验。",
+              "failure": "把 SFT 当作“喂更多数据”；只追任务分数不测通用能力与安全回退；忽略模板与数据泄漏。",
+              "questions": [
+                "P06",
+                "SD06"
+              ]
+            },
+            {
+              "id": "RSR-C19",
+              "title": "奖励建模、偏好优化与 DPO 理论",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.posttrain.reward",
+                "core.posttrain.dpo",
+                "core.posttrain.theory"
+              ],
+              "statement": "能推导 Bradley–Terry 奖励模型、DPO 及 KL 正则最优策略关系，并理解偏好数据的假设与失效条件。",
+              "objective": "能推导 DPO 损失与隐式奖励，解释偏好可辨识性、参考策略支撑与长度偏置，并设计奖励/偏好数据审计。",
+              "check": "从 KL 正则 RLHF 目标推导最优策略与 DPO 损失；指出一个会使偏好比较失效的混杂（长度/位置/同源模型）并说明审计方法。",
+              "failure": "把 DPO 当作无条件优于 RLHF；忽略偏好数据分布与长度偏差；说不清隐式奖励与真实奖励的差别。",
+              "questions": [
+                "P06",
+                "D02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "posttraining.online",
+          "title": "在线对齐与后训练评估",
+          "question": "RLHF/RLAIF、可扩展监督与后训练评估如何共同约束模型行为？",
+          "capabilities": [
+            {
+              "id": "RSR-C20",
+              "title": "RLHF/RLAIF 目标、在线偏好与 KL 控制",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.posttrain.rlhf",
+                "core.rl.llm-rl",
+                "core.rl.theory"
+              ],
+              "statement": "能解释 RLHF/RLAIF 的优化目标、KL 正则、奖励模型偏差与在线/迭代偏好算法的数据分布变化。",
+              "objective": "能分析 KL 系数、奖励尺度、rollout 更新与 reward hacking 的交互，设计稳定且可复现的 RLHF 消融。",
+              "check": "给定 RLHF 训练中奖励上涨但人工偏好下降，列出 reward hacking、KL 过小、裁判偏差与分布漂移等机制并给出区分指标与干预。",
+              "failure": "把 KL 系数当“防作弊按钮”；只报告训练奖励；忽略裁判/奖励模型与策略的共同适应。",
+              "questions": [
+                "P06",
+                "S02"
+              ]
+            },
+            {
+              "id": "RSR-C21",
+              "title": "可扩展监督、对齐失效与行为控制",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.safe.science",
+                "ev.safe.alignment",
+                "ev.safe.capability",
+                "ev.safe.control"
+              ],
+              "statement": "能比较 debate、弱到强、IDA、AI Control 等可扩展监督方案，并分析欺骗性对齐、评估感知与沙袋行为的证据边界。",
+              "objective": "能设计对齐压力测试（model organism）与隐藏评估，区分能力不足、规范错误、策略性欺骗与评估伪影。",
+              "check": "给定“模型在评测中表现好但部署中不配合”的报告，提出至少三种机制解释（评估感知、规范冲突、分布外触发）并各写一个可证伪实验。",
+              "failure": "把对齐当一次性训练；只用公开基准判断对齐；把行为异常简单归因于“模型坏”。",
+              "questions": [
+                "FU03",
+                "P06"
+              ]
+            },
+            {
+              "id": "RSR-C22",
+              "title": "后训练评估、能力回退与数据混合",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.posttrain.eval",
+                "core.posttrain.behavior",
+                "ev.eval.benchmarks",
+                "ev.eval.stats"
+              ],
+              "statement": "能设计后训练阶段的评估协议，测量能力回退、对齐税、遗忘与数据混合的交互影响。",
+              "objective": "能构建后训练评估矩阵（能力/指令/安全/校准）与版本化消融协议，用配对统计判断真实收益与回退。",
+              "check": "给定三组后训练配方与十项评估，设计主指标、分层结果、配对检验与停止规则，并说明如何防止从多指标中挑结果。",
+              "failure": "用单一平均分掩盖能力回退；预注册缺失导致事后选指标；把训练配方的收益与评估版本差异混在一起。",
+              "questions": [
+                "F06",
+                "SD06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reasoning",
+      "title": "推理、RL 与测试时计算",
+      "short": "推理 RL",
+      "question": "思维链、验证器、强化学习与测试时计算如何提升推理能力，哪些收益是真实能力扩展、哪些是 elicitation？",
+      "summary": "本领域覆盖推理监督与验证器、RL 基础与策略优化、RLVR/GRPO 等算法族、信用分配与长程/多轮 RL、采样/搜索/测试时扩展与成本、工具使用推理以及经典/离线/多智能体 RL 的对照知识。核心科学问题是：RL 与推理时计算何时扩展了能力上限，何时只是把基座已有能力激发出来，以及如何用 pass@k、多样性、OOD 与预算匹配实验证明。",
+      "modules": [
+        {
+          "id": "reasoning.rl",
+          "title": "推理监督与强化学习",
+          "question": "思维链、验证器、RL 理论、RLVR 与长程信用如何共同提升推理？",
+          "capabilities": [
+            {
+              "id": "RSR-C23",
+              "title": "思维链、过程/结果监督与验证器",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.reasoning.cot",
+                "core.reasoning.supervision",
+                "core.reasoning.verifier",
+                "core.reasoning.limits"
+              ],
+              "statement": "能比较 CoT、过程奖励/PRM、结果奖励/ORM 与验证器的信号结构，分析其偏差、标注成本与推理忠实性。",
+              "objective": "能设计过程监督数据与验证器的评估协议，区分“推理链更可读”“答案更正确”“模型真在按 CoT 推理”三件事。",
+              "check": "给定一个 PRM 提升 pass@1 的结果，设计实验检验它是否只是更长/更多采样、答案泄漏或标注偏差，并测试 CoT 忠实性。",
+              "failure": "把 CoT 当真实思维过程；把验证器精度当无偏；只用最终准确率评估过程监督。",
+              "questions": [
+                "P02",
+                "S02"
+              ]
+            },
+            {
+              "id": "RSR-C24",
+              "title": "RL 基础、策略梯度与方差/稳定性理论",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.foundations",
+                "core.rl.policy-gradient",
+                "core.rl.theory"
+              ],
+              "statement": "能推导策略梯度、基线与优势估计、KL 约束与重要性采样，分析 LLM RL 的方差、偏差与稳定性。",
+              "objective": "能解释 PPO/GRPO/DPO 的共同目标与差异、trust region/裁剪的偏差—方差权衡，并诊断熵坍缩、长度漂移与奖励失配。",
+              "check": "手推带基线的策略梯度与 GAE 偏差—方差；给定 KL、熵、长度与裁剪比例曲线，说出最可能的失稳机制与最小验证实验。",
+              "failure": "把 RL 当作调参魔法；说不清 baseline 为什么不改期望；混淆 on-policy 与 off-policy 修正。",
+              "questions": [
+                "F06",
+                "D02",
+                "S04"
+              ]
+            },
+            {
+              "id": "RSR-C25",
+              "title": "RLVR、可验证奖励与策略优化算法族",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.rlvr",
+                "core.rl.policy-opt",
+                "core.reasoning.rl"
+              ],
+              "statement": "能分析可验证奖励的构造、验证器覆盖/误判与 GRPO/GSPO/DAPO 等变体的目标、归一化与稳定性设计。",
+              "objective": "能设计 RLVR 消融（数据、验证器、组大小、长度/熵正则、KL、裁剪）并区分能力扩展、采样增强与奖励作弊。",
+              "check": "给定 GRPO 训练中全对/全错组比例高、回答变长、pass@1 涨但 pass@k 降，给出机制假设、指标与三个对照实验。",
+              "failure": "把验证器当完美真值；忽略 pass@k 与多样性；把算法变体收益归因于单一技巧而不控制预算与数据。",
+              "questions": [
+                "P02",
+                "D03",
+                "S02"
+              ]
+            },
+            {
+              "id": "RSR-C26",
+              "title": "信用分配、探索与长程/多轮 RL",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.rl.credit",
+                "core.rl.agentic",
+                "core.rl.theory"
+              ],
+              "statement": "能分析稀疏/延迟奖励下的信用分配、探索不足与多轮/长时程 RL 的非平稳性，并设计过程/回合级奖励与课程。",
+              "objective": "能比较结果奖励、回合级奖励与过程奖励的偏差—方差，解释长度/时程增长对信用分配与训练稳定性的影响。",
+              "check": "给定一个 50 步只偶尔成功的多轮任务，估算蒙特卡洛回报方差并设计一个分段奖励与一个过程奖励的对照实验。",
+              "failure": "把最终成败直接当作每步信号；忽视探索与奖励稀疏的耦合；把课程学习当成简单排序。",
+              "questions": [
+                "S04",
+                "FU05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reasoning.testtime",
+          "title": "测试时扩展、工具与对照",
+          "question": "采样/搜索/测试时计算、工具使用与经典/离线 RL 如何被评估与对照？",
+          "capabilities": [
+            {
+              "id": "RSR-C27",
+              "title": "采样、搜索、测试时扩展与成本最优",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.reasoning.search",
+                "core.reasoning.tts",
+                "sys.inf.reasoning",
+                "ev.res.scaling"
+              ],
+              "statement": "能分析 Best-of-N、自洽/多数投票、树搜索与长 CoT 的收益结构，推导测试时计算的最优分配与成本。",
+              "objective": "能写出 pass@k/maj@k 与采样—准确率曲线，解释验证器质量、预算与模型规模之间的权衡及外推条件。",
+              "check": "给定不同采样数 N 与验证器准确率，估算 Best-of-N 的最优 N 与成本；设计一个比较“更大模型 vs 更多测试时计算”的等成本实验。",
+              "failure": "只用 pass@1 评价推理时扩展；忽视验证器/裁判的误差；把重复采样当独立样本算显著性。",
+              "questions": [
+                "D03",
+                "SD03"
+              ]
+            },
+            {
+              "id": "RSR-C28",
+              "title": "工具使用、程序执行与推理增强",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.reasoning.tools",
+                "agt.found.reasoning",
+                "agt.harness.tools"
+              ],
+              "statement": "能分析工具调用/程序执行对推理能力与评估的影响，理解工具定义、反馈与错误恢复如何改变问题定义。",
+              "objective": "能设计工具增强推理的评估与基线（无工具强基线、工具滥用检测），区分模型能力提升与工具/环境带来的能力外包。",
+              "check": "给定一个“接入代码执行后数学分数大涨”的结果，设计实验拆分模型推理、代码执行与验证器的作用，并检查工具泄漏答案的风险。",
+              "failure": "把工具当免费能力；不设无工具基线与工具预算；忽略工具返回的不可信观测与执行失败。",
+              "questions": [
+                "FU05",
+                "P02"
+              ]
+            },
+            {
+              "id": "RSR-C29",
+              "title": "经典 RL、离线 RL 与多智能体学习",
+              "importance": "elective",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "core.rl.algorithms",
+                "core.rl.offline",
+                "agt.multi.learning"
+              ],
+              "statement": "能用 Q 学习/actor-critic、离线 RL 与多智能体学习的视角对照 LLM RL，理解分布偏移、非平稳与信用分配。",
+              "objective": "能解释 DQN/双 Q/离线保守性与多智能体非平稳的基本机制，并把它们迁移到对 LLM RL 的批判性理解。",
+              "check": "比较离线 RL 的分布偏移与 RLVR 的离线/过滤数据问题，指出两者的异同并给出一个可借鉴的诊断指标。",
+              "failure": "把 LLM RL 当作全新领域忽略经典理论；或把经典算法结论不加条件地搬到 LLM。",
+              "questions": [
+                "FU05",
+                "P02"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "interpretability",
+      "title": "可解释性与模型机制",
+      "short": "可解释性",
+      "question": "我们如何从相关性解释走到机制性证据，并用它做安全审计、能力诊断与预测？",
+      "summary": "本领域覆盖探针与归因、机制可解释性（叠加、SAE、电路、logit lens、因果干预）、训练动力学与能力形成机制，以及可解释性在安全审计与监控中的应用。研究员需要把“找到相关方向/特征”升级为“能预测、能干预、能反驳”的因果证据，并诚实说明可解释性结论的规模与忠实性局限。",
+      "modules": [
+        {
+          "id": "interpretability.mech",
+          "title": "表示与机制",
+          "question": "激活里编码了什么，哪些证据能支撑因果机制而不是事后故事？",
+          "capabilities": [
+            {
+              "id": "RSR-C30",
+              "title": "探针、归因与表示分析",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.safe.interp",
+                "core.token.repr",
+                "core.arch.theory"
+              ],
+              "statement": "能设计线性探针、激活分析、梯度/概念归因与表示几何实验，并解释其有效性与混杂。",
+              "objective": "能区分可解码性、因果性与可操控性，设计层/池化/数据集对照来排除探针过拟合与信息泄漏。",
+              "check": "给定一个“探针能高准确率预测毒性”的结论，指出至少三个混杂（层选择、提示、数据泄漏）并设计反事实与随机基线检验。",
+              "failure": "把探针准确率当因果证据；忽略探针容量与数据泄漏；用可视化当解释。",
+              "questions": [
+                "P03"
+              ]
+            },
+            {
+              "id": "RSR-C31",
+              "title": "机制可解释性：电路、特征与因果干预",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.safe.mech",
+                "ev.safe.interp",
+                "ev.res.experiment"
+              ],
+              "statement": "能解释叠加假设、SAE/转码器、logit lens、电路发现与激活修补/因果追踪，并设计机制性实验。",
+              "objective": "能把“特征/方向”变成可证伪的因果假设：预测干预效果、做消融与迁移测试、报告失败案例与规模边界。",
+              "check": "给定一个 SAE 特征，设计激活修补/转向/消融三组实验检验其是否对目标行为有因果作用，并评估重建误差与基线。",
+              "failure": "把 SAE 特征命名当理解；忽略 reconstruction loss/死亡特征；把相关性电路当唯一机制。",
+              "questions": [
+                "P03",
+                "SD05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "interpretability.dynamics",
+          "title": "动力学与审计应用",
+          "question": "训练如何形成能力/相变，可解释性能为安全审计与监控提供什么可靠信号？",
+          "capabilities": [
+            {
+              "id": "RSR-C32",
+              "title": "训练动力学、相变与能力形成机制",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "fnd.ml.learning",
+                "fnd.dl.theory",
+                "core.pretrain.optim"
+              ],
+              "statement": "能分析 grokking、归纳头形成、相位转变与隐式偏置等训练动力学现象，把能力涌现还原为可检验机制。",
+              "objective": "能设计训练全程的检查点/探针/权重分析实验，区分数据记忆、算法学习与相变，并排除学习率与权重衰减混杂。",
+              "check": "给定“模型突然学会某任务”的曲线，设计检查点干预（权重衰减、数据量、学习率）与机制测量来区分延迟泛化与指标伪影。",
+              "failure": "把训练曲线突变直接当机制发现；只在一个种子/规模上断言相变；忽略优化器与数据顺序的影响。",
+              "questions": [
+                "P03",
+                "S04"
+              ]
+            },
+            {
+              "id": "RSR-C33",
+              "title": "可解释性在安全审计与模型监控中的应用",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.safe.mech",
+                "ev.safe.control",
+                "ev.safe.defense"
+              ],
+              "statement": "能把可解释性工具用于拒答/误导/欺骗检测、CoT 监控与安全审计，并评估其误报/漏报与可被规避性。",
+              "objective": "能设计监控指标、隐藏评估与对抗测试，理解“解释工具本身也可能被优化/规避”的威胁模型。",
+              "check": "设计一个用探针/SAE 特征监控欺骗行为的审计方案，给出误报漏报估计、对抗规避测试与人工复核流程。",
+              "failure": "把监控特征暴露给被训练模型后仍宣称可靠；忽略监控延迟与分布漂移；用单一探针替代多层证据。",
+              "questions": [
+                "FU03",
+                "SD05"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evaluation",
+      "title": "评估与测量科学",
+      "short": "评估科学",
+      "question": "如何把“模型能力/行为”定义成可信的测量，并用统计与抗污染设计支撑结论？",
+      "summary": "本领域把评估当作测量科学：构念与效度、基准设计、能力测量与涌现争议、统计显著性与效应量、LLM 裁判与人评一致性、污染与泄漏、Agent/长上下文/多模态与安全评估，以及评估工程与版本化。研究员需要能设计评估、审计评估，并知道一个分数在什么条件下不可以被相信。",
+      "modules": [
+        {
+          "id": "evaluation.design",
+          "title": "构念、基准与统计",
+          "question": "我们真在测“推理/对齐/可靠性”吗，分数波动里有多少是测量误差？",
+          "capabilities": [
+            {
+              "id": "RSR-C34",
+              "title": "评估构念、效度与基准设计",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.eval.theory",
+                "ev.eval.benchmarks",
+                "ev.eval.dynamic"
+              ],
+              "statement": "能定义构念与可操作指标，判断基准的构念效度、内容覆盖、难度分层、抗污染与生命周期风险。",
+              "objective": "能审计一个基准的构念漂移、捷径、饱和、可自动判定性与统计功效，并设计改进版或新基准。",
+              "check": "给定一个“推理基准”，写出它的构念定义、至少三个捷径/污染威胁，并设计一组可区分真实推理与模式匹配的对照题。",
+              "failure": "把基准分数等同于能力；忽略构念漂移与基准饱和；设计基准时只看总分不看分层与失败样例。",
+              "questions": [
+                "F06",
+                "P04",
+                "SD02"
+              ]
+            },
+            {
+              "id": "RSR-C35",
+              "title": "能力测量、涌现争议与基准生命周期",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.eval.theory",
+                "core.pretrain.eval",
+                "ev.res.scaling"
+              ],
+              "statement": "能分析“涌现”是指标不连续/阈值选择的伪影还是真实现象，理解基准从提出到污染/饱和的生命周期。",
+              "objective": "能用连续指标、IRT/项目难度与跨规模拟合检验涌现，区分规模效应、任务难度与评测噪声。",
+              "check": "给定一个“70B 才出现能力”的图，换用连续指标、增加中间规模与种子，设计检验它是否为指标伪影的实验。",
+              "failure": "用不连续指标宣称涌现；忽略题目难度与阈值选择；把饱和基准的微小提升当能力突破。",
+              "questions": [
+                "P01",
+                "S03"
+              ]
+            },
+            {
+              "id": "RSR-C36",
+              "title": "评估统计、效应量、功效与多重比较",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.eval.stats",
+                "ev.res.stats",
+                "fnd.ml.statistics"
+              ],
+              "statement": "能把评估分数当作随机变量，正确报告置信区间、配对检验、效应量、统计功效与多重比较校正。",
+              "objective": "能设计样本量/功效分析、选择正确的配对/分层检验，并对排行榜选择偏差与重复运行做稳健推断。",
+              "check": "给定两个各 500 题的基准结果，计算 95% CI 与配对 McNemar/置换检验，并说明“+0.8%”在统计与实务上是否重要。",
+              "failure": "把独立样本 t 检验用在配对题目上；只报 p 值不报效应量/CI；忽略多指标多数据集的选择偏差。",
+              "questions": [
+                "F06",
+                "D06",
+                "SD02"
+              ]
+            },
+            {
+              "id": "RSR-C37",
+              "title": "LLM 裁判、人评与测量一致性",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.eval.judge",
+                "ev.eval.human",
+                "ev.eval.generation"
+              ],
+              "statement": "能分析 LLM 裁判的位置/长度/自我偏好偏差、与人类的一致性/校准，并设计裁判评估、盲评与元评估。",
+              "objective": "能计算 Kappa/相关性/置信区间，设计多裁判投票、参考锚定与人工抽检，界定裁判适用的任务边界。",
+              "check": "给定一个 LLM 裁判的胜率结论，设计去偏（交换 A/B、控长度、盲化来源）、多裁判与人工抽检方案并评估其信度。",
+              "failure": "把裁判当金标准；忽略长度/位置/自我偏好；只在同源模型上验证裁判。",
+              "questions": [
+                "P04",
+                "SD02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "evaluation.applied",
+          "title": "领域评估与评估工程",
+          "question": "Agent、长上下文、多模态与安全该怎么测，评估系统如何可复现、可版本化？",
+          "capabilities": [
+            {
+              "id": "RSR-C38",
+              "title": "污染、数据泄漏与抗污染评估",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.eval.dynamic",
+                "ev.res.integrity",
+                "core.pretrain.dedup"
+              ],
+              "statement": "能识别训练/测试污染、时间泄漏、答案检索与 benchmark 过拟合，设计检测与抗污染评估。",
+              "objective": "能设计 n-gram/语义近似/时间切分/私有留出/动态刷新等防泄漏协议，并处理假阳性与可复现性代价。",
+              "check": "给定一个可疑的高分，列出污染检测步骤（数据重叠、答案匹配、时间戳、隐藏测试）并说明每步的假阳性与处置。",
+              "failure": "只看公开榜单分数；用污染检测的单一 n-gram 结果当定论；忽略合法同分布数据的重叠。",
+              "questions": [
+                "P04",
+                "S03",
+                "SD02"
+              ]
+            },
+            {
+              "id": "RSR-C39",
+              "title": "Agent、长上下文与多模态评估",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.eval.agent",
+                "ev.eval.context",
+                "core.mm.eval"
+              ],
+              "statement": "能设计多轮 Agent、长上下文与多模态任务的评估：环境/状态、成功判据、过程指标、混入污染与方差控制。",
+              "objective": "能分解 Agent 评估的 harness/环境/工具版本影响，设计可重复环境、防线/成功判据与分层统计。",
+              "check": "给定一个 Agent 任务成功率，拆出模型能力、harness、环境随机性与判分器四类来源，并设计控制实验与样本量。",
+              "failure": "把最终成功率当唯一指标；忽略 harness/环境版本差异；用少量情景宣称泛化。",
+              "questions": [
+                "FU04",
+                "FU05",
+                "SD02"
+              ]
+            },
+            {
+              "id": "RSR-C40",
+              "title": "安全隐患、红队与评估感知",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.eval.safety",
+                "ev.safe.attack",
+                "ev.safe.capability"
+              ],
+              "statement": "能设计安全评估与红队测量（攻击成功率、危害严重度、过度拒答、评估感知），理解策略行为的检测困难。",
+              "objective": "能区分能力不足、策略性规避与评估伪影，设计隐藏评估、对照任务与人工复核。",
+              "check": "给定一个模型在公开红队基准上变安全但越狱报告仍多的结果，设计隐藏测试、跨语言/多模态变体与对照来检验真实行为。",
+              "failure": "用公开安全分数下结论；忽视评估感知与沙袋；把过度拒答当安全。",
+              "questions": [
+                "FU03",
+                "SD02"
+              ]
+            },
+            {
+              "id": "RSR-C41",
+              "title": "评估工程、版本化与可复现评测",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.eval.theory",
+                "ev.res.repro",
+                "ev.eval.stats"
+              ],
+              "statement": "能把评估做成可复现、可审计的工程：固定数据/提示/解码/tokenizer/评分脚本/环境版本，报告不确定性与变更。",
+              "objective": "能设计评估 harness、版本化、回归告警与重跑协议，审计评估差异来自模型还是评估器。",
+              "check": "给定两次评估结果不同，列出数据版本、提示模板、解码参数、评分器、tokenizer 与抽样六项差异并设计逐项锁定实验。",
+              "failure": "不记录评估配置；把评估器同时改了却归因于模型；不做回归测试与版本比对。",
+              "questions": [
+                "SD02",
+                "FU03"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "science",
+      "title": "研究设计与实验科学",
+      "short": "研究科学",
+      "question": "如何把现象变成可证伪问题，用干净实验、统计推断、规模化外推与可复现工件得出可信结论？",
+      "summary": "本领域是“研究员”方法论的核心：问题与假设、对照/消融/因子设计、统计推断与稳健性、小规模到大规模外推、可复现与实验台账、文献综述与证据分级、论文/模型卡/数据卡与开源、科研伦理与诚信。它贯穿所有技术领域，决定一个结论能否被同行与工程团队信任。",
+      "modules": [
+        {
+          "id": "science.design",
+          "title": "问题、假设与实验设计",
+          "question": "怎样把模糊现象写成能被数据推翻的假设，并控制混杂？",
+          "capabilities": [
+            {
+              "id": "RSR-C42",
+              "title": "从现象到可证伪假设与研究问题",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.method",
+                "ev.res.literature",
+                "fnd.ml.causal"
+              ],
+              "statement": "能把开放现象收敛为明确对象、可观测结果、边界条件与可检验预测，写出竞争假设与可证伪预测。",
+              "objective": "能审计文献缺口、写出预注册（主指标、样本量、排除规则）与研究问题卡，区分探索性与验证性研究。",
+              "check": "给定“模型在长上下文更好”的观察，写出两个竞争假设、各自的预测、预注册主指标与一个能推翻结论的实验。",
+              "failure": "把宏大口号当问题；“先跑实验再找故事”；没有竞争假设与失败判据。",
+              "questions": [
+                "F01",
+                "FU01",
+                "SD01"
+              ]
+            },
+            {
+              "id": "RSR-C43",
+              "title": "对照、消融、因子设计与混杂控制",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.experiment",
+                "ev.res.stats",
+                "fnd.ml.causal"
+              ],
+              "statement": "能设计强基线、随机化/配对、消融与因子实验，识别并控制规模、数据、算力、提示与调参等混杂。",
+              "objective": "能写出等算力/等数据/等推理预算的对照方案与 2×2 因子设计，区分主效应、交互与调参收益。",
+              "check": "给定一篇论文的主表，找出至少五个混杂并重设一个预算匹配的消融矩阵（含负对照与随机化消融）。",
+              "failure": "稻草人基线；只做单变量消融忽略交互；把调参带来的收益当方法收益。",
+              "questions": [
+                "F01",
+                "S05",
+                "SD06"
+              ]
+            },
+            {
+              "id": "RSR-C44",
+              "title": "统计推断、功效、多重比较与稳健性",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.stats",
+                "ev.eval.stats",
+                "fnd.ml.shift"
+              ],
+              "statement": "能选择正确的统计检验、报告效应量与置信区间、做功效/样本量规划与多重比较校正，并量化选择偏差。",
+              "objective": "能设计预注册分析计划、多宇宙/规格曲线与分层 bootstrap，识别 p-hacking、HARKing 与只报最佳种子。",
+              "check": "给定 20 个指标/数据集上的“显著”结果，做多重比较校正、效应量与预注册审查，并判断哪一个结论可能稳健。",
+              "failure": "事后选指标、只报 p 值、用独立样本检验配对数据、用显著性代替重要性。",
+              "questions": [
+                "D06",
+                "S05",
+                "SD01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "science.inference",
+          "title": "推断、外推与可复现",
+          "question": "小规模证据如何外推，如何让结论在别人手里也可复现？",
+          "capabilities": [
+            {
+              "id": "RSR-C45",
+              "title": "小规模实验、规模化外推与涌现判据",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.scaling",
+                "core.pretrain.scaling",
+                "ev.res.stats"
+              ],
+              "statement": "能用小规模实验做方法筛选与规模外推，判断排名稳定性、幂律拟合区间、涌现与代理指标的有效性。",
+              "objective": "能设计跨规模交叉消融、拟合优度/留一检验与外推不确定性，识别规模反转与指标伪影。",
+              "check": "给定三档规模的方法排名相反，设计扩展实验与排名相关性分析，判断结论能否外推到目标规模并写明外推误差。",
+              "failure": "把单档规模的最优方法当普适；忽略幂律拟合区间；把原型模型排名直接当大模型预测。",
+              "questions": [
+                "S01",
+                "SD03",
+                "P01"
+              ]
+            },
+            {
+              "id": "RSR-C46",
+              "title": "可复现性、实验台账与复现审计",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.repro",
+                "ev.res.integrity",
+                "fnd.eng.python"
+              ],
+              "statement": "能固定随机性/环境/数据快照，管理配置、实验台账与版本，写出让独立研究者可复跑的最小记录集。",
+              "objective": "能设计复现包、审计陌生实验的复现失败原因，估算计算/能耗成本，并记录数据与代码血统。",
+              "check": "给定一个无法复现的训练结果，列出配置、种子、数据哈希、环境/内核/精度等十项检查并按可能性排序，写出修复清单。",
+              "failure": "只发代码不发配置/数据快照；“在我机器上能跑”；忽略非确定性来源与版本漂移。",
+              "questions": [
+                "SD01",
+                "FU06"
+              ]
+            },
+            {
+              "id": "RSR-C47",
+              "title": "文献综述、证据分级与研究议程",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.res.literature",
+                "ev.res.method",
+                "ev.res.artifact"
+              ],
+              "statement": "能做系统检索、纳排标准与证据分级，综合研究现状并识别真实空白，形成有优先级的研究议程。",
+              "objective": "能写 PRISMA 式检索与证据表、比较异质性来源、评估发表偏倚，并把议程写成可排序的假设与预算。",
+              "check": "给定一个研究主题，产出检索式、纳排标准、证据分级表与三个候选研究问题的价值—可行性—风险排序。",
+              "failure": "综述只堆摘要；不定义纳排标准；把“没人做过”当空白（未检查不可行/已被否定）。",
+              "questions": [
+                "P05",
+                "FU01",
+                "SD04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "science.comm",
+          "title": "证据、产出与研究治理",
+          "question": "研究如何被诚实地写作、发布、开源并对社会负责？",
+          "capabilities": [
+            {
+              "id": "RSR-C48",
+              "title": "论文、模型卡、数据卡与开源发布",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.res.artifact",
+                "core.pretrain.reports",
+                "ev.res.ethics"
+              ],
+              "statement": "能按规范写论文、技术报告、模型卡与数据卡，报告负结果、预注册偏离、预算与局限，并选择开源许可与发布策略。",
+              "objective": "能组织可审计的论文结构与披露清单，评估发布/开放的风险与收益，写出使用者能理解的局限与适用边界。",
+              "check": "为一个新模型/方法写出一页模型卡与实验披露清单（数据、算力、评估、失败案例、许可、滥用风险）。",
+              "failure": "只写成功结果；缺失算力/数据/超参披露；忽略许可证与双重用途。",
+              "questions": [
+                "SD01",
+                "FU06"
+              ]
+            },
+            {
+              "id": "RSR-C49",
+              "title": "科研伦理、许可、双重用途与科研诚信",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.res.ethics",
+                "ev.res.integrity",
+                "ev.safe.privacy"
+              ],
+              "statement": "能识别数据许可、隐私、双重用途、署名与利益冲突、p-hacking/论文工厂/幻觉引用等伦理与诚信风险并做披露。",
+              "objective": "能设计研究伦理审查、数据合规与安全发布的分级方案，区分可接受风险与需拒绝/升级的情形。",
+              "check": "给定一个涉及个人数据、可能提升危险能力的研究计划，列出许可/隐私/双重用途/署名风险与缓解措施，并指出必须上报的决策。",
+              "failure": "把伦理当附录；认为“公开数据就能随便用”；忽略能力提升的滥用路径与评审利益冲突。",
+              "questions": [
+                "FU06",
+                "FU02"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "automation",
+      "title": "研究自动化与科学发现",
+      "short": "研究自动化",
+      "question": "当 AI 参与提出假设、做实验与写论文，如何评估其科学价值、验证可靠性与责任归属？",
+      "summary": "本领域覆盖 AI 驱动的科研自动化（ML 工程代理、研究代理、端到端发现系统、想法生成与新颖性评估）以及验证、复现、人类监督与披露。对研究员而言，这既是新的研究工具，也是研究对象：需要能为自动研究系统设计评估、识别失败模式并把它们纳入研究流程。",
+      "modules": [
+        {
+          "id": "automation.systems",
+          "title": "自动研究系统与跨领域发现",
+          "question": "自动研究代理如何从假设生成走到实验与发现，如何衡量其科学价值？",
+          "capabilities": [
+            {
+              "id": "RSR-C50",
+              "title": "自动研究系统：假设生成与实验闭环",
+              "importance": "advanced",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "ev.res.automation",
+                "ev.res.method",
+                "agt.found.planning"
+              ],
+              "statement": "能理解 AI Scientist/研究代理的端到端流程（想法生成、实验执行、分析、写作），并为其设计评测与瓶颈分析。",
+              "objective": "能评估自动研究代理在新颖性、可行性、实验设计、验证与科学价值上的表现，区分“像论文”与“真实贡献”。",
+              "check": "给定一个自动生成的论文/想法，按新颖性、可证伪性、实验充分性、复现成本与伦理风险打分，并设计最小人工复核流程。",
+              "failure": "把生成论文的流畅度当科学质量；没有基线/人工对照；忽略验证成本与科学信用分配。",
+              "questions": [
+                "FU02",
+                "SD04"
+              ]
+            },
+            {
+              "id": "RSR-C52",
+              "title": "AI for Science 与跨领域发现",
+              "importance": "elective",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "ev.res.automation",
+                "core.reasoning.tools",
+                "agt.found.reasoning"
+              ],
+              "statement": "能理解 AI 研究方法向生物、材料、数学、工程等领域的迁移条件，以及领域数据、验证器与专家判断的特殊性。",
+              "objective": "能与领域专家共同定义可验证任务、评估代理的科学工作流，并识别领域特有的混杂、安全与可重复性问题。",
+              "check": "选择一个邻域科学任务，写出可验证的成功判据、专家参与点、数据许可与失败模式，并比较纯模型与工具增强路线。",
+              "failure": "把通用 benchmark 当科学发现；忽略领域验证与专家知识；跨领域外推不做校准。",
+              "questions": [
+                "FU02",
+                "FU04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "automation.verification",
+          "title": "研究代理的验证与监督",
+          "question": "如何验证研究代理的产出、分配人类监督与责任？",
+          "capabilities": [
+            {
+              "id": "RSR-C51",
+              "title": "研究代理的验证、监督与责任",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.res.automation",
+                "ev.res.integrity",
+                "ev.safe.science"
+              ],
+              "statement": "能分析研究代理的失败模式（伪造引用、选择性报告、复现失败、奖励作弊），设计验证管线、人类监督与责任归属。",
+              "objective": "能设计自动研究的验证门禁（代码/实验可复跑、引用核验、统计审查、披露）与人工批准的决策点。",
+              "check": "设计一个研究代理的端到端验收框架：自动检查、独立复跑、人工抽检、披露与责任签署，并列出三类最可能的作弊/失败。",
+              "failure": "让模型自评自证；只检查输出格式；把责任推给自动化系统。",
+              "questions": [
+                "FU02",
+                "SD04"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "extension",
+      "title": "前沿扩展与协同设计",
+      "short": "前沿扩展",
+      "question": "多模态、Agent、具身与系统约束如何改变研究问题，安全与前沿风险如何纳入研究默认项？",
+      "summary": "本领域让研究员把方法论迁移到相邻前沿：多模态与统一表示、Agent 能力与长时程、具身与生成模型、算法—系统协同设计（算力/推理成本/精度），以及研究安全、AI Control 与前沿风险。它不要求成为系统/安全/多模态工程师，而要求能提出正确的问题、选对评估并判断收益与风险。",
+      "modules": [
+        {
+          "id": "extension.modal",
+          "title": "多模态、Agent 与具身",
+          "question": "跨模态与 Agent 研究的新瓶颈是数据、目标、架构还是评估？",
+          "capabilities": [
+            {
+              "id": "RSR-C53",
+              "title": "多模态与统一表示建模研究",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.vlm",
+                "core.mm.alignment",
+                "core.mm.unified",
+                "core.mm.embodied"
+              ],
+              "statement": "能分析视觉编码、跨模态对齐、VLM、统一任意到任意模型与具身多模态的研究问题与评估口径。",
+              "objective": "能设计多模态能力消融（视觉编码器、对齐目标、数据配比、分辨率/序列）并区分感知、对齐与推理失败。",
+              "check": "给定一个 VLM 在图表任务上提升的结果，设计实验区分视觉编码器、OCR/分辨率、指令数据与推理能力的影响。",
+              "failure": "把多模态当作“加一个编码器”；只测总体分数不拆模态瓶颈；忽略跨模态安全与偏差。",
+              "questions": [
+                "FU04",
+                "P04"
+              ]
+            },
+            {
+              "id": "RSR-C54",
+              "title": "Agent 能力、工具使用与长时程研究",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "agt.found.reasoning",
+                "agt.found.limits",
+                "agt.found.world"
+              ],
+              "statement": "能分析 Agent 的规划、记忆、工具使用、错误累积与长时程可靠性，并为 Agent 研究设计可复现环境与评估。",
+              "objective": "能设计长时程任务的信用分配、过程奖励与失败归因实验，区分模型能力、harness/工具与环境的影响。",
+              "check": "给定 Agent 在 5 步任务 90% 成功、20 步任务 40% 成功的现象，提出至少三个假设（错误累积、上下文、记忆、环境随机性）并设计区分实验。",
+              "failure": "只看端到端成功率；忽视 harness 与环境可控性；把单次成功轨迹当能力。",
+              "questions": [
+                "FU05",
+                "SD02"
+              ]
+            },
+            {
+              "id": "RSR-C55",
+              "title": "具身智能与生成模型扩展",
+              "importance": "elective",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "core.mm.embodied",
+                "core.mm.generation",
+                "core.mm.video"
+              ],
+              "statement": "能理解具身智能与扩散/视频生成模型的研究问题、数据瓶颈、奖励设计与 sim-to-real 挑战。",
+              "objective": "能比较生成模型 RL 微调与自回归 RL 的差异，设计具身/生成任务的评估与安全约束。",
+              "check": "为“视频生成模型用偏好奖励做 RL 微调”设计一个实验：奖励来源、偏置/作弊、评估指标（质量/时序一致性/多样性）与基线。",
+              "failure": "把生成指标当真实效用；忽略奖励被视觉风格 hack；具身任务不做安全约束与仿真偏差评估。",
+              "questions": [
+                "FU04",
+                "P03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "extension.co",
+          "title": "协同设计与前沿风险",
+          "question": "算法研究如何与系统/算力约束协同，如何默认纳入安全与治理判断？",
+          "capabilities": [
+            {
+              "id": "RSR-C56",
+              "title": "算法—系统协同设计与计算约束",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.train.parallel",
+                "sys.train.efficiency",
+                "sys.hw.precision",
+                "sys.inf.reasoning"
+              ],
+              "statement": "能把并行策略、显存/带宽、低精度、推理 KV/批处理与算法设计放在同一成本模型里，判断研究想法的可行性与性价比。",
+              "objective": "能估算训练/推理的算力、显存、通信与成本，解释算法改动在系统约束下的真实收益与瓶颈转移。",
+              "check": "给定模型规模、序列长度、精度与卡型，估算训练与推理的显存/吞吐瓶颈，并判断一个“算法省算力”主张是否成立。",
+              "failure": "只在算法层算 FLOPs 不看内存/通信；忽略低精度数值差异；把吞吐提升当端到端成本下降。",
+              "questions": [
+                "SD03",
+                "FU05"
+              ]
+            },
+            {
+              "id": "RSR-C57",
+              "title": "研究安全、AI 控制与前沿风险",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.safe.control",
+                "ev.safe.science",
+                "ev.safe.capability"
+              ],
+              "statement": "能识别研究过程中的前沿风险（危险能力提升、欺骗/评估感知、模型自主性），理解 AI Control、安全案例与治理的基本框架。",
+              "objective": "能在研究设计阶段做风险分级、双重用途评估与缓解，设计监控/审计/隐藏评估与升级路径。",
+              "check": "给定一个可能提升网络/生物能力或自主性的研究计划，写出威胁模型、风险等级、缓解措施、隐藏评估与必须上报的决策。",
+              "failure": "把安全当发布后的审查；忽略评估感知与自进化风险；用公开安全分数替代独立评估。",
+              "questions": [
+                "FU03",
+                "FU06"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "graph": {
+    "edges": [
+      {
+        "from": "RSR-C01",
+        "to": "RSR-C02",
+        "type": "soft",
+        "why": "谱分析与高维几何是理解概率集中与随机矩阵现象的工具。"
+      },
+      {
+        "from": "RSR-C01",
+        "to": "RSR-C04",
+        "type": "hard",
+        "why": "收敛率与条件数分析直接依赖线性代数与微积分。"
+      },
+      {
+        "from": "RSR-C01",
+        "to": "RSR-C05",
+        "type": "soft",
+        "why": "高维几何与谱工具帮助理解过参数化与泛化界。"
+      },
+      {
+        "from": "RSR-C02",
+        "to": "RSR-C03",
+        "type": "hard",
+        "why": "熵、KL 与互信息都建立在概率分布与期望之上。"
+      },
+      {
+        "from": "RSR-C02",
+        "to": "RSR-C05",
+        "type": "hard",
+        "why": "学习理论以概率分布、抽样与集中不等式为前提。"
+      },
+      {
+        "from": "RSR-C02",
+        "to": "RSR-C06",
+        "type": "hard",
+        "why": "因果识别依赖概率模型、潜在结果与统计推断。"
+      },
+      {
+        "from": "RSR-C01",
+        "to": "RSR-C07",
+        "type": "soft",
+        "why": "注意力与表示的谱/秩分析需要线性代数直觉。"
+      },
+      {
+        "from": "RSR-C02",
+        "to": "RSR-C12",
+        "type": "hard",
+        "why": "Scaling 拟合、外推不确定性与随机矩阵都需要概率统计工具。"
+      },
+      {
+        "from": "RSR-C02",
+        "to": "RSR-C15",
+        "type": "soft",
+        "why": "数据配比/抽样与统计检验需要概率推断。"
+      },
+      {
+        "from": "RSR-C03",
+        "to": "RSR-C11",
+        "type": "hard",
+        "why": "语言模型目标、交叉熵与困惑度都是信息论量。"
+      },
+      {
+        "from": "RSR-C03",
+        "to": "RSR-C12",
+        "type": "soft",
+        "why": "幂律拟合中的似然与信息量解释依赖信息论语言。"
+      },
+      {
+        "from": "RSR-C04",
+        "to": "RSR-C08",
+        "type": "soft",
+        "why": "优化视角帮助理解表达能力与长度泛化的训练动力学。"
+      },
+      {
+        "from": "RSR-C04",
+        "to": "RSR-C13",
+        "type": "hard",
+        "why": "训练稳定性、学习率调度与优化器行为需要优化理论。"
+      },
+      {
+        "from": "RSR-C05",
+        "to": "RSR-C08",
+        "type": "soft",
+        "why": "学习理论与泛化研究为架构理论提供问题意识。"
+      },
+      {
+        "from": "RSR-C05",
+        "to": "RSR-C32",
+        "type": "hard",
+        "why": "训练动力学与相变分析依赖泛化、隐式正则与优化理论。"
+      },
+      {
+        "from": "RSR-C07",
+        "to": "RSR-C08",
+        "type": "hard",
+        "why": "Transformer 理论分析以注意力与块结构为前提。"
+      },
+      {
+        "from": "RSR-C07",
+        "to": "RSR-C09",
+        "type": "hard",
+        "why": "MoE 与高效序列建模是注意力与块结构的扩展。"
+      },
+      {
+        "from": "RSR-C07",
+        "to": "RSR-C10",
+        "type": "soft",
+        "why": "扩散/并行解码建筑在对注意力与序列建模的理解之上。"
+      },
+      {
+        "from": "RSR-C07",
+        "to": "RSR-C17",
+        "type": "soft",
+        "why": "分词器决定 token 分布与序列长度，进而影响架构与训练成本。"
+      },
+      {
+        "from": "RSR-C07",
+        "to": "RSR-C11",
+        "type": "hard",
+        "why": "预训练目标与配方决定架构如何被训练。"
+      },
+      {
+        "from": "RSR-C07",
+        "to": "RSR-C14",
+        "type": "hard",
+        "why": "长上下文与 mid-training 需要理解位置编码与注意力。"
+      },
+      {
+        "from": "RSR-C08",
+        "to": "RSR-C14",
+        "type": "soft",
+        "why": "长度泛化理论帮助解释长上下文扩展的机制与边界。"
+      },
+      {
+        "from": "RSR-C11",
+        "to": "RSR-C12",
+        "type": "hard",
+        "why": "Scaling Laws 是特定预训练目标与配置下的损失规律。"
+      },
+      {
+        "from": "RSR-C11",
+        "to": "RSR-C13",
+        "type": "hard",
+        "why": "训练稳定性问题在不同目标/批次组织下被放大或缓解。"
+      },
+      {
+        "from": "RSR-C11",
+        "to": "RSR-C15",
+        "type": "soft",
+        "why": "数据配比与选择必须对照预训练目标与评估口径。"
+      },
+      {
+        "from": "RSR-C11",
+        "to": "RSR-C16",
+        "type": "hard",
+        "why": "合成数据的生成、过滤与验证都围绕训练目标设计。"
+      },
+      {
+        "from": "RSR-C12",
+        "to": "RSR-C14",
+        "type": "soft",
+        "why": "扩展律与算力分配为长上下文/mid-training 投入提供预算框架。"
+      },
+      {
+        "from": "RSR-C13",
+        "to": "RSR-C14",
+        "type": "soft",
+        "why": "长上下文训练更容易触发数值与稳定性问题。"
+      },
+      {
+        "from": "RSR-C15",
+        "to": "RSR-C16",
+        "type": "hard",
+        "why": "合成数据的选择、配比与去重沿用数据质量控制的方法。"
+      },
+      {
+        "from": "RSR-C15",
+        "to": "RSR-C38",
+        "type": "soft",
+        "why": "去重与来源审计是污染检测和数据泄漏评估的基础。"
+      },
+      {
+        "from": "RSR-C16",
+        "to": "RSR-C38",
+        "type": "soft",
+        "why": "合成数据可能污染评测，需要来源审计与泄漏检查。"
+      },
+      {
+        "from": "RSR-C17",
+        "to": "RSR-C30",
+        "type": "soft",
+        "why": "token 表征与嵌入结构是表示分析的对象。"
+      },
+      {
+        "from": "RSR-C17",
+        "to": "RSR-C34",
+        "type": "soft",
+        "why": "跨分词器比较是评估构念与效度问题。"
+      },
+      {
+        "from": "RSR-C07",
+        "to": "RSR-C18",
+        "type": "soft",
+        "why": "指令微调在预训练架构与表示之上调整模型行为。"
+      },
+      {
+        "from": "RSR-C11",
+        "to": "RSR-C18",
+        "type": "hard",
+        "why": "SFT 以预训练目标学到的基础语言能力为前提。"
+      },
+      {
+        "from": "RSR-C11",
+        "to": "RSR-C19",
+        "type": "soft",
+        "why": "奖励建模与偏好优化建立在预训练/微调表示之上。"
+      },
+      {
+        "from": "RSR-C07",
+        "to": "RSR-C23",
+        "type": "hard",
+        "why": "思维链与推理研究需要理解 Transformer 的生成过程。"
+      },
+      {
+        "from": "RSR-C11",
+        "to": "RSR-C23",
+        "type": "hard",
+        "why": "推理监督以语言建模目标与指令微调为基础。"
+      },
+      {
+        "from": "RSR-C13",
+        "to": "RSR-C20",
+        "type": "soft",
+        "why": "RLHF 的稳定性受优化器、精度与训练动力学的直接影响。"
+      },
+      {
+        "from": "RSR-C15",
+        "to": "RSR-C18",
+        "type": "soft",
+        "why": "指令数据的配比与去重同样影响 SFT 的质量与回退。"
+      },
+      {
+        "from": "RSR-C16",
+        "to": "RSR-C22",
+        "type": "soft",
+        "why": "合成偏好/指令数据是后训练评估与混合的重要变量。"
+      },
+      {
+        "from": "RSR-C10",
+        "to": "RSR-C53",
+        "type": "soft",
+        "why": "扩散/生成架构研究支撑多模态统一与生成模型研究。"
+      },
+      {
+        "from": "RSR-C18",
+        "to": "RSR-C19",
+        "type": "hard",
+        "why": "奖励建模建立在 SFT 后的模型与指令数据上。"
+      },
+      {
+        "from": "RSR-C18",
+        "to": "RSR-C20",
+        "type": "hard",
+        "why": "RLHF 需要先有指令微调模型作为策略起点。"
+      },
+      {
+        "from": "RSR-C19",
+        "to": "RSR-C20",
+        "type": "hard",
+        "why": "RLHF 的奖励模型/偏好学习是策略优化的信号来源。"
+      },
+      {
+        "from": "RSR-C18",
+        "to": "RSR-C22",
+        "type": "hard",
+        "why": "后训练评估需要以 SFT 配方与数据为前提。"
+      },
+      {
+        "from": "RSR-C19",
+        "to": "RSR-C22",
+        "type": "soft",
+        "why": "偏好模型与 DPO 的评估依赖后训练评估协议。"
+      },
+      {
+        "from": "RSR-C20",
+        "to": "RSR-C22",
+        "type": "soft",
+        "why": "RLHF 的稳定性与回退必须纳入后训练评估。"
+      },
+      {
+        "from": "RSR-C20",
+        "to": "RSR-C21",
+        "type": "hard",
+        "why": "可扩展监督与对齐失败研究建立在 RLHF/偏好优化之上。"
+      },
+      {
+        "from": "RSR-C19",
+        "to": "RSR-C21",
+        "type": "soft",
+        "why": "偏好学习的可辨识性与规范问题是对齐理论的入口。"
+      },
+      {
+        "from": "RSR-C21",
+        "to": "RSR-C57",
+        "type": "hard",
+        "why": "可扩展监督与对齐科学为 AI Control 与前沿风险研究提供基础。"
+      },
+      {
+        "from": "RSR-C20",
+        "to": "RSR-C24",
+        "type": "hard",
+        "why": "LLM RL 的 KL 目标、策略梯度与方差分析直接来自 RLHF。"
+      },
+      {
+        "from": "RSR-C19",
+        "to": "RSR-C24",
+        "type": "soft",
+        "why": "偏好优化与 DPO 是策略优化目标族的一部分。"
+      },
+      {
+        "from": "RSR-C20",
+        "to": "RSR-C25",
+        "type": "hard",
+        "why": "RLVR 建立在 RLHF 的 KL 正则与偏好优化框架之上。"
+      },
+      {
+        "from": "RSR-C18",
+        "to": "RSR-C23",
+        "type": "hard",
+        "why": "思维链监督与过程奖励沿用指令微调的数据与训练方法。"
+      },
+      {
+        "from": "RSR-C11",
+        "to": "RSR-C25",
+        "type": "soft",
+        "why": "RLVR 的奖励信号仍是语言模型目标下的后训练。"
+      },
+      {
+        "from": "RSR-C19",
+        "to": "RSR-C23",
+        "type": "soft",
+        "why": "偏好建模与验证器/裁判共享信号设计与偏差分析。"
+      },
+      {
+        "from": "RSR-C23",
+        "to": "RSR-C25",
+        "type": "hard",
+        "why": "RLVR 的奖励设计、过程/结果监督与验证器是同一信号谱系。"
+      },
+      {
+        "from": "RSR-C24",
+        "to": "RSR-C25",
+        "type": "hard",
+        "why": "GRPO/DAPO 等算法建立在策略梯度与 KL 目标理论之上。"
+      },
+      {
+        "from": "RSR-C24",
+        "to": "RSR-C26",
+        "type": "hard",
+        "why": "信用分配与方差控制依赖策略梯度与优势估计。"
+      },
+      {
+        "from": "RSR-C25",
+        "to": "RSR-C26",
+        "type": "hard",
+        "why": "长程/多轮 RL 需要把 RLVR 的奖励与优化扩展到延迟信用。"
+      },
+      {
+        "from": "RSR-C24",
+        "to": "RSR-C27",
+        "type": "soft",
+        "why": "采样、搜索与测试时扩展的收益分析需要 RL/优化视角。"
+      },
+      {
+        "from": "RSR-C26",
+        "to": "RSR-C27",
+        "type": "soft",
+        "why": "长时程与测试时计算都涉及预算分配与方差控制。"
+      },
+      {
+        "from": "RSR-C23",
+        "to": "RSR-C28",
+        "type": "soft",
+        "why": "过程监督与验证器信号为工具/程序推理的评估提供参照。"
+      },
+      {
+        "from": "RSR-C24",
+        "to": "RSR-C29",
+        "type": "hard",
+        "why": "经典 RL 算法与理论是策略梯度与稳定性分析的对照基础。"
+      },
+      {
+        "from": "RSR-C25",
+        "to": "RSR-C29",
+        "type": "soft",
+        "why": "离线/多智能体 RL 与 RLVR 在数据分布和信用分配上可互相对照。"
+      },
+      {
+        "from": "RSR-C23",
+        "to": "RSR-C30",
+        "type": "soft",
+        "why": "推理链与表示分析交叉，可用探针研究中间表示。"
+      },
+      {
+        "from": "RSR-C24",
+        "to": "RSR-C32",
+        "type": "soft",
+        "why": "RL 训练动力学与损失景观/相变研究相互借鉴。"
+      },
+      {
+        "from": "RSR-C25",
+        "to": "RSR-C45",
+        "type": "soft",
+        "why": "RLVR 的能力扩展/elicitation 判断是规模化外推问题。"
+      },
+      {
+        "from": "RSR-C23",
+        "to": "RSR-C40",
+        "type": "soft",
+        "why": "验证器/过程监督的可靠性直接关系到安全评估的判分。"
+      },
+      {
+        "from": "RSR-C30",
+        "to": "RSR-C31",
+        "type": "hard",
+        "why": "探针与表示分析是机制可解释性实验的基础工具。"
+      },
+      {
+        "from": "RSR-C30",
+        "to": "RSR-C32",
+        "type": "soft",
+        "why": "表示分析帮助定位训练动力学中的特征形成。"
+      },
+      {
+        "from": "RSR-C31",
+        "to": "RSR-C33",
+        "type": "hard",
+        "why": "电路/特征与因果干预是安全审计与监控的技术前提。"
+      },
+      {
+        "from": "RSR-C32",
+        "to": "RSR-C33",
+        "type": "soft",
+        "why": "训练动力学知识帮助解释监控信号的来源与漂移。"
+      },
+      {
+        "from": "RSR-C30",
+        "to": "RSR-C33",
+        "type": "soft",
+        "why": "表示探针可直接用于构建监控指标。"
+      },
+      {
+        "from": "RSR-C31",
+        "to": "RSR-C40",
+        "type": "soft",
+        "why": "机制理解可帮助设计评估感知/欺骗的检测。"
+      },
+      {
+        "from": "RSR-C33",
+        "to": "RSR-C40",
+        "type": "soft",
+        "why": "可解释性监控是安全评估与红队的补充证据来源。"
+      },
+      {
+        "from": "RSR-C34",
+        "to": "RSR-C35",
+        "type": "hard",
+        "why": "能力测量与涌现争议建立在构念效度与基准设计之上。"
+      },
+      {
+        "from": "RSR-C34",
+        "to": "RSR-C38",
+        "type": "hard",
+        "why": "污染与泄漏检测依赖基准/构念的定义与评审。"
+      },
+      {
+        "from": "RSR-C34",
+        "to": "RSR-C39",
+        "type": "hard",
+        "why": "Agent/长上下文/多模态评估是基准设计原则的领域化。"
+      },
+      {
+        "from": "RSR-C34",
+        "to": "RSR-C40",
+        "type": "hard",
+        "why": "安全评估与红队需要先定义威胁构念与测量。"
+      },
+      {
+        "from": "RSR-C34",
+        "to": "RSR-C41",
+        "type": "hard",
+        "why": "评估工程与版本化保障构念测量可复现。"
+      },
+      {
+        "from": "RSR-C36",
+        "to": "RSR-C41",
+        "type": "hard",
+        "why": "评估工程必须实现正确的抽样单位与统计分析。"
+      },
+      {
+        "from": "RSR-C36",
+        "to": "RSR-C44",
+        "type": "hard",
+        "why": "研究统计推断与评估统计共享抽样、功效与多重比较工具。"
+      },
+      {
+        "from": "RSR-C37",
+        "to": "RSR-C40",
+        "type": "soft",
+        "why": "裁判与测量一致性问题是安全评估判分的核心。"
+      },
+      {
+        "from": "RSR-C38",
+        "to": "RSR-C41",
+        "type": "soft",
+        "why": "抗污染措施需要版本化与可复现评估工程支撑。"
+      },
+      {
+        "from": "RSR-C35",
+        "to": "RSR-C45",
+        "type": "hard",
+        "why": "能力测量与涌现判据是规模化外推的直接对象。"
+      },
+      {
+        "from": "RSR-C36",
+        "to": "RSR-C46",
+        "type": "soft",
+        "why": "可复现实验必须报告不确定性、效应量与检验口径。"
+      },
+      {
+        "from": "RSR-C41",
+        "to": "RSR-C46",
+        "type": "soft",
+        "why": "评估版本化是可复现研究的一部分。"
+      },
+      {
+        "from": "RSR-C37",
+        "to": "RSR-C39",
+        "type": "soft",
+        "why": "多模态/Agent 评估需要处理裁判与人评一致性。"
+      },
+      {
+        "from": "RSR-C39",
+        "to": "RSR-C54",
+        "type": "soft",
+        "why": "Agent 评估环境的设计经验支撑 Agent 能力研究。"
+      },
+      {
+        "from": "RSR-C38",
+        "to": "RSR-C48",
+        "type": "soft",
+        "why": "污染检查与来源披露是论文/数据卡的必要部分。"
+      },
+      {
+        "from": "RSR-C42",
+        "to": "RSR-C43",
+        "type": "hard",
+        "why": "可证伪假设必须由对照/消融设计来检验。"
+      },
+      {
+        "from": "RSR-C42",
+        "to": "RSR-C45",
+        "type": "hard",
+        "why": "规模化外推需要先有明确假设、目标与边界。"
+      },
+      {
+        "from": "RSR-C42",
+        "to": "RSR-C47",
+        "type": "hard",
+        "why": "研究议程由文献缺口与可证伪问题共同定义。"
+      },
+      {
+        "from": "RSR-C43",
+        "to": "RSR-C44",
+        "type": "hard",
+        "why": "实验设计决定误差结构，进而决定正确的统计推断。"
+      },
+      {
+        "from": "RSR-C43",
+        "to": "RSR-C46",
+        "type": "hard",
+        "why": "可复现性以实验设计、对照与预算记录为前提。"
+      },
+      {
+        "from": "RSR-C43",
+        "to": "RSR-C47",
+        "type": "soft",
+        "why": "文献中的实验设计审查是研究议程的来源。"
+      },
+      {
+        "from": "RSR-C43",
+        "to": "RSR-C48",
+        "type": "soft",
+        "why": "论文需要完整报告对照、消融与预注册偏离。"
+      },
+      {
+        "from": "RSR-C44",
+        "to": "RSR-C45",
+        "type": "soft",
+        "why": "外推区间与不确定性需要统计推断工具。"
+      },
+      {
+        "from": "RSR-C44",
+        "to": "RSR-C46",
+        "type": "soft",
+        "why": "复现审计包含统计分析与选择偏差审查。"
+      },
+      {
+        "from": "RSR-C44",
+        "to": "RSR-C48",
+        "type": "soft",
+        "why": "论文应报告效应量、置信区间与多重比较。"
+      },
+      {
+        "from": "RSR-C45",
+        "to": "RSR-C48",
+        "type": "soft",
+        "why": "论文需要报告外推假设与失败边界。"
+      },
+      {
+        "from": "RSR-C46",
+        "to": "RSR-C49",
+        "type": "soft",
+        "why": "可复现性记录与诚信披露共享实验台账。"
+      },
+      {
+        "from": "RSR-C47",
+        "to": "RSR-C48",
+        "type": "hard",
+        "why": "综述、证据分级与议程决定论文要报告什么与如何定位贡献。"
+      },
+      {
+        "from": "RSR-C48",
+        "to": "RSR-C49",
+        "type": "hard",
+        "why": "论文/模型卡/开源发布必须处理许可、隐私与双重用途。"
+      },
+      {
+        "from": "RSR-C42",
+        "to": "RSR-C50",
+        "type": "soft",
+        "why": "自动研究系统需要把现象转成可检验假设。"
+      },
+      {
+        "from": "RSR-C43",
+        "to": "RSR-C50",
+        "type": "soft",
+        "why": "自动实验代理需要遵循对照与消融设计。"
+      },
+      {
+        "from": "RSR-C46",
+        "to": "RSR-C51",
+        "type": "hard",
+        "why": "研究代理的验证需要可复现性与独立复跑。"
+      },
+      {
+        "from": "RSR-C49",
+        "to": "RSR-C51",
+        "type": "hard",
+        "why": "研究代理的责任框架依赖科研诚信与伦理审查。"
+      },
+      {
+        "from": "RSR-C47",
+        "to": "RSR-C50",
+        "type": "soft",
+        "why": "自动研究的新颖性评估需要文献检索与证据分级。"
+      },
+      {
+        "from": "RSR-C42",
+        "to": "RSR-C52",
+        "type": "soft",
+        "why": "AI for Science 的问题定义与可证伪假设方法一致。"
+      },
+      {
+        "from": "RSR-C28",
+        "to": "RSR-C54",
+        "type": "hard",
+        "why": "工具使用与程序执行研究为 Agent 长时程能力提供基础。"
+      },
+      {
+        "from": "RSR-C26",
+        "to": "RSR-C54",
+        "type": "soft",
+        "why": "长程信用分配是 Agent 训练研究的核心困难。"
+      },
+      {
+        "from": "RSR-C29",
+        "to": "RSR-C54",
+        "type": "soft",
+        "why": "多智能体学习为 Agent 协作研究提供理论对照。"
+      },
+      {
+        "from": "RSR-C17",
+        "to": "RSR-C53",
+        "type": "soft",
+        "why": "分词与表示研究是统一多模态表示的基础。"
+      },
+      {
+        "from": "RSR-C07",
+        "to": "RSR-C53",
+        "type": "soft",
+        "why": "Transformer/VLM 架构是统一多模态建模的底座。"
+      },
+      {
+        "from": "RSR-C10",
+        "to": "RSR-C55",
+        "type": "hard",
+        "why": "扩散/自回归生成模型研究是生成模型扩展的基础。"
+      },
+      {
+        "from": "RSR-C53",
+        "to": "RSR-C55",
+        "type": "hard",
+        "why": "多模态与统一表示研究为具身/生成扩展提供表示基础。"
+      },
+      {
+        "from": "RSR-C29",
+        "to": "RSR-C55",
+        "type": "soft",
+        "why": "离线 RL 与序列决策为具身研究提供方法背景。"
+      },
+      {
+        "from": "RSR-C12",
+        "to": "RSR-C56",
+        "type": "soft",
+        "why": "Scaling Laws 为算力/系统预算分配提供依据。"
+      },
+      {
+        "from": "RSR-C13",
+        "to": "RSR-C56",
+        "type": "soft",
+        "why": "数值精度与稳定性是算法—系统协同设计的一部分。"
+      },
+      {
+        "from": "RSR-C27",
+        "to": "RSR-C56",
+        "type": "soft",
+        "why": "测试时计算与推理成本分析直接连接算法与系统约束。"
+      },
+      {
+        "from": "RSR-C45",
+        "to": "RSR-C56",
+        "type": "soft",
+        "why": "规模化外推需要真实系统成本模型支撑。"
+      },
+      {
+        "from": "RSR-C33",
+        "to": "RSR-C57",
+        "type": "hard",
+        "why": "可解释性审计为前沿风险监控提供技术工具。"
+      },
+      {
+        "from": "RSR-C40",
+        "to": "RSR-C57",
+        "type": "hard",
+        "why": "安全评估与红队测量是研究安全判断的证据来源。"
+      },
+      {
+        "from": "RSR-C22",
+        "to": "RSR-C57",
+        "type": "soft",
+        "why": "后训练评估与能力回退是安全发布判断的一部分。"
+      },
+      {
+        "from": "RSR-C50",
+        "to": "RSR-C51",
+        "type": "hard",
+        "why": "研究代理系统的验证与监督研究建立在自动研究系统之上。"
+      },
+      {
+        "from": "RSR-C50",
+        "to": "RSR-C52",
+        "type": "hard",
+        "why": "AI for Science 是自动研究系统向领域科学的延伸。"
+      },
+      {
+        "from": "RSR-C28",
+        "to": "RSR-C52",
+        "type": "soft",
+        "why": "工具增强推理为科学发现代理提供能力基础。"
+      }
+    ]
+  }
+}

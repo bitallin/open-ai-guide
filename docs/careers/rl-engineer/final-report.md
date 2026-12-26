@@ -8,7 +8,7 @@
 | --- | --- |
 | 职业指南页面 | `/careers/rl-engineer/` 11 个章节：岗位全景、能力模型、知识树、技术演进、先修图、学习路线、能力矩阵、学习成果、面试体系、研究前沿、调研证据 |
 | 专用依赖图 | `CAREER RL` 9 领域 SVG 图（形式化→算法族→奖励信用→环境数据→RL 系统→评估泛化→Agentic→领域扩展→安全治理，含跨领域虚线） |
-| 能力模型 | 9 领域 → 20 模块 → 54 项能力（RLE-C01–RLE-C54）→ 89 知识主题 / 407 能力—主题单元；四级资历标准；164 条依赖（58 硬 / 106 软）；必学 31、重点 19、进阶 1、选修 3 |
+| 能力模型 | 9 领域 → 20 模块 → 54 项能力（RLE-C01–RLE-C54）→ 89 知识主题 / 410 能力—主题单元；四级资历标准；164 条依赖（58 硬 / 106 软）；必学 31、重点 19、进阶 1、选修 3 |
 | 学习体系 | 8 阶段（S0–S7，五类成果与门禁）、5 条背景路线、15 题起点诊断（A5/B7/C3）、6 个综合问题解决剧本、8 条学习原则 |
 | 面试体系 | 6 类 × 6 题 = 36 题；32,882 答案字符、144 要点、72 追问、72 陷阱、11 个 KaTeX 公式（6 道 D 类推导题全含公式）；评分表与作答策略 |
 | 演进与前沿 | 6 阶段演进（E1–E6）、4 条并行路线；10 个前沿专题（主流 4 / 试点 4 / 观察 2），每题含证据、岗位含义、开放问题、观察信号与上手练习；持续学习回路 |
@@ -31,7 +31,7 @@
 ## 3. 验收证据
 
 - `npm run career:rl:check`：`errors=0 warnings=0`。
-- `node scripts/career-rl-report.mjs --strict --write`：成功，`capabilities=54 topics=89 units=407 questions=36 roadmaps=5 frontier=10`。
+- `node scripts/career-rl-report.mjs --strict --write`：成功，`capabilities=54 topics=89 units=410 questions=36 roadmaps=5 frontier=10`。
 - `validateKnowledge`：errors 0 / warnings 0（228 主题 / 1,022 单元 / 1,590 来源）。
 - `node scripts/theory-report.mjs --domain core --strict --write-coverage`：core 61/61 主题、260/260 单元、4,211,608 非空白字符；issues 0；`docs/core-theory/coverage.md` 已更新。
 - `node scripts/core-audit.mjs`、`node scripts/systems-audit.mjs`：均 issues 0 / warnings 0。
