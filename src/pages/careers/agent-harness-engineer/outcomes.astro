@@ -1,0 +1,95 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { learning, careerHref, capabilityById, profile, sections } from '../../../lib/careers-harness'
+import { url } from '../../../lib/knowledge'
+const labels = {
+  explain: ['解释', '能把概念、机制与边界讲清楚'],
+  derive: ['推导', '能从假设推出公式、预算或数量级，并说明近似'],
+  analyze: ['分析', '能从证据定位原因、拆解失败或解释评估结果'],
+  compare: ['比较', '能在备选方案间按约束权衡'],
+  judge: ['判断', '能在不确定下做决定、设门槛与退出条件'],
+} as const
+const keys = ['explain', 'derive', 'analyze', 'compare', 'judge'] as const
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/agent-harness/'), pathLabel: '岗位路径卡 · agent-harness' }
+---
+
+<Shell title="Agent Harness 工程师阶段学习成果与掌握门禁" description="Agent Harness 工程师六个学习阶段的学习成果：能解释、推导、分析、比较和独立判断什么，以及可观察的阶段门禁。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: 'Agent Harness 工程师', href: careerHref() }, { label: '学习成果' },
+    ]} />
+    <CareerNav active="outcomes" {...nav} />
+    <CareerMeta section="outcomes" eyebrow="Agent Harness 工程师 · 职业指南" updated={profile.updated} href={careerHref} title="学习成果：不要用“看完了”验收" lead="每个阶段都用五类可观察成果定义掌握：能解释、能推导、能分析、能比较、能独立判断。阶段门禁不是考试分数，而是你能拿出的评估报告、设计决策、事故复盘或试点备忘录；勾选进度保存在本机。" />
+
+    <section class="career-section">
+      <div class="section-head"><h2>阶段总览</h2><small>从契约与循环到编排、演进与工程判断</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>阶段</th><th>核心能力</th><th>参考周期</th><th>阶段门禁</th></tr></thead>
+          <tbody>
+            {learning.stages.map((st) => (
+              <tr>
+                <th scope="row"><a href={'#' + st.id}>{st.id} · {st.title}</a></th>
+                <td>{st.capabilities.length} 项</td>
+                <td>{st.duration}</td>
+                <td>{st.gate.length} 条可观察证据</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    {learning.stages.map((st) => (
+      <section class="career-section career-outcome" id={st.id}>
+        <div class="career-outcome-head">
+          <span>{st.id}</span>
+          <div>
+            <h2>{st.title}</h2>
+            <p class="career-alias">{st.duration} · {st.capabilities.length} 项能力</p>
+          </div>
+        </div>
+        <p class="lead">{st.why}</p>
+        <div class="chip-row" data-pagefind-ignore>
+          {st.capabilities.map((id) => <a href={careerHref('competency') + '#cap-' + id}>{id.replace('AH-', '')} {capabilityById.get(id)?.title}</a>)}
+        </div>
+        <div class="career-outcome-grid">
+          {keys.map((k) => (
+            <article class={`career-outcome-card outcome-${k}`}>
+              <h3><span>{labels[k][0]}</span></h3>
+              <p class="career-outcome-hint">{labels[k][1]}</p>
+              <ul>{st.outcomes[k].map((x) => <li>{x}</li>)}</ul>
+            </article>
+          ))}
+        </div>
+        <div class="career-gate-box">
+          <h3>阶段门禁：拿出证据</h3>
+          <ol>{st.gate.map((g) => <li>{g}</li>)}</ol>
+          <p class="career-failure"><strong>常见失败</strong> {st.commonFailure}</p>
+          <label class="career-check" data-pagefind-ignore>
+            <input type="checkbox" data-stage="career.agent-harness" value={st.id} />
+            我已用可复现产出满足 {st.id} 的全部门禁，并能解释其局限
+          </label>
+        </div>
+      </section>
+    ))}
+
+    <section class="career-section career-callout">
+      <div class="section-head"><h2>如何判断自己真的掌握</h2><small>四个反自欺问题</small></div>
+      <div class="career-three">
+        <div><span>01</span><h3>能换任务重做吗</h3><p>换一个领域、工具集或模型版本，仍能写出任务规格、工具契约、评估维度与上线条件，而不是复述原例。</p></div>
+        <div><span>02</span><h3>能预测失败吗</h3><p>上线前说出最可能的失败模式（工具误用、检索无据、权限越界、循环不收敛）及监控信号；结果出来能解释偏差。</p></div>
+        <div><span>03</span><h3>能接受反驳吗</h3><p>给出什么评估结果或事故证据会推翻你的方案；面对反例能修正设计而不是追加提示词辩护。</p></div>
+        <div><span>04</span><h3>别人能复现吗</h3><p>不看作者，另一人凭你的评估集、指标定义、配置与失败切片能复跑主结论到约定容差。</p></div>
+      </div>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('matrix')}>能力矩阵</a> <a href={careerHref('interview')}>面试体系</a> <a href={url('library/')}>学习记录</a>
+    </aside>
+  </div>
+</Shell>

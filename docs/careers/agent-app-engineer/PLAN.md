@@ -31,7 +31,7 @@
 
 ## 验收门禁（最终结果）
 
-- `npm run career:agent:check`：errors 0 / warnings 0；36 能力、87 主题、393 单元、36 题、5 路线、10 前沿、87/87 路径覆盖。
+- `npm run career:agent:check`：errors 0 / warnings 0；36 能力、87 主题、396 单元、36 题、5 路线、10 前沿、87/87 路径覆盖。
 - `node scripts/career-agent-report.mjs --strict --write`：通过并生成 `output/career-agent-report.json`。
 - `npm test`：38/38 通过（含 Agent 职业指南 8 个测试与全局内部链接/锚点检查）。
 - `node scripts/theory-report.mjs --domain apps --strict`：113/113 单元完整，issues 0。

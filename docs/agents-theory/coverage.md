@@ -1,14 +1,14 @@
 # 「Agent 智能体」知识覆盖矩阵
 
-> 由 `node scripts/theory-report.mjs --write-coverage` 于 2026-12-25 生成。状态以 handbook 内容文件与结构检查为准；独立审读与构建验收见 docs/agents-theory/qa-log.md。
+> 由 `node scripts/theory-report.mjs --write-coverage` 于 2026-12-26 生成。状态以 handbook 内容文件与结构检查为准；独立审读与构建验收见 docs/agents-theory/qa-log.md。
 
 ## 总览
 
 - 领域总览：已完成
 - 方向导论：4 / 4
 - 主题导论：42 / 42
-- 知识单元正文：193 / 193
-- 正文字符数（非空白）：3,281,084
+- 知识单元正文：196 / 196
+- 正文字符数（非空白）：3,313,152
 - 报告问题数：0
 
 ## 分方向覆盖
@@ -16,7 +16,7 @@
 | 方向 | 主题完成 | 单元完成 | 单元总数 |
 | --- | ---: | ---: | ---: |
 | Agent 基础、推理、规划与决策（agt.found） | 10/10 | 49/49 | 49 |
-| Agent Harness（agt.harness） | 14/14 | 66/66 | 66 |
+| Agent Harness（agt.harness） | 14/14 | 69/69 | 69 |
 | Agent Infrastructure（agt.infra） | 9/9 | 39/39 | 39 |
 | Multi-Agent 与自主学习（agt.multi） | 9/9 | 39/39 | 39 |
 
@@ -143,7 +143,7 @@
 
 ### Agent Loop 与状态机（agt.harness.loop）
 
-- 主题导论：完成（6550 字符）
+- 主题导论：完成（7128 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -152,6 +152,7 @@
 | 副作用与工具执行边界（agt.harness.loop.side-effects） | complete | 14480 | 7604 |  |
 | 预算、步数与终止控制（agt.harness.loop.budget-control） | complete | 14651 | 7855 |  |
 | 代码作为行动（CodeAct）（agt.harness.loop.code-action） | complete | 15670 | 7674 |  |
+| Harness 假设与模型—Harness 协同演进（agt.harness.loop.co-design） | complete | 9955 | 5325 |  |
 
 ### 工具定义与函数调用（agt.harness.tools）
 
@@ -273,7 +274,7 @@
 
 ### Harness 评估与可观测性（agt.harness.eval）
 
-- 主题导论：完成（8455 字符）
+- 主题导论：完成（9650 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -282,6 +283,8 @@
 | 轨迹评估与错误定位（agt.harness.eval.trajectory） | complete | 14701 | 8265 |  |
 | 成本、追踪与可观测性（agt.harness.eval.cost-observability） | complete | 17202 | 8098 |  |
 | 离线回归与持续评估（agt.harness.eval.regression） | complete | 16448 | 8966 |  |
+| 模型—Harness 失效归因与受控消融（agt.harness.eval.attribution） | complete | 9356 | 5391 |  |
+| Harness 披露、榜单审计与持续基准（agt.harness.eval.disclosure） | complete | 10984 | 5642 |  |
 
 ### 深度研究 Agent（Deep Research）（agt.harness.research）
 

@@ -74,6 +74,8 @@ async function search() {
             'career.pretraining',
             'career.agent-app',
             'path.agent-app',
+            'career.agent-harness',
+            'path.agent-harness',
             'train.decoder',
             'agent.loop',
             'guide.start',

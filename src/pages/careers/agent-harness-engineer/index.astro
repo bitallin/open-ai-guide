@@ -1,0 +1,175 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import { profile, validateCareer, careerHref, capabilityById, sections } from '../../../lib/careers-harness'
+import { url, topicHref, pathHref, pathById } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const cap = (id: string) => capabilityById.get(id)!
+---
+
+<Shell title={profile.title} description={profile.tagline + ' ' + profile.summary}>
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() },
+      { label: '岗位职业指南', href: url('careers/') },
+      { label: profile.title },
+    ]} />
+    <CareerNav active="" title={profile.title} href={careerHref} items={sections} pathHref={url('paths/agent-harness/')} pathLabel="岗位路径卡 · agent-harness" />
+
+    <header class="career-hero">
+      <div class="career-hero-top">
+        <div>
+          <p class="eyebrow">岗位全景 · 职业指南 · 更新 {profile.updated}</p>
+          <h1>{profile.title}</h1>
+          <p class="career-en">{profile.english}</p>
+        </div>
+        <button class="button bookmark" data-bookmark="career.agent-harness" aria-pressed="false" data-pagefind-ignore><span>收藏</span></button>
+      </div>
+      <p class="career-tagline">{profile.tagline}</p>
+      <p class="lead">{profile.summary}</p>
+      <p class="career-definition"><strong>岗位定义</strong> {profile.definition}</p>
+      <dl class="stat-band">
+        <div><dt>能力领域</dt><dd>{s.domains}</dd></div>
+        <div><dt>能力模块</dt><dd>{s.modules}</dd></div>
+        <div><dt>具体能力</dt><dd>{s.capabilities}</dd></div>
+        <div><dt>知识主题</dt><dd>{s.topics}</dd></div>
+        <div><dt>学习阶段</dt><dd>{s.stages}</dd></div>
+        <div><dt>面试题</dt><dd>{s.questions}</dd></div>
+      </dl>
+    </header>
+
+    <section class="career-section">
+      <div class="section-head"><h2>一句话理解这个岗位</h2><small>责任、约束与成功标准</small></div>
+      <p class="career-mission">{profile.mission}</p>
+      <div class="career-three">
+        <div class="career-card">
+          <h3>对什么负责</h3>
+          <ul class="career-list">
+            {profile.scope.owns.map((x) => <li>{x}</li>)}
+          </ul>
+        </div>
+        <div class="career-card">
+          <h3>必须协作</h3>
+          <ul class="career-list">
+            {profile.scope.collaborates.map((x) => <li>{x}</li>)}
+          </ul>
+        </div>
+        <div class="career-card muted-card">
+          <h3>不单独负责</h3>
+          <ul class="career-list">
+            {profile.scope.notOwns.map((x) => <li>{x}</li>)}
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>典型职责</h2><small>从契约到演进判断的七个工作面向</small></div>
+      <ol class="career-numbered">
+        {profile.responsibility.map((r, i) => <li><span>{String(i + 1).padStart(2, '0')}</span><p>{r}</p></li>)}
+      </ol>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>岗位边界：与相邻角色的交接</h2><small>避免“同名不同岗”和职责真空</small></div>
+      <div class="career-boundary-grid">
+        {profile.boundaries.map((b) => (
+          <article class="career-boundary">
+            <h3>{b.role}</h3>
+            <p><strong>对方负责</strong> {b.theyOwn}</p>
+            <p><strong>Harness 负责</strong> {b.harnessOwns}</p>
+            <p><strong>交接物</strong> {b.handoff}</p>
+            <p class="career-warn"><strong>常见混淆</strong> {b.confusion}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="career-section" id="workflow">
+      <div class="section-head"><h2>一个真实工作流</h2><small>八个环节，不是线性瀑布：评估、安全与交付会反复回到任务定义</small></div>
+      <ol class="career-flow">
+        {profile.workflow.map((w, i) => (
+          <li>
+            <div class="career-flow-head"><span>{String(i + 1).padStart(2, '0')}</span><h3>{w.title}</h3></div>
+            <p class="career-flow-q">{w.question}</p>
+            <p><strong>交付</strong> {w.deliverables.join('；')}</p>
+            <div class="chip-row" data-pagefind-ignore>
+              {w.capabilities.map((id) => <a href={careerHref('competency') + '#cap-' + id}>{id.replace('AH-', '')} {cap(id).title}</a>)}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>交付物与成功指标</h2><small>用产出定义专业度</small></div>
+      <div class="career-two">
+        <div class="table-wrap">
+          <table class="career-table">
+            <thead><tr><th>交付物</th><th>内容</th><th>验收证据</th></tr></thead>
+            <tbody>
+              {profile.deliverables.map((d) => (
+                <tr><th scope="row">{d.name}</th><td>{d.content}</td><td>{d.evidence}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table class="career-table">
+            <thead><tr><th>指标</th><th>定义</th><th>误用风险</th></tr></thead>
+            <tbody>
+              {profile.metrics.map((m) => (
+                <tr><th scope="row">{m.name}</th><td>{m.definition}</td><td>{m.caution}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>行业趋势：2024–2026 的变化</h2><small>对岗位能力的直接影响</small></div>
+      <div class="career-trend-grid">
+        {profile.trends.map((t) => (
+          <article class="career-card">
+            <h3>{t.title}</h3>
+            <p>{t.summary}</p>
+            <p class="career-signal"><strong>证据信号</strong> {t.signal}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>职业发展方向：从 Agent Harness 出发</h2><small>先深后广；转型靠新增证据，不是换头衔</small></div>
+      <div class="career-trend-grid">
+        {profile.careerDirections?.map((d) => (
+          <article class="career-card">
+            <p class="career-kicker">{d.title}</p>
+            <h3>相邻方向：{d.adjacent}</h3>
+            <p><strong>需要补强</strong> {d.next.map((id) => <span><a href={careerHref('competency') + '#cap-' + id}>{id.replace('AH-', '')}</a> </span>)}</p>
+            <p><strong>转型证据</strong> {d.evidence}</p>
+            <p class="career-risk"><strong>主要风险</strong> {d.risk}</p>
+            <p><a href={pathHref(pathById.get(d.path)!)}>相关岗位路径：{pathById.get(d.path)?.title} →</a></p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="career-section career-callout">
+      <div class="section-head"><h2>从这里开始</h2><small>按问题选择下一站</small></div>
+      <div class="career-start-grid">
+        <a href={careerHref('competency')}><strong>我还不知道要学什么</strong><span>看能力模型：8 个领域、40 项能力、四级资历标准。</span></a>
+        <a href={careerHref('roadmap')}><strong>我有基础，想知道从哪开始</strong><span>做 15 题起点诊断，选择 5 条路线之一。</span></a>
+        <a href={careerHref('interview')}><strong>我要准备面试</strong><span>直接做 36 道题，按六类题型与评分表复盘。</span></a>
+        <a href={careerHref('sources')}><strong>我想看证据与缺口</strong><span>招聘原文、技术报告、覆盖统计、调研限制。</span></a>
+      </div>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      相关入口 <a href={url('paths/agent-harness/')}>岗位路径卡</a> <a href={url('learn/agents/')}>Agent 智能体</a> <a href={url('learn/eval/')}>评估、安全与研究</a> <a href={url('learn/apps/')}>LLM 应用与知识增强</a> <a href={url('storylines/agents/harness/')}>Agent Harness 演进</a> <a href={url('storylines/agents/infra/')}>Agent Infra 演进</a>
+    </aside>
+  </div>
+</Shell>

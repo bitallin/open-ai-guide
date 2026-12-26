@@ -3,11 +3,14 @@ import Shell from '../../components/Shell.astro'
 import Breadcrumbs from '../../components/Breadcrumbs.astro'
 import { careerHref, profile, validateCareer } from '../../lib/careers'
 import { careerHref as agentHref, profile as agentProfile, validateCareer as validateAgent } from '../../lib/careers-agent'
+import { careerHref as harnessHref, profile as harnessProfile, validateCareer as validateHarness } from '../../lib/careers-harness'
 import { url } from '../../lib/knowledge'
 const report = validateCareer()
 const s = report.stats
 const agentReport = validateAgent()
 const as = agentReport.stats
+const harnessReport = validateHarness()
+const hs = harnessReport.stats
 const guides = [
   {
     href: careerHref(), updated: profile.updated, title: profile.title, english: profile.english,
@@ -47,10 +50,29 @@ const guides = [
     use: ['应用交付型、方案/现场型（FDE）或平台/Harness 型 Agent 岗位，三者共享底座但侧重不同', '只收藏框架教程', '评估报告、工具契约、事故复盘与上线决策'],
     path: url('paths/agent-app/'),
   },
+  {
+    href: harnessHref(), updated: harnessProfile.updated, title: harnessProfile.title, english: harnessProfile.english,
+    tagline: harnessProfile.tagline, summary: harnessProfile.summary, stats: hs,
+    features: [
+      ['岗位全景', '执行控制层定位、与平台/应用/Infra 的边界、八环节工作流、交付物与指标。'],
+      ['能力模型', `${hs.domains} 个领域 → ${hs.modules} 个模块 → ${hs.capabilities} 项能力 → 可验证目标。`],
+      ['知识树', '必学、重点、进阶、选修，以及每项能力的知识支撑与深度要求。'],
+      ['技术演进', '从提示链/工具调用到平台化 Harness 执行层的六阶段主线与四条并行路线。'],
+      ['先修图', '控制、工具、上下文、安全、可靠性、评估与编排的跨领域依赖与断层。'],
+      ['学习路线', '五种不同基础入口、阶段门禁与 15 题起点诊断。'],
+      ['能力矩阵', `${hs.capabilities} 项能力在 L1–L4 的掌握要求、检验与典型问题。`],
+      ['学习成果', '每阶段能解释、推导、分析、比较与判断什么。'],
+      ['面试体系', `${hs.questions} 道六类题、结构化答案、追问、陷阱、公式推导与评分表。`],
+      ['研究前沿', `${hs.frontier} 个前沿专题、证据、开放问题、观察信号与持续学习回路。`],
+      ['调研证据', '19 个 A 级岗位样本、通用与特定条件区分、覆盖统计与真实局限。'],
+    ],
+    use: ['后端/分布式、Infra/平台、Agent 应用或模型/研究背景，共享执行控制底座但侧重不同', '把编排框架或工具封装当成 Harness 的全部', '控制语义设计、工具契约、故障注入分析、评估归因与模型协同决策'],
+    path: url('paths/agent-harness/'),
+  },
 ]
 ---
 
-<Shell title="岗位职业指南" description="面向大模型预训练工程师与 Agent 应用工程师的完整职业指南：岗位全景、能力模型、知识树、先修图、学习路线、能力矩阵、学习成果、面试体系与研究前沿。">
+<Shell title="岗位职业指南" description="面向大模型预训练工程师、Agent 应用工程师与 Agent Harness 工程师的完整职业指南：岗位全景、能力模型、知识树、先修图、学习路线、能力矩阵、学习成果、面试体系与研究前沿。">
   <div class="wrap hub-section career-index">
     <Breadcrumbs items={[{ label: '首页', href: url() }, { label: '岗位职业指南' }]} />
     <header class="career-page-head">
@@ -106,15 +128,15 @@ const guides = [
     <section class="career-section career-callout">
       <h2>如何使用</h2>
       <div class="career-three">
-        <div><span>01</span><h3>先定位</h3><p>读岗位全景与边界，判断你面对的是研究型、系统型、应用交付型还是方案型岗位；它们共享底座，但深度与产出不同。</p></div>
+        <div><span>01</span><h3>先定位</h3><p>读岗位全景与边界，判断你面对的是研究型、系统型、应用交付型、执行控制层（Harness）还是方案型岗位；它们共享底座，但深度与产出不同。</p></div>
         <div><span>02</span><h3>再做诊断</h3><p>用学习路线页的起点诊断确定入口，选择与你背景最接近的路线；不要从第一页盲目顺序读。</p></div>
         <div><span>03</span><h3>用产出验收</h3><p>每个阶段都有“能解释/推导/分析/比较/判断”的成果与门禁；以评估报告、设计决策、事故复盘和可复现分析证明掌握。</p></div>
       </div>
-      <p class="career-note">当前已完成预训练与 Agent 应用两份指南；其他岗位的职业指南尚未建设，<a href={url('paths/')}>全部岗位路径</a> 仍可作为学习主题与先修闭包的入口。</p>
+      <p class="career-note">当前已完成预训练、Agent 应用与 Agent Harness 三份指南；其他岗位的职业指南尚未建设，<a href={url('paths/')}>全部岗位路径</a> 仍可作为学习主题与先修闭包的入口。</p>
     </section>
 
     <aside class="ref-links" data-pagefind-ignore>
-      继续探索 <a href={url('paths/pretraining/')}>预训练岗位路径卡</a> <a href={url('paths/agent-app/')}>Agent 应用岗位路径卡</a> <a href={url('learn/agents/')}>Agent 智能体知识分支</a> <a href={url('storylines/agents/harness/')}>Agent Harness 技术演进</a>
+      继续探索 <a href={url('paths/pretraining/')}>预训练岗位路径卡</a> <a href={url('paths/agent-app/')}>Agent 应用岗位路径卡</a> <a href={url('paths/agent-harness/')}>Agent Harness 岗位路径卡</a> <a href={url('learn/agents/')}>Agent 智能体知识分支</a> <a href={url('storylines/agents/harness/')}>Agent Harness 技术演进</a>
     </aside>
   </div>
 </Shell>

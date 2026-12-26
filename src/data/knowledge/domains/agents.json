@@ -1636,7 +1636,7 @@
         {
           "id": "agt.harness.loop",
           "title": "Agent Loop 与状态机",
-          "summary": "Agent Loop 是 harness 的核心控制流：读取状态、调用模型、解析动作、执行工具、回填观测并决定终止；状态机把开放循环约束为可审计的状态转移，显式管理副作用与预算。",
+          "summary": "Agent Loop 是 harness 的核心控制流：读取状态、调用模型、解析动作、执行工具、回填观测并决定终止；状态机把开放循环约束为可审计的状态转移，显式管理副作用与预算；模型—Harness 协同要求把脚手架视为会过期的能力假设。",
           "aliases": [
             "agent loop",
             "控制循环",
@@ -1746,6 +1746,26 @@
                 "codeact-2024",
                 "code-as-harness-2026",
                 "anthropic-agent-sdk"
+              ]
+            },
+            {
+              "id": "agt.harness.loop.co-design",
+              "title": "Harness 假设与模型—Harness 协同演进",
+              "summary": "Harness 的每条脚手架都是对模型能力的一条可证伪假设；本单元给出假设账本、边际价值与交互效应度量、模型升级后的留/删/简化消融流程，并区分可过时的能力补偿与不可删除的后果性不变量。",
+              "keypoints": [
+                "假设账本：机制、能力缺口、任务分布、证据与失效信号",
+                "用 2×2 消融与预算归一化估计模型主效应、Harness 主效应与交互",
+                "权限/幂等/审计/沙箱/终态断言是后果性约束，不因模型变强而删除",
+                "模型升级后删除过时脚手架需覆盖长尾/安全切片、灰度与回退",
+                "自动 Harness 优化不得把安全不变量纳入可删空间"
+              ],
+              "sources": [
+                "anthropic-long-harness",
+                "harness-disclosure-2026",
+                "harness-leaderboard-audit-2026",
+                "code-as-harness-2026",
+                "swe-gym-2025",
+                "swe-rl-2025"
               ]
             }
           ],
@@ -3286,7 +3306,7 @@
         {
           "id": "agt.harness.eval",
           "title": "Harness 评估与可观测性",
-          "summary": "Harness 评估关注任务终态成功率、可靠性与成本，而非单轮回答质量；本主题覆盖轨迹与 trace、终态断言、回归套件、τ-bench 式可靠性指标、长期任务时域与可观测性基础设施。",
+          "summary": "Harness 评估关注任务终态成功率、可靠性、成本与可比性，而非单轮回答质量；本主题覆盖终态/轨迹/trace、回归套件、失效归因与受控消融、Harness 披露及持续/去污染基准。",
           "aliases": [
             "Agent 评估",
             "trajectory",
@@ -3402,6 +3422,47 @@
                 "agent-as-judge",
                 "swe-rebench-2025",
                 "hal-2025"
+              ]
+            },
+            {
+              "id": "agt.harness.eval.attribution",
+              "title": "模型—Harness 失效归因与受控消融",
+              "summary": "把任务失败拆解为模型、上下文、工具、编排、基础设施与评估器责任：先校验标签与定位首错，再用分层、配对与因子消融估计模型/Harness 主效应与交互，并把归因转成修复与回归验证。",
+              "keypoints": [
+                "先校验评分器/环境标签，再标注首错、责任层与传播链",
+                "模型、上下文、工具契约、编排、基础设施、评估器六类责任及常见误判",
+                "观察性相关仅生成假设；2×2/因子消融与预算归一化支持因果归因",
+                "报告主效应/交互/区间/成本与切片，避免单点归因",
+                "核心字段：任务版本、Harness 配置、模型/上下文指纹、工具/审批/沙箱 span、成本与评分器"
+              ],
+              "sources": [
+                "trail-2025",
+                "otel-genai",
+                "otel-genai-repo",
+                "hal-2025",
+                "harness-disclosure-2026",
+                "harness-leaderboard-audit-2026"
+              ]
+            },
+            {
+              "id": "agt.harness.eval.disclosure",
+              "title": "Harness 披露、榜单审计与持续基准",
+              "summary": "解释为何不披露 Harness/预算/环境/评分器的 Agent 分数无法支撑模型或方案结论；给出最小披露向量、榜单审计流程、固定 Harness vs 端到端系统两类比较，以及持续/去污染/私有留出基准的设计。",
+              "keypoints": [
+                "评估对象是配置 E=(模型,Harness,任务,环境,预算,评分器,重复,时间)而非裸模型",
+                "总分差异分解为模型、Harness、交互、环境/预算/评分、噪声与污染",
+                "最小披露：模型版本/参数、任务/环境版本、Harness/工具、预算/重试/并行、重复/区间、成本/安全、时间/commit",
+                "区分固定 Harness 比模型与固定模型比 Harness/端到端系统",
+                "持续基准：版本化环境/任务、去污染/时间切分/私有留出、锚点集、CI 重跑、审计与多指标"
+              ],
+              "sources": [
+                "harness-disclosure-2026",
+                "harness-leaderboard-audit-2026",
+                "terminal-bench-2026",
+                "benchmarks-as-software-2026",
+                "swe-rebench-2025",
+                "hal-2025",
+                "benchleaking-2026"
               ]
             }
           ],

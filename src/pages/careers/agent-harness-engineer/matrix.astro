@@ -1,0 +1,80 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { model, careerHref, capabilityUnitCount, validateCareer, profile, sections } from '../../../lib/careers-harness'
+import { url } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/agent-harness/'), pathLabel: '岗位路径卡 · agent-harness' }
+---
+
+<Shell title="Agent Harness 工程师能力矩阵" description="Agent Harness 工程师 40 项能力在 L1–L4 的掌握要求、检验方式、典型问题与知识主题映射。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: 'Agent Harness 工程师', href: careerHref() }, { label: '能力矩阵' },
+    ]} />
+    <CareerNav active="matrix" {...nav} />
+    <CareerMeta section="matrix" eyebrow="Agent Harness 工程师 · 职业指南" updated={profile.updated} href={careerHref} title="能力矩阵：知识、标准与问题的一张表" lead={`${s.capabilities} 项能力 × 4 个资历层级。数字表示该层级对这项能力的要求强度；每行同时给出知识主题、检验任务与对应面试题，便于自评、带教和面试校准。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>读表方法</h2><small>先确定目标层级，再看差距与证据</small></div>
+      <div class="career-rating-legend">
+        {model.ratingScale.map((r) => (
+          <div class={`rating-legend-item r-${r.value}`}><span>{r.value}</span><strong>{r.label}</strong><p>{r.meaning}</p></div>
+        ))}
+      </div>
+      <p class="career-note">“建议等级”是教学建模，不是招聘硬门槛。目标岗位的层级不同：校招/转岗通常看 L1–L2，独立 Harness 工程师 L2，高级/技术负责人 L3，专家/方向负责人 L4。判断时用右侧“检验”要求的具体产出和证据，不用年限或头衔替代。</p>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>完整能力矩阵</h2><small>按领域分组；横向滚动查看全部列</small></div>
+      <div class="table-wrap">
+        <table class="career-table career-matrix">
+          <thead>
+            <tr>
+              <th>能力</th><th>分类</th><th>L1</th><th>L2</th><th>L3</th><th>L4</th><th>主题</th><th>检验任务</th><th>典型问题</th>
+            </tr>
+          </thead>
+          {model.domains.map((d) => (
+            <tbody>
+              <tr class="matrix-group"><th colspan="9">{d.title} · {d.modules.reduce((n, m) => n + m.capabilities.length, 0)} 项</th></tr>
+              {d.modules.flatMap((m) => m.capabilities).map((c) => (
+                <tr>
+                  <th scope="row"><span class="career-id">{c.id.replace('AH-', '')}</span> <a href={careerHref('competency') + '#cap-' + c.id}>{c.title}</a></th>
+                  <td><span class={`imp-badge imp-${c.importance}`}>{model.importanceDefinitions[c.importance].title}</span></td>
+                  {c.rating.map((v) => (
+                    <td class={`matrix-cell r-${v}`}><span>{v}</span><small>{model.ratingScale[v].label}</small></td>
+                  ))}
+                  <td><strong>{c.topics.length}</strong><br/><small>{capabilityUnitCount(c)} 单元</small></td>
+                  <td><small>{c.check}</small></td>
+                  <td><div class="chip-row">{c.questions.map((q) => <a href={careerHref('interview') + '#q-' + q}>{q}</a>)}</div></td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>按目标层级自评</h2><small>把“我大概会”换成可检查的证据</small></div>
+      <div class="career-three">
+        <div class="career-card"><h3>L1 起步</h3><p><strong>看</strong>：所有必学能力是否达到 2（应用），还是只停在 1（认知）？</p><p><strong>证据</strong>：能画显式状态机与退出契约，写出可校验工具契约/错误分类，做上下文预算与基础检查点恢复，跑通故障注入并报告失败样例。</p><p><strong>优先补</strong>：C01、C03、C05、C06、C08、C11、C12、C20、C23。</p></div>
+        <div class="career-card"><h3>L2 独立</h3><p><strong>看</strong>：24 项必学能力是否至少达到 2，关键能力是否达到 3？</p><p><strong>证据</strong>：独立交付含权限/审批/沙箱、幂等对账/检查点、验证反馈与可观测的 Harness 组件；通过故障注入、任务级评估与回归门禁证明无重复副作用。</p><p><strong>优先补</strong>：上下文（C11–C14）、安全（C15–C19）、恢复/验证（C20–C24）、评估（C26、C28）、Coding Harness（C33）。</p></div>
+        <div class="career-card"><h3>L3 高级</h3><p><strong>看</strong>：重点能力是否达到 2–3，必学是否 3–4，能否在不确定下带动项目？</p><p><strong>证据</strong>：主导跨团队 Harness 架构、协议/权限/评估/升级方案与重大事故复盘；能做模型×Harness 消融归因、容量/成本模型与选型判断，并指导他人。</p><p><strong>优先补</strong>：C02、C10、C16、C19、C25、C27、C29、C30、C31、C32、C36、C37、C38、C39。</p></div>
+      </div>
+      <div class="career-callout">
+        <h3>自评记录模板</h3>
+        <p>对每项目标能力写四行：目标等级；当前证据（链接到评估报告/设计评审/事故复盘/上线指标）；差距原因；下一次可验证动作与截止时间。没有证据的“会”按 0 计，有证据的“做过”按能否独立复现与能否解释失败判断 2 或 3。</p>
+        <a class="button" href={careerHref('outcomes')}>对照阶段学习成果</a>
+      </div>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('outcomes')}>学习成果与门禁</a> <a href={careerHref('interview')}>面试体系</a> <a href={careerHref('roadmap')}>学习路线</a>
+    </aside>
+  </div>
+</Shell>

@@ -1,0 +1,595 @@
+{
+  "updated": "2026-12-26",
+  "thesis": "截至 2026-12，Agent Harness 的前沿不再是“让 Agent 多调用几个工具”，而是把模型能力放进可验证、可恢复、可治理、可演进的执行层：终态验证与不确定性、模型—Harness 协同与假设过期、长时有状态恢复、安全-by-design 的权限/沙箱、协议故障与供应链、以及可比/可披露的评估。前沿判断的标准是它是否改变失败边界、成本结构或可比性，而不是是否登上热榜。",
+  "frontier": [
+    {
+      "id": "RF1",
+      "title": "模型—Harness 协同设计与“过时脚手架”",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "当模型能力每代快速提升时，Harness 中哪些 scaffolding 仍必要、哪些已成为成本或能力上限，如何用证据决定增删？",
+      "whatChanged": "Anthropic Managed Agents 明确指出 harness 假设会随模型进步而过时，要求每个模型代际用 eval 重审；OpenAI 把 harness 做成可训练/可测量、与 research 共享评估；Code as Agent Harness 与 RL 环境研究让 harness 同时成为能力来源与训练对象。",
+      "evidence": [
+        {
+          "source": "anthropic-long-harness",
+          "claim": "长时 harness 依赖对模型做不到什么的假设（进度记录、交接、端到端验证），模型进步会改变最优拆分与验证策略。"
+        },
+        {
+          "source": "code-as-harness-2026",
+          "claim": "代码/环境与执行接口本身构成 agent harness，改变可执行动作与观测会直接改变模型可表现的能力。"
+        },
+        {
+          "source": "harness-leaderboard-audit-2026",
+          "claim": "编码 Agent 榜单中的 harness 优势是否可跨模型迁移需要审计，不能假定某套脚手架对所有模型都同样有益。"
+        }
+      ],
+      "implications": [
+        "每个 harness 机制应绑定一条可证伪的模型能力假设、失效信号与删除条件。",
+        "模型升级评估必须包含“移除旧脚手架”的对照臂，而不是只在新模型上保持全部旧配置。",
+        "Harness/研究团队共享任务、终态验证与轨迹数据，把生产失败转成评估/训练信号。"
+      ],
+      "openQuestions": [
+        "如何稳定度量某脚手架在目标模型上的边际价值，并控制任务/预算/提示交互？",
+        "哪些控制应由模型学习、哪些必须保留为确定性系统不变量（权限/幂等/审计）？",
+        "模型升级时，自动搜索/压缩/验证策略能否安全地重新配置而不引入隐性风险？"
+      ],
+      "signals": [
+        "厂商平台开始提供可插拔/可替换的 harness 组件与模型代际评估报告",
+        "公开研究复现“删除旧 scaffolding 反而提升”的结果",
+        "harness 配置/版本被纳入模型卡或榜单披露"
+      ],
+      "practice": [
+        "选一个 3 组件 harness（如强制拆分、逐步提示、LLM critic），在新旧模型上做 2×2 移除消融，报告终态成功、pass^k 与每成功成本。"
+      ],
+      "capabilities": [
+        "AH-C02",
+        "AH-C29",
+        "AH-C37"
+      ],
+      "topics": [
+        "agt.harness.loop",
+        "agt.harness.eval",
+        "agt.harness.patterns",
+        "agt.harness.verification"
+      ]
+    },
+    {
+      "id": "RF2",
+      "title": "Harness 披露、榜单有效性与持续基准",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "同一个模型配不同 harness、提示、预算和沙箱就会得到不同分数；如何让 Agent 能力比较真实、可复现、抗污染？",
+      "whatChanged": "Harness Disclosure（2026）与 Coding-Agent Leaderboard Audit（2026）直接质疑不披露 harness 的模型比较；Terminal-Bench 与 Benchmarks as Software 把基准当作需要持续维护、版本化与运行的软件；SWE-rebench 等持续去污染管线进入评估实践。",
+      "evidence": [
+        {
+          "source": "harness-disclosure-2026",
+          "claim": "比较 LLM Agent 时不披露 harness/配置会让模型—执行层混杂，结论不可归因也不可复现。"
+        },
+        {
+          "source": "harness-leaderboard-audit-2026",
+          "claim": "Terminal-Bench 与 SWE-bench 的榜单差异不一定能说明模型本身强弱，harness 优势可能具有模型特定性。"
+        },
+        {
+          "source": "benchmarks-as-software-2026",
+          "claim": "基准需要像软件一样持续运行、维护、版本化并监测环境/任务漂移，而非一次性发布。"
+        },
+        {
+          "source": "terminal-bench-2026",
+          "claim": "真实终端任务把执行环境、命令接口与长程恢复纳入能力测量，环境/运行时是分数的一部分。"
+        }
+      ],
+      "implications": [
+        "评估报告必须披露模型/提示/工具/上下文/预算/沙箱/重试/并发/评分器与任务版本。",
+        "模型与 harness 要作为两个因子或配对条件评估，报告交互效应与任务切片。",
+        "内部基准应持续采集真实失败、去污染并版本化；把榜单分差当结论前先审计可比性。"
+      ],
+      "openQuestions": [
+        "一个跨 harness 可比的“最小披露集”应包含哪些字段，如何兼顾专有实现？",
+        "如何区分 harness 带来的通用能力、模型特定适配与任务过拟合？",
+        "持续更新基准时如何保持纵向可比与统计功效，而不被环境漂移主导？"
+      ],
+      "signals": [
+        "主要榜单/论文开始要求 harness disclosure 或提交可复现配置",
+        "独立复现显示同一模型在不同 harness 下排名反转",
+        "标准化的持续基准运行/版本/污染审计流程"
+      ],
+      "practice": [
+        "选两份公开 coding-agent 报告，按披露清单审计：列出缺失项，并用同一任务集做至少一轮配对/因子复现实验。"
+      ],
+      "capabilities": [
+        "AH-C26",
+        "AH-C27",
+        "AH-C29"
+      ],
+      "topics": [
+        "agt.harness.eval",
+        "ev.eval.dynamic",
+        "ev.eval.benchmarks",
+        "ev.res.repro"
+      ]
+    },
+    {
+      "id": "RF3",
+      "title": "长时有状态会话、持久恢复与 outcome-driven execution",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "任务持续数小时/天、可断线/暂停/审批/重规划时，如何保证状态不丢、副作用不重、预算可控并真正收敛？",
+      "whatChanged": "Managed Agents 等平台把长时 stateful sessions、持久事件存储、断线恢复、审批与 outcome-driven（成功标准+预算迭代）作为一等原语；持久执行引擎（Temporal/Restate/LangGraph）与云端长时 Agent 平台推动事件日志/重放/租约成为主流工程工具。",
+      "evidence": [
+        {
+          "source": "anthropic-long-harness",
+          "claim": "跨上下文窗口的长任务需要显式进度、交接与端到端验证，避免丢状态或重复工作。"
+        },
+        {
+          "source": "temporal-docs",
+          "claim": "持久执行通过事件历史/确定性重放恢复工作流，但副作用仍需幂等键与版本化管理。"
+        },
+        {
+          "source": "restate-docs",
+          "claim": "持久执行/虚拟对象为有状态长流程提供恢复、定时器与信号，但语义边界需与业务幂等配合。"
+        }
+      ],
+      "implications": [
+        "Harness 状态不能只存对话文本，要有任务/步骤/意图/结果/审批/取消事件与版本。",
+        "恢复必须覆盖写前/写中/写后与审批中断窗口，未决动作先对账再重试。",
+        "outcome-driven 执行需要强终态验证、预算/升级策略与可解释进度，否则会变成更贵的空转。"
+      ],
+      "openQuestions": [
+        "如何为模型驱动的非确定性步骤定义可重放的确定性边界？",
+        "检查点/事件 schema 跨 harness 版本如何兼容与迁移？",
+        "从“用户给成功标准+预算”到可靠停止/升级的最小验证接口是什么？"
+      ],
+      "signals": [
+        "平台 API 提供 session/events/vaults/environments 与恢复语义的稳定版本",
+        "故障注入/长时任务恢复基准进入公开评估",
+        "事件/状态 schema 的迁移与工具体系成熟"
+      ],
+      "practice": [
+        "设计一个跨 3 个上下文窗口、含 2 次人工审批与 1 个未知写结果的任务事件 schema，并在 4 个崩溃时点做恢复演练。"
+      ],
+      "capabilities": [
+        "AH-C05",
+        "AH-C20",
+        "AH-C21",
+        "AH-C22"
+      ],
+      "topics": [
+        "agt.harness.recovery",
+        "agt.infra.persistence",
+        "app.product.architecture",
+        "agt.harness.loop"
+      ]
+    },
+    {
+      "id": "RF4",
+      "title": "上下文压缩、工件、记忆与前缀缓存的协同",
+      "status": "mainstream",
+      "statusLabel": "主流验证",
+      "question": "长任务如何在有限有效上下文内保持关键状态与证据，同时利用缓存降本且不在压缩/重启后丢失约束？",
+      "whatChanged": "Context Rot（2025）与 Lost in the Middle（2023）持续说明长窗口的有效利用问题；ACON（2025）等探索长时 Agent 上下文压缩优化；Manus 与 Anthropic 把压缩、文件系统/工件、记忆、按需检索与前缀缓存组合成上下文工程；Managed Agents 将 caching/compaction/memory 列为 harness 核心。",
+      "evidence": [
+        {
+          "source": "chroma-context-rot",
+          "claim": "输入 token 增加会系统性降低模型在多种任务上的有效利用，长窗口不等于有效上下文。"
+        },
+        {
+          "source": "acon-2025",
+          "claim": "长时 Agent 的上下文压缩需要针对失败观察优化压缩策略，而非简单截断。"
+        },
+        {
+          "source": "manus-context-2025",
+          "claim": "实践中通过文件系统作为外部上下文、可恢复压缩与缓存/稳定前缀等工程手段管理长任务上下文。"
+        },
+        {
+          "source": "auditing-prompt-caching-2025",
+          "claim": "prompt caching 的策略与隔离/失效会影响成本与安全，需审计缓存行为与边界。"
+        }
+      ],
+      "implications": [
+        "上下文预算必须包含保留优先级、压缩触发、压缩后验证与缓存失效条件。",
+        "关键状态/证据/文件引用应结构化存工件，摘要只是索引而非唯一真相。",
+        "压缩、缓存、子代理隔离与检索注入要作为组合策略评估，不能孤立优化 token。"
+      ],
+      "openQuestions": [
+        "如何客观度量压缩后的“任务关键状态保留率”并与终态成功对齐？",
+        "如何在没有穷举任务的情况下验证压缩不会丢未决动作/安全约束？",
+        "压缩策略与模型能力/窗口大小/缓存命中如何联合优化？"
+      ],
+      "signals": [
+        "厂商提供结构化状态/工件/缓存诊断与压缩质量指标",
+        "研究复现压缩导致约束丢失/未决动作遗漏的失败分类",
+        "长时任务基准包含跨窗口与缓存/成本口径"
+      ],
+      "practice": [
+        "为一个 40 步任务设计两层压缩+工件方案，用 20 条长任务比较关键状态召回、终态成功、token 与缓存命中。"
+      ],
+      "capabilities": [
+        "AH-C11",
+        "AH-C12",
+        "AH-C13",
+        "AH-C14",
+        "AH-C36"
+      ],
+      "topics": [
+        "agt.harness.context",
+        "app.prompt.context",
+        "agt.found.memory",
+        "sys.inf.kvcache"
+      ]
+    },
+    {
+      "id": "RF5",
+      "title": "安全-by-design 的权限架构与不可信数据流",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "模型读取不可信内容并拥有真实工具权限时，如何从架构上保证它不能被诱导越权、外泄或执行不可逆动作？",
+      "whatChanged": "CaMeL（2025）等提出控制流/数据流隔离的设计级防御；AgentDojo/InjecAgent 提供注入评估环境；ToolPriv（2026）揭示 Agent 倾向选择权限过高的工具；NIST 注入防御分类（2026）与 OWASP LLM Top 10（2026）推动分层控制；企业岗位直接要求权限架构与 payload 分类。",
+      "evidence": [
+        {
+          "source": "camel-2025",
+          "claim": "仅靠提示/模型判断难以可靠防间接注入，需要控制流与数据流隔离、能力标签与受信任解释器。"
+        },
+        {
+          "source": "toolpriv-2026",
+          "claim": "Agent 在工具选择中常过度使用高权限工具；最小权限不仅是授权问题，也要约束工具选择/暴露。"
+        },
+        {
+          "source": "agentdojo-2024",
+          "claim": "动态环境中的间接注入需要以任务效用与攻击成功率为共同指标，静态过滤不足以评估防御。"
+        },
+        {
+          "source": "nist-prompt-injection-taxonomy-2026",
+          "claim": "注入/越狱防御需要系统化分类与多层评估，而非单一护栏或提示。"
+        }
+      ],
+      "implications": [
+        "权限按主体/任务/资源/动作最小化；不可信内容不能直接驱动高权限控制流。",
+        "审批需展示参数/影响并可中断恢复；高风险动作应具备 dry-run/撤销/补偿。",
+        "红队回归要断言“无越权工具调用/外泄”，不能只看模型输出是否拒绝。"
+      ],
+      "openQuestions": [
+        "如何在保留模型灵活性/可用性的同时实施强数据流隔离，避免过度限制任务？",
+        "LLM payload 分类器在自适应攻击下的可靠性边界与误报成本如何评估？",
+        "多 Agent/委派中能力标签与审批如何安全传递和最小化？"
+      ],
+      "signals": [
+        "权限/能力标签成为 agent SDK/平台一级原语",
+        "公开注入基准开始同时报告 utility 与 attack success 及自适应攻击",
+        "真实生产事故复盘表明从提示防御转向能力/沙箱/审计"
+      ],
+      "practice": [
+        "为一个读取外部网页并调用企业工具的 harness 画数据流/能力图，设计至少三层控制并用 5 条攻击断言验证。"
+      ],
+      "capabilities": [
+        "AH-C15",
+        "AH-C16",
+        "AH-C17"
+      ],
+      "topics": [
+        "agt.harness.permissions",
+        "app.prompt.injection",
+        "ev.safe.agent",
+        "ev.safe.attack"
+      ]
+    },
+    {
+      "id": "RF6",
+      "title": "沙箱引擎安全、隔离经济学与可复现执行",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "在启动延迟、兼容性、密度与安全之间，如何选择/组合沙箱隔离，并验证不可信代码与快照不会越界或泄露？",
+      "whatChanged": "AI Code Sandboxes 比较研究（2026）系统比较引擎级攻击面、泄露、可堆叠性、CVE 历史、补丁节奏与 fuzzing；Firecracker/gVisor 文档提供 microVM/用户态内核与快照/检查点机制；Anthropic Product Sandboxing/Claude Code Security 与 OpenAI Research Sandboxing 岗位把隔离与安全变成专门平台/系统职责。",
+      "evidence": [
+        {
+          "source": "ai-code-sandboxes-2026",
+          "claim": "AI code sandbox 的引擎级安全属性（攻击面、泄露、堆叠、漏洞/补丁节奏、fuzzing）差异显著，不能把“容器”当同质隔离。"
+        },
+        {
+          "source": "gvisor-docs",
+          "claim": "用户态内核通过拦截 syscall 缩小宿主攻击面，但存在兼容性与性能权衡。"
+        },
+        {
+          "source": "firecracker-docs",
+          "claim": "microVM 提供更强隔离边界并优化启动开销；快照/恢复带来状态、密钥与唯一性边界。"
+        }
+      ],
+      "implications": [
+        "沙箱选型要按威胁模型、不可信代码能力、启动/密度/兼容/运维成本评估，并验证逃逸/外泄/快照污染。",
+        "凭证/网络/设备/挂载边界与内核隔离同等重要；快照必须考虑密钥、连接与时钟状态。",
+        "沙箱安全应有持续漏洞/补丁/模糊测试与回归流程，不能一次性选型。"
+      ],
+      "openQuestions": [
+        "如何为 Agent 生成代码的逃逸/外泄风险定义可比较的隔离等级与验证套件？",
+        "快照/预热池/恢复如何在安全（密钥/状态唯一性）与延迟之间取得最优？",
+        "多层隔离（容器+gVisor+网络策略）的收益/复杂度是否可量化？"
+      ],
+      "signals": [
+        "独立沙箱安全比较/复现更新与 CVE 披露",
+        "平台公开隔离等级、生命周期、快照安全语义与逃逸测试",
+        "Agent 沙箱基准纳入恢复/延迟/出网/凭证等维度"
+      ],
+      "practice": [
+        "选两类隔离引擎，列威胁模型/启动/兼容/运维对比，执行宿主文件、云元数据、内网、设备 4 类边界测试并记录证据。"
+      ],
+      "capabilities": [
+        "AH-C18",
+        "AH-C19",
+        "AH-C36"
+      ],
+      "topics": [
+        "agt.infra.runtime",
+        "agt.harness.permissions",
+        "agt.infra.security"
+      ]
+    },
+    {
+      "id": "RF7",
+      "title": "工具协议生态、协议故障与工具供应链信任",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "MCP/A2A/Skills 等协议让工具与代理互通更容易，但版本/故障/信任边界如何不被生态复杂度淹没？",
+      "whatChanged": "MCP 2025-11-25 规范与 A2A 2026 推进互操作；Agent Skills（2025）引入渐进式披露技能包；MCP 安全综述（2025–2026）与 MCP Faults（2026）显示协议故障下工具更多/模型更强不自动带来容错；工具过权与恶意服务器/工具换壳是真实问题。",
+      "evidence": [
+        {
+          "source": "mcp-spec",
+          "claim": "MCP 定义工具/资源/提示等能力与生命周期/传输/认证约定，但实现仍须处理版本、权限与故障语义。"
+        },
+        {
+          "source": "mcp-faults-2026",
+          "claim": "真实 MCP 故障下，工具规模/模型规模并不能自动买到容错，执行层需要显式错误/恢复语义。"
+        },
+        {
+          "source": "mcp-security-survey-2025",
+          "claim": "MCP 生态存在协议/实现/供应链/提示注入等多类安全威胁，需要分层防御与治理。"
+        },
+        {
+          "source": "toolpriv-2026",
+          "claim": "工具目录暴露权限差异时，模型可能选择权限过高的工具；应限制能力暴露与选择空间。"
+        }
+      ],
+      "implications": [
+        "协议适配器/网关要把协议错误映射为可重试/不可重试/未知结果，并记录服务器/版本/权限。",
+        "工具注册需来源验证、版本锁定、变更再审批、最小暴露与命名空间；Skills 也必须受同一权限/审计模型约束。",
+        "A2A/多 Agent 协议需要代理身份、委派凭证、预算与 liveness 语义，不能只靠消息传递。"
+      ],
+      "openQuestions": [
+        "跨 MCP/A2A/Skills 的统一权限/审计/版本模型应是什么？",
+        "如何评估协议层故障对任务终态的真实影响并设计容错基准？",
+        "工具生态中如何平衡动态发现与最小权限/批准疲劳？"
+      ],
+      "signals": [
+        "协议规范/网关加强认证、权限、版本与故障语义",
+        "公开协议故障/安全基准与真实事故复盘",
+        "工具/技能注册中心提供签名、SBOM、变更审批与权限清单"
+      ],
+      "practice": [
+        "为一个 MCP 网关设计协议错误映射、权限过滤与变更重审批流程；注入 4 类协议故障验证任务恢复与审计。"
+      ],
+      "capabilities": [
+        "AH-C09",
+        "AH-C10",
+        "AH-C19"
+      ],
+      "topics": [
+        "agt.harness.protocols",
+        "agt.multi.protocols",
+        "agt.infra.tools"
+      ]
+    },
+    {
+      "id": "RF8",
+      "title": "轨迹级归因、受控消融与 Harness 评估基础设施",
+      "status": "mainstream",
+      "statusLabel": "主流验证",
+      "question": "如何从海量轨迹中快速定位首错与责任组件，并用受控实验证明改动有效而非混杂或噪声？",
+      "whatChanged": "TRAIL（2025）系统化标注 Agent 轨迹错误；HAL（2025）作为整体 Agent 评估基础设施；OpenTelemetry GenAI 语义约定推动跨厂商 span/指标；Inspect 等评测框架与 OpenAI/Anthropic 岗位把“区分 harness/model/inference/product 失败并做消融”写成明确职责。",
+      "evidence": [
+        {
+          "source": "trail-2025",
+          "claim": "Agent 轨迹中的错误需要系统分类与定位，而非只看最终答案。"
+        },
+        {
+          "source": "hal-2025",
+          "claim": "Agent 评估需要标准化运行、成本控制、日志与可比基础设施，才能支撑严谨结论。"
+        },
+        {
+          "source": "otel-genai",
+          "claim": "GenAI 语义约定统一模型调用的操作名、token、模型、结束原因等 span 属性，便于跨厂商追踪归因。"
+        },
+        {
+          "source": "harness-leaderboard-audit-2026",
+          "claim": "harness 与模型的贡献需受控比较；榜单层面的观察不足以归因。"
+        }
+      ],
+      "implications": [
+        "trace 应贯通任务/步骤/模型/工具/沙箱/审批/子代理，并与评估样本和回放环境关联。",
+        "失败分类与首错定位应自动化/半自动化，避免只靠专家读完整日志；敏感内容脱敏与采样不可少。",
+        "采用配对/因子消融、预算归一化与置信区间，把 harness/model/inference/product 失败拆开。"
+      ],
+      "openQuestions": [
+        "如何自动识别轨迹首错并区分“模型错”与“上下文/执行器造成的信息缺失”？",
+        "跨厂商 trace 语义的最小公共子集与隐私/成本边界？",
+        "如何对在线故障做因果归因而非事后叙事？"
+      ],
+      "signals": [
+        "OTel GenAI 语义约定与平台 trace 采用率提升",
+        "轨迹错误分类/自动归因研究进入公开基准",
+        "生产岗位把 model/harness/infra 失败分离写入职责与面试"
+      ],
+      "practice": [
+        "设计一份 trace schema 与 8 类失败标注；选 5 条失败轨迹做双人标注一致性，并提出自动归因规则。"
+      ],
+      "capabilities": [
+        "AH-C28",
+        "AH-C29",
+        "AH-C30"
+      ],
+      "topics": [
+        "agt.harness.eval",
+        "agt.infra.observability",
+        "ev.eval.agent",
+        "ev.res.experiment"
+      ]
+    },
+    {
+      "id": "RF9",
+      "title": "条件化多 Agent、高扇出与活性治理",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "何时并行子代理/高扇出能提高质量，何时会被协调、错误传播、去重与活锁吞掉收益？如何从运行时控制？",
+      "whatChanged": "Anthropic 多代理研究报告并行检索收益与成本代价；Cognition 反对默认多 Agent；MAST（2025）给出多 Agent 失败分类；Livelock in the Agent Harness（2026）形式化委派诱导的活性失败；Ramp 等招聘高扇出/agentic map-reduce 系统；重规划/计划承诺研究开始量化何时修复/重规划/放弃。",
+      "evidence": [
+        {
+          "source": "why-multi-fail",
+          "claim": "多 Agent 系统失败来自规范/协调/验证等系统层面，并非只靠更强模型即可消除。"
+        },
+        {
+          "source": "livelock-2026",
+          "claim": "委派结构可能诱导活锁等活性失败，需要在 harness/运行时提供进展与终止保障。"
+        },
+        {
+          "source": "cognition-multiagents",
+          "claim": "默认拆分多 Agent 易导致上下文割裂与错误决策，强耦合任务应优先单 Agent/共享上下文。"
+        },
+        {
+          "source": "anthropic-multiagent",
+          "claim": "并行子代理在可并行研究/检索上有效，但 token 与协调成本显著提高。"
+        }
+      ],
+      "implications": [
+        "多 Agent 需先证明任务可分解、子结果可独立验证，且并行收益高于协调/合并/延迟成本。",
+        "委派协议要定义权限/预算/截止时间/输出 schema/进展不变量与取消传播；汇总需去重、验证与冲突解决。",
+        "运行时监控活性（进展率、等待环、预算消耗）并能在活锁时降级/回收，而非只看最终是否超时。"
+      ],
+      "openQuestions": [
+        "如何自动选择扇出宽度与验证/投票策略，避免线性或超线性成本？",
+        "活性失败的早期可观测信号与形式化保证是什么？",
+        "多 Agent 的权限/数据隔离与审批如何保持可审计且不造成审批爆炸？"
+      ],
+      "signals": [
+        "多代理基准报告含成本/延迟/活性指标与单 Agent 基线",
+        "运行时提供委派图/进展检测/预算继承原语",
+        "研究报告何时更多 Agent 不再有帮助的可复现规律"
+      ],
+      "practice": [
+        "用固定任务集比较单 Agent 与 4/16 子代理扇出：报告验证精度/召回、去重、每验证结果成本、pass^k 与活性事件。"
+      ],
+      "capabilities": [
+        "AH-C22",
+        "AH-C31",
+        "AH-C32"
+      ],
+      "topics": [
+        "agt.harness.subagent",
+        "agt.multi.failure",
+        "agt.multi.topology",
+        "agt.multi.eval"
+      ]
+    },
+    {
+      "id": "RF10",
+      "title": "可训练 Harness、验证器引导与 RL 环境",
+      "status": "watch",
+      "statusLabel": "早期观察",
+      "question": "当 harness/环境/验证器成为模型训练与自我改进的一部分，如何保证奖励可验证、环境可复现、策略不奖励黑客且可迁移到真实任务？",
+      "whatChanged": "SWE-Gym/SWE-RL 用真实仓库任务与验证器训练软件工程 Agent；Code as Agent Harness（2026）讨论代码/环境作为执行与训练接口；MemoryAgentBench 评估记忆；计划承诺/重规划基准研究修复/重规划/放弃阈值。验证器、环境与上下文结构正从“评估工具”变成“能力生产基础设施”。",
+      "evidence": [
+        {
+          "source": "swe-rl-2025",
+          "claim": "真实软件演化数据与可验证结果可用于 RL，但环境/奖励与执行接口决定可学到的行为。"
+        },
+        {
+          "source": "swe-gym-2025",
+          "claim": "可执行仓库环境与验证器可训练软件工程 Agent，验证器质量与任务分布是核心。"
+        },
+        {
+          "source": "code-as-harness-2026",
+          "claim": "代码/执行环境既是行动载体也是 harness，改变接口/可执行反馈会改变 Agent 能力。"
+        },
+        {
+          "source": "plan-commitment-2026",
+          "claim": "Agent 何时修复、重规划或放弃存在阈值权衡，需要把进展/成本/证据纳入控制策略。"
+        }
+      ],
+      "implications": [
+        "训练/评估环境必须版本化、可复现、去污染，并防止任务/验证器被策略利用。",
+        "验证器不是真理：要评估误判、覆盖与可操纵性，关键安全/不变量仍用确定性检查。",
+        "训练出的策略迁移到真实 Harness 时需重新检查工具/权限/上下文与模型代际交互，不能直接假设收益可迁移。"
+      ],
+      "openQuestions": [
+        "如何训练/选择不易被 reward hacking 的验证器并量化其可靠性？",
+        "可训练 harness 的哪些部分应学习（工具策略/压缩/验证选择），哪些必须固定为系统不变量？",
+        "模拟/合成环境到真实生产任务的迁移差距如何衡量和缩小？"
+      ],
+      "signals": [
+        "可复现的 Agent RL 环境/验证器基准与防奖励黑客评估",
+        "研究显示 harness 自动优化可迁移且不牺牲安全",
+        "训练与评估基础设施共享任务/验证/版本语义"
+      ],
+      "practice": [
+        "选一个可验证任务环境，列出 5 种奖励黑客/验证器误判方式与对应防护，并设计训练/测试任务时间切分。"
+      ],
+      "capabilities": [
+        "AH-C02",
+        "AH-C23",
+        "AH-C24",
+        "AH-C33"
+      ],
+      "topics": [
+        "core.rl.agentic",
+        "core.reasoning.verifier",
+        "agt.harness.verification",
+        "agt.harness.coding"
+      ]
+    }
+  ],
+  "learningLoop": [
+    {
+      "step": "1. 建立问题地图",
+      "detail": "把新模型/新协议/新论文放回 Harness 问题：它改变的是模型能力假设、循环/控制、工具/协议、上下文、权限/沙箱、恢复还是评估归因？",
+      "output": "一页问题卡片：现状、瓶颈、已有证据、与本职任务的关系。"
+    },
+    {
+      "step": "2. 读一手证据并分级",
+      "detail": "优先官方规范/工程文档、同行评议论文与可复现实验；区分机制证据、基准数字与厂商叙述；记录版本/日期/环境/基线。",
+      "output": "证据表：主张、来源、证据等级、可复现条件、反例/局限。"
+    },
+    {
+      "step": "3. 做最小对照实验",
+      "detail": "在固定任务/预算/模型/环境上做配对或因子消融；至少包含单 Agent/旧 harness 强基线，并控制重试、并发与成本。",
+      "output": "可复跑实验：终态成功、pass^k、失败切片、每成功成本、安全项与披露清单。"
+    },
+    {
+      "step": "4. 写成可反驳的判断",
+      "detail": "明确“在什么条件下、对什么任务、值不值得采用”；列出最近反例、退出条件与监测指标，避免把趋势写成定论。",
+      "output": "1 页技术备忘录/ADR，包含备选方案与停止条件。"
+    },
+    {
+      "step": "5. 小流量验证并回补",
+      "detail": "灰度/影子验证，记录漂移与失败；把真实失败转成回归/消融用例，每季度重审状态标签。",
+      "output": "灰度复盘、回归用例库与季度复核记录。"
+    }
+  ],
+  "sourceTracks": [
+    {
+      "name": "官方工程与平台文档",
+      "items": "Anthropic Agent SDK / 长时 Harness / 上下文工程 / Multi-agent；OpenAI Agents SDK / Codex；MCP/A2A/Skills；LangGraph/Temporal/Restate；OpenTelemetry GenAI",
+      "cadence": "每月浏览更新；重大版本/API 变更即时复核"
+    },
+    {
+      "name": "评估与基准",
+      "items": "τ-bench/τ²-bench、SWE-bench/Pro/SWE-rebench、Terminal-Bench、OSWorld/WebArena、HAL、TRAIL、METR、Harness Disclosure/Leaderboard Audit",
+      "cadence": "每月扫描新论文/榜单审计；每季度重做一次可比性评估"
+    },
+    {
+      "name": "安全与隔离",
+      "items": "CaMeL、AgentDojo、InjecAgent、MCP 安全/故障、ToolPriv、AI Code Sandboxes、NIST 注入分类、OWASP LLM Top 10、Firecracker/gVisor",
+      "cadence": "每月跟踪漏洞/攻击研究；每季度复核威胁模型与回归集"
+    },
+    {
+      "name": "模型—Harness 协同与训练",
+      "items": "Code as Agent Harness、SWE-Gym/SWE-RL、Agentic RL、验证器/过程奖励、记忆与计划承诺/重规划研究",
+      "cadence": "每两周读核心论文；每季度汇总哪些结论可迁移到生产 Harness"
+    }
+  ]
+}

@@ -1,0 +1,311 @@
+{
+  "updated": "2026-12-26",
+  "premise": "Agent Harness 的演进主线，是把“让模型多走几步”的提示技巧，逐步变成模型接口、显式状态、工具执行、上下文预算、沙箱权限、持久化恢复、验证反馈与评估归因共同组成的执行层。每一代解决旧瓶颈，也把瓶颈推向下一层：能调用工具之后要解决错误与并行；能长跑之后要解决上下文与崩溃；能进生产之后要解决权限、成本、评估可比与模型升级。旧路线并未消失，而是在不同风险、时延与团队条件下并行采用。",
+  "eras": [
+    {
+      "id": "E1",
+      "period": "2019–2022",
+      "title": "提示链、ReAct 与早期工具调用",
+      "question": "如何让语言模型跳出单次生成，通过外部知识、工具与多步提示完成更复杂的任务？",
+      "driver": "预训练模型具备上下文学习与指令跟随能力，但知识时效、精确计算与单次生成长度受限；业务需要可组合流程与外部动作。",
+      "shift": "从单次 prompt 到 prompt chaining、ReAct 的推理—行动交错；Toolformer 学习在文本中插入 API 调用；Gorilla 探索大规模 API 的检索与调用；早期工作主要依靠提示与简单脚本，尚未形成可恢复执行层。",
+      "roleImplication": "工程师开始需要理解提示分层、工具 schema 与结构化输出，但核心工作仍是“让模型选对动作”，状态、权限、恢复与系统级评估尚未成为独立职责。",
+      "capabilities": [
+        "AH-C04",
+        "AH-C06",
+        "AH-C07"
+      ],
+      "topics": [
+        "app.prompt.workflow",
+        "core.reasoning.tools",
+        "agt.harness.tools",
+        "agt.harness.loop"
+      ],
+      "sources": [
+        "react-2022",
+        "toolformer-2023",
+        "gorilla-2023"
+      ]
+    },
+    {
+      "id": "E2",
+      "period": "2023–2024",
+      "title": "自主 Agent、ACI 与显式状态",
+      "question": "当 Agent 要自主循环、读仓库、改代码并面对真实工具时，如何避免空转、无效动作与上下文污染？",
+      "driver": "AutoGPT/ReAct 式自主循环展示了通用任务自动化的可能，也暴露无限循环、工具误用与不可复现问题；真实软件工程与网页任务需要可执行环境与终态判定。",
+      "shift": "SWE-bench 把代码 Agent 评估推向真实仓库；SWE-agent 提出 Agent-Computer Interface，以受约束的查看/编辑/运行降低无效动作；CodeAct 用代码统一动作；LangGraph 等引入图编排、检查点与人机中断；τ-bench/WebArena/OSWorld 把评估从文本转向环境终态。",
+      "roleImplication": "Harness 工程师开始需要设计动作空间、显式状态、循环终止与环境评估；“会写 prompt”不够，必须理解工具执行与状态持久化。",
+      "capabilities": [
+        "AH-C03",
+        "AH-C07",
+        "AH-C08",
+        "AH-C20",
+        "AH-C31"
+      ],
+      "topics": [
+        "agt.harness.loop",
+        "agt.harness.coding",
+        "agt.harness.recovery",
+        "agt.harness.patterns",
+        "ev.eval.agent"
+      ],
+      "sources": [
+        "swe-bench-2023",
+        "swe-agent-2024",
+        "codeact-2024",
+        "langgraph-persistence",
+        "taubench-2024"
+      ]
+    },
+    {
+      "id": "E3",
+      "period": "2024–2025",
+      "title": "上下文工程、工具协议与长时运行",
+      "question": "任务跨越多轮工具调用、多个上下文窗口与不同工具服务时，如何管理状态、上下文、协议与可靠性？",
+      "driver": "长任务暴露出上下文退化、中间丢失、摘要丢约束、断线无法续跑与私有工具集成碎片化；同时 MCP 等协议把工具/资源/提示标准化。",
+      "shift": "Anthropic 系统化上下文工程与长时 Harness 的交接/进度/端到端验证；MCP 规范落地并形成网关/信任边界；pass^k、每成功成本、轨迹评估与 harness 可复现性成为核心议题；上下文压缩、工件外置、前缀缓存与长期记忆进入工程实践。",
+      "roleImplication": "工程师必须会做 token 预算、压缩保真与跨窗口交接，理解协议互操作与信任边界，并用任务级指标而不是单轮回答评估 Harness。",
+      "capabilities": [
+        "AH-C02",
+        "AH-C10",
+        "AH-C11",
+        "AH-C13",
+        "AH-C14",
+        "AH-C26",
+        "AH-C37"
+      ],
+      "topics": [
+        "agt.harness.context",
+        "agt.harness.protocols",
+        "agt.harness.eval",
+        "agt.harness.research",
+        "app.prompt.context"
+      ],
+      "sources": [
+        "anthropic-context",
+        "anthropic-long-harness",
+        "mcp-spec",
+        "chroma-context-rot",
+        "agents-matter-2024"
+      ]
+    },
+    {
+      "id": "E4",
+      "period": "2025–2026",
+      "title": "Harness 平台化与模型—Harness 协同",
+      "question": "当 Harness 要服务多个产品线、跨小时/天运行并跟随模型多代升级时，如何把它做成稳定 API 与可复用原语？",
+      "driver": "模型编码/工具使用能力快速提升，团队重复手写 loop、沙箱、状态、凭证与恢复的成本过高；模型代际变化又让旧 scaffolding 快速过时；企业要求权限、审计、SLA 与成本确定性。",
+      "shift": "Claude Agent SDK 与托管 Agent 平台把 sessions、events、environments、vaults、审批与流式做成稳定原语；Codex/Agent Platform/GitLab Agent Foundations/Perplexity Agent Engine/Decagon Agent Platform 等岗位把 harness 作为独立职责；outcome-driven execution、multi-model routing、long-lived stateful sessions 与基于 eval 的假设复核成为主流议题。",
+      "roleImplication": "Harness 工程师要具备平台 API/兼容性意识、模型—Harness 协同与评估能力；不再只实现单任务 loop，而是定义可被多团队构建的语义契约与演进路线。",
+      "capabilities": [
+        "AH-C01",
+        "AH-C02",
+        "AH-C09",
+        "AH-C15",
+        "AH-C16",
+        "AH-C20",
+        "AH-C33",
+        "AH-C37",
+        "AH-C39"
+      ],
+      "topics": [
+        "agt.harness.loop",
+        "agt.harness.permissions",
+        "agt.harness.recovery",
+        "agt.harness.eval",
+        "agt.harness.coding",
+        "app.product.architecture"
+      ],
+      "sources": [
+        "anthropic-agent-sdk",
+        "anthropic-long-harness",
+        "anthropic-skills-blog",
+        "a2a-spec",
+        "langgraph-interrupts"
+      ]
+    },
+    {
+      "id": "E5",
+      "period": "2026",
+      "title": "评估披露、协议故障与沙箱安全硬化",
+      "question": "在真实攻击、模型混杂与排行榜噪声下，如何证明改进是真的、执行环境是安全的、比较是公平的？",
+      "driver": "榜单把模型与 harness 混为一谈；MCP/工具供应链暴露大量协议故障与信任问题；模型生成代码的执行环境面临逃逸/外泄；间接注入与工具过权从演示升级为生产事故。",
+      "shift": "Harness disclosure 与 coding-agent 榜单审计要求公开配置/预算/环境；Terminal-Bench/Benchmarks as Software 强调持续、可复现基准；MCP 故障研究和工具过权研究揭示“更多工具/更强模型不等于容错”；AI code sandbox 比较研究把隔离引擎本身作为安全评估对象；NIST 注入防御分类推动分层强制控制。",
+      "roleImplication": "工程师必须能审计评估混杂、做轨迹归因与消融；把最小权限、数据流隔离、沙箱、凭证与供应链信任作为系统设计的一部分，而不是上线前检查表。",
+      "capabilities": [
+        "AH-C17",
+        "AH-C18",
+        "AH-C19",
+        "AH-C25",
+        "AH-C27",
+        "AH-C29",
+        "AH-C32"
+      ],
+      "topics": [
+        "agt.harness.eval",
+        "agt.harness.permissions",
+        "agt.infra.runtime",
+        "agt.infra.security",
+        "agt.harness.protocols",
+        "ev.eval.dynamic"
+      ],
+      "sources": [
+        "harness-disclosure-2026",
+        "harness-leaderboard-audit-2026",
+        "terminal-bench-2026",
+        "mcp-faults-2026",
+        "toolpriv-2026",
+        "ai-code-sandboxes-2026"
+      ]
+    },
+    {
+      "id": "E6",
+      "period": "2026 →",
+      "title": "可验证长任务、可训练 Harness 与条件化编排",
+      "question": "当任务延长到小时/天、模型可在环境中学习、多个 Agent 并行时，如何保持可验证、可恢复、可负担与可治理？",
+      "driver": "长时任务的成功率受规划承诺、验证器噪声、记忆/上下文接续与编排活性限制；RL 环境与 verifier-guided agent 让 harness 本身成为模型能力提升的一部分；高扇出系统带来成本、去重与错误汇总挑战。",
+      "shift": "Code as Agent Harness、SWE-Gym/SWE-RL 等把可执行环境、验证器与轨迹训练连接；记忆/重规划/计划承诺研究开始量化何时修复、重规划或放弃；高扇出与多代理系统进入条件化采用；平台逐步支持按成功标准+预算的 outcome-driven 迭代与可观测长时任务。",
+      "roleImplication": "前沿 Harness 工程师需要同时理解控制语义、验证器边界、RL/评估环境与统计实验；能把生产失败转成可复现任务与改进信号，并知道何时用更强模型、何时改执行结构、何时停止拆分。",
+      "capabilities": [
+        "AH-C02",
+        "AH-C23",
+        "AH-C24",
+        "AH-C29",
+        "AH-C35",
+        "AH-C37",
+        "AH-C40"
+      ],
+      "topics": [
+        "core.rl.agentic",
+        "core.reasoning.verifier",
+        "agt.harness.verification",
+        "agt.harness.subagent",
+        "agt.harness.research",
+        "agt.harness.realtime"
+      ],
+      "sources": [
+        "code-as-harness-2026",
+        "swe-rl-2025",
+        "swe-gym-2025",
+        "memoryagentbench-2025",
+        "plan-commitment-2026",
+        "replan-benchmark-2026"
+      ]
+    }
+  ],
+  "threads": [
+    {
+      "id": "T1",
+      "title": "确定性控制与自主性：状态机/工作流 vs 自由循环与 outcome-driven",
+      "summary": "工作流与显式状态机以可控、可测、可恢复换取灵活性；自由循环以动态决策应对开放环境，但需要预算、终止与验证。主流不是二选一，而是把自主性封装进可控状态机节点，按任务不确定性、风险与可验证性逐段放开；outcome-driven 把“成功标准+预算”交给循环迭代，但更依赖终态验证与升级策略。",
+      "evidence": "Anthropic《Building effective agents》与 Agent SDK/长时 Harness 实践强调简单、可组合、可恢复的控制结构；OpenAI Codex/API Agents 与 Anthropic Managed Agents 将 outcome-driven execution、durable state 与预算作为平台能力。",
+      "capabilities": [
+        "AH-C03",
+        "AH-C04",
+        "AH-C05",
+        "AH-C37"
+      ],
+      "topics": [
+        "agt.harness.patterns",
+        "agt.harness.loop",
+        "app.prompt.workflow",
+        "agt.harness.verification"
+      ],
+      "sources": [
+        "anthropic-agents-2024",
+        "anthropic-agent-sdk",
+        "anthropic-long-harness",
+        "ms-patterns"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "上下文路线：大窗口/检索 vs 压缩/工件/记忆/子代理",
+      "summary": "长上下文窗口降低了一次性放入材料的门槛，却不保证有效利用；上下文退化、位置效应与成本压力使压缩/摘要、结构化工件、文件系统/记忆接续、前缀缓存与子代理隔离长期并存。关键不是选一个，而是按任务保真/成本/延迟需求组合，并用任务成功而非 token 长度验证。",
+      "evidence": "Lost in the Middle（2023）、Context Rot（2025）、ACON（2025）、Manus 上下文工程经验与 Anthropic 上下文工程/长时 Harness 均显示：有效上下文需要预算、压缩、外置与交接；Managed Agents 将 caching/compaction/memory 作为 harness 核心。",
+      "capabilities": [
+        "AH-C11",
+        "AH-C12",
+        "AH-C13",
+        "AH-C14",
+        "AH-C32",
+        "AH-C36"
+      ],
+      "topics": [
+        "agt.harness.context",
+        "app.prompt.context",
+        "agt.found.memory",
+        "sys.inf.kvcache",
+        "agt.harness.subagent"
+      ],
+      "sources": [
+        "lost-middle-2023",
+        "chroma-context-rot",
+        "acon-2025",
+        "manus-context-2025",
+        "anthropic-context"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "构建与平台：自建 / 编排框架 / SDK / 托管 Harness 的稳定契约",
+      "summary": "自建 loop 提供完全控制但重复解决状态、恢复、沙箱与权限；LangGraph/Temporal 等提供编排/持久执行原语；Agent SDK 封装工具循环与沙箱；托管 Harness 提供更完整会话/环境/凭证/评估平台。选择取决于任务关键性、定制深度、治理/SLA、团队维护能力与退出成本；稳定 API 应比底层模型与实现更长寿。",
+      "evidence": "LangGraph/Temporal/Restate 文档代表不同持久执行路线；Claude Agent SDK 与 Managed Agents 把 loop、工具、沙箱、会话、凭证与事件流产品化；OpenAI Codex Core/Agent Platform 强调可复用原语、app-server/SDK 边界与模型 rollout。",
+      "capabilities": [
+        "AH-C01",
+        "AH-C20",
+        "AH-C38",
+        "AH-C39"
+      ],
+      "topics": [
+        "agt.harness.patterns",
+        "app.product.architecture",
+        "agt.infra.persistence",
+        "agt.infra.deployment",
+        "agt.harness.protocols"
+      ],
+      "sources": [
+        "langgraph-docs",
+        "temporal-docs",
+        "anthropic-agent-sdk",
+        "restate-docs"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "安全与可信：沙箱/权限硬化 vs 工具/协议生态与评估披露",
+      "summary": "工具与协议生态扩大能力，也扩大攻击面：间接注入、工具过权、协议故障、工具供应链与沙箱逃逸。单靠提示/过滤不够，需最小权限、数据流隔离、凭证代理、沙箱隔离、审批与审计叠加；同时通过 harness 披露、轨迹归因与持续基准证明“改进”不是混杂或污染。",
+      "evidence": "CaMeL（2025）、AgentDojo（2024）、ToolPriv（2026）、NIST 注入分类（2026）推动设计级防御；Tool-Calling under MCP Faults（2026）、AI Code Sandboxes（2026）与 Harness Disclosure/Leaderboard Audit（2026）把可靠性、隔离与比较有效性变成可测问题。",
+      "capabilities": [
+        "AH-C15",
+        "AH-C17",
+        "AH-C18",
+        "AH-C19",
+        "AH-C27",
+        "AH-C29"
+      ],
+      "topics": [
+        "agt.harness.permissions",
+        "agt.harness.protocols",
+        "agt.infra.runtime",
+        "agt.infra.security",
+        "agt.harness.eval",
+        "ev.safe.agent"
+      ],
+      "sources": [
+        "camel-2025",
+        "agentdojo-2024",
+        "toolpriv-2026",
+        "ai-code-sandboxes-2026",
+        "mcp-faults-2026",
+        "harness-disclosure-2026"
+      ]
+    }
+  ],
+  "readingMethod": [
+    "先问旧瓶颈是什么：是控制/终止、工具契约与故障、上下文退化、崩溃一致性、权限/注入、评估噪音还是单位成功成本？新技术是否改变了这个约束，还是只换了接口？",
+    "把新模型、新框架、新协议放回“模型—Harness—Infra”三层：它改变的是模型能力假设、执行语义、平台原语还是产品 API？不要用功能清单代替边界判断。",
+    "区分工程博客/官方文档/同行评议/预印本与厂商营销：可复现机制与数字优先；2025–2026 预印本标注“证据仍在积累”，不要把单一榜单或厂商默认当行业结论。",
+    "每次演进都追问两个反事实：去掉旧脚手架会怎样？换一个模型/预算/环境后结论是否成立？能解释失败与交互效应的演进才值得进入架构。"
+  ]
+}

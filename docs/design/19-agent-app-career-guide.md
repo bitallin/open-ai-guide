@@ -24,7 +24,7 @@
 | `src/data/careers/agent-frontier.json` | 10 个前沿专题、证据、岗位影响、开放问题、观察信号、练习与持续学习回路 |
 | `src/data/careers/agent-interview/*.json` | 面试元数据、评分表与 6 类 36 题（含 6 个推导公式、答案、关键点、追问、陷阱、来源） |
 | `src/lib/careers-agent.ts` | 基于 `career-core.ts` 的 Agent 指南选择器、校验与导出 |
-| `src/lib/career-core.ts` | 两份指南共享的通用数据契约、校验与查询函数（`createCareerGuide`） |
+| `src/lib/career-core.ts` | 各职业指南共享的通用数据契约、校验与查询函数（`createCareerGuide`） |
 
 ## 能力模型
 
@@ -37,7 +37,7 @@
 
 ## 页面结构
 
-`/careers/` 为双指南入口；`/careers/agent-app-engineer/` 有 11 个章节页面：
+`/careers/` 当时为双指南入口（现为三指南入口，见 [20 号文档](20-agent-harness-career-guide.md)）；`/careers/agent-app-engineer/` 有 11 个章节页面：
 
 1. 岗位全景（`/`）
 2. 能力模型（`competency/`）
@@ -53,13 +53,13 @@
 
 页面由 `src/lib/careers-agent.ts` 导出的数据与校验函数驱动，复用 `Shell`、`Breadcrumbs`、参数化后的 `CareerNav`、`CareerMeta` 与 Agent 专用 `CareerAgentDomainGraph`。职业指南写入 `catalog.json`（概览 uid `career.agent-app`，章节 `career.agent-app.<slug>`）与搜索推荐；阶段门禁以 `data-stage="career.agent-app"` 记录在本机。
 
-`/careers/` 入口同时展示两份指南（`.career-role-card` = 2）；`/paths/agent-app/` 增加完整职业指南提示；`/paths/pretraining/` 原有提示保持不变。
+`/careers/` 入口建设时展示两份指南（`.career-role-card` = 2）；新增 Harness 指南后为 3 张卡片，测试断言同步更新；`/paths/agent-app/` 增加完整职业指南提示；`/paths/pretraining/` 原有提示保持不变。
 
 ## 校验与测试
 
 - `scripts/career-agent-report.mjs`（`npm run career:agent:check`）复用 `career-core` 校验：字段完整、ID 唯一、主题/来源/题号/阶段引用有效、评级单调与分类规则、依赖无环且阶段顺序一致、5 条路线覆盖所有阶段且每条覆盖 7 阶段、每题答案/要点/追问/陷阱、前沿证据与开放问题、每项能力映射题号有效等。
 - `scripts/career-agent-coverage.mjs` 生成 `docs/careers/agent-app-engineer/coverage.md`。
-- `tests/career-agent.test.mjs` 验证数据、构建页面 h1、章节导航、能力卡 36、知识树 7、先修 SVG、题数 36、6 个公式、矩阵 36 行、6 个剧本、3 个诊断 tier、7 个成果、10 个前沿、6 个演进阶段、双指南入口与路径提示。
+- `tests/career-agent.test.mjs` 验证数据、构建页面 h1、章节导航、能力卡 36、知识树 7、先修 SVG、题数 36、6 个公式、矩阵 36 行、6 个剧本、3 个诊断 tier、7 个成果、10 个前沿、6 个演进阶段、三指南入口（原双指南）与路径提示。
 - `tests/browser.mjs` 增加 Agent 指南桌面/窄屏、搜索/目录、收藏/进度、公式与 axe 可访问性检查；`/careers/` 卡片数断言更新为 2。
 - `tests/catalog.test.mjs` 的全局内部链接检查覆盖新页面、锚点与 `catalog.json` 条目。
 

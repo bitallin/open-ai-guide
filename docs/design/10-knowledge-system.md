@@ -52,7 +52,7 @@
 
 ## 目录快照
 
-以下快照由 `npm run docs:sync` 从知识数据生成，用于评审 201 个主题的唯一归属与直接先修；站点页面与搜索不读取本快照。
+以下快照由 `npm run docs:sync` 从知识数据生成，用于评审 228 个主题的唯一归属与直接先修；站点页面与搜索不读取本快照。
 
 <!-- catalog:start -->
 
@@ -248,7 +248,7 @@ Agent 智能体  /learn/agents/
     agt.found.world 世界模型与环境交互 · 4 单元  ← agt.found.decision、core.rl.foundations
     agt.found.limits 失败模式、可靠性与理论边界 · 5 单元  ← agt.found.reasoning、agt.found.llm
   Agent Harness  #harness
-    agt.harness.loop Agent Loop 与状态机 · 5 单元  ← agt.found.concepts、agt.found.llm、core.posttrain.sft
+    agt.harness.loop Agent Loop 与状态机 · 6 单元  ← agt.found.concepts、agt.found.llm、core.posttrain.sft
     agt.harness.tools 工具定义与函数调用 · 5 单元  ← agt.harness.loop
     agt.harness.protocols 工具协议与互操作 · 5 单元  ← agt.harness.tools
     agt.harness.context 上下文管理、压缩与工件 · 5 单元  ← agt.harness.loop
@@ -259,7 +259,7 @@ Agent 智能体  /learn/agents/
     agt.harness.computer Computer-Use 与浏览器 Agent · 5 单元  ← agt.harness.tools、agt.harness.verification、core.mm.vlm
     agt.harness.subagent 子代理与任务委派 · 4 单元  ← agt.harness.tools、agt.harness.context
     agt.harness.patterns 设计模式与编排 · 5 单元  ← agt.harness.loop、agt.found.planning
-    agt.harness.eval Harness 评估与可观测性 · 5 单元  ← agt.harness.loop、agt.harness.verification
+    agt.harness.eval Harness 评估与可观测性 · 7 单元  ← agt.harness.loop、agt.harness.verification
     agt.harness.research 深度研究 Agent（Deep Research） · 4 单元  ← agt.harness.loop、agt.harness.tools、agt.harness.context
     agt.harness.realtime 实时语音与全双工 Agent · 4 单元  ← agt.harness.loop、agt.harness.tools、agt.harness.context
   Agent Infrastructure  #infra

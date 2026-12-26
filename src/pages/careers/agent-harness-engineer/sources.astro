@@ -1,0 +1,170 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import SourceList from '../../../components/SourceList.astro'
+import { profile, frontier, careerHref, sourceById, validateCareer, sections } from '../../../lib/careers-harness'
+import { url } from '../../../lib/knowledge'
+const report = validateCareer()
+const sourceName = (id: string) => sourceById.get(id)?.title ?? id
+const s = report.stats
+const keySources = [
+  'anthropic-agent-sdk', 'anthropic-long-harness', 'anthropic-context', 'anthropic-tools', 'mcp-spec', 'mcp-faults-2026',
+  'a2a-spec', 'langgraph-docs', 'temporal-docs', 'swe-agent-2024', 'swe-bench-pro-2025', 'swe-rebench-2025',
+  'harness-leaderboard-audit-2026', 'harness-disclosure-2026', 'terminal-bench-2026', 'benchmarks-as-software-2026',
+  'chroma-context-rot', 'acon-2025', 'camel-2025', 'agentdojo-2024', 'toolpriv-2026', 'ai-code-sandboxes-2026',
+  'livelock-2026', 'trail-2025', 'otel-genai', 'hal-2025', 'why-multi-fail', 'anthropic-multiagent',
+].filter((id) => sourceById.has(id))
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/agent-harness/'), pathLabel: '岗位路径卡 · agent-harness' }
+---
+
+<Shell title="调研证据、覆盖与局限" description="Agent Harness 工程师职业指南的岗位原文、行业通用能力与特定要求区分、技术趋势证据、覆盖统计和真实局限。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: 'Agent Harness 工程师', href: careerHref() }, { label: '调研证据' },
+    ]} />
+    <CareerNav active="sources" {...nav} />
+    <CareerMeta section="sources" eyebrow="Agent Harness 工程师 · 职业指南" updated={profile.updated} href={careerHref} title="调研证据、覆盖与局限" lead="岗位模型不是把几家招聘 JD 拼在一起。这里记录可直接打开的一手岗位证据、技术报告与论文、通用能力与公司特定条件的区分，以及本指南仍存在的限制。" />
+
+    <section class="career-section">
+      <div class="section-head"><h2>证据等级与方法</h2><small>调研日期 2026-12-26；岗位样本来自 2026-12 可访问的企业官方招聘 feed/页面</small></div>
+      <div class="career-three">
+        <div class="career-card"><h3>A 级</h3><p>企业官方招聘页/ATS 可读到具体职责与条件。用于能力建模与边界判断。</p></div>
+        <div class="career-card"><h3>B 级</h3><p>官方目录/公告可见岗位名或方向，但动态页未读到稳定逐岗正文。用于检索线索，不推断层级/年限。</p></div>
+        <div class="career-card muted-card"><h3>不用于硬门槛</h3><p>第三方转载、搜索摘要、薪资传闻与单个公司年限不用于设置行业门槛。</p></div>
+      </div>
+      <p class="career-note">本次调研中网页搜索对部分查询返回不稳定结果，因此未把搜索摘要当证据；改用可直接访问的官方 ATS feed、官方岗位页面、工程博客/规范与论文。岗位职责综合自 19 个 A 级官方岗位样本（OpenAI、Anthropic、GitLab、Perplexity、Decagon、Harvey、Replit、Ramp），并与 2024–2026 技术资料交叉校验（见 <a href={url('resources/')}>研究资料库</a> 与 docs/careers/agent-harness-engineer/research-log.md）。</p>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>岗位样本</h2><small>同一职责可能叫 Claude Managed Agents、Codex Core Agents、Agent Foundations、Agent Engine 或 Agent Platform；需按职责而非 title 判断</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>ID</th><th>组织 / 岗位</th><th>证据</th><th>可核验信号</th><th>特定条件（不外推）</th></tr></thead>
+          <tbody>
+            {profile.evidence.map((e) => (
+              <tr>
+                <th scope="row">{e.id}</th>
+                <td><a href={e.url} target="_blank" rel="noopener noreferrer">{e.org}<br/>{e.role}</a></td>
+                <td><span class="grade-badge">{e.grade}</span></td>
+                <td>{e.signal}</td>
+                <td><small>{e.specific}</small></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div class="career-two">
+        <div class="career-card">
+          <h3>行业通用能力</h3>
+          <ul class="career-compact">
+            <li>显式状态机/控制流、终止/预算/升级、模式选择与模型能力假设</li>
+            <li>工具契约/ACI/参数校验/错误分类/并行取消、MCP/A2A/Skills/function calling 与协议故障</li>
+            <li>上下文预算/压缩保真/工件/工作区/记忆接续、缓存与成本</li>
+            <li>最小权限/审批/不可信数据流隔离/沙箱/凭证代理/审计与供应链</li>
+            <li>事件日志/检查点/幂等/未决动作对账/取消/活锁与故障注入</li>
+            <li>验证器/终态断言/反馈闭环；轨迹/trace、pass^k、每成功成本、消融归因与披露</li>
+            <li>状态/内存/持久化、流式/取消/审批接口、长时任务可靠性、性能/容量建模</li>
+            <li>Coding/Computer-Use/研究/实时领域 Harness 与条件化多 Agent/高扇出</li>
+          </ul>
+        </div>
+        <div class="career-card muted-card">
+          <h3>公司/岗位特定要求</h3>
+          <ul class="career-compact">
+            <li>语言/系统栈：Rust/Python/Go/TypeScript、Kubernetes/VM、特定云或沙箱引擎</li>
+            <li>框架/平台：Claude Agent SDK/Managed Agents、OpenAI Codex/API Agents、LangGraph/Temporal/Restate、内部 Flow Registry</li>
+            <li>领域：Coding/Claude Code、法律/金融/客服或实时语音；不同产品形态侧重不同</li>
+            <li>职级/年限（Staff+、8+/10+ 年、管理经验）、地点/混合办公、on-call、签证与安全审查</li>
+            <li>法律/合规行业经验或特定模型/RL/浏览器技术方向（如 Perplexity 的四选一方向）</li>
+            <li>薪酬、股权、招聘批次与团队规模</li>
+          </ul>
+          <p class="career-warn">这些条件影响投递匹配，但不应被写成所有人必须满足的“行业标准”。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>趋势证据如何进入指南</h2><small>每个前沿专题都绑定来源与开放问题</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>前沿专题</th><th>状态</th><th>关键问题</th><th>主要来源</th></tr></thead>
+          <tbody>
+            {frontier.frontier.map((f) => (
+              <tr>
+                <th scope="row"><a href={careerHref('frontier') + '#' + f.id}>{f.title}</a></th>
+                <td>{f.statusLabel}</td>
+                <td>{f.question}</td>
+                <td><small>{f.evidence.map((e) => sourceName(e.source)).join('；')}</small></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>覆盖与验收统计</h2><small>由校验脚本自动计算</small></div>
+      <dl class="stat-band career-stat-band">
+        <div><dt>能力领域</dt><dd>{s.domains}</dd></div>
+        <div><dt>能力模块</dt><dd>{s.modules}</dd></div>
+        <div><dt>具体能力</dt><dd>{s.capabilities}</dd></div>
+        <div><dt>必学 / 重点</dt><dd>{s.must} / {s.focus}</dd></div>
+        <div><dt>进阶 / 选修</dt><dd>{s.advanced} / {s.elective}</dd></div>
+        <div><dt>主题 / 单元</dt><dd>{s.topics} / {s.units}</dd></div>
+        <div><dt>依赖边</dt><dd>{s.graphEdges}</dd></div>
+        <div><dt>面试题</dt><dd>{s.questions}</dd></div>
+        <div><dt>学习路线</dt><dd>{s.roadmaps}</dd></div>
+        <div><dt>前沿专题</dt><dd>{s.frontier}</dd></div>
+      </dl>
+      <div class="career-two">
+        <div class="career-card">
+          <h3>覆盖检查</h3>
+          <ul class="career-compact">
+            <li>{report.coverage.withTopics}/{s.capabilities} 项能力至少映射 2 个知识主题</li>
+            <li>{report.coverage.withObjective}/{s.capabilities} 项能力有可观察学习目标</li>
+            <li>{report.coverage.withCheck}/{s.capabilities} 项能力有检验任务</li>
+            <li>{report.coverage.withQuestion}/{s.capabilities} 项能力映射面试题</li>
+            <li>{report.coverage.withStage}/{s.capabilities} 项能力归入学习阶段</li>
+            <li>全部 {s.topics} 个关联主题状态为已发布</li>
+            <li>{s.pathAligned}/{s.topics} 个主题被 `agent-harness` 岗位路径（含先修闭包）覆盖</li>
+            <li>岗位内新增 3 个知识单元（Harness 假设与模型协同、失效归因与受控消融、Harness 披露与持续基准）已通过 agents 理论 196/196 与审计 0 issues</li>
+          </ul>
+        </div>
+        <div class="career-card">
+          <h3>质量门禁</h3>
+          <ul class="career-compact">
+            <li>能力依赖无环且不违反阶段顺序</li>
+            <li>所有主题、来源、题号、阶段引用可解析</li>
+            <li>36 题覆盖 6 类，每类 6 题；每题有结构化答案、要点、追问、陷阱与来源（含 6 个推导公式）</li>
+            <li>能力—知识—目标—检验—面试题五向映射完整</li>
+            <li>构建后检查所有内部链接、锚点、h1 与页面渲染</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>关键来源</h2><small>完整 1,500+ 条来源见研究资料库</small></div>
+      <SourceList ids={keySources} />
+      <p class="career-note">另有 {s.sources} 个能力/面试/前沿直接引用的来源，其中 {s.recentSources} 个为 2024 年及以后。研究资料库包含全站来源、作者/机构与核验日期。</p>
+    </section>
+
+    <section class="career-section career-callout">
+      <div class="section-head"><h2>真实局限与残余缺口</h2><small>不隐藏不确定性</small></div>
+      <ol class="career-numbered">
+        <li><span>01</span><p><strong>样本代表性</strong>：岗位样本以美国头部模型厂商与 AI 原生/平台公司为主（OpenAI、Anthropic、GitLab、Perplexity、Decagon、Harvey、Replit、Ramp），缺少中国/欧洲传统行业甲方、外包与中小企业逐岗样本；不用于推算薪资、录取率、学历或地域门槛。</p></li>
+        <li><span>02</span><p><strong>岗位命名漂移</strong>：“Agent Harness”作为独立 title 仍在形成：大量职责嵌在 Claude Managed Agents、Codex Core Agents、Agent Origins/Foundations、Agent Engine、Agent Platform 等岗位里，边界会随团队成熟度变化；本指南按职责建模，投递时仍需逐条核对。</p></li>
+        <li><span>03</span><p><strong>2026 证据时效</strong>：Agent 领域模型、协议与产品迭代极快；2025–2026 论文、预印本与产品文档（MCP/A2A/Skills、Managed Agents、榜单审计等）未经长期独立复现，指南以条件化表述与“观察信号”标注，后续需定期修订。</p></li>
+        <li><span>04</span><p><strong>能力/时长模型</strong>：级别、周数与路线时长是教学规划，不是招聘承诺；个体进度取决于基础、投入与反馈质量。</p></li>
+        <li><span>05</span><p><strong>未覆盖的广度</strong>：本指南聚焦单任务执行控制层；集群调度、多租户平台、云沙箱引擎实现、基座/后训练算法与推理引擎内核只在边界与选修中提及；实时语音、Computer-Use 与研究发现作为领域方向/选修，不设为所有 Harness 工程师的统一深度；工程实战、运行代码与 Demo 不在本次范围。</p></li>
+        <li><span>06</span><p><strong>面试答案的性质</strong>：参考答案是结构化教学答案，不是唯一标准；真实面试会依据岗位、项目与追问调整，应优先展示自己的证据与推理。</p></li>
+      </ol>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续探索 <a href={careerHref()}>岗位全景</a> <a href={careerHref('frontier')}>研究前沿</a> <a href={url('resources/')}>研究资料库</a> <a href={url('coverage/')}>全站覆盖</a>
+    </aside>
+  </div>
+</Shell>

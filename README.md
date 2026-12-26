@@ -6,10 +6,10 @@
 
 | 入口 | 内容 |
 | --- | --- |
-| [知识地图](src/pages/learn/index.astro) | 六个领域 → 25 个方向 → 228 个知识主题 → 1,005 个知识单元，含先修、关联、来源与建设状态 |
+| [知识地图](src/pages/learn/index.astro) | 六个领域 → 25 个方向 → 228 个知识主题 → 1,008 个知识单元，含先修、关联、来源与建设状态 |
 | [技术演进](src/data/knowledge/storylines.json) | 每个方向一条九阶段演进主线：背景、理论、早期方法、瓶颈、突破、分化、主流、前沿与开放问题，保留并行路线 |
 | [岗位路径](src/data/knowledge/paths.json) | 17 条岗位学习路径：先修闭包、阶段必学与掌握标准、进阶、前沿、面试重点与分级标准 |
-| [岗位指南](src/pages/careers/index.astro) | 面向大模型预训练工程师与 Agent 应用工程师的两份完整职业指南：能力模型、知识树、演进、先修图、多条路线、能力矩阵、36 道面试题与研究前沿 |
+| [岗位指南](src/pages/careers/index.astro) | 面向大模型预训练工程师、Agent 应用工程师与 Agent Harness 工程师的三份完整职业指南：能力模型、知识树、演进、先修图、多条路线、能力矩阵、36 道面试题与研究前沿 |
 | [研究资料](src/data/knowledge/sources.json) | 可追溯的课程、原始论文、综述、教材、技术报告、官方文档与治理标准 |
 | [工程实践](src/content/docs/practice/) | 从零训练小型 GPT、构建可恢复 Agent 两套 CPU 离线实验 |
 
@@ -49,6 +49,8 @@ npm run preview
 | [11 理论正文建设标准](docs/design/11-theory-content-standard.md) | 未来主题正文必须覆盖的 12 个部分、证据分级与审校流程 |
 | [18 岗位职业指南](docs/design/18-career-guide.md) | 预训练职业指南的数据模型、页面结构、能力模型与验收方式 |
 | [19 Agent 应用职业指南](docs/design/19-agent-app-career-guide.md) | Agent 应用工程师指南的数据模型、页面结构、能力模型与验收方式 |
+| [20 Agent Harness 职业指南](docs/design/20-agent-harness-career-guide.md) | Agent Harness 工程师指南的数据模型、页面结构、能力模型与验收方式 |
+| [Agent Harness 职业指南验收报告](docs/careers/agent-harness-engineer/final-report.md) | 覆盖清单、验收证据、真实缺口与后续维护 |
 | [Agent 应用职业指南验收报告](docs/careers/agent-app-engineer/final-report.md) | 覆盖清单、验收证据、真实缺口、后续维护与 87 端口部署 |
 | [预训练岗位指南验收报告](docs/careers/pretraining-engineer/final-report.md) | 覆盖清单、验收证据、真实缺口与后续维护 |
 | [第四阶段验收报告](docs/engineering/phase-4.md) | 知识覆盖统计、资料核验、站点验证、缺口与下一步建议 |

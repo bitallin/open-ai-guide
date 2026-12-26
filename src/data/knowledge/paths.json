@@ -3269,190 +3269,307 @@
       "aliases": [
         "Agent 控制层工程师",
         "Agent Harness Engineer",
-        "Agent Runtime Engineer"
+        "Agent Runtime Engineer",
+        "Agent 执行层工程师"
       ],
       "icon": "Wrench",
       "tone": "violet",
-      "summary": "Agent Harness 工程师负责构建控制模型与工具循环的执行层：Agent loop 与状态机、工具契约与协议、上下文压缩与工件、权限审批、持久化与故障恢复、验证与可观测。与 Agent 应用工程师相比，更强调确定性控制、状态恢复、安全边界与长时任务可靠性；与 Agent Infra 工程师相比，更关注单任务控制逻辑而非沙箱、队列与多租户平台。",
-      "responsibility": "负责 Agent 运行时控制层、工具协议与权限模型、上下文与工件管理、检查点与恢复、验证器与评测、可观测性；交付可靠的 harness 组件、故障复盘与协议文档；与 Infra 团队协作沙箱与调度接口。",
-      "entry": "能用状态机实现一个带工具调用、权限审批、失败重试与检查点恢复的 Agent loop，并通过故障注入验证中断后可续跑；能说明普通 chat loop 在长任务中的系统风险。",
+      "summary": "Agent Harness 工程师负责构建控制模型与工具循环的执行层：Agent loop 与显式状态机、工具契约/ACI/协议、上下文压缩与工件、权限审批与沙箱、持久化与幂等恢复、验证反馈、评估归因与模型-Harness 协同。与 Agent 应用工程师相比，更强调可复用的单任务执行语义、失败边界与确定性控制；与 Agent Infra 工程师相比，更关注单任务控制逻辑与验证，而非集群、租户与沙箱平台本身。",
+      "responsibility": "负责 Harness 核心循环与状态机、工具执行/协议与 ACI、上下文/工件/记忆接续、权限/审批/沙箱与凭证边界的 Harness 级落地、检查点/幂等/对账/活锁控制、验证器与反馈闭环、轨迹/归因/harness 评估、模型升级/选型与领域 Harness（Coding/Computer-Use/研究/实时）；交付可靠的执行层组件、故障注入与恢复报告、评估/披露记录及技术决策备忘录；与 Infra 团队协作沙箱与调度原语。",
+      "entry": "能说明普通 chat loop 在长任务中的系统风险，画出带工具/审批/失败出口的显式状态机；能为写工具设计幂等与未知结果对账，为长任务做上下文预算/压缩与检查点恢复，并用故障注入与任务级评估证明恢复无重复副作用、改进行之有效。",
       "stages": [
         {
-          "key": "loop-tools",
-          "title": "Agent 循环与工具契约",
+          "key": "loop-tools-protocol",
+          "title": "循环、工具契约与协议",
           "topics": [
             "agt.found.concepts",
             "agt.found.llm",
+            "agt.found.planning",
             "agt.harness.loop",
             "agt.harness.tools",
             "agt.harness.protocols",
-            "agt.found.planning"
+            "app.prompt.structured",
+            "app.prompt.workflow",
+            "core.reasoning.tools"
           ],
-          "outcome": "能实现确定性状态机式 Agent 循环与可校验工具契约，定义终止与失败语义。",
+          "outcome": "能把 Agent 建模为显式状态机与可校验工具契约，设计错误/并行/取消语义，并理解协议互操作与信任边界。",
           "criteria": [
-            "能把 Agent 过程建模为状态机，列出状态、转移、终止与超时条件。",
-            "能设计工具 schema、幂等语义、错误码与结果截断规则。",
-            "能比较函数调用与 MCP 等工具协议的互操作与安全属性。",
-            "能处理并行工具调用、取消与部分失败。"
+            "能列出状态、事件、守卫转移、终止/暂停/升级出口与不变量，并解释为何消息数组不足。",
+            "能设计工具 schema/描述/参数校验/错误分类/输出截断，区分契约、ACI 与协议。",
+            "能比较 function calling、MCP、A2A、Skills 的边界，并处理工具超时/并行/取消与协议故障。",
+            "能解释结构化输出与代码行动（CodeAct）的取舍及安全前提。"
           ]
         },
         {
-          "key": "context-permission",
-          "title": "上下文、权限与验证恢复",
+          "key": "context-security",
+          "title": "上下文、权限与安全边界",
           "topics": [
+            "agt.harness.patterns",
             "agt.harness.context",
             "agt.harness.permissions",
+            "app.prompt.context",
+            "app.prompt.injection",
+            "agt.infra.runtime",
+            "agt.infra.workspace",
+            "agt.infra.security",
+            "agt.infra.tools",
+            "ev.safe.agent",
+            "app.product.architecture"
+          ],
+          "outcome": "能在长任务中管理上下文预算/压缩/工件/缓存，并落实最小权限、审批、不可信数据流隔离与沙箱/凭证边界。",
+          "criteria": [
+            "能计算 token 预算/压缩触发/释放量，设计保留规则、工件交接与缓存前缀。",
+            "能设计最小权限/委托凭证、审批/中断恢复、凭证代理与审计字段。",
+            "能画出间接注入/工具结果攻击链，用最小权限、数据流隔离、沙箱与审批多层控制。",
+            "能按威胁模型比较沙箱隔离等级/启动/兼容代价，并验证宿主/内网/元数据/凭证不可达。"
+          ]
+        },
+        {
+          "key": "recovery-verification",
+          "title": "持久化、恢复与验证闭环",
+          "topics": [
             "agt.harness.recovery",
             "agt.harness.verification",
-            "agt.harness.patterns"
+            "agt.infra.persistence",
+            "agt.infra.scheduling",
+            "agt.infra.observability",
+            "core.reasoning.verifier",
+            "agt.found.reflection",
+            "agt.found.limits"
           ],
-          "outcome": "能在长任务中管理上下文与工件，实施最小权限、审批、检查点与验证。",
+          "outcome": "能为长任务设计事件日志/检查点/幂等/未决动作对账/取消与验证反馈，用故障注入证明中断可续跑且无重复副作用。",
           "criteria": [
-            "能实现上下文预算、历史压缩与工件外置，避免关键信息丢失。",
-            "能设计工具级权限、审批工作流与不可逆操作保护。",
-            "能实现幂等键、事件日志、检查点与断点续跑，验证重复执行无副作用。",
-            "能为任务定义验证器、测试与反馈闭环，选择合适编排模式。"
+            "能设计任务状态/事件/检查点与确定性重放，说明版本/schema 迁移边界。",
+            "能为写/不可逆工具设计幂等键、意图日志、未知→查询/补偿/升级状态机。",
+            "能传播取消/截止时间，检测无进展/活锁，设置多维预算与降级。",
+            "能设计终态断言/不变量/验证器/有界反馈闭环，覆盖写前/写中/写后崩溃。"
           ]
         },
         {
-          "key": "domain-delegation",
-          "title": "领域 Harness 与委派",
-          "topics": [
-            "agt.harness.coding",
-            "agt.harness.computer",
-            "agt.harness.subagent",
-            "agt.found.memory",
-            "agt.harness.research",
-            "agt.harness.realtime"
-          ],
-          "outcome": "能实现代码、浏览器与子代理场景的控制层，处理沙箱、状态隔离与任务委派。",
-          "criteria": [
-            "能设计编码 Agent 的仓库读写、测试运行、补丁验证与回滚。",
-            "能处理浏览器或桌面 Agent 的截图、动作空间与不可逆点击保护。",
-            "能设计子代理的任务描述、上下文隔离、结果汇总与预算分配。",
-            "能管理任务树、依赖与失败重试。"
-          ]
-        },
-        {
-          "key": "eval-observability",
-          "title": "评估、可观测与失效分析",
+          "key": "evaluation-attribution",
+          "title": "评估、归因与生产观测",
           "topics": [
             "agt.harness.eval",
             "ev.eval.agent",
-            "ev.safe.harm",
-            "agt.found.limits",
-            "agt.found.decision"
+            "ev.eval.theory",
+            "ev.eval.stats",
+            "ev.eval.benchmarks",
+            "ev.eval.dynamic",
+            "ev.eval.context",
+            "ev.res.experiment",
+            "ev.res.repro",
+            "app.product.eval"
           ],
-          "outcome": "能建立轨迹级可观测与评测，分析 Agent 失效模式与权限滥用风险。",
+          "outcome": "能设计任务级评估、轨迹/trace、受控消融与披露/污染控制，区分模型、工具、上下文、编排与基础设施失败并建立发布门禁。",
           "criteria": [
-            "能记录结构化轨迹、工具调用、token 成本与人工审批事件。",
-            "能构造可复现的失败注入与回归评测集。",
-            "能分析循环、幻觉工具调用、权限升级与数据外泄路径。",
-            "能用决策理论解释何时停止、升级或请求澄清。"
+            "能计算/报告终态成功、pass@1/pass^k、区间、每成功成本与人工介入。",
+            "能设计结构化 trace/span 与失败分类，定位首错与责任组件。",
+            "能做模型×Harness 配对/因子消融，控制预算/交互效应，识别混杂与污染。",
+            "能定义回归/灰度/生产 SLO 与 Harness 披露清单，安全项不被平均掩盖。"
+          ]
+        },
+        {
+          "key": "domains-orchestration",
+          "title": "领域 Harness 与多 Agent 条件化",
+          "topics": [
+            "agt.harness.subagent",
+            "agt.harness.coding",
+            "agt.harness.computer",
+            "agt.harness.research",
+            "agt.harness.realtime",
+            "agt.found.memory",
+            "agt.multi.topology",
+            "agt.multi.protocols",
+            "agt.multi.coordination",
+            "agt.multi.failure",
+            "agt.multi.eval"
+          ],
+          "outcome": "能实现 Coding/Computer-Use/研究/实时领域 Harness，并在可分解、可验证且成本/活性可控时使用子代理/多 Agent。",
+          "criteria": [
+            "能设计 CUA/Coding 的观察/动作空间、ACI、隔离工作区、验证与回滚。",
+            "能为子代理定义输入/输出契约、权限收窄、预算/截止时间、错误传播与汇总验证。",
+            "能诊断部分成功/上下文污染/循环等待活锁，并设计取消传播与进展不变量。",
+            "能用单 Agent 基线比较扇出收益、去重/假阳性成本与活性，再决定拆分。"
+          ]
+        },
+        {
+          "key": "judgment-evolution",
+          "title": "性能、升级与工程判断",
+          "topics": [
+            "agt.found.decision",
+            "agt.infra.scaling",
+            "agt.infra.deployment",
+            "app.product.api",
+            "app.product.memory",
+            "app.product.safety",
+            "sys.inf.kvcache",
+            "sys.inf.serving",
+            "ev.safe.control",
+            "ev.safe.defense",
+            "ev.safe.governance",
+            "ev.safe.privacy"
+          ],
+          "outcome": "能做 token/缓存/延迟/容量与每成功成本建模，制定模型升级/版本兼容/自建或托管选择，并以事故响应/治理/假设复核持续演进。",
+          "criteria": [
+            "能用 Little 定律/成本分解/缓存/路由/并行估算容量与每成功成本。",
+            "能为模型升级做行为基线、消融/披露、灰度/回退与过时脚手架清理。",
+            "能为状态/事件/工具 schema 设计版本兼容与 expand-contract 迁移。",
+            "能按 TCO/锁定/合规/退出条件比较自建/框架/托管，并规划安全治理与事故复盘。"
           ]
         }
       ],
       "advanced": [
         {
-          "title": "反思、搜索与决策理论",
+          "title": "反思、搜索与世界模型",
           "topics": [
-            "agt.found.reflection",
+            "agt.found.reasoning",
             "agt.found.search",
-            "agt.found.world",
-            "agt.found.reasoning"
+            "agt.found.world"
           ],
-          "outcome": "能为 harness 加入搜索、反思与世界模型接口，分析其收益与开销。"
+          "outcome": "能为 Harness 加入搜索、反思与环境模型，分析其收益、开销、验证边界与何时不必要。"
         },
         {
-          "title": "多 Agent 编排与故障",
+          "title": "多 Agent 学习、涌现与框架",
           "topics": [
-            "agt.multi.protocols",
-            "agt.multi.topology",
-            "agt.multi.coordination",
-            "agt.multi.failure"
+            "agt.multi.frameworks",
+            "agt.multi.learning",
+            "agt.multi.evolve",
+            "agt.multi.emergence"
           ],
-          "outcome": "能设计多 Agent 通信、拓扑与冲突解决协议，定位错误传播。"
+          "outcome": "能评估多 Agent 学习/进化/涌现行为的收益与风险，理解框架抽象与安全边界，不把多 Agent 当默认解法。"
         },
         {
-          "title": "攻击面与防御",
+          "title": "证据引用与 Agentic RAG",
           "topics": [
-            "ev.safe.attack",
-            "ev.safe.defense",
-            "ev.eval.safety",
-            "ev.safe.governance",
-            "ev.safe.agent",
-            "ev.safe.control",
-            "ev.safe.capability",
-            "ev.safe.multimodal"
+            "app.rag.grounded",
+            "app.rag.agentic"
           ],
-          "outcome": "能对 harness 的攻击面做威胁建模，实施防御、红队与治理要求。"
+          "outcome": "能为 Harness 的研究/检索工具设计证据核验、引用与多步检索边界，区分可信证据与模型生成的工具返回。"
         }
       ],
       "frontier": [
         {
-          "title": "长时 Agent 的可验证与学习",
+          "title": "长时可验证、可训练 Harness 与 Agentic RL",
           "topics": [
-            "agt.multi.emergence",
-            "agt.multi.learning",
-            "core.reasoning.verifier"
+            "core.rl.agentic",
+            "core.rl.rlvr",
+            "ev.eval.human",
+            "ev.res.artifact"
           ],
           "questions": [
-            "长时运行的 Agent 如何持续验证中间状态，避免错误累积？",
-            "Harness 能否从历史失败中自动学习恢复策略，如何保证策略安全？",
-            "多 Agent 涌现的合作或规避行为如何被检测与约束？"
+            "长时运行的 Agent 如何通过可复现环境、终态验证与故障恢复避免错误累积？",
+            "Harness/验证器何时应被训练或自动优化，如何防奖励黑客并保留系统不变量？",
+            "从研究型 RL 环境迁移到生产 Harness 的差距如何衡量？"
+          ]
+        },
+        {
+          "title": "安全治理、红队与模型—Harness 协同评估",
+          "topics": [
+            "ev.eval.safety",
+            "ev.res.literature",
+            "ev.res.scaling",
+            "ev.safe.alignment"
+          ],
+          "questions": [
+            "如何为模型×Harness 组合建立可比、可披露、抗污染的评估与安全案例？",
+            "自适应注入/工具供应链攻击下，能力/数据流/沙箱防护的边界如何验证？",
+            "模型能力升级后，哪些 Harness 假设/验证器/权限策略应自动重审或删除？"
           ]
         }
       ],
       "interview": [
         {
-          "question": "Agent loop 与普通 chat loop 的差别是什么？你会用哪些状态保证可恢复？",
-          "focus": "状态机与恢复",
+          "question": "Harness、Agent 应用与 Agent Infra 的职责边界是什么？用一个带工具审批的任务说明交接。",
+          "focus": "岗位与系统边界",
+          "topics": [
+            "agt.harness.loop",
+            "app.product.architecture"
+          ]
+        },
+        {
+          "question": "画出带工具/审批/恢复的显式状态机，说明状态、转移、终止与不变量。",
+          "focus": "控制流与状态机",
           "topics": [
             "agt.harness.loop",
             "agt.harness.recovery"
           ]
         },
         {
-          "question": "工具调用如何做到幂等？外部副作用（发邮件、下单）怎样处理重试？",
-          "focus": "幂等与副作用",
+          "question": "模型升级后哪些 Harness 假设会过时？如何用消融决定增删脚手架？",
+          "focus": "模型—Harness 协同",
+          "topics": [
+            "agt.harness.loop",
+            "agt.harness.eval"
+          ]
+        },
+        {
+          "question": "设计工具 schema/ACI/错误分类；MCP、A2A、Skills 与 function calling 的边界和故障是什么？",
+          "focus": "工具契约与协议",
           "topics": [
             "agt.harness.tools",
-            "agt.harness.recovery"
+            "agt.harness.protocols"
           ]
         },
         {
-          "question": "上下文快满了怎么办？摘要、裁剪与工件外置各自的代价是什么？",
-          "focus": "上下文管理",
+          "question": "写工具超时后如何幂等重试？未知结果、未决动作与对账如何设计？",
+          "focus": "幂等与未决动作",
           "topics": [
-            "agt.harness.context"
+            "agt.harness.recovery",
+            "agt.harness.tools"
           ]
         },
         {
-          "question": "如何设计权限系统防止 Agent 执行危险操作？审批粒度应该多细？",
-          "focus": "权限边界",
+          "question": "上下文快满时如何压缩、外置工件与保持缓存效率，同时不丢约束/未决动作？",
+          "focus": "上下文保真与成本",
+          "topics": [
+            "agt.harness.context",
+            "app.prompt.context"
+          ]
+        },
+        {
+          "question": "不可信网页/仓库/工具返回如何防间接注入？最小权限、数据流隔离与沙箱如何组合？",
+          "focus": "权限、注入与沙箱",
           "topics": [
             "agt.harness.permissions",
-            "ev.safe.agent"
+            "app.prompt.injection",
+            "agt.infra.runtime"
           ]
         },
         {
-          "question": "子代理什么时候值得用？如何防止上下文污染和信息丢失？",
-          "focus": "子代理委派",
+          "question": "事件日志/检查点/确定性重放为什么不是“从头重跑”？exactly-once 的边界是什么？",
+          "focus": "持久执行与重放",
           "topics": [
-            "agt.harness.subagent",
-            "agt.found.planning"
+            "agt.harness.recovery",
+            "agt.infra.persistence"
           ]
         },
         {
-          "question": "如何证明一个 harness 的验证器可靠？会不会产生假阳性？",
-          "focus": "验证与测试",
+          "question": "如何验证任务真的完成？测试、终态/不变量、critic 与人审如何分层，反馈/重试如何有界？",
+          "focus": "验证与反馈闭环",
           "topics": [
             "agt.harness.verification",
-            "agt.found.limits"
+            "core.reasoning.verifier"
           ]
         },
         {
-          "question": "设计 Coding Agent 的补丁验证与回滚流程。",
+          "question": "怎样证明 Harness 改动有效？pass^k、每成功成本、trace 归因与模型×Harness 消融如何设计？",
+          "focus": "评估、归因与披露",
+          "topics": [
+            "agt.harness.eval",
+            "ev.eval.agent",
+            "ev.eval.stats"
+          ]
+        },
+        {
+          "question": "子代理/多 Agent 何时值得用？如何防上下文污染、错误传播、权限放大与活锁？",
+          "focus": "委派与活性",
+          "topics": [
+            "agt.harness.subagent",
+            "agt.multi.failure"
+          ]
+        },
+        {
+          "question": "设计一个 Coding Agent 的仓库上下文、ACI、隔离执行、补丁测试与回滚闭环。",
           "focus": "Coding Harness",
           "topics": [
             "agt.harness.coding",
@@ -3460,30 +3577,57 @@
           ]
         },
         {
-          "question": "线上轨迹中如何定位一次失败是模型、工具还是编排问题？",
-          "focus": "可观测与归因",
+          "question": "设计 Computer-Use Harness 的观察/动作空间、状态同步、不可逆点击保护与评估。",
+          "focus": "Computer-Use Harness",
+          "topics": [
+            "agt.harness.computer",
+            "agt.harness.permissions"
+          ]
+        },
+        {
+          "question": "流量涨 10 倍预算增 2 倍：如何拆解成本/延迟/容量并优化？哪些不能妥协？",
+          "focus": "性能与容量判断",
+          "topics": [
+            "agt.harness.context",
+            "sys.inf.serving",
+            "agt.harness.eval"
+          ]
+        },
+        {
+          "question": "如何管理 Harness 版本/事件/工具 schema 兼容与模型升级迁移/回滚？",
+          "focus": "版本与模型升级",
           "topics": [
             "agt.harness.eval",
-            "ev.eval.agent"
+            "agt.infra.persistence",
+            "agt.harness.protocols"
+          ]
+        },
+        {
+          "question": "自建、LangGraph/Temporal 类框架、Agent SDK 还是托管 Harness：如何按 TCO、锁定与退出条件选型？",
+          "focus": "选型与技术判断",
+          "topics": [
+            "agt.harness.patterns",
+            "app.product.architecture",
+            "agt.infra.deployment"
           ]
         }
       ],
       "mastery": [
         {
           "level": "入门",
-          "standard": "能实现状态机式 Agent loop 与工具调用，记录轨迹并处理基本错误。"
+          "standard": "能实现显式状态机式 Agent loop、可校验工具契约与基础上下文预算/检查点，记录轨迹并用故障注入处理基本错误。"
         },
         {
           "level": "独立",
-          "standard": "能交付含权限、恢复、验证与可观测的 harness 组件，通过故障注入测试。"
+          "standard": "能交付含权限/审批/沙箱、持久恢复、幂等对账、验证反馈与可观测的 Harness 组件，通过任务级评估证明有效且无重复副作用。"
         },
         {
           "level": "进阶",
-          "standard": "能设计长时任务的上下文、委派与恢复协议，定位多 Agent 或工具链故障。"
+          "standard": "能设计长时任务的上下文/委派/恢复协议与领域 Harness，做模型×Harness 消融归因、容量/成本建模、协议/权限/升级方案并定位多 Agent/工具链故障。"
         },
         {
           "level": "专家",
-          "standard": "能主导 Agent 控制层架构：定义工具协议、安全边界与可靠性标准，支撑多业务线。"
+          "standard": "能主导组织级 Harness 与执行层架构：定义稳定 API/事件/权限/安全与评估标准，推动模型—Harness 协同路线、跨团队迁移与重大事故/风险治理。"
         }
       ],
       "practice": [
@@ -3493,28 +3637,53 @@
         "agent.review"
       ],
       "sources": [
+        "anthropic-agent-sdk",
+        "anthropic-long-harness",
+        "anthropic-context",
+        "mcp-spec",
         "swe-bench-2023",
         "agentbench",
         "react-2022",
-        "anthropic-agents-2024"
+        "harness-disclosure-2026"
       ],
       "prerequisites": [
         "agt.found.reasoning",
+        "app.prompt.basics",
+        "app.rag.arch",
+        "app.rag.dense",
+        "app.rag.eval",
+        "app.rag.index",
+        "app.rag.ir",
         "core.arch.attention",
         "core.arch.block",
         "core.mm.alignment",
         "core.mm.eval",
         "core.mm.vision",
         "core.mm.vlm",
+        "core.posttrain.behavior",
+        "core.posttrain.dpo",
+        "core.posttrain.reward",
+        "core.posttrain.rlhf",
         "core.posttrain.sft",
+        "core.posttrain.theory",
+        "core.pretrain.dedup",
         "core.pretrain.objective",
+        "core.pretrain.quality",
         "core.pretrain.sources",
         "core.reasoning.cot",
+        "core.reasoning.supervision",
         "core.token.algorithms",
-        "ev.eval.benchmarks",
-        "ev.eval.theory",
+        "ev.res.method",
+        "ev.safe.alignment",
+        "ev.safe.attack",
+        "ev.safe.harm",
         "fnd.dl.architecture",
         "fnd.dl.neural",
+        "fnd.dl.training",
+        "fnd.eng.algorithms",
+        "fnd.eng.networks",
+        "fnd.eng.os",
+        "fnd.eng.python",
         "fnd.math.calculus",
         "fnd.math.discrete",
         "fnd.math.information",
@@ -3527,7 +3696,19 @@
         "fnd.nlp.linguistics",
         "fnd.nlp.lm",
         "fnd.nlp.seq2seq",
-        "fnd.nlp.words"
+        "fnd.nlp.words",
+        "sys.hw.accelerators",
+        "sys.hw.gpu",
+        "sys.inf.batching",
+        "sys.inf.distributed",
+        "sys.inf.engine",
+        "sys.inf.kv",
+        "sys.inf.reliability",
+        "sys.train.cluster",
+        "sys.train.communication",
+        "sys.train.frameworks",
+        "sys.train.memory",
+        "sys.train.parallel"
       ]
     },
     {

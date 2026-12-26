@@ -354,8 +354,8 @@ export function validateKnowledge() {
         if (!Array.isArray(t.aliases) || t.aliases.length < 1) err(`topic ${t.id}: aliases missing`)
         if (!statuses.has(t.status)) err(`topic ${t.id}: bad status ${t.status}`)
         checkSources(t.sources, 'topic ' + t.id, 1)
-        if (!Array.isArray(t.units) || t.units.length < 3 || t.units.length > 5)
-          err(`topic ${t.id}: expected 3-5 units`)
+        if (!Array.isArray(t.units) || t.units.length < 3 || t.units.length > 8)
+          err(`topic ${t.id}: expected 3-8 units`)
         for (const u of t.units || []) {
           addId(u.id, `topic ${t.id}`)
           if (!u.id.startsWith(t.id + '.')) err(`unit ${u.id}: bad prefix`)

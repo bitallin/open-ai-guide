@@ -7,7 +7,7 @@
 
 | 命令 | 结果 |
 | --- | --- |
-| `node scripts/career-agent-report.mjs --strict --write` | errors 0 / warnings 0；36 能力、87 主题、393 单元、36 题、5 路线、10 前沿、74 依赖（33 硬 / 41 软）、路径覆盖 87/87；写出 `output/career-agent-report.json` |
+| `node scripts/career-agent-report.mjs --strict --write` | errors 0 / warnings 0；36 能力、87 主题、396 单元、36 题、5 路线、10 前沿、74 依赖（33 硬 / 41 软）、路径覆盖 87/87；写出 `output/career-agent-report.json` |
 | `node scripts/career-report.mjs --strict` | errors 0 / warnings 0；预训练指南回归无变化（35 能力、78 主题、352 单元、36 题、10 前沿） |
 | `node scripts/theory-report.mjs --domain apps --strict` | 113/113 单元完整，issues 0；branch 3/3，topic 26/26 |
 | `node scripts/theory-report.mjs --domain apps --write-coverage` | 更新 `docs/apps-theory/coverage.md`（随 3 个新单元更新） |
@@ -30,7 +30,7 @@
 - `/careers/`：1 个 h1，`.career-role-card` = 2（预训练 + Agent 应用），两份指南的章节入口完整。
 - `/careers/agent-app-engineer/`：1 个 h1，`.career-nav a` = 11，`.career-boundary` = 6，`.career-flow > li` = 8；收藏 uid `career.agent-app` 可保存并在 `/library/` 显示。
 - `/careers/agent-app-engineer/competency/`：`.career-cap-card` = 36，`.career-level-card` = 4，`.career-domain-card` = 7。
-- `/careers/agent-app-engineer/knowledge-tree/`：`.career-tree-domain` = 7；显示 87 主题 / 393 单元。
+- `/careers/agent-app-engineer/knowledge-tree/`：`.career-tree-domain` = 7；显示 87 主题 / 396 单元。
 - `/careers/agent-app-engineer/prerequisites/`：`.career-graph svg` = 1；跨领域依赖与闭包表完整。
 - `/careers/agent-app-engineer/roadmap/`：`.career-diag-tier` = 3（11 题），`.career-playbook-steps` = 6，5 条路线均含 7 阶段。
 - `/careers/agent-app-engineer/matrix/`：`.career-matrix tbody tr:not(.matrix-group)` = 36。

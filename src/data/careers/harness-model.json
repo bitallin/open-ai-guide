@@ -1,0 +1,1929 @@
+{
+  "updated": "2026-12-26",
+  "importanceDefinitions": {
+    "must": {
+      "title": "必学",
+      "definition": "所有 Agent Harness 工程师在独立工作前都应达到。缺失会直接导致控制流失控、重复副作用、越权、不可恢复或无法证明改进，是不可替代的底座。"
+    },
+    "focus": {
+      "title": "重点",
+      "definition": "区分普通执行者与高级 Harness 工程师的主战场。要求理解机制，并在 L3 能独立设计、权衡、诊断与复盘。"
+    },
+    "advanced": {
+      "title": "进阶",
+      "definition": "面向高级/专家或特定领域路线（如 Computer-Use、生产运营与方向定义），用于拓展边界，不要求所有初级工程师全覆盖。"
+    },
+    "elective": {
+      "title": "选修",
+      "definition": "按团队方向选择：深度研究、实时语音、实时多模态或特定领域迁移。用于形成差异化，不作为统一门槛。"
+    }
+  },
+  "levels": [
+    {
+      "id": "L1",
+      "name": "起步",
+      "alias": "初级 / 校招 / 转岗初期",
+      "scope": "在明确设计与评审下实现一个受约束的 Harness 组件：显式循环、2–5 个工具、上下文压缩、检查点与基础轨迹。",
+      "autonomy": "需要指导与设计/代码评审；遇到未知失败能保留证据并升级。",
+      "deliverable": "可复现的小型 Harness 组件、故障注入记录与限制说明。",
+      "evidence": "能解释状态机、工具错误分类、幂等键与上下文预算；能实现带审批/检查点的工具循环并用故障样例验证恢复。",
+      "boundary": "不独立承担高风险生产权限模型、跨团队协议或模型升级决策。"
+    },
+    {
+      "id": "L2",
+      "name": "独立",
+      "alias": "中级 Harness / 执行层工程师",
+      "scope": "独立负责一个 Harness 模块或共享组件（loop/工具执行/上下文/恢复/领域 harness），从接口、实现到评估与上线迭代。",
+      "autonomy": "在既定目标下拆解任务，能识别风险并给出选项、回退与验证计划；可参与 on-call。",
+      "deliverable": "生产可用的 Harness 组件、工具/状态语义文档、任务级评估与故障注入报告、trace/成本看板。",
+      "evidence": "能定义状态/错误/幂等/恢复语义；能从轨迹分离模型/工具/上下文/编排问题；能用受控消融与回归门禁证明改动有效。",
+      "boundary": "不独立设定组织级安全/合规基线或跨团队协议；高风险变更需与安全、平台与研究团队共同评审。"
+    },
+    {
+      "id": "L3",
+      "name": "高级",
+      "alias": "Senior / 技术负责人",
+      "scope": "对一条 Harness 路径或跨业务共享执行层负责：协议/权限/状态模型、领域 Harness、评估体系、成本与可靠性目标，并带教团队。",
+      "autonomy": "把模糊目标转成架构与路线；在模型、安全、性能、成本与组织约束间权衡；处理跨组件事故。",
+      "deliverable": "跨团队架构与兼容方案、评估/安全/SLO 标准、模型升级/选型决策、重大事故复盘与模式沉淀。",
+      "evidence": "能预测规模/模型代际变化下的风险；能设计强对照实验与沙箱/权限方案；能反驳不充分证据并推动落地。",
+      "boundary": "不替代安全/法务的风险接受与合规签字；不把平台容量、多租户基础设施的全部实现作为自身交付。"
+    },
+    {
+      "id": "L4",
+      "name": "专家",
+      "alias": "Staff+ / 方向负责人",
+      "scope": "定义组织级 Harness 与执行层战略：稳定 API 与平台边界、模型—Harness 协同路线、安全与可靠性标准，影响研究与产品方向。",
+      "autonomy": "在高度不确定与跨组织环境中设定问题、资源配置与停止条件；对长期后果负责。",
+      "deliverable": "组织级架构与标准、跨代演进路线、关键平台决策、安全案例与人才/团队能力建设。",
+      "evidence": "能预见并重塑模型能力演进后的 Harness 形态；证明平台/协议的长期可迁移性；在重大风险下做可审计取舍。",
+      "boundary": "不直接承担业务合规责任、模型训练算法或平台运营执行；对方向与标准做可审计取舍，并授权团队落地。"
+    }
+  ],
+  "ratingScale": [
+    {
+      "value": 0,
+      "label": "不要求",
+      "meaning": "该级别无需具备，了解名词即可。"
+    },
+    {
+      "value": 1,
+      "label": "认知",
+      "meaning": "能解释概念、边界与常见失败，在提示下能读设计或轨迹。"
+    },
+    {
+      "value": 2,
+      "label": "应用",
+      "meaning": "能在明确任务下独立实现/配置/分析，并给出可复现证据。"
+    },
+    {
+      "value": 3,
+      "label": "设计",
+      "meaning": "能从约束出发做架构/协议/评估设计，处理非典型故障与权衡，并指导他人。"
+    },
+    {
+      "value": 4,
+      "label": "引领",
+      "meaning": "能定义标准与方向，在跨团队/模型代际/高风险不确定性下做可审计决策。"
+    }
+  ],
+  "domains": [
+    {
+      "id": "contract",
+      "title": "架构与任务契约",
+      "short": "契约架构",
+      "question": "Harness 对什么负责、模型被放进怎样的控制流，怎样才算成功或该停下？",
+      "summary": "从岗位边界与模型能力假设出发，把开放生成约束为显式状态机、可控模式与可判定的终态契约。它决定后面工具、上下文、权限与恢复的设计目标，避免“先写循环再补成功标准”。",
+      "modules": [
+        {
+          "id": "positioning",
+          "title": "定位、假设与责任边界",
+          "question": "Harness 拥有哪些语义，哪些依赖模型当前做不到什么，边界如何与相邻角色交接？",
+          "capabilities": [
+            {
+              "id": "AH-C01",
+              "title": "Harness 定位与系统边界",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.loop",
+                "agt.found.llm",
+                "agt.harness.patterns",
+                "app.product.architecture"
+              ],
+              "statement": "能区分 Harness、Agent 应用、Agent Infra、模型训练、平台 API 与安全职责，并把跨角色交接写成接口、语义保证与故障归属。",
+              "objective": "针对一个组织内 Agent 项目画出组件边界与责任矩阵，说明状态/工具/上下文/沙箱/评估各由谁拥有、交接物是什么。",
+              "check": "写一页 Harness 责任边界备忘录：列出 owns/collaborates/not-owns、三处最易扯皮的故障归属，并为每处定义可验证的交接契约。",
+              "failure": "用“用了 Agent 框架”代替架构边界；把沙箱、调度、后训练或业务成功标准混入 Harness 职责。",
+              "questions": [
+                "F01",
+                "SD06"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "control-flow",
+          "title": "循环与编排架构",
+          "question": "任务如何表示成状态与转移，何时用工作流、自主循环或 outcome-driven 迭代？",
+          "capabilities": [
+            {
+              "id": "AH-C02",
+              "title": "Harness 假设与模型—Harness 协同",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.loop",
+                "agt.found.llm",
+                "agt.harness.eval",
+                "agt.found.limits"
+              ],
+              "statement": "能显式列出 Harness 对模型能力的假设（规划、工具选择、验证、长上下文），说明模型升级后哪些 scaffolding 可能多余或有害，并设计复核机制。",
+              "objective": "审视一套现有 Harness，逐条标出它所依赖的模型能力假设、失效信号、以及如果新模型具备该能力时应删除/简化的组件。",
+              "check": "为一次模型升级写复核计划：固定任务集、假设清单、候选简化/新增机制、成功与非劣效标准、回退条件；至少给出一个“应删掉旧补丁”的假设。",
+              "failure": "把当前提示/脚手架当永恒最佳实践；模型升级后只换模型不重审验证器、强制拆分或逐步提示，导致成本上升或能力受限。",
+              "questions": [
+                "F03",
+                "D06",
+                "FU01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "success",
+          "title": "成功契约与退出",
+          "question": "什么状态算完成，预算如何设限，何时澄清、停止或升级给人？",
+          "capabilities": [
+            {
+              "id": "AH-C03",
+              "title": "Agent Loop 与显式状态机",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "agt.harness.loop",
+                "agt.found.llm",
+                "agt.found.concepts",
+                "agt.harness.recovery"
+              ],
+              "statement": "能把 Agent 执行建模为显式状态、事件、守卫转移与不变式，定义模型调用、动作解析、工具执行、观测回填、暂停/恢复与终止。",
+              "objective": "为一个带工具与人工审批的任务画出状态机与转移表，指出每个循环出口、失败出口与并发动作边界。",
+              "check": "提交状态/转移/不变式表，并用两条轨迹（成功+工具超时）逐项核对状态和事件；证明未授权动作不会在错误状态执行。",
+              "failure": "用消息数组隐式表达所有状态；没有终止/暂停态；重试绕开审批或幂等检查。",
+              "questions": [
+                "F02",
+                "SD01"
+              ]
+            },
+            {
+              "id": "AH-C04",
+              "title": "编排模式与确定性边界",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.patterns",
+                "app.prompt.workflow",
+                "agt.found.planning",
+                "agt.harness.loop"
+              ],
+              "statement": "能根据任务不确定性、可分解性、可验证性与风险，在固定工作流、路由/链式、orchestrator-workers、自主循环与 outcome-driven 迭代间选择并定义确定性控制边界。",
+              "objective": "对同一任务比较两种模式的状态/控制流、延迟、成本、失败恢复与测试难度，说明哪些步骤必须保持确定性或人类控制。",
+              "check": "写一份模式决策记录：列出五个决策维度、两个候选控制流、选择与回退条件，并指出至少一个反对自己方案的证据。",
+              "failure": "所有任务都做成自由 ReAct 或多 Agent；把“动态决策”用在合规/高风险步骤；为了灵活性放弃可测试的控制边界。",
+              "questions": [
+                "F01",
+                "P06",
+                "SD06"
+              ]
+            },
+            {
+              "id": "AH-C05",
+              "title": "终态成功、预算与退出策略",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.loop",
+                "agt.harness.verification",
+                "agt.found.decision",
+                "agt.found.planning"
+              ],
+              "statement": "能把任务目标转为可观察终态断言，设置步数/token/时间/费用/副作用预算，并定义完成、澄清、降级、人工升级与放弃的条件。",
+              "objective": "为给定任务写出终态判定与预算表，模拟预算耗尽、验证失败与不确定场景下的退出决策。",
+              "check": "给一个 20 步预算任务写退出策略表：每类停止条件对应状态、用户可见消息、保留工件与人工接管方式；手算预算分布下的放弃概率。",
+              "failure": "把“模型说完成”当成功；只设 token 上限不设步数/副作用/时间预算；预算耗尽直接丢弃状态无法续跑。",
+              "questions": [
+                "F02",
+                "P04",
+                "D01"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "title": "工具执行与协议",
+      "short": "工具协议",
+      "question": "模型如何看到、调用并信任工具，工具故障与协议差异如何被执行层吸收？",
+      "summary": "工具是 Harness 暴露给模型的受控能力。领域覆盖工具 schema 与 ACI、执行/错误/并行语义、工具发现与版本，以及 MCP/A2A/Skills/function calling 的互操作；目标是让“模型认为能做”与“系统实际安全地做”一致。",
+      "modules": [
+        {
+          "id": "tool-contract",
+          "title": "工具契约与 ACI",
+          "question": "模型看到的动作空间如何设计，怎样降低歧义并让动作可执行、可纠正？",
+          "capabilities": [
+            {
+              "id": "AH-C06",
+              "title": "工具契约与参数校验",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.tools",
+                "app.prompt.structured",
+                "agt.harness.protocols"
+              ],
+              "statement": "能设计工具名称、描述、参数 schema、前置条件、错误返回与输出截断，让模型容易正确选择并在参数非法时得到可纠正反馈。",
+              "objective": "把一组企业 API 改写成 3–5 个面向模型原子的工具契约，说明粒度、强类型、必需/可选、默认值与错误语义。",
+              "check": "提交一套工具 schema 与 10 条校验/错误样例：包含缺参、类型错、越权、业务不可执行；指出哪些由 schema 拦截、哪些由运行时返回可纠正错误。",
+              "failure": "把内部 API 原样暴露为几十个参数；描述含糊、枚举缺失；错误只返回 500/堆栈；放任任意长输出灌满上下文。",
+              "questions": [
+                "F04",
+                "S01"
+              ]
+            },
+            {
+              "id": "AH-C07",
+              "title": "ACI 与动作空间设计",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.tools",
+                "agt.harness.coding",
+                "agt.harness.loop",
+                "core.reasoning.tools"
+              ],
+              "statement": "能设计 Agent-Computer Interface：文件查看/搜索/编辑、shell/代码执行、结果格式与截断、反馈一致性；说明代码行动与结构化工具调用的适用边界。",
+              "objective": "为一个编码或数据任务设计最小 ACI，包括可用动作、参数、输出格式、错误信息与截断规则，并用一次失败轨迹改进接口。",
+              "check": "基于 SWE-agent ACI 思路设计 5 个动作的接口与示例输出；给出首版与改进版对同一失败案例的差异，以及可测指标（定位步数/无效动作）。",
+              "failure": "把工具文档直接粘贴给模型当 ACI；输出无上限、编辑后不回显 diff；动作过于原子导致几十步空转。",
+              "questions": [
+                "F04",
+                "SD01",
+                "SD03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "execution",
+          "title": "执行语义与故障",
+          "question": "动作何时执行、失败意味着什么、重试/并行/取消如何避免重复或悬挂？",
+          "capabilities": [
+            {
+              "id": "AH-C08",
+              "title": "执行语义、错误分类与并行调用",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "agt.harness.tools",
+                "agt.harness.recovery",
+                "agt.harness.loop",
+                "agt.harness.eval"
+              ],
+              "statement": "能为工具调用定义超时、取消、错误分类（可重试/不可重试/未知结果）、幂等、部分失败与并行调用语义，并把外部错误转成模型可用的观测。",
+              "objective": "为读/写/破坏性三类工具分别设计错误分类、重试与取消规则，并说明并行调用时的依赖、预算与结果聚合。",
+              "check": "提交一张执行语义表；对“两个并行工具一个超时、一个已写成功”的场景写出状态、返回给模型的观测与后续动作。",
+              "failure": "所有失败都重试；把超时当失败直接重发写操作；并行结果无序合并导致覆盖或重复副作用。",
+              "questions": [
+                "F04",
+                "P01",
+                "P06",
+                "D03"
+              ]
+            },
+            {
+              "id": "AH-C09",
+              "title": "工具发现、版本与故障容错",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "agt.harness.tools",
+                "agt.harness.protocols",
+                "agt.infra.tools"
+              ],
+              "statement": "能在大规模/动态工具集中做检索、分组、按需加载、命名空间与版本兼容；理解协议层故障（超时、畸形响应、能力不匹配）为何不能靠“工具更多”解决。",
+              "objective": "诊断一个工具集膨胀或 schema 升级导致的调用退化，设计检索/分组/版本治理与防御性适配层。",
+              "check": "给 100 个工具设计目录与检索方案，包含 schema 漂移/删除/别名兼容和故障降级；报告首版与候选版的误调用率对比。",
+              "failure": "把所有工具全塞进上下文；工具名冲突或变更无版本；认为模型规模变大就能自动容错协议故障。",
+              "questions": [
+                "F04",
+                "P05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "protocols",
+          "title": "协议、发现与互操作",
+          "question": "不同工具/代理如何互通，协议能保证什么、不能保证什么？",
+          "capabilities": [
+            {
+              "id": "AH-C10",
+              "title": "工具协议与互操作",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.protocols",
+                "agt.multi.protocols",
+                "agt.infra.tools",
+                "agt.harness.permissions"
+              ],
+              "statement": "能解释 MCP、A2A、Agent Skills 与 function calling 的角色、能力原语、生命周期/传输与信任边界，设计协议适配且不把“能连上”误当“安全可靠”。",
+              "objective": "比较两种协议接入方案的互操作、鉴权、版本、可观测与故障语义，说明哪些逻辑应由网关/执行器承担。",
+              "check": "画出一个 MCP 网关的请求/授权/审计/错误映射流程，并列出三个协议层攻击或故障及对应控制。",
+              "failure": "把 MCP 当免治理插件市场；把 A2A 当 RPC 重试即可可靠；技能包权限与普通工具不一致且无审计。",
+              "questions": [
+                "F04",
+                "S03",
+                "SD04"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "context",
+      "title": "上下文、记忆与工作区",
+      "short": "上下文",
+      "question": "每步模型看到什么，如何压缩、卸载、缓存与交接，才能让长任务不丢失关键状态？",
+      "summary": "上下文是 Harness 直接影响模型的唯一窗口。领域覆盖预算/布局、压缩与信息保真、工件/文件系统/记忆接续与缓存成本；核心是在信息完整性、模型注意力、时延与每成功成本之间做可验证的权衡。",
+      "modules": [
+        {
+          "id": "window",
+          "title": "上下文预算与布局",
+          "question": "系统、工具、状态、历史与证据如何分配预算并按注意力规律摆放？",
+          "capabilities": [
+            {
+              "id": "AH-C11",
+              "title": "上下文预算与装配",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "agt.harness.context",
+                "app.prompt.context",
+                "ev.eval.context",
+                "app.rag.grounded"
+              ],
+              "statement": "能把系统指令、工具 schema、任务状态、历史、观测、检索证据与输出预留写成 token 预算，按权威/新鲜度/相关性装配，并避免中间丢失与上下文退化。",
+              "objective": "为给定任务建立预算表与装配优先级，说明满窗、证据冲突、工具输出过长和位置偏置时的处理。",
+              "check": "提交 32K/128K 两版预算表与装配顺序，并用 5 条任务说明哪些内容必须置前/置后、哪些外置；手算触发压缩的轮数。",
+              "failure": "把全部历史与检索结果无差别拼接；忽视系统指令/工具占位；把长窗口当有效上下文；证据顺序随意。",
+              "questions": [
+                "F05",
+                "D02",
+                "S02"
+              ]
+            },
+            {
+              "id": "AH-C12",
+              "title": "缓存布局、前缀稳定与成本",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.context",
+                "app.product.api",
+                "sys.inf.kvcache"
+              ],
+              "statement": "能设计稳定前缀（系统指令、工具、静态知识）与可变后缀，理解 prompt/KV 缓存命中、失效、租户隔离与压缩边界对成本和延迟的影响。",
+              "objective": "分析一个多轮 Agent 的缓存命中与失效来源，设计既保持缓存又允许动态工具/状态更新的布局。",
+              "check": "为一个 50 轮任务估算无缓存/有缓存输入成本与延迟，指出一次“在系统提示中插入时间戳”造成的缓存失效及修复方式。",
+              "failure": "每轮改动系统前缀导致缓存全失效；在共享缓存中混入租户私有数据；为了缓存永不压缩/更新关键信息。",
+              "questions": [
+                "F05",
+                "D02",
+                "FU02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "continuity",
+          "title": "压缩、工件与接续",
+          "question": "窗口不够时丢什么、留什么、怎样把长期状态交给下一窗口或子代理？",
+          "capabilities": [
+            {
+              "id": "AH-C13",
+              "title": "压缩、摘要与信息保真",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.context",
+                "agt.found.memory",
+                "app.prompt.context",
+                "agt.harness.eval"
+              ],
+              "statement": "能设计压缩触发、保留/丢弃/摘要规则与结构化状态，区分可重建观测与不可丢决策，并用任务评估验证压缩后的信息保真。",
+              "objective": "为长任务写压缩策略：触发阈值、最近窗口、必须保留字段、工件引用与压缩后自检；评估压缩损失。",
+              "check": "对比两种压缩方案在 20 条长任务上的成功率、关键状态召回、token 与失败类型；证明未决动作/约束/证据引用没有丢失。",
+              "failure": "只保留自然语言摘要导致约束/未决动作丢失；压缩后模型不知道哪些文件已修改；无评估就宣称“更省更快”。",
+              "questions": [
+                "F05",
+                "P03",
+                "S02",
+                "FU05"
+              ]
+            },
+            {
+              "id": "AH-C14",
+              "title": "工件、工作区与记忆交接",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.context",
+                "agt.infra.workspace",
+                "agt.found.memory",
+                "app.product.memory"
+              ],
+              "statement": "能用外部工件、文件系统/工作区与结构化交接记录承载长期状态，设计引用而非全文注入、写入/版本/冲突/遗忘与跨窗口/会话接续。",
+              "objective": "设计一个跨 5 个上下文窗口的任务状态方案：哪些进工件、目录/索引如何组织、下一窗口如何恢复、哪些内容禁止落盘。",
+              "check": "提交工件布局与交接模板（进度、已改文件、验证结果、未决动作、下一步），用一次强制清空上下文的重启验证可继续且不重复工作。",
+              "failure": "把摘要当唯一状态；工作区与真实仓库/数据库不一致；把密钥/隐私写入工件；交接只写“继续上次工作”。",
+              "questions": [
+                "P03",
+                "S02",
+                "SD01",
+                "FU05"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "security",
+      "title": "安全、权限与沙箱",
+      "short": "安全沙箱",
+      "question": "模型驱动的动作如何被最小权限、数据流隔离、沙箱与审计约束，即使模型被注入也限制损害？",
+      "summary": "Harness 位于模型与真实副作用之间，必须在工具边界强制最小权限、审批、不可信输入隔离、沙箱与凭证最短暴露。安全不是提示词或内容过滤器，而是权限、数据流、执行环境与审计共同构成的系统属性。",
+      "modules": [
+        {
+          "id": "authorization",
+          "title": "最小权限与审批",
+          "question": "谁在什么条件下允许执行什么动作，不可逆动作如何让人真正负责？",
+          "capabilities": [
+            {
+              "id": "AH-C15",
+              "title": "最小权限与能力授权",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "agt.harness.permissions",
+                "agt.infra.tools",
+                "ev.safe.agent",
+                "app.product.safety"
+              ],
+              "statement": "能按任务、主体、资源与动作授予最小权限，使用短时/作用域化能力或委托身份，落实默认拒绝、读写分离、工具选择约束与越权测试。",
+              "objective": "为一个企业任务设计权限矩阵与身份/凭证流，说明模型、工具网关与下游系统各自强制什么。",
+              "check": "提交请求人→Agent→工具的授权链与令牌范围；指出 confused deputy、权限提升与工具过权，并为每项写一条拒绝测试。",
+              "failure": "把长期管理员 token 交给 Agent；只按“工具级”授权不限制资源/参数；允许模型自由选择权限更高的等价工具。",
+              "questions": [
+                "F06",
+                "P05",
+                "S03"
+              ]
+            },
+            {
+              "id": "AH-C16",
+              "title": "审批、HITL 与不可逆操作",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.permissions",
+                "agt.harness.recovery",
+                "ev.safe.control",
+                "app.product.safety"
+              ],
+              "statement": "能按可逆性、影响范围与不确定性设计审批/确认/二次验证/人工接管，支持中断持久化、恢复与审计，并控制审批疲劳。",
+              "objective": "把一组动作按风险分级并设计审批流：谁审批、看到什么、批准的是哪一版参数、超时/拒绝/恢复如何处理。",
+              "check": "为一个包含退款、删库、发邮件、外部发布的 Harness 写审批矩阵与 3 条“审批后参数被篡改/审批过期”的防护测试。",
+              "failure": "审批只显示“是否允许”不显示参数/影响；审批不可恢复导致重跑；所有动作都审批造成疲劳；把审批当安全责任豁免。",
+              "questions": [
+                "F06",
+                "P05",
+                "S01",
+                "D03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "untrusted",
+          "title": "不可信输入与数据流",
+          "question": "网页、仓库、工具结果与用户内容如何被标记、隔离，永不直接变成高权限指令？",
+          "capabilities": [
+            {
+              "id": "AH-C17",
+              "title": "不可信输入、注入与数据流隔离",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "agt.harness.permissions",
+                "app.prompt.injection",
+                "ev.safe.attack",
+                "ev.safe.defense"
+              ],
+              "statement": "能识别直接/间接提示注入与工具结果投毒路径，用信任标签、数据—指令隔离、允许列表、内容最小化与设计级数据流控制降低越权与外泄。",
+              "objective": "为一个读取网页/工单/仓库的 Harness 做威胁建模，标出不可信数据到达高权限工具的路径并设计多层控制。",
+              "check": "画出数据流图并给出 5 条攻击用例（含外传、越权写、审批绕过）；用“注入成功再触发工具”的断言做回归，而不只检查输出文本。",
+              "failure": "相信“系统提示写了不要听网页里的指令”；仅做关键词过滤；把不可信文本与授权决策放在同一模型上下文；无外泄检测。",
+              "questions": [
+                "F06",
+                "P05",
+                "S03",
+                "SD03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "isolation",
+          "title": "沙箱、凭证与供应链",
+          "question": "不可信代码/界面在什么隔离等级中运行，凭证如何不落入沙箱，工具与插件如何被信任？",
+          "capabilities": [
+            {
+              "id": "AH-C18",
+              "title": "沙箱边界与不可信代码执行",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.permissions",
+                "agt.infra.runtime",
+                "agt.infra.security",
+                "ev.safe.agent"
+              ],
+              "statement": "能按威胁模型选择并配置沙箱隔离（容器/用户态内核/microVM）、文件系统/网络/资源配额、临时工作区/快照与逃逸面控制，理解隔离与启动延迟/兼容性的权衡。",
+              "objective": "为一个会运行模型生成代码的 Harness 选择隔离方案，列出必须限制的内核接口、挂载、出网、凭证、生命周期与逃逸测试。",
+              "check": "写一份沙箱隔离规格与对比表（隔离边界/启动/兼容/运维），并用 4 类逃逸/外泄用例验证（读取宿主文件、访问元数据、连接内网、滥用设备）。",
+              "failure": "只跑容器就称安全；挂载 docker.sock 或宿主根目录；共享可写卷/长期凭证；无资源与出网限制；快照把内存密钥带到新任务。",
+              "questions": [
+                "P05",
+                "S06",
+                "SD03"
+              ]
+            },
+            {
+              "id": "AH-C19",
+              "title": "凭证、审计与工具供应链",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.security",
+                "agt.infra.tools",
+                "agt.infra.observability",
+                "ev.safe.governance",
+                "ev.safe.privacy"
+              ],
+              "statement": "能设计凭证代理/短期令牌/出网与存储边界、不可篡改审计与最小留存，验证工具/插件/MCP 服务器的来源、版本、变更再审批与签名/SBOM。",
+              "objective": "审计一个工具接入方案的凭证、审计和供应链风险，给出不把长期密钥交给模型/沙箱的改造设计。",
+              "check": "提交审计事件字段表（主体/代理/批准/工具版本/参数摘要/结果）与供应链校验流程，覆盖工具更新后“换壳”再审批。",
+              "failure": "把 API key 放在系统提示/环境变量；记录完整敏感参数与 PII 无脱敏；工具/MCP 服务器安装后静默升级不重审。",
+              "questions": [
+                "P05",
+                "S03",
+                "S06",
+                "SD04"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reliability",
+      "title": "持久化、恢复与验证",
+      "short": "恢复验证",
+      "question": "长任务在崩溃、重复、超时与模型犯错后如何收敛到正确终态，而不是反复烧钱或重复副作用？",
+      "summary": "执行层必须在不可靠的模型、工具与基础设施之上提供可恢复性与可验证性：显式持久化状态与事件、幂等与未决动作对账、取消/预算/活锁控制、可执行验证器与有界反馈闭环，并用故障注入证明。",
+      "modules": [
+        {
+          "id": "durability",
+          "title": "持久化执行与故障恢复",
+          "question": "状态何时落盘，崩溃窗口如何关闭，重复执行如何不产生重复副作用？",
+          "capabilities": [
+            {
+              "id": "AH-C20",
+              "title": "检查点、事件日志与状态模型",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.recovery",
+                "agt.infra.persistence",
+                "agt.infra.scheduling",
+                "app.product.architecture"
+              ],
+              "statement": "能把任务建模为可持久化状态、不可变事件流与检查点，设计一致性边界、重放、版本/schema 演进与事件到 trace 的关联。",
+              "objective": "为一个多步工具任务设计事件类型、状态折叠与检查点位置，说明崩溃后如何恢复到一致状态且可审计。",
+              "check": "提交事件表与检查点策略：含意图/结果/审批/取消事件；模拟三个崩溃点并说明恢复时如何判定哪些动作已完成、哪些未知。",
+              "failure": "把全部历史放对话数组只在内存；检查点在副作用之后才写；事件 schema 无版本；回放会重复外部调用。",
+              "questions": [
+                "P02",
+                "P06",
+                "D03",
+                "SD02"
+              ]
+            },
+            {
+              "id": "AH-C21",
+              "title": "幂等、未决动作与对账",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "agt.harness.recovery",
+                "agt.harness.tools",
+                "agt.harness.loop",
+                "agt.infra.persistence"
+              ],
+              "statement": "能为写/不可逆动作设计稳定幂等键、意图日志、in-flight 状态、重试/租约与外部状态查询/对账/补偿，区分确定失败、成功与未知结果。",
+              "objective": "为支付、发信、创建资源等工具设计幂等与未决动作处理，覆盖“请求已发、响应丢失、服务端其实成功”的窗口。",
+              "check": "提交幂等键生成规则、去重存储与对账状态机；用故障注入证明重复投递不会重复扣款，并能识别与处理“未知→已成功”。",
+              "failure": "超时即重试写操作；幂等键随机生成或用自然语言生成；只在 Agent 内查重不要求下游幂等；未决动作重启后直接忽略。",
+              "questions": [
+                "P01",
+                "D03",
+                "S01",
+                "SD02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "liveness",
+          "title": "取消、预算与活锁",
+          "question": "系统如何识别无进展、传播取消、在预算内优雅终止？",
+          "capabilities": [
+            {
+              "id": "AH-C22",
+              "title": "取消、超时、预算与活锁控制",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.recovery",
+                "agt.harness.loop",
+                "agt.found.limits",
+                "agt.multi.failure"
+              ],
+              "statement": "能传播取消/截止时间到模型、工具、沙箱与子代理，设置多维预算与无进展检测，识别重试风暴、活锁与委派死锁并安全降级。",
+              "objective": "诊断一个子代理等待/重试循环或长任务预算失控的轨迹，设计截止时间、进度不变量、取消确认与升级方案。",
+              "check": "给多代理委派图定义截止时间与进展指标；模拟一条活锁轨迹并展示检测、取消传播与状态回收的记录。",
+              "failure": "只给顶层设 timeout 不传到工具/子代理；以“有 token 消耗”当有进展；取消只停止 UI 不清理沙箱/锁。",
+              "questions": [
+                "P06",
+                "D04",
+                "S05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "verification",
+          "title": "验证器与反馈闭环",
+          "question": "如何客观知道任务已完成，验证失败后怎样有界重试而不是原地打转？",
+          "capabilities": [
+            {
+              "id": "AH-C23",
+              "title": "验证器、终态断言与不变量",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.verification",
+                "agt.harness.coding",
+                "core.reasoning.verifier",
+                "ev.eval.agent"
+              ],
+              "statement": "能把成功标准转为可执行测试、终态检查与不变量（包括无误写/无越权），理解验证器假阳性/假阴性、LLM critic 偏差与可验证性边界。",
+              "objective": "为一个任务设计分层验证：确定性测试/状态检查、模型 critic、人审；说明每层覆盖什么、何时不可信、如何校准。",
+              "check": "提交 5 条终态断言（含 2 条不变量）与 3 个反例：目标字段正确但多扣款、测试通过但跳过审批、critic 误判；说明哪层应拦截。",
+              "failure": "用模型自述“已完成”当验证；只测目标不测不变量；LLM critic 当最终裁决；验证器自身无回归/校准。",
+              "questions": [
+                "P04",
+                "S06",
+                "SD01"
+              ]
+            },
+            {
+              "id": "AH-C24",
+              "title": "反馈闭环、重试与停止策略",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.verification",
+                "agt.harness.loop",
+                "agt.found.reflection",
+                "agt.found.limits"
+              ],
+              "statement": "能把验证结果转成可操作观测，驱动有界修正/重规划/回滚/升级，避免重复同一失败、自我修正误导与无限反思。",
+              "objective": "分析失败轨迹并设计反馈模板、重试预算与停止条件；区分可修正错误、需换策略与需人介入。",
+              "check": "对比有/无结构化反馈的 10 条失败任务表现与重试成本；证明相同错误不会被原样重试超过设定阈值，且升级可继续。",
+              "failure": "把原始日志全量回填增加噪声；无差别多轮 self-refine；不允许改变策略只允许重试；失败后丢状态。",
+              "questions": [
+                "P04",
+                "P03",
+                "S02"
+              ]
+            },
+            {
+              "id": "AH-C25",
+              "title": "故障注入与恢复验证",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.recovery",
+                "agt.harness.eval",
+                "ev.res.experiment",
+                "ev.eval.agent"
+              ],
+              "statement": "能设计故障分类与注入实验（崩溃、超时、重复、部分成功、网络分区、畸形响应），验证恢复/幂等/取消/对账在真实窗口下成立。",
+              "objective": "为 Harness 制定故障注入矩阵与通过标准，覆盖进程崩溃时点、工具重复响应与依赖故障，而不只是单元测试。",
+              "check": "提交至少 6 个故障注入用例及结果：模拟在“写前/写中/写后”杀进程，检查副作用次数、终态与审计完整性。",
+              "failure": "只 mock 正常错误码；在无害的只读工具上演示恢复；注入后只看任务不失败不看重复副作用；无残余未决动作检查。",
+              "questions": [
+                "P01",
+                "S01",
+                "S06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evaluation",
+      "title": "评估、归因与可观测",
+      "short": "评估归因",
+      "question": "如何证明 Harness 有效，并把失败归因到模型、上下文、工具、编排或基础设施？",
+      "summary": "Harness 评估以任务终态、可靠性、成本与轨迹为主，而非单轮回答质量。领域覆盖评估设计与基准有效性、轨迹/遥测与受控消融、回归/灰度/生产 SLO，以及公开 harness 配置以保证比较成立。",
+      "modules": [
+        {
+          "id": "metrics",
+          "title": "任务评估与基准有效性",
+          "question": "测什么、怎样比较才公平，如何避免榜单噪声与污染？",
+          "capabilities": [
+            {
+              "id": "AH-C26",
+              "title": "终态成功、可靠性与成本评估",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.eval",
+                "ev.eval.agent",
+                "ev.eval.stats",
+                "ev.eval.theory"
+              ],
+              "statement": "能定义任务分布、终态判定、pass@1/pass^k、失败切片、人工介入、延迟与每成功成本，报告样本量/不确定性并避免单一均值误导。",
+              "objective": "为一个 Harness 设计评估方案：任务集分层、终态断言、重复次数、指标口径、置信区间与发布阈值。",
+              "check": "用 100 条任务结果手算 pass@1、pass^k、每成功成本与 Wilson/ bootstrap 区间，指出一个统计上不可支持的胜出结论。",
+              "failure": "只报告平均成功率；把 pass@k 当稳定性；忽略失败重试与人工成本；不报告分母/预算/环境。",
+              "questions": [
+                "F02",
+                "D01",
+                "D06",
+                "SD05"
+              ]
+            },
+            {
+              "id": "AH-C27",
+              "title": "基准有效性、Harness 披露与污染",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.eval",
+                "ev.eval.dynamic",
+                "ev.eval.benchmarks",
+                "agt.harness.coding",
+                "ev.res.repro"
+              ],
+              "statement": "能评估基准的构念效度、环境/判定器/预算可比性、污染与持续更新，并披露 harness 配置使“模型升级/ Harness 改动”结论可复现。",
+              "objective": "审计一份 Agent 榜单或内部评测报告，检查缺失的 harness 披露项、模型与 harness 混杂、污染风险并给出复现实验设计。",
+              "check": "写一份 Harness 披露清单（模型版本、提示、工具、上下文、预算、沙箱、评分器、重试、并发）并重算一个被混淆的比较结论。",
+              "failure": "看到榜单第一就认为模型更强；不公开 harness/prompt/预算；反复在同一公开集上调参；把旧任务提分当泛化。",
+              "questions": [
+                "D06",
+                "SD05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "attribution",
+          "title": "轨迹、遥测与归因",
+          "question": "如何记录、观察并把失败定位到正确的组件？",
+          "capabilities": [
+            {
+              "id": "AH-C28",
+              "title": "轨迹、遥测与失败归因",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.eval",
+                "agt.infra.observability",
+                "ev.eval.agent",
+                "ev.res.repro"
+              ],
+              "statement": "能设计结构化 trace/span（模型、工具、沙箱、审批、子代理）、事件与 artifact 关联、采样/脱敏/保留，并用轨迹错误分类定位根因。",
+              "objective": "为 Harness 定义 trace schema 与失败分类法，使一条线上失败可在不查看完整敏感内容的前提下定位到首错与责任组件。",
+              "check": "提交 trace 字段/关联 ID 表与 5 类失败（模型误选工具、上下文丢失、工具超时、编排死锁、沙箱启动失败）的标注样例。",
+              "failure": "只有散落日志没有 trace/run/step 关联；记录完整敏感数据无脱敏；把最后一个报错当根因；无回放工件。",
+              "questions": [
+                "F01",
+                "SD05"
+              ]
+            },
+            {
+              "id": "AH-C29",
+              "title": "消融、模型—Harness 归因与实验设计",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.eval",
+                "ev.res.experiment",
+                "ev.eval.theory",
+                "agt.found.limits",
+                "agt.infra.observability"
+              ],
+              "statement": "能用配对/因子消融区分模型、模型接口、上下文、工具策略、编排与基础设施失败，控制预算与交互效应并给出可解释的改进结论。",
+              "objective": "设计一次“Harness 改动是否有效”的受控实验，列出变量、对照、预算归一化、主要/交互效应与停止规则。",
+              "check": "提交 2×2 消融设计（模型×harness 特性）与结果解释；指出一个把模型升级收益误归给 harness 的混杂变量。",
+              "failure": "单变量试一次就下结论；不同预算/重试下比较；忽视模型×harness 交互；把相关当因果。",
+              "questions": [
+                "F03",
+                "FU01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "production",
+          "title": "回归、灰度与生产 SLO",
+          "question": "如何把离线证据变成可控上线与持续运行？",
+          "capabilities": [
+            {
+              "id": "AH-C30",
+              "title": "回归、灰度与生产 SLO",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.eval",
+                "app.product.eval",
+                "ev.eval.agent",
+                "agt.infra.deployment"
+              ],
+              "statement": "能把真实失败固化为回归用例，设置分层门禁、灰度和回滚，定义任务成功率/延迟/成本/安全 SLI 与错误预算，并建立生产抽样回补闭环。",
+              "objective": "为一个 Harness 版本升级设计发布计划：回归套件、统计门禁、金丝雀指标、自动回滚与线上漂移监测。",
+              "check": "提交发布检查单与门禁表：安全项/终态成功/pass^k/成本/延迟分别如何判定；给出 200 条套件能检测的最小效应。",
+              "failure": "只跑 Happy Path 就全量；门禁只看平均值；安全项做平均；上线后不监控分布漂移；没有回滚开关。",
+              "questions": [
+                "P04",
+                "SD05",
+                "FU01"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "orchestration",
+      "title": "编排与领域 Harness",
+      "short": "编排领域",
+      "question": "何时拆分与委派，如何为 Coding、Computer-Use、研究与实时场景设计专用控制层？",
+      "summary": "领域聚焦编排器/子代理与多 Agent 的条件化采用，并把通用 Harness 原则迁移到 Coding、Computer-Use、深度研究与实时交互。核心判断是：领域任务的验证方式、动作不可逆性与环境约束决定控制层，不应照搬通用循环。",
+      "modules": [
+        {
+          "id": "delegation",
+          "title": "编排器与子代理委派",
+          "question": "任务怎样拆、上下文与权限如何传递，多 Agent 为何会失败？",
+          "capabilities": [
+            {
+              "id": "AH-C31",
+              "title": "编排器与工作流控制",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.patterns",
+                "agt.found.planning",
+                "agt.multi.topology",
+                "agt.multi.coordination"
+              ],
+              "statement": "能设计 orchestrator-workers、planner/executor/verifier、依赖图、fan-out/fan-in 与 map-reduce 控制层，明确状态归属、确定性边界、失败聚合与总预算。",
+              "objective": "把一个可并行研究/批处理任务设计成编排图，说明哪些节点确定性、谁持有状态、如何合并与验证部分结果。",
+              "check": "提交编排图与状态所有权表；用部分失败样例说明汇总规则、重试预算与何时放弃整批。",
+              "failure": "把规划、执行、验证都交给同一自由对话；多个 worker 同时写同一状态；无总预算/合并去重；所有任务都扇出。",
+              "questions": [
+                "P06",
+                "S05",
+                "SD06"
+              ]
+            },
+            {
+              "id": "AH-C32",
+              "title": "子代理与多 Agent 条件化",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.subagent",
+                "agt.multi.failure",
+                "agt.multi.topology",
+                "agt.multi.eval",
+                "agt.multi.coordination"
+              ],
+              "statement": "能判断何时拆子代理（上下文隔离、并行、专长 vs 协调成本），设计任务契约、结果 schema、权限/凭证继承、预算、错误传播与活锁防护。",
+              "objective": "为多 Agent 方案写 go/no-go 判据：任务可分解性、可独立验证性、通信/合并成本、质量与延迟收益；给出单 Agent 对照。",
+              "check": "设计一个委派协议（输入/输出/权限/预算/截止时间）并手算/实验比较单 Agent 与 2–3 子代理的每成功成本与 pass^k。",
+              "failure": "默认多 Agent 更强；子代理继承全部权限与上下文；只传“帮我查一下”无输出契约；无 liveness 检测。",
+              "questions": [
+                "F03",
+                "P06",
+                "S05",
+                "D05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "domain",
+          "title": "Coding 与 Computer-Use 领域 Harness",
+          "question": "代码、终端与图形界面中的动作空间与验证有何特殊约束？",
+          "capabilities": [
+            {
+              "id": "AH-C33",
+              "title": "Coding Agent Harness",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.coding",
+                "agt.harness.verification",
+                "agt.harness.context",
+                "agt.harness.tools"
+              ],
+              "statement": "能设计仓库级 Coding Harness：仓库地图/代码检索、ACI、shell 与隔离工作树、补丁生成/测试/评审/回滚与多文件变更验证。",
+              "objective": "为一个真实仓库任务设计上下文、工具、沙箱、补丁与测试闭环，并定义对“测试通过但破坏不变量”的防护。",
+              "check": "提交一次从 issue 到补丁的流程与失败样例：包含定位、修改、测试、失败反馈、回归与回滚，给出无效步数/每解决成本。",
+              "failure": "把整个仓库塞进上下文；无仓库地图/搜索；直接在主工作树改；只跑新增测试不跑回归；把测试通过当代码正确。",
+              "questions": [
+                "S01",
+                "SD01",
+                "S06"
+              ]
+            },
+            {
+              "id": "AH-C34",
+              "title": "Computer-Use、浏览器与终端 Harness",
+              "importance": "advanced",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "agt.harness.computer",
+                "agt.harness.tools",
+                "agt.harness.permissions",
+                "agt.harness.eval"
+              ],
+              "statement": "能设计 GUI/浏览器/终端的感知表示（截图/DOM/无障碍树）、动作空间与定位、状态同步、不可逆动作保护、重放与领域基准评估。",
+              "objective": "为一个网页或桌面任务定义观察/动作/权限与审批边界，说明误点击、弹窗/异步等待与跨页面状态如何验证。",
+              "check": "提交一个浏览器的动作/观察表与 3 条不可逆点击测试；报告 OSWorld/WebArena 风格终态判定与执行轨迹。",
+              "failure": "把视觉定位当可靠；无确认点击购买/删除；只按当前截图判断不看异步状态；不可复现环境即宣称能力。",
+              "questions": [
+                "SD03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "transfer",
+          "title": "深度研究、实时交互与迁移",
+          "question": "开放信息任务与严格时延场景如何改变 Harness 设计？",
+          "capabilities": [
+            {
+              "id": "AH-C35",
+              "title": "深度研究、实时交互与跨领域迁移",
+              "importance": "elective",
+              "rating": [
+                0,
+                1,
+                2,
+                2
+              ],
+              "topics": [
+                "agt.harness.research",
+                "agt.harness.realtime",
+                "agt.harness.context",
+                "agt.harness.eval"
+              ],
+              "statement": "能把通用 Harness 迁移到研究型（长时、多源证据、引用）或实时（流式、打断、严格延迟）场景，说明哪些原则不变、哪些控制策略必须重写。",
+              "objective": "比较一个深度研究任务与一个实时语音任务在循环、上下文、验证、延迟与权限上的关键差异，判断可复用组件。",
+              "check": "画出研究/实时两套控制流并标出复用与不同点；为实时场景给出延迟预算，为研究场景给出引用/忠实性验证。",
+              "failure": "把通用循环直接套到实时语音（无法打断/超时）；研究报告无引用核验；把深度研究当普通 RAG。",
+              "questions": [
+                "SD02",
+                "FU04"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "judgment",
+      "title": "性能、演进与技术判断",
+      "short": "工程判断",
+      "question": "怎样在成本、延迟、复杂度与风险之间做可辩护的工程选择，并让 Harness 跟得上模型与组织变化？",
+      "summary": "Harness 的长期价值取决于性能/成本与模型/版本演进的工程判断：token/缓存/延迟/容量建模、模型升级与兼容/迁移、自建/框架/托管选型、运营事故与技术方向。这里强调数量级、证据、退出条件与组织可维护性。",
+      "modules": [
+        {
+          "id": "performance",
+          "title": "Token、缓存、延迟与容量",
+          "question": "如何拆解成本与延迟瓶�颈，找到不牺牲质量与安全的优化？",
+          "capabilities": [
+            {
+              "id": "AH-C36",
+              "title": "性能、成本与容量建模",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.context",
+                "agt.harness.eval",
+                "app.product.api",
+                "sys.inf.serving",
+                "agt.infra.observability"
+              ],
+              "statement": "能拆解任务级 token/工具/沙箱/审批成本与 TTFT/p50/p95 延迟，建模并发、排队、缓存命中、路由与扩容需求（Little's law/预算表）。",
+              "objective": "为一个 10 倍流量场景建立成本/延迟/容量模型，按贡献排序优化项并给出质量/安全约束。",
+              "check": "基线化一个 5 步任务的每成功成本与 p95 延迟：列出模型/工具/队列/审批分段，手算并发需求与缓存/并行化后的收益。",
+              "failure": "只看模型单价或平均延迟；不建模重试/人工/缓存失效；为省钱关闭审计/权限；优化单步却增加步数。",
+              "questions": [
+                "F05",
+                "D04",
+                "FU02",
+                "FU04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "evolution",
+          "title": "模型升级与版本兼容",
+          "question": "模型/工具/状态格式变化时，如何证明行为不变并安全迁移？",
+          "capabilities": [
+            {
+              "id": "AH-C37",
+              "title": "模型升级与 Harness 迁移",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.eval",
+                "agt.harness.patterns",
+                "ev.eval.dynamic",
+                "ev.res.repro",
+                "agt.harness.loop"
+              ],
+              "statement": "能为模型升级重审 Harness 假设，执行分层回归与灰度和回退，比较新模型原生能力与旧 scaffolding 的净收益，避免旧补丁拖累新能力。",
+              "objective": "设计一次模型替换/静默升级的监测、评估、灰度、回退与假设复核方案。",
+              "check": "提交升级方案：固定模型版本/行为基线、配对任务集、非劣效与安全门禁、灰度指标、回滚开关，以及一处应删除的旧 harness 机制。",
+              "failure": "只跑公开 benchmark 就全量；未固定模型快照；只比较平均分不看成本/步数/安全；旧提示/验证器永远保留。",
+              "questions": [
+                "F03",
+                "S04",
+                "FU01",
+                "SD06"
+              ]
+            },
+            {
+              "id": "AH-C38",
+              "title": "版本、配置与兼容性管理",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.protocols",
+                "agt.infra.persistence",
+                "ev.res.repro",
+                "agt.infra.deployment",
+                "agt.harness.recovery"
+              ],
+              "statement": "能对 Harness 版本、提示/工具 schema、状态/事件 schema、模型配置与环境做可复现版本管理与向后兼容/迁移，支持旧任务恢复与新旧版本并存。",
+              "objective": "为状态/事件与工具 schema 的破坏性变更设计 expand-contract 迁移、兼容窗口与回放验证。",
+              "check": "提交兼容矩阵与迁移步骤：旧事件在新 harness 重放、旧工具调用在新 schema 兼容、升级/回滚均不丢未决动作。",
+              "failure": "状态/事件无版本；配置散落不可复现；模型指向“最新”无快照；破坏性 schema 变更直接发布。",
+              "questions": [
+                "P02",
+                "SD02",
+                "SD06"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "strategy",
+          "title": "选型、运营与技术方向",
+          "question": "自建、框架还是托管，如何长期运营并对技术路线负责？",
+          "capabilities": [
+            {
+              "id": "AH-C39",
+              "title": "自建、框架与托管运行时选型",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.patterns",
+                "agt.infra.deployment",
+                "app.product.architecture",
+                "agt.infra.scaling",
+                "agt.harness.eval"
+              ],
+              "statement": "能按团队能力、任务风险、定制深度、可移植/退出成本、可观测与 TCO 比较自建、编排框架、Agent SDK 与托管运行时，并给试点/退出条件。",
+              "objective": "为一个组织写选型备忘录：列出核心需求、2–3 个候选、锁定/迁移风险、试点指标与退出方案。",
+              "check": "提交对比矩阵与 1 页决策记录：包含单位任务成本、延迟、权限/审计、SLA、版本升级、迁移路径与至少两个反对证据。",
+              "failure": "追新框架不看可维护性；只看功能表不看退出/迁移；把托管当免责；所有逻辑绑死单产品私有 API。",
+              "questions": [
+                "SD06"
+              ]
+            },
+            {
+              "id": "AH-C40",
+              "title": "运营、事故响应与技术方向",
+              "importance": "advanced",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "agt.infra.observability",
+                "agt.infra.deployment",
+                "agt.harness.eval",
+                "ev.safe.governance",
+                "agt.found.limits",
+                "ev.safe.control"
+              ],
+              "statement": "能建设 Harness 运营与事故响应：SLI/SLO、告警/runbook、kill switch/回滚、止血与无责复盘、容量/升级节奏及安全案例；在不确定中定义技术方向。",
+              "objective": "复盘一次 Harness 生产事故（重复副作用/越权/持续活锁），给出止血、根因、检测缺口、长期修复与组织流程改进。",
+              "check": "提交事故复盘与 runbook：时间线、影响面、临时止损、根因（技术+组织）、3 项可验证改进及负责人/截止时间。",
+              "failure": "事故中先改提示不先止血；只看模型不看执行器；复盘归咎个人无流程改进；没有 kill switch/回滚。",
+              "questions": [
+                "S06",
+                "FU03",
+                "FU06",
+                "SD06"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "graph": {
+    "edges": [
+      {
+        "from": "AH-C01",
+        "to": "AH-C02",
+        "type": "soft",
+        "why": "先明确 Harness 的职责与接口，才能判断哪些能力假设该由控制层补足。"
+      },
+      {
+        "from": "AH-C01",
+        "to": "AH-C03",
+        "type": "soft",
+        "why": "边界与接口意识帮助区分控制流状态、模型输出与外部执行器。"
+      },
+      {
+        "from": "AH-C02",
+        "to": "AH-C05",
+        "type": "soft",
+        "why": "成功契约与退出策略取决于模型当前能独立完成什么、需要多少显式约束。"
+      },
+      {
+        "from": "AH-C03",
+        "to": "AH-C04",
+        "type": "hard",
+        "why": "模式选择必须落到显式状态与转移，不懂循环结构就无法定义确定性边界。"
+      },
+      {
+        "from": "AH-C03",
+        "to": "AH-C05",
+        "type": "hard",
+        "why": "终态与预算需要由状态机执行和检查，缺少显式状态无法可靠停止或升级。"
+      },
+      {
+        "from": "AH-C03",
+        "to": "AH-C06",
+        "type": "hard",
+        "why": "工具契约嵌在循环的解析—校验—执行边界中，必须先理解动作如何进入循环。"
+      },
+      {
+        "from": "AH-C03",
+        "to": "AH-C08",
+        "type": "hard",
+        "why": "超时、取消、并行与观测回填都是循环转移的一部分，依赖显式控制流。"
+      },
+      {
+        "from": "AH-C03",
+        "to": "AH-C11",
+        "type": "hard",
+        "why": "上下文装配是每轮循环的输入构造；不理解循环与状态就无法做预算。"
+      },
+      {
+        "from": "AH-C03",
+        "to": "AH-C14",
+        "type": "soft",
+        "why": "工作区与交接状态服务于跨循环/跨窗口续跑，需要理解循环状态边界。"
+      },
+      {
+        "from": "AH-C03",
+        "to": "AH-C20",
+        "type": "hard",
+        "why": "持久化状态机是事件日志与检查点的对象模型，缺少显式状态就无法设计重放。"
+      },
+      {
+        "from": "AH-C03",
+        "to": "AH-C22",
+        "type": "hard",
+        "why": "取消传播、截止时间与无进展检测需要明确的循环/子代理状态。"
+      },
+      {
+        "from": "AH-C03",
+        "to": "AH-C23",
+        "type": "hard",
+        "why": "终态断言与不变量必须对应循环的状态与终止条件。"
+      },
+      {
+        "from": "AH-C03",
+        "to": "AH-C28",
+        "type": "hard",
+        "why": "轨迹与 span 结构直接映射循环、工具与子代理步骤，需先有显式状态视图。"
+      },
+      {
+        "from": "AH-C04",
+        "to": "AH-C31",
+        "type": "hard",
+        "why": "编排器、工作流与自主循环的选择依赖对模式谱系与确定性边界的理解。"
+      },
+      {
+        "from": "AH-C04",
+        "to": "AH-C39",
+        "type": "hard",
+        "why": "自建/框架/托管选型必须先知道需要哪些编排模式和控制边界。"
+      },
+      {
+        "from": "AH-C05",
+        "to": "AH-C23",
+        "type": "hard",
+        "why": "验证器与终态断言应直接实现任务成功契约，而非另立一套指标。"
+      },
+      {
+        "from": "AH-C05",
+        "to": "AH-C26",
+        "type": "hard",
+        "why": "评估主指标来自成功契约；没有可判定终态就无法比较 Harness。"
+      },
+      {
+        "from": "AH-C06",
+        "to": "AH-C07",
+        "type": "hard",
+        "why": "ACI 以工具契约为原子；动作空间、输出格式与错误反馈都依赖契约设计。"
+      },
+      {
+        "from": "AH-C06",
+        "to": "AH-C08",
+        "type": "hard",
+        "why": "错误分类、参数校验与幂等语义需要先有清晰的工具契约。"
+      },
+      {
+        "from": "AH-C06",
+        "to": "AH-C09",
+        "type": "hard",
+        "why": "大规模工具目录、检索与版本治理建立在结构化 schema 和命名语义之上。"
+      },
+      {
+        "from": "AH-C06",
+        "to": "AH-C10",
+        "type": "hard",
+        "why": "协议只是传输与能力约定，必须先理解工具/资源模型与契约。"
+      },
+      {
+        "from": "AH-C06",
+        "to": "AH-C15",
+        "type": "hard",
+        "why": "权限按工具、动作与资源分配，清晰契约是授权矩阵的前提。"
+      },
+      {
+        "from": "AH-C06",
+        "to": "AH-C17",
+        "type": "hard",
+        "why": "不可信内容通过工具结果与参数进入，需先理解工具输入输出边界。"
+      },
+      {
+        "from": "AH-C07",
+        "to": "AH-C09",
+        "type": "soft",
+        "why": "动作粒度与反馈格式影响工具发现、命名空间和动态加载设计。"
+      },
+      {
+        "from": "AH-C07",
+        "to": "AH-C33",
+        "type": "hard",
+        "why": "Coding Harness 的仓库查看/编辑/运行动作空间就是领域 ACI。"
+      },
+      {
+        "from": "AH-C07",
+        "to": "AH-C34",
+        "type": "hard",
+        "why": "Computer-Use 需要为 GUI/终端设计专用观察与动作接口。"
+      },
+      {
+        "from": "AH-C08",
+        "to": "AH-C10",
+        "type": "soft",
+        "why": "协议故障（超时、畸形响应、能力不匹配）要映射为执行层错误语义。"
+      },
+      {
+        "from": "AH-C08",
+        "to": "AH-C15",
+        "type": "soft",
+        "why": "读写/破坏性动作的执行语义决定授权与审批分级。"
+      },
+      {
+        "from": "AH-C08",
+        "to": "AH-C20",
+        "type": "soft",
+        "why": "工具意图/结果事件是持久化日志的核心内容。"
+      },
+      {
+        "from": "AH-C08",
+        "to": "AH-C21",
+        "type": "hard",
+        "why": "未知结果、超时与重试语义是幂等键和未决动作对账的直接输入。"
+      },
+      {
+        "from": "AH-C08",
+        "to": "AH-C31",
+        "type": "soft",
+        "why": "并行工具调用与失败聚合是编排器设计的基础。"
+      },
+      {
+        "from": "AH-C09",
+        "to": "AH-C38",
+        "type": "hard",
+        "why": "版本/兼容管理与协议/工具 schema 演进直接相关。"
+      },
+      {
+        "from": "AH-C10",
+        "to": "AH-C38",
+        "type": "soft",
+        "why": "协议版本与兼容窗口需要纳入整体版本管理。"
+      },
+      {
+        "from": "AH-C11",
+        "to": "AH-C12",
+        "type": "hard",
+        "why": "缓存前缀布局依赖上下文装配顺序与静态/动态分区。"
+      },
+      {
+        "from": "AH-C11",
+        "to": "AH-C13",
+        "type": "hard",
+        "why": "压缩是上下文预算耗尽时的策略，必须先有预算与保留优先级。"
+      },
+      {
+        "from": "AH-C11",
+        "to": "AH-C14",
+        "type": "hard",
+        "why": "工件/工作区/记忆交接决定哪些内容不进入上下文，依赖预算模型。"
+      },
+      {
+        "from": "AH-C11",
+        "to": "AH-C32",
+        "type": "hard",
+        "why": "子代理的核心收益是上下文隔离，需要理解主上下文预算与污染问题。"
+      },
+      {
+        "from": "AH-C11",
+        "to": "AH-C36",
+        "type": "hard",
+        "why": "token 成本与延迟优化从上下文预算/布局出发。"
+      },
+      {
+        "from": "AH-C12",
+        "to": "AH-C36",
+        "type": "hard",
+        "why": "缓存命中、前缀稳定与 token 成本是性能/成本建模的关键分量。"
+      },
+      {
+        "from": "AH-C13",
+        "to": "AH-C33",
+        "type": "soft",
+        "why": "编码长任务的仓库探索与多轮测试需要压缩/摘要保持关键证据。"
+      },
+      {
+        "from": "AH-C13",
+        "to": "AH-C35",
+        "type": "hard",
+        "why": "研究和实时长任务都面临跨窗口上下文保真与接续问题。"
+      },
+      {
+        "from": "AH-C14",
+        "to": "AH-C32",
+        "type": "hard",
+        "why": "子代理的任务委托与结果回传本质上依赖工作区/上下文隔离与交接协议。"
+      },
+      {
+        "from": "AH-C15",
+        "to": "AH-C16",
+        "type": "hard",
+        "why": "审批是在最小权限不足以覆盖风险时增加的人类控制层，需先有授权模型。"
+      },
+      {
+        "from": "AH-C15",
+        "to": "AH-C17",
+        "type": "soft",
+        "why": "注入防御需要按数据来源和可访问能力做隔离，依赖权限模型。"
+      },
+      {
+        "from": "AH-C15",
+        "to": "AH-C18",
+        "type": "hard",
+        "why": "沙箱是权限边界的最后执行层，需先明确任务所需的能力与资源范围。"
+      },
+      {
+        "from": "AH-C15",
+        "to": "AH-C19",
+        "type": "hard",
+        "why": "凭证代理与短期令牌是能力授权在工具/沙箱中的实现方式。"
+      },
+      {
+        "from": "AH-C16",
+        "to": "AH-C19",
+        "type": "soft",
+        "why": "审批记录和谁批准了什么必须纳入审计与凭证追溯。"
+      },
+      {
+        "from": "AH-C17",
+        "to": "AH-C18",
+        "type": "soft",
+        "why": "不可信代码/内容进入环境后需要隔离边界兜底。"
+      },
+      {
+        "from": "AH-C18",
+        "to": "AH-C19",
+        "type": "hard",
+        "why": "沙箱内运行代码与工具必须配合凭证隔离、出网和供应链验证。"
+      },
+      {
+        "from": "AH-C18",
+        "to": "AH-C34",
+        "type": "hard",
+        "why": "Computer-Use/终端操作需要在隔离环境中执行并防御误操作与不可信内容。"
+      },
+      {
+        "from": "AH-C18",
+        "to": "AH-C40",
+        "type": "soft",
+        "why": "沙箱安全事件需要事故响应、熔断与治理流程。"
+      },
+      {
+        "from": "AH-C19",
+        "to": "AH-C40",
+        "type": "soft",
+        "why": "审计/供应链缺口需要运营与治理机制持续改进。"
+      },
+      {
+        "from": "AH-C20",
+        "to": "AH-C21",
+        "type": "hard",
+        "why": "幂等/未决动作需要事件日志与检查点记录意图和结果，才能跨崩溃窗口对账。"
+      },
+      {
+        "from": "AH-C20",
+        "to": "AH-C22",
+        "type": "hard",
+        "why": "取消、超时与恢复需要可持久化的状态/截止时间/预算记录。"
+      },
+      {
+        "from": "AH-C20",
+        "to": "AH-C25",
+        "type": "hard",
+        "why": "故障注入要验证事件日志、检查点与状态折叠在崩溃窗口下成立。"
+      },
+      {
+        "from": "AH-C20",
+        "to": "AH-C38",
+        "type": "hard",
+        "why": "事件/状态 schema 的版本兼容是 Harness 迁移的核心约束。"
+      },
+      {
+        "from": "AH-C21",
+        "to": "AH-C22",
+        "type": "soft",
+        "why": "重试/租约与取消必须协作，避免取消后仍重复执行或悬挂锁。"
+      },
+      {
+        "from": "AH-C21",
+        "to": "AH-C25",
+        "type": "hard",
+        "why": "恢复测试必须覆盖重复响应、未决动作和部分成功，验证幂等与对账。"
+      },
+      {
+        "from": "AH-C16",
+        "to": "AH-C21",
+        "type": "soft",
+        "why": "不可逆/高风险动作的中断恢复需要审批状态、幂等语义与未决动作对账配合。"
+      },
+      {
+        "from": "AH-C22",
+        "to": "AH-C32",
+        "type": "hard",
+        "why": "委派层级会引入等待环与活锁，需要截止时间、进展检测和取消传播。"
+      },
+      {
+        "from": "AH-C23",
+        "to": "AH-C24",
+        "type": "hard",
+        "why": "验证器输出是反馈闭环的输入；没有可靠验证就无法正确重试或停止。"
+      },
+      {
+        "from": "AH-C23",
+        "to": "AH-C25",
+        "type": "soft",
+        "why": "故障注入后的终态检查依赖验证器与不变量断言。"
+      },
+      {
+        "from": "AH-C23",
+        "to": "AH-C26",
+        "type": "hard",
+        "why": "评估终态判定直接复用/校准验证器，验证器错误会污染评估结论。"
+      },
+      {
+        "from": "AH-C23",
+        "to": "AH-C33",
+        "type": "hard",
+        "why": "Coding Harness 的补丁验证依赖可执行测试、终态检查与不变量。"
+      },
+      {
+        "from": "AH-C23",
+        "to": "AH-C34",
+        "type": "soft",
+        "why": "Computer-Use 任务需要环境终态断言与不可逆动作检查。"
+      },
+      {
+        "from": "AH-C24",
+        "to": "AH-C35",
+        "type": "soft",
+        "why": "研究/实时场景的反馈与重试需要不同策略，复用验证反馈的基本边界。"
+      },
+      {
+        "from": "AH-C25",
+        "to": "AH-C35",
+        "type": "soft",
+        "why": "长时与实时场景需要用故障注入验证接续和打断恢复。"
+      },
+      {
+        "from": "AH-C26",
+        "to": "AH-C27",
+        "type": "hard",
+        "why": "基准有效性与披露审查以任务评估指标/口径为基础，否则无法判断可比性。"
+      },
+      {
+        "from": "AH-C26",
+        "to": "AH-C28",
+        "type": "hard",
+        "why": "可观测 trace 指标应服务于终态/可靠性/成本评估，先有指标框架再设计字段。"
+      },
+      {
+        "from": "AH-C26",
+        "to": "AH-C29",
+        "type": "soft",
+        "why": "消融实验的因变量来自评估指标与任务集。"
+      },
+      {
+        "from": "AH-C26",
+        "to": "AH-C30",
+        "type": "hard",
+        "why": "生产 SLO 与回归门禁是任务评估指标在持续运行中的延伸。"
+      },
+      {
+        "from": "AH-C26",
+        "to": "AH-C36",
+        "type": "soft",
+        "why": "成本/延迟/成功率的权衡模型依赖一致的评估口径与切片。"
+      },
+      {
+        "from": "AH-C27",
+        "to": "AH-C29",
+        "type": "soft",
+        "why": "基准混杂与污染意识帮助设计更干净的消融和披露。"
+      },
+      {
+        "from": "AH-C27",
+        "to": "AH-C30",
+        "type": "soft",
+        "why": "持续基准与去污染任务适用于生产回归和模型升级评估。"
+      },
+      {
+        "from": "AH-C27",
+        "to": "AH-C37",
+        "type": "hard",
+        "why": "模型升级评估需要基准有效性、披露与污染控制，避免把旧题提分当改进。"
+      },
+      {
+        "from": "AH-C28",
+        "to": "AH-C29",
+        "type": "hard",
+        "why": "轨迹与遥测提供消融和失效归因的观测数据，没有可追溯 trace 就无法归因。"
+      },
+      {
+        "from": "AH-C28",
+        "to": "AH-C30",
+        "type": "hard",
+        "why": "线上事故检测、回放与回归用例来自结构化轨迹和失败分类。"
+      },
+      {
+        "from": "AH-C28",
+        "to": "AH-C40",
+        "type": "hard",
+        "why": "运营事故响应依赖可观测、可回放 trace 与告警/复盘流程。"
+      },
+      {
+        "from": "AH-C29",
+        "to": "AH-C30",
+        "type": "soft",
+        "why": "归因结果决定哪些改进进入回归门禁和灰度验证。"
+      },
+      {
+        "from": "AH-C29",
+        "to": "AH-C37",
+        "type": "soft",
+        "why": "模型升级需要区分模型收益与 Harness 改动收益。"
+      },
+      {
+        "from": "AH-C30",
+        "to": "AH-C37",
+        "type": "hard",
+        "why": "模型升级必须有回归、灰度、回滚和生产 SLO 门禁。"
+      },
+      {
+        "from": "AH-C30",
+        "to": "AH-C40",
+        "type": "hard",
+        "why": "SLO/门禁/告警是 Harness 运营与事故管理的基础。"
+      },
+      {
+        "from": "AH-C31",
+        "to": "AH-C32",
+        "type": "hard",
+        "why": "子代理/多代理是编排模式的一种，需要先有编排器、状态归属与预算控制。"
+      },
+      {
+        "from": "AH-C31",
+        "to": "AH-C35",
+        "type": "soft",
+        "why": "深度研究的计划—搜索—综合循环属于编排/领域迁移。"
+      },
+      {
+        "from": "AH-C32",
+        "to": "AH-C35",
+        "type": "soft",
+        "why": "研究型深任务可能采用子代理做并行检索，但需条件化判断。"
+      },
+      {
+        "from": "AH-C33",
+        "to": "AH-C35",
+        "type": "soft",
+        "why": "Coding ACI 与验证方法可迁移到终端/研究工具使用，但需领域适配。"
+      },
+      {
+        "from": "AH-C33",
+        "to": "AH-C37",
+        "type": "soft",
+        "why": "模型升级常先影响 coding harness 的补丁/测试表现，需假设复核。"
+      },
+      {
+        "from": "AH-C36",
+        "to": "AH-C39",
+        "type": "hard",
+        "why": "自建/框架/托管选型需要成本、延迟、容量和 TCO 数量级分析。"
+      },
+      {
+        "from": "AH-C37",
+        "to": "AH-C39",
+        "type": "hard",
+        "why": "架构与供应商选择要能支撑模型升级、回退与迁移。"
+      },
+      {
+        "from": "AH-C37",
+        "to": "AH-C38",
+        "type": "soft",
+        "why": "模型版本与提示/工具配置属于整体版本管理。"
+      },
+      {
+        "from": "AH-C38",
+        "to": "AH-C39",
+        "type": "soft",
+        "why": "兼容/迁移成本影响框架/托管的选择与退出策略。"
+      },
+      {
+        "from": "AH-C39",
+        "to": "AH-C40",
+        "type": "soft",
+        "why": "选型后的长期运营与事故响应需要组织流程与技术判断。"
+      }
+    ]
+  }
+}

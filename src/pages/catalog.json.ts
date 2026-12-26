@@ -6,6 +6,7 @@ import {
 import { validateGraph } from '../lib/graph.mjs'
 import { careerHref, learning, profile, sections as careerSections } from '../lib/careers'
 import { careerHref as agentCareerHref, learning as agentLearning, profile as agentProfile, sections as agentCareerSections } from '../lib/careers-agent'
+import { careerHref as harnessCareerHref, learning as harnessLearning, profile as harnessProfile, sections as harnessCareerSections } from '../lib/careers-harness'
 
 export async function GET() {
   const report = validateKnowledge()
@@ -50,6 +51,17 @@ export async function GET() {
       summary: section.question,
       aliases: section.slug ? [section.title, 'Agent ' + section.short] : ['Agent 应用工程师', 'Agent Application Engineer', '智能体应用工程师', '职业指南', ...agentProfile.responsibility.slice(0, 3)],
       stages: section.slug ? undefined : agentLearning.stages.map((s) => s.id),
+    })),
+    ...harnessCareerSections.map((section) => ({
+      uid: section.slug ? 'career.agent-harness.' + section.slug : 'career.agent-harness',
+      title: section.slug ? harnessProfile.title + ' · ' + section.title : harnessProfile.title + ' · 职业指南',
+      href: harnessCareerHref(section.slug),
+      kind: '职业指南',
+      summary: section.question,
+      aliases: section.slug
+        ? [section.title, 'Harness ' + section.short, harnessProfile.title + ' ' + section.title]
+        : ['Agent Harness 工程师', 'Harness Engineer', 'AI Agent Harness Engineer', '智能体执行层工程师', '职业指南', ...harnessProfile.responsibility.slice(0, 3)],
+      stages: section.slug ? undefined : harnessLearning.stages.map((s) => s.id),
     })),
     ...docs.map(({ id, data: d }) => {
       if (!d.reviewed || !d.uid || !d.description) throw Error('Missing publication fields: ' + id)

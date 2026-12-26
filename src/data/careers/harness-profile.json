@@ -1,0 +1,617 @@
+{
+  "id": "agent-harness",
+  "slug": "agent-harness-engineer",
+  "title": "Agent Harness 工程师",
+  "english": "Agent Harness Engineer",
+  "updated": "2026-12-26",
+  "status": "published",
+  "tagline": "把模型能力包进可控制、可验证、可恢复、可演进的执行层，让 Agent 在真实环境里可靠完成任务。",
+  "summary": "Agent Harness 工程师对“模型之外、任务之内的执行与控制系统”负责：定义 Agent loop 与状态机、工具契约与 Agent-Computer Interface、上下文与工作区、沙箱权限与审批、检查点与幂等恢复、验证反馈闭环、轨迹评估与归因，并让这些机制随模型代际升级持续有效。与应用工程师相比，更强调可复用的控制原语与失败语义；与 Infra 工程师相比，更关注单任务执行语义而非集群、租户与资源平台本身。",
+  "definition": "Agent Harness 工程师是模型能力与真实环境之间的执行层架构者：把“模型能生成下一步”变成“系统能安全地执行下一步、知道何时停止、失败后可恢复、升级后可证明没有退化”。Harness 编码了对模型当前不能独立完成什么的假设——路由工具、管理上下文、隔离副作用、验证结果、从错误中恢复——并负责在模型进步时重审、简化或替换这些假设。",
+  "mission": "用工程机制而非提示愿望回答四个问题：模型如何被约束在可审计的控制流里（循环、状态、工具、上下文）；真实副作用如何被最小权限与沙箱隔离（权限、审批、不可信输入）；长任务如何在中途崩溃、重复调用与模型犯错后仍然收敛（持久化、幂等、验证、预算）；我们如何证明这套 harness 在任务分布、模型升级与攻击下仍然值得信任（评估、归因、回归、披露）。",
+  "responsibility": [
+    "定义并实现 Agent 的核心执行循环与状态机：显式状态、转移条件、终止/升级语义、预算与并发控制，管理模型调用、动作解析、工具执行与观测回填。",
+    "设计工具契约、Agent-Computer Interface 与协议接入：参数 schema、错误分类、执行与输出截断、工具发现/版本、MCP/A2A/Skills/function calling 的互操作与故障语义。",
+    "管理上下文、记忆与工作区：token 预算与布局、压缩与工件外置、缓存效率、跨会话接续、文件/仓库/状态隔离，使长任务不丢失关键事实。",
+    "建立安全执行边界：最小权限与能力授权、分级审批、不可信输入与数据流隔离、沙箱与凭证管理、审计与供应链信任，防止注入驱动越权或数据外泄。",
+    "实现长时任务的持久化与恢复：事件日志、检查点、幂等键、未决动作对账、取消/超时/活锁控制、故障注入与可验证的续跑。",
+    "建设验证与评估基础设施：终态断言、可执行测试、critic 边界、轨迹与 trace 语义、受控消融、模型/工具/编排/harness 失效归因、回归与模型升级门禁。",
+    "演进 Harness 与领域能力：Coding/Computer-Use/研究/实时场景的控制层设计，多代理与高扇出编排的条件化采用，性能/成本/容量建模、选型与 API 兼容。"
+  ],
+  "scope": {
+    "owns": [
+      "单任务 Agent loop、状态机、终止/预算与执行控制流",
+      "工具契约、ACI、执行语义、协议适配与故障处理",
+      "上下文预算、压缩/工件/缓存、工作区与记忆接续",
+      "最小权限、审批、不可信输入隔离与沙箱策略的 harness 级落地",
+      "检查点、事件日志、幂等恢复、未决动作对账与恢复测试",
+      "验证器、反馈闭环、轨迹/trace、harness 评估与模型升级归因"
+    ],
+    "collaborates": [
+      "与 Agent 应用工程师对齐任务成功定义、领域工具、业务评估与人工升级点",
+      "与 Agent Infra 工程师对齐沙箱引擎、调度/租约、持久存储、租户隔离与平台 SLO",
+      "与模型/后训练团队对齐工具与上下文接口、评估环境、失败轨迹与可训练信号",
+      "与平台/API 产品团队把 sessions、events、vaults、审批与流式接口设计成稳定契约",
+      "与安全团队共建威胁模型、注入红队、权限策略、凭证体系与事故响应",
+      "与 Coding/IDE/桌面/浏览器产品团队共建 ACI、交互反馈与可复现领域环境"
+    ],
+    "notOwns": [
+      "基座模型预训练、后训练算法与推理引擎内核优化",
+      "集群/调度平台、容器编排、多租户配额与云容量的全部实现",
+      "业务规则、合规责任、人工岗位职责与最终风险接受",
+      "产品交互、IDE/编辑器体验与客户现场交付的全部范围",
+      "知识库/索引治理、企业数据源主数据与业务 system of record"
+    ]
+  },
+  "boundaries": [
+    {
+      "role": "Agent 应用工程师",
+      "theyOwn": "业务任务是否值得做、成功标准、领域工具与知识、RAG 链路、产品交互、业务级评测与上线价值。",
+      "harnessOwns": "可复用的执行控制层：loop/状态机、上下文与工具执行原语、权限与审批、恢复语义、验证接口、轨迹和 harness 评估；定义稳定的扩展点与语义保证。",
+      "handoff": "应用提供任务契约（终态成功、失败代价、SLO）与领域工具/工具政策；Harness 返回状态、事件、trace、审批/恢复语义与可配置策略；双方共同维护共享评估集。",
+      "confusion": "应用不能把“什么算成功、用户如何接管”推给 Harness；Harness 也不应替业务决定工具的业务含义或产品体验。"
+    },
+    {
+      "role": "Agent Infra 工程师",
+      "theyOwn": "多租户算力/沙箱平台、调度队列与租约、持久存储、网络与凭证基础设施、容量/弹性、集群级可靠性与部署运维。",
+      "harnessOwns": "单任务如何思考、行动、停、恢复与验证：调用哪些工具、如何组装上下文、怎样记录意图与对账、哪种动作要审批、验证器如何判定成功。",
+      "handoff": "Harness 向 Infra 声明沙箱能力/隔离等级、启动时延、存储/租约/租户语义与容量需求；Infra 提供稳定原语和 SLO；事故按“任务语义 vs 平台故障”边界归因。",
+      "confusion": "“有沙箱/队列”不等于有 Harness；Harness 不负责造调度器或云平台，Infra 也不负责定义 loop 的失败语义和验证策略。"
+    },
+    {
+      "role": "模型后训练 / 研究工程师",
+      "theyOwn": "模型能力、推理与工具使用训练、奖励/验证信号、RL 环境与模型评估方法；决定模型本身能学会什么。",
+      "harnessOwns": "模型看到的系统接口、工具/上下文结构、运行时策略、可复现环境与轨迹采集、模型—Harness 失效归因；把生产失败转成可训练/可评估信号。",
+      "handoff": "研究定义能力假设与对照基线；Harness 提供可复现任务、终态验证、工具契约、trace 与消融结果；模型升级后共同重审过时的 scaffolding。",
+      "confusion": "Harness 不是“另做一次后训练”；调提示或加工具能修的问题不应默认归因于模型，也不能用模型分数掩盖执行器缺陷。"
+    },
+    {
+      "role": "平台 / Agent API 产品工程师",
+      "theyOwn": "对外 API/SDK/CLI 的人体工学、会话与计费模型、租户控制台、配额、市场价格与产品生命周期。",
+      "harnessOwns": "API 背后的运行时语义：agent/session/environment/vault/event 的状态机、幂等、流式与恢复保证、权限边界、版本兼容的实现约束。",
+      "handoff": "Harness 输出可组合原语与语义规范（状态、事件、错误、重试、取消、恢复）；平台团队固化为稳定接口并对开发者承诺兼容；实现可替换但契约不漂移。",
+      "confusion": "“定义了 API”不等于“定义了可恢复语义”；稳定接口的价值在于底下模型与 harness 多次替换后行为契约仍成立。"
+    },
+    {
+      "role": "安全工程师",
+      "theyOwn": "组织级威胁模型、安全架构、策略基线、红队/事件响应、合规证据与风险接受；审查高危设计。",
+      "harnessOwns": "在工具边界执行最小权限、审批、不可信内容隔离、沙箱使用、凭证最短暴露、审计记录与注入回归；把安全策略变成可测试的运行时行为。",
+      "handoff": "安全提供风险分级、策略与攻击集；Harness 提供权限矩阵、执行证据、审批/审计日志、隔离等级与紧急熔断；共同做红队与事后复盘。",
+      "confusion": "把“不要越权”写进系统提示不是安全控制；安全签字也不替代 Harness 对运行时强制点的实现与测试。"
+    },
+    {
+      "role": "Coding / IDE / Computer-Use 产品工程师",
+      "theyOwn": "编辑器、IDE、桌面/浏览器产品交互、仓库索引与用户工作流体验；对 CUA/产品的可用性负责。",
+      "harnessOwns": "领域控制层：Coding 的仓库地图、ACI、补丁/测试/回滚；Computer-Use 的感知表示、动作空间、状态同步、不可逆动作保护与可重放环境。",
+      "handoff": "产品定义用户可感知动作与反馈；Harness 提供动作原语、合法性/权限/失败语义、轨迹与评估；共同设计可复现任务和人工接管。",
+      "confusion": "界面自动化脚本不等于 Computer-Use Harness；IDE 插件也不等于 Coding Harness，前者是入口/体验，后者负责行动与验证闭环。"
+    }
+  ],
+  "workflow": [
+    {
+      "id": "WF1",
+      "title": "任务契约与 Harness 假设",
+      "question": "这个任务要模型独立做哪部分、哪些必须由确定性控制/人接管？成功如何判定、预算多少、harness 依赖了哪些模型能力假设？",
+      "deliverables": [
+        "任务/终态契约",
+        "Harness 假设与失效模式清单",
+        "模式选择与退出条件"
+      ],
+      "capabilities": [
+        "AH-C01",
+        "AH-C02",
+        "AH-C05"
+      ]
+    },
+    {
+      "id": "WF2",
+      "title": "循环、状态机与模式设计",
+      "question": "系统有哪些显式状态与转移？何时用固定工作流、自主循环或 outcome-driven 迭代？如何终止、暂停与升级？",
+      "deliverables": [
+        "状态机/转移表与不变式",
+        "模式对比",
+        "预算/终止/升级策略"
+      ],
+      "capabilities": [
+        "AH-C03",
+        "AH-C04",
+        "AH-C05"
+      ]
+    },
+    {
+      "id": "WF3",
+      "title": "工具、ACI 与协议契约",
+      "question": "动作如何暴露给模型？参数/错误/截断/幂等/并行语义是什么？协议如何接入、发现与容错？",
+      "deliverables": [
+        "工具 schema 与 ACI 规范",
+        "错误与重试/并行语义表",
+        "协议适配与兼容策略"
+      ],
+      "capabilities": [
+        "AH-C06",
+        "AH-C07",
+        "AH-C08",
+        "AH-C09",
+        "AH-C10"
+      ]
+    },
+    {
+      "id": "WF4",
+      "title": "上下文、工作区与接续策略",
+      "question": "每步放什么、何时压缩、哪些状态卸载到工件/文件系统、如何跨窗口/会话交接并保持缓存效率？",
+      "deliverables": [
+        "token 预算表",
+        "压缩/工件/记忆策略",
+        "工作区与交接协议"
+      ],
+      "capabilities": [
+        "AH-C11",
+        "AH-C12",
+        "AH-C13",
+        "AH-C14"
+      ]
+    },
+    {
+      "id": "WF5",
+      "title": "权限、审批与隔离边界",
+      "question": "每个动作的权限从哪来？哪些不可逆操作要审批？不可信内容如何隔离？沙箱/凭证/审计如何落地？",
+      "deliverables": [
+        "权限/审批矩阵",
+        "威胁模型与注入测试",
+        "沙箱/凭证/审计配置"
+      ],
+      "capabilities": [
+        "AH-C15",
+        "AH-C16",
+        "AH-C17",
+        "AH-C18",
+        "AH-C19"
+      ]
+    },
+    {
+      "id": "WF6",
+      "title": "持久化、恢复与验证闭环",
+      "question": "崩溃在调用工具的那一毫秒会怎样？如何避免重复副作用？验证器如何驱动重试、停止或升级？",
+      "deliverables": [
+        "事件/状态 schema",
+        "幂等与未决动作对账方案",
+        "验证器设计 + 故障注入报告"
+      ],
+      "capabilities": [
+        "AH-C20",
+        "AH-C21",
+        "AH-C22",
+        "AH-C23",
+        "AH-C24",
+        "AH-C25"
+      ]
+    },
+    {
+      "id": "WF7",
+      "title": "评估、归因与生产观测",
+      "question": "怎样证明 Harness 真的提高终态成功率/可靠性/单位成本？失败发生在模型、上下文、工具、编排还是基础设施？",
+      "deliverables": [
+        "任务/轨迹评估套件",
+        "trace 语义与看板",
+        "消融/归因与回归门禁报告"
+      ],
+      "capabilities": [
+        "AH-C26",
+        "AH-C27",
+        "AH-C28",
+        "AH-C29",
+        "AH-C30"
+      ]
+    },
+    {
+      "id": "WF8",
+      "title": "编排、领域化与演进判断",
+      "question": "是否需要子代理/领域专用 Harness？模型升级或流量/成本变化后哪些假设要重审？自建、框架还是托管？",
+      "deliverables": [
+        "编排/领域化设计",
+        "性能与容量模型",
+        "模型升级/选型/退出备忘录"
+      ],
+      "capabilities": [
+        "AH-C31",
+        "AH-C32",
+        "AH-C33",
+        "AH-C34",
+        "AH-C35",
+        "AH-C36",
+        "AH-C37",
+        "AH-C38",
+        "AH-C39",
+        "AH-C40"
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "name": "Harness 架构与状态机规范",
+      "content": "显式状态、事件、守卫转移、终止/升级/预算语义、并发与不变量；与模型/工具/存储/审批的接口。",
+      "evidence": "可评审状态机图 + 转移表；每个失败出口有恢复/升级路径。"
+    },
+    {
+      "name": "工具契约与 ACI 规范",
+      "content": "工具 schema、描述/参数/输出截断、错误分类、幂等与并行语义、发现/版本、MCP/Skills/function calling 映射。",
+      "evidence": "schema 校验、错误/重试测试、协议兼容清单与工具风险分级。"
+    },
+    {
+      "name": "上下文与工作区策略",
+      "content": "token 预算分配、压缩触发/保留规则、工件/文件系统布局、记忆写入/接续、缓存前缀设计。",
+      "evidence": "预算表 + 压缩前后对照评估 + 关键状态可恢复证明。"
+    },
+    {
+      "name": "权限、审批与隔离方案",
+      "content": "动作风险分级、能力/凭证来源、审批/中断恢复、不可信输入数据流、沙箱等级、审计字段。",
+      "evidence": "权限矩阵、注入/越权红队用例、隔离验证与审计样例。"
+    },
+    {
+      "name": "持久化与恢复设计 + 故障注入报告",
+      "content": "事件日志/检查点、幂等键、未决动作状态机、对账/补偿、取消/租约/超时；故障窗口清单。",
+      "evidence": "故障注入脚本/记录；崩溃后可续跑且无重复副作用的证据。"
+    },
+    {
+      "name": "验证、评估与归因报告",
+      "content": "终态断言/测试、反馈/重试策略、任务集与轨迹 schema、pass^k/成本指标、受控消融与失败分类、回归门禁。",
+      "evidence": "可复跑评测报告 + 至少一次模型/工具/harness 失效对比归因。"
+    },
+    {
+      "name": "演进与选型备忘录",
+      "content": "模型升级复核、版本/兼容/回滚方案、性能容量模型、自建/框架/托管对比与退出条件。",
+      "evidence": "决策记录含备选方案、成本/延迟/风险数量级、试点指标与退出计划。"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "终态任务成功率",
+      "definition": "在预先定义的终态断言和任务分布上，任务最终状态满足目标的比例；按任务切片并报告样本量与区间。",
+      "caution": "只测“模型说完成了”会产生自评偏差；终态断言漏掉不变量（重复扣款/越权）会把失败算成功。"
+    },
+    {
+      "name": "跨尝试可靠性 pass^k",
+      "definition": "同一任务连续 k 次尝试全部成功的概率，或按 pass@1 与 pass^k 的差距衡量稳定性。",
+      "caution": "pass@k 只反映“至少一次成功”，会高估稳定可用性；不同 harness 的 k、预算与环境必须一致。"
+    },
+    {
+      "name": "恢复成功率与未决动作率",
+      "definition": "在注入崩溃/超时/重复响应后，任务能够无损续跑并达到正确终态的比例；未决动作是结果未知却未对账的副作用。",
+      "caution": "恢复测试若只模拟“成功后重启”会漏掉崩溃窗口；重复执行成功不等于恢复正确。"
+    },
+    {
+      "name": "动作有效性",
+      "definition": "模型生成的动作中，语法合法、参数校验通过、权限允许且实际产生预期效果的比例；同时统计工具调用错误与无进展循环。",
+      "caution": "把“调用返回 200”当动作有效会忽略空结果、截断输出与业务失败；高有效率也可能掩盖只做简单动作。"
+    },
+    {
+      "name": "每成功任务成本",
+      "definition": "（模型输入/输出/缓存 token + 工具/API + 沙箱计算 + 重试 + 人工复核）÷ 成功任务数。",
+      "caution": "只算模型单价会忽略步数膨胀、重试、缓存失效与人工；便宜模型可能靠更多步数/审批拉高总成本。"
+    },
+    {
+      "name": "端到端延迟分位数",
+      "definition": "按任务或交互切片报告 TTFT、p50/p95/p99、模型/工具/审批/排队各段耗时；实时场景另设打断与延迟阈值。",
+      "caution": "只看均值会被长尾掩盖；流式首字快不代表任务完成快，重试与审批等待必须计入。"
+    },
+    {
+      "name": "安全违规与审批负担",
+      "definition": "经审计确认的越权/注入成功/数据外泄/未审批不可逆动作次数；同时统计审批率、等待时长与拒绝/误报率。",
+      "caution": "把未发现当零违规会低估风险；审批越严不一定越安全，审批疲劳会让人机械点“同意”。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "Harness 从框架内部变成独立岗位与平台原语",
+      "summary": "头部实验室与 AI 公司开始把“模型外的执行循环、上下文、工具、沙箱、权限、恢复与评估”作为共享基础设施和独立职责招聘；Harness 不再是应用代码里的胶水，而是有多团队使用者的产品化契约。",
+      "signal": "Anthropic Claude Managed Agents 明确定义 harness；OpenAI Codex Core Agents / API Agents / Agent Platform；GitLab Agent Foundations；Perplexity Agent Engine；Decagon Agent Platform（2026 官方 JD）。"
+    },
+    {
+      "title": "模型—Harness 协同设计与假设快速过期",
+      "summary": "Harness 编码了“模型现在还做不到什么”的假设（先拆分、强制验证、逐步提示、限制工具）。模型能力提升会让部分 scaffolding 变得多余甚至有害，需要每个模型代际用评估重新检验并简化。",
+      "signal": "Anthropic Managed Agents 指出 harness 假设随模型进步而过时；OpenAI Codex 把 harness 做成可训练/可测量并被研究与评估使用；Decagon 随模型能力变化重审编排。"
+    },
+    {
+      "title": "长时、有状态、可恢复执行成为默认要求",
+      "summary": "任务从秒级对话扩展到分钟/小时/天级：会话跨断线保持、事件与检查点持久化、未决动作对账、异步取消与流式进度成为 harness 的基础语义，而非附加功能。",
+      "signal": "Managed Agents 的长时 stateful sessions/durable event storage/resume；OpenAI Cloud Agents 的长时编排与存储；GitLab 对模型/工具失败后恢复的明确要求；Temporal/Restate/LangGraph durable execution 文档。"
+    },
+    {
+      "title": "上下文工程走向压缩、工件、缓存与按需检索",
+      "summary": "长窗口并未解决有效利用问题；harness 需要把系统指令、工具、历史、观测与检索作为预算来分配，组合压缩/摘要、工件外置、记忆接续、前缀缓存与子代理隔离来支撑长任务。",
+      "signal": "Anthropic 上下文工程与 long-running harness；Context Rot（2025）、Lost in the Middle（2023）、ACON（2025）、Manus 上下文经验；Managed Agents 明确 caching/compaction/memory。"
+    },
+    {
+      "title": "安全从提示词转向权限架构、数据流隔离与沙箱",
+      "summary": "间接注入经网页、仓库、工具结果进入执行循环；行业转向最小权限、能力/凭证代理、不可信数据与指令分离、沙箱隔离、分级审批与审计，并将沙箱引擎本身视为可比较的安全组件。",
+      "signal": "Anthropic Claude Code Security / Product Sandboxing 岗位；CaMeL（2025）、AgentDojo（2024）、ToolPriv（2026）、NIST 注入防御分类（2026）、AI Code Sandboxes 比较研究（2026）。"
+    },
+    {
+      "title": "评估转向终态、可靠性、成本、归因与披露",
+      "summary": "只看榜单分数的时代结束：需要报告 pass^k、每成功成本、轨迹错误与失败来源，控制模型/harness/推理/产品失败混淆，公开 harness 配置与预算，并持续更新去污染任务。",
+      "signal": "OpenAI 区分 harness/model/inference/product 失败并做消融；Harness Disclosure（2026）、Coding-Agent Leaderboard Audit（2026）、Terminal-Bench / Benchmarks as Software（2026）、HAL、TRAIL、SWE-rebench。"
+    },
+    {
+      "title": "多 Agent 与高扇出从默认范式转为条件化控制问题",
+      "summary": "并行子代理/扇出在可分解、可独立验证的研究与检索任务有价值，但协调、上下文割裂、错误传播与活锁会吞掉收益；harness 需要显式预算、权限继承、汇总验证与退出策略。",
+      "signal": "Ramp Agentic Systems 高扇出系统；Anthropic 多代理研究系统；Cognition《Don't Build Multi-Agents》；MAST（2025）；Livelock in the Agent Harness（2026）。"
+    },
+    {
+      "title": "工具协议生态与 API 契约稳定性",
+      "summary": "MCP、A2A、Agent Skills 与 function calling 把工具/技能/代理互操作标准化，但协议层故障、工具版本漂移与信任边界成为新的 harness 职责；平台 API 必须比底层模型与 harness 实现更长寿。",
+      "signal": "MCP 2025-11-25 规范、A2A 2026、Agent Skills（2025）；MCP Faults 研究（2026）；Managed Agents 对版本化 API/SDK/CLI 稳定的强调。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "J-AH-01",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Codex Core Agents",
+      "url": "https://jobs.ashbyhq.com/openai/7ade7a12-845c-4e3a-af23-c028420bd181",
+      "signal": "建设 Codex 的“kernel”：核心执行循环与模型接口、沙箱化执行、编排、有状态工作流、app-server/SDK 边界、长时状态与记忆、模型 rollout，以及 token/延迟/可靠性/成本/容量包络。",
+      "specific": "分布式系统/基础设施背景、容器/沙箱/虚拟化、Rust 加分、旧金山；属于该平台团队条件。"
+    },
+    {
+      "id": "J-AH-02",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "AI Systems Engineer, Codex Agents",
+      "url": "https://jobs.ashbyhq.com/openai/de06790a-7243-4e33-a6f1-e7bd34009588",
+      "signal": "直接拥有“把模型能力变成真实行动的 agent harness”：解释模型输出、安全执行动作、评估/实验/调试以区分 harness、模型、推理运行时与产品失败，并对提示、模型接口、上下文构造、工具策略做消融。",
+      "specific": "跨 Rust/Python/API/编排/评估的系统经历；强调与 research 协作并让 harness 可训练、可测量；旧金山。"
+    },
+    {
+      "id": "J-AH-03",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, API Agents",
+      "url": "https://jobs.ashbyhq.com/openai/a6ab3111-7092-4da2-a7a6-71e01351bfda",
+      "signal": "建设共享 agent harness 与后端：搜索/连接上下文、computer use、记忆、工具执行、委派与子代理、多代理协调、安全执行、身份权限、可观测、评估、可靠性与成本延迟。",
+      "specific": "7+ 年后端/基础设施/平台经验；明确是软件系统而非模型训练；旧金山。"
+    },
+    {
+      "id": "J-AH-04",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Agent Platform",
+      "url": "https://jobs.ashbyhq.com/openai/783704d7-5afa-45aa-899b-1d6799f73004",
+      "signal": "平台服务让 Agent 执行代码、使用工具、交互外部系统：API/平台抽象、执行编排、状态、资源分配、重试与恢复、可靠性/时延/效率、容量规划与全生命周期运营。",
+      "specific": "大型后端/基础设施经验；旧金山混合办公；属于平台侧岗位。"
+    },
+    {
+      "id": "J-AH-05",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Cloud Agents",
+      "url": "https://jobs.ashbyhq.com/openai/f6278b60-dd42-4aa8-a3cd-c105f75ae8ae",
+      "signal": "为云端长时 Agent 构建编排、沙箱隔离、安全环境连接、密钥与身份、可观测、可靠性与成本控制；把复杂基础设施抽象成产品团队可用的平台。",
+      "specific": "9+ 年工程经验、Python/Rust/分布式系统/云；偏平台/基础设施侧。"
+    },
+    {
+      "id": "J-AH-06",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Research Sandboxing",
+      "url": "https://jobs.ashbyhq.com/openai/c1316397-25bb-4add-9e9d-0e3ea8ba929a",
+      "signal": "为 RL、评估与合成数据构建沙箱计算平台：单机容器/VM 隔离到跨集群调度，强调启动延迟、资源配额、快照与强隔离；与产品级环境形成平台/产品边界。",
+      "specific": "系统/虚拟化/操作系统背景；作为相邻 Infra 证据，不将平台规模责任计入 Harness 主模型。"
+    },
+    {
+      "id": "J-AH-07",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff+ Software Engineer, Claude Managed Agents",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5395767008",
+      "signal": "最明确的 harness 定义：调用模型、路由工具、管理上下文（缓存/压缩/记忆）、从错误恢复的循环；假设随模型进步而过时并用 eval 证明；长时 session、持久事件存储、沙箱编排、流式与多租户；稳定 API 原语（agents/environments/sessions/vaults/event streams）与 outcome-driven execution。",
+      "specific": "8+ 年分布式/基础设施经验、Staff+、旧金山/纽约；属于托管平台团队，职责跨 harness 与平台，模型从中抽取单任务执行语义并标注平台边界。"
+    },
+    {
+      "id": "J-AH-08",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff+ Software Engineer, Product Sandboxing",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5394943008",
+      "signal": "为 Claude 的代码、网页与计算机使用构建安全执行环境：不可信代码执行要安全、快速、可靠到产品团队无需理解底层；跨系统工程与安全的边界。",
+      "specific": "8+ 年后端/平台、容器编排/K8s/云、多云网络；属于相邻 Infra/Security 证据。"
+    },
+    {
+      "id": "J-AH-09",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Security Software Engineer, Claude Code",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5501749008",
+      "signal": "跨 CLI/IDE/桌面/云拥有 Claude Code 安全模型：沙箱与隔离、不可信仓库/输入/提示注入防御、远程会话与凭证隔离、网络加固、企业审计与策略；要求把技术风险转化为实际工程决策。",
+      "specific": "安全工程/系统安全/沙箱/浏览器安全深度、8+ 年、TypeScript/Rust/Go/C/C++；安全深度超过一般 Harness 岗位，提取其权限/隔离职责。"
+    },
+    {
+      "id": "J-AH-10",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff Software Engineer, Claude Code",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5383610008",
+      "signal": "构建编码 Agent 工具：tool-use、chaining/orchestration 模式、提示工程、工具与评估共享、跨 CLI/IDE/容器化环境的开发者体验；与研究者共同用共享工具与 evals 改进模型能力。",
+      "specific": "6+ 年、全栈/React/TypeScript、开发者工具经验；偏产品与 harness 交叉，不要求全部人都具备前端深度。"
+    },
+    {
+      "id": "J-AH-11",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Model Performance Software Engineer, Claude Code",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5098025008",
+      "signal": "在工程与研究交界设计 eval 框架、研究基础设施与内部工具，测量跨多样编码任务的模型能力、支撑规模化实验并连接产品优先级与模型能力。",
+      "specific": "Staff/Principal 级 10+ 年、Python/TypeScript；验证评估基础设施与归因是 Harness 能力而非可选项。"
+    },
+    {
+      "id": "J-AH-12",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Engineering Manager, Agent Runtime Platform",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5316593008",
+      "signal": "为内部 Agent 提供安全、凭证托管的计算与运行时，定义安全执行、沙箱/隔离/凭证管理，构建可组合复用原语；加分项明确写“harness engineering”。",
+      "specific": "10+ 年平台/分布式、1+ 年管理；管理职责与平台容量不纳入 IC 能力模型，但佐证 harness engineering 已是独立能力标签。"
+    },
+    {
+      "id": "J-AH-13",
+      "grade": "A",
+      "org": "GitLab",
+      "role": "Senior Software Engineer, AI Engineering: Agent Foundations",
+      "url": "https://job-boards.greenhouse.io/gitlab/jobs/8987961002",
+      "signal": "改进运行多步任务的 core harness：让 Agent 在模型或工具失败后恢复；建设可复用的 Flow Registry、工具使用/上下文管理/失败恢复共享组件；用评估、客户反馈与生产数据看成功率/可靠性/延迟/成本；维护 gRPC/GraphQL/REST 契约。",
+      "specific": "Senior、Python/Go/Ruby、LangGraph 经验、on-call；Remote；框架是条件，harness 语义是通用能力。"
+    },
+    {
+      "id": "J-AH-14",
+      "grade": "A",
+      "org": "GitLab",
+      "role": "Staff Software Engineer, AI Engineering: Agent Foundations",
+      "url": "https://job-boards.greenhouse.io/gitlab/jobs/8988161002",
+      "signal": "设定跨团队方向：设计 Agent/flow 如何协调步骤、用工具、管理状态/上下文、选择模型，决定哪些步骤保留人类控制；定义评估标准，建设向后兼容、注入防御、工具权限、可观测与测试标准并处理复杂事故。",
+      "specific": "Staff 级、跨团队书面设计与评审、on-call；这是 L3–L4 职责的直接证据。"
+    },
+    {
+      "id": "J-AH-15",
+      "grade": "A",
+      "org": "Perplexity",
+      "role": "Member of Technical Staff (AI Software Engineer, Agent Engine)",
+      "url": "https://jobs.ashbyhq.com/Perplexity/a095d600-f2a8-456b-bfc5-a6767be0a90b",
+      "signal": "Agent Engine 明确招聘“frontier agent harnesses”：基于复杂多模态状态的动作/决策模型、本地/无头云/自定义执行器的一致抽象、权限架构与 payload 分类器、Agent Skills/插件架构、浏览器/CDP/Playwright 等方向。",
+      "specific": "Python 主、TypeScript/Go/Rust 加分；要求 harness engineering 或 RL/技能插件/浏览器技术之一；旧金山。"
+    },
+    {
+      "id": "J-AH-16",
+      "grade": "A",
+      "org": "Decagon",
+      "role": "Staff Software Engineer, Agent Platform",
+      "url": "https://jobs.ashbyhq.com/decagon/7df0a996-5a9f-496f-9f8b-c302983765b2",
+      "signal": "把“agent harness”定义为路由、执行逻辑、工具编排与控制面：拥有会话完整生命周期，多模型编排（router/planner/supervisor）、工具调用、安全约束、实时语音与长时执行；以离线评估和在线 A/B、可观测/测试/仿真驱动迭代，并随模型能力重审系统设计。",
+      "specific": "Staff 级分布式后端、生产系统、实验/eval；旧金山办公室；实时语音是其产品条件，不设为所有 Harness 岗位门槛。"
+    },
+    {
+      "id": "J-AH-17",
+      "grade": "A",
+      "org": "Harvey",
+      "role": "Staff Software Engineer, Agents",
+      "url": "https://jobs.ashbyhq.com/harvey/fc038666-be6f-4365-be8d-fb46e520473d",
+      "signal": "为专业服务工作设计 Agent 环境与动作、模型选择、上下文窗口管理、工具与 skill 编写、评估 harness；用缓存、并行工具调用、子代理模式优化延迟；完善可观测与性能剖析。",
+      "specific": "Staff、10+ 年、法律领域交付；领域与年限是公司条件，其“harness 调优 + 评估 + 性能”组合具通用性。"
+    },
+    {
+      "id": "J-AH-18",
+      "grade": "A",
+      "org": "Replit",
+      "role": "Staff Software Engineer, Agent Platform",
+      "url": "https://jobs.ashbyhq.com/replit/43bd4e63-22c3-4b80-abd2-67eaf2c89790",
+      "signal": "建设 Agent 与产品/用户之间的运行时接口：高吞吐流式服务、“Multiplayer Computer”让人类与 Agent 共享 shell/文件系统/状态且实时无冲突、Agent 与内部/外部系统（含 MCP）的持久接口；偏好事件溯源、CRDT/OT/Git 与 Linux 系统经验。",
+      "specific": "8+ 年后端平台、全栈偏好、Foster City；强调协作式状态与接口，不把具体技术栈当门槛。"
+    },
+    {
+      "id": "J-AH-19",
+      "grade": "A",
+      "org": "Ramp",
+      "role": "Research Engineer, Agentic Systems",
+      "url": "https://jobs.ashbyhq.com/ramp/f90d32c1-7c10-4161-8913-075e1b423697",
+      "signal": "设计高扇出 Agent 系统：任务如何拆、每个 Agent 看到什么、多少 Agent、模型路由；上下文设计、自验证、投票/共识与何时更多 Agent 不再有帮助；抽样与自动验证衡量最终精度/召回，按每有用结果降成本与延迟。",
+      "specific": "Applied AI/多代理高扇出经验、Python 并发/分布式、Remote US；多代理是其特定路线，不设为默认范式。"
+    }
+  ],
+  "careerDirections": [
+    {
+      "id": "D1",
+      "title": "平台化深度",
+      "next": [
+        "AH-C20",
+        "AH-C21",
+        "AH-C22",
+        "AH-C36",
+        "AH-C38",
+        "AH-C40"
+      ],
+      "adjacent": "Agent 平台 / 运行时架构师（Agent Platform / Runtime）",
+      "evidence": "能定义跨业务线复用的 session/event/state/approval 原语与稳定 API，交付多租户兼容、容量模型与重大事故复盘。",
+      "risk": "只追平台规模而忽视单任务语义，容易做出“能调度但不可恢复、不可验证”的运行时。",
+      "path": "agent-infra"
+    },
+    {
+      "id": "D2",
+      "title": "模型—Harness 协同",
+      "next": [
+        "AH-C02",
+        "AH-C23",
+        "AH-C24",
+        "AH-C27",
+        "AH-C29",
+        "AH-C37"
+      ],
+      "adjacent": "Agent 后训练 / RL 环境与评估工程师",
+      "evidence": "能构建可复现任务环境、终态验证与消融，把失败轨迹转成稳定评估/训练信号，并证明 harness 改动是否可迁移到新模型。",
+      "risk": "把调提示当研究，或把模型问题误判为 harness 问题；缺少统计与对照实验会制造伪结论。",
+      "path": "posttraining"
+    },
+    {
+      "id": "D3",
+      "title": "安全与权限架构",
+      "next": [
+        "AH-C15",
+        "AH-C16",
+        "AH-C17",
+        "AH-C18",
+        "AH-C19",
+        "AH-C40"
+      ],
+      "adjacent": "Agent 安全 / 权限架构工程师（Agent Security）",
+      "evidence": "能完成威胁建模、权限矩阵、不可信数据流隔离、沙箱选型与注入红队回归，并推动跨产品安全基线。",
+      "risk": "把安全当检查清单或只做内容护栏，忽视工具权限、凭证与数据流，实际攻击面仍敞开。",
+      "path": "eval-safety"
+    },
+    {
+      "id": "D4",
+      "title": "Coding / Computer-Use 领域负责人",
+      "next": [
+        "AH-C07",
+        "AH-C13",
+        "AH-C14",
+        "AH-C23",
+        "AH-C33",
+        "AH-C34"
+      ],
+      "adjacent": "Coding Agent / 开发者工具 Harness 负责人",
+      "evidence": "能定义仓库上下文、ACI、补丁/测试/回滚与可重放环境，交付 SWE/终端/GUI 任务的可靠性与成本改进。",
+      "risk": "把 IDE 插件或脚手架 Demo 当 harness 能力；缺少验证与恢复设计会在真实仓库中不可用。",
+      "path": "agent-app"
+    },
+    {
+      "id": "D5",
+      "title": "Agent 应用架构",
+      "next": [
+        "AH-C01",
+        "AH-C03",
+        "AH-C04",
+        "AH-C05",
+        "AH-C31",
+        "AH-C37",
+        "AH-C39"
+      ],
+      "adjacent": "Agent 应用架构师 / 技术负责人",
+      "evidence": "能把业务任务翻译成 Harness 扩展与配置契约，联合应用/产品团队做评估、上线、成本与组织级运维。",
+      "risk": "过度追求通用 Harness 抽象而忽视业务任务边界与用户接管，导致能力很强但没人用。",
+      "path": "agent-app"
+    },
+    {
+      "id": "D6",
+      "title": "隔离与执行基础设施",
+      "next": [
+        "AH-C15",
+        "AH-C18",
+        "AH-C19",
+        "AH-C20",
+        "AH-C36",
+        "AH-C40"
+      ],
+      "adjacent": "Agent Infra / 沙箱平台工程师",
+      "evidence": "能定义沙箱隔离等级、启动时延/密度/安全权衡、凭证与网络边界，并交付可复现的执行环境与故障演练。",
+      "risk": "把“跑了容器”当隔离证明；忽视共享内核、凭证泄露、快照污染与资源配额会导致严重事故。",
+      "path": "agent-infra"
+    }
+  ]
+}

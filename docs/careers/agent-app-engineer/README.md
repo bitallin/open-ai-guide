@@ -22,7 +22,7 @@
 
 ## 站点入口
 
-- `/careers/`：岗位职业指南入口（含预训练与 Agent 应用两份指南）
+- `/careers/`：岗位职业指南入口（含预训练、Agent 应用与 Agent Harness 三份指南）
 - `/careers/agent-app-engineer/`：岗位全景
 - `/careers/agent-app-engineer/{competency,knowledge-tree,evolution,prerequisites,roadmap,matrix,outcomes,interview,frontier,sources}/`：十个专题章节
 - `/paths/agent-app/`：升级后的岗位路径卡（6 个核心阶段 / 16 道面试重点 / 进阶与前沿主题，覆盖职业指南全部 87 个主题）

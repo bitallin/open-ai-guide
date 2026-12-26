@@ -18,7 +18,7 @@ test('six domains, deep hierarchy and concrete knowledge units', () => {
   assert.ok(allTopics.length >= 180)
   assert.ok(allUnits.length >= 550)
   for (const t of allTopics) {
-    assert.ok(t.units.length >= 3 && t.units.length <= 5, t.id)
+    assert.ok(t.units.length >= 3 && t.units.length <= 8, t.id)
     assert.ok(t.summary.length >= 40, t.id)
     assert.ok(t.aliases.length >= 1, t.id)
     assert.ok(t.sources.length >= 1, t.id)
