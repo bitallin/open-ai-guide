@@ -1,0 +1,598 @@
+{
+  "updated": "2026-12-26",
+  "thesis": "RAG 与搜索的前沿不是“更会拼接提示”或“换更强向量库”，而是三条线的合流：更细粒度的表示与查询控制（学习型稀疏/多向量、Planner）、更可验证的证据链（claim 级评估、引用/拒答、Agentic 检索）、更硬的平台约束（容量/新鲜度/权限/成本/安全）。任何单点新技术都需要在强基线、分层评测与真实成本上证明自己。",
+  "frontier": [
+    {
+      "id": "F1",
+      "title": "混合检索的“融合税”与查询路由",
+      "status": "mainstream",
+      "statusLabel": "主流共识",
+      "question": "BM25、稠密、学习型稀疏与多向量组合时，什么时候一加一大于二，什么时候反而伤害排序并增加成本？",
+      "whatChanged": "2024–2026 的研究与岗位实践从“混合更好”转向条件化判断：强稀疏基线在大规模语料仍有竞争力，RRF/加权融合在分数尺度、候选重复与不同查询意图下可能造成净损失；生产更强调按查询类型路由、去重和逐路消融。",
+      "evidence": [
+        {
+          "source": "bm25-scale-2026",
+          "claim": "2026 预印本报告强 BM25 基线在大规模 RAG 对比中仍具竞争力，提示不应默认稀疏落后。"
+        },
+        {
+          "source": "fusion-tax-2026",
+          "claim": "2026 预印本诊断混合检索可能引入“融合税”，其收益依赖查询/语料与融合方式。"
+        },
+        {
+          "source": "beir-2021",
+          "claim": "异构零样本检索中 BM25 是强基线，单一表示难以通吃所有域外任务。"
+        }
+      ],
+      "implications": [
+        "能力重心从背“混合=更好”转向按查询切片做边际贡献与成本核算。",
+        "需要掌握 RRF/分数归一化、候选去重、路由与消融，而不能把融合参数当固定最佳值。",
+        "评估必须同时报告每路召回、融合前后与查询类型切片。"
+      ],
+      "openQuestions": [
+        "如何用少量未标注查询自动学习路由，同时控制冷启动与漂移？",
+        "融合权重/路由能否在线自适应且不放大反馈回路与位置偏差？",
+        "稀疏/稠密/多向量的最佳组合是否随语料规模与模型代际系统性变化？"
+      ],
+      "signals": [
+        "厂商/招聘更强调 hybrid retrieval + rerank + query routing，而非“纯向量库”。",
+        "出现更多关于融合负收益、强稀疏基线和成本感知检索的论文/基准。",
+        "团队开始把“每路召回的边际 nDCG/成本”纳入上线评审。"
+      ],
+      "practice": [
+        "在 3 类查询（精确词项/同义改写/多跳）上做 BM25、e5/bge 稠密、SPLADE 与 RRF/加权融合的逐路消融，报告 Recall/nDCG/P95 与失败案例。"
+      ],
+      "capabilities": [
+        "RSC-C17",
+        "RSC-C18",
+        "RSC-C50"
+      ],
+      "topics": [
+        "app.rag.hybrid",
+        "app.rag.dense",
+        "app.rag.ir"
+      ]
+    },
+    {
+      "id": "F2",
+      "title": "学习型稀疏与后期交互/多向量表示的回归",
+      "status": "mainstream",
+      "statusLabel": "工程主流",
+      "question": "SPLADE/ELSER 与 ColBERT 类多向量方法能否在可解释性、存储/延迟和语义泛化间给出比单向量更好的生产折中？",
+      "whatChanged": "学习型稀疏通过词项扩展和稀疏正则获得可倒排部署的语义匹配；后期交互保留 token 级向量，通过 MaxSim 补足单向量丢失的细粒度匹配，但存储/查询成本与压缩成为工程关键。",
+      "evidence": [
+        {
+          "source": "splade-2021",
+          "claim": "SPLADE 学习稀疏词项权重与扩展，可用倒排索引执行并提升排序效果。"
+        },
+        {
+          "source": "colbert-2020",
+          "claim": "ColBERT 用 token 级 MaxSim 后期交互实现细粒度检索。"
+        },
+        {
+          "source": "colbertv2-2021",
+          "claim": "ColBERTv2 通过去噪监督与残差压缩降低多向量存储成本。"
+        }
+      ],
+      "implications": [
+        "表示选型需同时评估效果、索引大小、查询延迟与冷启动成本，而非只看 nDCG。",
+        "倒排/多向量索引与压缩是搜索工程与算法交叉的差异化能力。",
+        "稀疏扩展词可能提升语义召回，也可能带来噪声与倒排膨胀，需要消融与可解释分析。"
+      ],
+      "openQuestions": [
+        "多向量压缩能否在十亿级仍保持可接受的存储/延迟？",
+        "学习型稀疏在中文/多语言/领域术语上的扩展词质量如何系统评估？",
+        "试产系统中如何在同一个查询计划里统一稀疏、倒排与单/多向量打分？"
+      ],
+      "signals": [
+        "向量数据库/搜索引擎原生支持 sparse/learned sparse 与多向量索引。",
+        "岗位要求 embedding/reranker 训练同时理解索引存储与延迟预算。",
+        "出现更多关于稀疏/多向量压缩与成本权衡的实证研究。"
+      ],
+      "practice": [
+        "在 100 万文档上对比 BM25、单向量、SPLADE 与 ColBERT（或可获得的托管实现）：Recall@100、索引体积、P95、成本与中文查询切片。"
+      ],
+      "capabilities": [
+        "RSC-C15",
+        "RSC-C17",
+        "RSC-C11"
+      ],
+      "topics": [
+        "app.rag.dense",
+        "app.rag.ann",
+        "core.arch.attention"
+      ]
+    },
+    {
+      "id": "F3",
+      "title": "领域 Embedding 后训练与合成查询",
+      "status": "mainstream",
+      "statusLabel": "主流实践",
+      "question": "通用 embedding 在专业术语/企业语料上不够用时，如何用 hard negative、cross-encoder 蒸馏与合成查询做可控后训练而不牺牲通用能力？",
+      "whatChanged": "2024–2026 的 embedding/reranker 模型（如 Qwen3 Embedding、M3-Embedding）展示大规模弱监督+高质量合成/标注数据+多语言/多粒度训练的价值；工业界普遍从“选一个通用模型”转向“小规模领域后训练+蒸馏+双评测”。",
+      "evidence": [
+        {
+          "source": "qwen3-embedding-2025",
+          "claim": "Qwen3 Embedding 系列通过大规模训练与多任务/多语言数据提升文本检索与重排。"
+        },
+        {
+          "source": "m3-embedding-2024",
+          "claim": "M3-Embedding 用自知识蒸馏统一多语言/多粒度/多功能检索表示。"
+        },
+        {
+          "source": "beir-2021",
+          "claim": "域外泛化仍是检索模型的弱点，提示需同时评估目标域与通用域。"
+        }
+      ],
+      "implications": [
+        "数据工程（合成查询、hard negative、去假阴性、教师蒸馏）与模型训练同等重要。",
+        "上线必须同时报告域内收益、通用/长尾切片回退、索引重建成本与版本迁移。",
+        "需要能判断何时微调 embedding 值得，何时换分块/混合召回/重排更有效。"
+      ],
+      "openQuestions": [
+        "如何自动识别并被过滤合成查询/困难负例中的假阴性与标注噪声？",
+        "embedding 版本升级时如何避免全量重建与在线双版本一致性风险？",
+        "领域后训练与检索器—生成器联合优化的边界和ROI在哪里？"
+      ],
+      "signals": [
+        "更多组织发布领域 embedding/reranker 与蒸馏配方，关注数据而非只调模型。",
+        "招聘 JD 出现“领域 Embedding 后训练、SFT/蒸馏 query 改写、Cross-Encoder/LLM rerank”。",
+        "评估开始同时报告域外/通用基准与重建成本。"
+      ],
+      "practice": [
+        "选一个中小领域语料：用可商用教师重排器生成伪标签、挖掘 hard negative，LoRA 微调一个开源 embedding；在域内与通用检索集上对比 Recall@10 与通用回退。"
+      ],
+      "capabilities": [
+        "RSC-C15",
+        "RSC-C16",
+        "RSC-C43"
+      ],
+      "topics": [
+        "app.rag.dense",
+        "core.posttrain.peft",
+        "ev.eval.rag"
+      ]
+    },
+    {
+      "id": "F4",
+      "title": "声明级 RAG 评估、引用归因与拒答校准",
+      "status": "mainstream",
+      "statusLabel": "主流共识",
+      "question": "如何把“答得对不对”拆成证据是否支持每个声明、引用是否指向支持片段、该拒答时是否拒答，并控制裁判偏差？",
+      "whatChanged": "RAG 评估从单一端到端/LLM 评分走向 claim-level 诊断（RAGChecker、RAGTruth）、引用归因（CiteGuard）、无答案/拒答（AbstentionBench）与在线 trace 回放；Perplexity 等公司把评测基础设施作为独立团队职责。",
+      "evidence": [
+        {
+          "source": "ragchecker-2024",
+          "claim": "RAGChecker 提出细粒度 claim 级框架诊断检索与生成错误。"
+        },
+        {
+          "source": "ragtruth-2024",
+          "claim": "RAGTruth 提供词级幻觉语料，区分不同生成场景的忠实性问题。"
+        },
+        {
+          "source": "citeguard-2025",
+          "claim": "CiteGuard 用检索增强验证检查引用/陈述是否得到支持。"
+        },
+        {
+          "source": "abstentionbench-2025",
+          "claim": "AbstentionBench 显示推理模型在不可答问题上拒答仍困难。"
+        }
+      ],
+      "implications": [
+        "需要掌握证据状态表、claim 分解、引用 precision/recall 与拒答混淆矩阵，而非只报一个总分。",
+        "LLM 裁判必须校准并配合人工抽检，高风险领域不能单一自动裁判决定发布。",
+        "评测基础设施（trace schema、回放、数据版本）是岗位交付物，不是附属工具。"
+      ],
+      "openQuestions": [
+        "如何低成本、低偏差地自动分解声明并判定证据支持？",
+        "多跳/多模态/冲突证据下引用粒度与忠实性如何统一定义？",
+        "拒答如何区分“证据不足”与“检索失败”，并公开校准后的置信区间？"
+      ],
+      "signals": [
+        "岗位出现 Answer Quality & Evals、trace 回放、评测平台职责。",
+        "基准从答案准确率转向 claim/引用/拒答与成本报告。",
+        "企业评测中人工抽检与 LLM 裁判的校准流程标准化。"
+      ],
+      "practice": [
+        "取 50 条带引用回答：将答案拆成 claim，人工标注支持/冲突/不足，计算 faithfulness、citation precision/recall 与拒答混淆矩阵，并比较一个 LLM 裁判与人工的分歧。"
+      ],
+      "capabilities": [
+        "RSC-C33",
+        "RSC-C34",
+        "RSC-C43",
+        "RSC-C44",
+        "RSC-C45"
+      ],
+      "topics": [
+        "app.rag.grounded",
+        "app.rag.eval",
+        "ev.eval.generation"
+      ]
+    },
+    {
+      "id": "F5",
+      "title": "在线 A/B、Interleaving 与长期效应",
+      "status": "mainstream",
+      "statusLabel": "工程必会",
+      "question": "离线评测提升如何转成线上用户价值，如何用更敏感的实验设计减少样本量并避免短期点击/新奇效应误导？",
+      "whatChanged": "搜索/RAG 团队 increasingly 把分层离线评测、trace 回放、在线 A/B 与 interleaving/长期指标连成闭环；仅凭离线 LLM 裁判或点击率已经不足以支撑排序/召回改动。",
+      "evidence": [
+        {
+          "source": "trec-rag",
+          "claim": "TREC RAG Track 推动共享语料、查询与评估流程，但静态集合与线上价值仍需桥接。"
+        },
+        {
+          "source": "erag-2024",
+          "claim": "eRAG 显示检索指标应关联下游生成效用，而非只看相关性标签。"
+        },
+        {
+          "source": "crag-benchmark-2024",
+          "claim": "CRAG 展示真实域、动态事实与答案不可得场景，提示静态基准覆盖有限。"
+        }
+      ],
+      "implications": [
+        "需要能设计用户/查询级分流、主指标/护栏、样本量、停止规则与长期指标。",
+        "离线与线上不一致是常态：必须按查询切片、实现细节、延迟与用户分布排查。",
+        "报告需给置信区间、效应量与多重比较，而非只报显著/不显著。"
+      ],
+      "openQuestions": [
+        "搜索/RAG 中 interleaving 的偏差与可解释性如何与探索/利用平衡？",
+        "如何在隐私约束下建立跨会话长期价值指标？",
+        "LLM 生成答案的在线质量评估如何低延迟、低偏置地采集？"
+      ],
+      "signals": [
+        "团队把“离线评测 + 在线实验 + 长期指标”作为同一岗位要求。",
+        "岗位强调 A/B、trace 回放与评测基础设施而非单一模型调优。",
+        "监管/合规场景需要保留实验与指标计算的可复现证据。"
+      ],
+      "practice": [
+        "为一个重排改动写 A/B 方案：主指标（nDCG/任务成功/引用正确）、护栏（P95、零结果、拒答）、样本量计算与 4 周观察计划，并模拟“离线涨线上平”的解释树。"
+      ],
+      "capabilities": [
+        "RSC-C06",
+        "RSC-C46",
+        "RSC-C47"
+      ],
+      "topics": [
+        "ev.eval.stats",
+        "ev.eval.dynamic",
+        "app.rag.eval"
+      ]
+    },
+    {
+      "id": "F6",
+      "title": "查询理解 Planner 与约束解码",
+      "status": "pilot",
+      "statusLabel": "试点扩展",
+      "question": "用 LLM 统一做纠错、意图、实体、改写、分解与多路并行召回时，如何控制意图漂移、长度偏差、类别不平衡与额外延迟？",
+      "whatChanged": "腾讯搜索 Planner、Airbnb Query Intelligence 与 Pinecone query planning 表明查询理解正从多个小模型+规则升级为可训练/可约束的规划器；SFT/DPO、蒸馏、constrained decoding、early stopping 与并行改写成为工程重点。",
+      "evidence": [
+        {
+          "source": "rewrite-read-2023",
+          "claim": "Rewrite-Retrieve-Read 展示查询改写对 RAG 检索/回答的收益，也提示需端到端评估。"
+        },
+        {
+          "source": "rafe-2024",
+          "claim": "RaFe 用排序反馈改进查询改写，说明改写质量需与检索效用对齐。"
+        },
+        {
+          "source": "hyde-2022",
+          "claim": "HyDE 用生成的假设文档做检索，展示扩展查询表示的价值与风险。"
+        },
+        {
+          "source": "qwen3-embedding-2025",
+          "claim": "强 embedding/reranker 与查询处理共同决定检索上限。"
+        }
+      ],
+      "implications": [
+        "需要补模型后训练（SFT/DPO/蒸馏）、约束解码与多任务/多路召回编排，不只是写 prompt。",
+        "必须按意图/语言/长度分层评估，监控改写改变意图、过度分解与延迟爆炸。",
+        "Planner 与检索器/排序器的接口与预算需像微服务契约一样治理。"
+      ],
+      "openQuestions": [
+        "如何为 Planner 定义可验证/可归因的“意图保真”指标？",
+        "多路改写并行召回的候选融合与去重如何避免成本线性增长？",
+        "何时用小模型/规则路由替代 LLM Planner 更可靠便宜？"
+      ],
+      "signals": [
+        "招聘出现 Search Planner、Query Intelligence、query planning 专岗/专责。",
+        "训练目标从生成质量转向端到端搜索/任务指标与效率约束。",
+        "约束解码/early stopping/并行召回成为查询理解栈的标准组件。"
+      ],
+      "practice": [
+        "对 100 条多轮/错别字/缩写查询设计规则+小模型+LLM Planner 三档方案，报告意图保持率、Recall@20、P95 与每 query 成本，并列出漂移案例。"
+      ],
+      "capabilities": [
+        "RSC-C19",
+        "RSC-C20",
+        "RSC-C21",
+        "RSC-C50"
+      ],
+      "topics": [
+        "app.rag.hybrid",
+        "core.reasoning.cot",
+        "app.prompt.optimization"
+      ]
+    },
+    {
+      "id": "F7",
+      "title": "文档原生与多模态视觉检索",
+      "status": "pilot",
+      "statusLabel": "快速增长",
+      "question": "复杂 PDF/扫描件/图表/视频如何绕过 OCR 误差，用页面/区域视觉表示做检索、定位与跨模态引用？",
+      "whatChanged": "ColPali/VisRAG 等多模态文档检索把页面图像直接编码为多向量或视觉表示，减少 OCR 损失；企业/视频搜索需求推动视觉索引、版面定位与生成端融合，但存储与推理成本、评估基准仍不成熟。",
+      "evidence": [
+        {
+          "source": "colpali-2024",
+          "claim": "ColPali 直接用视觉语言模型编码页面并做后期交互检索，跳过 OCR 文本管线。"
+        },
+        {
+          "source": "visrag-2024",
+          "claim": "VisRAG 用视觉编码构建无 OCR 检索增强流程，在文档问答上验证潜力。"
+        },
+        {
+          "source": "mmrag-survey-2025",
+          "claim": "多模态 RAG 综述总结文本/图像/表格融合的架构、评估与开放问题。"
+        }
+      ],
+      "implications": [
+        "需要掌握页面/区域坐标、视觉 embedding、OCR 与视觉检索的混合与引用定位。",
+        "索引存储/延迟/成本模型与文本检索显著不同，需重新估算容量。",
+        "评估要覆盖图表、跨页、扫描退化与引用回到原页/区域的正确性。"
+      ],
+      "openQuestions": [
+        "页面/区域级视觉检索在十亿页规模下的存储/延迟如何压缩？",
+        "OCR 与视觉检索如何按文档类型路由并保证引用可追溯？",
+        "多模态检索的 benchmark 如何避免只测合成/干净文档？"
+      ],
+      "signals": [
+        "岗位出现视频多模态搜索排序、multimodal search quality、ColPali 类视觉检索需求。",
+        "向量库/搜索引擎增加多向量、页面图像与区域定位能力。",
+        "出现更多真实文档/版面级评估数据集与成本报告。"
+      ],
+      "practice": [
+        "选 20 份带表格/流程图的 PDF，比较 OCR+文本、页面视觉检索与混合方案：Recall@5、引用命中区域、索引体积与延迟。"
+      ],
+      "capabilities": [
+        "RSC-C07",
+        "RSC-C13",
+        "RSC-C37",
+        "RSC-C38"
+      ],
+      "topics": [
+        "app.rag.multimodal",
+        "core.mm.vlm",
+        "app.rag.structured"
+      ]
+    },
+    {
+      "id": "F8",
+      "title": "记忆与权限感知的企业知识平台",
+      "status": "pilot",
+      "statusLabel": "企业试点",
+      "question": "当 RAG 从“查文档”扩展到跨会话记忆、组织实体图谱与 agent 工具时，如何让记忆可编辑/可遗忘、权限始终生效并保留审计？",
+      "whatChanged": "Anthropic Memory & Search、Perplexity Enterprise Knowledge Platform、Glean 企业/个人知识图谱等把记忆、连接器、组织语义与权限作为检索平台的一部分；HippoRAG 2/GraphRAG 安全研究提供机制与风险证据，但企业落地仍在早期。",
+      "evidence": [
+        {
+          "source": "hipporag2-2025",
+          "claim": "HippoRAG 2 将图/记忆结构用于非参数持续学习，展示记忆与检索融合方向。"
+        },
+        {
+          "source": "graphrag-under-fire-2025",
+          "claim": "GraphRAG 面临投毒/知识破坏等安全风险，图结构不自动可信。"
+        },
+        {
+          "source": "memory-survey-2024",
+          "claim": "Agent 记忆综述梳理写入、检索、更新、遗忘与评估问题。"
+        },
+        {
+          "source": "cacheprobe-2026",
+          "claim": "缓存隔离审计提示跨租户/前缀复用的侧信道风险，记忆/缓存需要严格隔离。"
+        }
+      ],
+      "implications": [
+        "需要同时理解检索、状态/记忆生命周期、权限/同意、隐私与审计，超越一次性 RAG。",
+        "记忆不是越全越好：写入策略、冲突/过时合并、遗忘与用户编辑权决定风险。",
+        "评测要覆盖跨会话任务成功、错误记忆传播、撤权后的可见性与审计完整性。"
+      ],
+      "openQuestions": [
+        "记忆的写入/遗忘策略如何在没有显式反馈时避免错误固化？",
+        "个人/组织记忆如何与文档权限、数据保留和跨区域法规对齐？",
+        "如何评测“记忆让体验更好”而不只测召回或留存？"
+      ],
+      "signals": [
+        "岗位出现 Memory & Search、Enterprise Knowledge Platform、知识图谱/连接器。",
+        "检索平台开始提供记忆/实体语义层与权限感知工具调用。",
+        "安全/隐私审计进入记忆与缓存设计。"
+      ],
+      "practice": [
+        "做一个最小跨会话记忆原型：定义写入/更新/遗忘规则与租户隔离，用 3 个会话测试权限撤销、冲突更新与错误记忆是否可纠正。"
+      ],
+      "capabilities": [
+        "RSC-C09",
+        "RSC-C12",
+        "RSC-C51",
+        "RSC-C53"
+      ],
+      "topics": [
+        "app.rag.structured",
+        "app.rag.production",
+        "app.product.memory"
+      ]
+    },
+    {
+      "id": "F9",
+      "title": "搜索 Agent RL 与 Deep Research",
+      "status": "watch",
+      "statusLabel": "前沿观察",
+      "question": "用 RL 训练模型学习何时搜索、如何构造查询、如何跨多步/多工具整合证据时，如何设计奖励、环境与评测，避免奖励黑客和不可控成本？",
+      "whatChanged": "Search-R1/R1-Searcher/DeepResearcher 等把搜索工具接入 RL rollout，优化最终答案与搜索策略；DeepResearch Bench 等尝试评测长程研究任务，但训练稳定性、工具环境真实性、过程奖励/信用分配与成本仍开放。",
+      "evidence": [
+        {
+          "source": "search-r1-2025",
+          "claim": "Search-R1 用 RL 训练 LLM 在推理中调用搜索引擎并利用结果。"
+        },
+        {
+          "source": "r1-searcher-2025",
+          "claim": "R1-Searcher 激励模型自主检索与使用外部信息。"
+        },
+        {
+          "source": "deepresearcher-2025",
+          "claim": "DeepResearcher 在真实网页环境中用 RL 扩展深度研究能力。"
+        },
+        {
+          "source": "deepresearch-bench-2025",
+          "claim": "DeepResearch Bench 提供长程研究任务的评测框架，仍面临过程与结果评估挑战。"
+        }
+      ],
+      "implications": [
+        "需要同时懂搜索工具接口、RL/后训练基础与评测；单靠 prompt 编排不够，直接 RL 更容易失败。",
+        "奖励/环境设计（答案泄漏、工具延迟/噪声、格式约束）决定学到的是搜索还是投机。",
+        "上线前应把搜索次数、延迟、成本、引用真实性与失败恢复列为硬约束。"
+      ],
+      "openQuestions": [
+        "如何给多轮检索/阅读/综合分配过程奖励而非只用最终答案？",
+        "训练环境如何模拟真实网页噪声、延迟、错误与反爬限制？",
+        "如何防止模型学到“多搜/乱搜/抄答案”而不是有效证据寻找？"
+      ],
+      "signals": [
+        "搜索公司招聘 Search Agent RL/多代理训练岗位。",
+        "出现可复现的搜索 RL 工具环境、过程奖励与长程评测基准。",
+        "研究从“答案准确率”扩展到搜索轨迹质量、成本与引用真实性。"
+      ],
+      "practice": [
+        "用一个公开 QA 集设计对照：提示式 ReAct、监督微调、检索 RL 三组，统一记录答案、搜索次数、token、引用正确性与失败类型；不训练也先定义奖励/环境泄漏检查。"
+      ],
+      "capabilities": [
+        "RSC-C39",
+        "RSC-C40",
+        "RSC-C41",
+        "RSC-C42"
+      ],
+      "topics": [
+        "app.rag.agentic",
+        "core.reasoning.rl",
+        "core.reasoning.tools"
+      ]
+    },
+    {
+      "id": "F10",
+      "title": "生成式检索与生成式排序",
+      "status": "watch",
+      "statusLabel": "前沿观察",
+      "question": "让模型直接生成文档 ID/排序列表或端到端推理排序，能否突破 ANN/判别式排序，还是会遇到索引更新、泛化、校准与成本瓶颈？",
+      "whatChanged": "生成式检索尝试用语义 ID/文档 token 自回归生成候选，生成式排序尝试让 LLM 在精排/混排中联合推理用户意图与多模态内容（腾讯视频搜索岗位）；Rank-R1 等用 RL 训练推理式重排器，研究热度高但生产证据有限。",
+      "evidence": [
+        {
+          "source": "gan-ret-2023",
+          "claim": "Learning to Tokenize for Generative Retrieval 探索可学习的文档语义 token 化用于生成式检索。"
+        },
+        {
+          "source": "genret-mvr-2024",
+          "claim": "Generative Retrieval as Multi-Vector Dense Retrieval 分析生成式检索与多向量稠密检索的联系。"
+        },
+        {
+          "source": "rank-r1-2025",
+          "claim": "Rank-R1 用 RL 增强 LLM 文档重排的推理能力。"
+        },
+        {
+          "source": "rerank-survey-2025",
+          "claim": "重排模型综述梳理从启发式到 LLM 的演进，并指出成本/评估挑战。"
+        }
+      ],
+      "implications": [
+        "强基线仍是 BM25/双塔/交叉编码器/LLM 逐点重排；生成式方法需证明增量价值。",
+        "需关注新文档泛化、ID 冲突/重建、输出校准、候选可解释与延迟成本。",
+        "先做离线/小流量对照与失败分析，不把研究峰值当生产收益。"
+      ],
+      "openQuestions": [
+        "生成式检索如何处理每日新增/删除文档而不频繁重训？",
+        "生成式排序的校准、位置偏差与长列表稳定性如何保证？",
+        "在什么查询/语料规模下端到端生成比检索+重排更划算？"
+      ],
+      "signals": [
+        "搜索团队设生成式排序/检索研究岗位或试点项目。",
+        "出现公开的可复现代码/基准与独立生产案例，而非只有预印本峰值。",
+        "推理成本/延迟与索引更新方案变得清晰可审计。"
+      ],
+      "practice": [
+        "在一个 10 万文档封闭语料上用公开生成式检索/重排代码做小规模对照（若成本高则做设计评审）：检验新增文档、长尾、校准与延迟；记录不采用条件。"
+      ],
+      "capabilities": [
+        "RSC-C22",
+        "RSC-C28",
+        "RSC-C41",
+        "RSC-C55"
+      ],
+      "topics": [
+        "app.rag.dense",
+        "app.rag.arch",
+        "app.rag.rerank",
+        "core.reasoning.search"
+      ]
+    }
+  ],
+  "learningLoop": [
+    {
+      "step": "定问题与基线",
+      "detail": "把前沿方法映射到具体查询/语料/指标瓶颈，写出当前最强简单基线（如 BM25+重排）与其分数/成本。",
+      "output": "一页问题定义、基线与失败切片"
+    },
+    {
+      "step": "读一手证据",
+      "detail": "读论文/官方文档的方法、数据、基线与限制；核对是否同行评议、实验规模与可复现代码，记录反例条件。",
+      "output": "证据卡：方法、假设、结果、失效边界"
+    },
+    {
+      "step": "小规模可证伪实验",
+      "detail": "在固定评测集与隔离环境做单变量对照，测质量/忠实性/延迟/成本与鲁棒性；预先写成功/停止标准。",
+      "output": "可复现实验报告与负结果"
+    },
+    {
+      "step": "对照强基线与消融",
+      "detail": "与 BM25/混合/交叉编码器/强 LLM 等基线比较；拆解收益来自模型、数据、算力还是评估泄漏。",
+      "output": "消融表与收益归因"
+    },
+    {
+      "step": "风险与安全评审",
+      "detail": "检查注入/投毒/权限/隐私/成本失控/供应商锁定；必要时做红队与降级方案。",
+      "output": "风险清单、护栏与回退条件"
+    },
+    {
+      "step": "窄范围试点与复盘",
+      "detail": "小流量/单场景灰度，带在线实验与 trace；两周/月复盘是否扩展、保持窄用或停止，并更新团队知识库。",
+      "output": "试点结论与路线备忘"
+    }
+  ],
+  "sourceTracks": [
+    {
+      "name": "检索与 IR 会议",
+      "track": "SIGIR / CIKM / ECIR / WSDM / WWW / ACM TOIS",
+      "items": "检索模型、排序学习、评估、查询理解、向量/稀疏索引；关注可复现实验与负结果。",
+      "cadence": "每年会议 + 每月 arXiv 浏览"
+    },
+    {
+      "name": "NLP/ML 主会",
+      "track": "ACL / EMNLP / NAACL / NeurIPS / ICLR / ICML",
+      "items": "embedding/reranker、RAG 训练、LLM 重排/生成式检索、Agent RL、评测方法。",
+      "cadence": "每年会议 + 重点论文追踪"
+    },
+    {
+      "name": "RAG/搜索评估基准与共享任务",
+      "track": "TREC RAG / BEIR / MTEB / BRIGHT / CRAG / RAGChecker / DeepResearch Bench",
+      "items": "数据集、指标定义、排行榜与错误分析；注意版本、污染与任务构念。",
+      "cadence": "季度检查榜单与代码更新"
+    },
+    {
+      "name": "官方工程文档与博客",
+      "track": "Elasticsearch/Lucene、Faiss、Milvus/Qdrant、vLLM/SGLang、Anthropic/OpenAI/Cohere/Perplexity engineering",
+      "items": "索引/过滤/缓存/容量实现、RAG 评估与生产故障复盘；区分厂商声明与独立复现。",
+      "cadence": "每月固定阅读"
+    },
+    {
+      "name": "岗位与产业信号",
+      "track": "官方招聘原文、技术报告、会议工业 track",
+      "items": "新职责（Planner/Search Agent RL/Memory & Search）、工具栈与规模约束；用多来源交叉验证。",
+      "cadence": "每季度更新岗位证据"
+    }
+  ]
+}

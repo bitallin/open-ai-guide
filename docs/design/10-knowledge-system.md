@@ -215,18 +215,18 @@ LLM 应用与知识增强  /learn/apps/
     app.prompt.workflow 从提示到工作流 · 4 单元  ← app.prompt.basics、app.prompt.structured
   信息检索与 RAG  #rag
     app.rag.ir 信息检索基础 · 4 单元  ← fnd.nlp.words、fnd.ml.statistics
-    app.rag.dense 稠密检索与表示 · 5 单元  ← fnd.ml.representation、core.arch.attention、app.rag.ir
+    app.rag.dense 稠密检索与表示 · 6 单元  ← fnd.ml.representation、core.arch.attention、app.rag.ir
     app.rag.index 文档解析、分块与索引 · 4 单元  ← app.rag.ir
     app.rag.ann 向量索引与近似最近邻 · 5 单元  ← fnd.eng.algorithms、app.rag.dense
-    app.rag.hybrid 混合检索与查询理解 · 4 单元  ← app.rag.ir、app.rag.dense
-    app.rag.rerank 重排与学习排序 · 4 单元  ← app.rag.hybrid
-    app.rag.arch RAG 架构演进 · 5 单元  ← app.rag.dense、app.rag.index
+    app.rag.hybrid 混合检索与查询理解 · 5 单元  ← app.rag.ir、app.rag.dense
+    app.rag.rerank 重排与学习排序 · 5 单元  ← app.rag.hybrid
+    app.rag.arch RAG 架构演进 · 6 单元  ← app.rag.dense、app.rag.index
     app.rag.grounded 证据核验、引用与幻觉 · 4 单元  ← app.rag.arch
     app.rag.structured 图检索与结构化 RAG · 4 单元  ← app.rag.arch
     app.rag.multimodal 多模态与长文档 RAG · 4 单元  ← app.rag.index、core.mm.vlm
     app.rag.agentic Agentic RAG · 4 单元  ← app.prompt.workflow、app.rag.arch
-    app.rag.eval 检索与 RAG 评估 · 4 单元  ← app.rag.arch
-    app.rag.production 生产化与治理 · 5 单元  ← app.rag.arch、app.rag.index
+    app.rag.eval 检索与 RAG 评估 · 5 单元  ← app.rag.arch
+    app.rag.production 生产化与治理 · 6 单元  ← app.rag.arch、app.rag.index
   LLM 应用架构与产品工程  #product
     app.product.api 模型 API、流式与成本 · 5 单元  ← app.prompt.basics
     app.product.architecture 应用架构与路由 · 5 单元  ← app.prompt.workflow、app.rag.arch

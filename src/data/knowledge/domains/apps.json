@@ -1119,7 +1119,10 @@
             "colbert-2020",
             "rag-survey-2024",
             "qwen3-embedding-2025",
-            "bright-2024"
+            "bright-2024",
+            "splade-2021",
+            "colbertv2-2021",
+            "fusion-tax-2026"
           ],
           "units": [
             {
@@ -1212,6 +1215,25 @@
                 "e5-2022",
                 "openai-cpt-2022"
               ]
+            },
+            {
+              "id": "app.rag.dense.sparse",
+              "title": "学习型稀疏与多向量表示：SPLADE、ColBERT 与生产取舍",
+              "summary": "学习型稀疏用词项扩展与稀疏正则保留倒排执行，多向量后期交互用 token 级 MaxSim 补足细粒度匹配；两者都要按索引体积、查询代价与融合边界选型。",
+              "keypoints": [
+                "SPLADE 类稀疏表示把词表 logits 激活为词项权重，以 L1/FLOPS 稀疏正则控制扩展与倒排规模",
+                "ColBERT 类多向量用查询 token 对文档 token 的 MaxSim 求和，收益来自细粒度匹配但需存储/压缩/候选生成",
+                "1000 万文档的 token 级矩阵在未压缩时可达数百 GB，必须用压缩、候选生成与重排控制成本",
+                "BM25/学习型稀疏/单向量/多向量应做逐路消融，警惕扩展词噪声、融合税与域外退化"
+              ],
+              "sources": [
+                "splade-2021",
+                "colbert-2020",
+                "colbertv2-2021",
+                "qwen3-embedding-2025",
+                "fusion-tax-2026"
+              ],
+              "order": 6
             }
           ],
           "outcomes": [
@@ -1532,7 +1554,8 @@
             "rewrite-read-2023",
             "bm25-scale-2026",
             "fusion-tax-2026",
-            "rafe-2024"
+            "rafe-2024",
+            "dmqr-rag-2024"
           ],
           "units": [
             {
@@ -1605,6 +1628,25 @@
                 "fusion-tax-2026",
                 "bm25-scale-2026"
               ]
+            },
+            {
+              "id": "app.rag.hybrid.planner",
+              "title": "搜索 Planner：查询意图、约束解码与多路改写",
+              "summary": "把纠错、归一化、意图/实体、约束、改写、分解与并行召回组织为可约束、可评估、延迟可控的结构化 Planner，并守住意图保真与成本。",
+              "keypoints": [
+                "Planner 输出含意图、实体/约束、改写集合、子问题 DAG、路由与预算的结构化计划，需 validator/回退",
+                "约束解码/结构化输出保证格式与硬规则，early stopping 与分层/缓存控制延迟",
+                "SFT/DPO/RLHF 训练需处理长度/类别不平衡、日志偏差与分布不一致；多路改写受边际收益与融合税约束",
+                "评估要看意图保真、下游 Recall/任务成功、P95/成本与失败案例，而非改写流畅度"
+              ],
+              "sources": [
+                "rewrite-read-2023",
+                "rafe-2024",
+                "hyde-2022",
+                "dmqr-rag-2024",
+                "qwen3-embedding-2025"
+              ],
+              "order": 5
             }
           ],
           "outcomes": [
@@ -1658,7 +1700,9 @@
             "lambdamart-2010",
             "rerank-survey-2025",
             "rank-r1-2025",
-            "qwen3-embedding-2025"
+            "qwen3-embedding-2025",
+            "unbiased-ltr-2018",
+            "position-bias-ecommerce-2018"
           ],
           "units": [
             {
@@ -1729,6 +1773,24 @@
                 "cohere-rerank-docs",
                 "rerank-survey-2025"
               ]
+            },
+            {
+              "id": "app.rag.rerank.bias",
+              "title": "排序反馈中的位置偏差、点击模型与无偏学习",
+              "summary": "点击受位置/展示/信任偏差影响，直接训练会强化偏差；用倾向加权/点击模型/随机探索与人工锚点做无偏排序，并控制方差与反馈回路。",
+              "keypoints": [
+                "点击日志拆解为相关→曝光→浏览→点击，区分位置、选择、展示与策略偏差",
+                "IPS 用 1/p_r 加权在假设下无偏，但方差大、需正性/裁剪/切片建模",
+                "点击模型（PBM/级联）、随机化/探索与人工/LLM 锚点各有假设与成本",
+                "反馈回路会固化旧排序、压制新内容；需探索流量、长期指标与审计"
+              ],
+              "sources": [
+                "lambdamart-2010",
+                "unbiased-ltr-2018",
+                "position-bias-ecommerce-2018",
+                "rerank-survey-2025"
+              ],
+              "order": 5
             }
           ],
           "outcomes": [
@@ -1787,7 +1849,10 @@
             "raft-2024",
             "replug-2023",
             "rag-vs-finetune-2024",
-            "rag-survey-2024"
+            "rag-survey-2024",
+            "gan-ret-2023",
+            "genret-mvr-2024",
+            "rank-r1-2025"
           ],
           "units": [
             {
@@ -1874,6 +1939,25 @@
                 "rag-vs-finetune-2024",
                 "rag-survey-2024"
               ]
+            },
+            {
+              "id": "app.rag.arch.generative",
+              "title": "生成式检索与生成式排序：语义 ID、校准与生产边界",
+              "summary": "生成式检索把文档 ID/语义 ID 作为自回归目标，生成式排序让 LLM 直接产生排序；需用强基线、校准/位置偏差检查与更新/成本边界约束其适用性。",
+              "keypoints": [
+                "生成式检索学习 P(y_d|q) 并约束解码合法文档 ID；存在新文档泛化、ID 冲突/迁移与更新瓶颈",
+                "语义 ID 常见层次聚类/可学习 tokenizer，ID 空间要防冲突/负载不均并随模型变化重建",
+                "生成式/LLM 排序有逐点/列表/RL 形态，存在位置/长度偏差、漏项、校准差与成本问题",
+                "生产建议定位为候选补充或 top-M 重排，保留 BM25/ANN/交叉编码器强基线与证据回表验证"
+              ],
+              "sources": [
+                "gan-ret-2023",
+                "genret-mvr-2024",
+                "rank-r1-2025",
+                "rerank-survey-2025",
+                "qwen3-embedding-2025"
+              ],
+              "order": 6
             }
           ],
           "outcomes": [
@@ -2424,7 +2508,10 @@
             "ragchecker-2024",
             "ragtruth-2024",
             "crag-benchmark-2024",
-            "rag-enterprises-2024"
+            "rag-enterprises-2024",
+            "trec-rag",
+            "interleaved-comparisons-2023",
+            "interleaving-trust-2026"
           ],
           "units": [
             {
@@ -2497,6 +2584,25 @@
                 "trec-rag",
                 "rag-enterprises-2024"
               ]
+            },
+            {
+              "id": "app.rag.eval.online",
+              "title": "在线搜索评估：A/B、Interleaving 与长期效应",
+              "summary": "把离线指标接到线上任务价值：设计 OEC/护栏、样本量与聚类随机、A/B/Interleaving/switchback，处理新奇/学习/溢出与偷看。",
+              "keypoints": [
+                "明确 OEC/护栏/实验单元与分母：任务成功、覆盖率、拒答、延迟/成本与长期价值",
+                "比例样本量由 MDE/方差/功效决定；查询/用户相关需聚类或按用户随机",
+                "Interleaving 方差小但只测排序相对偏好且受位置/信任偏差；需 A/B/OEC 校准",
+                "预注册、固定时长/序贯/长期 holdout，防偷看、多重比较、新奇/学习与网络效应"
+              ],
+              "sources": [
+                "trec-rag",
+                "erag-2024",
+                "crag-benchmark-2024",
+                "interleaved-comparisons-2023",
+                "interleaving-trust-2026"
+              ],
+              "order": 5
             }
           ],
           "outcomes": [
@@ -2554,7 +2660,11 @@
             "cacheblend-2024",
             "vcache-2025",
             "graphrag-under-fire-2025",
-            "cacheprobe-2026"
+            "cacheprobe-2026",
+            "elasticsearch-docs",
+            "lucene-docs",
+            "spann-2021",
+            "filtered-ann-survey-2025"
           ],
           "units": [
             {
@@ -2646,6 +2756,25 @@
                 "langfuse-docs",
                 "poisonedrag-2024"
               ]
+            },
+            {
+              "id": "app.rag.production.cluster",
+              "title": "分布式搜索索引与查询服务：分片、段合并、过滤与新鲜度",
+              "summary": "把倒排、向量与过滤组织为分片/副本、不可变段、别名切换与过滤下推的可运营服务，兼顾尾延迟、更新/删除传播、重建与成本。",
+              "keypoints": [
+                "不可变段+刷新/合并+墓碑+别名切换支撑更新与回滚；段多查询慢、刷新快合并重",
+                "分片/副本扩展容量/可用但放大 fan-out 长尾；全局 top-k 需候选深度/归并与部分失败策略",
+                "过滤必须下推/分区/过滤感知 ANN，后过滤会丢候选且可能越权；删除/撤权需跨索引/副本/缓存传播",
+                "按向量/图/倒排/副本/重建余量做容量模型，联合优化 P95、新鲜度与单位成功查询成本"
+              ],
+              "sources": [
+                "elasticsearch-docs",
+                "lucene-docs",
+                "hnsw-2016",
+                "spann-2021",
+                "filtered-ann-survey-2025"
+              ],
+              "order": 6
             }
           ],
           "outcomes": [

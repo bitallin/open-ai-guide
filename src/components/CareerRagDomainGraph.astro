@@ -1,0 +1,57 @@
+---
+const nodes = [
+  { id: 'D1', label: '检索与评测基础', x: 8 },
+  { id: 'D2', label: '索引与 ANN', x: 166 },
+  { id: 'D3', label: '表示与查询', x: 324 },
+  { id: 'D4', label: '排序与反馈', x: 482 },
+  { id: 'D5', label: 'RAG 与证据', x: 640 },
+  { id: 'D6', label: '扩展检索', x: 798 },
+  { id: 'D7', label: '评估与实验', x: 956 },
+  { id: 'D8', label: '平台与治理', x: 1114 },
+]
+const w = 124
+const center = (x: number) => x + w / 2
+const arcs: Array<[number, number, number]> = [
+  [70, 388, 236], [70, 546, 268], [70, 704, 292], [70, 1020, 316], [70, 1176, 326],
+  [228, 388, 240], [228, 546, 264], [228, 704, 286], [228, 862, 300], [228, 1020, 320],
+  [386, 546, 244], [386, 704, 276], [386, 1020, 312],
+  [544, 704, 244], [544, 862, 270], [544, 1020, 300], [544, 1176, 318],
+  [702, 862, 248], [702, 1020, 282], [702, 1176, 304],
+  [860, 1020, 242], [860, 1176, 266],
+]
+
+---
+
+<figure class="career-graph">
+  <svg viewBox="0 0 1250 340" role="img" aria-labelledby="rag-graph-title rag-graph-desc">
+    <title id="rag-graph-title">RAG 与搜索算法工程师能力领域依赖图</title>
+    <desc id="rag-graph-desc">主干从检索与评测基础出发，经索引与 ANN、表示与查询、排序与反馈、RAG 与证据、扩展检索、评估与实验，最终落到平台与治理；虚线表示跨领域依赖，例如检索基础支撑表示/评测，索引支撑混合检索与平台，排序反馈依赖评测理论，RAG 证据支撑扩展检索与发布门禁。</desc>
+    <defs>
+      <marker id="rag-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker>
+    </defs>
+    <g class="career-graph-edges" fill="none" stroke="currentColor" stroke-width="1.8" marker-end="url(#rag-arrow)">
+      {nodes.slice(0, -1).map((n, i) => (
+        <line x1={n.x + w} y1="104" x2={nodes[i + 1].x - 4} y2="104" />
+      ))}
+      {arcs.map(([x1, x2, y]) => (
+        <path d={`M${x1} 168 C${x1} ${y}, ${x2} ${y}, ${x2} 172`} stroke-dasharray="6 5" />
+      ))}
+    </g>
+    <g class="career-graph-nodes">
+      {nodes.map((n) => (
+        <g>
+          <rect x={n.x} y="78" width={w} height="58" rx="11" />
+          <text x={center(n.x)} y="101" text-anchor="middle" class="node-title">{n.label}</text>
+          <text x={center(n.x)} y="119" text-anchor="middle" class="node-id">{n.id}</text>
+        </g>
+      ))}
+    </g>
+    <g class="career-graph-legend">
+      <line x1="16" y1="318" x2="56" y2="318" stroke="currentColor" stroke-width="1.8" />
+      <text x="64" y="322">相邻领域主干</text>
+      <line x1="200" y1="318" x2="240" y2="318" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 5" />
+      <text x="248" y="322">跨领域依赖（主要路径，完整能力边见下表）</text>
+    </g>
+  </svg>
+  <figcaption>按学习阶段排列的领域主干；箭头表示“先掌握左侧领域，再进入右侧”。扩展检索与平台治理可部分并行，但都需要检索与评测基础、混合召回/排序与 RAG 证据作为依据；平台治理依赖所有前序质量与风险评估。</figcaption>
+</figure>

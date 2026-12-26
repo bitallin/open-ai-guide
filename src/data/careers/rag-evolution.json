@@ -1,0 +1,336 @@
+{
+  "updated": "2026-12-26",
+  "premise": "RAG 与搜索不是一条从 BM25 到向量再到大模型的线性替代史，而是“相关性表示、排序与反馈、证据链与评估、系统与治理”四条路线交织叠加。理解每条路线的原问题、收益条件与失效边界，才能在选择框架/模型时不被最新潮流裹挟。",
+  "eras": [
+    {
+      "id": "E1",
+      "period": "1990–2007",
+      "title": "词项检索、概率排序与 TREC 评测范式",
+      "question": "在亿级文本尚未互联网普及、算力有限时，如何用倒排索引与统计权重找到相关文档并公平比较系统？",
+      "driver": "布尔/向量空间检索、TF-IDF、BM25、TREC 判断池与指标建立；搜索从“是否命中”走向“按概率相关性排序”。",
+      "shift": "能力从手工规则/词表转为系统化索引、概率模型与可复现评测；相关性成为可标注、可比较的测量对象。",
+      "roleImplication": "现代搜索/RAG 工程师的共同底座：倒排、BM25、相关性标签与指标仍是混合检索和强基线，不懂它们就无法诊断向量召回。",
+      "capabilities": [
+        "RSC-C01",
+        "RSC-C02",
+        "RSC-C03",
+        "RSC-C04"
+      ],
+      "topics": [
+        "app.rag.ir",
+        "fnd.nlp.words",
+        "fnd.nlp.lm",
+        "fnd.math.information"
+      ],
+      "sources": [
+        "ir-book",
+        "bm25-2009",
+        "salton-buckley-1988",
+        "trec",
+        "cs276"
+      ]
+    },
+    {
+      "id": "E2",
+      "period": "2008–2018",
+      "title": "学习排序、点击去偏与表示学习前夜",
+      "question": "有了日志与机器学习，如何自动学习排序函数，并在带位置偏差的点击数据上做可信优化？",
+      "driver": "LambdaMART/RankNet 等 LTR、点击模型与无偏学习、词向量/深度语义表示、向量索引与近邻搜索工程积累。",
+      "shift": "从“人工特征+概率公式”转向监督排序与表示学习；评估从离线相关判断扩展到线上 A/B、点击与长期行为。",
+      "roleImplication": "排序学习、位置偏差与实验思维成为搜索算法岗核心；这些仍是今天 LLM/生成式重排的对照基线与风险来源。",
+      "capabilities": [
+        "RSC-C06",
+        "RSC-C11",
+        "RSC-C25",
+        "RSC-C26"
+      ],
+      "topics": [
+        "app.rag.rerank",
+        "app.rag.eval",
+        "fnd.ml.learning",
+        "fnd.ml.statistics",
+        "app.rag.ann"
+      ],
+      "sources": [
+        "lambdamart-2010",
+        "glove-2014",
+        "annbench-2018",
+        "hnsw-2016",
+        "bm25-2009"
+      ]
+    },
+    {
+      "id": "E3",
+      "period": "2019–2021",
+      "title": "稠密检索、后期交互与 RAG 诞生",
+      "question": "神经表示能否突破词项鸿沟，双塔/后期交互如何兼顾效果与延迟，生成模型如何接入外部知识？",
+      "driver": "DPR/REALM、ColBERT/ColBERTv2、BEIR 零样本基准、SPLADE 学习型稀疏、RAG/REALM/FiD/fusion-in-decoder 等检索增强范式。",
+      "shift": "检索从词项匹配扩展到表示学习与端到端增强；但高成本、域外退化与评测不统一也暴露出“向量替代 BM25”的错觉。",
+      "roleImplication": "工程师需要同时理解 sparse/dense/late-interaction 与生成模型的接口、训练目标与零样本评估，而非押注单一模型。",
+      "capabilities": [
+        "RSC-C15",
+        "RSC-C17",
+        "RSC-C18",
+        "RSC-C24",
+        "RSC-C29"
+      ],
+      "topics": [
+        "app.rag.dense",
+        "app.rag.arch",
+        "app.rag.hybrid",
+        "core.token.embedding",
+        "ev.eval.rag"
+      ],
+      "sources": [
+        "dpr-2020",
+        "realm-2020",
+        "colbert-2020",
+        "colbertv2-2021",
+        "beir-2021",
+        "rag-2020",
+        "splade-2021"
+      ]
+    },
+    {
+      "id": "E4",
+      "period": "2022–2024",
+      "title": "混合/重排、RAG 工程化与细粒度评测",
+      "question": "如何把检索增强做成可上线系统：查询理解、混合召回、重排、证据引用与组件级评估如何协同？",
+      "driver": "HyDE/查询改写、IRCoT/ReAct、cross-encoder/LLM rerank、GraphRAG/RAPTOR、ColPali/VisRAG、RAGAS/ARES/RAGChecker/RAGTruth、自适应/修正 RAG 与上下文工程。",
+      "shift": "从“检索+拼接”转向模块化、查询前后增强和端到端归因；评估从总分转向组件/声明级与拒答/鲁棒性；多模态与图检索进入主视野。",
+      "roleImplication": "岗位分化出召回/查询/排序/证据/评估等专精；能设计分层评测与证据契约比会调某个框架更稀缺。",
+      "capabilities": [
+        "RSC-C08",
+        "RSC-C16",
+        "RSC-C20",
+        "RSC-C23",
+        "RSC-C31",
+        "RSC-C33",
+        "RSC-C37",
+        "RSC-C43",
+        "RSC-C44"
+      ],
+      "topics": [
+        "app.rag.arch",
+        "app.rag.hybrid",
+        "app.rag.grounded",
+        "app.rag.eval",
+        "app.rag.structured",
+        "app.rag.multimodal",
+        "ev.eval.judge"
+      ],
+      "sources": [
+        "hyde-2022",
+        "rewrite-read-2023",
+        "ircot-2022",
+        "ragas-2023",
+        "ragchecker-2024",
+        "ragtruth-2024",
+        "graphrag-2024",
+        "colpali-2024",
+        "raft-2024",
+        "adaptive-rag-2024"
+      ]
+    },
+    {
+      "id": "E5",
+      "period": "2024–2025",
+      "title": "Agentic 检索、多跳证据与在线自适应",
+      "question": "当查询需要多步、工具和动态决策，如何让模型搜索、使用证据并停止，而不是陷入循环或幻觉？",
+      "driver": "Agentic RAG/Deep Research、Search-R1/R1-Searcher/DeepResearcher 等 RL 搜索、IRCoT 演进、CRAG/Self-RAG、BRIGHT/eRAG 推理密集型评估、线上 trace 与动态基准。",
+      "shift": "检索从静态 top-k 变为状态化工具调用；训练目标从“答对”扩展到搜索策略、证据轨迹与成本；评估开始重视线上回放、动态污染与任务成功。",
+      "roleImplication": "需要同时会检索底座、Agent 工具契约/评测和 LLM 后训练协作；只会写 ReAct prompt 不足以交付可靠系统。",
+      "capabilities": [
+        "RSC-C21",
+        "RSC-C39",
+        "RSC-C40",
+        "RSC-C41",
+        "RSC-C42",
+        "RSC-C45",
+        "RSC-C46",
+        "RSC-C48"
+      ],
+      "topics": [
+        "app.rag.agentic",
+        "core.reasoning.tools",
+        "core.reasoning.cot",
+        "core.reasoning.rl",
+        "ev.eval.dynamic",
+        "ev.eval.context"
+      ],
+      "sources": [
+        "agentic-rag-survey-2025",
+        "search-r1-2025",
+        "r1-searcher-2025",
+        "deepresearcher-2025",
+        "crag-2024",
+        "bright-2024",
+        "erag-2024"
+      ]
+    },
+    {
+      "id": "E6",
+      "period": "2025–2026",
+      "title": "生成式检索/排序、Planner、记忆与平台治理",
+      "question": "当 LLM 成为查询控制器与排序器，搜索/RAG 如何在十亿级、多租户、强安全约束下证明质量、成本与风险？",
+      "driver": "学习型稀疏/多向量/领域 embedding 后训练（Qwen3 Embedding）、Query Planner、生成式排序/检索与 Rank-R1、Search Agent RL、Memory & Search、BM25 at Scale/Fusion Tax、缓存隔离与 GraphRAG 安全研究。",
+      "shift": "一方面模型更深入查询/排序/证据链，另一方面产业重新确认强稀疏基线、评测归因、容量/新鲜度/权限/成本与安全治理不可省；技术选择更强调条件与证据。",
+      "roleImplication": "高级岗位需要“模型—系统—评估—治理”全栈判断：能读前沿、做试点、守基线、算成本、设边界，而不是追热点。",
+      "capabilities": [
+        "RSC-C19",
+        "RSC-C22",
+        "RSC-C28",
+        "RSC-C49",
+        "RSC-C51",
+        "RSC-C53",
+        "RSC-C54",
+        "RSC-C55"
+      ],
+      "topics": [
+        "app.rag.production",
+        "app.rag.hybrid",
+        "app.rag.rerank",
+        "app.rag.grounded",
+        "app.prompt.injection",
+        "ev.safe.governance"
+      ],
+      "sources": [
+        "qwen3-embedding-2025",
+        "rank-r1-2025",
+        "rerank-survey-2025",
+        "bm25-scale-2026",
+        "fusion-tax-2026",
+        "cacheprobe-2026",
+        "graphrag-under-fire-2025",
+        "abstentionbench-2025"
+      ]
+    }
+  ],
+  "threads": [
+    {
+      "id": "T1",
+      "title": "相关性表示：词项 → 稠密 → 学习型稀疏/多向量 → 生成式",
+      "summary": "词项匹配的可解释与精确性、稠密表示的语义泛化、学习型稀疏/后期交互的折中，以及生成式检索的端到端路线长期并行；生产主流是多路互补而非单一路线替代。",
+      "evidence": "从 BM25/TF-IDF 到 DPR/ColBERT/SPLADE，再到 Qwen3 Embedding 与生成式检索试点；[BM25 at Scale](source:bm25-scale-2026) 与 [The Fusion Tax](source:fusion-tax-2026) 提醒强基线与融合代价。",
+      "capabilities": [
+        "RSC-C02",
+        "RSC-C15",
+        "RSC-C17",
+        "RSC-C18",
+        "RSC-C22"
+      ],
+      "topics": [
+        "app.rag.ir",
+        "app.rag.dense",
+        "app.rag.hybrid",
+        "app.rag.ann"
+      ],
+      "sources": [
+        "bm25-2009",
+        "dpr-2020",
+        "colbert-2020",
+        "splade-2021",
+        "qwen3-embedding-2025",
+        "bm25-scale-2026",
+        "fusion-tax-2026"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "排序与反馈：LTR → 神经重排 → LLM/生成式排序",
+      "summary": "排序从人工特征/成对损失走到 cross-encoder 和 LLM 重排/生成式排序；精度提升伴随延迟、成本、位置偏差与稳定性问题，必须与级联预算、去偏和在线实验共同设计。",
+      "evidence": "LambdaMART、passage-BERT/MonoT5、rerank survey、Rank-R1 与 Search Agent RL 展示排序与生成/推理融合，但“更强模型”不自动解决校准和成本。",
+      "capabilities": [
+        "RSC-C23",
+        "RSC-C24",
+        "RSC-C25",
+        "RSC-C26",
+        "RSC-C27",
+        "RSC-C28"
+      ],
+      "topics": [
+        "app.rag.rerank",
+        "app.rag.arch",
+        "ev.eval.theory"
+      ],
+      "sources": [
+        "lambdamart-2010",
+        "passage-bert-2019",
+        "monot5-2020",
+        "rerank-survey-2025",
+        "rank-r1-2025",
+        "search-r1-2025"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "RAG 证据链：拼接增强 → 自适应/迭代 → 可验证 Agentic 检索",
+      "summary": "RAG 从“检索后拼接”演进为模块化、自适应、多跳与 Agentic，同时评估从答案正确率转向声明级忠实性、引用归因、冲突与拒答；证据契约是贯穿始终的稳定内核。",
+      "evidence": "原始 RAG → REPLUG/RAFT/Self-RAG/CRAG/Adaptive-RAG → IRCoT/Agentic RAG/Search-R1；RAGChecker/RAGTruth/CiteGuard/AbstentionBench 把质量拆到声明、引用与拒答。",
+      "capabilities": [
+        "RSC-C29",
+        "RSC-C30",
+        "RSC-C31",
+        "RSC-C32",
+        "RSC-C33",
+        "RSC-C34",
+        "RSC-C39",
+        "RSC-C41"
+      ],
+      "topics": [
+        "app.rag.arch",
+        "app.rag.grounded",
+        "app.rag.agentic",
+        "ev.eval.rag"
+      ],
+      "sources": [
+        "rag-2020",
+        "self-rag-2023",
+        "raft-2024",
+        "ragchecker-2024",
+        "ragtruth-2024",
+        "citeguard-2025",
+        "agentic-rag-survey-2025"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "评估与基础设施：TREC 池 → 自动裁判/线上回放 → 平台治理",
+      "summary": "评估从人工判断池与离线指标，走到 LLM 裁判、声明级诊断、trace 回放与在线 A/B；基础设施从单机索引走到分布式分片、缓存、新鲜度、多租户权限与安全审计。",
+      "evidence": "TREC/BEIR → RAGAS/ARES/TREC-RAG/eRAG → Perplexity 评测平台与腾讯 A/B；Elastic/Pinecone/Pinterest/Tencent 岗位把容量、新鲜度、成本与隔离作为一等职责。",
+      "capabilities": [
+        "RSC-C03",
+        "RSC-C06",
+        "RSC-C43",
+        "RSC-C46",
+        "RSC-C49",
+        "RSC-C51",
+        "RSC-C54"
+      ],
+      "topics": [
+        "app.rag.eval",
+        "app.rag.production",
+        "ev.eval.rag",
+        "ev.eval.stats",
+        "sys.inf.serving"
+      ],
+      "sources": [
+        "trec",
+        "beir-2021",
+        "ragas-2023",
+        "trec-rag",
+        "erag-2024",
+        "rag-enterprises-2024",
+        "cacheprobe-2026",
+        "filtered-ann-survey-2025"
+      ]
+    }
+  ],
+  "readingMethod": [
+    "先读当前岗位的 W1–W8 流程，建立“问题—证据—交付物”地图，再按阶段读演进，不要从 1990s 年表背到 2026。",
+    "每一阶段追问三件事：当时瓶颈是什么？新方法改变了哪条因果链？在什么条件下会失效或被更强基线击败？",
+    "用官方论文/报告核对关键数字与命名（预印本标注年份与未同行评议），不把博客总结或厂商基准当唯一事实。",
+    "把演进与本站知识树交叉阅读：每遇到一个术语回到对应 topic/unit，避免只记路线名不理解机制。",
+    "读完后用一个自己的场景写“技术选型与反例备忘”：当前基线、候选变化、试点指标、退出条件，而不是列名词表。"
+  ]
+}

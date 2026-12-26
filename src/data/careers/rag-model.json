@@ -1,0 +1,2388 @@
+{
+  "updated": "2026-12-26",
+  "importanceDefinitions": {
+    "must": {
+      "title": "必学",
+      "definition": "岗位日常决策的基础，任何阶段都需要；L2 起必须能独立应用，不能用“以后让平台/框架处理”跳过。"
+    },
+    "focus": {
+      "title": "重点",
+      "definition": "区分中高级工程师与入门者的专业深度；L3 起需要能设计、诊断并解释取舍。"
+    },
+    "advanced": {
+      "title": "进阶",
+      "definition": "面向前沿或高不确定性方向，先掌握基础与评估，再通过小规模试点验证；L4 才要求独立探索。"
+    },
+    "elective": {
+      "title": "选修",
+      "definition": "特定组织/方向才需要深入，但对技术判断有帮助；L4 作为判断框架即可，不要求日常手工实现。"
+    }
+  },
+  "levels": [
+    {
+      "id": "L1",
+      "name": "入门",
+      "alias": "Assistant / Intern",
+      "scope": "在明确规范与指导下完成单点任务：解析一批文档、跑 BM25/双塔基线、计算检索指标、标注评测集。",
+      "autonomy": "能复现实验与报告口径，遇到歧义先澄清，不独立决定索引 schema 或上线。",
+      "deliverable": "可复现基线、指标表、失败案例清单与实验记录。",
+      "evidence": "能解释指标和公式、按脚本完成任务、主动报告数据/评测问题。",
+      "boundary": "不能把跑通框架当成能独立负责质量；不承担线上相关性/SLA 结果。"
+    },
+    {
+      "id": "L2",
+      "name": "独立",
+      "alias": "Engineer",
+      "scope": "独立负责一个模块或子链路（索引、召回、Query 理解、重排、评估集），在既定 SLO 与权限边界内交付。",
+      "autonomy": "能定义子任务评测、做单变量消融、定位该链路问题并设计上线/回滚；跨团队问题主动升级。",
+      "deliverable": "模块设计/实验报告、质量卡、上线与监控、失败归因与改进项。",
+      "evidence": "能独立完成端到端小系统，指标可复算，能说明收益条件与代价。",
+      "boundary": "不独自决定跨租户安全策略、重大架构重构或全公司相关性标准。"
+    },
+    {
+      "id": "L3",
+      "name": "进阶",
+      "alias": "Senior / Tech Lead",
+      "scope": "负责完整搜索/RAG 质量或平台子域：从查询/语料到排序/证据/评测/容量的多模块协同，影响跨团队目标。",
+      "autonomy": "能定义问题、指标与路线，权衡质量/延迟/成本/风险，指导他人并做关键决策与事故复盘。",
+      "deliverable": "季度质量/平台改进方案、跨团队实验结论、架构评审、风险与成本台账。",
+      "evidence": "能在外界信息不完整时做出可证伪判断，用线上实验/审计证据证明结果，并识别不适用场景。",
+      "boundary": "重大法务/合规裁决、公司级预算与组织人事不由个人决定。"
+    },
+    {
+      "id": "L4",
+      "name": "专家/负责人",
+      "alias": "Staff / Principal / Head",
+      "scope": "定义搜索/RAG 的技术方向与标准：跨产品、跨租户、多模态/Agentic 架构、评测科学、平台经济性与安全治理。",
+      "autonomy": "能在强不确定性下选择路线、放弃路径、建设团队与方法论，并对外解释证据与残余风险。",
+      "deliverable": "多年技术战略、标准与平台、关键人才/团队能力、组织级评测/治理体系。",
+      "evidence": "能证明路线在真实业务/规模下成立，识别系统性风险并建立可迁移机制，而非依赖个人技巧。",
+      "boundary": "不替代 CEO/法务/安全委员会的风险接受，也不把研究前沿当未经验证的生产承诺。"
+    }
+  ],
+  "ratingScale": [
+    {
+      "value": 0,
+      "label": "未接触",
+      "meaning": "不知道概念或无法正确使用术语。"
+    },
+    {
+      "value": 1,
+      "label": "理解",
+      "meaning": "能解释定义、直觉与适用场景，但在复杂问题中需要提示或查资料。"
+    },
+    {
+      "value": 2,
+      "label": "应用",
+      "meaning": "能在给定约束下独立完成标准任务、计算指标、使用工具并发现明显错误。"
+    },
+    {
+      "value": 3,
+      "label": "分析/设计",
+      "meaning": "能设计实验或方案、归因失败、比较替代方案，并在新场景中调整假设与取舍。"
+    },
+    {
+      "value": 4,
+      "label": "创造/领导",
+      "meaning": "能定义新问题/标准、主导跨团队路线、处理高度不确定与冲突，并培养他人。"
+    }
+  ],
+  "domains": [
+    {
+      "id": "D1",
+      "title": "检索理论、语言与评估基础",
+      "short": "检索基础",
+      "question": "什么是相关性、BM25 为何有效、如何度量检索质量并做可信实验？",
+      "summary": "把查询—语料—相关性转成可计算指标与实验：倒排与概率排序、文本表示、中文/多语言语言现象、检索指标与统计推断。它是后续一切召回、排序与 RAG 决策的共同语言。",
+      "modules": [
+        {
+          "id": "M1.1",
+          "title": "检索任务、相关性评分与离线评估",
+          "question": "如何形式化检索任务并用可复现指标判断好坏？",
+          "capabilities": [
+            {
+              "id": "RSC-C01",
+              "title": "检索问题与相关性建模",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "app.rag.ir",
+                "fnd.nlp.tasks"
+              ],
+              "statement": "把模糊的信息需求转成可检索任务：明确查询、语料、相关性等级、无答案与权限/时效边界，区分检索相关性与下游任务效用。",
+              "objective": "给定业务场景，能写出查询类型、相关/部分相关/不相关/无答案的判定规则和边界样例，并说明该定义如何影响指标与标注。",
+              "check": "为一个企业知识库任务编写含至少 5 类查询与 8 个边界样例的相关性规范，并让两位标注者复标一致率达到可接受水平。",
+              "failure": "把关键词重合当相关性，忽略时效、权限、任务可完成性与无答案查询。",
+              "questions": [
+                "F02"
+              ]
+            },
+            {
+              "id": "RSC-C02",
+              "title": "稀疏检索与概率排序（BM25）",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.ir",
+                "fnd.math.information"
+              ],
+              "statement": "从倒排索引、词项权重与概率相关性理解 TF-IDF/BM25，解释 tf 饱和、IDF 与文档长度归一化，并能手算排序与参数敏感度。",
+              "objective": "能不查资料写出 BM25 公式、解释每个参数的作用，在给定小语料上计算得分并分析 k1、b 与 IDF 变体造成的排序变化。",
+              "check": "手算 10 篇文档的 BM25 排序；构造查询说明增大 b 或 k1 会改变哪些结果，并验证中文分词对 recall 的影响。",
+              "failure": "只记公式不解释概率假设，把 BM25 当成过时基线，忽略分词、停用词与字段权重。",
+              "questions": [
+                "F01",
+                "D01"
+              ]
+            },
+            {
+              "id": "RSC-C03",
+              "title": "检索指标与离线评测",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.ir",
+                "ev.eval.rag",
+                "fnd.ml.statistics"
+              ],
+              "statement": "选择并计算 Precision/Recall@k、MRR、MAP、nDCG 等指标，解释标签来源、截断、判断池与无相关集约定对结论的影响。",
+              "objective": "能根据任务选择主指标与护栏指标，手算小例子，并说明为何召回提升不一定带来生成收益、为什么 nDCG@k 不总单调。",
+              "check": "给定 5 个查询与分级标签，手算 Recall@3、MRR、nDCG@5；设计一个对比两种检索器的分层评测报告模板。",
+              "failure": "用总体均值掩盖难查询，混用 k 与分母，忽略标签漏标/池化偏差，只报一个漂亮分数。",
+              "questions": [
+                "F03",
+                "D02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M1.2",
+          "title": "文本表示、语言现象与统计推断",
+          "question": "查询和文档如何表示，语言差异与抽样噪声如何影响结论？",
+          "capabilities": [
+            {
+              "id": "RSC-C04",
+              "title": "文本表示与语义相似性",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "fnd.nlp.words",
+                "core.token.embedding"
+              ],
+              "statement": "理解词向量、上下文表示、embedding 空间与相似度度量，知道双塔召回为何能用向量内积近似语义匹配及其几何假设。",
+              "objective": "能解释 one-hot/TF-IDF/词向量/上下文 embedding 的差别，说明余弦与点积、归一化、维度与各向异性如何影响检索。",
+              "check": "对同一组同义、多义与反义查询比较词项匹配和 embedding 相似度，并解释失败案例与嵌入空间几何的关系。",
+              "failure": "把 embedding 相似度当语义等价真值，忽略领域、多语言、长度与归一化带来的偏移。",
+              "questions": [
+                "P01"
+              ]
+            },
+            {
+              "id": "RSC-C05",
+              "title": "查询语言现象与多语言检索",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "fnd.nlp.linguistics",
+                "fnd.nlp.lm"
+              ],
+              "statement": "识别分词/切词、拼写、缩写、同义/多义、指代、语码转换与跨语言差异，理解它们如何改变召回与查询理解方案。",
+              "objective": "能针对中文/英文/多语言语料设计归一化、分词、同义词与语言路由策略，并用查询切片验证收益。",
+              "check": "构造中英混合、错别字、缩写与跨语言查询集，比较统一分析与语言特定分析对 Recall@10 的影响。",
+              "failure": "默认一种分词器适配所有语言，忽略大小写/全半角/繁简/本地化实体与查询语言识别错误。",
+              "questions": [
+                "S01"
+              ]
+            },
+            {
+              "id": "RSC-C06",
+              "title": "实验设计、显著性与不确定性",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.eval.stats",
+                "ev.res.experiment"
+              ],
+              "statement": "把检索/RAG 指标视为带抽样与标注噪声的估计量，设计配对/分层实验、置信区间与功效分析，避免把噪声当收益。",
+              "objective": "能计算配对 bootstrap/置换检验的用途与样本量直觉，识别多重比较、切片挑选和负载漂移导致的假阳性。",
+              "check": "为 A/B 实验写出主要/护栏指标、最小有意义效应、样本量与停止规则；对一组结果报告置信区间而非只报点估计。",
+              "failure": "只跑一次离线评测或看均值涨 0.2% 就上线，忽略查询抽样、标注噪声与多重比较。",
+              "questions": [
+                "D06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D2",
+      "title": "文档理解、分块与索引工程",
+      "short": "索引工程",
+      "question": "复杂语料如何被解析、切分、补充元数据并组织为可更新、可过滤、多模态的索引？",
+      "summary": "索引是检索质量与时效的上限。覆盖多格式解析、分块/父子块/上下文增强、元数据与权限 schema、倒排/正排/向量/结构化/视觉索引以及增量更新、删除传播与版本一致性。",
+      "modules": [
+        {
+          "id": "M2.1",
+          "title": "文档解析、分块与索引 schema",
+          "question": "内容如何被理解并转成可检索单元？",
+          "capabilities": [
+            {
+              "id": "RSC-C07",
+              "title": "多格式文档解析与版面恢复",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "app.rag.index",
+                "app.rag.multimodal"
+              ],
+              "statement": "把 PDF、网页、扫描件、表格与代码等转成可检索结构，处理 OCR、版面、阅读顺序、标题层级与表格结构损失。",
+              "objective": "能按文档类型选择解析方案，定义解析质量检查（阅读顺序/表格/页眉页脚/乱码）并量化解析错误对检索与回答的影响。",
+              "check": "对 20 份真实 PDF 建立解析检查表，标注阅读顺序与表格错误，比较 OCR/文本抽取/页面图像三种方案。",
+              "failure": "只抽纯文本不看版面，丢失表头/脚注/图注，把解析错误误诊为检索模型差。",
+              "questions": [
+                "F04"
+              ]
+            },
+            {
+              "id": "RSC-C08",
+              "title": "文档分块、粒度与上下文增强",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.index",
+                "app.prompt.context"
+              ],
+              "statement": "选择分块粒度与边界（固定/语义/结构/父子块/晚分块），通过上下文前缀、标题与元数据补回孤立片段缺失的语境。",
+              "objective": "能针对问答/多跳/长文档任务设计多种分块与上下文增强方案，量化 Recall、上下文噪声与 token 成本的联合影响。",
+              "check": "对同一语料实现 3 种分块策略并评测 Recall@k、nDCG 与答案正确率；为跨页表格说明为何需要父子块或结构保留。",
+              "failure": "盲目固定 512 token、块间无语境、标题与表格被切断，或只为压缩 token 牺牲语义完整性。",
+              "questions": [
+                "F04"
+              ]
+            },
+            {
+              "id": "RSC-C09",
+              "title": "元数据、权限与多字段索引设计",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.index",
+                "app.rag.production",
+                "app.product.safety"
+              ],
+              "statement": "把来源、时间、租户、文档/块 ID、ACL、版本与实体等字段设计为可过滤/排序/审计的索引 schema，并让权限在执行层生效。",
+              "objective": "能给出字段字典、过滤下推策略与权限继承规则，说明过期/撤权/租户隔离如何影响召回、一致性与日志。",
+              "check": "为一个多租户知识库设计索引 schema 与过滤查询；构造无权文档测试，确认检索、缓存与引用均不泄露。",
+              "failure": "把权限放应用层事后过滤，schema 缺少时间/版本导致无法回滚或失效。",
+              "questions": [
+                "S05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M2.2",
+          "title": "混合索引结构与 ANN 选型",
+          "question": "关键词、向量、过滤与存储如何组织与执行？",
+          "capabilities": [
+            {
+              "id": "RSC-C10",
+              "title": "倒排、正排与向量混合索引结构",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.ir",
+                "app.rag.ann"
+              ],
+              "statement": "理解倒排表、正排存储、向量索引、BitSet/列存的职责与访问模式，能设计关键词+向量+过滤的混合查询执行方案。",
+              "objective": "能画出混合查询计划，估算索引大小与每次查询访问，解释 post-filter/pre-filter/过滤感知 ANN 的差异。",
+              "check": "为一个含 1000 万文档、5 个过滤字段、768 维向量的系统估算索引容量，并比较三种过滤策略的召回与延迟风险。",
+              "failure": "把向量库当唯一索引，忽略 filter 选择性、删除墓碑、字段更新与多路查询的合并成本。",
+              "questions": [
+                "D03",
+                "S01"
+              ]
+            },
+            {
+              "id": "RSC-C11",
+              "title": "ANN 索引选型与参数权衡",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.ann",
+                "fnd.eng.algorithms",
+                "sys.hw.storage"
+              ],
+              "statement": "掌握 HNSW、IVF/PQ、DiskANN/SPANN 等索引的图/簇/量化/磁盘结构，能在召回、延迟、内存、构建时间与过滤条件下选型调参。",
+              "objective": "能推导向量存储量与 HNSW 参数 M/ef 的权衡，设计召回—延迟曲线实验并解释过滤、删除与分片的影响。",
+              "check": "在固定硬件与 100 万向量上画出 HNSW 的 M/efSearch 曲线，解释相对 IVF-PQ 的优劣，并给出 P95 延迟预算下的配置。",
+              "failure": "只背 M/ef 含义不看数据分布与过滤条件，用 build 时间或单线程微基准代替线上 P99。",
+              "questions": [
+                "F05",
+                "D03",
+                "S03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M2.3",
+          "title": "增量更新、视觉与结构化索引",
+          "question": "索引如何持续演进并覆盖复杂形态？",
+          "capabilities": [
+            {
+              "id": "RSC-C12",
+              "title": "增量索引、版本、删除与一致性",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.production",
+                "app.product.architecture"
+              ],
+              "statement": "设计文档级增量解析/重嵌入/索引更新、版本化、软删/硬删、撤回与回滚，保证检索、缓存、引用与历史会话的一致性。",
+              "objective": "能定义文档/块哈希与版本键、双写/切换流程、删除传播 SLA 与对账任务，并说明失败恢复与幂等性。",
+              "check": "设计一个支持小时级更新与分钟级撤权的索引流水线，列出删除在索引/缓存/生成引用中的传播路径与验证测试。",
+              "failure": "只追加不删除、更新后旧块仍被召回、缓存不失效，或把最终一致当强一致承诺。",
+              "questions": [
+                "S05"
+              ]
+            },
+            {
+              "id": "RSC-C13",
+              "title": "图文页面与视觉检索索引",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.multimodal",
+                "core.mm.vision"
+              ],
+              "statement": "理解页面图像/区域/图表的多模态索引与 OCR-free 检索，权衡 OCR+文本、视觉 embedding 与混合表示的召回、成本与版面保真。",
+              "objective": "能为含图表/扫描件的文档集设计视觉索引 schema、页面/区域粒度、引用定位与质量评估。",
+              "check": "比较 OCR 文本索引与页面级视觉检索在含表格/流程图的 30 份文档上的 Recall 与引用准确率。",
+              "failure": "把 OCR 当无损步骤，忽略小字、复杂表格、旋转页面与视觉 embedding 的高存储/延迟成本。",
+              "questions": [
+                "SD05"
+              ]
+            },
+            {
+              "id": "RSC-C14",
+              "title": "图、树与表格结构化索引",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.structured",
+                "app.rag.index"
+              ],
+              "statement": "理解实体关系图、层级摘要树、表格/数据库 schema 与文本索引的差异及组合方式，能为结构化检索设计实体/关系/层级单元。",
+              "objective": "能判断图/树/Text-to-SQL 何时优于向量检索，设计抽取、规范化、版本更新与证据定位方案。",
+              "check": "为一份年度报告设计“原文块+章节摘要树+实体关系”三层索引，并列出全局摘要问题与明细问题的检索路径。",
+              "failure": "按实体关系抽完就存图，忽略抽取错误、更新与社区摘要成本，或对明细事实问题滥用 GraphRAG。",
+              "questions": [
+                "FU02"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D3",
+      "title": "表示学习、召回与查询理解",
+      "short": "召回与查询",
+      "question": "如何训练/选择稀疏、稠密、多向量表示，并将用户查询转成正确的召回意图与计划？",
+      "summary": "覆盖双塔对比学习、负例与领域后训练、学习型稀疏与后期交互、多路融合与路由、查询纠错/意图/改写/分解/Planner，以及生成式检索这一前沿分支。",
+      "modules": [
+        {
+          "id": "M3.1",
+          "title": "稠密、稀疏与多向量表示学习",
+          "question": "如何学习可检索的查询/文档表示？",
+          "capabilities": [
+            {
+              "id": "RSC-C15",
+              "title": "双塔编码与对比学习",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.dense",
+                "core.token.repr"
+              ],
+              "statement": "理解 bi-encoder 的可预计算结构与对比学习目标，能从 InfoNCE/温度/归一化推导 embedding 几何与检索行为。",
+              "objective": "能解释正负样本、温度、批大小与 in-batch negatives 的作用，手算对比损失并诊断表示坍塌/假阴性问题。",
+              "check": "设计一个 query-passage 对比训练方案（含温度、批大小、负例来源与评测），并分析为何增大 batch 不等价于更好检索。",
+              "failure": "只会调 sentence-transformers，忽略负例分布、假阴性、各向异性与域外退化。",
+              "questions": [
+                "P01",
+                "D03"
+              ]
+            },
+            {
+              "id": "RSC-C16",
+              "title": "负例、蒸馏与嵌入领域后训练",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.dense",
+                "core.posttrain.sft",
+                "core.posttrain.peft"
+              ],
+              "statement": "为领域检索构建 hard negative 挖掘、cross-encoder/LLM 蒸馏、合成查询与参数高效微调流程，并守住通用能力。",
+              "objective": "能设计负例挖掘与去假阴性策略、蒸馏损失/数据配比，并在目标域与通用集上同时评估。",
+              "check": "对 5 万条企业文档设计“合成查询+hard negative+reranker 蒸馏”的原始嵌入后训练方案，报告域内收益与域外回退。",
+              "failure": "随机负例过多、把未标注相关文档当负例、只看域内测试或蒸馏教师噪声大导致退化。",
+              "questions": [
+                "P01",
+                "S02"
+              ]
+            },
+            {
+              "id": "RSC-C17",
+              "title": "后期交互、多向量与学习型稀疏",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.dense",
+                "core.arch.attention"
+              ],
+              "statement": "理解 ColBERT 风格 MaxSim、多向量表示与 SPLADE 等学习型稀疏的词项扩展和倒排部署，能比较存储、延迟、可解释性与召回。",
+              "objective": "能推导 MaxSim 的计算与存储代价，解释学习型稀疏如何用 FLOPS/稀疏正则学习扩展，并给出生产选型条件。",
+              "check": "在 100 万文档上比较 BM25、SPLADE、ColBERT 与单向量模型：索引大小、P95 延迟、Recall@100 与冷启动成本。",
+              "failure": "把学习型稀疏当纯稀疏索引免训练，忽略扩展词膨胀、倒排延迟或多向量存储爆炸。",
+              "questions": [
+                "F02",
+                "FU01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M3.2",
+          "title": "混合召回与融合路由",
+          "question": "多路召回如何互补并控制融合成本？",
+          "capabilities": [
+            {
+              "id": "RSC-C18",
+              "title": "多路召回、融合与路由",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.hybrid",
+                "app.rag.dense"
+              ],
+              "statement": "设计稀疏/稠密/学习型稀疏/多粒度召回的组合，选择 RRF、加权归一化或学习型融合，并按查询类型路由与去重。",
+              "objective": "能推导 RRF 与分数融合的尺度问题，解释混合检索何时带来“融合税”，并用消融确定每路召回的边际贡献。",
+              "check": "为一个含精确编号、同义改写与多跳问题的查询集设计三路召回融合，报告每类查询的 Recall@k、候选数与延迟。",
+              "failure": "默认“混合一定更好”，不归一化分数、重复候选未去重，或把融合参数当万能旋钮。",
+              "questions": [
+                "F02",
+                "S02",
+                "D04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M3.3",
+          "title": "查询理解、规划与生成式检索",
+          "question": "如何理解并重构查询，何时让模型生成检索结果？",
+          "capabilities": [
+            {
+              "id": "RSC-C19",
+              "title": "查询理解：纠错、归一化、意图与实体",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.hybrid",
+                "fnd.nlp.linguistics"
+              ],
+              "statement": "构建查询规范化（大小写/全半角/繁简/拼写/缩写）、分词、实体/位置/时间抽取与意图/域分类，为召回和路由提供可靠信号。",
+              "objective": "能定义标注体系与序列标注/分类方案，设计纠错与实体的置信/回退策略，并量化对召回与零结果的影响。",
+              "check": "为 1000 条真实查询标注意图/实体，设计一个规则+模型混合的查询理解服务，对比错误类型与 Recall 变化。",
+              "failure": "过度改写改变用户意图、把低置信预测硬写回查询、忽略领域词表与否定词。",
+              "questions": [
+                "S01",
+                "SD03"
+              ]
+            },
+            {
+              "id": "RSC-C20",
+              "title": "查询改写、扩展与假设文档",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.hybrid",
+                "app.prompt.optimization"
+              ],
+              "statement": "使用规则、生成模型、HyDE、同义/多语言扩展与多查询生成补齐查询信息，并用约束、重排与选择控制漂移和成本。",
+              "objective": "能比较“改写后检索”与“原查询检索”的收益条件，设计多样性控制、候选合并与防意图改变的安全规则。",
+              "check": "针对短查询/长对话指代/专业缩写设计改写策略，报告 Recall、延迟与改写引入的错误案例。",
+              "failure": "每次查询都无脑扩写、生成多个查询不做选择、HyDE 文档被当事实证据或成本失控。",
+              "questions": [
+                "P02",
+                "SD03"
+              ]
+            },
+            {
+              "id": "RSC-C21",
+              "title": "查询分解、规划与澄清",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.hybrid",
+                "app.rag.agentic"
+              ],
+              "statement": "把复杂/多约束/多跳问题分解成子查询或执行计划，识别歧义并决定澄清、检索顺序、依赖与停止条件。",
+              "objective": "能把用户问题转成 DAG/步骤计划，估计计划深度与预算，并为歧义/缺槽位设计最小澄清问题。",
+              "check": "为 10 个多跳/多约束问题写查询计划，比较一次性改写与迭代计划的成功率、调用次数与延迟。",
+              "failure": "把所有问题都拆成多步、把模型规划当正确真值、不设预算/停止条件导致循环。",
+              "questions": [
+                "P02",
+                "SD03"
+              ]
+            },
+            {
+              "id": "RSC-C22",
+              "title": "生成式检索与端到端检索模型",
+              "importance": "advanced",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.dense",
+                "app.rag.arch"
+              ],
+              "statement": "理解生成式检索（文档 ID/语义 ID 自回归生成）与端到端检索训练的思想、索引更新/泛化难题，以及与小规模试点验证方式。",
+              "objective": "能比较生成式检索与传统 ANN 在新增文档、召回覆盖、延迟与训练成本上的差异，写出试点假设与退出条件。",
+              "check": "针对一个封闭语料设计生成式检索 PoC：语义 ID、训练/评测集、与 BM25/双塔对照及失败边界。",
+              "failure": "把生成式检索当“淘汰索引”，忽略新文档泛化、ID 冲突、长尾与部署复杂度。",
+              "questions": [
+                "FU06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D4",
+      "title": "排序、重排与搜索排序学习",
+      "short": "排序",
+      "question": "如何用可承受的延迟把最相关、最可信、最合适的证据排到前面，并正确使用线上反馈？",
+      "summary": "从多阶段漏斗与延迟预算、cross-encoder/LLM 重排，到 LTR 目标与特征、位置偏差/点击去偏、多目标约束与生成式排序/校准，是搜索算法岗的核心深度。",
+      "modules": [
+        {
+          "id": "M4.1",
+          "title": "排序级联、重排与学习排序",
+          "question": "级联如何设计，模型与损失如何选择？",
+          "capabilities": [
+            {
+              "id": "RSC-C23",
+              "title": "多阶段排序级联与延迟预算",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.rerank",
+                "app.rag.production"
+              ],
+              "statement": "设计召回→粗排→精排→重排级联的候选数、模型复杂度与延迟预算，理解每层截断的召回损失与收益放大。",
+              "objective": "能给定 QPS 与 P95 预算分配各阶段延迟，计算候选数/scoring 次数，并设计逐层消融。",
+              "check": "为一个 200ms 延迟预算的搜索系统设计四层漏斗（每层候选数、模型与 P95），并估算 GPU/CPU 成本。",
+              "failure": "一上来用 LLM 重排 top-50、忽略粗排召回损失，或只看离线 nDCG 不看端到端延迟。",
+              "questions": [
+                "D04",
+                "SD04"
+              ]
+            },
+            {
+              "id": "RSC-C24",
+              "title": "交叉编码器与 LLM 重排",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.rerank",
+                "core.arch.attention"
+              ],
+              "statement": "理解 cross-encoder 全交互、LLM 逐对/列表重排的精度来源与 O(k) 推理成本，能设计蒸馏、批处理、缓存与滑窗策略。",
+              "objective": "能解释为何 cross-encoder 强于双塔、何时 LLM rerank 值得，设计候选数/滑窗/预算与质量回归。",
+              "check": "在 50 个查询上对比 bi-encoder、cross-encoder 与 LLM rerank 的 nDCG、P95 延迟与成本，确定候选数与回退策略。",
+              "failure": "把重排分数当校准相关性概率、忽略长文档截断/位置偏差，或对所有候选调用 LLM。",
+              "questions": [
+                "P03"
+              ]
+            },
+            {
+              "id": "RSC-C25",
+              "title": "学习排序目标、特征与样本",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.rerank",
+                "fnd.ml.learning"
+              ],
+              "statement": "掌握 pointwise/pairwise/listwise 损失（BCE、RankNet、LambdaRank/LambdaMART、ListNet）与特征/标签/采样设计。",
+              "objective": "能写出主要损失并解释排序位置如何进入梯度，设计特征（文本/行为/时效/质量）与训练/验证切分防泄漏。",
+              "check": "为一个电商搜索 LTR 任务设计特征表、标签口径与损失；用分组切分验证，比较 pointwise 与 listwise 的 nDCG。",
+              "failure": "随机切分导致同 query 泄漏、特征含未来信息、只看点击标签不看相关性。",
+              "questions": [
+                "F06"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M4.2",
+          "title": "排序偏差、多目标与生成式排序",
+          "question": "点击信号如何可信使用，多目标与 LLM 排序如何守住稳定性？",
+          "capabilities": [
+            {
+              "id": "RSC-C26",
+              "title": "位置偏差、点击模型与无偏学习",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.rerank",
+                "ev.eval.theory"
+              ],
+              "statement": "理解展示位置/选择偏差如何污染点击标签，掌握倾向加权、点击模型、随机化与无偏 LTR 的核心假设和失效条件。",
+              "objective": "能写出 IPS/倾向加权估计的基本公式，设计随机化/探索或点击模型校正方案，并用切片验证偏差是否减轻。",
+              "check": "分析一个“点击率高的系统上线后相关性下降”的案例，设计位置偏差检验与去偏排序实验。",
+              "failure": "把点击当相关性真值，未记录曝光位置/日志策略，或倾向估计不稳定导致方差爆炸。",
+              "questions": [
+                "P06"
+              ]
+            },
+            {
+              "id": "RSC-C27",
+              "title": "多目标排序与搜索体验约束",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.rerank",
+                "app.product.eval"
+              ],
+              "statement": "在相关性之外处理新鲜度、多样性、权威性、去重、商业/合规约束与长期满意度，设计可解释的融合/约束优化。",
+              "objective": "能把业务目标转成主要/护栏指标，设计多目标加权/约束/重排与公平性检查，避免短期指标绑架。",
+              "check": "为新闻搜索设计相关性、时效、来源多样性与权威性的多目标排序方案及线下/线上指标。",
+              "failure": "把多目标硬编码为乘积导致不可诊断，或为点击率牺牲相关性与用户信任。",
+              "questions": [
+                "SD04"
+              ]
+            },
+            {
+              "id": "RSC-C28",
+              "title": "生成式排序、校准与排序诊断",
+              "importance": "advanced",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "app.rag.rerank",
+                "app.rag.arch",
+                "ev.eval.judge"
+              ],
+              "statement": "理解生成式/LLM 排序（列表生成、逐点打分、推理式重排）的能力、位置/长度偏差与校准问题，建立可诊断的排序评估。",
+              "objective": "能比较判别式、逐点 LLM 与生成式列表排序的成本/稳定性，设计位置随机化、分数校准与重排一致性检查。",
+              "check": "对同一候选集比较 BGE/cross-encoder/LLM 排序器的排序不一致性与位置敏感度，给出何时值得上 LLM 排序的判断。",
+              "failure": "把 LLM 排序输出当稳定概率、忽略候选顺序改变结果，或不设回退到轻量模型。",
+              "questions": [
+                "FU06",
+                "P03"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D5",
+      "title": "RAG 架构、生成协同与证据核验",
+      "short": "RAG 与证据",
+      "question": "检索结果如何安全、准确地转成生成器可用的证据，并保证引用、忠实性与拒答？",
+      "summary": "覆盖 RAG 架构选型、检索—生成联合训练、长上下文边界与上下文工程、证据组装/压缩/位置、引用与声明级归因、事实验证、冲突处理、拒答与幻觉校准。",
+      "modules": [
+        {
+          "id": "M5.1",
+          "title": "RAG 架构与检索—生成协同",
+          "question": "RAG 如何组织，何时需要微调或长上下文？",
+          "capabilities": [
+            {
+              "id": "RSC-C29",
+              "title": "RAG 范式与架构选型",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.arch",
+                "app.rag.eval"
+              ],
+              "statement": "区分 naive/advanced/modular/adaptive RAG 与检索—生成各种架构，能按任务、语料、延迟与成本选择并画出数据流。",
+              "objective": "能解释各架构的组件与失败模式，判断何时不该检索、该多步检索或先结构化查询，并定义架构验收指标。",
+              "check": "为一个客服/研发/法律三类场景分别选择 RAG 架构，画出流程并说明检索时机、证据数量、生成与回退。",
+              "failure": "把“加更多模块”当先进，忽略简单 BM25+重排或直接调用搜索 API 可能更优。",
+              "questions": [
+                "P04"
+              ]
+            },
+            {
+              "id": "RSC-C30",
+              "title": "检索-生成联合训练与适配",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.arch",
+                "core.posttrain.peft"
+              ],
+              "statement": "理解 REPLUG 式检索器训练、RAFT/上下文内微调、Self-RAG/CRAG 等学习何时检索与如何利用证据的方法及其数据需求。",
+              "objective": "能判断 RAG 或微调的收益边界，设计领域 SFT/蒸馏数据（含噪声/干扰文档）并监控遗忘与引用行为。",
+              "check": "给定“领域术语多但知识每日更新”的场景，设计一个 RAFT+检索对照实验，比较纯 RAG、纯微调与组合。",
+              "failure": "为注入知识而微调导致过时/幻觉，训练数据只含干净证据，不评测拒答与引用。",
+              "questions": [
+                "FU03"
+              ]
+            },
+            {
+              "id": "RSC-C31",
+              "title": "长上下文与检索的边界及上下文工程",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.prompt.context",
+                "ev.eval.context",
+                "core.arch.efficient"
+              ],
+              "statement": "理解长上下文的位置偏差、干扰、代价与有效长度，设计检索/长上下文/分层摘要的混合上下文预算和路由。",
+              "objective": "能计算不同上下文长度与证据数量的 token/延迟/成本，设计证据位置随机化评估并解释“上下文腐烂”。",
+              "check": "为 100 页手册的多跳问答比较 top-k 拼接、长上下文直塞与先检索后分段精读的质量与成本。",
+              "failure": "认为上下文窗口够长就不需要检索，或把证据堆满窗口导致中间信息被忽略、成本飙升。",
+              "questions": [
+                "D05",
+                "FU03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M5.2",
+          "title": "证据组装与引用归因",
+          "question": "如何把证据变成可引用、可定位的上下文？",
+          "capabilities": [
+            {
+              "id": "RSC-C32",
+              "title": "证据组装、压缩与位置设计",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.prompt.context",
+                "app.rag.grounded"
+              ],
+              "statement": "选择/排序/压缩检索证据并组织成生成器可用的上下文：去重、父子块扩展、摘要压缩、来源标注与位置安排。",
+              "objective": "能设计证据窗口预算与排序规则，解释 lost-in-the-middle、噪声文档与冲突证据对生成的影响并做对照。",
+              "check": "对 20 个多证据问题比较“按分数拼 top-k”与“去重+父子块+关键句压缩+证据重排”的答案正确率与 token 成本。",
+              "failure": "把所有召回文档原样塞入、丢掉来源/页码、过度压缩丢失否定条件。",
+              "questions": [
+                "S04"
+              ]
+            },
+            {
+              "id": "RSC-C33",
+              "title": "引用生成与句级/声明级归因",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.grounded",
+                "ev.eval.generation"
+              ],
+              "statement": "设计可验证的引用格式与生成约束，把回答中的陈述绑定到具体证据片段，并度量引用准确率/覆盖率与归因一致性。",
+              "objective": "能解释引用生成、后处理校验与 Citation/Attribution 评测的差别，设计 claim 分解与人工/自动核验流程。",
+              "check": "为一个多文档问答系统定义引用 schema 与 50 条评测样例，手算引用 precision/recall 并分析“引用形式对但不支持”的案例。",
+              "failure": "只要求模型输出 [1][2] 不做归因验证，引用整篇长文而非支持片段，或把引用率高当忠实性高。",
+              "questions": [
+                "P05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M5.3",
+          "title": "事实验证、拒答与不确定性",
+          "question": "冲突/不足/幻觉如何识别与处理？",
+          "capabilities": [
+            {
+              "id": "RSC-C34",
+              "title": "事实验证、冲突处理与拒答",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.grounded",
+                "ev.eval.rag"
+              ],
+              "statement": "把回答拆成声明并对照证据验证，处理证据冲突、时效差异与证据不足，设计拒答/澄清/降级与安全兜底。",
+              "objective": "能设计 NLI/LLM 验证与规则校验组合、冲突优先级（时效/权威/权限），并计算拒答混淆矩阵。",
+              "check": "为一个含过期文档与冲突来源的知识库设计冲突裁决与拒答策略，给出正反例集和验收指标。",
+              "failure": "无答案问题硬答、冲突时随机选一条、把“检索不到”与“无需检索”混为一谈。",
+              "questions": [
+                "P05",
+                "S04"
+              ]
+            },
+            {
+              "id": "RSC-C35",
+              "title": "不确定性、幻觉检测与校准",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.grounded",
+                "ev.eval.judge"
+              ],
+              "statement": "识别检索/RAG 中幻觉来源（检索缺失、上下文噪声、生成不忠实、标注错误），选择自洽性/语义熵/验证器/裁判等检测与校准。",
+              "objective": "能设计分类型幻觉标注与检测器评估，解释置信分校准与覆盖率—准确率权衡。",
+              "check": "对 100 条回答标注幻觉类型，比较 LLM 自评、声明验证与语义熵的召回/误报与成本。",
+              "failure": "把模型自评置信当可靠信号，或只在最终答案打分不溯源到证据与生成过程。",
+              "questions": [
+                "S04",
+                "P05"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D6",
+      "title": "结构化、多模态与 Agentic 检索",
+      "short": "扩展检索",
+      "question": "当证据在表格、图、图像或未知多跳路径中，检索如何扩展而不失控？",
+      "summary": "覆盖图/树/数据库结构化检索与路由、视觉文档检索、多模态证据融合，以及 Agentic 检索循环、多跳证据追踪、搜索策略 RL、多代理编排与安全预算边界。",
+      "modules": [
+        {
+          "id": "M6.1",
+          "title": "图、树与结构化检索",
+          "question": "结构化证据何时优于文本检索？",
+          "capabilities": [
+            {
+              "id": "RSC-C36",
+              "title": "图、树与数据库结构化检索路由",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.structured",
+                "app.product.architecture"
+              ],
+              "statement": "判断问题该走原文检索、图/树、Text-to-SQL 或 API，设计路由、schema 约束、查询校验与自然语言到结构化查询的回退。",
+              "objective": "能分析 GraphRAG/RAPTOR 的构建/查询成本，设计 SQL 生成的 schema linking、验证与错误恢复。",
+              "check": "为“全公司季度趋势总结”和“某合同第 3 条金额”两类问题设计不同检索路径，并说明代价与失败风险。",
+              "failure": "对明细事实用 GraphRAG、SQL 不做执行校验、图抽取错误无审计。",
+              "questions": [
+                "FU02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M6.2",
+          "title": "多模态与长文档证据",
+          "question": "页面、图表与跨章节内容如何检索与对齐？",
+          "capabilities": [
+            {
+              "id": "RSC-C37",
+              "title": "多模态文档解析与视觉检索",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.multimodal",
+                "core.mm.vlm"
+              ],
+              "statement": "掌握 OCR、版面分析、VLM 页面/区域编码与视觉后期交互（ColPali/VisRAG），设计文本/视觉混合的多模态检索。",
+              "objective": "能比较 OCR+文本、视觉 embedding 与混合方式的召回/延迟/存储，设计页面/区域/图表粒度的索引与引用。",
+              "check": "为一份含表格、公式与示意图的 50 页 PDF 设计视觉检索方案，报告不同模态的召回差异与失败样例。",
+              "failure": "只做 OCR 文本、用整页向量代替区域定位，或忽略图像 embedding 的存储/延迟成本。",
+              "questions": [
+                "SD05"
+              ]
+            },
+            {
+              "id": "RSC-C38",
+              "title": "多模态证据融合与长文档聚合",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.multimodal",
+                "core.mm.alignment"
+              ],
+              "statement": "对齐文本、表格、图像与跨页内容，组织多模态证据并处理长文档跨章节聚合、冲突与生成引用。",
+              "objective": "能设计跨模态证据 ID/坐标引用与分层摘要/迭代阅读流程，评估跨页与图文联合问题的正确率。",
+              "check": "对跨章节财务问答比较“块检索+拼接”与“章节树+多模态证据+聚合”的答案与引用质量。",
+              "failure": "图注与正文分离、只检索单一模态、引用无法回到原页/原图。",
+              "questions": [
+                "SD05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M6.3",
+          "title": "Agentic Search 与学习型检索策略",
+          "question": "模型如何规划、循环检索、学习搜索并安全停止？",
+          "capabilities": [
+            {
+              "id": "RSC-C39",
+              "title": "推理-检索循环、工具接口与停止条件",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.agentic",
+                "core.reasoning.tools"
+              ],
+              "statement": "把检索建模为 agent 可调用动作，设计搜索/浏览/计算/数据库工具 schema、观察压缩、状态管理、预算与停止条件。",
+              "objective": "能画出 ReAct/Search 循环状态机，定义工具错误/空结果/超时处理，并防止无限循环与上下文爆炸。",
+              "check": "为一个需要查资料+计算的多步问题设计工具契约与 5 步状态机，列出停止条件、失败回退与日志字段。",
+              "failure": "把 agent 循环写成 while(true)，不压缩观察、不校验工具参数、不设成本/步数上限。",
+              "questions": [
+                "SD06",
+                "S06"
+              ]
+            },
+            {
+              "id": "RSC-C40",
+              "title": "多跳分解、迭代检索与证据追踪",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.agentic",
+                "core.reasoning.cot"
+              ],
+              "statement": "使用 IRCoT 等交替推理—检索方法分解多跳问题，维护子问题依赖、已收集/缺失证据与可审计证据轨迹。",
+              "objective": "能设计多跳问题集与证据轨迹 schema，比较一次性 top-k、迭代检索与计划式检索的覆盖/成本。",
+              "check": "为 10 个桥接实体多跳问题画出证据轨迹，记录每跳查询、证据 ID 与是否支持最终答案。",
+              "failure": "中间推理无证据支撑、重复检索同一内容、把模型记忆当已检索证据。",
+              "questions": [
+                "SD06",
+                "S06"
+              ]
+            },
+            {
+              "id": "RSC-C41",
+              "title": "搜索策略学习、RL 与信用分配",
+              "importance": "advanced",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.agentic",
+                "core.reasoning.rl"
+              ],
+              "statement": "理解 Search-R1/R1-Searcher 等方法用 RL 学习何时搜索、如何构造查询与利用结果，掌握奖励设计、环境稳定性与信用分配难点。",
+              "objective": "能解释检索结果如何进入 rollout/奖励、工具调用 token 的信用分配与格式/答案奖励的权衡，设计对照实验。",
+              "check": "为一个开放域问答任务设计搜索 RL 的奖励与评测，与提示式 ReAct、监督微调比较成功率、搜索次数与成本。",
+              "failure": "把工具调用当无成本、奖励只看最终答案导致刷检索/乱检索，或环境泄漏答案。",
+              "questions": [
+                "FU06",
+                "S06"
+              ]
+            },
+            {
+              "id": "RSC-C42",
+              "title": "多代理编排、预算与安全边界",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.agentic",
+                "agt.multi.failure",
+                "app.prompt.injection"
+              ],
+              "statement": "设计查询规划/检索/阅读/综合/批评等角色与编排，处理错误传播、共享状态、预算分配、不可信网页内容与工具权限。",
+              "objective": "能画出多代理通信/证据流与失败隔离，定义每角色预算、输出契约、注入防护与人类审批点。",
+              "check": "对深度研究任务设计三角色编排与证据账本，并做一次“网页含提示注入”的红队演练。",
+              "failure": "角色越多越好、代理间无证据去重/校验、外部网页内容直接当指令执行。",
+              "questions": [
+                "SD06",
+                "S06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D7",
+      "title": "评估、实验与持续改进闭环",
+      "short": "评估实验",
+      "question": "如何知道系统真的好、为什么坏、改动是否真正改善线上价值？",
+      "summary": "覆盖分层评测集与组件/端到端指标、LLM 裁判与人评校准、忠实性/拒答/安全评估、在线 A/B/Interleaving、端到端失败归因、合成数据与抗污染压力测试。",
+      "modules": [
+        {
+          "id": "M7.1",
+          "title": "分层评测、裁判与质量评估",
+          "question": "测什么、谁来判、如何校准？",
+          "capabilities": [
+            {
+              "id": "RSC-C43",
+              "title": "分层评测集与检索/RAG 评测体系",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.eval",
+                "ev.eval.rag",
+                "ev.eval.theory"
+              ],
+              "statement": "构建来自真实查询与失败案例的分层评测集，定义组件（召回/排序/组装/生成）与端到端指标、切片与版本，并连成 CI 门禁。",
+              "objective": "能设计查询分层、样本量、标签来源与版本化，编写“检索损失 vs 生成损失”的归因规则。",
+              "check": "为一个上线 6 个月的 RAG 系统从日志抽样建 300 条分层评测集，写出覆盖切片、标注手册与回归门禁。",
+              "failure": "只用公开基准或合成问答，评测集与训练/索引调参泄漏，总体分掩盖关键切片退化。",
+              "questions": [
+                "FU04"
+              ]
+            },
+            {
+              "id": "RSC-C44",
+              "title": "LLM 裁判、人评与标注质量",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.eval.judge",
+                "ev.eval.human"
+              ],
+              "statement": "为相关性、忠实性、答案质量设计 rubric 与裁判提示，校准 LLM judge 的位置/长度/自我偏好并与人评一致性对齐。",
+              "objective": "能计算 Cohen/Fleiss κ 或一致率，设计盲评/位置随机化/多裁判投票与人工抽检方案。",
+              "check": "为一个 200 条的相关性评测设计人评+LLM 裁判流程，报告 κ、位置偏差与成本，并给出裁判不可用边界。",
+              "failure": "把 LLM 裁判当金标准不校准，标注无锚点/无试标，忽略标注者分歧与长尾题。",
+              "questions": [
+                "FU05",
+                "P05"
+              ]
+            },
+            {
+              "id": "RSC-C45",
+              "title": "忠实性、幻觉、拒答与安全评估",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.eval.generation",
+                "ev.eval.safety"
+              ],
+              "statement": "评估回答的声明级忠实性、引用正确性、拒答准确率/误拒率、上下文鲁棒性与安全/越权风险，按失败类型切片。",
+              "objective": "能设计 RGB 类噪声/拒答/反事实测试与声明级 P/R/F1，计算拒答混淆矩阵与安全门禁。",
+              "check": "构造包含干扰文档、错误前提、无答案与越权请求的 100 条测试集，报告四类拒答率与声明级指标。",
+              "failure": "只测答案准确率不测忠实性/拒答，把“多拒答”当安全提升。",
+              "questions": [
+                "P05",
+                "S04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M7.2",
+          "title": "在线实验、归因与鲁棒性测试",
+          "question": "如何从相关性证明到线上因果收益并防过拟合？",
+          "capabilities": [
+            {
+              "id": "RSC-C46",
+              "title": "在线 A/B、Interleaving 与长期效应",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.eval.stats",
+                "ev.eval.dynamic"
+              ],
+              "statement": "设计搜索/RAG 在线实验：分流单位、主要/护栏指标、样本量、A/B 与 interleaving、新奇/长期效应及线下线上不一致处理。",
+              "objective": "能选择实验设计、计算样本量与置信区间，解释用户/查询级分流、溢出效应与多重比较的陷阱。",
+              "check": "为一个日均 10 万查询的搜索改动设计 A/B（主要指标、样本量、护栏、时长）并说明如何与离线结果对照。",
+              "failure": "按会话不按用户随机、只看点击率、实验期过短/偷看、忽略长期满意度与网络效应。",
+              "questions": [
+                "D06",
+                "SD04"
+              ]
+            },
+            {
+              "id": "RSC-C47",
+              "title": "端到端失败归因与消融实验",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.experiment",
+                "ev.res.repro"
+              ],
+              "statement": "把一次答错/指标下降分解到解析、索引、查询理解、召回、排序、证据组装、生成、评测或权限，并设计最小消融实验。",
+              "objective": "能画出请求级 trace 与证据状态表，列假设/预测/判别实验，给出止损与根因修复顺序。",
+              "check": "给定一个“Top-k Recall 高但答案错”的案例集，用消融区分证据未进窗口、排序不当、生成不忠实与裁判错误。",
+              "failure": "看到指标下降就换 embedding/大模型，不做分组件定位与单变量消融。",
+              "questions": [
+                "FU04",
+                "S04"
+              ]
+            },
+            {
+              "id": "RSC-C48",
+              "title": "合成数据、污染与鲁棒性压力测试",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.eval.dynamic",
+                "fnd.ml.shift",
+                "ev.res.repro"
+              ],
+              "statement": "用合成查询/对抗改写扩充分层评测，检测训练/评测污染、分布偏移、对抗噪声与索引/模型版本变化下的稳健性。",
+              "objective": "能设计合成数据质量控制、污染检测与 OOD/对抗切片，区分“真正提升”与“数据泄漏/分布过拟合”。",
+              "check": "为领域 embedding 微调构造合成查询与“未见主题/拼写/多语言”压力集，报告域内/域外差距。",
+              "failure": "用 LLM 合成数据既训练又评测导致循环自证，忽略污染与分布漂移。",
+              "questions": [
+                "S02",
+                "D06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D8",
+      "title": "搜索/RAG 平台、治理与技术判断",
+      "short": "平台治理",
+      "question": "如何在十亿级、权限敏感、动态更新的真实环境中稳定、安全、经济地运营检索/RAG？",
+      "summary": "覆盖分布式索引/查询服务、容量/缓存/成本、多租户权限/隐私、容灾/新鲜度/一致性、投毒/注入防护、审计发布治理与自建/采购/技术路线判断。",
+      "modules": [
+        {
+          "id": "M8.1",
+          "title": "分布式索引、容量与成本",
+          "question": "系统如何扩展、保持新鲜且成本可控？",
+          "capabilities": [
+            {
+              "id": "RSC-C49",
+              "title": "分布式索引与查询服务架构",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.production",
+                "sys.inf.serving"
+              ],
+              "statement": "设计分片、副本、聚合、路由与查询执行：倒排段合并、向量分片、过滤下推、混合查询归并、在线/离线索引切换与容错。",
+              "objective": "能画出十亿级索引的分片/副本与查询链路，解释一致性、延迟、可用性与恢复时间之间的取舍。",
+              "check": "为一个 10 亿块、5 个租户、P95 500ms 的搜索/RAG 系统设计索引分片与查询归并，估算副本/容量/故障恢复。",
+              "failure": "单机向量库直接上线，忽略 shard 路由、结果合并、部分失败与索引重建时间。",
+              "questions": [
+                "SD01",
+                "SD02"
+              ]
+            },
+            {
+              "id": "RSC-C50",
+              "title": "容量规划、缓存与延迟/成本预算",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.production",
+                "sys.inf.engine",
+                "app.product.api"
+              ],
+              "statement": "按查询与语料增长估算 embedding/索引/召回/重排/生成/缓存容量与单位查询成本，设计预热、语义/结果缓存与预算拆分。",
+              "objective": "能建立延迟瀑布与容量账本（QPS×候选数×token/成本），计算扩缩容与缓存命中收益及失效/隔离风险。",
+              "check": "给定 QPS、查询类型与 P95 预算，计算 GPU/CPU/内存/存储与 LLM token 成本，并给出缓存与降级方案。",
+              "failure": "把平均查询当峰值、忽略多路改写/重排/生成耦合、缓存未按租户/版本隔离。",
+              "questions": [
+                "S03",
+                "SD01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M8.2",
+          "title": "权限、隐私、安全与可靠性",
+          "question": "如何在多租户与不可信语料下守住边界？",
+          "capabilities": [
+            {
+              "id": "RSC-C51",
+              "title": "多租户权限、隐私与访问隔离",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.production",
+                "ev.safe.privacy"
+              ],
+              "statement": "实现文档/块级 ACL、租户命名空间、权限过滤下推、成员推断/隐私防护、向量/结果缓存隔离与审计。",
+              "objective": "能识别“先检索后过滤”的泄露、嵌入反演/成员推断、跨租户缓存与日志风险，设计权限验证与审计测试。",
+              "check": "为一个企业知识库做权限威胁建模，列出索引、查询、缓存、生成、日志各层的控制与攻击用例。",
+              "failure": "权限只靠前端、结果缓存共享、管理员账号检索所有文档、日志记录敏感查询与证据原文。",
+              "questions": [
+                "S05",
+                "SD01"
+              ]
+            },
+            {
+              "id": "RSC-C52",
+              "title": "可靠性、容灾、新鲜度与一致性",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.production",
+                "sys.inf.reliability"
+              ],
+              "statement": "设计多副本/降级/超时/熔断、索引重放与备份、跨区域容灾，以及文档变更到索引/缓存/引用的新鲜度与一致性 SLA。",
+              "objective": "能定义新鲜度/删除传播指标与故障演练，设计部分失败时的降级链（跳过重排/缓存/静态索引）与重建流程。",
+              "check": "为索引损坏、向量服务超时、文档紧急撤权三个故障设计检测、止损、恢复与验证步骤。",
+              "failure": "只考虑服务可用不考虑相关性降级，删除后缓存仍召回，或没有索引重建演练。",
+              "questions": [
+                "S05",
+                "SD01"
+              ]
+            },
+            {
+              "id": "RSC-C53",
+              "title": "语料投毒、提示注入与供应链安全",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.production",
+                "app.prompt.injection",
+                "ev.safe.attack"
+              ],
+              "statement": "识别语料投毒、间接提示注入、恶意文档/链接、embedding 供应链与工具滥用，设计写入审计、来源可信度、隔离与输出防护。",
+              "objective": "能设计“检索内容不可信”的威胁模型与纵深防御，验证注入文档不会改变系统指令或泄露秘密。",
+              "check": "构造 20 个含间接注入/虚假引用的测试文档，验证检索后生成、引用与工具调用的防护与误报。",
+              "failure": "只在用户输入做注入过滤、把网页/文档文本直接当高优先级指令、来源无签名/审计。",
+              "questions": [
+                "S05",
+                "SD02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M8.3",
+          "title": "发布治理、审计与技术路线",
+          "question": "如何证明可发布、可审计、值得投入？",
+          "capabilities": [
+            {
+              "id": "RSC-C54",
+              "title": "评测发布治理、审计与合规证据",
+              "importance": "must",
+              "rating": [
+                0,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.production",
+                "ev.safe.governance"
+              ],
+              "statement": "把评测门禁、版本/变更记录、权限/隐私/安全审计、来源许可与可追溯引用嵌入发布流程，形成可复核的合规证据包。",
+              "objective": "能设计索引/模型/提示的版本化与灰度、回滚、评测门槛和审计事件，明确数据保留/删除与可解释性边界。",
+              "check": "为一个受监管企业设计 RAG 发布清单：版本、评测闸门、人工抽检、审计字段、事件响应与证据保存。",
+              "failure": "上线无版本台账、评测分数无法复现、引用不可追溯到源版本或忽略数据保留/删除义务。",
+              "questions": [
+                "SD01",
+                "FU05"
+              ]
+            },
+            {
+              "id": "RSC-C55",
+              "title": "技术路线、自建/采购与职业判断",
+              "importance": "elective",
+              "rating": [
+                0,
+                1,
+                2,
+                2
+              ],
+              "topics": [
+                "app.product.architecture",
+                "ev.res.method",
+                "app.rag.production"
+              ],
+              "statement": "在向量库/SaaS/自建、BM25/混合/长上下文/微调、规则/模型/Agent 之间做有证据的取舍，识别供应商声明与基准过拟合。",
+              "objective": "能把质量、延迟、成本、锁定、安全与团队能力放入决策矩阵，给出试点、成功标准、退出条件与残余风险。",
+              "check": "为一个“自建 vs 采购托管搜索/RAG 服务”的决策写 2 页备忘录，列出总成本、风险、验证计划与反转条件。",
+              "failure": "跟风上最新框架/模型，只看厂商基准或单价，不算迁移/锁定/运维/评测成本。",
+              "questions": [
+                "FU01",
+                "FU03",
+                "FU06"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "graph": {
+    "edges": [
+      {
+        "from": "RSC-C01",
+        "to": "RSC-C02",
+        "type": "hard",
+        "why": "相关性任务定义决定如何分词、加权与判断匹配"
+      },
+      {
+        "from": "RSC-C01",
+        "to": "RSC-C03",
+        "type": "hard",
+        "why": "没有相关性规范就无法定义评测标签"
+      },
+      {
+        "from": "RSC-C01",
+        "to": "RSC-C04",
+        "type": "hard",
+        "why": "文本表示服务于查询—文档相关性判断"
+      },
+      {
+        "from": "RSC-C01",
+        "to": "RSC-C05",
+        "type": "soft",
+        "why": "语言现象需在检索任务语境下解释"
+      },
+      {
+        "from": "RSC-C02",
+        "to": "RSC-C10",
+        "type": "hard",
+        "why": "倒排与词项打分是混合索引与查询执行的基础"
+      },
+      {
+        "from": "RSC-C02",
+        "to": "RSC-C18",
+        "type": "soft",
+        "why": "稀疏分数与行为是融合召回的对照基线"
+      },
+      {
+        "from": "RSC-C03",
+        "to": "RSC-C06",
+        "type": "hard",
+        "why": "指标定义是实验设计与显著性判断的前提"
+      },
+      {
+        "from": "RSC-C03",
+        "to": "RSC-C43",
+        "type": "hard",
+        "why": "评测体系必须建立在指标口径之上"
+      },
+      {
+        "from": "RSC-C03",
+        "to": "RSC-C46",
+        "type": "soft",
+        "why": "在线指标与离线指标需同口径对照"
+      },
+      {
+        "from": "RSC-C04",
+        "to": "RSC-C15",
+        "type": "hard",
+        "why": "双塔与对比学习建立在表示空间假设上"
+      },
+      {
+        "from": "RSC-C04",
+        "to": "RSC-C07",
+        "type": "soft",
+        "why": "表示选择影响解析产物如何被编码"
+      },
+      {
+        "from": "RSC-C05",
+        "to": "RSC-C19",
+        "type": "hard",
+        "why": "查询理解需处理分词、拼写、缩写与跨语言现象"
+      },
+      {
+        "from": "RSC-C05",
+        "to": "RSC-C07",
+        "type": "soft",
+        "why": "文档语言与格式影响解析和归一化"
+      },
+      {
+        "from": "RSC-C06",
+        "to": "RSC-C46",
+        "type": "hard",
+        "why": "在线实验需要抽样、显著性与停止规则"
+      },
+      {
+        "from": "RSC-C06",
+        "to": "RSC-C43",
+        "type": "hard",
+        "why": "评测集规模与结论都依赖统计推断"
+      },
+      {
+        "from": "RSC-C06",
+        "to": "RSC-C47",
+        "type": "hard",
+        "why": "归因实验需要对照、配对与不确定性意识"
+      },
+      {
+        "from": "RSC-C07",
+        "to": "RSC-C08",
+        "type": "hard",
+        "why": "分块必须以可靠解析与阅读顺序为前提"
+      },
+      {
+        "from": "RSC-C07",
+        "to": "RSC-C13",
+        "type": "hard",
+        "why": "页面/区域视觉索引依赖版面定位"
+      },
+      {
+        "from": "RSC-C07",
+        "to": "RSC-C37",
+        "type": "hard",
+        "why": "多模态检索首先要能解析页面与图表"
+      },
+      {
+        "from": "RSC-C07",
+        "to": "RSC-C14",
+        "type": "soft",
+        "why": "表格/图谱抽取依赖结构化解析"
+      },
+      {
+        "from": "RSC-C08",
+        "to": "RSC-C09",
+        "type": "hard",
+        "why": "块 ID、标题与上下文是索引 schema 的核心字段"
+      },
+      {
+        "from": "RSC-C08",
+        "to": "RSC-C15",
+        "type": "soft",
+        "why": "分块粒度影响可训练的正负样本"
+      },
+      {
+        "from": "RSC-C08",
+        "to": "RSC-C32",
+        "type": "soft",
+        "why": "证据单元形态决定后续组装与压缩"
+      },
+      {
+        "from": "RSC-C09",
+        "to": "RSC-C10",
+        "type": "hard",
+        "why": "元数据/权限字段决定索引与过滤 schema"
+      },
+      {
+        "from": "RSC-C09",
+        "to": "RSC-C12",
+        "type": "hard",
+        "why": "版本/权限/来源是增量更新的键"
+      },
+      {
+        "from": "RSC-C09",
+        "to": "RSC-C51",
+        "type": "hard",
+        "why": "权限字段与租户隔离必须在索引层落地"
+      },
+      {
+        "from": "RSC-C10",
+        "to": "RSC-C11",
+        "type": "hard",
+        "why": "选 ANN 前要理解它与倒排/正排/过滤的组合"
+      },
+      {
+        "from": "RSC-C10",
+        "to": "RSC-C18",
+        "type": "hard",
+        "why": "多路召回需要混合索引与统一候选表示"
+      },
+      {
+        "from": "RSC-C10",
+        "to": "RSC-C49",
+        "type": "hard",
+        "why": "分布式搜索需要倒排/正排/向量与过滤统一执行"
+      },
+      {
+        "from": "RSC-C10",
+        "to": "RSC-C12",
+        "type": "soft",
+        "why": "段/索引结构决定更新与删除方式"
+      },
+      {
+        "from": "RSC-C11",
+        "to": "RSC-C49",
+        "type": "hard",
+        "why": "十亿级查询服务依赖 ANN 分片/路由与聚合"
+      },
+      {
+        "from": "RSC-C11",
+        "to": "RSC-C50",
+        "type": "hard",
+        "why": "向量索引内存与延迟决定容量/成本模型"
+      },
+      {
+        "from": "RSC-C11",
+        "to": "RSC-C17",
+        "type": "soft",
+        "why": "多向量索引依赖 ANN/压缩技术"
+      },
+      {
+        "from": "RSC-C12",
+        "to": "RSC-C49",
+        "type": "soft",
+        "why": "在线切换与删除传播需分布式索引协同"
+      },
+      {
+        "from": "RSC-C12",
+        "to": "RSC-C51",
+        "type": "soft",
+        "why": "撤权与删除必须传播到索引和缓存"
+      },
+      {
+        "from": "RSC-C12",
+        "to": "RSC-C52",
+        "type": "hard",
+        "why": "新鲜度与一致性是可靠性的核心"
+      },
+      {
+        "from": "RSC-C13",
+        "to": "RSC-C37",
+        "type": "hard",
+        "why": "视觉索引与页面编码是视觉检索的实现基础"
+      },
+      {
+        "from": "RSC-C13",
+        "to": "RSC-C38",
+        "type": "hard",
+        "why": "多模态融合依赖可定位的页面/区域证据"
+      },
+      {
+        "from": "RSC-C14",
+        "to": "RSC-C36",
+        "type": "hard",
+        "why": "结构化检索路由需要图/树/表格索引"
+      },
+      {
+        "from": "RSC-C14",
+        "to": "RSC-C49",
+        "type": "soft",
+        "why": "结构化与文本索引需在同一查询层协同"
+      },
+      {
+        "from": "RSC-C15",
+        "to": "RSC-C16",
+        "type": "hard",
+        "why": "领域后训练建立在双塔对比学习之上"
+      },
+      {
+        "from": "RSC-C15",
+        "to": "RSC-C17",
+        "type": "hard",
+        "why": "多向量/后期交互扩展查询-文档交互"
+      },
+      {
+        "from": "RSC-C15",
+        "to": "RSC-C18",
+        "type": "hard",
+        "why": "稠密召回是混合融合的一路"
+      },
+      {
+        "from": "RSC-C15",
+        "to": "RSC-C22",
+        "type": "hard",
+        "why": "生成式检索需理解表示学习与检索目标"
+      },
+      {
+        "from": "RSC-C15",
+        "to": "RSC-C24",
+        "type": "soft",
+        "why": "双塔编码器常作重排候选生成或蒸馏教师"
+      },
+      {
+        "from": "RSC-C16",
+        "to": "RSC-C22",
+        "type": "soft",
+        "why": "领域数据与训练流程支撑生成式检索试点"
+      },
+      {
+        "from": "RSC-C16",
+        "to": "RSC-C28",
+        "type": "soft",
+        "why": "领域适配数据可服务于 LLM 排序训练"
+      },
+      {
+        "from": "RSC-C16",
+        "to": "RSC-C41",
+        "type": "soft",
+        "why": "搜索 Agent 训练常需先做监督/检索适配"
+      },
+      {
+        "from": "RSC-C17",
+        "to": "RSC-C18",
+        "type": "soft",
+        "why": "学习型稀疏/多向量可作为融合的另一路"
+      },
+      {
+        "from": "RSC-C17",
+        "to": "RSC-C24",
+        "type": "soft",
+        "why": "多向量与 cross-encoder 各有精度/成本位置"
+      },
+      {
+        "from": "RSC-C19",
+        "to": "RSC-C18",
+        "type": "soft",
+        "why": "意图/实体指导多路召回与路由"
+      },
+      {
+        "from": "RSC-C19",
+        "to": "RSC-C20",
+        "type": "hard",
+        "why": "改写与扩展需以纠错/意图理解为输入"
+      },
+      {
+        "from": "RSC-C19",
+        "to": "RSC-C21",
+        "type": "hard",
+        "why": "查询分解依赖意图与实体结构"
+      },
+      {
+        "from": "RSC-C19",
+        "to": "RSC-C39",
+        "type": "soft",
+        "why": "Agent 工具参数需实体/约束解析"
+      },
+      {
+        "from": "RSC-C20",
+        "to": "RSC-C21",
+        "type": "hard",
+        "why": "改写是查询分解与规划的基本操作"
+      },
+      {
+        "from": "RSC-C20",
+        "to": "RSC-C18",
+        "type": "soft",
+        "why": "改写/扩展与多路召回联动"
+      },
+      {
+        "from": "RSC-C20",
+        "to": "RSC-C40",
+        "type": "soft",
+        "why": "多跳检索需要迭代改写查询"
+      },
+      {
+        "from": "RSC-C21",
+        "to": "RSC-C39",
+        "type": "hard",
+        "why": "Agent 循环需要查询规划与拆分"
+      },
+      {
+        "from": "RSC-C21",
+        "to": "RSC-C40",
+        "type": "hard",
+        "why": "多跳证据追踪依赖子问题规划"
+      },
+      {
+        "from": "RSC-C21",
+        "to": "RSC-C42",
+        "type": "soft",
+        "why": "多代理编排需要任务规划与角色分工"
+      },
+      {
+        "from": "RSC-C22",
+        "to": "RSC-C28",
+        "type": "hard",
+        "why": "生成式排序/检索需要生成模型与校准"
+      },
+      {
+        "from": "RSC-C22",
+        "to": "RSC-C41",
+        "type": "soft",
+        "why": "生成式检索与搜索策略学习共享端到端训练思想"
+      },
+      {
+        "from": "RSC-C23",
+        "to": "RSC-C24",
+        "type": "hard",
+        "why": "重排模型必须放进级联与延迟预算中"
+      },
+      {
+        "from": "RSC-C23",
+        "to": "RSC-C25",
+        "type": "hard",
+        "why": "LTR 特征、样本与训练依赖级联位置"
+      },
+      {
+        "from": "RSC-C23",
+        "to": "RSC-C27",
+        "type": "soft",
+        "why": "多目标融合需要先确定漏斗各层职责"
+      },
+      {
+        "from": "RSC-C23",
+        "to": "RSC-C50",
+        "type": "soft",
+        "why": "重排成本是查询成本的重要组成"
+      },
+      {
+        "from": "RSC-C24",
+        "to": "RSC-C28",
+        "type": "hard",
+        "why": "LLM/cross-encoder 重排是生成式排序的基础"
+      },
+      {
+        "from": "RSC-C24",
+        "to": "RSC-C46",
+        "type": "soft",
+        "why": "重排改动需在线 A/B 验证"
+      },
+      {
+        "from": "RSC-C25",
+        "to": "RSC-C26",
+        "type": "hard",
+        "why": "LTR 目标与特征需要处理位置/选择偏差"
+      },
+      {
+        "from": "RSC-C25",
+        "to": "RSC-C27",
+        "type": "hard",
+        "why": "多目标排序建立在排序学习/重排之上"
+      },
+      {
+        "from": "RSC-C25",
+        "to": "RSC-C28",
+        "type": "hard",
+        "why": "生成式排序需与判别式 LTR 对照"
+      },
+      {
+        "from": "RSC-C26",
+        "to": "RSC-C27",
+        "type": "soft",
+        "why": "点击去偏影响多目标的训练信号"
+      },
+      {
+        "from": "RSC-C26",
+        "to": "RSC-C48",
+        "type": "soft",
+        "why": "偏差/漂移是鲁棒性评估的一类"
+      },
+      {
+        "from": "RSC-C27",
+        "to": "RSC-C46",
+        "type": "soft",
+        "why": "多目标权衡需要在线实验验证长期价值"
+      },
+      {
+        "from": "RSC-C27",
+        "to": "RSC-C54",
+        "type": "soft",
+        "why": "多目标权重/约束需要治理留痕"
+      },
+      {
+        "from": "RSC-C28",
+        "to": "RSC-C46",
+        "type": "soft",
+        "why": "生成式排序需通过在线实验和回退守住稳定"
+      },
+      {
+        "from": "RSC-C28",
+        "to": "RSC-C41",
+        "type": "soft",
+        "why": "生成式排序与搜索 Agent 训练可共享 LLM 能力"
+      },
+      {
+        "from": "RSC-C29",
+        "to": "RSC-C30",
+        "type": "hard",
+        "why": "联合训练与适配是在选定 RAG 架构上的改进"
+      },
+      {
+        "from": "RSC-C29",
+        "to": "RSC-C31",
+        "type": "hard",
+        "why": "上下文预算由 RAG 架构和任务决定"
+      },
+      {
+        "from": "RSC-C29",
+        "to": "RSC-C32",
+        "type": "hard",
+        "why": "证据组装是 RAG 管线的关键环节"
+      },
+      {
+        "from": "RSC-C29",
+        "to": "RSC-C39",
+        "type": "hard",
+        "why": "Agentic 检索是 RAG 的循环化扩展"
+      },
+      {
+        "from": "RSC-C29",
+        "to": "RSC-C43",
+        "type": "hard",
+        "why": "没有 RAG 架构无法定义组件评测"
+      },
+      {
+        "from": "RSC-C30",
+        "to": "RSC-C34",
+        "type": "soft",
+        "why": "微调模型可能改变拒答/验证行为"
+      },
+      {
+        "from": "RSC-C30",
+        "to": "RSC-C35",
+        "type": "soft",
+        "why": "生成不忠实与训练数据分布相关"
+      },
+      {
+        "from": "RSC-C30",
+        "to": "RSC-C41",
+        "type": "soft",
+        "why": "检索增强训练与搜索策略学习可互证"
+      },
+      {
+        "from": "RSC-C31",
+        "to": "RSC-C32",
+        "type": "hard",
+        "why": "证据组装必须在上下文预算内进行"
+      },
+      {
+        "from": "RSC-C31",
+        "to": "RSC-C40",
+        "type": "soft",
+        "why": "多跳迭代需要管理不断增长的上下文"
+      },
+      {
+        "from": "RSC-C31",
+        "to": "RSC-C35",
+        "type": "soft",
+        "why": "长上下文位置/噪声会影响忠实性"
+      },
+      {
+        "from": "RSC-C32",
+        "to": "RSC-C33",
+        "type": "hard",
+        "why": "引用必须指向被选入上下文的证据"
+      },
+      {
+        "from": "RSC-C32",
+        "to": "RSC-C34",
+        "type": "hard",
+        "why": "验证依赖送入上下文的证据集合"
+      },
+      {
+        "from": "RSC-C32",
+        "to": "RSC-C35",
+        "type": "hard",
+        "why": "上下文噪声是幻觉的重要来源"
+      },
+      {
+        "from": "RSC-C33",
+        "to": "RSC-C34",
+        "type": "soft",
+        "why": "引用是事实验证与归因的入口"
+      },
+      {
+        "from": "RSC-C33",
+        "to": "RSC-C45",
+        "type": "hard",
+        "why": "引用正确性是忠实性/安全评估维度"
+      },
+      {
+        "from": "RSC-C33",
+        "to": "RSC-C54",
+        "type": "soft",
+        "why": "可追溯引用是审计证据的一部分"
+      },
+      {
+        "from": "RSC-C34",
+        "to": "RSC-C35",
+        "type": "hard",
+        "why": "冲突与证据不足的判断影响不确定性表达"
+      },
+      {
+        "from": "RSC-C34",
+        "to": "RSC-C45",
+        "type": "hard",
+        "why": "拒答/冲突测试是安全与忠实评估的一部分"
+      },
+      {
+        "from": "RSC-C34",
+        "to": "RSC-C48",
+        "type": "soft",
+        "why": "冲突/错误前提需纳入鲁棒性压力测试"
+      },
+      {
+        "from": "RSC-C35",
+        "to": "RSC-C48",
+        "type": "soft",
+        "why": "幻觉与校准测试属于鲁棒性评估"
+      },
+      {
+        "from": "RSC-C35",
+        "to": "RSC-C54",
+        "type": "soft",
+        "why": "不确定性表达需符合发布治理规范"
+      },
+      {
+        "from": "RSC-C36",
+        "to": "RSC-C38",
+        "type": "soft",
+        "why": "结构化证据可与多模态证据联合"
+      },
+      {
+        "from": "RSC-C36",
+        "to": "RSC-C42",
+        "type": "soft",
+        "why": "结构化查询可作为多代理工具"
+      },
+      {
+        "from": "RSC-C36",
+        "to": "RSC-C49",
+        "type": "soft",
+        "why": "图/树/表索引需纳入平台容量规划"
+      },
+      {
+        "from": "RSC-C37",
+        "to": "RSC-C38",
+        "type": "hard",
+        "why": "视觉检索结果是多模态证据融合的输入"
+      },
+      {
+        "from": "RSC-C38",
+        "to": "RSC-C45",
+        "type": "soft",
+        "why": "多模态证据错配会造成幻觉/引用错误"
+      },
+      {
+        "from": "RSC-C39",
+        "to": "RSC-C40",
+        "type": "hard",
+        "why": "Agent 循环需要逐步推理与证据追踪"
+      },
+      {
+        "from": "RSC-C39",
+        "to": "RSC-C41",
+        "type": "hard",
+        "why": "搜索策略学习以可调用检索工具循环为载体"
+      },
+      {
+        "from": "RSC-C39",
+        "to": "RSC-C42",
+        "type": "hard",
+        "why": "多代理编排建立在工具调用接口上"
+      },
+      {
+        "from": "RSC-C40",
+        "to": "RSC-C41",
+        "type": "soft",
+        "why": "多跳轨迹可作为 RL 过程奖励/监督来源"
+      },
+      {
+        "from": "RSC-C40",
+        "to": "RSC-C42",
+        "type": "soft",
+        "why": "多代理分别承担子问题检索与综合"
+      },
+      {
+        "from": "RSC-C41",
+        "to": "RSC-C42",
+        "type": "soft",
+        "why": "学习型搜索策略可嵌入多代理/单代理"
+      },
+      {
+        "from": "RSC-C42",
+        "to": "RSC-C53",
+        "type": "soft",
+        "why": "多代理共享不可信外部内容放大注入风险"
+      },
+      {
+        "from": "RSC-C43",
+        "to": "RSC-C44",
+        "type": "soft",
+        "why": "评测集与 rubric 是裁判/人评的输入"
+      },
+      {
+        "from": "RSC-C43",
+        "to": "RSC-C47",
+        "type": "hard",
+        "why": "失败归因依赖分层评测集与组件指标"
+      },
+      {
+        "from": "RSC-C43",
+        "to": "RSC-C48",
+        "type": "hard",
+        "why": "污染/鲁棒性测试是评测体系的一部分"
+      },
+      {
+        "from": "RSC-C43",
+        "to": "RSC-C54",
+        "type": "hard",
+        "why": "发布门禁需要稳定的分层评测结果"
+      },
+      {
+        "from": "RSC-C44",
+        "to": "RSC-C45",
+        "type": "soft",
+        "why": "人工/裁判校准支撑忠实性与安全评估"
+      },
+      {
+        "from": "RSC-C44",
+        "to": "RSC-C46",
+        "type": "soft",
+        "why": "评测标注一致性影响在线指标解释"
+      },
+      {
+        "from": "RSC-C45",
+        "to": "RSC-C48",
+        "type": "soft",
+        "why": "幻觉/拒答测试需纳入鲁棒性压力集"
+      },
+      {
+        "from": "RSC-C45",
+        "to": "RSC-C54",
+        "type": "soft",
+        "why": "安全与忠实性门禁进入发布治理"
+      },
+      {
+        "from": "RSC-C46",
+        "to": "RSC-C47",
+        "type": "hard",
+        "why": "在线实验是验证归因后因果收益的最终步骤"
+      },
+      {
+        "from": "RSC-C46",
+        "to": "RSC-C54",
+        "type": "soft",
+        "why": "灰度/实验策略需要发布治理"
+      },
+      {
+        "from": "RSC-C47",
+        "to": "RSC-C48",
+        "type": "soft",
+        "why": "归因发现的外推失败需补鲁棒性测试"
+      },
+      {
+        "from": "RSC-C47",
+        "to": "RSC-C54",
+        "type": "soft",
+        "why": "归因和修复记录需要纳入审计与发布证据"
+      },
+      {
+        "from": "RSC-C48",
+        "to": "RSC-C54",
+        "type": "soft",
+        "why": "压力测试结果进入发布风险评估"
+      },
+      {
+        "from": "RSC-C49",
+        "to": "RSC-C50",
+        "type": "hard",
+        "why": "容量与缓存取决于分布式索引/查询架构"
+      },
+      {
+        "from": "RSC-C49",
+        "to": "RSC-C52",
+        "type": "hard",
+        "why": "分片/副本的一致性决定容灾与新鲜度"
+      },
+      {
+        "from": "RSC-C49",
+        "to": "RSC-C55",
+        "type": "soft",
+        "why": "架构现状影响自建/采购判断"
+      },
+      {
+        "from": "RSC-C50",
+        "to": "RSC-C52",
+        "type": "soft",
+        "why": "容量余量与降级依赖成本/延迟预算"
+      },
+      {
+        "from": "RSC-C50",
+        "to": "RSC-C55",
+        "type": "soft",
+        "why": "单位成功查询成本是技术路线决策输入"
+      },
+      {
+        "from": "RSC-C51",
+        "to": "RSC-C52",
+        "type": "soft",
+        "why": "权限/隐私要求会约束容灾复制与缓存"
+      },
+      {
+        "from": "RSC-C51",
+        "to": "RSC-C53",
+        "type": "hard",
+        "why": "投毒/注入防护建立在权限与隔离之上"
+      },
+      {
+        "from": "RSC-C51",
+        "to": "RSC-C54",
+        "type": "hard",
+        "why": "隐私/权限控制是合规审计证据"
+      },
+      {
+        "from": "RSC-C52",
+        "to": "RSC-C54",
+        "type": "soft",
+        "why": "可靠性/SLA 记录属于治理证据"
+      },
+      {
+        "from": "RSC-C52",
+        "to": "RSC-C55",
+        "type": "soft",
+        "why": "可用性与恢复成本影响架构路线"
+      },
+      {
+        "from": "RSC-C53",
+        "to": "RSC-C54",
+        "type": "soft",
+        "why": "安全事件与红队结果进入发布风险台账"
+      },
+      {
+        "from": "RSC-C54",
+        "to": "RSC-C55",
+        "type": "soft",
+        "why": "治理/审计约束技术路线选择"
+      }
+    ]
+  }
+}

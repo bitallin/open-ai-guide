@@ -2,7 +2,7 @@
 uid: app.rag.rerank
 kind: topic
 title: 重排与学习排序
-description: 从交叉编码器、学习排序、LLM 列表重排到多阶段管线预算，解释如何用有限算力把候选集精炼为可信证据，并给出可手算的复杂度、延迟与召回边界。
+description: 从交叉编码器、学习排序、LLM 列表重排到多阶段管线预算与线上反馈去偏，解释如何用有限算力把候选集精炼为可信证据，并给出可手算的复杂度、延迟、位置偏差与召回边界。
 reviewed: "2026-12-25"
 status: published
 ---
@@ -17,10 +17,11 @@ status: published
 2. 写出点式、配对与列表式 LTR 目标以及 RankNet、LambdaRank、LambdaMART 的公式与梯度。
 3. 说明 RankGPT 滑动窗口、位置偏置、多轮聚合与 Rank-R1 推理式重排的机制和成本边界。
 4. 设计召回—粗排—精排—重排—证据选择的级联管线，按预算分配候选数并监控逐阶段指标。
+5. 解释点击日志的位置/展示/策略偏差，写出 IPS/无偏 LTR 基本公式并设计去偏与反馈实验。
 
-## 知识树：四个单元的分工
+## 知识树：五个单元的分工
 
-四个单元按“单对模型 → 训练目标 → 生成式重排 → 系统管线”递进，前一单元的输出是后一单元的输入。
+五个单元按“单对模型 → 训练目标 → 生成式重排 → 系统管线 → 反馈偏差与无偏学习”递进，前一单元的输出是后一单元的输入。
 
 | 顺序 | 知识单元 | 核心问题 | 产出与边界 |
 | --- | --- | --- | --- |
@@ -28,10 +29,11 @@ status: published
 | 2 | [学习排序：点式、配对与列表目标](unit:app.rag.rerank.ltr) | 如何用监督或弱信号学习排序？ | RankNet/LambdaRank/LambdaMART、点击偏差与冷启动 |
 | 3 | [LLM 重排与列表式提示](unit:app.rag.rerank.llm) | 如何让 LLM 直接读列表并输出排列？ | RankGPT 滑动窗口、位置偏置、Rank-R1 与成本 |
 | 4 | [多阶段检索与重排管线](unit:app.rag.rerank.pipeline) | 如何在延迟与候选预算内组合阶段？ | 级联预算、召回上限、阈值与逐阶段监控 |
+| 5 | [排序反馈中的位置偏差、点击模型与无偏学习](unit:app.rag.rerank.bias) | 点击为何有偏？如何用 IPS/点击模型/随机探索做无偏排序？ | 位置/选择/信任偏差、倾向加权方差、随机化与人工锚点、反馈回路 |
 
 <figure class="theory-figure">
 <svg viewBox="0 0 720 120" role="img" aria-labelledby="rr-map-title rr-map-desc" xmlns="http://www.w3.org/2000/svg">
-<title id="rr-map-title">重排主题四单元</title>
+<title id="rr-map-title">重排主题：四单元主线与反馈去偏扩展</title>
 <desc id="rr-map-desc">交叉编码器、学习排序、LLM 重排与多阶段管线依次衔接。</desc>
 <defs><marker id="rr-map-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#586779"/></marker></defs>
 <g font-family="sans-serif" font-size="12" fill="#152234">
@@ -44,7 +46,7 @@ status: published
 <path d="M168 58 H188"/><path d="M352 58 H372"/><path d="M536 58 H556"/>
 </g>
 </svg>
-<figcaption>图 1：四个单元从逐对打分递进到训练目标、生成式列表重排与管线预算。</figcaption>
+<figcaption>图 1：四个主线单元从逐对打分递进到训练目标、生成式列表重排与管线预算；第五单元补充线上反馈的位置偏差与无偏学习。</figcaption>
 </figure>
 
 边界：首轮召回、查询改写与多路融合属于 [信息检索基础](topic:app.rag.ir)、[稠密检索与表示](topic:app.rag.dense) 与 [混合检索与查询理解](topic:app.rag.hybrid)；ANN 索引属于 [向量索引与近似最近邻](topic:app.rag.ann)；本主题假设候选列表已经产生，只讨论候选之上的精炼、学习与预算。引用、核验与拒答归 [证据核验、引用与幻觉](topic:app.rag.grounded)，评估归 [检索与 RAG 评估](topic:app.rag.eval)，删除、权限与缓存归 [生产化与治理](topic:app.rag.production)。
@@ -81,5 +83,6 @@ status: published
 2. [学习排序：点式、配对与列表目标](unit:app.rag.rerank.ltr)：写出三类目标与 LambdaRank 梯度，手算 nDCG/ΔNDCG 与 IPS 校正。
 3. [LLM 重排与列表式提示](unit:app.rag.rerank.llm)：复算窗口调用与费用，说明位置偏置、聚合、解析失败与推理式重排边界。
 4. [多阶段检索与重排管线](unit:app.rag.rerank.pipeline)：按预算拆解阶段、计算召回上限与阈值证据集，设计逐阶段监控。
+5. [排序反馈中的位置偏差、点击模型与无偏学习](unit:app.rag.rerank.bias)：手算两位置 IPS 校正与权重方差，比较 PBM/级联/随机交换，设计日志字段、去偏训练与反馈回路监控。
 
 检查方式：给定查询集、首阶段 Recall@100、延迟与模型配置，能否在十分钟内写出候选上限、重排延迟下界、召回上限与阈值方案？能否解释“Recall@100 很高但答案仍错”“LLM 重排使 p95 超标”“跨域分数偏低”？完成标准是复算手算示例并说清前提。

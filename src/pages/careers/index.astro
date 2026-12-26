@@ -12,6 +12,7 @@ import { careerHref as researcherHref, profile as researcherProfile, validateCar
 import { careerHref as multimodalHref, profile as multimodalProfile, validateCareer as validateMultimodal } from '../../lib/careers-multimodal'
 import { careerHref as aiInfraHref, profile as aiInfraProfile, validateCareer as validateAiInfra } from '../../lib/careers-aiinfra'
 import { careerHref as inferenceHref, profile as inferenceProfile, validateCareer as validateInference } from '../../lib/careers-inference'
+import { careerHref as ragHref, profile as ragProfile, validateCareer as validateRag } from '../../lib/careers-rag'
 import { url } from '../../lib/knowledge'
 const report = validateCareer()
 const s = report.stats
@@ -35,6 +36,8 @@ const aiInfraReport = validateAiInfra()
 const ais = aiInfraReport.stats
 const inferenceReport = validateInference()
 const ios = inferenceReport.stats
+const ragReport = validateRag()
+const rgs = ragReport.stats
 const guides = [
   {
     href: careerHref(), updated: profile.updated, title: profile.title, english: profile.english,
@@ -245,6 +248,25 @@ const guides = [
     use: ['本科生/转岗、ML/CV/NLP 算法工程师、预训练/后训练/RL 工程师、数据/标注/内容运营或推理/Infra/系统工程师，共享多模态底座但入口不同', '把“会跑 CLIP/LLaVA/扩散脚本或调榜单分数”当成多模态能力', '数据配方与消融、VLM/生成训练方案、分层评估与安全红队、RL 后训练与推理服务容量估算'],
     path: url('paths/multimodal/'),
   },
+  {
+    href: ragHref(), updated: ragProfile.updated, title: ragProfile.title, english: ragProfile.english,
+    tagline: ragProfile.tagline, summary: ragProfile.summary, stats: rgs,
+    features: [
+      ['岗位全景', '检索/RAG 质量、证据与成本定位，与模型/训练/推理/应用/数据/安全的边界、八步工作流、交付物、指标与 2024–2026 趋势。'],
+      ['能力模型', `${rgs.domains} 个领域 → ${rgs.modules} 个模块 → ${rgs.capabilities} 项能力 → 可验证目标与四级资历标准。`],
+      ['知识树', '必学、重点、进阶、选修，以及每项能力的知识主题/单元支撑与深度。'],
+      ['技术演进', '从词项检索与 TREC 评测、学习排序与稠密检索、RAG 证据链，到多模态/Agentic 与平台治理的六阶段主线与四条并行路线。'],
+      ['先修图', '检索基础、索引 ANN、表示查询、排序反馈、RAG 证据、结构化/多模态/Agentic、评估实验与平台治理的依赖、闭包与断层补救。'],
+      ['学习路线', '五种基础入口（零基础/转岗、后端/数据/平台工程、搜索/推荐/传统 IR、NLP/LLM/多模态、产品/知识管理/评测运营）、八阶段门禁与 15 题起点诊断。'],
+      ['能力矩阵', `${rgs.capabilities} 项能力在 L1–L4 的掌握要求、检验任务与典型面试题。`],
+      ['学习成果', '每阶段能解释、推导、分析、比较与判断什么，以及可观察门禁。'],
+      ['面试体系', `${rgs.questions} 道六类题、结构化答案与 12 个手算公式/6 道推导、追问、陷阱、来源与评分表。`],
+      ['研究前沿', `${rgs.frontier} 个前沿专题、证据、开放问题、观察信号与持续学习回路。`],
+      ['调研证据', '30 条 A 级官方岗位原文、通用与特定条件区分、覆盖统计（6 个新增知识单元）与真实局限。'],
+    ],
+    use: ['搜索/推荐/传统 IR、NLP/LLM/多模态算法、后端/数据/平台工程或产品/知识管理/评测运营背景，共享检索与证据底座但入口不同', '把“会搭向量库/跑 RAG 框架/调 embedding 榜单”当成 RAG 与搜索能力', '分层评测与标签、召回/排序消融、忠实性/引用/拒答证据、在线实验与权限/删除/容量治理报告'],
+    path: url('paths/rag-search/'),
+  },
 ]
 ---
 
@@ -252,10 +274,10 @@ const guides = [
   <div class="wrap hub-section career-index">
     <Breadcrumbs items={[{ label: '首页', href: url() }, { label: '岗位职业指南' }]} />
     <header class="career-page-head">
-      <p class="eyebrow">职业指南 · 2026-12 · 十一份完整指南</p>
+      <p class="eyebrow">职业指南 · 2026-12 · 十二份完整指南</p>
       <h1>从知识到岗位：把全站知识组织成可执行的能力路径</h1>
       <p class="lead">
-        岗位路径回答“学哪些主题”；职业指南进一步回答“为什么学、学到什么程度、按什么顺序学、如何证明自己会用，以及不同知识如何共同解决真实工作问题”。十一份指南覆盖预训练、Agent 应用、Agent Harness、Agent Infra、大模型数据工程、大模型后训练工程、强化学习工程、大模型算法研究、多模态算法工程、AI Infra 与推理优化，全部复用全站唯一知识主题，不复制教材正文。
+        岗位路径回答“学哪些主题”；职业指南进一步回答“为什么学、学到什么程度、按什么顺序学、如何证明自己会用，以及不同知识如何共同解决真实工作问题”。十二份指南覆盖预训练、Agent 应用、Agent Harness、Agent Infra、大模型数据工程、大模型后训练工程、强化学习工程、大模型算法研究、多模态算法工程、AI Infra、推理优化与 RAG 与搜索算法工程，全部复用全站唯一知识主题，不复制教材正文。
       </p>
     </header>
 
@@ -304,15 +326,15 @@ const guides = [
     <section class="career-section career-callout">
       <h2>如何使用</h2>
       <div class="career-three">
-        <div><span>01</span><h3>先定位</h3><p>读岗位全景与边界，判断你面对的是研究型、系统型、应用交付型、执行控制层（Harness）、多租户执行平台（Infra）、数据资产型（数据工程师）模型能力与行为塑造型（后训练工程师）、策略/环境/系统/评估型的强化学习工程岗位，把硬件、内核、并行、集群、推理与 RL 运行时连成可靠算力平台的 AI Infra 岗位，还是围绕 KV/调度/量化/解码/PD/容量在 SLO、质量与成本之间做验证的推理优化岗位；它们共享底座，但深度与产出不同。</p></div>
+        <div><span>01</span><h3>先定位</h3><p>读岗位全景与边界，判断你面对的是研究型、系统型、应用交付型、执行控制层（Harness）、多租户执行平台（Infra）、数据资产型（数据工程师）模型能力与行为塑造型（后训练工程师）、策略/环境/系统/评估型的强化学习工程岗位，把硬件、内核、并行、集群、推理与 RL 运行时连成可靠算力平台的 AI Infra 岗位，围绕 KV/调度/量化/解码/PD/容量在 SLO、质量与成本之间做验证的推理优化岗位，还是以召回/排序质量、引用与忠实性、P95、权限与单位成功查询成本验收的 RAG 与搜索算法岗位；它们共享底座，但深度与产出不同。</p></div>
         <div><span>02</span><h3>再做诊断</h3><p>用学习路线页的起点诊断确定入口，选择与你背景最接近的路线；不要从第一页盲目顺序读。</p></div>
         <div><span>03</span><h3>用产出验收</h3><p>每个阶段都有“能解释/推导/分析/比较/判断”的成果与门禁；以数据卡/审计报告、消融与配比实验、管线与回填设计、标注质检，可复现后训练配方、奖励/验证器审计、评估与发布证据，或性能/容量模型、基准/故障注入、RTO/goodput 与 TCO 报告证明掌握。</p></div>
       </div>
-      <p class="career-note">当前已完成预训练、Agent 应用、Agent Harness、Agent Infra、大模型数据工程、大模型后训练工程、强化学习工程、大模型算法研究、多模态算法工程、AI Infra 与推理优化十一份指南；其他岗位的职业指南尚未建设，<a href={url('paths/')}>全部岗位路径</a> 仍可作为学习主题与先修闭包的入口。</p>
+      <p class="career-note">当前已完成预训练、Agent 应用、Agent Harness、Agent Infra、大模型数据工程、大模型后训练工程、强化学习工程、大模型算法研究、多模态算法工程、AI Infra、推理优化与 RAG 与搜索算法共十二份指南；其他岗位的职业指南尚未建设，<a href={url('paths/')}>全部岗位路径</a> 仍可作为学习主题与先修闭包的入口。</p>
     </section>
 
     <aside class="ref-links" data-pagefind-ignore>
-      继续探索 <a href={url('careers/inference-engineer/')}>推理优化工程师职业指南</a> <a href={url('paths/inference/')}>推理优化岗位路径卡</a> <a href={url('learn/systems/inf/')}>大模型推理系统</a> <a href={url('careers/ai-infra-engineer/')}>AI Infra 工程师职业指南</a> <a href={url('paths/ai-infra/')}>AI Infra 岗位路径卡</a> <a href={url('learn/systems/')}>系统与基础设施知识</a> <a href={url('paths/pretraining/')}>预训练岗位路径卡</a> <a href={url('paths/agent-app/')}>Agent 应用岗位路径卡</a> <a href={url('paths/agent-harness/')}>Agent Harness 岗位路径卡</a> <a href={url('paths/agent-infra/')}>Agent Infra 岗位路径卡</a> <a href={url('careers/data-engineer/')}>大模型数据工程师职业指南</a> <a href={url('paths/data/')}>数据工程师岗位路径卡</a> <a href={url('careers/posttrain-engineer/')}>大模型后训练工程师职业指南</a> <a href={url('paths/posttraining/')}>后训练工程师岗位路径卡</a> <a href={url('careers/rl-engineer/')}>强化学习工程师职业指南</a> <a href={url('paths/rl/')}>强化学习工程师岗位路径卡</a> <a href={url('learn/core/posttrain/')}>后训练与对齐知识分支</a> <a href={url('careers/researcher/')}>大模型算法研究员职业指南</a> <a href={url('paths/researcher/')}>算法研究员岗位路径卡</a> <a href={url('storylines/core/rl/')}>强化学习技术演进</a> <a href={url('storylines/eval/res/')}>研究科学演进</a> <a href={url('careers/multimodal-engineer/')}>多模态算法工程师职业指南</a> <a href={url('paths/multimodal/')}>多模态算法工程师岗位路径卡</a> <a href={url('storylines/core/mm/')}>多模态技术演进</a>
+      继续探索 <a href={url('careers/rag-search-engineer/')}>RAG 与搜索算法工程师职业指南</a> <a href={url('paths/rag-search/')}>RAG 与搜索岗位路径卡</a> <a href={url('careers/inference-engineer/')}>推理优化工程师职业指南</a> <a href={url('paths/inference/')}>推理优化岗位路径卡</a> <a href={url('learn/systems/inf/')}>大模型推理系统</a> <a href={url('careers/ai-infra-engineer/')}>AI Infra 工程师职业指南</a> <a href={url('paths/ai-infra/')}>AI Infra 岗位路径卡</a> <a href={url('learn/systems/')}>系统与基础设施知识</a> <a href={url('paths/pretraining/')}>预训练岗位路径卡</a> <a href={url('paths/agent-app/')}>Agent 应用岗位路径卡</a> <a href={url('paths/agent-harness/')}>Agent Harness 岗位路径卡</a> <a href={url('paths/agent-infra/')}>Agent Infra 岗位路径卡</a> <a href={url('careers/data-engineer/')}>大模型数据工程师职业指南</a> <a href={url('paths/data/')}>数据工程师岗位路径卡</a> <a href={url('careers/posttrain-engineer/')}>大模型后训练工程师职业指南</a> <a href={url('paths/posttraining/')}>后训练工程师岗位路径卡</a> <a href={url('careers/rl-engineer/')}>强化学习工程师职业指南</a> <a href={url('paths/rl/')}>强化学习工程师岗位路径卡</a> <a href={url('learn/core/posttrain/')}>后训练与对齐知识分支</a> <a href={url('careers/researcher/')}>大模型算法研究员职业指南</a> <a href={url('paths/researcher/')}>算法研究员岗位路径卡</a> <a href={url('storylines/core/rl/')}>强化学习技术演进</a> <a href={url('storylines/eval/res/')}>研究科学演进</a> <a href={url('careers/multimodal-engineer/')}>多模态算法工程师职业指南</a> <a href={url('paths/multimodal/')}>多模态算法工程师岗位路径卡</a> <a href={url('storylines/core/mm/')}>多模态技术演进</a>
     </aside>
   </div>
 </Shell>

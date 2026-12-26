@@ -15,6 +15,7 @@ import { careerHref as researcherCareerHref, learning as researcherLearning, pro
 import { careerHref as multimodalCareerHref, learning as multimodalLearning, profile as multimodalProfile, sections as multimodalCareerSections } from '../lib/careers-multimodal'
 import { careerHref as aiInfraCareerHref, learning as aiInfraLearning, profile as aiInfraProfile, sections as aiInfraCareerSections } from '../lib/careers-aiinfra'
 import { careerHref as inferenceCareerHref, learning as inferenceLearning, profile as inferenceProfile, sections as inferenceCareerSections } from '../lib/careers-inference'
+import { careerHref as ragCareerHref, learning as ragLearning, profile as ragProfile, sections as ragCareerSections } from '../lib/careers-rag'
 
 export async function GET() {
   const report = validateKnowledge()
@@ -158,6 +159,17 @@ export async function GET() {
         ? [section.title, '推理优化 ' + section.short, inferenceProfile.title + ' ' + section.title]
         : ['推理优化工程师', '推理工程师', '推理性能工程师', 'Inference Engineer', 'Inference Optimization Engineer', 'LLM Serving Engineer', 'LLM Inference Engineer', '推理加速工程师', '职业指南', ...inferenceProfile.responsibility.slice(0, 3)],
       stages: section.slug ? undefined : inferenceLearning.stages.map((s) => s.id),
+    })),
+    ...ragCareerSections.map((section) => ({
+      uid: section.slug ? 'career.rag-search.' + section.slug : 'career.rag-search',
+      title: section.slug ? ragProfile.title + ' · ' + section.title : ragProfile.title + ' · 职业指南',
+      href: ragCareerHref(section.slug),
+      kind: '职业指南',
+      summary: section.question,
+      aliases: section.slug
+        ? [section.title, 'RAG 与搜索 ' + section.short, ragProfile.title + ' ' + section.title]
+        : ['RAG 与搜索算法工程师', 'RAG 工程师', '搜索算法工程师', '检索算法工程师', 'Search Engineer', 'Search Quality Engineer', 'Relevance Engineer', 'Query Intelligence Engineer', 'RAG Architect', 'Vector Search Engineer', 'RAG Engineer', '职业指南', ...ragProfile.responsibility.slice(0, 3)],
+      stages: section.slug ? undefined : ragLearning.stages.map((s) => s.id),
     })),
     ...docs.map(({ id, data: d }) => {
       if (!d.reviewed || !d.uid || !d.description) throw Error('Missing publication fields: ' + id)

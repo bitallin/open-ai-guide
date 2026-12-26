@@ -1,0 +1,740 @@
+{
+  "id": "rag-search-engineer",
+  "slug": "rag-search-engineer",
+  "title": "RAG 与搜索算法工程师",
+  "english": "RAG & Search Algorithm Engineer",
+  "updated": "2026-12-26",
+  "status": "published",
+  "tagline": "把非结构化与结构化知识变成可召回、可排序、可核验、可持续运营的证据链：在召回率、排序质量、延迟、成本与证据忠实性之间做可验证的权衡。",
+  "summary": "RAG 与搜索算法工程师对“用户或模型能否在正确时刻拿到正确证据，并据此得到可追溯的回答”负责：从文档解析、分块、索引、稀疏/稠密/混合召回、查询理解、重排与学习排序，到 RAG 上下文组装、引用归因、拒答、评估、在线实验与平台治理。核心产出不是一套向量库或提示词，而是以检索指标、证据链与线上实验驱动的可复现系统。",
+  "definition": "在给定语料、查询分布、权限、质量与延迟/成本约束下，设计并运营从内容理解、索引与召回、查询理解、排序与重排到证据组装与核验的完整检索/RAG 链路；用离线指标、声明级评估与在线实验证明质量、忠实性、效率与风险之间的联合改进。",
+  "mission": "把“能找到、排得准、答得有据、错得可归因、贵得有数”变成工程默认：既能解释为什么召回不到或答错，也能证明改动没有牺牲时效、公平、隐私或单位查询成本，还能判断何时该用检索、长上下文、微调或更简单的关键词方案。",
+  "responsibility": [
+    "定义查询、语料与相关性：刻画查询类型/长度/意图/多语言/多模态分布、语料结构与时效、权限边界与用户任务，把业务目标转成可计算的相关性规范、检索指标与成功标准。",
+    "建设内容与索引管线：设计多格式解析、版面恢复、分块粒度、上下文增强、元数据/权限/时间字段与倒排/正排/向量/结构化混合索引，处理增量更新、删除、版本与新鲜度。",
+    "建设召回与表示：训练/选择稀疏、稠密、学习型稀疏、后期交互与混合召回模型；设计 hard negative、蒸馏与领域后训练；对 ANN 索引在召回、延迟、内存与成本间选型。",
+    "设计查询理解与 Planner：覆盖纠错、归一化、分词/切词、实体/意图识别、扩展、改写、分解、澄清与多路改写并行召回，并控制额外延迟、漂移与错误放大。",
+    "建设排序与重排：组织召回→粗排→精排→重排级联，训练交叉编码器、LLM 重排与学习排序模型；处理位置偏差、点击反馈、多目标约束、校准与线上实验。",
+    "组装证据与核验：设计 RAG 架构、上下文选择/压缩/顺序、引用与句级/声明级归因、冲突处理、拒答与不确定性表达；与生成模型协同并在必要时做检索增强微调。",
+    "建立评估与学习闭环：维护分层评测集、标注与 LLM 裁判校准、检索/生成/端到端指标、trace 回放、离线消融、在线 A/B/Interleaving 与回归门禁，定位是索引、召回、排序、组装还是生成失败。",
+    "运营平台与治理：保证多租户权限、隐私、安全隔离、容量与成本、缓存与一致性、容灾与新鲜度；识别语料投毒/提示注入，保留审计证据，并对自建/采购、模型/索引路线做出可辩护判断。"
+  ],
+  "scope": {
+    "owns": [
+      "查询理解、召回、混合检索、排序/重排与相关性质量",
+      "文档解析、分块、元数据/权限字段与索引 schema/生命周期",
+      "RAG 证据组装、引用归因、拒答与检索—生成接口",
+      "检索/RAG 分层评测、在线实验、失败归因与质量门禁",
+      "搜索/RAG 检索侧延迟、容量、缓存与单位查询成本的权衡证据",
+      "语料/索引/检索侧的安全、权限过滤与投毒防护落地"
+    ],
+    "collaborates": [
+      "LLM 应用/Agent 产品团队：任务流程、提示/工具契约、用户反馈与体验指标",
+      "模型/后训练团队：embedding/reranker/生成模型训练、领域适配与对齐",
+      "数据工程/知识运营团队：连接器、语料许可、清洗管线与标注运营",
+      "推理优化/AI Infra/搜索平台/SRE：引擎、KV/缓存、GPU/存储、部署与容量",
+      "安全/合规/隐私团队：访问控制、威胁模型、审计与合规裁决",
+      "多模态/文档智能团队：版面/OCR/VLM 能力与视觉检索接口"
+    ],
+    "notOwns": [
+      "基座模型的预训练配方、通用对齐与生成能力本身",
+      "推理引擎/KV/内核/GPU 集群的底层实现（属于推理优化或 AI Infra）",
+      "连接器、计费、身份平台等企业应用的完整产品实现",
+      "数据许可、隐私合规与风险接受的最终法律裁决",
+      "标注团队的日常排班与外包运营管理"
+    ]
+  },
+  "boundaries": [
+    {
+      "role": "LLM 应用 / Agent 应用工程师",
+      "theyOwn": "用户流程、提示与上下文策略、工具编排、产品体验与业务目标；决定“用检索做什么、怎么交互”。",
+      "ragOwns": "定义检索接口与证据契约（返回什么、排序、引用、置信与拒答信号）、建设索引/召回/重排与 RAG 证据质量，并提供评测和归因工具。",
+      "handoff": "查询日志与任务成功标准、证据展示格式、引用/拒答规范、延迟预算与质量门禁。",
+      "confusion": "“接了向量库/prompt 模板就是 RAG 做完”——忽略召回率、证据冲突、引用归因、更新与评估，把应用层提示调优误当作搜索质量提升。"
+    },
+    {
+      "role": "模型 / 后训练研究员",
+      "theyOwn": "基座模型结构、预训练目标、后训练配方与对齐；决定“模型本身会什么”。",
+      "ragOwns": "embedding/reranker/查询改写/搜索 Agent 的领域适配数据与训练实验，评估检索—生成联合优化；把模型能力转成检索效果与忠实性证据。",
+      "handoff": "目标查询/语料分布、相关性定义、评测集、可接受的延迟/成本、失败样例与回退模型。",
+      "confusion": "“换个更大的生成模型就能解决答错”——不区分检索未命中、排序错误、上下文噪声与生成不忠实。"
+    },
+    {
+      "role": "数据工程 / 知识运营",
+      "theyOwn": "源系统连接器、采集、许可与清洗/脱敏管线、数据目录与标注运营；决定“哪些数据能进来、如何治理”。",
+      "ragOwns": "内容解析/分块/索引 schema、权限与时间字段、检索质量评估、失效/删除传播的搜索侧语义；向数据侧反馈质量缺口。",
+      "handoff": "数据契约与版本、权限/时效元数据、清洗质量报告、更新 SLA 与标注规范。",
+      "confusion": "“数据入湖就等于可检索”——忽略分块粒度、版面、权限继承、新鲜度以及查询到证据的可达性。"
+    },
+    {
+      "role": "推理优化 / AI Infra",
+      "theyOwn": "推理引擎、KV/CUDA/量化、GPU 容量与服务运行时；决定“模型和请求跑得多快多省”。",
+      "ragOwns": "检索服务的查询编排、ANN/倒排执行路径、缓存策略、候选数与上下文 token 预算，以及检索/RAG 端到端指标和成本归因。",
+      "handoff": "QPS/延迟/长度分布、embedding/reranker 模型与批量、检索—生成调用图、缓存键与租户隔离要求。",
+      "confusion": "“RAG 慢就是引擎慢”——忽略多路召回/重排/串行链、重复 embedding、缓存未命中与过大上下文。"
+    },
+    {
+      "role": "搜索平台 / SRE / 存储",
+      "theyOwn": "部署、集群与分片副本、存储/网络、扩缩容、告警值班与站点可靠性；决定“服务是否稳定运行”。",
+      "ragOwns": "搜索相关性、索引 schema 与更新语义、查询计划、重排/融合策略、容量模型中的索引/召回部分，并与 SRE 共建 SLO 和降级策略。",
+      "handoff": "索引版本与回滚、分片/副本策略、SLO 与容量表、告警阈值、降级/重建手册。",
+      "confusion": "“集群绿了就表示搜索正常”——忽略相关性回退、索引陈旧、零结果、权限错配与证据质量。"
+    },
+    {
+      "role": "安全 / 合规 / 隐私",
+      "theyOwn": "威胁模型、身份/权限策略、数据分类分级、隐私预算、合规要求与风险接受；决定“允许怎么用”。",
+      "ragOwns": "在召回/过滤/缓存/引用/日志中落地权限与最小暴露，建设投毒/注入检测、审计字段与隔离证据；向安全团队报告残余风险。",
+      "handoff": "租户/文档级权限规则、可审计事件、敏感数据策略、红队用例与豁免边界。",
+      "confusion": "“检索后再删结果就安全”——先取回无权文档已造成泄露，过滤必须下推到查询/索引阶段并防止缓存侧信道。"
+    },
+    {
+      "role": "多模态 / 文档智能团队",
+      "theyOwn": "OCR、版面分析、VLM/视觉编码器与文档理解模型；决定“图像/表格/版面的识别能力”。",
+      "ragOwns": "多模态索引 schema、页面/区域检索、跨模态证据对齐、融合排序与引用质量；决定如何把视觉抽取结果转成可检索证据。",
+      "handoff": "版面/区域坐标、OCR 置信度、视觉 embedding、文档样本与失败类型、延迟/成本约束。",
+      "confusion": "“OCR 文本喂进向量库就是多模态 RAG”——忽略图表/版式、视觉噪声、区域级检索与跨页聚合。"
+    }
+  ],
+  "workflow": [
+    {
+      "id": "W1",
+      "title": "定义查询、语料与成功标准",
+      "question": "谁在什么场景下查询什么语料？查询/意图/语料/权限/时效分布如何，什么算相关、有用、可接受延迟与成本？",
+      "deliverables": [
+        "查询与语料画像",
+        "相关性规范与分层指标",
+        "离线评测集/门禁草案"
+      ],
+      "capabilities": [
+        "RSC-C01",
+        "RSC-C02",
+        "RSC-C03",
+        "RSC-C04",
+        "RSC-C06"
+      ]
+    },
+    {
+      "id": "W2",
+      "title": "建设文档、分块与索引管线",
+      "question": "不同格式如何解析、分块、补上下文与建元数据？倒排/正排/向量/结构化索引如何组合、更新、删除与回滚？",
+      "deliverables": [
+        "解析与分块规范",
+        "混合索引 schema 与版本策略",
+        "增量索引/删除传播与审计"
+      ],
+      "capabilities": [
+        "RSC-C07",
+        "RSC-C08",
+        "RSC-C09",
+        "RSC-C10",
+        "RSC-C11",
+        "RSC-C12",
+        "RSC-C13",
+        "RSC-C14"
+      ]
+    },
+    {
+      "id": "W3",
+      "title": "建设表示、召回与查询理解",
+      "question": "稀疏/稠密/学习型稀疏/多向量如何训练与融合？查询纠错、意图、改写、分解与规划怎样提升召回且不引入新错误？",
+      "deliverables": [
+        "embedding/reranker 模型卡",
+        "多路召回与融合配置",
+        "Query 理解/Planner 实验报告"
+      ],
+      "capabilities": [
+        "RSC-C15",
+        "RSC-C16",
+        "RSC-C17",
+        "RSC-C18",
+        "RSC-C19",
+        "RSC-C20",
+        "RSC-C21",
+        "RSC-C22"
+      ]
+    },
+    {
+      "id": "W4",
+      "title": "设计排序、重排与多目标优化",
+      "question": "级联各层召回多少、用什么模型、延迟多少？如何用点击/标注训练无偏排序，并平衡相关性、新鲜度、多样性与业务约束？",
+      "deliverables": [
+        "排序级联与延迟预算",
+        "LTR/重排模型与离线评估",
+        "位置偏差/反馈处理与上线计划"
+      ],
+      "capabilities": [
+        "RSC-C23",
+        "RSC-C24",
+        "RSC-C25",
+        "RSC-C26",
+        "RSC-C27",
+        "RSC-C28"
+      ]
+    },
+    {
+      "id": "W5",
+      "title": "组装 RAG 证据并守住忠实性",
+      "question": "检索什么粒度、拼哪些证据、按什么顺序与预算？如何引用、验证冲突、拒答并解释不确定性？何时联合训练检索器与生成器？",
+      "deliverables": [
+        "RAG 架构与上下文协议",
+        "引用/归因与拒答规范",
+        "证据冲突/幻觉评估报告"
+      ],
+      "capabilities": [
+        "RSC-C29",
+        "RSC-C30",
+        "RSC-C31",
+        "RSC-C32",
+        "RSC-C33",
+        "RSC-C34",
+        "RSC-C35"
+      ]
+    },
+    {
+      "id": "W6",
+      "title": "扩展结构化、多模态与 Agentic 检索",
+      "question": "图/树/表与视觉文档如何检索？多跳、工具调用、搜索规划与强化学习如何控制循环、预算、证据追踪与安全？",
+      "deliverables": [
+        "结构化/多模态检索方案",
+        "Agentic 搜索状态机与工具契约",
+        "循环/预算/安全边界测试"
+      ],
+      "capabilities": [
+        "RSC-C36",
+        "RSC-C37",
+        "RSC-C38",
+        "RSC-C39",
+        "RSC-C40",
+        "RSC-C41",
+        "RSC-C42"
+      ]
+    },
+    {
+      "id": "W7",
+      "title": "评估、归因、在线实验与回归",
+      "question": "离线分数能否预测线上价值？失败在索引、召回、排序、组装还是生成？如何设计分层评测、裁判校准、trace 回放、A/B/Interleaving 与防污染评估？",
+      "deliverables": [
+        "分层评测集与裁判校准卡",
+        "trace 回放/失败归因报告",
+        "在线实验与回归门禁结果"
+      ],
+      "capabilities": [
+        "RSC-C43",
+        "RSC-C44",
+        "RSC-C45",
+        "RSC-C46",
+        "RSC-C47",
+        "RSC-C48"
+      ]
+    },
+    {
+      "id": "W8",
+      "title": "平台化、治理与技术路线判断",
+      "question": "十亿级索引、权限过滤、多租户、缓存、容灾与新鲜度如何落地？如何防投毒/注入、保留审计证据，并决定自建/采购与技术押注？",
+      "deliverables": [
+        "容量/成本与缓存模型",
+        "权限/安全/审计与发布治理方案",
+        "技术路线与 build/buy 决策备忘"
+      ],
+      "capabilities": [
+        "RSC-C49",
+        "RSC-C50",
+        "RSC-C51",
+        "RSC-C52",
+        "RSC-C53",
+        "RSC-C54",
+        "RSC-C55"
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "name": "查询/语料与相关性规范",
+      "content": "查询类型与分布、语料结构/时效/权限、相关性分级与边界样例、主要/护栏指标及延迟/成本目标。",
+      "evidence": "查询日志分层统计、标注手册与一致性结果、评测集版本与覆盖切片。"
+    },
+    {
+      "name": "解析/分块与索引数据契约",
+      "content": "格式解析与版面恢复规则、分块/父子块/上下文策略、元数据/权限/时间字段、混合索引 schema 与版本。",
+      "evidence": "解析失败样例、块粒度消融、字段字典、索引容量估算与回滚方案。"
+    },
+    {
+      "name": "召回与 Query 理解实验报告",
+      "content": "稀疏/稠密/学习型稀疏/多向量基线、负例与领域适配、ANN 参数、融合/RRF 与改写/Planner 策略。",
+      "evidence": "按查询类型分层的 Recall@k/nDCG、P95 延迟与候选成本、消融表、失败查询样例。"
+    },
+    {
+      "name": "排序/重排与质量卡",
+      "content": "级联候选数与延迟预算、LTR/Cross-Encoder/LLM 重排、多目标与校准、偏差处理。",
+      "evidence": "离线/在线指标、分桶评估、位置偏差检查、延迟/成本与回退配置。"
+    },
+    {
+      "name": "RAG 证据协议与引用规范",
+      "content": "上下文选择/压缩/顺序、证据 ID 与引用格式、冲突/时效/拒答策略、生成提示与输出校验。",
+      "evidence": "声明级 faithfulness/引用正确率、拒答混淆矩阵、冲突/无答案样例集。"
+    },
+    {
+      "name": "分层评测集与归因报告",
+      "content": "真实/合成查询、多跳/无答案/多语言/多模态/权限切片、LLM 裁判校准、组件与端到端指标。",
+      "evidence": "评测集卡、标注一致性、裁判与人工一致性、trace 回放和 claim 级诊断。"
+    },
+    {
+      "name": "在线实验、监控与回归门禁",
+      "content": "A/B/Interleaving 设计、样本量与护栏、延迟/零结果/新鲜度/权限/成本监控、模型/索引灰度与回滚。",
+      "evidence": "预注册实验方案、置信区间、分段/长期指标、告警阈值与自动回退记录。"
+    },
+    {
+      "name": "容量/成本/风险与技术路线备忘",
+      "content": "索引/查询容量、缓存与更新成本、多租户隔离、投毒/注入风险、自建/采购与路线建议。",
+      "evidence": "容量账本与压测、TCO/单位成功查询成本、威胁模型/审计证据、试点与退出条件。"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "检索相关性（Recall@k / nDCG@k / MRR）",
+      "definition": "在固定查询集、语料快照、标签与截断深度 k 下衡量相关证据是否进入窗口及排序质量；需按查询类型/难度/语言/权限切片。",
+      "caution": "高 recall 不等于高生成收益；标签漏标、截断深度、池化偏差与语料变化会让分数不可比。"
+    },
+    {
+      "name": "答案正确率与证据忠实性（Correctness / Faithfulness）",
+      "definition": "任务答案是否正确，以及回答中的声明是否被所给证据支持、引用是否指向真正支撑该声明的片段。",
+      "caution": "二者不可互相替代；LLM 裁判会受长度/位置/风格偏差影响，需人工校准与声明级抽样。"
+    },
+    {
+      "name": "引用准确率/覆盖率（Citation Precision / Recall）",
+      "definition": "给出的引用中有多少真正支持对应声明，以及应被引用的关键声明中有多少被正确引用；区分句级、claim 级与文档级。",
+      "caution": "引用格式正确不等于语义支撑；多跳答案可能依赖多个片段，仅看引用数量会奖励堆砌。"
+    },
+    {
+      "name": "检索与 RAG 延迟（P50/P95/P99）",
+      "definition": "按阶段记录 query 解析、embedding、召回、融合、重排、LLM 生成、校验与网络；同时看端到端与阶段预算。",
+      "caution": "平均值掩盖尾部；串行改写/重排/LLM 判定会引入多跳长尾，需区分冷/热缓存与索引加载。"
+    },
+    {
+      "name": "零结果率与拒答质量（Zero-result / Abstention）",
+      "definition": "检索无结果/低置信的占比，以及无答案问题是否正确拒答、有答案问题是否错误拒答。",
+      "caution": "只降零结果会引入噪声；拒答率本身不是质量，需与漏答率、误答率联合看。"
+    },
+    {
+      "name": "新鲜度与删除传播（Freshness / Update Lag）",
+      "definition": "文档变更到可检索、删除/撤权到不可见的延迟分布；以及索引/缓存/生成引用的一致性窗口。",
+      "caution": "平均新鲜度掩盖尾部；必须验证权限撤销与删除在下游缓存/历史会话/引用中同步生效。"
+    },
+    {
+      "name": "单位查询/单位成功答案成本",
+      "definition": "解析、embedding、索引、召回、重排、LLM token、缓存与运维成本除以总查询或满足质量门禁的成功查询。",
+      "caution": "不能只看检索/生成单价；重试、多路改写、无人使用的结果与失败成本必须计入。"
+    },
+    {
+      "name": "用户任务成功、改搜率与长期价值",
+      "definition": "用户是否完成任务、是否改搜/放弃、点击/采纳/引用打开与后续留存等；区分短期点击与长期满意度。",
+      "caution": "点击受位置偏差影响；点击高不一定相关，改搜低也不一定满意，需配合盲评/实验/长期指标。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "混合检索与重排成为默认基线",
+      "summary": "强稀疏 BM25、稠密、学习型稀疏与后期交互互补，RRF/加权/路由融合 + cross-encoder/LLM 重排是生产常见组合；争议从“要不要混合”转为“在哪种查询/语料上融合有净收益”。",
+      "signal": "Pinecone/Cohere/Databricks/腾讯岗位同时要求 hybrid retrieval、embedding 后训练与 reranker；[BM25 at Scale](source:bm25-scale-2026) 与 [The Fusion Tax](source:fusion-tax-2026) 提供 2026 年反例证据。"
+    },
+    {
+      "title": "查询理解升级为学习型 Planner",
+      "summary": "纠错、归一化、意图/实体、扩展、改写、多轮指代消解与多路并行召回合为一个可训练的查询控制器，需兼顾约束解码、提前停止、长度/类别偏差与在线时延。",
+      "signal": "腾讯搜索 Planner、Airbnb Query Intelligence 与 Pinecone query planning 把查询理解列为独立职责。"
+    },
+    {
+      "title": "RAG 评估走向声明级与线上回放",
+      "summary": "从端到端总分/单一 LLM 打分转向 claim-level 诊断、引用归因、拒答校准、trace 回放与统计置信区间；离线评测与在线实验需要校准。",
+      "signal": "Perplexity Answer Quality & Evals、腾讯 A/B 与 [RAGChecker](source:ragchecker-2024)、[RAGTruth](source:ragtruth-2024)、[CiteGuard](source:citeguard-2025)、[AbstentionBench](source:abstentionbench-2025)。"
+    },
+    {
+      "title": "生成式检索/排序与搜索 Agent 训练",
+      "summary": "生成式排序用于精排/混排、Search-R1 类 RL 训练模型调用搜索、多 agent 深度研究是 2025–2026 前沿；但收益强依赖工具接口、奖励/验证器、数据与评测，尚非通用稳定范式。",
+      "signal": "腾讯高级研究员岗位明确布局生成式排序/Reasoning/Agentic Search；Perplexity Search Agent RL 招聘；[Rank-R1](source:rank-r1-2025)、[Search-R1](source:search-r1-2025)、[R1-Searcher](source:r1-searcher-2025)。"
+    },
+    {
+      "title": "长上下文与检索的边界重估",
+      "summary": "长上下文能力增强，但成本、位置偏差、噪声干扰与“context rot”使检索仍是必要组件；生产系统按任务/延迟/成本在检索、长上下文与混合间路由。",
+      "signal": "[Lost in the Middle](source:lost-middle-2023)、[RAG or Long-Context](source:rag-longcontext-2024)、[In Defense of RAG](source:in-defense-rag-2024) 与 [Context Rot](source:chroma-context-rot)。"
+    },
+    {
+      "title": "文档原生与多模态检索增长",
+      "summary": "复杂 PDF/扫描件/图表/视频搜索从 OCR→文本转向页面/区域视觉表示与后期交互，OCR 误差、版面与跨模态证据对齐成为核心问题。",
+      "signal": "腾讯视频搜索多模态排序岗位、Databricks 多模态搜索；[ColPali](source:colpali-2024)、[VisRAG](source:visrag-2024)、[Multimodal RAG Survey](source:mmrag-survey-2025)。"
+    },
+    {
+      "title": "记忆、权限与企业知识平台融合",
+      "summary": "企业搜索从“找文档”扩展到“给 agent 提供组织语义、连接器、权限感知知识层与跨会话记忆”；记忆的写入/检索/遗忘/同意成为检索工程问题。",
+      "signal": "Anthropic Memory & Search、Perplexity Enterprise Knowledge Platform、Glean 企业/个人知识图谱。"
+    },
+    {
+      "title": "搜索基础设施重新关注容量、新鲜度与成本",
+      "summary": "向量与关键词索引融合、在线增量更新、分片副本、缓存、多租户隔离与单位查询成本成为差异化能力；十亿级与实时更新场景下，简单向量库无法解决一致性与新近性问题。",
+      "signal": "Pinterest 10× 容量与成本/新鲜度目标、Elastic 集群治理/向量搜索内核、腾讯 AI 搜索引擎与向量存储岗位。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "J-RS-01",
+      "grade": "A",
+      "org": "openai",
+      "role": "Software Engineer, Foundations Search",
+      "url": "https://jobs.ashbyhq.com/openai/40ed6975-ef61-4807-b748-37c2fa2b76c7",
+      "signal": "索引、检索管线与 serving 层；dense/sparse/hybrid 检索、实时模型交互、agentic workflow 的模型—系统接口；性能/可靠性/可观测性。",
+      "specific": "Foundations Search 面向模型与 agent 的检索底座，偏系统/索引/服务；不要求纯研究背景。"
+    },
+    {
+      "id": "J-RS-02",
+      "grade": "A",
+      "org": "openai",
+      "role": "Software Engineer, Space Foundations — Search & Databases",
+      "url": "https://jobs.ashbyhq.com/openai/f3f3ba4c-cc37-44fe-a8b1-5aa4553c3092",
+      "signal": "端到端改进产品搜索体验：诊断延迟/准确率、随数据规模扩展、度量改动影响，在延迟/准确率/可靠性间取舍。",
+      "specific": "数据库与分布式系统背景、嵌入产品团队；体现搜索是体验与系统共同问题。"
+    },
+    {
+      "id": "J-RS-03",
+      "grade": "A",
+      "org": "cohere",
+      "role": "Member of Technical Staff, Search",
+      "url": "https://jobs.ashbyhq.com/cohere/d5cc437c-2397-4c1a-9d12-3a2bf64d98ea",
+      "signal": "训练并改进 embedding 与 reranker；建设检索数据与训练/评估管线；与 serving、产品团队落地语义搜索。",
+      "specific": "语义检索模型研发方向；企业安全/搜索业务形态特定。"
+    },
+    {
+      "id": "J-RS-04",
+      "grade": "A",
+      "org": "perplexity",
+      "role": "Member of Technical Staff (Machine Learning Engineer, Search)",
+      "url": "https://jobs.ashbyhq.com/Perplexity/0190699f-010b-44f2-8399-278899fef018",
+      "signal": "训练/评估检索、排序、分类模型（含 LLM）；建设 RAG grounding 管线；部署 boosting 到 LLM 的模型，对质量/延迟/成本负责。",
+      "specific": "要求 5+ 年搜索/推荐经验；搜索 ML 全栈岗。"
+    },
+    {
+      "id": "J-RS-05",
+      "grade": "A",
+      "org": "perplexity",
+      "role": "Member of Technical Staff (Answer Quality & Evals)",
+      "url": "https://jobs.ashbyhq.com/Perplexity/7755eb0a-0f51-4286-b75e-591e44c741bc",
+      "signal": "建设可复现评测基础设施；回放并分析 agent trace 复现线上行为、定位失败；把质量问题转为评测与产品改进。",
+      "specific": "评测平台/数据系统方向；强调生产回放而非静态榜单。"
+    },
+    {
+      "id": "J-RS-06",
+      "grade": "A",
+      "org": "perplexity",
+      "role": "Member of Technical Staff (Machine Learning Engineer, Ranking Quality - Search)",
+      "url": "https://jobs.ashbyhq.com/Perplexity/19d8bcfd-e493-4b3a-b8fd-11a2a6502da2",
+      "signal": "端到端负责排序质量：定义评估、定位瓶颈、训练神经/LLM 排序模型、特征计算与低延迟多阶段级联、监控与成本权衡。",
+      "specific": "中后期排序专家方向；需拥有大规模生产排序系统或一类质量问题。"
+    },
+    {
+      "id": "J-RS-07",
+      "grade": "A",
+      "org": "perplexity",
+      "role": "Member of Technical Staff (Search Core, Indexing & Data Pipeline Stream)",
+      "url": "https://jobs.ashbyhq.com/Perplexity/89750227-f7fe-4e9f-bcdd-eada353163fd",
+      "signal": "面向十亿级页面设计索引管线、存储格式与流批数据处理；多线程/并发与系统级性能优化；覆盖索引、检索与排序组件。",
+      "specific": "Rust/C++ 系统编程与流批平台方向，是搜索核心基础设施分支。"
+    },
+    {
+      "id": "J-RS-08",
+      "grade": "A",
+      "org": "perplexity",
+      "role": "Member of Technical Staff (Machine Learning Engineer, Search Agent RL)",
+      "url": "https://jobs.ashbyhq.com/Perplexity/9cec9b33-06f2-4ba1-8c9e-20a598361ca2",
+      "signal": "用后训练/RL 改进搜索 Agent 的推理、工具使用与多步任务；训练多 agent；改进检索/排序与搜索接口；建设数据/奖励/评测。",
+      "specific": "搜索与 Agent RL 交叉前沿方向；需要模型训练+检索+harness 复合背景。"
+    },
+    {
+      "id": "J-RS-09",
+      "grade": "A",
+      "org": "perplexity",
+      "role": "Member of Technical Staff (Software Engineer, Enterprise Knowledge Platform)",
+      "url": "https://jobs.ashbyhq.com/Perplexity/daafcaba-cc39-487a-b941-d7a407753788",
+      "signal": "建设企业连接器运行时、知识层与 MCP/CLI 工具；让 agent 在权限约束下理解组织数据并发现/使用工具和知识。",
+      "specific": "企业知识平台、权限感知与连接器方向；偏平台工程。"
+    },
+    {
+      "id": "J-RS-10",
+      "grade": "A",
+      "org": "pinecone",
+      "role": "Senior/Staff Software Engineer, Search & Retrieval Infrastructure",
+      "url": "https://jobs.ashbyhq.com/pinecone/7ef089cb-a721-4ad8-a6d0-c390e64991d2",
+      "signal": "建设 agentic 检索平台：query planning、语义/混合/元数据检索、结构化/非结构化索引、知识图谱、检索编排、评估/观测与成本。",
+      "specific": "向量数据库厂商平台岗；要求 6+ 年后端/分布式系统经验。"
+    },
+    {
+      "id": "J-RS-11",
+      "grade": "A",
+      "org": "elastic",
+      "role": "Senior Software Engineer - Search Engineering - Elasticsearch",
+      "url": "https://jobs.elastic.co/jobs?gh_jid=8476465&gh_jid=8476465",
+      "signal": "参与 Elasticsearch 核心搜索基础设施：索引、检索与相关性；用搜索数据结构与检索算法改进大规模分布式检索。",
+      "specific": "开源搜索引擎内核方向（Lucene/Java）；不等于所有 RAG 岗都改内核。"
+    },
+    {
+      "id": "J-RS-12",
+      "grade": "A",
+      "org": "elastic",
+      "role": "Consulting Architect - Search",
+      "url": "https://jobs.elastic.co/jobs?gh_jid=8352728&gh_jid=8352728",
+      "signal": "为企业设计/治理大规模搜索集群：容量、mapping、shard、ILM、CCR/CCS；落地 kNN/ANN/ELSER/混合检索/RAG；调优高 QPS、segment merge、堆/GC 与亚秒 SLA。",
+      "specific": "企业咨询架构、年资较高；把集群治理与相关性/成本放在同一岗位。"
+    },
+    {
+      "id": "J-RS-13",
+      "grade": "A",
+      "org": "elastic",
+      "role": "Principal Software Developer - Vector Search - Elasticsearch",
+      "url": "https://jobs.elastic.co/jobs?gh_jid=8407510&gh_jid=8407510",
+      "signal": "负责 Elasticsearch 向量相似度搜索特性设计、实现与性能；覆盖 HNSW/IVF 等索引与搜索相关性，深入算法/数据结构/系统层。",
+      "specific": "Principal 级向量检索引擎方向；要求 Java 与大用户量平台经验。"
+    },
+    {
+      "id": "J-RS-14",
+      "grade": "A",
+      "org": "databricks",
+      "role": "Staff Software Engineer, Search Quality",
+      "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=8295792002",
+      "signal": "主导搜索质量技术方向：排序架构、相关性模型与评估系统；解决 ranking、query understanding、hybrid/multimodal retrieval；训练生产排序/重排模型。",
+      "specific": "Staff 级、10+ 年搜索/排序经验；覆盖传统 IR、表示学习与神经排序。"
+    },
+    {
+      "id": "J-RS-15",
+      "grade": "A",
+      "org": "airbnb",
+      "role": "Senior Machine Learning Engineer, Query Intelligence",
+      "url": "https://careers.airbnb.com/positions/8065789?gh_jid=8065789",
+      "signal": "负责 query intelligence：自动补全/smart compose、序列标注与 NER、query 扩展、意图分类、用户/查询意图建模；支持自然语言与多模态搜索。",
+      "specific": "查询理解专精；旅游/房源垂直域与多模态 query 属业务条件。"
+    },
+    {
+      "id": "J-RS-16",
+      "grade": "A",
+      "org": "airbnb",
+      "role": "Senior Machine Learning Engineer, Relevance",
+      "url": "https://careers.airbnb.com/positions/8351417?gh_jid=8351417",
+      "signal": "建设端到端搜索排序模型与生态，优化多业务目标；覆盖数据管线、特征/模型创新、serving 与实验效率，并处理漂移/可解释性/线上线下一致性。",
+      "specific": "排序/相关性全链路 ML 方向；需 5+ 年工业 ML，搜索与推荐共享底座。"
+    },
+    {
+      "id": "J-RS-17",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Senior + Software Engineer, Search",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5422684008",
+      "signal": "从零建设搜索平台：设计核心搜索系统、建立衡量并改进搜索质量的指标与工具、增强搜索算法和索引机制。",
+      "specific": "要求 5+ 年分布式系统经验；搜索平台 0→1，强调索引/检索/排序基础。"
+    },
+    {
+      "id": "J-RS-18",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Staff+ Software Engineer, Memory & Search",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5456453008",
+      "signal": "负责跨产品记忆与搜索：记忆服务、索引、检索、向量搜索，以及 agentic loop 中何时搜索、如何排序/呈现结果与用户编辑/同意边界。",
+      "specific": "记忆/搜索交叉与产品工程方向；涉及隐私、同意和企业控制。"
+    },
+    {
+      "id": "J-RS-19",
+      "grade": "A",
+      "org": "Glean",
+      "role": "Machine Learning Engineer, Search Quality",
+      "url": "https://job-boards.greenhouse.io/gleanwork/jobs/4006735005",
+      "signal": "建设企业搜索与助手：query/document understanding、领域适配语言模型、自然语言问答、评估与实验；个性化信号、信号交互排序、LLM+搜索回答复杂问题。",
+      "specific": "企业知识搜索与个性化方向；2+ 年 ML/应用 AI 经验，可作为中级入口。"
+    },
+    {
+      "id": "J-RS-20",
+      "grade": "A",
+      "org": "Pinterest",
+      "role": "Staff Machine Learning Engineer, Homefeed & Search Quality",
+      "url": "https://www.pinterestcareers.com/jobs/?gh_jid=8346516",
+      "signal": "负责 Homefeed/Search/Related Pins 的检索、排序与混排；用 transformer 用户/内容模型做排序，强调长期价值、相关性与质量。",
+      "specific": "Staff 级排序/混排；推荐与搜索边界模糊，长期价值目标具参考性。"
+    },
+    {
+      "id": "J-RS-21",
+      "grade": "A",
+      "org": "Pinterest",
+      "role": "Sr. Staff Software Engineer - Delivery Retrieval Infrastructure",
+      "url": "https://www.pinterestcareers.com/jobs/?gh_jid=8244282",
+      "signal": "制定检索基础设施多年战略；建设大规模分布式检索、定向与索引系统，在约 10× 容量增长下改善延迟、新鲜度、可靠性与成本。",
+      "specific": "检索基础设施/容量方向；广告与核心分发是业务特定场景。"
+    },
+    {
+      "id": "J-RS-22",
+      "grade": "A",
+      "org": "腾讯",
+      "role": "RAG技术负责人/架构师",
+      "url": "https://careers.tencent.com/detail.html?postId=1997832256168812544",
+      "signal": "负责超大规模 RAG 端到端架构设计、技术选型与落地；优化性能、召回率与准确率；要求混合（语义+全文）搜索、Embedding、Prompt 与多模态数据提取/清洗/结构化经验。",
+      "specific": "要求 5+ 年后台、3 年分布式架构、2 年大规模 RAG/混合搜索；负责人岗位。"
+    },
+    {
+      "id": "J-RS-23",
+      "grade": "A",
+      "org": "腾讯",
+      "role": "AI搜索引擎研发专家/工程师（上海/深圳/北京）",
+      "url": "https://careers.tencent.com/detail.html?postId=2080545048625332224",
+      "signal": "负责多模态数据检索与漏斗、分布式搜索引擎端到端研发运维、索引结构/查询性能、离线到在线索引同步与一致性；优化倒排/正排/向量/BitSet，熟悉 Segment、BM25/TF-IDF、Filter、Hybrid Search 与召回—粗排—精排—重排漏斗。",
+      "specific": "搜索核心引擎工程岗；对 Segment/索引/漏斗的深度要求高于一般 RAG 应用岗。"
+    },
+    {
+      "id": "J-RS-24",
+      "grade": "A",
+      "org": "腾讯",
+      "role": "微信小程序-搜索算法工程师-Agent方向",
+      "url": "https://careers.tencent.com/detail.html?postId=2086789751029022720",
+      "signal": "负责 Agent 场景搜索全链路：Query 理解、多路召回、粗排、精排、重排；做 Query 改写 SFT/蒸馏、领域 Embedding 后训练、Cross-Encoder/LLM Rerank；建设评估体系、数据飞轮与 A/B。",
+      "specific": "2 年以上搜索/NLP/IR 经验；反映国内“大模型微调+全链路排序+实验”合并要求。"
+    },
+    {
+      "id": "J-RS-25",
+      "grade": "A",
+      "org": "腾讯",
+      "role": "微信搜索-大模型算法工程师-搜索 Planner 方向",
+      "url": "https://careers.tencent.com/detail.html?postId=2091832458562682880",
+      "signal": "用 LLM 做搜索 Planner：纠错、归一化、意图补全、语义扩展；建设 SFT/RLHF/DPO 数据与训练管线；处理长度偏差/类别不平衡/训练—推理一致性；设计 constrained decoding、early stopping、多路改写并行召回与评估闭环。",
+      "specific": "微信搜索 Planner 专门化方向；需 2 年大模型/NLP/搜索经验与后训练实操。"
+    },
+    {
+      "id": "J-RS-26",
+      "grade": "A",
+      "org": "腾讯",
+      "role": "微信搜索-高级研究员-大模型应用搜索方向",
+      "url": "https://careers.tencent.com/detail.html?postId=2091790925369094144",
+      "signal": "主导视频搜索排序大模型化升级，把生成式排序用于精排/混排；融合视频多模内容、用户长短期兴趣与上下文，建设满意度/相关性联合建模、后训练与数据飞轮，跟踪生成式检索/Reasoning/Agentic Search。",
+      "specific": "视频搜索与多模态/生成式排序前沿；需千卡训练/大规模在线推理经验，高级研究岗。"
+    },
+    {
+      "id": "J-RS-27",
+      "grade": "A",
+      "org": "腾讯",
+      "role": "企业微信-向量存储研发工程师-（成都/北京）",
+      "url": "https://careers.tencent.com/detail.html?postId=1976128427379548160",
+      "signal": "设计、开发与优化向量数据库，应用 LSH/IVF/HNSW 等索引提升效率与精度，解决大规模向量处理与分布式存储计算问题，负责内核与性能调优。",
+      "specific": "向量数据库内核方向（C++/Rust/Go/Java、Faiss、Milvus/Qdrant）；检索基础设施分支。"
+    },
+    {
+      "id": "J-RS-28",
+      "grade": "A",
+      "org": "腾讯",
+      "role": "微信搜索-AI Infra 工程师-大模型推理方向  (深圳）（广州)",
+      "url": "https://careers.tencent.com/detail.html?postId=2062097137205952512",
+      "signal": "为 AI Search 与 Agent 优化 LLM/VLM 推理引擎；算子融合、量化、动态批处理、分布式 KV 缓存优化；与搜索算法联合设计大规模推理基础架构。",
+      "specific": "推理 Infra 与搜索算法协作的相邻岗位；本指南只覆盖容量/延迟接口与缓存边界。"
+    },
+    {
+      "id": "J-RS-29",
+      "grade": "A",
+      "org": "腾讯",
+      "role": "微信搜索-LLM大模型推理研发高级工程师-研发优化",
+      "url": "https://careers.tencent.com/detail.html?postId=2091790982050922496",
+      "signal": "面向搜索场景研发 SLM/LLM 推理模型与引擎性能/稳定性/成本；理解检索引擎、KV 服务等搜广推分布式系统，与搜索算法联合优化。",
+      "specific": "偏推理工程与系统优化，不是检索/排序算法本身；用于划清与推理优化工程师的边界。"
+    },
+    {
+      "id": "J-RS-30",
+      "grade": "A",
+      "org": "腾讯",
+      "role": "微信搜索-AI Infra工程师-大模型后训练与RL方向（北京）（深圳）",
+      "url": "https://careers.tencent.com/detail.html?postId=2062097141408641024",
+      "signal": "建设大模型后训练与 RL 训练框架，支撑搜索场景大模型；与搜索算法团队共同设计高性能 AI 搜索模型。",
+      "specific": "后训练/RL Infra 方向；搜索算法工程师应能提需求并验证，而非包办训练系统。"
+    }
+  ],
+  "careerDirections": [
+    {
+      "id": "llm-app",
+      "title": "LLM 应用与 RAG 平台工程师",
+      "next": [
+        "RSC-C29",
+        "RSC-C31",
+        "RSC-C33",
+        "RSC-C49",
+        "RSC-C55"
+      ],
+      "adjacent": "沿用检索质量、证据契约与评测能力，向完整应用流程、提示/工具编排、产品体验与平台治理扩展。",
+      "evidence": "RAG 是 LLM 应用的核心链路；企业知识库/客服/助手岗位常要求端到端交付。",
+      "risk": "应用层接口和框架变化快，若缺检索/评估深度容易停留在 prompt 拼接。",
+      "path": "llm-app"
+    },
+    {
+      "id": "agent-app",
+      "title": "Agentic Search / Deep Research 工程师",
+      "next": [
+        "RSC-C39",
+        "RSC-C40",
+        "RSC-C41",
+        "RSC-C42",
+        "RSC-C44"
+      ],
+      "adjacent": "把检索作为 agent 工具与状态机，扩展到规划、多跳、多 agent 协作、搜索 RL 和深度研究评估。",
+      "evidence": "Perplexity Search Agent RL、Pinecone agentic retrieval 与 Anthropic Memory & Search 展示检索与 Agent 融合。",
+      "risk": "Agent 框架迭代快、循环成本高；没有扎实检索与评测底座容易做出“演示强、生产弱”的系统。",
+      "path": "agent-app"
+    },
+    {
+      "id": "researcher",
+      "title": "检索增强 / 排序算法研究员",
+      "next": [
+        "RSC-C15",
+        "RSC-C16",
+        "RSC-C22",
+        "RSC-C28",
+        "RSC-C41"
+      ],
+      "adjacent": "从表示学习、生成式检索/排序、搜索 Agent RL 到评估科学，转向提出新方法与严格实验。",
+      "evidence": "Cohere Search、腾讯高级研究员与 Glean 岗位均覆盖模型训练、领域适配和前沿探索。",
+      "risk": "研究岗要求论文/实验严谨性和创新性，工业系统与数据条件不等同于学术数据集。",
+      "path": "researcher"
+    },
+    {
+      "id": "inference",
+      "title": "检索/推理系统性能工程师",
+      "next": [
+        "RSC-C11",
+        "RSC-C49",
+        "RSC-C50",
+        "RSC-C52",
+        "RSC-C55"
+      ],
+      "adjacent": "沿 ANN/索引执行、缓存、查询编排、容量与成本向推理引擎/搜索基础设施或 AI Infra 深入。",
+      "evidence": "腾讯搜索 AI Infra 岗位与 Elastic/Pinecone 检索基础设施岗位需要检索算法与系统性能的交叉能力。",
+      "risk": "转向纯推理内核需补 GPU/内核/引擎深度；只了解召回/排序不足以替代推理优化工程师。",
+      "path": "inference"
+    },
+    {
+      "id": "data",
+      "title": "知识工程 / 数据工程师",
+      "next": [
+        "RSC-C07",
+        "RSC-C08",
+        "RSC-C09",
+        "RSC-C12",
+        "RSC-C54"
+      ],
+      "adjacent": "把解析、清洗、分块、元数据、权限、版本与质量审计扩展为语料/知识管线与数据治理。",
+      "evidence": "RAG 架构师与向量存储岗位要求多模态数据提取、清洗、结构化及增量同步。",
+      "risk": "数据平台与合规要求更高；只做离线清洗不了解检索效用会产出一堆“不可检索的数据”。",
+      "path": "data"
+    },
+    {
+      "id": "eval-safety",
+      "title": "RAG 评估与安全工程师",
+      "next": [
+        "RSC-C43",
+        "RSC-C44",
+        "RSC-C45",
+        "RSC-C53",
+        "RSC-C54"
+      ],
+      "adjacent": "沿评测集、裁判校准、忠实性/拒答、投毒/注入与审计向 AI 评估与安全方向发展。",
+      "evidence": "Perplexity Answer Quality & Evals、安全/隐私边界与企业审计需求持续增长。",
+      "risk": "安全/合规需要政策、威胁模型与红队深度；需避免只做“提示词防护”而忽略检索/索引层风险。",
+      "path": "eval-safety"
+    }
+  ]
+}

@@ -17,10 +17,11 @@ status: published
 2. 用声明级方法计算 faithfulness、answer relevance、context precision/recall 与 claim P/R/F1，解释 RAGAS、ARES、RAGChecker、RAGTruth 的分工与偏置。
 3. 阅读并使用 RGB、CRUD-RAG、CRAG、MultiHop-RAG 等端到端基准，把总分按拒答、证据状态与子集分解到检索或生成瓶颈。
 4. 构建来自日志的分层评测集、rubric、样本量与 CI 门禁，并用在线指标校准离线结论，识别企业数据、权限与流程导致的失败。
+5. 设计在线 A/B/Interleaving/switchback 与长期 holdout，计算样本量并处理新奇/学习/溢出/多重比较问题。
 
-## 知识树：四个单元的分工
+## 知识树：五个单元的分工
 
-四个单元按“组件可算 → 端到端可归因 → 评测可持续”组织，前两者做仪表，后两者做标尺与闭环：
+五个单元按“组件可算 → 端到端可归因 → 评测可持续 → 在线实验验证价值”组织，前两者做仪表，后两者做标尺与闭环，新增单元把离线结论接到线上因果决策：
 
 | 顺序 | 知识单元 | 核心问题 | 主要产出与边界 |
 | --- | --- | --- | --- |
@@ -28,10 +29,11 @@ status: published
 | 2 | [忠实度、答案相关与上下文利用](unit:app.rag.eval.generation) | 回答是否被证据支持、是否切题、证据是否被用上？ | 声明分解、faithfulness、answer relevance、context precision/recall/utilization、claim P/R/F1、ARES 与裁判偏置；不重复检索排序指标 |
 | 3 | [端到端评估与基准集](unit:app.rag.eval.e2e) | 完整管线的答案正确率、拒答、鲁棒性与多跳表现如何分解？ | RGB、CRUD-RAG、CRAG、MultiHop-RAG、RAGBench 与 RAGChecker 关联；端到端分数与证据状态分解；不重讲指标定义 |
 | 4 | [评测集构建与在线度量](unit:app.rag.eval.rubric) | 如何从日志构建可版本化、可发布门禁并与线上校准的评测体系？ | 分层采样与重加权、标注一致性与 κ、rubric 权重、样本量与 CI、在线指标、企业失败归因；不重讲单一指标公式 |
+| 5 | [在线搜索评估：A/B、Interleaving 与长期效应](unit:app.rag.eval.online) | 如何用在线实验验证离线改动并处理新奇/学习/溢出/多重比较？ | 主指标/护栏、样本量与聚类随机、A/B/Interleaving/switchback、长期 holdout；不重推统计基础 |
 
 <figure class="theory-figure">
 <svg viewBox="0 0 760 330" role="img" aria-labelledby="eval-map-title eval-map-desc" xmlns="http://www.w3.org/2000/svg">
-<title id="eval-map-title">检索与 RAG 评估主题的四个单元</title>
+<title id="eval-map-title">检索与 RAG 评估主题：四个核心单元与在线实验扩展</title>
 <desc id="eval-map-desc">上方左侧为检索指标，上方右侧为生成指标；两者共同支撑中间的端到端基准与归因，下方是评测集构建、rubric、CI 门禁与在线度量。</desc>
 <defs><marker id="eval-map-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#586779"/></marker></defs>
 <g font-family="sans-serif" font-size="12" fill="#152234">
@@ -89,5 +91,6 @@ RAG 评估沿着三条线叠加：**IR 指标传统**——从 TREC 式相关判
 2. [忠实度、答案相关与上下文利用](unit:app.rag.eval.generation)：手算小声明集的 faithfulness、claim P/R/F1、context precision/recall/utilization，比较 RAGAS/ARES/RAGChecker/RAGTruth 并设计裁判偏置控制。
 3. [端到端评估与基准集](unit:app.rag.eval.e2e)：手算拒答/整体成功率与证据状态分解，说明 RGB 四类测试、CRUD-RAG/CRAG/MultiHop-RAG/RAGBench 的覆盖与报告清单。
 4. [评测集构建与在线度量](unit:app.rag.eval.rubric)：手算分层重加权、Cohen's kappa、rubric 权重与样本量/置信区间，设计 CI 门禁、在线指标与离线—在线校准闭环。
+5. [在线搜索评估：A/B、Interleaving 与长期效应](unit:app.rag.eval.online)：手算任务成功率样本量/时长与聚类影响，比较 A/B、Interleaving、switchback，设计预注册、护栏与长期 holdout。
 
-检查方式：给定一组评测结果或一次线上事故，能否在十分钟内写出关键公式与分母，判断瓶颈在检索、生成、评测器还是数据/权限，并给出最小下一步实验？能否解释“召回很高但答错”“同一总分两种瓶颈”“离线涨分线上投诉”“加权分高但不应发布”等现象？完成标准是能独立复算各单元手算示例、说清前提与失效边界，并报告语料、模型、提示、裁判与样本配置。
+检查方式：给定一组评测结果或一次线上事故，能否在十分钟内写出关键公式与分母，判断瓶颈在检索、生成、评测器还是数据/权限，并给出最小下一步实验？能否解释“召回很高但答错”“同一总分两种瓶颈”“离线涨分线上投诉”“加权分高但不应发布”等现象？完成标准是能独立复算各单元手算示例、说清前提与失效边界，并报告语料、模型、提示、裁判、样本与在线实验配置。

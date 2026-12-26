@@ -1,0 +1,150 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import CareerRagDomainGraph from '../../../components/CareerRagDomainGraph.astro'
+import { model, careerHref, capabilityById, topicTitle, validateCareer, profile, sections } from '../../../lib/careers-rag'
+import { url, topicHref, topic } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const edges = model.graph.edges
+const incoming = new Map<string, typeof edges>()
+const outgoing = new Map<string, typeof edges>()
+for (const e of edges) {
+  incoming.set(e.to, [...(incoming.get(e.to) ?? []), e])
+  outgoing.set(e.from, [...(outgoing.get(e.from) ?? []), e])
+}
+const cross = edges.filter((e) => capabilityById.get(e.from)?.domain.id !== capabilityById.get(e.to)?.domain.id)
+const closure = (id: string) => {
+  const seen = new Set<string>()
+  const out: string[] = []
+  const visit = (x: string) => {
+    for (const e of incoming.get(x) ?? []) if (!seen.has(e.from)) { seen.add(e.from); out.push(e.from); visit(e.from) }
+  }
+  visit(id)
+  return out
+}
+const anchorCaps = ['RSC-C03', 'RSC-C11', 'RSC-C18', 'RSC-C26', 'RSC-C34', 'RSC-C49']
+const anchorTopics = ['app.rag.ir', 'app.rag.index', 'app.rag.ann', 'app.rag.hybrid', 'app.rag.arch', 'app.rag.production']
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/rag-search/'), pathLabel: '岗位路径卡 · rag-search' }
+---
+
+<Shell title="先修知识与能力依赖图" description="RAG 与搜索算法工程师的先修关系：能力依赖、跨领域连接、典型闭包、常见先修断层与补救顺序。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: 'RAG 与搜索算法工程师', href: careerHref() }, { label: '先修图' },
+    ]} />
+    <CareerNav active="prerequisites" {...nav} />
+    <CareerMeta section="prerequisites" eyebrow="RAG 与搜索算法工程师 · 职业指南" updated={profile.updated} href={careerHref} title="先修图：能力如何相互解锁" lead={`共 ${s.capabilities} 项能力、${s.graphEdges} 条直接依赖，其中 ${s.graphHard} 条硬依赖。硬依赖表示缺少前项会导致后项学习或决策失真；软依赖表示有助理解、可以并行补。所有依赖无环，并满足学习阶段顺序。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>领域级主干</h2><small>八个领域不是并列课程，而是一条“检索与评测基础—索引与 ANN—表示与查询—排序与反馈—RAG 与证据—扩展检索—评估与实验—平台与治理”链，跨领域边贯穿评测/召回、混合/排序、证据链、评估实验、权限安全与治理判断</small></div>
+      <CareerRagDomainGraph />
+      <div class="career-three">
+        <div class="career-card"><h3>硬依赖</h3><p>不先掌握前项，后项会退化为背结论。例如不懂相关性、BM25 与指标，就无法判断稀疏/稠密/混合与评测偏差；不懂解析/分块/索引与 ANN，就无法定位候选池召回损失或十亿级延迟问题；不懂表示/查询理解，就无法做领域后训练与 Planner；不懂排序与位置偏差，就无法可信使用点击反馈；不懂证据/评估，就无法做引用、拒答与在线实验。</p></div>
+        <div class="career-card"><h3>软依赖</h3><p>前项能显著提高理解质量，但可以在项目中并行补。例如统计推断能提高离线指标与在线实验质量；Transformer/嵌入知识能更早理解表示学习、LLM 重排与生成式排序；存储/网络/操作系统知识能迁移到分布式索引、缓存、多租户隔离与容量/成本规划；Prompt/上下文工程能帮助证据组装与多模态提示，但不能替代检索本身的机制。</p></div>
+        <div class="career-card"><h3>跨领域连接</h3><p>RAG 与搜索的难点几乎都在边界：IR/统计决定相关性定义与实验可信度，文档解析/索引决定内容可达性与更新上限，表示/查询理解决定召回上限，排序决定用户看到的结果，RAG/证据链决定忠实性与引用，评估实验决定能否证明收益，平台/安全/治理决定多租户、新鲜度、成本与风险。</p></div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>典型先修闭包</h2><small>想掌握一项能力，最少要先补哪些能力？</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>目标能力</th><th>传递先修（按依赖追踪）</th><th>为什么看这个闭包</th></tr></thead>
+          <tbody>
+            {anchorCaps.map((id) => {
+              const cl = closure(id)
+              const c = capabilityById.get(id)!
+              return (
+                <tr>
+                  <th scope="row"><a href={careerHref('competency') + '#cap-' + id}>{id.replace('RSC-', '')} {c.title}</a></th>
+                  <td><div class="chip-row">{cl.map((x) => <a href={careerHref('competency') + '#cap-' + x}>{x.replace('RSC-', '')}</a>)}</div></td>
+                  <td>共 {cl.length} 项前置；若缺其中关键项，先补再看目标能力，避免“会跑脚本却说不清假设、物理上界、验证方法与风险边界”。</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>跨领域依赖</h2><small>{cross.length} 条连接检索基础、索引召回、排序反馈、RAG 证据、多模态/Agent、评估实验与平台治理</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>从</th><th>到</th><th>类型</th><th>为什么</th></tr></thead>
+          <tbody>
+            {cross.map((e) => {
+              const a = capabilityById.get(e.from)!, b = capabilityById.get(e.to)!
+              return (
+                <tr>
+                  <td><a href={careerHref('competency') + '#cap-' + a.id}>{a.id.replace('RSC-', '')} {a.title}</a><br/><small>{a.domain.short}</small></td>
+                  <td><a href={careerHref('competency') + '#cap-' + b.id}>{b.id.replace('RSC-', '')} {b.title}</a><br/><small>{b.domain.short}</small></td>
+                  <td><span class={`edge-type edge-${e.type}`}>{e.type === 'hard' ? '硬' : '软'}</span></td>
+                  <td>{e.why}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>能力依赖表</h2><small>每项能力的直接先修与解锁</small></div>
+      <div class="table-wrap">
+        <table class="career-table career-dep-table">
+          <thead><tr><th>能力</th><th>阶段</th><th>直接先修</th><th>解锁</th></tr></thead>
+          <tbody>
+            {model.domains.flatMap((d) => d.modules.flatMap((m) => m.capabilities)).map((c) => (
+              <tr id={'dep-' + c.id}>
+                <th scope="row"><a href={careerHref('competency') + '#cap-' + c.id}>{c.id.replace('RSC-', '')} {c.title}</a></th>
+                <td><a href={careerHref('outcomes') + '#' + capabilityById.get(c.id)?.stage?.id}>{capabilityById.get(c.id)?.stage?.id}</a></td>
+                <td><div class="chip-row">{(incoming.get(c.id) ?? []).map((e) => <a class={e.type === 'soft' ? 'soft-chip' : ''} href={'#dep-' + e.from}>{e.from.replace('RSC-', '')}</a>) || '—'}</div></td>
+                <td><div class="chip-row">{(outgoing.get(c.id) ?? []).map((e) => <a href={'#dep-' + e.to}>{e.to.replace('RSC-', '')}</a>) || '—'}</div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>常见先修断层与补救</h2><small>不是“零基础能不能学”，而是“缺哪一层会卡住”</small></div>
+      <div class="career-two">
+        <article class="career-card"><h3>断层 1：会调向量库，不会算 BM25、指标与统计</h3><p><strong>表现</strong>：能搭 embedding 检索，却说不清相关性口径、Recall/nDCG 分母、置信区间与混合退化；遇到“总体涨、精确查询跌”只会换模型。</p><p><strong>补救</strong>：补 RSC-C01–RSC-C06，手算 BM25、Recall@k/MRR/nDCG 与比例样本量，做一份带分层切片的强基线报告。</p></article>
+        <article class="career-card"><h3>断层 2：只会灌文档入索引，不懂解析/分块/更新语义</h3><p><strong>表现</strong>：PDF/表格被切碎、权限/时间字段缺失、删除只删主库；召回差就归咎模型，遇到撤权/旧文档残留无法定位。</p><p><strong>补救</strong>：补 RSC-C07–RSC-C14，做解析检查、分块/父子块消融、过滤下推与删除/撤权传播测试，估算索引/ANN 容量。</p></article>
+        <article class="career-card"><h3>断层 3：只会通用 embedding + 改写，不懂领域后训练与 Planner</h3><p><strong>表现</strong>：所有查询无脑多路改写/混合，忽略 hard negative/假阴性、意图漂移、查询类型路由与延迟成本；改写结果从未按切片验证。</p><p><strong>补救</strong>：补 RSC-C15–RSC-C22，做领域 embedding/reranker 后训练消融，设计结构化 Planner、约束解码、意图保真切片与分层/缓存预算。</p></article>
+        <article class="career-card"><h3>断层 4：会拿点击训练排序，不懂位置偏差与多目标</h3><p><strong>表现</strong>：把点击当相关性真值，未记录曝光/位置/策略；上线后标题党/旧内容曝光上升，长期满意度下降或新内容无曝光。</p><p><strong>补救</strong>：补 RSC-C23–RSC-C28，手算 IPS 校正与方差，设计曝光日志、随机化/人工锚点、多目标护栏与无偏排序实验。</p></article>
+        <article class="career-card"><h3>断层 5：会单机向量库，不懂分布式索引/权限/新鲜度</h3><p><strong>表现</strong>：把单机向量库多部署几份当分布式；忽略分片/副本 fan-out、过滤下推、段合并/墓碑、别名切换、重建时间与删除/撤权传播；多租户大流量互相拖慢。</p><p><strong>补救</strong>：补 RSC-C49–RSC-C53，手算十亿向量/分片/副本容量与 fan-out 长尾，设计过滤下推/分区、撤权传播/缓存隔离与故障演练。</p></article>
+        <article class="career-card"><h3>断层 6：会看离线分，不会做归因、在线实验与路线判断</h3><p><strong>表现</strong>：同时改检索、重排与提示词；只看 LLM 裁判或总体均值就上线，忽略离线—线上不一致、句子/分母、新奇/学习、成本与安全；对生成式检索/Agent RL 直接追新。</p><p><strong>补救</strong>：补 RSC-C43–RSC-C48 与 RSC-C54–C55，完成分层评测/裁判校准、trace 级归因、A/B 样本量与样本设计，并写一份带退出条件的试点/路线备忘。</p></article>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>知识主题的直接先修示例</h2><small>能力图背后是真实主题依赖；完整图见知识地图</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>知识主题</th><th>直接先修主题</th><th>说明</th></tr></thead>
+          <tbody>
+            {anchorTopics.map((id) => (
+              <tr>
+                <th scope="row"><a href={topicHref(id)}>{topicTitle(id)}</a></th>
+                <td><div class="chip-row">{topic(id).requires.length ? topic(id).requires.map((r) => <a href={topicHref(r)}>{topicTitle(r)}</a>) : <span>无（入口主题）</span>}</div></td>
+                <td>{topic(id).requires.length ? '见能力模型' : '可直接进入'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="career-note">全部 {s.topics} 个岗位相关主题的完整先修、关联与知识单元见 <a href={url('learn/')}>全站知识地图</a>；数据校验脚本会检查主题引用存在、无环且阶段顺序正确。</p>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('roadmap')}>学习路线</a> <a href={careerHref('outcomes')}>学习成果</a> <a href={careerHref('matrix')}>能力矩阵</a>
+    </aside>
+  </div>
+</Shell>

@@ -7,8 +7,8 @@
 - 领域总览：已完成
 - 方向导论：3 / 3
 - 主题导论：26 / 26
-- 知识单元正文：113 / 113
-- 正文字符数（非空白）：1,688,653
+- 知识单元正文：119 / 119
+- 正文字符数（非空白）：1,736,229
 - 报告问题数：0
 
 ## 分方向覆盖
@@ -16,7 +16,7 @@
 | 方向 | 主题完成 | 单元完成 | 单元总数 |
 | --- | ---: | ---: | ---: |
 | Prompt Engineering 与 Context Engineering（app.prompt） | 7/7 | 30/30 | 30 |
-| 信息检索与 RAG（app.rag） | 13/13 | 56/56 | 56 |
+| 信息检索与 RAG（app.rag） | 13/13 | 62/62 | 62 |
 | LLM 应用架构与产品工程（app.product） | 6/6 | 27/27 | 27 |
 
 ## 逐主题与单元
@@ -113,7 +113,7 @@
 
 ### 稠密检索与表示（app.rag.dense）
 
-- 主题导论：完成（6024 字符）
+- 主题导论：完成（6427 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -122,6 +122,7 @@
 | REALM 与端到端检索增强预训练（app.rag.dense.realm） | complete | 10871 | 5243 |  |
 | ColBERT 与后期交互（app.rag.dense.colbert） | complete | 10915 | 5109 |  |
 | 对比学习、负例与嵌入模型（app.rag.dense.training） | complete | 11510 | 5687 |  |
+| 学习型稀疏与多向量表示：SPLADE、ColBERT 与生产取舍（app.rag.dense.sparse） | complete | 7806 | 4250 |  |
 
 ### 文档解析、分块与索引（app.rag.index）
 
@@ -148,7 +149,7 @@
 
 ### 混合检索与查询理解（app.rag.hybrid）
 
-- 主题导论：完成（7602 字符）
+- 主题导论：完成（8018 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -156,10 +157,11 @@
 | 查询理解、改写与扩展（app.rag.hybrid.query） | complete | 11277 | 5933 |  |
 | HyDE 与假设文档嵌入（app.rag.hybrid.hyde） | complete | 11283 | 6101 |  |
 | 多路召回与 RRF（app.rag.hybrid.fusion） | complete | 11626 | 5213 |  |
+| 搜索 Planner：查询意图、约束解码与多路改写（app.rag.hybrid.planner） | complete | 7133 | 3996 |  |
 
 ### 重排与学习排序（app.rag.rerank）
 
-- 主题导论：完成（4564 字符）
+- 主题导论：完成（4867 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -167,10 +169,11 @@
 | 学习排序：点式、配对与列表目标（app.rag.rerank.ltr） | complete | 9174 | 3607 |  |
 | LLM 重排与列表式提示（app.rag.rerank.llm） | complete | 9039 | 4236 |  |
 | 多阶段检索与重排管线（app.rag.rerank.pipeline） | complete | 8948 | 3707 |  |
+| 排序反馈中的位置偏差、点击模型与无偏学习（app.rag.rerank.bias） | complete | 6995 | 4016 |  |
 
 ### RAG 架构演进（app.rag.arch）
 
-- 主题导论：完成（7026 字符）
+- 主题导论：完成（7399 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -179,6 +182,7 @@
 | Modular RAG 与可编排模块（app.rag.arch.modular） | complete | 12494 | 7093 |  |
 | 自适应与按需检索（app.rag.arch.adaptive） | complete | 13822 | 7390 |  |
 | 检索增强微调（REPLUG 与 RAFT）（app.rag.arch.finetune） | complete | 16456 | 8352 |  |
+| 生成式检索与生成式排序：语义 ID、校准与生产边界（app.rag.arch.generative） | complete | 7476 | 4270 |  |
 
 ### 证据核验、引用与幻觉（app.rag.grounded）
 
@@ -226,7 +230,7 @@
 
 ### 检索与 RAG 评估（app.rag.eval）
 
-- 主题导论：完成（7303 字符）
+- 主题导论：完成（7692 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -234,10 +238,11 @@
 | 忠实度、答案相关与上下文利用（app.rag.eval.generation） | complete | 16086 | 8368 |  |
 | 端到端评估与基准集（app.rag.eval.e2e） | complete | 16117 | 8597 |  |
 | 评测集构建与在线度量（app.rag.eval.rubric） | complete | 17024 | 10047 |  |
+| 在线搜索评估：A/B、Interleaving 与长期效应（app.rag.eval.online） | complete | 7630 | 4497 |  |
 
 ### 生产化与治理（app.rag.production）
 
-- 主题导论：完成（7026 字符）
+- 主题导论：完成（7386 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -246,6 +251,7 @@
 | 缓存、成本与延迟优化（app.rag.production.cost） | complete | 17752 | 8625 |  |
 | 投毒、隐私与安全治理（app.rag.production.security） | complete | 18281 | 10236 |  |
 | RAG 线上反馈闭环与失败归因（app.rag.production.feedback） | complete | 6233 | 3032 |  |
+| 分布式搜索索引与查询服务：分片、段合并、过滤与新鲜度（app.rag.production.cluster） | complete | 8292 | 4962 |  |
 
 ### 模型 API、流式与成本（app.product.api）
 

@@ -3557,151 +3557,188 @@
       "aliases": [
         "RAG 工程师",
         "搜索算法工程师",
-        "Retrieval Engineer"
+        "Retrieval Engineer",
+        "Search & RAG Engineer"
       ],
       "icon": "Search",
       "tone": "blue",
-      "summary": "RAG 与搜索算法工程师负责把非结构化知识变成可检索、可排序、可核验的证据链：覆盖 IR 理论、稠密与稀疏检索、文档解析与分块、向量索引与 ANN、混合检索与查询理解、重排和学习排序、RAG 架构、引用核验以及离线在线评估。核心能力是以检索质量指标驱动设计与实验；与数据工程、LLM 应用和平台团队协作，强调召回率、排序质量与证据忠实性。",
-      "responsibility": "负责检索与排序模型、索引与分块策略、查询理解、RAG 管线、评测集与指标、线上检索质量监控；交付召回与排序实验报告、索引方案和回归评测；与领域专家建设标注集，与应用团队约定证据引用规范。",
-      "entry": "能在 1 万篇文档上实现 BM25 与 bi-encoder 双路召回，报告 Recall@k、MRR、nDCG 与延迟；能解释 HNSW 的 M、efSearch 与召回率、延迟的关系。",
+      "summary": "RAG 与搜索算法工程师把非结构化与结构化知识变成可召回、可排序、可核验、可持续运营的证据链：覆盖 IR 与评测、文档解析/分块/索引、稀疏/稠密/混合召回、查询理解/Planner、重排与学习排序、RAG 架构与引用核验、多模态/结构化/Agentic 检索、在线实验与平台治理。",
+      "responsibility": "负责检索相关性、索引与分块、查询理解、召回排序、RAG 证据链、评测实验与平台治理；交付离线消融/在线实验、证据与引用规范、索引/容量方案及审计证据。",
+      "entry": "能在 1 万篇文档上实现 BM25 与双通道召回，正确计算 Recall@k、MRR、nDCG 与 P95；能解释 HNSW 参数、混合融合与 RAG 引用/拒答的基本机制。",
       "stages": [
         {
-          "key": "ir-basics",
-          "title": "检索理论与文本表示",
+          "key": "retrieval-foundations",
+          "title": "检索理论、语言与评测基础",
           "topics": [
-            "fnd.math.linear",
-            "fnd.math.probability",
             "fnd.nlp.words",
+            "fnd.nlp.linguistics",
+            "fnd.nlp.tasks",
+            "fnd.math.information",
             "fnd.ml.statistics",
+            "fnd.ml.learning",
+            "ev.eval.stats",
+            "ev.eval.theory",
             "app.rag.ir"
           ],
-          "outcome": "能用 IR 指标与概率模型描述检索问题，从词表示与传统排序理解召回与排序基础。",
+          "outcome": "能用相关性规范、概率排序、文本表示、语言现象、检索指标与统计推断描述并评估检索问题，识别标签/抽样/实验偏差。",
           "criteria": [
-            "能推导 BM25 的 tf 饱和、idf 与长度归一化，并解释与 TF-IDF 的差异。",
-            "能计算 Precision@k、Recall@k、MRR、MAP 与 nDCG，说明各自的适用场景。",
-            "能解释向量空间、概率排序与语言模型检索的假设。",
-            "能用词分布与共现语言解释同义、多义与词汇鸿沟。"
+            "能推导并手算 BM25，解释 tf 饱和、IDF 与长度归一化及其失效边界。",
+            "能计算 Recall@k、MRR、nDCG 与置信区间，说明标签、截断、无答案与判断池偏差。",
+            "能用统计实验语言区分真实收益、噪声与多重比较假阳性。",
+            "能比较稀疏词项、稠密语义与语言差异，判断查询归一化/多语言处理的影响。"
           ]
         },
         {
-          "key": "retrieval-index",
-          "title": "稠密检索、索引与混合检索",
+          "key": "index-retrieval-representation",
+          "title": "文档、索引、表示与 ANN",
           "topics": [
-            "core.token.embedding",
             "app.rag.index",
+            "app.prompt.context",
+            "core.arch.attention",
+            "core.token.embedding",
+            "core.token.repr",
             "app.rag.dense",
             "app.rag.ann",
+            "sys.hw.storage"
+          ],
+          "outcome": "能把复杂文档转为可更新/可过滤的索引，理解双塔表示、对比学习和 ANN 的参数—内存—延迟—召回权衡。",
+          "criteria": [
+            "能设计解析、分块、上下文增强与元数据/权限/版本 schema，并验证增量更新、删除与权限传播。",
+            "能解释双塔、交叉注意力/后期交互、对比学习负例与温度对召回的影响。",
+            "能估算向量/HNSW/过滤索引的内存与访问量，画出 ANN 召回—延迟曲线并选型。",
+            "能通过候选池 Recall 与分块消融定位索引/表示问题，而非直接换模型。"
+          ]
+        },
+        {
+          "key": "hybrid-rerank-query",
+          "title": "混合召回、查询理解与排序",
+          "topics": [
             "app.rag.hybrid",
-            "core.arch.attention"
+            "app.prompt.optimization",
+            "app.rag.rerank"
           ],
-          "outcome": "能实现或调优稠密检索、分块索引与混合召回，理解向量索引的精度与延迟权衡。",
+          "outcome": "能组合稀疏/稠密/学习型稀疏/多向量召回，设计查询改写/扩展/规划与多阶段排序/重排，并控制融合税、位置偏差与延迟成本。",
           "criteria": [
-            "能训练双塔检索模型，设计对比损失与 hard negative 采样。",
-            "能实现或使用 HNSW、IVF-PQ，测量不同参数下召回率与延迟曲线。",
-            "能设计文档解析、分块、元数据与父子块索引，处理表格与代码。",
-            "能融合稀疏与稠密召回，分析 RRF 与加权融合的收益及查询类型差异。"
+            "能设计多路召回、RRF/加权/路由与逐路消融，解释混合检索何时退化。",
+            "能解释查询纠错、意图/实体、改写/HyDE/分解的收益与意图漂移/成本风险。",
+            "能设计召回→粗排→精排→重排级联与延迟预算，比较 cross-encoder、LLM 与生成式排序。",
+            "能正确使用点击/位置反馈，设计无偏 LTR 与多目标/在线实验护栏。"
           ]
         },
         {
-          "key": "rank-generate",
-          "title": "重排、生成与证据核验",
+          "key": "rag-evidence-grounded",
+          "title": "RAG 架构、证据链与忠实性",
           "topics": [
-            "core.token.repr",
-            "app.rag.rerank",
             "app.rag.arch",
-            "app.rag.grounded"
+            "app.rag.grounded",
+            "ev.eval.generation",
+            "ev.eval.rag",
+            "app.rag.eval",
+            "app.prompt.injection"
           ],
-          "outcome": "能训练或部署重排模型，设计 RAG 生成架构并实现引用与证据核验。",
+          "outcome": "能选择并编排 RAG 架构，把证据组装成可引用、可验证的上下文，处理冲突/拒答/注入，并用声明级指标证明忠实性。",
           "criteria": [
-            "能使用 cross-encoder 重排并比较与双塔模型的延迟、精度差异。",
-            "能解释 naive RAG、multi-hop 与 iterative RAG 的适用条件。",
-            "能设计答案引用、证据对齐与拒答机制，测量 groundedness 与幻觉率。",
-            "能分析上下文位置偏差与证据噪声对生成质量的影响。"
+            "能比较 naive/advanced/modular/adaptive RAG、RAG 微调与长上下文边界，按瓶颈选择架构。",
+            "能设计上下文预算、证据去重/压缩/顺序与引用/claim 校验。",
+            "能计算并解释 faithfulness、citation P/R、拒答混淆与端到端归因指标。",
+            "能识别间接提示注入/投毒风险并设计不可信数据隔离与红队测试。"
           ]
         },
         {
-          "key": "production",
-          "title": "结构化、多模态与生产治理",
+          "key": "structured-multimodal-agentic",
+          "title": "结构化、多模态与 Agentic 检索",
           "topics": [
-            "app.rag.structured",
+            "core.mm.vlm",
             "app.rag.multimodal",
+            "app.rag.structured",
             "app.rag.agentic",
-            "app.rag.eval",
-            "app.rag.production"
+            "core.reasoning.tools",
+            "core.reasoning.cot",
+            "ev.eval.context",
+            "ev.eval.human",
+            "ev.eval.judge"
           ],
-          "outcome": "能处理图检索、多模态检索与 Agentic RAG，建立线上线下评测和索引更新治理。",
+          "outcome": "能把检索扩展到图/树/表、页面视觉与受控搜索循环，维护证据轨迹，并用校准的人评/裁判与迭代评估控制质量与成本。",
           "criteria": [
-            "能设计知识图谱或 SQL 结构化检索与文本检索的路由与融合。",
-            "能构建图文与长文档检索方案，处理版面、图表与 OCR 噪声。",
-            "能实现查询重写、分解与路由的 Agentic RAG，并限制额外延迟。",
-            "能搭建离线评测集、在线 A/B 与索引版本回滚机制。"
+            "能判断 GraphRAG/RAPTOR/Text-to-SQL 与视觉检索何时优于文本检索，估算索引/调用成本。",
+            "能设计多跳/Agentic 检索的状态机、工具契约、证据账本、预算与停止条件。",
+            "能评测视觉/结构化/多跳证据的正确性与引用定位，处理注入/循环/工具故障。",
+            "能设计人评与 LLM 裁判的校准流程，控制位置/长度偏差并报告一致性。"
+          ]
+        },
+        {
+          "key": "evaluation-platform-governance",
+          "title": "评估、平台治理与技术判断",
+          "topics": [
+            "app.rag.production",
+            "app.product.architecture",
+            "app.product.eval",
+            "app.product.safety",
+            "app.product.api",
+            "sys.inf.engine",
+            "sys.inf.serving",
+            "sys.inf.reliability",
+            "ev.safe.privacy",
+            "ev.safe.attack",
+            "ev.safe.governance",
+            "ev.res.repro"
+          ],
+          "outcome": "能把评测、在线实验、分布式索引/容量/缓存、多租户权限/隐私、可靠性、安全与审计治理连成可运营的平台，并做 build/buy 与路线判断。",
+          "criteria": [
+            "能设计分层索引/查询、容量/成本/缓存与容灾/新鲜度/删除传播方案。",
+            "能实现多租户 ACL 过滤下推、缓存隔离、隐私/投毒/注入防护与审计证据。",
+            "能设计离线—在线实验、trace 回放、发布门禁、灰度和回滚。",
+            "能用 TCO/风险/试点/退出条件论证技术路线，明确与推理/后训练/数据/应用团队的边界。"
           ]
         }
       ],
       "advanced": [
         {
-          "title": "搜索评估科学",
+          "title": "检索模型后训练、RAG 适配与多模态对齐",
           "topics": [
-            "ev.eval.rag",
-            "ev.eval.theory",
-            "ev.eval.stats",
-            "ev.eval.judge"
+            "core.posttrain.sft",
+            "core.posttrain.peft",
+            "core.mm.alignment"
           ],
-          "outcome": "能设计完整检索与生成评估体系，控制标注偏差与统计不确定性。"
+          "outcome": "能把领域数据/负例/蒸馏用于 embedding/reranker/Query Planner 与 RAG 生成适配，并把视觉/文本表示对齐到可定位证据。"
         },
         {
-          "title": "查询理解与提示工程",
+          "title": "评估科学、鲁棒性与在线实验",
           "topics": [
-            "app.prompt.context",
-            "app.prompt.structured",
-            "app.prompt.optimization",
-            "core.reasoning.cot"
+            "ev.eval.safety",
+            "ev.eval.dynamic",
+            "fnd.ml.shift"
           ],
-          "outcome": "能优化查询生成、分解与证据组织提示，并度量对检索与回答的影响。"
-        },
-        {
-          "title": "在线系统与记忆",
-          "topics": [
-            "sys.inf.engine",
-            "sys.hw.storage",
-            "app.product.architecture",
-            "app.product.memory"
-          ],
-          "outcome": "能设计低延迟检索服务、缓存、增量索引与用户记忆的存储架构。"
+          "outcome": "能在分布偏移、动态语料与安全威胁下设计鲁棒性/抗污染评测，并将离线结论与在线实验正确对接。"
         }
       ],
       "frontier": [
         {
-          "title": "Agentic 检索与证据",
+          "title": "Agentic 检索与学习型搜索",
           "topics": [
-            "core.reasoning.search",
-            "core.reasoning.tools",
-            "ev.eval.dynamic"
+            "core.reasoning.rl",
+            "agt.multi.failure"
           ],
           "questions": [
-            "多轮检索中何时应该停止检索，停止策略如何影响答案质量与延迟？",
-            "检索器与生成器联合优化会造成哪些反馈回路与评测集泄漏？",
-            "如何为多跳问题自动生成可信的检索轨迹与证据标注？"
+            "多轮搜索中何时停止、如何分配过程奖励与信用？",
+            "多代理检索如何防止错误传播、预算失控与不可信内容注入？"
           ]
         },
         {
-          "title": "长上下文与检索的边界",
+          "title": "长上下文与检索边界",
           "topics": [
-            "core.pretrain.frontier",
-            "core.arch.efficient",
-            "core.reasoning.limits"
+            "core.arch.efficient"
           ],
           "questions": [
-            "当上下文窗口足够长时，检索是否仍有必要，二者的质量与成本边界在哪里？",
-            "长上下文中的证据定位与检索排序是否遵循相同的位置偏差规律？",
-            "如何处理知识时效性：检索、参数更新与缓存刷新的成本如何比较？"
+            "长上下文、稀疏注意力与检索的边界在哪里？",
+            "当上下文足够长时，如何评估有效利用与成本而不是只看窗口大小？"
           ]
         }
       ],
       "interview": [
         {
-          "question": "BM25 与稠密检索各在什么查询上更强？为什么混合检索常常优于单路？",
-          "focus": "检索路线对比",
+          "question": "BM25 与稠密检索各在什么查询上更强？为什么混合检索常常优于单路，又何时会产生融合税？",
+          "focus": "召回路线对比与融合边界",
           "topics": [
             "app.rag.ir",
             "app.rag.dense",
@@ -3710,76 +3747,146 @@
         },
         {
           "question": "训练双塔检索模型时如何构造负样本？in-batch negative、hard negative 与假阴性会带来什么影响？",
-          "focus": "表示训练",
+          "focus": "对比学习与表示训练",
           "topics": [
             "app.rag.dense",
-            "core.token.embedding"
+            "core.token.repr"
           ]
         },
         {
-          "question": "HNSW 的 M、efConstruction 与 efSearch 如何影响召回率和延迟？",
-          "focus": "向量索引",
+          "question": "HNSW 的 M、efSearch 与过滤条件如何影响召回率、内存和 P99？如何估算十亿级容量？",
+          "focus": "向量索引与容量",
           "topics": [
-            "app.rag.ann"
+            "app.rag.ann",
+            "sys.hw.storage"
           ]
         },
         {
-          "question": "文档分块为什么影响检索质量？如何处理表格、代码与跨页段落？",
-          "focus": "索引与分块",
+          "question": "文档分块为什么影响检索与回答？如何处理表格、代码、跨页段落与上下文前缀？",
+          "focus": "解析/分块与索引",
           "topics": [
-            "app.rag.index"
+            "app.rag.index",
+            "app.prompt.context"
           ]
         },
         {
-          "question": "cross-encoder 重排为什么更准但更慢？如何控制候选数与延迟？",
-          "focus": "重排",
+          "question": "查询理解/Planner 如何做纠错、意图、实体与多路改写？如何防止意图漂移与成本爆炸？",
+          "focus": "Query 理解与规划",
+          "topics": [
+            "app.rag.hybrid",
+            "app.prompt.optimization"
+          ]
+        },
+        {
+          "question": "cross-encoder 与 LLM 重排为什么更准但更慢？如何控制候选数、延迟、校准与回退？",
+          "focus": "重排与排序级联",
           "topics": [
             "app.rag.rerank",
             "core.arch.attention"
           ]
         },
         {
-          "question": "如何评估 RAG 的忠实性？检索指标好但回答错可能出在哪一步？",
-          "focus": "评估与归因",
+          "question": "点击日志为什么有偏？位置偏差、点击模型与无偏 LTR 的核心假设和失效条件是什么？",
+          "focus": "排序反馈与无偏学习",
           "topics": [
-            "app.rag.eval",
+            "app.rag.rerank",
+            "ev.eval.theory"
+          ]
+        },
+        {
+          "question": "如何评估 RAG 的忠实性、引用与拒答？检索指标好但回答错可能出在哪一步？",
+          "focus": "证据链与评估归因",
+          "topics": [
             "app.rag.grounded",
-            "ev.eval.rag"
+            "ev.eval.rag",
+            "app.rag.eval"
           ]
         },
         {
-          "question": "设计一个支持增量更新的千万级索引，如何处理删除、版本与一致性？",
-          "focus": "生产系统",
+          "question": "naive/advanced/modular/adaptive RAG 如何选择？RAG、长上下文与微调的边界在哪？",
+          "focus": "RAG 架构与技术选型",
           "topics": [
-            "app.rag.production",
-            "sys.hw.storage"
+            "app.rag.arch",
+            "ev.eval.context",
+            "core.arch.efficient"
           ]
         },
         {
-          "question": "多跳或 Agentic 检索如何避免循环调用和上下文爆炸？",
-          "focus": "Agentic RAG",
+          "question": "GraphRAG/RAPTOR/Text-to-SQL 何时优于文本检索？构建与评测风险是什么？",
+          "focus": "结构化检索判断",
+          "topics": [
+            "app.rag.structured"
+          ]
+        },
+        {
+          "question": "多模态文档（表格/图表/扫描页）如何检索与给区域级引用？OCR+文本和视觉检索如何比较？",
+          "focus": "多模态文档检索",
+          "topics": [
+            "app.rag.multimodal",
+            "core.mm.vlm"
+          ]
+        },
+        {
+          "question": "多跳或 Agentic 检索如何规划、停止、追踪证据并避免循环和成本失控？",
+          "focus": "Agentic/多跳检索",
           "topics": [
             "app.rag.agentic",
-            "core.reasoning.search"
+            "core.reasoning.tools",
+            "core.reasoning.cot"
+          ]
+        },
+        {
+          "question": "如何用 LLM 裁判、人评与在线 A/B 建立可信的 RAG 评测体系，防止位置/长度偏差？",
+          "focus": "评估科学与人评/裁判校准",
+          "topics": [
+            "ev.eval.human",
+            "ev.eval.judge",
+            "ev.eval.stats"
+          ]
+        },
+        {
+          "question": "设计一个支持增量更新、权限过滤和版本回滚的千万/十亿级混合检索索引，如何处理删除与一致性？",
+          "focus": "生产索引与权限治理",
+          "topics": [
+            "app.rag.production",
+            "app.rag.ann"
+          ]
+        },
+        {
+          "question": "语料投毒、间接提示注入与跨租户缓存泄露如何防护？需要哪些审计证据？",
+          "focus": "安全、隐私与治理",
+          "topics": [
+            "app.prompt.injection",
+            "ev.safe.privacy",
+            "ev.safe.governance"
+          ]
+        },
+        {
+          "question": "什么时候该用生成式检索/排序或搜索 Agent RL？如何设计试点、成本上限与退出条件？",
+          "focus": "前沿技术判断",
+          "topics": [
+            "app.rag.agentic",
+            "app.rag.rerank",
+            "core.reasoning.rl"
           ]
         }
       ],
       "mastery": [
         {
           "level": "入门",
-          "standard": "能搭建 BM25 与稠密检索基线，正确计算 Recall@k、MRR、nDCG 与 P95 延迟。"
+          "standard": "能搭建 BM25 与双路召回基线，正确计算 Recall@k、MRR、nDCG 与 P95，解释 HNSW/分块/混合融合基础。"
         },
         {
           "level": "独立",
-          "standard": "能独立设计并评测一个 RAG 管线：分块、混合召回、重排、引用核验与离线评测齐全。"
+          "standard": "能独立设计并评测一个 RAG/搜索管线：解析分块、混合召回、查询理解、重排、引用/拒答、分层评测与增量索引齐全。"
         },
         {
           "level": "进阶",
-          "standard": "能通过消融定位检索与生成瓶颈，优化索引与排序模型，建立线上监控与增量更新治理。"
+          "standard": "能通过消融与在线实验定位召回/排序/证据/生成瓶颈，优化索引与排序模型，建立权限、新鲜度、成本与监控治理。"
         },
         {
           "level": "专家",
-          "standard": "能主导搜索与 RAG 架构：定义评测标准与证据规范，在多模态、结构化与 Agentic 检索间做系统取舍。"
+          "standard": "能主导跨产品搜索/RAG 架构与评测标准，在多模态、结构化、Agentic、平台容量与安全之间做系统取舍并证明业务收益。"
         }
       ],
       "practice": [],
@@ -3787,32 +3894,66 @@
         "rag-2020",
         "dpr-2020",
         "beir-2021",
-        "lost-middle-2023"
+        "lost-middle-2023",
+        "splade-2021",
+        "colbert-2020",
+        "qwen3-embedding-2025",
+        "ragchecker-2024",
+        "citeguard-2025",
+        "rank-r1-2025",
+        "fusion-tax-2026",
+        "bm25-scale-2026",
+        "gan-ret-2023",
+        "genret-mvr-2024",
+        "unbiased-ltr-2018"
       ],
       "prerequisites": [
+        "agt.found.concepts",
+        "agt.found.llm",
+        "agt.harness.loop",
+        "agt.harness.tools",
         "app.prompt.basics",
         "app.prompt.structured",
         "app.prompt.workflow",
         "core.arch.block",
         "core.mm.alignment",
+        "core.mm.eval",
         "core.mm.vision",
-        "core.mm.vlm",
+        "core.posttrain.behavior",
+        "core.posttrain.dpo",
+        "core.posttrain.reward",
+        "core.posttrain.rlhf",
         "core.posttrain.sft",
+        "core.posttrain.theory",
+        "core.pretrain.dedup",
         "core.pretrain.objective",
+        "core.pretrain.quality",
         "core.pretrain.sources",
+        "core.reasoning.limits",
         "core.token.algorithms",
+        "ev.eval.benchmarks",
+        "ev.res.experiment",
+        "ev.res.method",
+        "ev.safe.harm",
         "fnd.dl.architecture",
         "fnd.dl.neural",
         "fnd.eng.algorithms",
+        "fnd.eng.networks",
+        "fnd.eng.os",
+        "fnd.eng.python",
         "fnd.math.calculus",
         "fnd.math.discrete",
-        "fnd.math.information",
-        "fnd.ml.learning",
+        "fnd.math.linear",
+        "fnd.math.probability",
         "fnd.ml.optimization",
         "fnd.ml.representation",
-        "fnd.nlp.linguistics",
         "fnd.nlp.lm",
-        "fnd.nlp.seq2seq"
+        "fnd.nlp.seq2seq",
+        "sys.hw.accelerators",
+        "sys.hw.gpu",
+        "sys.inf.batching",
+        "sys.inf.distributed",
+        "sys.inf.kv"
       ]
     },
     {
