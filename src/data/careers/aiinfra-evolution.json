@@ -1,0 +1,357 @@
+{
+  "updated": "2026-12-26",
+  "premise": "AI Infra 的主线不是“硬件越来越快”或“框架越来越多”，而是四层约束相互推动：单芯片算力/带宽/容量 → 多卡互联与并行 → 服务/内存与调度 → 集群可靠性和经济性。每次模型规模或负载形态（预训练→长上下文→MoE→RL→Agent/实时推理）改变，都会把新的系统层推到瓶颈位置；工程师的能力也随之从写 kernel 扩展到全链路性能、容量与风险判断。",
+  "eras": [
+    {
+      "id": "E1",
+      "period": "2012–2017",
+      "title": "深度学习系统化前夜：GPU 编程与数据并行",
+      "question": "如何让神经网络在 GPU 上高效训练，并突破单卡的数据与算力瓶颈？",
+      "driver": "ImageNet 时代的卷积网络、CUDA/cuDNN 与 GPU 训练普及；研究者开始用大批量 SGD 和基础数据并行缩短实验周期。",
+      "shift": "从手工特征/CPU 训练转向 GPU kernel、显存容量与吞吐；数据并行、检查点和实验复现成为早期工程问题，但模型仍可放进单卡或少数卡。",
+      "roleImplication": "工程师需懂 CUDA/显存、网络带宽和训练脚本，性能判断以单机吞吐和实验周期为主；集群调度与在线服务尚未成为独立核心能力。",
+      "capabilities": [
+        "AIC-C01",
+        "AIC-C02",
+        "AIC-C09",
+        "AIC-C14",
+        "AIC-C50"
+      ],
+      "topics": [
+        "sys.hw.gpu",
+        "sys.hw.kernels",
+        "sys.train.parallel",
+        "fnd.eng.hpc"
+      ],
+      "sources": [
+        "kingma-2015-adam",
+        "ioffe-2015",
+        "goyal-2017-largebatch"
+      ]
+    },
+    {
+      "id": "E2",
+      "period": "2018–2020",
+      "title": "模型并行、显存墙与集合通信",
+      "question": "当参数与激活超过单卡，如何切分模型并让多卡通信不吞掉算力？",
+      "driver": "GPT/T5 等参数规模增长，GPipe 流水线并行、Megatron-LM 张量并行、ZeRO 显存分片和 Horovod/NCCL 普及。",
+      "shift": "瓶颈从单卡算力转向显存容量和跨卡通信；训练从“数据并行脚本”变成需要推导切分、通信域与显存预算的分布式系统。",
+      "roleImplication": "工程师要能构建 TP/PP/DP 组合、解释集合通信与显存组成；但推理服务仍以请求级批处理和单模型优化为主。",
+      "capabilities": [
+        "AIC-C02",
+        "AIC-C04",
+        "AIC-C05",
+        "AIC-C14",
+        "AIC-C15",
+        "AIC-C17",
+        "AIC-C18"
+      ],
+      "topics": [
+        "sys.train.parallel",
+        "sys.train.memory",
+        "sys.train.communication",
+        "sys.hw.accelerators"
+      ],
+      "sources": [
+        "gpipe",
+        "megatron-lm",
+        "zero",
+        "horovod",
+        "nccl-docs"
+      ]
+    },
+    {
+      "id": "E3",
+      "period": "2021–2022",
+      "title": "万亿模型、MoE 与训练集群化",
+      "question": "如何把千卡训练变成可调度、可度量的生产系统，并让 MoE/稀疏模型可行？",
+      "driver": "Megatron-Turing/PaLM 等千卡训练，ZeRO-Infinity、Pathways、Switch/GShard，训练框架与集群调度、MFU/扩展效率成为核心语言。",
+      "shift": "并行与显存优化加深为 3D 并行和 offload；训练步骤开始按集群故障、调度等待和 MFU 计价。与此同时 FlashAttention/Orca 等重新定义 attention 内存与推理调度。",
+      "roleImplication": "AI Infra 开始独立成岗：既要懂 kernel/编译和并行，又要懂 job scheduler、拓扑放置与扩展效率；训练与推理的边界开始被 cache/批处理技术打开。",
+      "capabilities": [
+        "AIC-C05",
+        "AIC-C07",
+        "AIC-C10",
+        "AIC-C16",
+        "AIC-C18",
+        "AIC-C19",
+        "AIC-C20",
+        "AIC-C23"
+      ],
+      "topics": [
+        "sys.train.efficiency",
+        "sys.train.cluster",
+        "sys.inf.batching",
+        "sys.hw.compilers"
+      ],
+      "sources": [
+        "megatron-scale",
+        "palm-2022",
+        "pathways",
+        "switch-2021",
+        "flash-2022",
+        "orca"
+      ]
+    },
+    {
+      "id": "E4",
+      "period": "2023–2024",
+      "title": "推理引擎与 KV 中心化服务",
+      "question": "自回归推理如何突破显存碎片和请求级调度，在真实并发下提高吞吐？",
+      "driver": "vLLM/PagedAttention、continuous batching、prefix caching、SGLang、投机解码和量化商业化；DistServe/Splitwise/Mooncake 推动 PD 分离与 KV 传输。",
+      "shift": "推理从“模型服务化”变为以 KV Cache、批处理和排队为中心的系统问题；服务指标从 QPS 转为 TTFT/TPOT/goodput，量化/投机成为质量—延迟联合优化。",
+      "roleImplication": "推理 Infra 工程师需要算 KV 并发、读引擎调度与图/kernel，理解 PD/KV 传输与 SLO；训练侧继续向更大的集群、长上下文和 MoE 演进。",
+      "capabilities": [
+        "AIC-C11",
+        "AIC-C32",
+        "AIC-C33",
+        "AIC-C34",
+        "AIC-C35",
+        "AIC-C36",
+        "AIC-C37",
+        "AIC-C38"
+      ],
+      "topics": [
+        "sys.inf.kv",
+        "sys.inf.batching",
+        "sys.inf.spec",
+        "sys.inf.distributed",
+        "sys.inf.serving"
+      ],
+      "sources": [
+        "vllm",
+        "sglang",
+        "distserve",
+        "splitwise-2023",
+        "mooncake",
+        "eagle3-2025"
+      ]
+    },
+    {
+      "id": "E5",
+      "period": "2024–2025",
+      "title": "超大规模可靠性、低精度与 RL 训练基础设施",
+      "question": "万卡/十万卡训练与 RL 后训练如何在高故障率、FP8/FP4 与持续采样下保持有效产出？",
+      "driver": "Llama 3 与 MegaScale 暴露万卡故障/慢卡；ByteRobust/PRISM 等推进自动检测与恢复；DeepSeek-V3 把 MLA/FP8/EP/dualpipe 推到系统前沿；verl/AReaL 把 RL rollout 编排独立出来。",
+      "shift": "集群可靠性从“有 checkpoint 就行”变为健康检测、隔离、弹性/快速恢复、可观测性的闭环；训练效率与数值精度、通信拓扑和 RL 数据流深度耦合；RL Infra 成为独立专业方向。",
+      "roleImplication": "工程师必须同时处理故障/容量、低精度正确性、MoE 通信与 RL rollout/权重同步；平台交付开始以 goodput、RTO、单位成本和多租户隔离衡量。",
+      "capabilities": [
+        "AIC-C03",
+        "AIC-C16",
+        "AIC-C20",
+        "AIC-C26",
+        "AIC-C27",
+        "AIC-C29",
+        "AIC-C40",
+        "AIC-C41",
+        "AIC-C42",
+        "AIC-C44"
+      ],
+      "topics": [
+        "sys.train.cluster",
+        "sys.train.rl-infra",
+        "sys.hw.precision",
+        "sys.train.moe",
+        "sys.train.longctx"
+      ],
+      "sources": [
+        "llama3-2024",
+        "megascale",
+        "byte-robust-2025",
+        "prism-2026",
+        "deepseek-v3-2024",
+        "verl-2024",
+        "areal-2025",
+        "fp8-formats"
+      ]
+    },
+    {
+      "id": "E6",
+      "period": "2026–",
+      "title": "平台化、全链路协同与约束下的运营",
+      "question": "当推理与训练都跨云、多硬件、长生命周期，如何把性能、容量、能源、隔离和路线决策变成可持续的平台能力？",
+      "driver": "智能体与长上下文推理流量增长；KV 中心化/PD/EP 分离和缓存感知路由成为生产架构；节点上线/容量/TCO/可观测性岗位独立；自研加速器、FP4 和内核生成工具改变软硬件协同；电力与供应成为硬约束。",
+      "shift": "单点 kernel/引擎优化边际变小，系统收益来自引擎—调度—路由—存储—容量—可靠性全链路；AI Infra 的交付从“性能数字”转为可审计的平台 SLA、TCO、隔离和可迁移性。",
+      "roleImplication": "L3/L4 工程师需要做证据化实验、架构取舍与路线管理：能在多硬件/多市场间迁移、算清能源/容量/单位成本、定义多租户与安全边界，并把经验固化为标准与人才能力。",
+      "capabilities": [
+        "AIC-C24",
+        "AIC-C29",
+        "AIC-C31",
+        "AIC-C39",
+        "AIC-C43",
+        "AIC-C46",
+        "AIC-C47",
+        "AIC-C48",
+        "AIC-C50",
+        "AIC-C51",
+        "AIC-C52",
+        "AIC-C53",
+        "AIC-C54",
+        "AIC-C55"
+      ],
+      "topics": [
+        "sys.inf.reliability",
+        "sys.inf.reasoning",
+        "app.product.api",
+        "ev.res.repro",
+        "ev.safe.privacy"
+      ],
+      "sources": [
+        "sglang-hicache-doc",
+        "sglang-pd-doc",
+        "sglang-router-doc",
+        "blackwell-blog",
+        "sglang-fast-recovery-blog",
+        "vllm-router-blog",
+        "vllm-large-scale-serving-blog",
+        "agent-lightning-2025"
+      ]
+    }
+  ],
+  "threads": [
+    {
+      "id": "T1",
+      "title": "计算效率主线：算子 → 编译器 → 低精度 → 软硬件协同",
+      "summary": "从手写 CUDA/GEMM 和 FlashAttention 的 IO-aware 融合，到 torch.compile/XLA/Triton 编译与自动调优，再到 FP8/FP4 训练和自研加速器 runtime；主线是把“理论峰值”转成可靠的有效 FLOPs，路径选择越来越依赖内核/编译/内存/数值联合设计。",
+      "evidence": "FlashAttention 系列、DeepSeek-V3 FP8/DeepGEMM/FlashMLA、TensorRT-LLM 量化、Triton/Inductor/KernelBench/自动内核研究；岗位直接出现 Kernels 与 accelerator Runtime。",
+      "capabilities": [
+        "AIC-C01",
+        "AIC-C03",
+        "AIC-C07",
+        "AIC-C09",
+        "AIC-C10",
+        "AIC-C12",
+        "AIC-C13",
+        "AIC-C52",
+        "AIC-C53"
+      ],
+      "topics": [
+        "sys.hw.kernels",
+        "sys.hw.compilers",
+        "sys.hw.precision",
+        "sys.hw.autokernel"
+      ],
+      "sources": [
+        "flash-2022",
+        "flashattention-3",
+        "fp8-formats",
+        "deepseek-v3-2024",
+        "triton-docs",
+        "pytorch-compiler-docs",
+        "kernelbench-2025",
+        "fa4-2026"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "并行与通信主线：DP/TP/PP → ZeRO/FSDP → 3D/4D → MoE/wide EP",
+      "summary": "从数据并行到 Megatron 张量并行、GPipe 流水线与 ZeRO 分片，再到 FSDP2/TorchTitan 的组合并行、上下文并行与 MoE All-to-All；主线是把参数/梯度/优化器/激活/KV 放进正确拓扑，平衡显存、通信和故障恢复。",
+      "evidence": "Megatron-LM/Megatron-Core、ZeRO/FSDP、GPipe、DeepSpeed、Pathways、DeepSeek EP/EPLB/DualPipe、TorchTitan；岗位要求 FSDP、expert/context parallelism 与集合通信。",
+      "capabilities": [
+        "AIC-C02",
+        "AIC-C04",
+        "AIC-C05",
+        "AIC-C14",
+        "AIC-C15",
+        "AIC-C16",
+        "AIC-C17",
+        "AIC-C18",
+        "AIC-C19",
+        "AIC-C22"
+      ],
+      "topics": [
+        "sys.train.parallel",
+        "sys.train.memory",
+        "sys.train.moe",
+        "sys.train.communication",
+        "sys.train.longctx"
+      ],
+      "sources": [
+        "megatron-lm",
+        "gpipe",
+        "zero",
+        "megatron-scale",
+        "fsdp",
+        "torchtitan-2024",
+        "context-parallel-2024",
+        "deepep-repo",
+        "dualpipe-repo"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "推理与内存主线：批处理 → Paged KV → KV 中心化/PD → 缓存路由",
+      "summary": "Orca 的迭代级批处理、FlashAttention 的 IO-aware attention、vLLM 的 PagedAttention 和前向缓存、SGLang 的 radix cache/结构化执行，再到 DistServe/Splitwise/Mooncake 的 PD 分离、KV 传输和缓存池，最终演化成缓存/负载感知路由与 SLO 容量问题。",
+      "evidence": "Orca、vLLM、SGLang、DistServe、Splitwise、Mooncake、Dynamo/vLLM Router/HiCache；生产岗位强调 TTFT/TPOT、PD 分离、KV 传输、路由和容量。",
+      "capabilities": [
+        "AIC-C32",
+        "AIC-C33",
+        "AIC-C34",
+        "AIC-C35",
+        "AIC-C36",
+        "AIC-C37",
+        "AIC-C38",
+        "AIC-C39"
+      ],
+      "topics": [
+        "sys.inf.kv",
+        "sys.inf.kvcache",
+        "sys.inf.batching",
+        "sys.inf.distributed",
+        "sys.inf.serving",
+        "sys.inf.reliability"
+      ],
+      "sources": [
+        "orca",
+        "vllm",
+        "sglang",
+        "distserve",
+        "mooncake",
+        "sglang-hicache-doc",
+        "vllm-router-blog",
+        "dynamo-docs"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "可靠性与运维主线：单作业检查点 → 自动故障治理 → 集群生命周期与容量运营",
+      "summary": "从手工 checkpoint/重启，到分片并行检查点/TorchElastic，再到万卡故障率暴露后的自动检测、慢卡识别、网络恢复、checkpointless/快速重启；进一步扩展到节点 burn-in、上线门禁、容量规划、成本归因与多租户隔离治理。",
+      "evidence": "Llama 3 故障数据、MegaScale 监控诊断、ByteRobust/PRISM、PyTorch DCP/Elastic、CoreWeave 可观测性岗位与 Anthropic Capacity Engineering。",
+      "capabilities": [
+        "AIC-C23",
+        "AIC-C24",
+        "AIC-C25",
+        "AIC-C26",
+        "AIC-C27",
+        "AIC-C28",
+        "AIC-C29",
+        "AIC-C30",
+        "AIC-C31",
+        "AIC-C46",
+        "AIC-C47",
+        "AIC-C54"
+      ],
+      "topics": [
+        "sys.train.cluster",
+        "sys.train.efficiency",
+        "sys.inf.reliability",
+        "ev.res.repro"
+      ],
+      "sources": [
+        "llama3-2024",
+        "megascale",
+        "byte-robust-2025",
+        "prism-2026",
+        "pytorch-dcp-docs",
+        "pytorch-elastic-docs",
+        "gpu-resilience-2025"
+      ]
+    }
+  ],
+  "readingMethod": [
+    "先定位一篇工作/产品更新改变的是哪一层：硬件/内核、并行/通信、引擎/内存、集群/可靠性、平台/经济性；不要用“SOTA”替代层次判断。",
+    "检查证据等级：官方文档/技术报告说明机制与工程选择，论文说明方法与边界，招聘岗位原文只能证明岗位需求存在；三者不能互相冒充。",
+    "用三个问题检验可迁移性：它减少的是计算、字节、通信、等待还是排队？收益依赖哪些假设（规模、精度、拓扑、长度、负载）？失败/回退条件是什么？",
+    "最后回到自己的路线：只把一个与当前阶段目标相关的主张做成可复现实验或估算，其他记入观察清单，避免追热而打乱知识依赖。"
+  ]
+}

@@ -1,0 +1,268 @@
+{
+  "questions": [
+    {
+      "id": "F01",
+      "category": "F",
+      "level": "L1",
+      "title": "Roofline 与 MFU：低 MFU 是否等于 kernel 差？",
+      "question": "一个 BF16 GEMM 或 attention kernel 实测吞吐只有峰值的 35%。你怎样用算术强度与 roofline 判断它受计算还是带宽限制？MFU 低是否说明 kernel 写得差？",
+      "intent": "区分硬件 roofline、单 kernel 效率与端到端模型 FLOPs 利用率，避免单一百分比下结论。",
+      "answer": [
+        "先把 kernel 的实际有效工作量写清楚：GEMM 的乘加 FLOPs 约为 $2MNL$（按矩阵形状与是否计入 bias/激活调整），attention 要分别看 QK^T、softmax、AV 的实际计算；字节数包括读/写张量与产生中间结果，若融合则按融合后访存算。用 $I=F/B$ 与机器平衡点 $I^*=P_{\\rm peak}/BW_{\\rm peak}$ 比较，若 $I<I^*$ 上界由带宽决定，否则由计算决定。",
+        "35% 峰值可能完全合理：可能处在 roofline 拐点左侧、受 occupancy/寄存器/共享内存限制、存在 wave quantization、指令依赖、同步或低精度累加器/张量核利用率不足；也可能数据不合并、重复读写或 launch 开销大。用 Nsight 类 profiler 看 achieved occupancy、SM/DRAM 吞吐、stall 原因与时间线，再对照 roofline 预测上限。",
+        "MFU（模型有效 FLOPs/秒÷硬件峰值）是端到端指标，包含 softmax、norm、重计算、通信、数据等待和 padding；一个 kernel 的低 MFU 不能直接推出实现差，反之一个 GEMM 90% 峰值也不表示训练整体高效。应同时报告有效 FLOPs 口径、数据/通信占比与端到端时间到目标质量。"
+      ],
+      "keyPoints": [
+        "先区分有效 FLOPs、roofline 上界与端到端 MFU，三者口径不同。",
+        "字节数要按融合后的真实访存计算，注明 dtype、读写与中间张量。",
+        "用 profiler 的 DRAM/SM 吞吐、occupancy、stall 与 roofline 互相验证。",
+        "低 MFU 的可能原因包括带宽/occupancy/launch/通信/重计算/排队，不直接等于“手写差”。"
+      ],
+      "followups": [
+        {
+          "q": "如果优化后 MFU 提升 10% 但时间到目标 loss 没变，怎么解释？",
+          "a": "可能是有效训练计算占比下降、数值/学习率需调整、重计算或无效 padding 变多，也可能是变快的是不贡献收敛的步骤；要回到时间到目标质量、吞吐/成本与正确性验收。"
+        },
+        {
+          "q": "批量大小改变后 roofline 会改变吗？",
+          "a": "会：小 batch 的 GEMM 形状/权重读取与 launch 开销改变算术强度，attention 又受序列和 KV 影响；因此必须按目标 batch/长度/硬件重跑测量，不能外推。"
+        }
+      ],
+      "pitfalls": [
+        "把峰值 TFLOPS 乘利用率当实际有效吞吐。",
+        "只用一个百分比解释低 MFU，不区分 kernel、端到端与数值口径。"
+      ],
+      "topics": [
+        "sys.hw.measure",
+        "sys.hw.gpu",
+        "sys.train.efficiency"
+      ],
+      "sources": [
+        "nsight-compute",
+        "mlperf-training",
+        "hopper-bench-2024"
+      ],
+      "formula": "I=\\frac{F}{B},\\qquad I^{*}=\\frac{P_{\\mathrm{peak}}}{BW_{\\mathrm{peak}}},\\qquad P_{\\mathrm{roof}}(I)=\\min\\left(P_{\\mathrm{peak}},\\, I\\cdot BW_{\\mathrm{peak}}\\right)"
+    },
+    {
+      "id": "F02",
+      "category": "F",
+      "level": "L1",
+      "title": "70B 模型的显存组成与内存墙",
+      "question": "训练一个 70B dense Transformer 时显存里都有什么？为什么单卡放不下？请给出参数量、混合精度训练状态和 KV/激活的数量级。",
+      "intent": "检验对参数、梯度、优化器、激活、KV 与内存层次的理解，能区分容量受限与带宽受限。",
+      "answer": [
+        "参数存储按 dtype 算：BF16 权重约 $2P$ 字节，BF16 梯度约 $2P$；AdamW 的 FP32 一阶/二阶动量与 master weight 合计常见为 $12P$ 字节（不同混合精度实现细节略有差异），所以 70B 模型仅训练状态约 $16\\times70\\times10^9\\approx1.12$ TB。推理权重 BF16 约 140GB，再加 KV Cache 与激活/workspace，70B 无法放进单张 80GB；常通过 TP/PP/ZeRO/FSDP 或多卡切分。",
+        "激活取决于层数、序列长度、batch、隐藏维、重计算/融合与并行切分，不能只按权重估算；长序列 attention/KV 往往先抵达容量或带宽墙。HBM 容量决定能不能装下、HBM 带宽决定每 token/每步争用；二者要分开看。",
+        "结论：显存估算必须分“参数+梯度+优化器（可切分）”“激活（并行/重计算影响）”“KV（推理服务）”“workspace/碎片”。用 roofline/带宽模型进一步判断是容量不够还是带宽/NVLink 不足，并用真实形状的 memory snapshot/profiler 校验。"
+      ],
+      "keyPoints": [
+        "区分训练状态、激活、KV 和临时 workspace/碎片，不能只算权重。",
+        "说明常见 BF16 混合精度 AdamW 的 16P 口径及差异来源。",
+        "容量受限（放不下）与带宽受限（每步读太慢）是不同问题。",
+        "70B 推理 BF16 权重约 140GB，KV/并发另计。"
+      ],
+      "followups": [
+        {
+          "q": "用 FSDP/ZeRO-3 后每卡显存降到多少？还漏什么？",
+          "a": "优化器/梯度/参数按数据并行度分片，长时每卡约 $16P/D$ 加上层内 all-gather 时的峰值、激活、临时 buffer 与碎片；不能直接用 1.12TB/GPU 数，需看 gather 峰值和并行拓扑。"
+        },
+        {
+          "q": "量化到 FP8 节省的只是显存吗？",
+          "a": "还改变 HBM 带宽与 Tensor Core 路径，可提升吞吐；但 KV/激活/累加精度、校准和数值误差要另行验证，且取决于硬件支持与内核实现。"
+        }
+      ],
+      "pitfalls": [
+        "只报 140GB 权重，忽略优化器状态、激活与 KV。",
+        "默认所有层参数/梯度一次全部 all-gather，没有考虑 FSDP 分片峰值。"
+      ],
+      "topics": [
+        "sys.hw.gpu",
+        "sys.train.memory",
+        "sys.train.parallel"
+      ],
+      "sources": [
+        "ai-memory-wall",
+        "zero",
+        "pytorch-fsdp-docs"
+      ],
+      "formula": "M_{\\mathrm{state}}\\approx 16P\\ \\mathrm{bytes}\\quad(\\text{BF16 weight/grad + FP32 m/v/master})"
+    },
+    {
+      "id": "F03",
+      "category": "F",
+      "level": "L1",
+      "title": "DP、TP、PP、EP 的切分对象与通信模式",
+      "question": "解释 DP/FSDP、TP、PP、SP/CP 和 EP 各切什么、需要什么通信；面对 8 卡节点与跨机网络，如何选择放到哪里？",
+      "intent": "检验并行策略的第一性原理与拓扑意识，而不是背缩写。",
+      "answer": [
+        "DP 复制模型、切分/批数据，每步对梯度做 AllReduce（FSDP/ZeRO 则对参数、梯度与优化器状态分片，训练时 AllGather 参数、ReduceScatter 梯度）；TP 在层内切权重矩阵，每层需要 AllReduce/AllGather 等高频通信，通常放节点内 NVLink/NVSwitch；PP 按层切 stage，只传边界激活，通信量小但有流水线气泡，适合跨节点；SP/CP 沿序列切，需要 ring/all-gather 类通信，依实现与 attention 布局；EP 把专家放不同 GPU，通过 All-to-All 路由 token，对负载均衡和集群网络很敏感。",
+        "放置原则：通信最频繁、延迟最敏感的 TP 放同一节点内；PP 放节点间；DP 的梯度同步可跨节点但与微批/通信重叠和梯度累积有关；EP 需看专家数和网络。拓扑感知调度的目标是减少跨机架/跨 rail 的通信和热点。",
+        "选型依赖模型形状、序列长度、显存瓶颈、节点内带宽与故障域：只有一张“正确配方”是不够的，需要 roofline/显存/通信估算和实测 trace。"
+      ],
+      "keyPoints": [
+        "说清每种并行切的是参数、层、序列还是专家，以及对应集合通信。",
+        "TP 通信频率最高，通常节点内；PP 通信量小但气泡/激活显存重要；EP 需要 All-to-All 与负载均衡。",
+        "FSDP/ZeRO 通过分片状态换显存，带来 gather/scatter 通信。",
+        "选择必须结合拓扑、模型形状和故障域。"
+      ],
+      "followups": [
+        {
+          "q": "为什么 TP 通常不跨节点？",
+          "a": "TP 每层都同步激活/梯度，通信延迟与带宽要求高；跨节点会引入更高的延迟和拥塞，除非有低延迟高带宽网络且模型/并行设计能隐藏。"
+        },
+        {
+          "q": "EP 与 TP 都涉及 All-to-All/AllReduce，有什么不同？",
+          "a": "TP 切分矩阵的维度并对每层激活做集合通信；EP 按专家路由稀疏 token，是 token dispatch/combine 的 All-to-All，负载高度不均且受路由分布影响。"
+        }
+      ],
+      "pitfalls": [
+        "认为 PP 没有通信成本，忽略激活显存与气泡。",
+        "忽略 FSDP 的参数 all-gather 峰值和 TP 的通信域。"
+      ],
+      "topics": [
+        "sys.train.parallel",
+        "sys.train.communication",
+        "sys.hw.accelerators"
+      ],
+      "sources": [
+        "megatron-lm",
+        "gpipe",
+        "fsdp",
+        "torchtitan-2024"
+      ]
+    },
+    {
+      "id": "F04",
+      "category": "F",
+      "level": "L2",
+      "title": "AllReduce 通信量与 ring/tree 选择",
+      "question": "N 张卡各持有 M 字节梯度做 ring AllReduce，理论通信量是多少？N 很大时环算法带宽和延迟如何变化？什么时候树算法或分层策略更合适？",
+      "intent": "检验集合通信复杂度、消息大小与拓扑之间的判断。",
+      "answer": [
+        "Ring AllReduce 分 ReduceScatter 与 AllGather 两阶段，每卡发送总量约 $2(N-1)M/N$ 字节，N 大时趋近 $2M$；每阶段有 N-1 步，延迟项约 $2(N-1)\\alpha$。因此对小消息、高延迟或 N 很大时，步数多、启动/延迟占比高；树/递归加倍类算法把步数降到 $O(\\log N)$，但带宽项与中间聚合/拓扑有关。真实 NCCL 会按消息大小、节点内/间、NVLink/NVSwitch、IB/RoCE 和拓扑选择或组合算法。",
+        "优化顺序：先确认通信域与放置（TP 在节点内、DP 分组）、再决定消息大小/分桶/与反向重叠，最后选层级算法。跨机分层树/环和 NVLS/SHARP 可减少部分流量，但需要硬件/软件支持和正确性验证。",
+        "注意：理论上限只在网络无拥塞、同步理想时成立；straggler、拥塞、协议和集合分组不均衡会放大尾延迟。"
+      ],
+      "keyPoints": [
+        "写出 AllReduce 约 $2(N-1)/N \\cdot M$ 的带宽项与 $O(N)$/步延迟项。",
+        "大消息重带宽、小消息/大 N 重延迟，树/递归/分层算法各有取舍。",
+        "通信域、拓扑、分桶重叠与协议影响实际表现，理论量只是下界。",
+        "用 NCCL 日志与 trace 校验，不能只凭拓扑图猜。"
+      ],
+      "followups": [
+        {
+          "q": "为什么把梯度分成 buckets 可以提升重叠？",
+          "a": "细粒度 bucket 可在反向传播逐层就绪时尽早启动通信，与计算重叠；但 bucket 太小增加启动/延迟开销，需要按链路/消息大小调优。"
+        },
+        {
+          "q": "AllToAll 与 AllReduce 哪个更难优化？",
+          "a": "AllToAll 的每个 rank 向每个 rank 发送不同数据，易受热点/专家偏斜和 incast 影响；AllReduce 的通信模式更规则但跨域时仍受拓扑限制。"
+        }
+      ],
+      "pitfalls": [
+        "只记得 2M 而忽略 N-1 步延迟和实际可达带宽。",
+        "把 ring 当成所有消息规模都最优。"
+      ],
+      "topics": [
+        "sys.train.communication",
+        "sys.hw.accelerators",
+        "sys.train.parallel"
+      ],
+      "sources": [
+        "nccl-docs",
+        "megatron-scale",
+        "zero"
+      ],
+      "formula": "T_{\\mathrm{ring}}\\approx \\frac{2(N-1)}{N}\\frac{M}{B}+2(N-1)\\alpha,\\qquad T_{\\mathrm{tree}}\\approx 2\\log_2 N\\left(\\frac{M}{B}+\\alpha\\right)"
+    },
+    {
+      "id": "F05",
+      "category": "F",
+      "level": "L1",
+      "title": "KV Cache 是什么，为什么 PagedAttention 能省显存？",
+      "question": "自回归解码时 KV Cache 保存什么？容量由哪些量决定？PagedAttention 与连续批处理分别解决什么问题，长期存在的代价是什么？",
+      "intent": "检验 token/显存/服务系统的基础，以及“分页”与“批处理”各自的边界。",
+      "answer": [
+        "每层 attention 在 prefill 时为每个 token 计算 K/V 并缓存；decode 每生成一个 token 只需计算当前 query 的 K/V，但要读取历史 K/V。用 GQA 时更小；公式系数 2 为 K 与 V，$L$ 层数、$H_{kv}$ KV 头数、$d_h$ 头维、$s$ 序列长、$b$ 并发/批大小、bytes 为每元素字节数；另需加权重、激活/workspace 与碎片。KV 既占容量也被每 token 反复读取，所以长上下文/高并发时会成为容量和带宽双瓶颈。",
+        "PagedAttention 把 KV 切成固定大小 block，用逻辑到物理块表分配，避免为最大长度预留连续显存；配合 copy-on-write 支持并行采样/共享前缀，提升内存利用率和可服务并发。Continuous batching 则是在迭代粒度把新请求插入/完成退出批次，减少 padding 与空闲，主要解决 decode 批处理利用率；两者互补但都需要调度和碎片/缓存管理。",
+        "代价：块表与调度开销、碎片/驱逐、前缀缓存一致性与隐私、较长上下文下块数增加，以及 copy-on-write/回收与持续分配的复杂性；生产要配合准入控制、批大小与驱逐/offload 策略。"
+      ],
+      "keyPoints": [
+        "KV 公式与 GQA/层数/长度/并发的依赖，说明读取带宽也重要。",
+        "PagedAttention 解决连续预分配和碎片/共享，不自动提高计算峰值。",
+        "Continuous batching 解决迭代级加入/退出和 padding，不是同义词。",
+        "代价包括块表/调度、碎片/驱逐、缓存隔离与长上下文容量。"
+      ],
+      "followups": [
+        {
+          "q": "前缀缓存一定能提升吞吐吗？",
+          "a": "只有存在共享前缀且缓存未失效/不被驱逐时才省 prefill 和显存带宽；若前缀唯一、租户隔离要求不能共享或路由破坏亲和，反而增加查找、内存和一致性成本。"
+        },
+        {
+          "q": "为什么 KV 量化不只影响精度？",
+          "a": "改变 KV 字节可提高并发/降低带宽，但需要校准、缩放、内核支持与质量验证；低精度读取和反量化也可能改变延迟曲线，不能只看容量。"
+        }
+      ],
+      "pitfalls": [
+        "只把 KV 当“缓存”不计算每 token 的 HBM 读写。",
+        "以为 PagedAttention 自动解决所有批处理/排队问题。"
+      ],
+      "topics": [
+        "sys.inf.kv",
+        "sys.inf.batching",
+        "sys.inf.kvcache"
+      ],
+      "sources": [
+        "vllm",
+        "kv-cache-memory-wall-2026",
+        "gqa-2023"
+      ],
+      "formula": "M_{\\mathrm{KV}}=2\\cdot L\\cdot H_{\\mathrm{kv}}\\cdot d_h\\cdot s\\cdot b\\cdot \\mathrm{bytes}"
+    },
+    {
+      "id": "F06",
+      "category": "F",
+      "level": "L2",
+      "title": "检查点、故障率与 goodput 的基本关系",
+      "question": "千卡训练平均每小时故障 1 次，保存一次检查点要 5 分钟，平均恢复到能继续训练要 10 分钟。为什么只缩短检查点间隔不一定提高 goodput？还缺哪些量？",
+      "intent": "检验对故障、检查点、恢复和有效产出的系统思维。",
+      "answer": [
+        "检查点越频繁，故障后回滚的工作越少，但每次写入的停顿/带宽与存储成本越高；若写入是同步的，可能把本来可用的计算时间吃掉。异步/分片检查点可以把部分成本移出关键路径，但会引入额外内存/存储、最终一致性和版本校验问题。",
+        "还要知道：检查点是否包含优化器状态、RNG、数据游标与并行布局；恢复是否需重排/重分片；故障期间是否排队、是否要重新预热/编译；慢卡与静默数据错误会让“恢复成功”但继续计算错误结果。恢复时间 10 分钟不能简单与 5 分钟相加，要与故障间隔、检查点周期和排队耦合建模。",
+        "因此 goodput 的改进优先级取决于成本结构：若恢复/排队主导，先做快速恢复、资源保留、局部重调度与更小/增量检查点；若回滚主导，缩短间隔或异步/本地检查点；若写入主导，分布式并行写与分级存储。所有方案都要做故障注入并校验状态一致。"
+      ],
+      "keyPoints": [
+        "写出 goodput 的分子/分母组成，说明检查点频率的双向代价。",
+        "回滚损失、写入开销、恢复/排队/重编译都要计入。",
+        "要保存并验证完整状态，异步/增量需一致性方案。",
+        "用故障注入和 RTO/RPO 验证，而不是只看 checkpoint 文件存在。"
+      ],
+      "followups": [
+        {
+          "q": "MTBF 很小时检查点应越快越好吗？",
+          "a": "不；写入停顿随频率升高，且故障可能发生在写入期间。需要按 $T_{\\rm opt}$ 权衡（见 D05），并用异步/本地盘、增量/分片与恢复流程降低写入/回滚成本。"
+        },
+        {
+          "q": "为什么分布式检查点要每个 rank 并行写？",
+          "a": "若只从 rank0 收集/写出，会成为单点瓶颈且占用一大块显存/网络；DCP 等按分片并行读写让每个 rank 只处理自己负责的片段。"
+        }
+      ],
+      "pitfalls": [
+        "把恢复时间与写入时间简单相加或只盯故障间隔。",
+        "忽略优化器/RNG/数据游标与慢卡/SDC 导致恢复不一致。"
+      ],
+      "topics": [
+        "sys.train.cluster",
+        "sys.train.efficiency",
+        "sys.hw.storage"
+      ],
+      "sources": [
+        "llama3-2024",
+        "pytorch-dcp-docs",
+        "byte-robust-2025"
+      ],
+      "formula": "G \\approx \\frac{T_{\\mathrm{useful}}}{T_{\\mathrm{useful}}+T_{\\mathrm{ckpt}}+T_{\\mathrm{rollback}}+T_{\\mathrm{queue}}+T_{\\mathrm{recovery}}}"
+    }
+  ]
+}

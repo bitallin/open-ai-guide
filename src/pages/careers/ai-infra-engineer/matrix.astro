@@ -1,0 +1,80 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { model, careerHref, capabilityUnitCount, validateCareer, profile, sections } from '../../../lib/careers-aiinfra'
+import { url } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/ai-infra/'), pathLabel: '岗位路径卡 · ai-infra' }
+---
+
+<Shell title="AI Infra 工程师能力矩阵" description={`AI Infra 工程师 ${s.capabilities} 项能力在 L1–L4 的掌握要求、检验方式、典型问题与知识主题映射。`}>
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: 'AI Infra 工程师', href: careerHref() }, { label: '能力矩阵' },
+    ]} />
+    <CareerNav active="matrix" {...nav} />
+    <CareerMeta section="matrix" eyebrow="AI Infra 工程师 · 职业指南" updated={profile.updated} href={careerHref} title="能力矩阵：知识、标准与问题的一张表" lead={`${s.capabilities} 项能力 × 4 个资历层级。数字表示该层级对这项能力的要求强度；每行同时给出知识主题、检验任务与对应面试题，便于自评、带教和面试校准。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>读表方法</h2><small>先确定目标层级，再看差距与证据</small></div>
+      <div class="career-rating-legend">
+        {model.ratingScale.map((r) => (
+          <div class={`rating-legend-item r-${r.value}`}><span>{r.value}</span><strong>{r.label}</strong><p>{r.meaning}</p></div>
+        ))}
+      </div>
+      <p class="career-note">“建议等级”是教学建模，不是招聘硬门槛。目标岗位的层级不同：校招/转岗通常看 L1–L2，独立模块 Owner L2，高级/技术负责人 L3，专家/方向负责人 L4。判断时用右侧“检验”要求的具体产出和证据，不用年限或头衔替代；在 RL Infra、PD/KV 中心化服务、多租户隔离、低精度/新硬件、能效与容量/TCO 等快速变化方向，L3/L4 更看独立架构判断、跨团队协作与可复现证据。</p>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>完整能力矩阵</h2><small>按领域分组；横向滚动查看全部列</small></div>
+      <div class="table-wrap">
+        <table class="career-table career-matrix">
+          <thead>
+            <tr>
+              <th>能力</th><th>分类</th><th>L1</th><th>L2</th><th>L3</th><th>L4</th><th>主题</th><th>检验任务</th><th>典型问题</th>
+            </tr>
+          </thead>
+          {model.domains.map((d) => (
+            <tbody>
+              <tr class="matrix-group"><th colspan="9">{d.title} · {d.modules.reduce((n, m) => n + m.capabilities.length, 0)} 项</th></tr>
+              {d.modules.flatMap((m) => m.capabilities).map((c) => (
+                <tr>
+                  <th scope="row"><span class="career-id">{c.id.replace('AIC-', '')}</span> <a href={careerHref('competency') + '#cap-' + c.id}>{c.title}</a></th>
+                  <td><span class={`imp-badge imp-${c.importance}`}>{model.importanceDefinitions[c.importance].title}</span></td>
+                  {c.rating.map((v) => (
+                    <td class={`matrix-cell r-${v}`}><span>{v}</span><small>{model.ratingScale[v].label}</small></td>
+                  ))}
+                  <td><strong>{c.topics.length}</strong><br/><small>{capabilityUnitCount(c)} 单元</small></td>
+                  <td><small>{c.check}</small></td>
+                  <td><div class="chip-row">{c.questions.map((q) => <a href={careerHref('interview') + '#q-' + q}>{q}</a>)}</div></td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>按目标层级自评</h2><small>把“我大概会”换成可检查的证据</small></div>
+      <div class="career-three">
+        <div class="career-card"><h3>L1 起步</h3><p><strong>看</strong>：所有必学能力是否达到 2（应用），还是只停在 1（认知）？</p><p><strong>证据</strong>：能解释 GPU 执行/内存层次/roofline、精度格式、NVLink/IB 与集合通信、FSDP/TP/PP/EP、显存/重计算、KV Cache 与连续批处理、检查点/恢复与实验设计基础；能推导显存/FLOPs/通信、流水线气泡、KV/并发、排队、检查点与投机解码，并设计小规模基准。</p><p><strong>优先补</strong>：C01–C09、C14–C15、C17–C18、C20–C23、C26–C27、C29、C32–C33、C38、C50–C51（按路线可先压缩选修/进阶）。</p></div>
+        <div class="career-card"><h3>L2 独立</h3><p><strong>看</strong>：必学能力是否至少达到 2，关键能力是否达到 3？</p><p><strong>证据</strong>：独立完成训练/推理子系统的性能与可靠性闭环（固定基线、单变量实验、可复现 benchmark、容量/恢复报告）；能定位 MFU 低、OOM/通信瓶颈、KV/尾延迟、检查点/慢卡、RL 训推不一致与多租户噪声；能写清证据、适用边界与回退。</p><p><strong>优先补</strong>：C10–C13、C16、C19、C21–C22、C24–C25、C28、C30–C31、C34–C37、C39–C49、C52、C54–C55。</p></div>
+        <div class="career-card"><h3>L3 高级</h3><p><strong>看</strong>：重点能力达到 2–3、必学达到 3–4，能否在不确定下定义子方向并带动跨团队项目？</p><p><strong>证据</strong>：主导千卡训练、在线推理、RL 平台、容量/隔离或基准治理等跨团队项目；能设计架构/SLO/容量/故障域/成本模型，在性能、可靠性、安全与 TCO 间做证据化取舍，处理事故复盘并带教初/中级工程师。</p><p><strong>优先补</strong>：C24、C25、C29、C31、C37、C39、C46–C49、C52–C55，并在已有必学/重点上做跨领域架构、复盘与发布证据。</p></div>
+      </div>
+      <div class="career-callout">
+        <h3>自评记录模板</h3>
+        <p>对每项目标能力写四行：目标等级；当前证据（链接到评估报告/设计评审/事故复盘/上线指标）；差距原因；下一次可验证动作与截止时间。没有证据的“会”按 0 计，有证据的“做过”按能否独立复现与能否解释失败判断 2 或 3。</p>
+        <a class="button" href={careerHref('outcomes')}>对照阶段学习成果</a>
+      </div>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('outcomes')}>学习成果与门禁</a> <a href={careerHref('interview')}>面试体系</a> <a href={careerHref('roadmap')}>学习路线</a>
+    </aside>
+  </div>
+</Shell>

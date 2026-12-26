@@ -200,7 +200,7 @@ test('multimodal career guide pages are built, accessible and expose all section
   const evolutionPage = load(readFileSync('dist/careers/multimodal-engineer/evolution/index.html', 'utf8'))
   assert.equal(evolutionPage('.career-evolution > li').length, 6)
   const hub = load(readFileSync('dist/careers/index.html', 'utf8'))
-  assert.equal(hub('.career-role-card').length, 9)
+  assert.equal(hub('.career-role-card').length, 10)
   const path = load(readFileSync('dist/paths/multimodal/index.html', 'utf8'))
   assert.ok(path('main').text().includes('完整职业指南'))
 })

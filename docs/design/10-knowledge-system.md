@@ -176,7 +176,7 @@
     sys.hw.kernels GPU 编程与算子 · 5 单元  ← fnd.eng.os、core.arch.attention、sys.hw.gpu
     sys.hw.compilers 计算图与编译器 · 5 单元  ← fnd.dl.pytorch、fnd.eng.os
     sys.hw.autokernel 自动化内核生成与优化 · 4 单元  ← sys.hw.kernels、sys.hw.compilers
-    sys.hw.measure 性能剖析、基准与能耗 · 5 单元  ← sys.hw.gpu
+    sys.hw.measure 性能剖析、基准与能耗 · 6 单元  ← sys.hw.gpu
     sys.hw.storage 存储层次与数据供给 · 5 单元  ← sys.hw.gpu、fnd.eng.os
   大模型训练系统  #train
     sys.train.parallel 并行策略 · 5 单元  ← fnd.eng.networks、core.arch.attention
@@ -185,7 +185,7 @@
     sys.train.longctx 长上下文训练系统 · 4 单元  ← sys.train.parallel、sys.train.memory、sys.train.communication
     sys.train.communication 集合通信与重叠 · 5 单元  ← fnd.eng.networks、sys.hw.accelerators、sys.train.parallel
     sys.train.frameworks 训练框架 · 5 单元  ← sys.train.parallel、sys.train.memory、sys.train.communication
-    sys.train.cluster 集群调度、容错与检查点 · 5 单元  ← sys.train.frameworks、fnd.eng.os
+    sys.train.cluster 集群调度、容错与检查点 · 6 单元  ← sys.train.frameworks、fnd.eng.os
     sys.train.rl-infra RL 训练系统与 Rollout · 5 单元  ← sys.train.parallel、sys.inf.engine
     sys.train.efficiency 吞吐、MFU 与成本 · 5 单元  ← sys.train.parallel、sys.hw.measure
     sys.train.data 数据预处理与加载系统 · 6 单元  ← fnd.eng.os、fnd.dl.training

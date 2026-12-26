@@ -2,7 +2,7 @@
 uid: sys.hw.measure
 kind: topic
 title: 性能剖析、基准与能耗
-description: 从 Nsight 时间线与 Roofline/MFU 剖析、MLPerf 可复现基准与统计区间，到每 token 能耗、PUE、功耗封顶容量与 GPU 可靠性，建立完整的大模型系统测量方法。
+description: 从 Nsight 时间线与 Roofline/MFU 剖析、MLPerf 可复现基准与统计区间，到每 token 能耗、PUE、功耗封顶、容量/TCO 与 GPU 可靠性，建立完整的大模型系统测量方法。
 reviewed: "2026-12-25"
 status: published
 ---
@@ -13,9 +13,9 @@ status: published
 
 学完应能：① 用 CUDA events、Profiler 与 Nsight 把步时间拆到内核、通信、拷贝、空隙与 CPU 发射；② 计算 6ND/MFU，分解内核效率、暴露计算与重计算，区分 decode 带宽与 goodput；③ 按 MLPerf 规则与统计方法设计基准，解释 closed/open、场景、置信区间与基准陷阱；④ 按板卡/整机/站点边界核算每 token 能耗、PUE 碳排、功耗封顶容量，并解释故障/TEE 对有效算力的影响。
 
-## 知识树：五个单元的分工
+## 知识树：六个单元的分工
 
-五个单元按“**定位 → 量化 → 比较 → 能耗 → 容量与可靠性**”排列：
+六个单元按“**定位 → 量化 → 比较 → 能耗 → 电力与可靠性 → 容量与 TCO**”排列：
 
 | 顺序 | 知识单元 | 核心问题 | 产出与边界 |
 | --- | --- | --- | --- |
@@ -24,6 +24,7 @@ status: published
 | 3 | [基准与可复现对比](unit:sys.hw.measure.benchmark) | 两份“更快”报告能否比较？ | MLPerf 规则、closed/open、场景、区间与冷启动、陷阱、A/B 协议 |
 | 4 | [能耗与成本度量](unit:sys.hw.measure.energy) | 每 token 耗多少电、碳与成本？ | NVML/DCGM/RAPL/PDU、每 token、PUE/碳排、量化/批处理/缓存、封顶能效 |
 | 5 | [数据中心电力、散热与可靠性度量](unit:sys.hw.measure.power) | 功率预算能放多少 GPU？故障/TEE 损失多少？ | 容量、风冷/液冷、封顶规划、H100/A100 可靠性、ECC/慢卡、TEE、报告 |
+| 6 | [容量规划、功率/能源约束与 TCO 核算](unit:sys.hw.measure.capacity) | 带 SLO/排队/故障/功率约束，要多少有效容量、单位成本多少？ | 有效容量、排队余量、负载感知功率规划、TCO、扩容/采购退出条件 |
 
 <figure class="theory-figure">
 <svg viewBox="0 0 700 170" role="img" aria-labelledby="meas-map-title meas-map-desc" xmlns="http://www.w3.org/2000/svg">
@@ -60,7 +61,7 @@ status: published
 
 ## 学习路线与学习成果
 
-**路线 A（首次系统学习）**：按 1→2→3→4→5 阅读并完成各单元手算。**路线 B（有经验）**：从“70B 训练 40% MFU”或“decode 0.3% MFU”切入，用单元 2 核对口径与分解，单元 1 定位，单元 3 检查基准，单元 4/5 补能耗与可靠性。
+**路线 A（首次系统学习）**：按 1→2→3→4→5→6 阅读并完成各单元手算。**路线 B（有经验）**：从“70B 训练 40% MFU”或“decode 0.3% MFU”切入，用单元 2 核对口径与分解，单元 1 定位，单元 3 检查基准，单元 4/5 补能耗与可靠性，单元 6 把容量、功率/TCO 与业务决策连接。
 
 可观察成果：① 用 Nsight 定位空隙、通信、拷贝、bank conflict 与 launch 开销；② 计算 6ND/注意力/MoE 修正的 MFU、decode 带宽上界与 goodput 差异；③ 设计并审核含 A/B 随机化、置信区间、冷/热与端到端拆解的基准；④ 计算每 token 能耗、PUE 碳排与封顶容量，并解释故障/TEE 对有效算力的影响。
 
@@ -77,5 +78,6 @@ status: published
 3. [基准与可复现对比](unit:sys.hw.measure.benchmark)——closed/open、场景、剔除极值/置信区间/冷启动、陷阱与 A/B 协议。
 4. [能耗与成本度量](unit:sys.hw.measure.energy)——每 token 能耗、PUE 碳排、量化/批处理/缓存与封顶能效。
 5. [数据中心电力、散热与可靠性度量](unit:sys.hw.measure.power)——容量、风冷/液冷、故障/ECC/慢卡、TEE 与报告。
+6. [容量规划、功率/能源约束与 TCO 核算](unit:sys.hw.measure.capacity)——有效容量/排队/故障域、功率封顶下的规划、单位 token/任务 TCO 与审计决策。
 
 **检查方式**：先完成自测与手算，再用“五问诊断法”审报告：比什么（模型/数据/质量/精度/版本）？时间窗口？峰值与 FLOPs 口径？时间线/计数器证据？能耗与可靠性边界？

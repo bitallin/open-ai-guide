@@ -88,6 +88,8 @@ async function search() {
             'path.researcher',
             'career.multimodal',
             'path.multimodal',
+            'career.aiinfra',
+            'path.ai-infra',
             'train.decoder',
             'agent.loop',
             'guide.start',

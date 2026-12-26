@@ -1,0 +1,266 @@
+{
+  "questions": [
+    {
+      "id": "P01",
+      "category": "P",
+      "level": "L2",
+      "title": "连续批处理为什么提高吞吐，又为什么会恶化尾延迟？",
+      "question": "解释 iteration-level scheduling/continuous batching 与静态 batch 的差别：它为什么能提高 GPU 利用率？在什么负载下会让 TTFT 或 P99 变差，如何治理？",
+      "intent": "检验调度机制、batching 收益条件与延迟/公平代价。",
+      "answer": [
+        "静态 batch 要等一批请求都结束才开始下一批，短请求结束后算力/显存被长请求的 decode 占着，且 padding/空闲造成浪费。连续批处理在每个 decode iteration 检查完成请求并加入新请求，批内持续填满；配合分页 KV、chunked prefill 与调度器，可显著提高 decode 期的有效 FLOPs/带宽利用和吞吐。",
+        "代价：批次组成动态变化，prompt 的 prefill 可能与 decode 混跑并抢占显存/带宽；长输出请求占着批次、短请求要排队，以及最大 token 预算/优先级/抢占决定尾延迟。若没有预算、公平或 chunked prefill，短请求 TTFT 会被长 prefill/长 decode 拖慢；极端过载下队列和抢占抖动使 P99 恶化。",
+        "治理：限制每步 token/批预算、prefill chunk、优先级/租户配额、提前拒绝/排队预测、prefix 缓存与路由、对超长/工具调用单独池或分段；用真实长度分布看 TTFT/TPOT/P99 与 goodput，而不是只看平均 batch size。"
+      ],
+      "keyPoints": [
+        "静态 batch 浪费来自完成请求占位、padding 与同步等待；迭代级调度持续填充。",
+        "收益依赖 decode memory-bound 与足够请求流；不是更大 batch 无条件更好。",
+        "长请求/长 prefill 竞争、抢占和预算会导致尾延迟/不公平。",
+        "治理需 token budget、chunked prefill、优先级/隔离和对真实分布的观测。"
+      ],
+      "followups": [
+        {
+          "q": "Continuous batching 和 chunked prefill 有什么区别？",
+          "a": "continuous 是每个迭代可加入/退出请求；chunked prefill 是把一个长 prompt 的 prefill 切成多块与 decode 交错，主要控制 TTFT 与 KV/计算峰值，二者可组合。"
+        },
+        {
+          "q": "什么是“goodput”而不仅是 throughput？",
+          "a": "goodput 通常指满足 SLO（如 TTFT/TPOT 或端到端延迟）的有效完成请求/有效 token 速率；超过 SLO 的吞吐对用户体验是无效工作。"
+        }
+      ],
+      "pitfalls": [
+        "以为 continuous batching 自动保证低延迟和公平。",
+        "只看 batch/tokens/s 不看排队、P99 与抢占。"
+      ],
+      "topics": [
+        "sys.inf.batching",
+        "sys.inf.serving",
+        "sys.inf.reasoning"
+      ],
+      "sources": [
+        "orca",
+        "sarathi-serve",
+        "vllm-v1-blog"
+      ]
+    },
+    {
+      "id": "P02",
+      "category": "P",
+      "level": "L2",
+      "title": "PagedAttention、前缀缓存与 KV 生命周期",
+      "question": "解释 PagedAttention 的块表/物理块机制，前缀缓存为何依赖 radix/hash 与引用计数；共享、copy-on-write、驱逐和 KV 量化之间的取舍是什么？",
+      "intent": "检验 KV 内存管理、共享语义与缓存生命周期的机制理解。",
+      "answer": [
+        "PagedAttention 把每个请求的逻辑 KV 序列映成固定大小的物理块，块表记录映射；生成时按需分配，不预留到最大长度。前缀缓存把相同 token 前缀的块按 hash/radix 树复用，引用计数决定是否可共享；需要写/采样分支时用 copy-on-write 避免污染共享块。这样提升显存利用率和命中，但带来块表、查找、复制、驱逐和一致性管理成本。",
+        "KV 生命周期包括请求内驻留、解码到 EOS/超时/取消后的释放、跨请求的前缀共享、驱逐到 CPU/NVMe/SSD（分层缓存）以及版本失效。LRU/前缀树驱逐若踢掉即将复用的前缀会降低命中；KV 量化/压缩减少容量与带宽但影响精度/内核；migration/offload 在大并发和长上下文下增加传输/尾延迟。",
+        "共享边界要特别慎重：多租户共享相同前缀可能泄露输入/会话信息，缓存 hash 冲突/时序侧信道也有风险；应按租户/敏感级别隔离或禁用共享，并验证残留清理与访问控制。"
+      ],
+      "keyPoints": [
+        "块表+按需物理块减少预留/碎片，copy-on-write 支持采样/共享安全。",
+        "前缀缓存命中依赖本地性；路由不均/驱逐会使命中和延迟波动。",
+        "分层 offload/量化是在容量、带宽、延迟与精度之间取舍。",
+        "多租户共享 KV 是隔离/隐私问题，不能只按命中率优化。"
+      ],
+      "followups": [
+        {
+          "q": "为什么请求路由会影响 prefix cache 命中率？",
+          "a": "同一前缀的请求若被随机打到不同副本，每个副本都需重新 prefill/缓存；cache-aware/affinity 路由可提高命中但可能造成热点和不均衡，需要与负载均衡/租户隔离联合设计。"
+        },
+        {
+          "q": "KV Cache 为什么能跨请求共享？风险是什么？",
+          "a": "相同前缀 token 的 K/V 在确定性模型和相同精度/配置下相同，故可复用；但共享会暴露前缀内容、占用内存影响其他租户，缓存回收/版本变化还可能产生一致性/侧信道风险。"
+        }
+      ],
+      "pitfalls": [
+        "把前缀缓存当永远免费，忽略驱逐、路由与隔离。",
+        "忽视 block 共享和 copy-on-write 的正确性/引用计数。"
+      ],
+      "topics": [
+        "sys.inf.kv",
+        "sys.inf.kvcache",
+        "sys.inf.reliability"
+      ],
+      "sources": [
+        "vllm",
+        "sglang",
+        "vllm-prefix-cache-doc"
+      ]
+    },
+    {
+      "id": "P03",
+      "category": "P",
+      "level": "L2",
+      "title": "Prefill-Decode 分离：机制、收益条件与代价",
+      "question": "为什么把 prefill 和 decode 放到不同 GPU 池可能提升 goodput？需要什么数据/通信路径？在什么情况下 PD 分离反而更差？",
+      "intent": "检验对推理两阶段资源特征、KV 传输与系统取舍的理解，不把分离当银弹。",
+      "answer": [
+        "Prefill 处理整段输入，计算密集、并行度高、受算力约束，决定 TTFT；decode 逐 token 生成，通常带宽/显存受限，batch 与 KV 读取决定 TPOT 和吞吐。共置时两阶段争抢同一 GPU/显存与调度预算，长短请求混部时难以同时优化 TTFT/TPOT。PD 分离让两池按各自负载独立扩缩、选择不同并行和 GPU 比例，可提高整体 goodput；代价是必须把 prefill 产出的 KV 通过高速网络传输到 decode 池，并管理路由/超时/重试/两池配比。",
+        "收益条件：高负载且两阶段资源冲突明显、KV 传输相对便宜（低延迟高带宽网络、KV 可压缩/复用）、流量可预测可独立扩缩、能承受额外故障域/运维复杂度。小模型、低 QPS、长延迟容忍、短请求占优、网络慢/跨云、强缓存亲和或严格成本/运维限制下，KV 传输和两池利用率下降可能抵消收益。",
+        "实现要定义 KV 格式/位置、prefill 与 decode 的并行布局兼容、传输协议/连接池、失败重试和幂等、请求路由和 SLO 隔离；用真实 trace 压测不同比例与网络条件，并保留共置回退。"
+      ],
+      "keyPoints": [
+        "两阶段的资源画像不同：prefill 计算密集、decode 带宽/显存密集。",
+        "收益来自独立扩缩/调度与解耦延迟，代价是 KV 传输、配比和故障域。",
+        "需要兼容并行布局与可靠传输/重试；网络和流量形态决定成败。",
+        "低负载/小模型/跨云高延迟时共置可能更优。"
+      ],
+      "followups": [
+        {
+          "q": "为什么同一套 TP 布局不能随意跨 prefill/decode 复用？",
+          "a": "不同阶段的最优并行（如 prefill 偏 TP/PP、decode 偏 DP/EP）和网络拓扑不同；KV 头数/布局需可传输并可被 decode 端读取，否则需重排或重算。"
+        },
+        {
+          "q": "PD 分离后两池比例应该如何定？",
+          "a": "由实际 prefill/decode 计算/显存/网络成本、输入输出长度分布和 SLO 决定，用 trace 回放/排队仿真找 goodput 最优点；固定比例会在负载漂移时造成瓶颈或空闲。"
+        }
+      ],
+      "pitfalls": [
+        "认为 PD 分离总能降低延迟/成本，不算 KV 传输和空闲。",
+        "用某一配比在均匀短输入下测试就外推到生产。"
+      ],
+      "topics": [
+        "sys.inf.distributed",
+        "sys.inf.kv",
+        "sys.inf.serving"
+      ],
+      "sources": [
+        "distserve",
+        "splitwise-2023",
+        "mooncake"
+      ]
+    },
+    {
+      "id": "P04",
+      "category": "P",
+      "level": "L2",
+      "title": "量化：为什么有时更快、有时更慢/更差？",
+      "question": "FP8/INT8/INT4/GPTQ/AWQ 等量化为何能省显存和带宽？为什么实际可能不加速甚至退化质量？你会验收哪些指标，如何回退？",
+      "intent": "检验量化与硬件/内核/校准/质量之间的系统判断。",
+      "answer": [
+        "量化降低权重/KV 的位数，减少显存容量与读取字节，可能使用更高吞吐的低精度 Tensor Core/反量化融合内核，因此提升吞吐/并发；但收益取决于硬件是否支持、kernel 是否融合、是否存在反量化/布局转换开销、是否成为 compute-bound。若未融合或低精度路径效率低，可能反而慢。",
+        "质量退化来自激活异常值/长尾、校准集分布不匹配、逐张量 scale 过粗、低比特 KV 累积误差、注意力/softmax 对量化敏感、以及训练-推理不一致；必须按任务/风险分层评估而非平均分。量化方法（GPTQ/AWQ/SmoothQuant/FP8）与硬件/内核耦合，换硬件或模型结构需重新校准/验证。",
+        "验收：质量/安全分层评测、最坏/长尾输入、显存/并发/延迟/吞吐、校准/版本记录、回退到更高精度的一键开关与灰度。确认是端到端 SLO/成本改善，而不是单 kernel 速度。"
+      ],
+      "keyPoints": [
+        "收益来自字节减少/硬件低精度吞吐，取决于 kernel 与瓶颈是否真的改变。",
+        "质量风险来自校准分布、异常值/outlier、KV 累积和低比特格式。",
+        "需端到端评估质量、容量、延迟、吞吐和回退，不只看平均精度。",
+        "硬件/模型/内核版本变化需重测，量化不是一次校准永久有效。"
+      ],
+      "followups": [
+        {
+          "q": "为什么 KV 量化比权重量化更敏感？",
+          "a": "KV 在每层每个 decode step 被读取/累加，误差会沿序列和时间传播并影响 attention 分布；而权重静态压缩可部分由校准/补偿。长上下文尤其放大误差。"
+        },
+        {
+          "q": "W4A8 一定比 W8A8 快吗？",
+          "a": "不一定：W4 反量化/outlier 处理与 kernel 支持可能引入额外开销，A8 计算路径和内存布局也关键；必须在目标硬件、batch/长度下实测。"
+        }
+      ],
+      "pitfalls": [
+        "只测 perplexity/平均准确率，不做分层/最坏输入验收。",
+        "忽略校准集、版本漂移和无法回退。"
+      ],
+      "topics": [
+        "sys.inf.quant",
+        "sys.hw.precision",
+        "sys.inf.kvcache"
+      ],
+      "sources": [
+        "fp8-formats",
+        "awq",
+        "gptq",
+        "qserve-2024"
+      ]
+    },
+    {
+      "id": "P05",
+      "category": "P",
+      "level": "L2",
+      "title": "投机解码：接受率、草稿成本与真实加速",
+      "question": "投机解码为什么能加速自回归生成？接受率、草稿模型成本和目标模型 batch 如何决定收益？为什么生产里有时看不到加速甚至变慢？",
+      "intent": "检验概率接受/验证机制与系统 amortization 的判断，能推导期望接受 token 与成本。",
+      "answer": [
+        "自回归生成每步只出一个 token 且常是 memory-bound；投机解码先用便宜草稿生成 $k$ 个候选，再由目标模型一次并行前向验证，按接受规则保留最长有效前缀并在首个拒绝处采样修正。若目标模型对多个位置的验证总成本接近一次前向，接受越多就越省目标模型调用；理论上保持目标分布（在正确验证/采样规则下）。",
+        "关键参数：草稿接受率 $\\alpha$（依赖草稿与目标分布接近、温度、任务/输出类型）、每步草稿成本 $c$（相对目标前向）、树/候选数、目标验证实现的额外开销（attention 布局、KV 读写、batch 大小）以及批处理中不同请求混合。高 $\\alpha$、低 $c$、小 batch/低并发、输出有可预测结构（代码/结构化）更有利；高温度/开放写作、短输出、草稿模型大或目标模型已 compute-bound 时收益小或为负。",
+        "生产验收必须看端到端 TTFT/TPOT/吞吐与质量（分布一致），同时监测接受长度/接受率、草稿开销、KV 额外占用和不同长度/温度分层；若目标模型 batch 已大或系统在 prefill 主导，加速会被稀释。"
+      ],
+      "keyPoints": [
+        "目标模型的并行验证摊薄了逐步串行成本，接受长度决定减少的调用次数。",
+        "收益由接受率、草稿成本、验证开销和 batch/负载共同决定。",
+        "正确实现必须保证输出分布与基准一致（拒绝时修正采样）。",
+        "用端到端延迟/吞吐/质量验收，并监测接受长度与额外 KV/计算。"
+      ],
+      "followups": [
+        {
+          "q": "为什么温度升高通常降低投机解码收益？",
+          "a": "高温使草稿与目标分布更难一致，接受率下降；但验证/草稿成本仍在，期望接受 token 变少。"
+        },
+        {
+          "q": "多头/树状草稿比单链更好吗？",
+          "a": "可提高候选覆盖/接受长度，但增加草稿计算、KV/验证复杂度和调度成本；是否净收益取决于模型、任务、batch 和实现。"
+        }
+      ],
+      "pitfalls": [
+        "只报接受率不报草稿/验证开销和端到端吞吐。",
+        "以为投机解码改变输出分布或对所有任务都加速。"
+      ],
+      "topics": [
+        "sys.inf.spec",
+        "sys.inf.kv",
+        "sys.inf.engine"
+      ],
+      "sources": [
+        "speculative-decoding",
+        "eagle3-2025",
+        "mtp-2024",
+        "sglang-adaptive-spec-doc"
+      ],
+      "formula": "E[\\mathrm{accepted\\ per\\ round}]=\\sum_{i=0}^{k}\\alpha^{i}=\\frac{1-\\alpha^{k+1}}{1-\\alpha},\\qquad S(k)\\approx\\frac{\\frac{1-\\alpha^{k+1}}{1-\\alpha}}{1+k\\,c}"
+    },
+    {
+      "id": "P06",
+      "category": "P",
+      "level": "L3",
+      "title": "RL 训推一致性：为什么“同权重”不等于同 logprob？",
+      "question": "RL 训练中训练引擎和 rollout 推理引擎加载同一权重，为什么 logprob/采样分布仍可能不同？列出至少五类根因与系统契约，如何验证和降低影响？",
+      "intent": "检验训推数值一致性的系统性来源、验证方法和 RL 稳定性边界。",
+      "answer": [
+        "同名权重经过不同并行布局（TP/PP/EP vs 推理 TP/DP）、不同 precision/量化、不同 attention/memory-efficient 内核（online softmax、分块归约顺序）、不同位置/掩码/ROPE 实现、不同批大小/动态 batching 与 KV 布局、不同 tokenizer/特殊 token、以及版本同步延迟，都可能让同一序列的 logprob 出现非零差异。浮点加法不满足结合律，归约顺序/累加精度/内核选择会改变低位；即使没有确定性 bug，BF16/FP8 也难 bitwise 一致。",
+        "影响：差异小时是噪声，可能与策略梯度方差/可接受 off-policy 偏移一起影响收敛；系统若在采样/重放/奖励处再做不同处理，还会改变有效训练信号。异步 rollout 的权重版本滞后是另一层“分布不一致”，不能只靠数值修复。",
+        "系统契约：固定权重版本 hash 与 tokenizer/模板；定义训推对齐模式（同精度/同内核/确定性）或明确容差；记录 logprob 差异分布与最坏样本；对必须 on-policy 的训练做 bitwise 路径/确定性推理或定期重算；把差异纳入回归告警，并区分系统 bug、精度差异和异步滞后。"
+      ],
+      "keyPoints": [
+        "归约顺序/内核、精度/量化、并行布局、mask/ROPE/tokenizer、动态 batching 与版本滞后都是来源。",
+        "浮点非结合导致微小差异常见；量化/低精度会放大。",
+        "异步滞后是策略分布差异，不单是数值 diff。",
+        "需要版本 hash、对齐/容差模式、差异指标与回归告警。"
+      ],
+      "followups": [
+        {
+          "q": "为什么修一个 kernel 的精度可能让训练不稳定？",
+          "a": "logprob 差异可能改变 advantage/ratio、采样分布与梯度，尤其长序列/小概率 token；修复后要重跑分布/收敛检查，避免只把 bitwise 差异当目标却改变整体缩放/温度。"
+        },
+        {
+          "q": "系统能否强制所有情况下 bitwise 一致？",
+          "a": "代价高：需同内核、同并行归约、同精度、同 batch/布局、确定性算法并禁用/固定非确定性优化；跨硬件/内核基本不可能，生产中更常见是选定关键路径+容差+监控。"
+        }
+      ],
+      "pitfalls": [
+        "以为加载同 checkpoint 就自动 on-policy。",
+        "把异步滞后和数值差异混为一谈。"
+      ],
+      "topics": [
+        "sys.train.rl-infra",
+        "sys.train.parallel",
+        "sys.inf.reliability"
+      ],
+      "sources": [
+        "isoexec-2026",
+        "vllm-bitwise-blog",
+        "sglang-deterministic-blog",
+        "samepath-2026"
+      ]
+    }
+  ]
+}

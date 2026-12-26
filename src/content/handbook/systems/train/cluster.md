@@ -2,7 +2,7 @@
 uid: sys.train.cluster
 kind: topic
 title: "集群调度、容错与检查点"
-description: "从万卡作业的排队、拓扑放置与碎片出发，串联故障与慢卡治理、分布式检查点、弹性训练与快速恢复，建立把故障率与恢复时间转成有效算力的系统地图。"
+description: "从万卡作业的排队、拓扑放置与碎片出发，串联故障与慢卡治理、分布式检查点、弹性训练、快速恢复以及集群生命周期/验收/可观测运营，建立把故障率与恢复时间转成有效算力的系统地图。"
 reviewed: "2026-12-25"
 status: published
 ---
@@ -17,7 +17,7 @@ status: published
 
 ## 知识树与单元分工
 
-五个单元按“准入 → 运行期故障 → 状态保存 → 成员变化 → 系统级可靠性”组织，前三个是后两个的前提。
+六个单元按“准入 → 运行期故障 → 状态保存 → 成员变化 → 系统级可靠性 → 生命周期与可观测运营”组织，前三个是后两个的前提；第六单元把检测/恢复/变更变成可准入、可观测、可演练的平台流程。
 
 | 顺序 | 知识单元 | 核心问题与边界 |
 | --- | --- | --- |
@@ -26,6 +26,7 @@ status: published
 | 3 | [检查点、恢复与版本管理](unit:sys.train.cluster.checkpoint) | 保存什么、DCP 并行、异步与间隔；分片/分层写入、版本与游标、Young/Daly，快速恢复归单元 5 |
 | 4 | [弹性与异步训练](unit:sys.train.cluster.elastic) | rendezvous、重分片、陈旧梯度；TorchElastic、Pathways、参数服务器、弹性阈值 |
 | 5 | [超大规模可靠性、checkpointless 与快速恢复](unit:sys.train.cluster.resilience) | MTBF/MTTR/goodput、冗余与热备；故障注入、隔离、拓扑重启、一致性与 goodput 模型 |
+| 6 | [GPU 集群生命周期、验收与可观测运营](unit:sys.train.cluster.lifecycle) | 节点 provisioning/burn-in/验收/隔离/复验、跨层遥测归因、配置漂移、变更演练与多租户运营 |
 
 <figure class="theory-figure">
 <svg viewBox="0 0 720 110" role="img" aria-labelledby="cluster-map-title cluster-map-desc" xmlns="http://www.w3.org/2000/svg">
@@ -61,7 +62,7 @@ status: published
 
 ## 学习路线与学习成果
 
-路线 A（首次系统学习）：按 1→5 阅读，每单元手算至少一次（死锁/碎片、MTBF 与慢卡、检查点间隔、弹性阈值、goodput）。路线 B（有经验）：从故障与检查点公式切入，需要时回看单元 1、4，并用 goodput 口径核对是否漏计排队、恢复与回滚。路线 C（研究入门）：精读 MegaScale、Llama 3、ByteRobust、PRISM 与 straggler 集合通信工作，核对 GPU 型号、规模、故障统计与检查点配置，区分技术报告/会议论文/预印本。
+路线 A（首次系统学习）：按 1→6 阅读，每单元手算至少一次（死锁/碎片、MTBF 与慢卡、检查点间隔、弹性阈值、goodput）。路线 B（有经验）：从故障与检查点公式切入，需要时回看单元 1、4，并用 goodput 口径核对是否漏计排队、恢复与回滚。路线 C（研究入门）：精读 MegaScale、Llama 3、ByteRobust、PRISM 与 straggler 集合通信工作，核对 GPU 型号、规模、故障统计与检查点配置，区分技术报告/会议论文/预印本。
 
 可观察成果：① 能把作业需求映射为 gang、配额、优先级、拓扑放置与抢占，并估算碎片和跨域代价；② 能用 MTBF/MTTR、故障分布与每卡步时间解释故障频率、慢卡损失与恢复时间；③ 能设计 DCP/异步/分层检查点、版本与游标、弹性重分片和快速恢复，并说明一致性边界；④ 能计算给定 C、MTBF 与恢复时间下的最优检查点间隔与有效利用率。
 
@@ -78,5 +79,6 @@ status: published
 3. [检查点、恢复与版本管理](unit:sys.train.cluster.checkpoint)（order 3）——说明 DCP 分片与重分片，推导 Young/Daly 间隔并复算写入/恢复时间。
 4. [弹性与异步训练](unit:sys.train.cluster.elastic)（order 4）——说明 TorchElastic rendezvous、Pathways 异步数据流与陈旧梯度边界，计算弹性阈值。
 5. [超大规模可靠性、checkpointless 与快速恢复](unit:sys.train.cluster.resilience)（order 5）——推导可用性与 goodput，比较检查点、热备与 checkpointless。
+6. [GPU 集群生命周期、验收与可观测运营](unit:sys.train.cluster.lifecycle)（order 6）——设计节点状态机/验收矩阵/可观测归因/变更演练，说明如何让新节点安全进入或退出有效容量池。
 
 完成标准：给定 10,000 GPU、单卡 MTBF、检查点写入与恢复时间，你能设定间隔吗？TP 组跨机架步时间增加多少？定位 30 分钟与整组过驱逐 5 分钟哪个损失小？

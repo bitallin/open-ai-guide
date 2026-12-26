@@ -1,0 +1,2595 @@
+{
+  "updated": "2026-12-26",
+  "importanceDefinitions": {
+    "must": {
+      "title": "必学",
+      "definition": "AI Infra 岗位共同底座；L2 起必须能独立执行与验证，缺失会直接造成错误架构或不可信结论。"
+    },
+    "focus": {
+      "title": "重点",
+      "definition": "决定专业深度与岗位区分度的核心能力；L3 起必须能独立诊断、设计与取舍。"
+    },
+    "advanced": {
+      "title": "进阶",
+      "definition": "在特定方向（RL Infra、安全隔离、硬件迁移）做深所需；L4 能主导方案与风险判断。"
+    },
+    "elective": {
+      "title": "选修",
+      "definition": "前沿或窄分支扩展；按目标团队负载选学，但需能识别边界与何时求助专家。"
+    }
+  },
+  "levels": [
+    {
+      "id": "L1",
+      "name": "入门工程师",
+      "alias": "AI Infra Intern / Junior",
+      "scope": "在明确任务、既有平台与导师指导下完成基线测量、配置修改、单算子/单服务排查与文档；不独立决定架构。",
+      "autonomy": "给定模型、硬件、SLO 与回滚边界；变更需评审并保留原始基线。",
+      "deliverable": "可复现 benchmark 记录、性能剖析初稿、排障笔记与小范围修复。",
+      "evidence": "能解释 roofline、显存与并行基础；能在单机多卡复现训练/推理基线；能用 profiler 指出一项瓶颈。",
+      "boundary": "不独立签署容量预算、不决定生产并行/精度路线，不对外承诺 SLO 或安全隔离结论。"
+    },
+    {
+      "id": "L2",
+      "name": "独立工程师",
+      "alias": "AI Infra Engineer",
+      "scope": "独立负责一个训练/推理子系统的性能、可靠性与交付：从假设、基准、优化到灰度/回滚与复盘。",
+      "autonomy": "在总体架构和配额内自行设计实验与改动；对回归、故障隔离和恢复流程负责。",
+      "deliverable": "可复现的性能模型与基准报告、有效的优化/配置改动、可靠性与故障复盘、清晰的上线边界。",
+      "evidence": "能独立诊断 MFU 低、OOM、通信瓶颈、KV/延迟问题和常见故障；能估算容量并验证方案。",
+      "boundary": "不单独改变跨团队 SLO 或预算；涉及模型路线、租户合规与硬件采购时需联合决策。"
+    },
+    {
+      "id": "L3",
+      "name": "高级/资深工程师",
+      "alias": "Senior / Staff AI Infra Engineer",
+      "scope": "负责跨节点/跨团队的系统设计：并行策略、推理服务架构、集群调度/可靠性、RL 训练平台或容量规划，能定义技术标准。",
+      "autonomy": "在不确定目标下提出并验证架构方案；能叫停高风险变更并组织跨团队演练。",
+      "deliverable": "可扩展的架构与接口、容量/成本模型、平台级可观测性与自动化、跨团队技术评审和故障改进闭环。",
+      "evidence": "能主导千卡训练/生产推理系统设计，证明扩展效率、故障边界与 TCO；能指导 L1/L2 做可复现实验。",
+      "boundary": "不替代算法团队决定模型目标，不替代安全/法务做最终合规接受；对战略硬件投资需共同评审。"
+    },
+    {
+      "id": "L4",
+      "name": "专家/技术负责人",
+      "alias": "Principal / Tech Lead AI Infrastructure",
+      "scope": "规划多代硬件与多集群平台的技术路线、资源与风险组合；在性能、可靠性、能源、成本和组织能力之间做长期取舍。",
+      "autonomy": "定义平台边界与质量标准，决定何时自研/采用开源/迁移/重构；对重大架构与供应风险负责。",
+      "deliverable": "多年度平台架构、容量/电力/成本路线图、组织级可靠性治理、关键供应商/硬件决策与人才梯队。",
+      "evidence": "能用模型、基准与试点证明路线选择；在重大故障/迁移/成本压力下保持可复现、可回滚与可审计。",
+      "boundary": "不越过公司治理/合规做最终承诺；不把个人直觉替代跨团队证据，不以单点 benchmark 决定全平台。"
+    }
+  ],
+  "ratingScale": [
+    {
+      "value": 0,
+      "label": "未涉及",
+      "meaning": "尚不需要理解或仅知道名词，不应独立做相关判断。"
+    },
+    {
+      "value": 1,
+      "label": "理解",
+      "meaning": "能解释概念、假设、数量级与失败模式，在指导下读结果。"
+    },
+    {
+      "value": 2,
+      "label": "应用",
+      "meaning": "能独立测量、配置、实现与验证，产出可复现证据。"
+    },
+    {
+      "value": 3,
+      "label": "分析",
+      "meaning": "能跨模块诊断根因、设计对照与架构方案，量化取舍和边界。"
+    },
+    {
+      "value": 4,
+      "label": "判断/领导",
+      "meaning": "能定义标准、在不确定与跨团队约束下决策，并验证长期结果。"
+    }
+  ],
+  "domains": [
+    {
+      "id": "hardware-performance",
+      "title": "硬件、网络与性能建模",
+      "short": "硬件与性能",
+      "question": "有限算力、带宽、容量与能源如何决定训练/推理的真实上限？",
+      "summary": "从 GPU 执行模型、内存层次、节点内互联、集群网络与存储出发，建立可计算、可证伪的性能模型。这个领域决定后续内核、并行、推理和容量判断是否 grounded：不知道时间花在哪里，优化就只是碰运气。",
+      "modules": [
+        {
+          "id": "hw.architecture",
+          "title": "加速器与内存层次",
+          "question": "算力峰值由什么构成，为什么真实性能受内存、寄存器与数值格式约束？",
+          "capabilities": [
+            {
+              "id": "AIC-C01",
+              "title": "GPU 架构与执行模型",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.gpu",
+                "fnd.eng.os",
+                "sys.hw.accelerators"
+              ],
+              "statement": "解释 SM/线程束、寄存器、共享内存、Tensor Core/矩阵单元、异步拷贝和调度如何共同决定占用率、并行度与尾延迟。",
+              "objective": "能把一个 GEMM 或 attention kernel 的线程、共享内存、寄存器与矩阵单元需求映射到硬件，解释 occupancy 与吞吐瓶颈。",
+              "check": "给定 GPU 规格与 kernel 配置，估算线程块/寄存器/共享内存占用、理论 occupancy 与并行度，并用 profiler 指标验证限制项。",
+              "failure": "把峰值 TFLOPS 当可达到吞吐，忽略 occupancy、寄存器溢出、同步与调度开销。",
+              "questions": [
+                "F01",
+                "S01"
+              ]
+            },
+            {
+              "id": "AIC-C02",
+              "title": "内存层次与显存容量",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.gpu",
+                "sys.train.memory",
+                "sys.hw.storage"
+              ],
+              "statement": "解释 HBM/片上 SRAM/DRAM/NVMe 的容量、带宽与延迟差异，以及参数、梯度、优化器、激活和 KV 的容量组成。",
+              "objective": "能对给定模型与并行配置列出显存清单和带宽流量，判断是容量受限还是带宽受限。",
+              "check": "对 70B 模型在指定序列、batch 与并行下计算权重/优化器/激活/KV 显存和峰值，提出重计算、切分或 offload 方案并用实测验证。",
+              "failure": "只算权重忽略优化器状态、激活、碎片和 KV；把 HBM 带宽与容量混为一谈。",
+              "questions": [
+                "D01",
+                "F02"
+              ]
+            },
+            {
+              "id": "AIC-C03",
+              "title": "低精度格式与数值正确性",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.precision",
+                "fnd.dl.training",
+                "sys.hw.gpu"
+              ],
+              "statement": "解释 FP16/BF16/TF32/FP8/FP4、缩放因子、舍入与累加误差如何影响训练稳定性、推理质量与硬件吞吐。",
+              "objective": "能为训练与推理选择精度组合，设计 loss scaling/块缩放、数值回归与最坏输入验证，而非只测平均。",
+              "check": "复现一次 loss spike 或量化退化，比较 FP32/BF16/FP8 的误差、吞吐与显存，并说明可接受边界。",
+              "failure": "把低精度当无损加速；只看吞吐不测长尾、异常激活或最坏输入。",
+              "questions": [
+                "P04",
+                "FU03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hw.interconnect",
+          "title": "互联、网络与存储",
+          "question": "计算单元之间的数据如何移动，为什么拓扑与存储层级决定扩展效率？",
+          "capabilities": [
+            {
+              "id": "AIC-C04",
+              "title": "节点内互联与拓扑",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.accelerators",
+                "sys.train.communication",
+                "fnd.eng.networks"
+              ],
+              "statement": "理解 NVLink/NVSwitch/PCIe 与节点内拓扑如何限制 TP、专家路由、数据拷贝和带宽共享。",
+              "objective": "能根据带宽/跳数/拓扑把通信密集的并行维度放到正确位置，并估算集合通信时间。",
+              "check": "给定 8 卡节点与 TP=8/TP=4 方案，估算每步跨链路流量与步时间差异，并用 NCCL/topology 工具验证。",
+              "failure": "把 NVLink 当无限带宽，或把 TP 放到跨机环境，忽略拓扑与共享链路争用。",
+              "questions": [
+                "F03",
+                "D02"
+              ]
+            },
+            {
+              "id": "AIC-C05",
+              "title": "集群网络与集合通信",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.accelerators",
+                "sys.train.communication",
+                "fnd.eng.networks"
+              ],
+              "statement": "理解 InfiniBand/RoCE、rail-optimized 拓扑、拥塞控制与 AllReduce/AllGather/ReduceScatter/AllToAll 的复杂度和适用条件。",
+              "objective": "能估算不同并行策略的通信量，解释环/树/分层集合与网络降级、拥塞、尾延迟的关系。",
+              "check": "对 1024 卡训练作业计算每步通信字节和网络带宽占比，比较环/树/分层算法并核查 NCCL 与交换机指标。",
+              "failure": "只背 NCCL 术语不理解集合语义、消息大小与拓扑，忽略拥塞和 straggler。",
+              "questions": [
+                "F04",
+                "D02"
+              ]
+            },
+            {
+              "id": "AIC-C06",
+              "title": "存储层次与数据供给",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.storage",
+                "sys.train.data",
+                "fnd.eng.os"
+              ],
+              "statement": "理解内存—NVMe—并行文件系统/对象存储的带宽、延迟和一致性，设计预取、缓存、分片与 GPUDirect/流式读取。",
+              "objective": "能定位 dataloader 阻塞，选择 shard/packing/cache 方案，并保证多 rank 读取确定、不重复不遗漏。",
+              "check": "计算训练每步的数据字节与存储/网络需求，构造 I/O 瓶颈基准，验证改进后的吞吐和恢复行为。",
+              "failure": "把数据加载慢归因于 GPU，忽略小文件、随机读、重复序列化与多 rank 竞争。",
+              "questions": [
+                "F06",
+                "S01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hw.performance",
+          "title": "性能模型、剖析与能耗",
+          "question": "如何把“慢”拆成可验证的计算、带宽、通信、排队与能耗项？",
+          "capabilities": [
+            {
+              "id": "AIC-C07",
+              "title": "Roofline 与瓶颈建模",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.measure",
+                "sys.hw.gpu",
+                "sys.train.efficiency"
+              ],
+              "statement": "用算术强度、带宽上限、计算上限、通信量与固定开销建立算子及训练步骤的性能上限。",
+              "objective": "能把测量吞吐放到 roofline 与时间分解上，区分带宽受限、计算受限、通信受限和调度/排队受限。",
+              "check": "对一个低利用 kernel 或训练步骤写出计算量、访存量、通信量与等待时间，预测优化排序并实测验证。",
+              "failure": "只凭 TFLOPS 百分比下结论，忽略精度、稀疏/有效 FLOPs、端到端排队与固定开销。",
+              "questions": [
+                "F01",
+                "S01"
+              ]
+            },
+            {
+              "id": "AIC-C08",
+              "title": "性能剖析、基准与能耗",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.measure",
+                "fnd.eng.hpc",
+                "fnd.eng.algorithms"
+              ],
+              "statement": "使用 profiler、DCGM/NVML、时间线 trace 与对照基准定位 kernel/通信/内存瓶颈，并同时测量功耗与单位工作能耗。",
+              "objective": "能设计固定变量、可复现、带分布与不确定性的基准，产出瓶颈归因、MFU、功耗和回归阈值。",
+              "check": "对一个实现做独立复跑，报告吞吐/延迟分布、profiler 证据、功耗与方差，并让同伴按记录复现。",
+              "failure": "热机/频率/缓存/负载不固定就下结论；只报最好一次或平均值掩盖 P99。",
+              "questions": [
+                "F06",
+                "S06",
+                "FU01"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kernels-compilers",
+      "title": "算子、编译与内核",
+      "short": "内核与编译",
+      "question": "模型计算如何被映射为硬件上正确、可移植且接近上限的内核与执行图？",
+      "summary": "从 CUDA/Triton 执行模型、访存与同步到 attention/MoE 融合、图捕获、IR 与编译下降，再到自动调优和内核生成。AI Infra 不必人人手写旗舰内核，但必须能判断“值不值得写、瓶颈是否在内核、正确性如何证明”。",
+      "modules": [
+        {
+          "id": "kc.kernels",
+          "title": "GPU 内核与执行图",
+          "question": "如何让关键算子减少访存并充分利用硬件，同时控制启动与内存开销？",
+          "capabilities": [
+            {
+              "id": "AIC-C09",
+              "title": "CUDA/Triton 内核基础",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.kernels",
+                "fnd.dl.pytorch",
+                "sys.hw.gpu"
+              ],
+              "statement": "理解线程层级、访存合并、共享内存、warp 同步、流水线和 Triton 块级抽象，能写正确并高效的基础 kernel。",
+              "objective": "能实现或改写矩阵乘、softmax、逐元素等 kernel，对齐参考实现并解释带宽/占用率曲线。",
+              "check": "提交一个可复跑 kernel，包含边界正确性、非连续布局、NaN/越界处理、profiler 证据与基线加速比。",
+              "failure": "只让整齐形状通过；忽略越界、NaN、非连续布局与同步竞争。",
+              "questions": [
+                "F01",
+                "S01"
+              ]
+            },
+            {
+              "id": "AIC-C10",
+              "title": "Attention、MoE 与融合内核",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.hw.kernels",
+                "core.arch.attention",
+                "core.arch.moe"
+              ],
+              "statement": "理解 FlashAttention 分块/在线 softmax、decode attention 的 KV 布局、融合 MLP/norm 与 MoE gating/置换内核的访存模式。",
+              "objective": "能把模型形状与结构映射到内核选型与布局，估算带宽并识别融合/重排的端到端收益边界。",
+              "check": "给定 attention/MoE 形状与硬件代际，比较两种内核/布局的带宽、延迟、精度与尾延迟，并验证最坏输入。",
+              "failure": "把 FLOPs 等同性能，忽略 KV 布局、token 重排和小 batch decode 的 launch 开销。",
+              "questions": [
+                "F05",
+                "P05",
+                "S01"
+              ]
+            },
+            {
+              "id": "AIC-C11",
+              "title": "图捕获、布局与内存分配",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.hw.kernels",
+                "sys.inf.engine",
+                "sys.inf.batching"
+              ],
+              "statement": "理解 CUDA Graph、静态/动态形状、张量布局、workspace 与内存池如何影响小 kernel/ decode 的启动与分配开销。",
+              "objective": "能识别 launch-bound 与分配受限场景，设计图捕获/重放或编译融合，并控制动态形状回退与显存泄漏。",
+              "check": "对 decode 服务比较 eager、transparent compile 与图捕获的延迟/吞吐，说明回退条件、兼容性和显存代价。",
+              "failure": "盲目图捕获导致形状变化错误、地址失效或显存泄漏；忽略同步点与流竞争。",
+              "questions": [
+                "S03",
+                "FU02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "kc.compilers",
+          "title": "编译、调优与自动生成",
+          "question": "编译器能替工程师做什么，什么时候需要手写或生成搜索，怎样验证？",
+          "capabilities": [
+            {
+              "id": "AIC-C12",
+              "title": "计算图、IR 与编译器",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.hw.compilers",
+                "sys.hw.autokernel",
+                "fnd.dl.pytorch"
+              ],
+              "statement": "理解计算图捕获、IR 与下降、算子融合、常量折叠、布局传播以及 XLA/TVM/TorchInductor 的优化边界。",
+              "objective": "能读懂编译日志或生成代码，判断融合、重写与内核选择为何发生，并定位编译开销、数值差异与回退。",
+              "check": "对一个模型导出或编译，列出图重写与融合候选，比较 eager/compiled 的正确性、启动时间与吞吐。",
+              "failure": "把编译器当黑盒；遇到动态形状、自定义算子或数值差异无法定位下降阶段。",
+              "questions": [
+                "P03",
+                "S01"
+              ]
+            },
+            {
+              "id": "AIC-C13",
+              "title": "自动调优、内核生成与验证",
+              "importance": "elective",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "sys.hw.autokernel",
+                "sys.hw.compilers",
+                "sys.hw.kernels"
+              ],
+              "statement": "理解模板/搜索空间、自动调优、LLM/Agent 生成内核与跨硬件移植的流程，以及正确性和性能双重验证。",
+              "objective": "能设计可复现的候选搜索与验收流程，用差分/随机测试和 roofline 判断生成结果是否可信。",
+              "check": "对一个算子生成或调优多组候选，记录正确性、边界输入、性能、失败模式和硬件差异，说明选择依据。",
+              "failure": "只信生成代码能跑通或单次 benchmark；忽略静默错误、未定义行为与硬件差异。",
+              "questions": [
+                "P05",
+                "FU03"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "distributed-training",
+      "title": "分布式训练系统",
+      "short": "分布式训练",
+      "question": "如何把超大模型与长序列高效地切分到多卡多机，同时保持正确性、显存可控与可恢复？",
+      "summary": "覆盖 DP/FSDP、TP/PP/SP/CP、MoE/EP、显存与重计算、集合通信与重叠、训练框架和训练经济学。核心不是背缩写，而是能在模型、序列、硬件拓扑和预算约束下推导切分、通信、显存与 goodput，并用实验验证。",
+      "modules": [
+        {
+          "id": "dt.parallel-memory",
+          "title": "并行策略与显存",
+          "question": "参数、梯度、优化器、激活和 KV 如何切分，通信代价如何随切分变化？",
+          "capabilities": [
+            {
+              "id": "AIC-C14",
+              "title": "数据并行与 FSDP/ZeRO",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.parallel",
+                "sys.train.memory",
+                "sys.train.frameworks"
+              ],
+              "statement": "理解 DP/DDP、ZeRO 各 stage、FSDP 的分片/收集/重分片与优化器状态切分，以及它们对通信和显存的影响。",
+              "objective": "能比较 DDP、ZeRO-2/3、FSDP2 的显存节省、通信放大与预取/溢出策略，选择适合模型和拓扑的组合。",
+              "check": "对给定模型计算各方案的显存与每步通信，写出分片/重分片配置，并用基准和 checkpoint 恢复验证。",
+              "failure": "把 FSDP 与 TP 混用却不理解通信域；忽略分片后 AllGather 延迟和优化器状态格式。",
+              "questions": [
+                "F02",
+                "F03",
+                "D01"
+              ]
+            },
+            {
+              "id": "AIC-C15",
+              "title": "张量、流水线与序列并行",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.parallel",
+                "sys.train.longctx",
+                "sys.train.communication"
+              ],
+              "statement": "理解 TP 层内切分、PP stage 划分与气泡、SP/CP 沿序列切分及其集合通信与拓扑要求。",
+              "objective": "能组合 TP/PP/CP 形成拓扑感知并行网格，估算气泡、通信和激活显存，解释 micro-batch 的作用。",
+              "check": "对给定集群拓扑和序列长度提出 3D/4D 并行方案，计算阶段显存、气泡比例、通信路径并做数值与性能验证。",
+              "failure": "只背并行缩写；忽略 PP 激活显存、micro-batch 数与 TP 对节点内带宽的要求。",
+              "questions": [
+                "F03",
+                "D01",
+                "D06"
+              ]
+            },
+            {
+              "id": "AIC-C16",
+              "title": "MoE 训练与专家并行",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.train.moe",
+                "sys.train.parallel",
+                "core.arch.moe"
+              ],
+              "statement": "理解专家放置、token 路由/重排、All-to-All、容量因子、负载均衡/复制迁移与训练稳定性。",
+              "objective": "能分析专家并行通信和热点专家问题，选择负载均衡、专家复制或容量策略并评估吞吐与质量。",
+              "check": "给定专家数和偏斜 token 分布，计算 All-to-All 量、热点/丢弃率，设计均衡改动并验证吞吐与 loss。",
+              "failure": "把 MoE 当普通稠密模型；忽略路由不均衡、All-to-All 尾延迟与容量丢弃。",
+              "questions": [
+                "P02",
+                "S05"
+              ]
+            },
+            {
+              "id": "AIC-C17",
+              "title": "显存管理、重计算与卸载",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.memory",
+                "sys.train.parallel",
+                "sys.train.longctx"
+              ],
+              "statement": "理解激活检查点、选择性重计算、CPU/NVMe offload、内存池、碎片和瞬时峰值之间的权衡。",
+              "objective": "能在显存预算下设计重计算/offload/并行组合，量化节省的显存与增加的计算、传输和编程复杂度。",
+              "check": "对一个 OOM 作业做显存分解，对比两种方案的峰值、步时间、数值一致性与失败边界。",
+              "failure": "把重计算当免费；忽略 offload 带宽、碎片和某步瞬时峰值。",
+              "questions": [
+                "F02",
+                "S04",
+                "D01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dt.communication-framework",
+          "title": "通信、框架与组合并行",
+          "question": "并行策略如何落进真实框架与通信域，怎样减少等待并保持可复现？",
+          "capabilities": [
+            {
+              "id": "AIC-C18",
+              "title": "集合通信与计算通信重叠",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.communication",
+                "sys.hw.accelerators",
+                "sys.train.parallel"
+              ],
+              "statement": "理解 AllReduce/AllGather/ReduceScatter 的环/树/分层实现、通信域、异步流和计算—通信重叠的条件。",
+              "objective": "能把通信放入正确进程组与流，解释 bucket、梯度累积、ZeRO++ 与分层归约的收益与边界。",
+              "check": "对一个并行配方做通信时间线，定位串行等待，设计分域/分桶/重叠改动并用 trace 验证步时间。",
+              "failure": "把所有通信交给 NCCL 自动调；忽略过大的通信域、跨机拥塞和 Python/主机同步点。",
+              "questions": [
+                "F04",
+                "D02",
+                "S02"
+              ]
+            },
+            {
+              "id": "AIC-C19",
+              "title": "训练框架与组合并行",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.frameworks",
+                "sys.train.parallel",
+                "sys.train.efficiency"
+              ],
+              "statement": "理解 Megatron-Core、DeepSpeed、FSDP2、TorchTitan/JAX 的抽象、并行组、优化器状态与 checkpoint 边界。",
+              "objective": "能为模型和硬件选框架与并行组合，定位切分布局、resharding、配置模板与可复现性问题。",
+              "check": "设计一个并行配置矩阵，记录框架/驱动版本、切分、精度、checkpoint 格式和基准结果，验证重启后等价。",
+              "failure": "只会复制脚本，不理解框架的并行组与张量布局；升级后静默改变数值或恢复语义。",
+              "questions": [
+                "F03",
+                "P02",
+                "S02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dt.efficiency-data",
+          "title": "效率、数据与长上下文",
+          "question": "训练的真实进展如何变成 goodput，而不是空转的 GPU 小时？",
+          "capabilities": [
+            {
+              "id": "AIC-C20",
+              "title": "MFU、Goodput 与训练成本",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.efficiency",
+                "sys.hw.measure",
+                "ev.res.scaling"
+              ],
+              "statement": "把峰值 FLOPs、有效 FLOPs、故障/排队/重启、扩展效率与单位成本拆成可核算指标。",
+              "objective": "能解释 MFU 与 goodput 的差别，估算从单机到千卡的吞吐—成本曲线和扩展效率上限。",
+              "check": "对训练项目建立 FLOPs/时间/成本模型，与实测 MFU、排队和故障对账，给出最高杠杆改进排序。",
+              "failure": "只看 GPU 利用率或单步时间，忽略时间到收敛、重启损失和资源空闲。",
+              "questions": [
+                "F06",
+                "D05",
+                "FU02"
+              ]
+            },
+            {
+              "id": "AIC-C21",
+              "title": "训练数据加载、确定性与可复现",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.data",
+                "sys.hw.storage",
+                "fnd.dl.training"
+              ],
+              "statement": "理解分片、packing、shuffle 种子、prefetch、多 worker、状态式加载与中断恢复的数据一致性。",
+              "objective": "能设计高吞吐且可确定复现的数据管线，处理长尾样本、断点续读和多卡重复/遗漏。",
+              "check": "构造含空样本和长度偏斜的数据集，验证多 worker 下吞吐、确定性、游标恢复与样本不重不漏。",
+              "failure": "只追 loader 吞吐忽略样本顺序和恢复游标；忽略随机种子、系统熵源与多 worker 顺序。",
+              "questions": [
+                "F06",
+                "S01"
+              ]
+            },
+            {
+              "id": "AIC-C22",
+              "title": "长上下文与多模态训练系统",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.train.longctx",
+                "core.arch.efficient",
+                "sys.inf.multimodal"
+              ],
+              "statement": "理解序列并行、分块/环形注意力、variable-length packing、视觉/音频 token 与编码器训练的显存和通信特点。",
+              "objective": "能估算长序列或多模态训练的激活、注意力、KV 与通信成本，选择 CP/分块/packing 与冻结策略。",
+              "check": "对给定 128K 序列或多模态 batch 估算显存/FLOPs/通信，比较两种并行/分块方案的数值与性能。",
+              "failure": "把长上下文当更长序列号；忽略 attention 的平方项、CP 通信与 packing 跨样本污染。",
+              "questions": [
+                "S04",
+                "D01",
+                "FU02"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cluster-reliability",
+      "title": "集群平台与可靠性",
+      "short": "集群与可靠性",
+      "question": "如何把上万张加速器变成可调度、可观测、可恢复、可运营的可靠容量？",
+      "summary": "集群是 AI Infra 把硬件潜力变成持续产出的地方。覆盖作业调度与拓扑放置、多租户、容量/弹性、故障分类与慢卡、分布式检查点/快速恢复、可观测性、节点上线 burn-in 和变更复盘。目标是让故障、排队、碎片和配置漂移可测量、可隔离、可恢复。",
+      "modules": [
+        {
+          "id": "cr.scheduling",
+          "title": "调度、多租户与容量",
+          "question": "谁在何时得到哪些 GPU，怎样兼顾等待、利用率、公平与恢复？",
+          "capabilities": [
+            {
+              "id": "AIC-C23",
+              "title": "作业调度、Gang 与拓扑放置",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.cluster",
+                "fnd.eng.networks",
+                "sys.train.parallel"
+              ],
+              "statement": "理解队列/配额、gang scheduling、优先级/抢占、拓扑感知放置、bin packing 与碎片形成。",
+              "objective": "能定义节点/机架/NVLink/GPU 类型约束，解释排队、碎片、抢占恢复和利用率之间的权衡。",
+              "check": "给定混合作业 trace，比较 FIFO/公平/拓扑感知策略的排队、利用率与等待，检查无死锁、饥饿和错误放置。",
+              "failure": "把调度器当分配 GPU 的 CRUD；忽略 gang 原子性、拓扑与重启成本。",
+              "questions": [
+                "S02",
+                "S06",
+                "SD01"
+              ]
+            },
+            {
+              "id": "AIC-C24",
+              "title": "多租户配额、隔离与公平",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.cluster",
+                "sys.inf.reliability",
+                "ev.safe.privacy"
+              ],
+              "statement": "理解配额/公平份额、MIG/时间片、NUMA/内存/网络隔离、优先级、抢占与 noisy neighbor。",
+              "objective": "能为研究与产品团队定义租户策略，平衡利用率、尾延迟、安全隔离与成本归属。",
+              "check": "设计共享集群上的高优先级训练与大流量推理，列出隔离控制点、SLO、越界回收策略并压测验证。",
+              "failure": "把多租户当账号与 quota；忽略共享网络/存储/缓存侧信道和优先级反转。",
+              "questions": [
+                "FU05",
+                "SD02"
+              ]
+            },
+            {
+              "id": "AIC-C25",
+              "title": "容量规划、弹性与抢占",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.cluster",
+                "sys.train.efficiency",
+                "sys.hw.measure"
+              ],
+              "statement": "理解需求预测、瓶颈资源（GPU/电力/网络/存储）、预留余量、弹性扩缩、排队与抢占/重调度。",
+              "objective": "能从负载与 SLO 估算所需 GPU-小时、副本和余量，量化利用率、等待与可靠性之间的取舍。",
+              "check": "给定到达率、作业时长、故障率与排队/可用性目标，计算容量与余量，做峰谷和故障域敏感性分析。",
+              "failure": "按平均利用率规划却忽略峰谷、故障域与启动时间；把 100% 占用当目标。",
+              "questions": [
+                "SD02",
+                "SD05",
+                "D05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cr.reliability",
+          "title": "故障、恢复与可观测性",
+          "question": "当硬件和网络必然出问题时，如何快速检测、归因、隔离并减少有效损失？",
+          "capabilities": [
+            {
+              "id": "AIC-C26",
+              "title": "故障分类、慢卡与静默错误",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.cluster",
+                "sys.hw.measure",
+                "fnd.eng.os"
+              ],
+              "statement": "理解 GPU/NVLink/IB/主机/存储/软件故障，以及 straggler 与静默数据错误（SDC）的检测信号、误报和隔离策略。",
+              "objective": "能结合 XID/ECC、DCGM、NCCL 日志和步时间分布，区分硬故障、慢卡、网络降级和软件回归，决定隔离/重试。",
+              "check": "对故障注入或历史事件分类，写检测规则、误报率、隔离动作、证据与恢复验证。",
+              "failure": "遇超时就重跑却不隔离坏节点；把慢卡当代码慢；忽略静默数值错误。",
+              "questions": [
+                "S02",
+                "S06",
+                "FU01"
+              ]
+            },
+            {
+              "id": "AIC-C27",
+              "title": "分布式检查点与恢复",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.cluster",
+                "sys.hw.storage",
+                "sys.train.frameworks"
+              ],
+              "statement": "理解分片检查点的并行读写、异步/增量写、拓扑/版本变更、优化器/RNG/数据游标保存与校验。",
+              "objective": "能设计检查点格式与流程，估算写入开销、RPO/RTO，并验证并行配置改变后的恢复一致性。",
+              "check": "计算 70B 模型检查点大小、带宽与停顿，写恢复演练流程，比较同步/异步/分级存储的 RTO 与成本。",
+              "failure": "只存模型权重漏优化器/RNG/数据位置；写入阻塞训练或恢复后不做一致性校验。",
+              "questions": [
+                "D05",
+                "S02"
+              ]
+            },
+            {
+              "id": "AIC-C28",
+              "title": "Checkpointless、弹性重配与快速重启",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.train.cluster",
+                "sys.train.parallel",
+                "sys.train.communication"
+              ],
+              "statement": "理解冗余状态、内存/本地盘 checkpoint、checkpointless、热备、弹性 world size 与数据/优化器重分片。",
+              "objective": "能评估恢复机制的 RTO、内存/存储成本、一致性假设和可用规模，选择与故障模型匹配的方案。",
+              "check": "对比标准分布式 checkpoint、异步本地盘与 checkpointless，推导 RTO/吞吐并做故障注入和一致性验证。",
+              "failure": "把 checkpointless 当零代价零丢失；忽视整机故障、拓扑变化与恢复后的数值/状态一致性。",
+              "questions": [
+                "S02",
+                "FU06"
+              ]
+            },
+            {
+              "id": "AIC-C29",
+              "title": "可观测性、归因与自动修复",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.cluster",
+                "sys.hw.measure",
+                "sys.inf.reliability"
+              ],
+              "statement": "设计覆盖 GPU/网络/存储/作业/步骤的指标、日志、trace、告警与归因链，把异常变成可行动信号。",
+              "objective": "能定义健康与 SLO 指标，按 rank/节点/作业/请求聚合，设计阈值、runbook 与自动隔离/重调度闭环。",
+              "check": "为一次训练或推理回归构建观测面板与诊断树，验证能定位到具体 rank/kernel/节点并量化检测时间。",
+              "failure": "堆满 dashboard 却无可行动阈值；只报集群均值而掩盖单卡/单请求问题。",
+              "questions": [
+                "S06",
+                "SD01",
+                "FU01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cr.lifecycle",
+          "title": "集群生命周期与运营",
+          "question": "新硬件怎样可信上线，日常变更与事故怎样不破坏稳定性？",
+          "capabilities": [
+            {
+              "id": "AIC-C30",
+              "title": "节点上线、验收与 Burn-in",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.train.cluster",
+                "sys.hw.accelerators",
+                "sys.hw.measure"
+              ],
+              "statement": "理解新节点/新硬件从 provisioning、驱动固件、拓扑发现、健康检查、burn-in 到灰度上线和隔离的流程。",
+              "objective": "能制定节点验收清单与压力测试矩阵，识别性能不达标、降频、链路错误和兼容性问题并阻止带病上线。",
+              "check": "设计新 GPU 节点 24–72 小时 burn-in 与验收方案，写明通过阈值、重测/隔离/返修条件和证据。",
+              "failure": "只看能开机或跑通就纳入生产；忽略驱动代际、散热、拓扑和间歇性降级。",
+              "questions": [
+                "S06",
+                "SD05"
+              ]
+            },
+            {
+              "id": "AIC-C31",
+              "title": "变更管理、演练与故障复盘",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.train.cluster",
+                "ev.res.repro",
+                "sys.inf.reliability"
+              ],
+              "statement": "理解灰度/回滚、配置漂移、故障演练、事件分级、无责复盘、行动项闭环与容量/合规变更评审。",
+              "objective": "能为训练/推理平台定义变更门禁、回滚条件与演练脚本，把复盘转成可验证的工程改进。",
+              "check": "写一份发布检查表与故障演练，覆盖回滚、数据/权重一致性和通知，并跟踪行动项验证结果。",
+              "failure": "把复盘写成责任追究或文档摆设；变更无回滚、无演练、配置长期漂移。",
+              "questions": [
+                "SD01",
+                "SD06",
+                "FU06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "inference-serving",
+      "title": "推理系统与服务",
+      "short": "推理与服务",
+      "question": "如何把大模型以可解释的延迟、吞吐、成本与可靠性服务真实流量？",
+      "summary": "从 KV Cache、连续批处理、引擎 runtime、量化/投机解码到 PD 分离、路由、SLO 与多租户发布。推理不是“部署一个模型”，而是在输入/输出长度分布、缓存命中、排队、硬件与租户约束下，把 goodput 和尾延迟做成可预测的工程系统。",
+      "modules": [
+        {
+          "id": "is.engine",
+          "title": "引擎、缓存与执行",
+          "question": "一个 token 在引擎里怎样被调度、计算和复用状态？",
+          "capabilities": [
+            {
+              "id": "AIC-C32",
+              "title": "KV Cache、分页与前缀复用",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.kv",
+                "sys.inf.kvcache",
+                "sys.inf.batching"
+              ],
+              "statement": "理解 prefill/decode 的 KV 生成、容量公式、分页块表、前缀共享、驱逐与分层 offload。",
+              "objective": "能计算序列长度、batch 与并发下的 KV 显存/带宽，设计分页、共享与缓存策略并解释隔离风险。",
+              "check": "给定隐藏维/层数/精度，计算每请求 KV 与最大并发，设计 Paged/prefix 方案并用 trace 验证命中与延迟。",
+              "failure": "只算模型权重不算 KV；忽略碎片、copy-on-write、缓存污染/隐私与长尾驱逐。",
+              "questions": [
+                "F05",
+                "P02",
+                "S04"
+              ]
+            },
+            {
+              "id": "AIC-C33",
+              "title": "连续批处理与推理调度",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.batching",
+                "sys.inf.serving",
+                "sys.inf.reasoning"
+              ],
+              "statement": "理解迭代级调度、continuous batching、chunked prefill、抢占/优先级、thinking budget 与 decode 批处理的取舍。",
+              "objective": "能解释连续批处理为何提高吞吐、何时伤害 TTFT/TPOT，并设计混合 prefill/decode 与公平策略。",
+              "check": "对共享长短请求做基线与 continuous/chunked 调度对比，报告吞吐、TTFT/TPOT、抢占、饥饿与公平性。",
+              "failure": "把 batch 越大越好当常识；忽略 prefill/decode 异构、饥饿与 reasoning 长输出。",
+              "questions": [
+                "P01",
+                "S03",
+                "D04"
+              ]
+            },
+            {
+              "id": "AIC-C34",
+              "title": "推理引擎 Runtime、图与硬件适配",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.engine",
+                "sys.inf.reliability",
+                "sys.hw.compilers"
+              ],
+              "statement": "理解引擎分层、请求生命周期、scheduler/worker/tokenizer/执行、图捕获、内核选择与多硬件后端适配。",
+              "objective": "能定位引擎层开销（tokenize、调度、CPU 同步、kernel launch、序列化），设计可维护的后端与回退。",
+              "check": "对一个引擎做 CPU/GPU 时间分解，比较 eager/图捕获/编译后端，记录兼容性、精度与回退条件。",
+              "failure": "把引擎当黑盒只调参数；忽略 CPU 侧瓶颈、版本锁定和硬件差异。",
+              "questions": [
+                "P03",
+                "S03",
+                "FU02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "is.optimization",
+          "title": "量化、投机与分布式服务",
+          "question": "如何在不破坏质量与可维护性的前提下，突破单卡延迟和容量限制？",
+          "capabilities": [
+            {
+              "id": "AIC-C35",
+              "title": "量化、压缩与低精度服务",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.inf.quant",
+                "sys.hw.precision",
+                "sys.inf.kvcache"
+              ],
+              "statement": "理解权重量化/激活量化/KV 量化、GPTQ/AWQ/SmoothQuant/FP8/FP4 的误差传播、硬件支持和内核约束。",
+              "objective": "能为模型与硬件选择量化组合，评估质量、显存、吞吐、校准集与最坏输入退化，并准备回退。",
+              "check": "设计 W4A8/W8A8/FP8/KV4 对照，报告质量、吞吐、显存与失败样例，不只报平均分。",
+              "failure": "把量化当免费压缩；忽略校准分布、异常通道、算子融合和硬件不支持时的回退。",
+              "questions": [
+                "P04",
+                "FU03",
+                "SD02"
+              ]
+            },
+            {
+              "id": "AIC-C36",
+              "title": "投机解码与并行解码",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.inf.spec",
+                "sys.inf.kv",
+                "sys.inf.engine"
+              ],
+              "statement": "理解 draft-verify、接受率/接受长度、Medusa/EAGLE/MTP、树/并行验证的收益条件、显存与计算代价。",
+              "objective": "能推导期望加速比并识别高接受率负载、低温度/短输出、batch 稀释等边界，设计草稿与预算策略。",
+              "check": "给定接受率与草稿成本计算期望加速和盈亏平衡；在目标负载验证吞吐、延迟与输出分布不变。",
+              "failure": "只看接受率不看草稿开销与 batch 稀释；用不同分布的负载外推收益。",
+              "questions": [
+                "P05",
+                "D06",
+                "S03"
+              ]
+            },
+            {
+              "id": "AIC-C37",
+              "title": "分布式推理、PD 分离与 MoE EP",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.inf.distributed",
+                "sys.inf.moe",
+                "sys.inf.multimodal"
+              ],
+              "statement": "理解推理 TP/PP/EP、prefill-decode 分离、KV 传输/缓存池、MoE 专家并行、encoder disaggregation 与路由。",
+              "objective": "能按 prefill/decode 资源特征设计分离或共置拓扑，估算 KV 传输、扩缩容和尾延迟，并解释何时不分离。",
+              "check": "对给定模型与流量比较共置、PD 分离、wide-EP 的 GPU 配比、goodput、网络和故障域，做敏感性与回退。",
+              "failure": "把 PD 分离当银弹；忽略 KV 传输瓶颈、两池比例漂移、MoE All-to-All 与多模态 encoder 重算。",
+              "questions": [
+                "P03",
+                "FU04",
+                "SD03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "is.serving",
+          "title": "SLO、路由与平台治理",
+          "question": "多个模型、租户和版本共享集群时，如何保证体验与成本可预测？",
+          "capabilities": [
+            {
+              "id": "AIC-C38",
+              "title": "TTFT/TPOT、SLO 与容量",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.serving",
+                "sys.train.efficiency",
+                "sys.hw.measure"
+              ],
+              "statement": "理解请求排队、prefill/decode 时间、批处理/缓存、SLO 达成率与容量估算，区分吞吐和 goodput。",
+              "objective": "能从到达率、输入/输出长度分布与 SLO 推导副本、GPU/KV 容量，并解释排队和过载控制。",
+              "check": "给定 QPS 与长度分布，计算 TTFT/TPOT 预算、KV 并发、所需副本与余量，并用压测或仿真校验。",
+              "failure": "用平均延迟乘 QPS 算容量；忽略尾延迟、长短请求混部和突发。",
+              "questions": [
+                "D03",
+                "D04",
+                "SD02"
+              ]
+            },
+            {
+              "id": "AIC-C39",
+              "title": "路由、多租户与发布可靠性",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.reliability",
+                "sys.inf.serving",
+                "app.product.api"
+              ],
+              "statement": "理解缓存感知/负载感知路由、限流/背压、灰度/回滚、模型版本、冷启动和多租户公平。",
+              "objective": "能设计路由、限流、降级和升级方案，处理 KV 缓存亲和与副本均衡冲突，保证发布期 SLO 与隔离。",
+              "check": "设计多模型多租户平台的路由与发布策略，测试热点、故障副本、缓存亲和、回滚和 noisy neighbor。",
+              "failure": "round-robin 忽略前缀缓存与负载；升级全量替换或版本混布导致质量/精度不一致。",
+              "questions": [
+                "S04",
+                "SD02",
+                "SD03"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rl-infrastructure",
+      "title": "RL 与后训练基础设施",
+      "short": "RL 训练系统",
+      "question": "如何让采样、训练、奖励与环境执行并发协作，同时控制吞吐、策略滞后和数值一致？",
+      "summary": "大模型 RL 不是把监督训练循环换成 policy gradient，而是把高吞吐 rollout 引擎、训练引擎、奖励/验证器、环境执行、权重同步与存储编排成一个持续的数据生产系统。该领域专门覆盖这个快速独立的 AI Infra 分支，与 RL 算法、Agent Infra 的边界清晰。",
+      "modules": [
+        {
+          "id": "ri.rollout",
+          "title": "Rollout 与训推协同",
+          "question": "采样和训练如何分工，权重如何在两种并行布局之间一致地流动？",
+          "capabilities": [
+            {
+              "id": "AIC-C40",
+              "title": "Rollout 引擎与训推编排",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.train.rl-infra",
+                "sys.inf.engine",
+                "core.rl.rlvr"
+              ],
+              "statement": "理解 RL 循环中 rollout/training/reward 的并发依赖、采样参数、引擎选型与任务编排。",
+              "objective": "能把算法训练循环落成可扩展的服务—训练系统，处理样本生成、环境接口、回放、失败重试与长尾。",
+              "check": "画出 RL 数据流与资源时序，估算 rollout/train 时间占比，设计同步/异步编排并做吞吐与故障注入。",
+              "failure": "按监督训练思路把所有步骤串行；忽略 rollout 提交、reward 环境和长尾样本。",
+              "questions": [
+                "S05",
+                "SD04"
+              ]
+            },
+            {
+              "id": "AIC-C41",
+              "title": "权重同步、重分片与数值一致",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.train.rl-infra",
+                "sys.train.parallel",
+                "sys.inf.reliability"
+              ],
+              "statement": "理解训练并行布局到推理布局的权重重分片、同步/异步更新，以及量化/内核差异造成的 logprob 不一致。",
+              "objective": "能设计权重版本与广播/reshard 通路，定义数值容差和回归测试，避免策略偏置。",
+              "check": "对训练/推理不同 TP/EP 布局计算 reshard 方案，比较 bitwise/容差一致性并定位 kernel/精度差异。",
+              "failure": "默认同权重数值等价；忽略 softmax/attention/量化差异与版本滞后导致的 on-policy 偏移。",
+              "questions": [
+                "S05",
+                "FU03",
+                "SD04",
+                "P06"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ri.async-observability",
+          "title": "异步资源、环境与可复现",
+          "question": "怎样在异步与多轮环境中保持训练信号可信、资源不失控？",
+          "capabilities": [
+            {
+              "id": "AIC-C42",
+              "title": "异步 RL、策略滞后与资源调度",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.train.rl-infra",
+                "sys.train.cluster",
+                "core.rl.llm-rl"
+              ],
+              "statement": "理解异步 rollout、off-policy 样本滞后、staleness 控制、部分 rollout 抢占和训练/推理资源配比。",
+              "objective": "能分析吞吐—滞后—收敛的权衡，设置版本窗口、样本淘汰/加权和资源配额。",
+              "check": "给定异步流水线与更新频率，估算样本版本滞后分布、吞吐提升与风险，设计控滞后实验。",
+              "failure": "把越异步越快当结论；忽略陈旧样本、训练不稳定与资源碎片。",
+              "questions": [
+                "P02",
+                "S05",
+                "SD04"
+              ]
+            },
+            {
+              "id": "AIC-C43",
+              "title": "Agentic RL 与环境执行接口",
+              "importance": "advanced",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "sys.train.rl-infra",
+                "core.rl.agentic",
+                "sys.inf.reliability"
+              ],
+              "statement": "理解多轮/工具/沙箱环境中的长程 rollout、超时/重试、可复现环境、奖励回传和租户隔离边界。",
+              "objective": "能与 Agent Infra 定义清晰接口，设计并行环境执行、幂等结果、失败重试和长尾资源管理。",
+              "check": "画出 Agentic RL 环境调用链，定义沙箱配额、超时、重试、审计指标，做失败注入与吞吐评估。",
+              "failure": "把 Agent/环境业务逻辑放进训练引擎；或忽略环境不可复现导致样本不可审计。",
+              "questions": [
+                "SD04",
+                "S05"
+              ]
+            },
+            {
+              "id": "AIC-C44",
+              "title": "RL 平台可观测性与复现",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.train.rl-infra",
+                "sys.train.efficiency",
+                "ev.res.repro"
+              ],
+              "statement": "理解 RL 运行必须记录策略版本、采样参数、奖励/环境版本、资源时序与样本血缘，才能复现和诊断。",
+              "objective": "能定义 RL run 的指标与制品，定位不稳定来自算法、数据/环境还是系统。",
+              "check": "设计一次 RL 回归的可观测性与复现清单，验证从 checkpoint 重建相同采样与评估。",
+              "failure": "只记总 reward；版本/样本/环境漂移无法归因；把系统抖动误读成算法退化。",
+              "questions": [
+                "S05",
+                "SD04",
+                "FU01"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "platform-security",
+      "title": "平台工程、成本与安全",
+      "short": "平台与安全",
+      "question": "如何让训练/推理基础设施可自助、可计量、可负担，并在多租户下保持隔离与可审计？",
+      "summary": "覆盖开发者接口、多集群/多云、TCO 与成本归因、多租户隔离、机密计算、模型/数据保护、权限与供应链审计。AI Infra 的系统价值必须能被人安全地使用和核算，否则“性能提升”可能被协调成本、浪费或泄漏抵消。",
+      "modules": [
+        {
+          "id": "ps.platform",
+          "title": "平台接口、多云与成本",
+          "question": "研究者和产品团队如何安全自助地使用算力，成本如何落到责任主体？",
+          "capabilities": [
+            {
+              "id": "AIC-C45",
+              "title": "平台 API、自助与开发者体验",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.product.api",
+                "app.product.architecture",
+                "sys.inf.reliability"
+              ],
+              "statement": "理解训练/推理作业提交、配额、镜像环境、状态机、API/CLI/SDK 与失败可解释性。",
+              "objective": "能设计自洽的作业生命周期与幂等 API，降低认知负担而不隐藏资源、失败和回滚语义。",
+              "check": "为训练/推理任务定义 API 状态机、重试/取消/查询语义、审计事件，并做故障和并发操作演练。",
+              "failure": "把平台做成贴壳脚本或工单系统；忽略幂等、状态不一致与可观测性。",
+              "questions": [
+                "SD01",
+                "SD06"
+              ]
+            },
+            {
+              "id": "AIC-C46",
+              "title": "多集群、多云与可移植性",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.train.cluster",
+                "sys.hw.accelerators",
+                "fnd.eng.networks"
+              ],
+              "statement": "理解跨云/多集群的容量池、网络域、硬件代际差异、镜像/驱动依赖、数据重力与故障隔离。",
+              "objective": "能设计统一调度与容量抽象、可移植运行时接口，明确性能差异和回退路径。",
+              "check": "比较两朵云或两代 GPU 的同负载性能与成本，设计 placement/迁移策略并记录兼容性差异。",
+              "failure": "假设不同硬件/云性能相同；忽略数据搬运、出口费、驱动和内核 ABI 差异。",
+              "questions": [
+                "SD05",
+                "FU02"
+              ]
+            },
+            {
+              "id": "AIC-C47",
+              "title": "成本归因、TCO 与预算治理",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.efficiency",
+                "sys.hw.measure",
+                "sys.inf.serving"
+              ],
+              "statement": "理解 GPU-小时、排队/空闲、存储/网络、电力、折旧与单位 token/训练任务成本的口径和归因。",
+              "objective": "能把账单与计量映射到团队、模型、作业和 SLO，识别浪费并排出优化优先级。",
+              "check": "为训练+推理混合平台构建成本模型与看板，与账单对账，给出三项可量化节省措施。",
+              "failure": "只算名义 GPU 价格；忽略空闲/碎片、重试、冷启动、存储与跨云流量。",
+              "questions": [
+                "SD05",
+                "D05",
+                "FU05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ps.security",
+          "title": "隔离、权限与供应链",
+          "question": "共享算力上如何防止越权、数据/权重泄漏与供应链替换？",
+          "capabilities": [
+            {
+              "id": "AIC-C48",
+              "title": "多租户隔离、机密计算与权重保护",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.reliability",
+                "ev.safe.privacy",
+                "ev.safe.defense"
+              ],
+              "statement": "理解租户边界、内存/缓存/网络隔离、模型权重与输入输出保护、机密计算和侧信道风险。",
+              "objective": "能选择隔离基线，评估共享 KV/前缀缓存、调试接口、快照与多租户共置的泄漏面和性能代价。",
+              "check": "对共享推理服务做威胁建模，列隔离控制点与验证测试（越权、缓存残留、计时/资源侧信道）并量化开销。",
+              "failure": "把租户 ID 当隔离；忽略缓存/显存复用、日志泄露和共享 GPU 侧信道。",
+              "questions": [
+                "FU05",
+                "SD02"
+              ]
+            },
+            {
+              "id": "AIC-C49",
+              "title": "权限、供应链与审计接口",
+              "importance": "advanced",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "ev.safe.defense",
+                "ev.safe.governance",
+                "fnd.eng.os"
+              ],
+              "statement": "理解最小权限、密钥/凭证、镜像与依赖供应链、模型制品签名、审计日志和合规证据留存。",
+              "objective": "能把权限与供应链控制嵌入 CI/CD 和运行时，保留不可抵赖审计证据并支持事件响应。",
+              "check": "为训练/推理平台设计 RBAC、制品签名、镜像扫描与审计日志方案，验证越权和回滚场景。",
+              "failure": "使用共享管理员账号或明文密钥；镜像和模型可被替换却无签名校验。",
+              "questions": [
+                "SD06",
+                "FU05"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "engineering-judgment",
+      "title": "技术判断与前沿",
+      "short": "判断与前沿",
+      "question": "面对新硬件、新模型与不确定性，如何做可证伪、可回滚、可复用的工程决策？",
+      "summary": "把性能实验、基准回归、架构—系统协同、硬件代际评估、风险发布和知识沉淀作为独立能力。它决定工程师是从“会做实验”走到“能定义路线”，也是面试中最能区分背诵与真实判断力的部分。",
+      "modules": [
+        {
+          "id": "ej.experiment",
+          "title": "实验、基准与技术判断",
+          "question": "如何证明优化/架构选择真实有效，而不是噪声、混杂或供应商叙事？",
+          "capabilities": [
+            {
+              "id": "AIC-C50",
+              "title": "性能假设、实验与因果判断",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.experiment",
+                "ev.res.repro",
+                "sys.hw.measure"
+              ],
+              "statement": "能用可证伪假设、对照、消融、固定变量和统计不确定性区分噪声、环境漂移与真实优化。",
+              "objective": "能写性能实验计划，选主指标与护栏指标，控制热机、频率、缓存和负载等混杂因素。",
+              "check": "对“优化后快 20%”的声明设计复核实验，列出混杂因素、样本量与判定规则，并做盲复核。",
+              "failure": "单次跑分或挑最好结果；同时改多个变量后把收益归给其中一项。",
+              "questions": [
+                "FU01",
+                "FU02",
+                "SD06"
+              ]
+            },
+            {
+              "id": "AIC-C51",
+              "title": "Benchmark、回归与可复现性",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.repro",
+                "sys.hw.measure",
+                "sys.train.efficiency"
+              ],
+              "statement": "理解负载代表性、版本/环境锁定、统计方差、基准污染、回归门禁和可复现制品。",
+              "objective": "能建立分层 benchmark（微基准/端到端/生产 trace 回放）与 CI 回归，报告分布和置信区间。",
+              "check": "设计覆盖训练与推理的基准套件和回归门禁，定义样本量、环境哈希、失败阈值和归档方式。",
+              "failure": "只跑合成均匀输入；模型/驱动/数据集更新后基准不可比；告警刷屏导致忽视。",
+              "questions": [
+                "SD06",
+                "S03",
+                "FU01"
+              ]
+            },
+            {
+              "id": "AIC-C52",
+              "title": "架构—系统协同与扩展效率判断",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.arch.efficient",
+                "core.arch.families",
+                "sys.train.efficiency"
+              ],
+              "statement": "理解注意力变体、MoE、长上下文、精度等模型结构与硬件、通信和显存系统的相互制约及协同设计空间。",
+              "objective": "能评估新架构的系统代价与扩展路径，选择匹配硬件的并行、精度和服务方案，而非套用旧配方。",
+              "check": "对候选架构写 roofline、显存、通信与服务分析，比较两种硬件落地成本并指出部署风险。",
+              "failure": "只看论文 FLOPs 或质量分；忽略 KV/激活、通信、内核成熟度和硬件代际。",
+              "questions": [
+                "FU02",
+                "SD05",
+                "P03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ej.evolution",
+          "title": "硬件路线、可靠发布与能力迁移",
+          "question": "如何在多代硬件和长期运营中做可持续的选择并让组织复用经验？",
+          "capabilities": [
+            {
+              "id": "AIC-C53",
+              "title": "硬件代际与技术路线评估",
+              "importance": "advanced",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "sys.hw.gpu",
+                "sys.hw.accelerators",
+                "core.pretrain.scaling"
+              ],
+              "statement": "理解新硬件（H100/B200、TPU、自研加速器）的带宽/容量/精度/互联变化，以及软件栈成熟度对迁移的影响。",
+              "objective": "能为新硬件做 TCO 和迁移评估，区分硬件潜力、内核成熟度和实际负载匹配。",
+              "check": "对比两代加速器或异构芯片的同负载性能、成本、兼容性和迁移工作，给出可验证决策标准。",
+              "failure": "被峰值 TFLOPS 营销带偏；忽略内存容量/带宽、编译生态、供应和电力约束。",
+              "questions": [
+                "FU02",
+                "SD05"
+              ]
+            },
+            {
+              "id": "AIC-C54",
+              "title": "可靠性风险、发布与降级判断",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.cluster",
+                "sys.inf.reliability",
+                "ev.res.repro"
+              ],
+              "statement": "理解故障树、故障域、SLO/错误预算、灰度/回滚、降级模式与残余风险接受边界。",
+              "objective": "能在性能、成本与可靠性之间做有证据的发布判断，明确回滚触发器和最坏影响。",
+              "check": "为训练或推理发布写风险评审：故障模式、观测信号、灰度比例、回滚条件和演练结果。",
+              "failure": "把发布当一次性部署；没有可验证回滚；为性能牺牲隔离却不写残余风险。",
+              "questions": [
+                "SD06",
+                "FU06",
+                "S06"
+              ]
+            },
+            {
+              "id": "AIC-C55",
+              "title": "跨团队协作、知识沉淀与能力迁移",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.res.repro",
+                "ev.res.experiment",
+                "app.product.architecture"
+              ],
+              "statement": "理解如何把性能发现写成可复现实验、runbook、架构决策记录和能力矩阵，并在算法、平台、安全团队之间交接。",
+              "objective": "能把一次排查沉淀为可复用的模型、监控、自动检查与学习材料，而不是个人经验。",
+              "check": "把一个故障或优化写成含假设、证据、决策边界和验收方式的 ADR/复盘，让他人按文档复现。",
+              "failure": "结论只在个人脑内或聊天记录；文档只贴数字，没有假设、适用边界和失败条件。",
+              "questions": [
+                "SD06",
+                "FU01"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "graph": {
+    "edges": [
+      {
+        "from": "AIC-C01",
+        "to": "AIC-C02",
+        "type": "hard",
+        "why": "内存容量与带宽估算必须建立在 GPU 执行与存储层次理解上。"
+      },
+      {
+        "from": "AIC-C01",
+        "to": "AIC-C04",
+        "type": "hard",
+        "why": "节点内互联与拓扑离不开 GPU/加速器执行模型。"
+      },
+      {
+        "from": "AIC-C01",
+        "to": "AIC-C07",
+        "type": "hard",
+        "why": "Roofline 建模需要理解计算单元与访存路径。"
+      },
+      {
+        "from": "AIC-C01",
+        "to": "AIC-C09",
+        "type": "hard",
+        "why": "写 kernel 需要知道线程执行、内存与同步语义。"
+      },
+      {
+        "from": "AIC-C01",
+        "to": "AIC-C10",
+        "type": "hard",
+        "why": "Attention/MoE 内核依赖矩阵单元与访存模型。"
+      },
+      {
+        "from": "AIC-C01",
+        "to": "AIC-C12",
+        "type": "soft",
+        "why": "编译器下降与代码生成需要 GPU 架构知识。"
+      },
+      {
+        "from": "AIC-C01",
+        "to": "AIC-C15",
+        "type": "soft",
+        "why": "TP 映射依赖节点内执行与拓扑。"
+      },
+      {
+        "from": "AIC-C01",
+        "to": "AIC-C22",
+        "type": "soft",
+        "why": "长上下文/多模态内核与显存行为依赖硬件模型。"
+      },
+      {
+        "from": "AIC-C01",
+        "to": "AIC-C26",
+        "type": "soft",
+        "why": "故障信号理解需要 GPU 执行与降频知识。"
+      },
+      {
+        "from": "AIC-C01",
+        "to": "AIC-C30",
+        "type": "soft",
+        "why": "节点验收要判断算力/频率/访存是否达硬件预期。"
+      },
+      {
+        "from": "AIC-C01",
+        "to": "AIC-C52",
+        "type": "soft",
+        "why": "架构与系统协同从硬件执行模型出发。"
+      },
+      {
+        "from": "AIC-C01",
+        "to": "AIC-C53",
+        "type": "soft",
+        "why": "评估硬件代际先理解执行单元和带宽变化。"
+      },
+      {
+        "from": "AIC-C02",
+        "to": "AIC-C03",
+        "type": "soft",
+        "why": "低精度收益/误差要与显存与带宽约束一起评估。"
+      },
+      {
+        "from": "AIC-C02",
+        "to": "AIC-C07",
+        "type": "hard",
+        "why": "容量与带宽上限是 roofline 的输入。"
+      },
+      {
+        "from": "AIC-C02",
+        "to": "AIC-C17",
+        "type": "hard",
+        "why": "重计算/offload 的核心是显存预算与峰值控制。"
+      },
+      {
+        "from": "AIC-C02",
+        "to": "AIC-C21",
+        "type": "soft",
+        "why": "数据供给系统需要内存/存储层次视角。"
+      },
+      {
+        "from": "AIC-C02",
+        "to": "AIC-C27",
+        "type": "soft",
+        "why": "检查点设计与恢复依赖显存/存储/分片知识。"
+      },
+      {
+        "from": "AIC-C02",
+        "to": "AIC-C32",
+        "type": "hard",
+        "why": "KV Cache 容量计算是显存层次的应用。"
+      },
+      {
+        "from": "AIC-C02",
+        "to": "AIC-C35",
+        "type": "soft",
+        "why": "KV/权重量化同时受容量与带宽约束。"
+      },
+      {
+        "from": "AIC-C03",
+        "to": "AIC-C17",
+        "type": "soft",
+        "why": "低精度改变激活/优化器显存与重计算策略。"
+      },
+      {
+        "from": "AIC-C03",
+        "to": "AIC-C35",
+        "type": "hard",
+        "why": "量化服务必须理解低精度格式与数值误差。"
+      },
+      {
+        "from": "AIC-C03",
+        "to": "AIC-C41",
+        "type": "hard",
+        "why": "RL 权重同步与训推一致性涉及精度/舍入差异。"
+      },
+      {
+        "from": "AIC-C03",
+        "to": "AIC-C52",
+        "type": "soft",
+        "why": "低精度是架构—系统协同的关键维度。"
+      },
+      {
+        "from": "AIC-C04",
+        "to": "AIC-C05",
+        "type": "hard",
+        "why": "集群网络集合通信建立在节点内互联知识之上。"
+      },
+      {
+        "from": "AIC-C04",
+        "to": "AIC-C14",
+        "type": "soft",
+        "why": "FSDP/DP 通信优化需要拓扑视角。"
+      },
+      {
+        "from": "AIC-C04",
+        "to": "AIC-C15",
+        "type": "hard",
+        "why": "TP/PP 的放置与通信依赖节点内拓扑。"
+      },
+      {
+        "from": "AIC-C04",
+        "to": "AIC-C18",
+        "type": "hard",
+        "why": "集合通信与重叠需理解链路拓扑和带宽。"
+      },
+      {
+        "from": "AIC-C04",
+        "to": "AIC-C23",
+        "type": "soft",
+        "why": "拓扑感知调度需要知道哪些并行维度对拓扑敏感。"
+      },
+      {
+        "from": "AIC-C05",
+        "to": "AIC-C15",
+        "type": "soft",
+        "why": "3D/4D 并行的通信路径由集群网络决定。"
+      },
+      {
+        "from": "AIC-C05",
+        "to": "AIC-C18",
+        "type": "hard",
+        "why": "通信重叠依赖对集合算法与网络的估算。"
+      },
+      {
+        "from": "AIC-C05",
+        "to": "AIC-C22",
+        "type": "soft",
+        "why": "上下文并行成本由网络与通信模式决定。"
+      },
+      {
+        "from": "AIC-C05",
+        "to": "AIC-C37",
+        "type": "hard",
+        "why": "PD 分离/KV 传输/MoE EP 依赖集群网络。"
+      },
+      {
+        "from": "AIC-C06",
+        "to": "AIC-C21",
+        "type": "hard",
+        "why": "数据加载吞吐与确定性建立在存储层次之上。"
+      },
+      {
+        "from": "AIC-C06",
+        "to": "AIC-C27",
+        "type": "soft",
+        "why": "检查点写入与恢复依赖存储层次和带宽。"
+      },
+      {
+        "from": "AIC-C07",
+        "to": "AIC-C08",
+        "type": "hard",
+        "why": "性能剖析需要以 roofline/瓶颈假设指导采集。"
+      },
+      {
+        "from": "AIC-C07",
+        "to": "AIC-C20",
+        "type": "hard",
+        "why": "MFU/goodput 的计算来自性能模型。"
+      },
+      {
+        "from": "AIC-C07",
+        "to": "AIC-C38",
+        "type": "soft",
+        "why": "容量与 SLO 估算需要 roofline 与时间分解。"
+      },
+      {
+        "from": "AIC-C07",
+        "to": "AIC-C50",
+        "type": "hard",
+        "why": "性能实验必须用可计算瓶颈提出假设。"
+      },
+      {
+        "from": "AIC-C07",
+        "to": "AIC-C52",
+        "type": "soft",
+        "why": "架构系统协同评估以瓶颈模型为核心。"
+      },
+      {
+        "from": "AIC-C08",
+        "to": "AIC-C20",
+        "type": "soft",
+        "why": "MFU 测量需要正确的剖析与基准方法。"
+      },
+      {
+        "from": "AIC-C08",
+        "to": "AIC-C29",
+        "type": "soft",
+        "why": "可观测性依赖对指标和瓶颈的正确采集。"
+      },
+      {
+        "from": "AIC-C08",
+        "to": "AIC-C50",
+        "type": "hard",
+        "why": "实验判断依赖可信测量与方差认知。"
+      },
+      {
+        "from": "AIC-C08",
+        "to": "AIC-C51",
+        "type": "hard",
+        "why": "回归基准是剖析与对照方法的产品化。"
+      },
+      {
+        "from": "AIC-C08",
+        "to": "AIC-C54",
+        "type": "soft",
+        "why": "发布判断需要可观测证据和可复现指标。"
+      },
+      {
+        "from": "AIC-C09",
+        "to": "AIC-C10",
+        "type": "hard",
+        "why": "Attention/MoE 融合内核建立在 CUDA/Triton 基础上。"
+      },
+      {
+        "from": "AIC-C09",
+        "to": "AIC-C13",
+        "type": "soft",
+        "why": "内核生成/调优需要能判断实现正确性与性能。"
+      },
+      {
+        "from": "AIC-C09",
+        "to": "AIC-C34",
+        "type": "soft",
+        "why": "推理引擎 runtime 涉及内核与执行后端。"
+      },
+      {
+        "from": "AIC-C10",
+        "to": "AIC-C11",
+        "type": "soft",
+        "why": "图捕获/布局选择需要理解内核启动与内存访问。"
+      },
+      {
+        "from": "AIC-C10",
+        "to": "AIC-C22",
+        "type": "soft",
+        "why": "长上下文/多模态性能受 attention 内核制约。"
+      },
+      {
+        "from": "AIC-C10",
+        "to": "AIC-C34",
+        "type": "soft",
+        "why": "推理引擎内核选择与图捕获依赖 attention kernel。"
+      },
+      {
+        "from": "AIC-C10",
+        "to": "AIC-C36",
+        "type": "soft",
+        "why": "投机解码的验证/树 attention 需要专用内核。"
+      },
+      {
+        "from": "AIC-C11",
+        "to": "AIC-C33",
+        "type": "soft",
+        "why": "调度执行 decode 时要考虑 launch/图捕获开销。"
+      },
+      {
+        "from": "AIC-C11",
+        "to": "AIC-C34",
+        "type": "hard",
+        "why": "引擎 runtime 用图捕获与内存池降低开销。"
+      },
+      {
+        "from": "AIC-C11",
+        "to": "AIC-C39",
+        "type": "soft",
+        "why": "服务路由/多模型执行受内存分配与图策略影响。"
+      },
+      {
+        "from": "AIC-C12",
+        "to": "AIC-C13",
+        "type": "hard",
+        "why": "自动调优与内核生成需要理解 IR/下降与融合。"
+      },
+      {
+        "from": "AIC-C12",
+        "to": "AIC-C34",
+        "type": "soft",
+        "why": "推理引擎适配编译后端与算子回退。"
+      },
+      {
+        "from": "AIC-C12",
+        "to": "AIC-C52",
+        "type": "soft",
+        "why": "架构创新需评估编译器/内核成熟度。"
+      },
+      {
+        "from": "AIC-C13",
+        "to": "AIC-C51",
+        "type": "soft",
+        "why": "生成内核必须进入可复现基准与回归验证。"
+      },
+      {
+        "from": "AIC-C13",
+        "to": "AIC-C53",
+        "type": "soft",
+        "why": "跨硬件内核生态决定新硬件迁移成本。"
+      },
+      {
+        "from": "AIC-C14",
+        "to": "AIC-C15",
+        "type": "hard",
+        "why": "3D/4D 并行以数据并行切分为基础。"
+      },
+      {
+        "from": "AIC-C14",
+        "to": "AIC-C16",
+        "type": "soft",
+        "why": "MoE 训练需要与 DP/FSDP 组合。"
+      },
+      {
+        "from": "AIC-C14",
+        "to": "AIC-C17",
+        "type": "hard",
+        "why": "分片策略与重计算/offload 共同决定显存。"
+      },
+      {
+        "from": "AIC-C14",
+        "to": "AIC-C19",
+        "type": "hard",
+        "why": "训练框架组合并行以 DP/FSDP 为组成。"
+      },
+      {
+        "from": "AIC-C15",
+        "to": "AIC-C16",
+        "type": "soft",
+        "why": "MoE 训练需要 TP/PP/EP 与路由协同。"
+      },
+      {
+        "from": "AIC-C15",
+        "to": "AIC-C18",
+        "type": "hard",
+        "why": "TP/PP/CP 的通信决定重叠机会。"
+      },
+      {
+        "from": "AIC-C15",
+        "to": "AIC-C19",
+        "type": "hard",
+        "why": "框架组合并行以 TP/PP/CP 为基本切分。"
+      },
+      {
+        "from": "AIC-C15",
+        "to": "AIC-C22",
+        "type": "hard",
+        "why": "长上下文训练依赖 CP/序列并行。"
+      },
+      {
+        "from": "AIC-C15",
+        "to": "AIC-C41",
+        "type": "soft",
+        "why": "RL 权重布局重分片依赖 TP/PP/EP 并行知识。"
+      },
+      {
+        "from": "AIC-C16",
+        "to": "AIC-C37",
+        "type": "soft",
+        "why": "MoE 训练/专家并行的知识迁移到推理 EP 与服务。"
+      },
+      {
+        "from": "AIC-C16",
+        "to": "AIC-C52",
+        "type": "soft",
+        "why": "MoE 是架构—系统协同的典型对象。"
+      },
+      {
+        "from": "AIC-C17",
+        "to": "AIC-C22",
+        "type": "soft",
+        "why": "长上下文 OOM 的解决依赖重计算与并行。"
+      },
+      {
+        "from": "AIC-C17",
+        "to": "AIC-C27",
+        "type": "soft",
+        "why": "检查点保存需覆盖重计算/offload 状态。"
+      },
+      {
+        "from": "AIC-C18",
+        "to": "AIC-C19",
+        "type": "hard",
+        "why": "框架调度通信流与计算重叠基于集合通信。"
+      },
+      {
+        "from": "AIC-C18",
+        "to": "AIC-C20",
+        "type": "soft",
+        "why": "通信等待直接进入 MFU/goodput 模型。"
+      },
+      {
+        "from": "AIC-C18",
+        "to": "AIC-C37",
+        "type": "soft",
+        "why": "分布式推理的 KV/专家通信复用集合通信知识。"
+      },
+      {
+        "from": "AIC-C18",
+        "to": "AIC-C42",
+        "type": "soft",
+        "why": "异步 RL 的权重广播与样本调度依赖通信。"
+      },
+      {
+        "from": "AIC-C19",
+        "to": "AIC-C20",
+        "type": "soft",
+        "why": "框架/并行配置决定实测吞吐和扩展效率。"
+      },
+      {
+        "from": "AIC-C19",
+        "to": "AIC-C27",
+        "type": "soft",
+        "why": "训练框架定义 checkpoint 格式与状态。"
+      },
+      {
+        "from": "AIC-C19",
+        "to": "AIC-C28",
+        "type": "soft",
+        "why": "弹性/快速重启要适配框架状态与并行布局。"
+      },
+      {
+        "from": "AIC-C20",
+        "to": "AIC-C25",
+        "type": "hard",
+        "why": "容量规划必须把有效算力/goodput 而非峰值作为输入。"
+      },
+      {
+        "from": "AIC-C20",
+        "to": "AIC-C38",
+        "type": "hard",
+        "why": "推理容量与成本同样以 goodput 为口径。"
+      },
+      {
+        "from": "AIC-C20",
+        "to": "AIC-C47",
+        "type": "hard",
+        "why": "TCO/成本归因建立在训练/推理效率核算上。"
+      },
+      {
+        "from": "AIC-C20",
+        "to": "AIC-C50",
+        "type": "soft",
+        "why": "效率改进必须通过对照实验证明。"
+      },
+      {
+        "from": "AIC-C21",
+        "to": "AIC-C29",
+        "type": "soft",
+        "why": "数据异常/长尾会出现在可观测性和归因中。"
+      },
+      {
+        "from": "AIC-C21",
+        "to": "AIC-C44",
+        "type": "soft",
+        "why": "RL 复现依赖样本生成与数据读取的确定性。"
+      },
+      {
+        "from": "AIC-C22",
+        "to": "AIC-C37",
+        "type": "soft",
+        "why": "长上下文/多模态服务需要理解对应并行与显存。"
+      },
+      {
+        "from": "AIC-C22",
+        "to": "AIC-C52",
+        "type": "soft",
+        "why": "长上下文/多模态结构需要系统协同评估。"
+      },
+      {
+        "from": "AIC-C23",
+        "to": "AIC-C24",
+        "type": "hard",
+        "why": "多租户配额与公平调度建立在作业调度机制上。"
+      },
+      {
+        "from": "AIC-C23",
+        "to": "AIC-C25",
+        "type": "hard",
+        "why": "容量/弹性/抢占是调度策略的一部分。"
+      },
+      {
+        "from": "AIC-C23",
+        "to": "AIC-C30",
+        "type": "soft",
+        "why": "新节点上线要接入调度、拓扑发现和健康门禁。"
+      },
+      {
+        "from": "AIC-C23",
+        "to": "AIC-C42",
+        "type": "soft",
+        "why": "异步 RL 需要调度资源池和部分 rollout 抢占。"
+      },
+      {
+        "from": "AIC-C24",
+        "to": "AIC-C29",
+        "type": "soft",
+        "why": "多租户隔离异常需要可观测与归因。"
+      },
+      {
+        "from": "AIC-C24",
+        "to": "AIC-C39",
+        "type": "soft",
+        "why": "推理多租户公平依赖隔离与配额机制。"
+      },
+      {
+        "from": "AIC-C24",
+        "to": "AIC-C48",
+        "type": "soft",
+        "why": "隔离/机密计算是多租户安全边界的深化。"
+      },
+      {
+        "from": "AIC-C25",
+        "to": "AIC-C30",
+        "type": "soft",
+        "why": "容量上线节奏由节点验收和 burn-in 决定。"
+      },
+      {
+        "from": "AIC-C25",
+        "to": "AIC-C38",
+        "type": "hard",
+        "why": "推理容量规划是集群容量规划的特化。"
+      },
+      {
+        "from": "AIC-C25",
+        "to": "AIC-C46",
+        "type": "soft",
+        "why": "多集群/多云容量池是容量与弹性的实现方式。"
+      },
+      {
+        "from": "AIC-C25",
+        "to": "AIC-C47",
+        "type": "hard",
+        "why": "容量预算直接影响 TCO 与成本归因。"
+      },
+      {
+        "from": "AIC-C25",
+        "to": "AIC-C53",
+        "type": "soft",
+        "why": "硬件代际与供应决定容量路线。"
+      },
+      {
+        "from": "AIC-C26",
+        "to": "AIC-C28",
+        "type": "hard",
+        "why": "慢卡/SDC/故障分类决定 checkpointless 适用性。"
+      },
+      {
+        "from": "AIC-C26",
+        "to": "AIC-C29",
+        "type": "hard",
+        "why": "故障信号需要观测与自动根因定位。"
+      },
+      {
+        "from": "AIC-C26",
+        "to": "AIC-C31",
+        "type": "soft",
+        "why": "故障复盘依赖分类与隔离记录。"
+      },
+      {
+        "from": "AIC-C26",
+        "to": "AIC-C54",
+        "type": "hard",
+        "why": "可靠性发布判断需要故障模型与故障域。"
+      },
+      {
+        "from": "AIC-C27",
+        "to": "AIC-C28",
+        "type": "hard",
+        "why": "快速恢复建立在检查点格式与恢复语义上。"
+      },
+      {
+        "from": "AIC-C27",
+        "to": "AIC-C31",
+        "type": "soft",
+        "why": "变更/演练需验证检查点与回滚。"
+      },
+      {
+        "from": "AIC-C27",
+        "to": "AIC-C54",
+        "type": "soft",
+        "why": "RTO/RPO 是发布与残余风险判断的依据。"
+      },
+      {
+        "from": "AIC-C29",
+        "to": "AIC-C31",
+        "type": "soft",
+        "why": "复盘与行动项依赖可观测的因果证据。"
+      },
+      {
+        "from": "AIC-C29",
+        "to": "AIC-C50",
+        "type": "soft",
+        "why": "可复现观测与指标支撑性能实验。"
+      },
+      {
+        "from": "AIC-C29",
+        "to": "AIC-C54",
+        "type": "hard",
+        "why": "发布/降级判断需要可观测信号与错误预算。"
+      },
+      {
+        "from": "AIC-C30",
+        "to": "AIC-C54",
+        "type": "soft",
+        "why": "节点验收阈值和隔离策略进入发布风险判断。"
+      },
+      {
+        "from": "AIC-C31",
+        "to": "AIC-C54",
+        "type": "soft",
+        "why": "变更门禁与演练是发布判断的一部分。"
+      },
+      {
+        "from": "AIC-C31",
+        "to": "AIC-C55",
+        "type": "hard",
+        "why": "复盘与 ADR 是知识沉淀和跨团队交接的载体。"
+      },
+      {
+        "from": "AIC-C32",
+        "to": "AIC-C33",
+        "type": "hard",
+        "why": "连续批处理调度必须管理 KV 容量与分页。"
+      },
+      {
+        "from": "AIC-C32",
+        "to": "AIC-C35",
+        "type": "soft",
+        "why": "KV 量化是 KV 容量/带宽优化的延伸。"
+      },
+      {
+        "from": "AIC-C32",
+        "to": "AIC-C37",
+        "type": "hard",
+        "why": "PD 分离与 KV 传输以 KV Cache 生命周期为基础。"
+      },
+      {
+        "from": "AIC-C32",
+        "to": "AIC-C39",
+        "type": "hard",
+        "why": "缓存感知路由依赖前缀缓存机制。"
+      },
+      {
+        "from": "AIC-C33",
+        "to": "AIC-C34",
+        "type": "soft",
+        "why": "调度器与引擎 runtime 共同决定请求路径。"
+      },
+      {
+        "from": "AIC-C33",
+        "to": "AIC-C37",
+        "type": "soft",
+        "why": "PD 分离改变 prefill/decode 调度边界。"
+      },
+      {
+        "from": "AIC-C33",
+        "to": "AIC-C38",
+        "type": "hard",
+        "why": "调度策略直接决定 TTFT/TPOT 与 goodput。"
+      },
+      {
+        "from": "AIC-C34",
+        "to": "AIC-C38",
+        "type": "soft",
+        "why": "引擎延迟分解进入 SLO 与容量预算。"
+      },
+      {
+        "from": "AIC-C34",
+        "to": "AIC-C51",
+        "type": "soft",
+        "why": "引擎版本/内核切换需要回归基准。"
+      },
+      {
+        "from": "AIC-C35",
+        "to": "AIC-C37",
+        "type": "soft",
+        "why": "分布式推理中的量化需与 TP/EP 组合。"
+      },
+      {
+        "from": "AIC-C35",
+        "to": "AIC-C38",
+        "type": "soft",
+        "why": "量化收益必须折算为容量、延迟和成本。"
+      },
+      {
+        "from": "AIC-C35",
+        "to": "AIC-C48",
+        "type": "soft",
+        "why": "共享/量化缓存的残留与隔离风险进入安全边界。"
+      },
+      {
+        "from": "AIC-C36",
+        "to": "AIC-C38",
+        "type": "soft",
+        "why": "投机解码收益必须落到端到端延迟/SLO。"
+      },
+      {
+        "from": "AIC-C37",
+        "to": "AIC-C38",
+        "type": "hard",
+        "why": "PD/EP 拓扑决定容量配比与尾延迟。"
+      },
+      {
+        "from": "AIC-C37",
+        "to": "AIC-C46",
+        "type": "soft",
+        "why": "跨集群/多云部署需理解分布式推理的放置。"
+      },
+      {
+        "from": "AIC-C38",
+        "to": "AIC-C39",
+        "type": "hard",
+        "why": "SLO 是路由、限流与发布策略的约束。"
+      },
+      {
+        "from": "AIC-C38",
+        "to": "AIC-C47",
+        "type": "soft",
+        "why": "推理成本是 TCO 与容量决策的核心输入。"
+      },
+      {
+        "from": "AIC-C38",
+        "to": "AIC-C54",
+        "type": "hard",
+        "why": "SLO/错误预算进入可靠性发布判断。"
+      },
+      {
+        "from": "AIC-C39",
+        "to": "AIC-C48",
+        "type": "soft",
+        "why": "多租户路由/缓存/发布影响隔离与权重保护。"
+      },
+      {
+        "from": "AIC-C39",
+        "to": "AIC-C51",
+        "type": "soft",
+        "why": "路由与版本发布需可复现回归和灰度基准。"
+      },
+      {
+        "from": "AIC-C39",
+        "to": "AIC-C54",
+        "type": "soft",
+        "why": "灰度/回滚/降级是发布可靠性判断的组成。"
+      },
+      {
+        "from": "AIC-C40",
+        "to": "AIC-C41",
+        "type": "hard",
+        "why": "rollout/train 编排必须先约定权重版本与同步方式。"
+      },
+      {
+        "from": "AIC-C40",
+        "to": "AIC-C42",
+        "type": "hard",
+        "why": "异步 RL 是 rollout 编排的进一步流水化。"
+      },
+      {
+        "from": "AIC-C40",
+        "to": "AIC-C43",
+        "type": "soft",
+        "why": "Agentic RL 是多轮环境 rollout 的扩展。"
+      },
+      {
+        "from": "AIC-C40",
+        "to": "AIC-C44",
+        "type": "hard",
+        "why": "RL 运行必须记录 rollout/样本/版本才能复现。"
+      },
+      {
+        "from": "AIC-C41",
+        "to": "AIC-C42",
+        "type": "hard",
+        "why": "异步权重更新受重分片和数值一致性约束。"
+      },
+      {
+        "from": "AIC-C41",
+        "to": "AIC-C44",
+        "type": "soft",
+        "why": "权重版本身份是 RL 可复现性的关键要素。"
+      },
+      {
+        "from": "AIC-C41",
+        "to": "AIC-C51",
+        "type": "soft",
+        "why": "训推一致性需要纳入回归基准。"
+      },
+      {
+        "from": "AIC-C42",
+        "to": "AIC-C43",
+        "type": "soft",
+        "why": "异步调度扩展到多轮环境与沙箱资源。"
+      },
+      {
+        "from": "AIC-C42",
+        "to": "AIC-C44",
+        "type": "hard",
+        "why": "策略滞后和版本分布必须被观测。"
+      },
+      {
+        "from": "AIC-C43",
+        "to": "AIC-C44",
+        "type": "soft",
+        "why": "环境/样本血缘是 Agentic RL 复现基础。"
+      },
+      {
+        "from": "AIC-C44",
+        "to": "AIC-C50",
+        "type": "soft",
+        "why": "RL 稳定性诊断需可证伪的对照实验。"
+      },
+      {
+        "from": "AIC-C44",
+        "to": "AIC-C51",
+        "type": "soft",
+        "why": "RL 复现回归进入平台基准。"
+      },
+      {
+        "from": "AIC-C45",
+        "to": "AIC-C46",
+        "type": "soft",
+        "why": "多集群/多云的统一入口是平台 API 的扩展。"
+      },
+      {
+        "from": "AIC-C45",
+        "to": "AIC-C55",
+        "type": "soft",
+        "why": "自助平台和文档降低跨团队认知成本。"
+      },
+      {
+        "from": "AIC-C46",
+        "to": "AIC-C53",
+        "type": "hard",
+        "why": "硬件代际与多云迁移共同构成路线评估。"
+      },
+      {
+        "from": "AIC-C47",
+        "to": "AIC-C53",
+        "type": "soft",
+        "why": "TCO 与硬件供应/折旧影响代际决策。"
+      },
+      {
+        "from": "AIC-C48",
+        "to": "AIC-C49",
+        "type": "hard",
+        "why": "隔离基线需要权限、供应链与审计配套。"
+      },
+      {
+        "from": "AIC-C49",
+        "to": "AIC-C54",
+        "type": "soft",
+        "why": "权限/供应链控制进入发布风险评审。"
+      },
+      {
+        "from": "AIC-C50",
+        "to": "AIC-C51",
+        "type": "hard",
+        "why": "可证伪实验方法沉淀为基准和回归门禁。"
+      },
+      {
+        "from": "AIC-C50",
+        "to": "AIC-C54",
+        "type": "soft",
+        "why": "发布判断需要可信实验与因果证据。"
+      },
+      {
+        "from": "AIC-C51",
+        "to": "AIC-C54",
+        "type": "soft",
+        "why": "回归门禁与可复现结果是发布判断依据。"
+      },
+      {
+        "from": "AIC-C52",
+        "to": "AIC-C53",
+        "type": "hard",
+        "why": "架构系统协同决定新一代硬件的匹配度。"
+      },
+      {
+        "from": "AIC-C53",
+        "to": "AIC-C54",
+        "type": "soft",
+        "why": "硬件迁移/路线选择属于高风险发布决策。"
+      }
+    ]
+  }
+}

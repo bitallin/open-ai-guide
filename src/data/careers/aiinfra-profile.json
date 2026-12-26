@@ -1,0 +1,750 @@
+{
+  "id": "ai-infra",
+  "slug": "ai-infra-engineer",
+  "title": "AI Infra 工程师",
+  "english": "AI Infrastructure Engineer",
+  "updated": "2026-12-26",
+  "status": "published",
+  "tagline": "让大规模模型训练与推理在真实加速器、网络、存储与调度约束下跑得更快、更稳、更省——用可计算的性能模型、可复现的基准和可运营的集群，把硬件峰值变成有效算力。",
+  "summary": "AI Infra 工程师负责把 GPU/加速器集群、内核与编译、分布式训练、推理引擎、RL 训练系统与集群平台连成可用的计算底座：建立硬件与性能模型，优化 MFU、延迟、吞吐和单位 token 成本，设计并行与通信策略，保障万卡级作业的可靠性、可观测性和多租户隔离，并为研究与产品团队提供自助、可复现的训练与推理服务。",
+  "definition": "AI Infra 工程师是以“有效算力与可靠交付”为目标的系统工程师：面向模型训练、后训练/RL 与在线推理，负责硬件—内核—运行时—并行—集群—服务全栈中的性能、容量、可靠性与隔离问题，并与算法、数据、Agent Infra、SRE/数据中心和安全团队在明确边界上交接。核心交付是可复现的性能模型与 benchmark、可审计的容量/SLO 方案、可靠的训练/推理运行时与故障复盘，而不是单次跑分或一次性调参。",
+  "mission": "在给定模型、算力、延迟、可靠性与能源预算下，把“理论峰值”转化为可度量、可复现、可持续的有效产出——让训练更快到达目标质量、让推理以更低单位成本稳定服务真实流量。",
+  "responsibility": [
+    "把研究/产品需求翻译成硬件、延迟、吞吐、显存、成本与可靠性约束，定义可验证的 SLO、容量与架构边界。",
+    "建立 GPU/加速器、内存、互联、存储与训练/推理作业的性能模型，用 roofline、profiling 与对照实验定位瓶颈。",
+    "优化关键算子、图捕获、编译/自动调优与低精度数值路径，确保正确性、可移植性与可复现性。",
+    "设计并运行分布式训练/后训练/RL 系统：并行切分、显存管理、集合通信、检查点、权重同步与作业编排。",
+    "建设 GPU 集群控制面：拓扑感知调度、多租户配额、容量规划、节点上线验收、健康检查、可观测性与故障自动化。",
+    "运营推理平台：KV Cache、批处理、PD 分离、量化、投机解码、路由、冷启动、版本发布与 SLO/成本治理。",
+    "与算法、数据、Agent Infra、SRE/数据中心和安全团队交接，交付可复现 benchmark、容量报告、架构评审与故障复盘。",
+    "跟踪硬件代际、内核/编译、推理系统、RL Infra 与能源约束的演进，判断何时升级、迁移或重构，并沉淀团队知识。"
+  ],
+  "scope": {
+    "owns": [
+      "GPU/加速器集群的运行时、性能、可靠性与容量平台",
+      "训练/RL 的分布式执行、并行策略、集合通信、检查点与作业调度",
+      "推理引擎的 runtime、KV/批处理/量化/PD 分离/路由与 SLO 交付",
+      "内核、编译与低精度数值路径的性能实现及正确性验证",
+      "可复现 benchmark、性能模型、容量与成本归因、故障复盘"
+    ],
+    "collaborates": [
+      "预训练/后训练/RL/多模态算法团队：模型结构与训练/推理需求、可落地性评估",
+      "数据工程师：训练数据分片、格式、吞吐与版本接口",
+      "Agent Infra：沙箱、环境执行、租户与调度接口；不替代其控制面",
+      "SRE/数据中心/网络团队：硬件维修、供电、机柜与网络维护",
+      "安全/合规：多租户隔离、访问控制、审计、模型与数据保护要求",
+      "财务/采购：容量预算、云厂合同、单位 token 成本与折旧模型"
+    ],
+    "notOwns": [
+      "模型架构、预训练/后训练目标、数据配方与研究结论",
+      "奖励函数、RL 算法与评测基准的学术设计",
+      "Agent 工具/会话/沙箱编排的业务语义与产品运行时",
+      "机柜供电、制冷、硬件维修、IDC 施工与网络布线的现场操作",
+      "最终合规裁决、对外安全声明与所有法律解释"
+    ]
+  },
+  "boundaries": [
+    {
+      "role": "大模型预训练工程师",
+      "theyOwn": "模型架构、预训练目标、数据配比、Scaling 与训练稳定性；决定“训练什么模型、用什么数据与目标”。",
+      "aiInfraOwns": "把该模型变成可扩展的并行策略、内核/通信实现、显存与吞吐优化、集群可靠性与训练运行时；报告 MFU、扩展效率与训练成本。",
+      "handoff": "模型结构与数值要求、目标规模、可接受精度/吞吐边界；Infra 交付并行配方、性能模型、故障与恢复保障。",
+      "confusion": "把“训练不收敛”一律丢给 Infra，或把“MFU 低”只归咎于模型架构；需用实验区分数值/数据/并行/硬件。"
+    },
+    {
+      "role": "大模型后训练/强化学习工程师",
+      "theyOwn": "SFT/偏好/RL 数据、奖励与策略优化目标、评测与能力行为；决定“如何学”。",
+      "aiInfraOwns": "rollout 与训练引擎编排、权重同步与重分片、异步流水线、资源调度、可观测性和可复现；保证训推数值一致与稳定性。",
+      "handoff": "算法需要共享的策略版本、样本预算、精度与延迟约束；Infra 交付吞吐/滞后指标、故障处理和实验可复现环境。",
+      "confusion": "把 RL 算法不稳定全部归因于基础设施，或让 Infra 决定奖励/采样策略；两者通过共享版本与指标契约协作。"
+    },
+    {
+      "role": "推理优化工程师 / 推理算法团队",
+      "theyOwn": "模型级压缩/量化算法、投机草稿模型与精度—质量权衡、推理算子/内核选型；决定“模型如何变小变快”。",
+      "aiInfraOwns": "推理引擎与平台运行时、KV Cache/批处理/PD 分离、服务路由与容量、SLO、多租户隔离和发布回滚；把算法优化安全地规模化。",
+      "handoff": "优化后的权重/配置、质量与精度验收、内核接口；Infra 交付端到端 benchmark、SLO 与容量/故障边界。",
+      "confusion": "只在单请求 benchmark 里比较模型，而忽略排队、批处理、缓存命中与多租户尾延迟。"
+    },
+    {
+      "role": "大模型数据工程师",
+      "theyOwn": "语料采集/清洗/去重/配比、合成数据与数据质量/许可；决定“喂什么数据”。",
+      "aiInfraOwns": "数据存储层次、吞吐与预取、分片/tokenize 后的分布读取、训练确定性与数据版本读取接口；保障数据供给不拖慢训练。",
+      "handoff": "数据 schema、分片、版本与采样率；Infra 交付读取吞吐、缓存/副本策略与确定性验证。",
+      "confusion": "把数据管线问题误判为 GPU 慢；需要用 dataloader wait、I/O 与步时间分解定位。"
+    },
+    {
+      "role": "Agent Infra 工程师",
+      "theyOwn": "Agent 沙箱、工具执行、会话/工作区、身份、队列与任务持久化；决定“Agent 如何可靠执行与恢复”。",
+      "aiInfraOwns": "为 Agent/RL 负载提供 GPU/Host 算力、推理服务、调度隔离与容量；定义计算资源的性能与故障边界。",
+      "handoff": "环境执行接口、CPU/GPU 资源画像、并发与隔离要求；Infra 交付资源配额、延迟/SLO 与观测信号。",
+      "confusion": "把 Agent 业务编排、租约和工具语义混入 AI Infra，或把 GPU 推理平台当成完整 Agent 运行时。"
+    },
+    {
+      "role": "SRE / 数据中心与网络运维",
+      "theyOwn": "供电、制冷、机柜/硬件维修、物理网络与机房变更；决定“物理设施与设备是否可用”。",
+      "aiInfraOwns": "定义硬件/节点健康信号、验收和隔离策略、调度与故障恢复逻辑，以及训练/推理任务的 RTO/RPO 和容量降级方案。",
+      "handoff": "故障工单、设备替换与网络事件；Infra 交付可观测性、自动隔离/重调度和业务影响评估。",
+      "confusion": "把设备维修流程当作性能优化，或让调度器在未验证的节点上“带病运行”。"
+    },
+    {
+      "role": "安全、隐私与合规团队",
+      "theyOwn": "威胁模型、隐私/数据保护政策、审计要求和合规裁决；决定“哪些风险可接受”。",
+      "aiInfraOwns": "把隔离、访问控制、密钥/权重保护、租户边界、机密计算与审计日志落实到平台，并量化性能/可用性代价。",
+      "handoff": "合规控制项、审计接口与事件上报；Infra 交付隔离架构、验证证据与残余风险。",
+      "confusion": "以“性能优先”跳过隔离验证，或让平台工程师替代法务/安全做最终合规接受决定。"
+    }
+  ],
+  "workflow": [
+    {
+      "id": "W1",
+      "title": "定义目标、SLO 与约束",
+      "question": "要优化什么负载：训练、RL 还是在线推理？在什么模型规模、序列长度、硬件、延迟、吞吐、成本与可靠性约束下算达标？",
+      "deliverables": [
+        "负载画像与基线",
+        "性能/SLO/成本预算",
+        "不可变更的边界与失败定义"
+      ],
+      "capabilities": [
+        "AIC-C38",
+        "AIC-C47",
+        "AIC-C50",
+        "AIC-C55"
+      ]
+    },
+    {
+      "id": "W2",
+      "title": "建立性能与容量模型",
+      "question": "理论峰值、显存、带宽、网络和排队分别把上限定在哪？当前瓶颈假设是什么，如何证伪？",
+      "deliverables": [
+        "Roofline/FLOPs/显存/通信估算",
+        "容量与副本/并行方案",
+        "基准与验收口径"
+      ],
+      "capabilities": [
+        "AIC-C02",
+        "AIC-C07",
+        "AIC-C20",
+        "AIC-C25",
+        "AIC-C37",
+        "AIC-C46",
+        "AIC-C52"
+      ]
+    },
+    {
+      "id": "W3",
+      "title": "基线测量与瓶颈定位",
+      "question": "在可复现的固定环境下，时间花在计算、内存、通信、I/O、排队还是数值/软件开销？",
+      "deliverables": [
+        "可复现 benchmark 与 trace",
+        "瓶颈归因与量化占比",
+        "回归基线与告警阈值"
+      ],
+      "capabilities": [
+        "AIC-C08",
+        "AIC-C29",
+        "AIC-C50",
+        "AIC-C51",
+        "AIC-C53"
+      ]
+    },
+    {
+      "id": "W4",
+      "title": "内核、编译与分布式优化",
+      "question": "应该改 kernel、图/编译、并行切分、通信重叠还是显存策略？收益上限和正确性风险是什么？",
+      "deliverables": [
+        "优化补丁与配置矩阵",
+        "正确性/数值/精度验证",
+        "吞吐—资源曲线与决策记录"
+      ],
+      "capabilities": [
+        "AIC-C09",
+        "AIC-C10",
+        "AIC-C12",
+        "AIC-C13",
+        "AIC-C14",
+        "AIC-C15",
+        "AIC-C16",
+        "AIC-C17",
+        "AIC-C18",
+        "AIC-C19"
+      ]
+    },
+    {
+      "id": "W5",
+      "title": "集群上线、调度与隔离",
+      "question": "新节点/新硬件如何验收？作业如何拓扑放置、按配额共享、抢占与弹性扩缩？",
+      "deliverables": [
+        "节点验收与 burn-in 报告",
+        "调度/配额/隔离策略",
+        "容量上线与回退计划"
+      ],
+      "capabilities": [
+        "AIC-C23",
+        "AIC-C24",
+        "AIC-C30",
+        "AIC-C31"
+      ]
+    },
+    {
+      "id": "W6",
+      "title": "训练运行、故障响应与恢复",
+      "question": "慢卡、断网、节点失联或 SDC 发生时，如何归因、隔离、恢复并把损失控制到预算内？",
+      "deliverables": [
+        "故障分级与隔离记录",
+        "恢复/重调度结果",
+        "goodput 与 RTO 复盘"
+      ],
+      "capabilities": [
+        "AIC-C21",
+        "AIC-C22",
+        "AIC-C26",
+        "AIC-C27",
+        "AIC-C28",
+        "AIC-C54"
+      ]
+    },
+    {
+      "id": "W7",
+      "title": "推理部署、流量治理与发布",
+      "question": "如何把模型以稳定 TTFT/TPOT、吞吐和成本上线，并处理路由、缓存、冷启动、多租户和版本更新？",
+      "deliverables": [
+        "端到端推理 benchmark",
+        "SLO/容量与路由配置",
+        "灰度、回滚与隔离报告"
+      ],
+      "capabilities": [
+        "AIC-C32",
+        "AIC-C33",
+        "AIC-C34",
+        "AIC-C35",
+        "AIC-C36",
+        "AIC-C39"
+      ]
+    },
+    {
+      "id": "W8",
+      "title": "RL/平台交付、复盘与知识沉淀",
+      "question": "RL、多租户 API 或跨云容量项目是否达到稳定、可解释、可复现和可维护？",
+      "deliverables": [
+        "RL 编排与权重一致性报告",
+        "平台 API/SLA 与成本归因",
+        "发布评审与 runbook 更新"
+      ],
+      "capabilities": [
+        "AIC-C40",
+        "AIC-C41",
+        "AIC-C42",
+        "AIC-C43",
+        "AIC-C44",
+        "AIC-C45",
+        "AIC-C48",
+        "AIC-C49"
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "name": "负载性能模型与容量报告",
+      "content": "FLOPs、显存、带宽、通信、排队和存储的解析/经验模型，参数假设与适用边界；给出并行/副本/硬件配比与成本曲线。",
+      "evidence": "可复算公式与输入数据、基准实测对照、误差与失效条件"
+    },
+    {
+      "name": "可复现 benchmark 与基线",
+      "content": "固定版本、数据、驱动、拓扑、并行与 workload 的基准脚本/配置，报告吞吐、延迟分位数、MFU、功耗与方差。",
+      "evidence": "版本锁定、运行日志、重复测量与置信区间"
+    },
+    {
+      "name": "优化补丁与数值验证",
+      "content": "kernel/编译/并行/引擎改动的收益—风险说明，正确性、数值等价/容差与回退开关。",
+      "evidence": "单元/集成测试、profiler 前后对比、最坏输入压力测试"
+    },
+    {
+      "name": "训练可靠性方案",
+      "content": "检查点/恢复、故障检测/隔离、弹性/重调度和可观测性设计；以 MTBF、MTTR、goodput 量化。",
+      "evidence": "故障注入结果、恢复 RTO 记录、历史故障复盘"
+    },
+    {
+      "name": "集群上线与验收报告",
+      "content": "节点/机架/网络验收、burn-in、固件/驱动版本、拓扑发现、健康阈值与灰度上线结论。",
+      "evidence": "验收清单、压力/故障注入结果、放行与隔离记录"
+    },
+    {
+      "name": "推理服务 SLO 与容量方案",
+      "content": "TTFT/TPOT/可用性 SLO、KV/批处理/PD/量化/路由配置，以及过载/降级/回滚策略。",
+      "evidence": "生产级 trace 回放、尾延迟/吞吐曲线、容量与成本估算"
+    },
+    {
+      "name": "成本与利用率归因报告",
+      "content": "按团队/模型/作业/租户拆分 GPU 占用、排队、浪费和单位 token/样本成本，给出可行动优化项。",
+      "evidence": "计量口径与对账、优化前后差额、异常占用审计"
+    },
+    {
+      "name": "故障复盘与 runbook",
+      "content": "影响、时间线、根因、检测缺口、修复与防复发措施；更新告警阈值、演练脚本和责任人。",
+      "evidence": "根因证据、修复验证、演练记录与残余风险"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "MFU（Model FLOPs Utilization）",
+      "definition": "模型达到的有效 FLOPs/s 除以硬件峰值 FLOPs/s；需注明是否计入重计算、注意力/通信与精度。",
+      "caution": "不同口径不可横比；高 MFU 不等于低时间到收敛或低总成本，可能牺牲收敛效率或数值稳定。"
+    },
+    {
+      "name": "训练 Goodput / 时间到目标质量",
+      "definition": "扣除故障、重启、排队、回滚和无效步后，单位日历时间带来的有效训练进度或达到目标 loss 的时间。",
+      "caution": "只看 GPU 利用率会把“忙碌但无效”的作业算成高利用。"
+    },
+    {
+      "name": "通信/计算比与扩展效率",
+      "definition": "每步通信时间或字节与计算时间之比；扩展效率为 N 倍资源吞吐/单资源吞吐。",
+      "caution": "只报告均值会掩盖跨机架、热点专家或 straggler 的尾延迟。"
+    },
+    {
+      "name": "故障间隔、MTTR 与恢复 RTO",
+      "definition": "作业/集群故障平均间隔、平均修复/隔离时间和从检查点恢复并重新达到有效吞吐的时间。",
+      "caution": "不同故障定义与作业规模不可直接比较；恢复成功不等于数据/数值一致。"
+    },
+    {
+      "name": "TTFT / TPOT 与 SLO 达成率",
+      "definition": "首 token 延迟、每输出 token 时间及其分布；在给定流量下满足 SLO 的请求比例（goodput）。",
+      "caution": "平均延迟会隐藏长尾；不同输入/输出长度分布必须同时报告。"
+    },
+    {
+      "name": "每 GPU token 吞吐与单位 token 成本",
+      "definition": "在固定模型/精度/SLO 下每 GPU 每秒有效 token，或每百万 token 的折旧、电力与运维成本。",
+      "caution": "省掉排队、冷启动、重试和空闲余量会低估真实成本。"
+    },
+    {
+      "name": "集群利用率与调度碎片",
+      "definition": "已分配且有效工作的 GPU 时间占比；按队列、团队、作业规模与拓扑域分层观察等待与碎片。",
+      "caution": "把“已占用”当“有效工作”会掩盖慢卡、空转和过度预留。"
+    },
+    {
+      "name": "能源效率与容量余量",
+      "definition": "每有效 token/训练步能耗、PUE、功率上限下的吞吐与 N+1/故障域余量。",
+      "caution": "功率上限与解热条件变化会让纸面峰值不可持续；需同时报告性能与功耗。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "从“会调引擎”转向“全链路性能工程”",
+      "summary": "OpenAI Model Serving Platform、Baseten Inference Performance、CoreWeave 可观测性岗位都把 API gateway、路由、排队、执行、流式返回、observability 作为一条性能路径，单点 benchmark 已不足以描述真实体验。",
+      "signal": "官方岗位把 request routing、capacity management、GPU fleet efficiency 与端到端延迟并列；推理性能要求跨 engine/runtime/scheduling/serving。"
+    },
+    {
+      "title": "训练与 RL 基础设施成为独立专业方向",
+      "summary": "Thinking Machines 单列 Training Systems、Inference、Kernels、RL Infra；Anthropic 专设 RL Distributed Systems；Perplexity 建设 RL/Agent 评估训练平台。RL 的 rollout、权重同步和异步调度成为一等系统问题。",
+      "signal": "2025–2026 官方岗位直接要求 rollout/reward pipeline、权重同步、分布式 RL 吞吐、可靠性与 observability。"
+    },
+    {
+      "title": "低精度、内核与编译进入协同设计",
+      "summary": "FP4/FP8 训练、自定义 attention/MoE 内核、CUDA/CuTe/Triton 与加速器 runtime 同时出现在岗位中；优化必须同时考虑硬件代际、数值正确性和模型架构。",
+      "signal": "Thinking Machines Kernels 要求跨硬件代际分析 CUDA/CuTe/Triton 与低精度；OpenAI 设 AI accelerator Runtime 岗位处理 launch/内存/同步。"
+    },
+    {
+      "title": "KV Cache 与分离式服务成为推理主线",
+      "summary": "PagedAttention/前缀缓存之后，PD 分离、KV 传输与缓存感知路由把“KV 放哪、何时迁移、谁复用”变成容量与 SLO 的核心变量。",
+      "signal": "SGLang/vLLM/Mooncake/DistServe 文档与论文持续进入系统栈；岗位要求理解 request routing、pipeline 和全链路延迟。"
+    },
+    {
+      "title": "可靠性从“重启作业”升级为“可观测的自动治理”",
+      "summary": "万卡训练把硬件故障、慢卡、网络降级和 SDC 当作常态；节点上线验收、故障归因、自动隔离/重调度、checkpointless/快速恢复成为平台基本盘。",
+      "signal": "OpenAI Compute Foundations/Fleet/HPC 与 CoreWeave observability 岗位要求 lifecycle、health、TSDB、异常检测和恢复；Anthropic 容量团队要集群健康与碎片修复。"
+    },
+    {
+      "title": "容量、成本与能源成为硬约束",
+      "summary": "Anthropic Capacity Engineering 把资源核算、利用率和跨团队分配作为专职岗位；OpenAI 推理岗位强调成本效率；功率上限、散热和跨云采购直接影响可服务容量。",
+      "signal": "岗位出现 capacity planning、fragmentation、allocation、单位 token 成本和 GPU fleet efficiency，而非只追求峰值吞吐。"
+    },
+    {
+      "title": "多集群、多硬件、多云的“可移植控制面”",
+      "summary": "Anthropic 强调 compute-agnostic 推理部署与多云；OpenAI Inference Services 跨 AWS/GCP；Perplexity 跨云封装 GPU 容量；同一负载需要在不同加速器/云之间迁移。",
+      "signal": "岗位要求多加速器家族、multi-cloud 推理、跨云 provisioning 与统一自助平台；可移植性成为架构约束。"
+    },
+    {
+      "title": "存储、隔离与平台安全内嵌到 Infra",
+      "summary": "Anthropic Storage + Transfer 把训练/推理/沙箱/数仓的 exabyte 存储作为基础平台；Modal 强调容器 runtime 的隔离与 RDMA；多租户和模型权重保护不再只是安全团队的旁路。",
+      "signal": "岗位描述同时出现 storage、sandbox、isolation、security、governance 与 performance；安全属性需要可验证的性能代价。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "J-AI-01",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, AI accelerator Runtime",
+      "url": "https://jobs.ashbyhq.com/openai/9248eab6-74e0-4940-98eb-ca09b17da532",
+      "signal": "为自研 AI accelerator 建设低层 device runtime：kernel launch 调度、设备内存与地址空间、同步、队列与依赖跟踪，并与编译器、内核、芯片与验证团队做软硬件协同。",
+      "specific": "AI accelerator / custom silicon 方向；SF onsite；2026-08 发布；要求低层 runtime/驱动边界经验，不代表所有 AI Infra 岗位都需要芯片 runtime。"
+    },
+    {
+      "id": "J-AI-02",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Training Performance Engineer",
+      "url": "https://jobs.ashbyhq.com/openai/6eb386ac-9056-4795-aa79-a27e105faf5c",
+      "signal": "分析大规模训练运行的利用率缺口，优化 GPU kernel、集合通信吞吐、I/O 与模型分片，以提升训练吞吐和 uptime。",
+      "specific": "Training Runtime 团队；SF；2025-10 发布；强调分布式训练栈与性能工程，不负责模型算法创新。"
+    },
+    {
+      "id": "J-AI-03",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Training - Runtime Foundations Engineer",
+      "url": "https://jobs.ashbyhq.com/openai/0fc4742f-21f9-40a3-925e-adeb0a6920c1",
+      "signal": "建设分布式训练 runtime/“分布式 OS”：编排大量训练进程，提供可观测性与故障韧性，支撑从研究者实验到超大规模训练。",
+      "specific": "Training Runtime / Runtime Foundations；SF；2026-03 发布；强调系统可靠性、可观测性与研究者迭代速度的双目标。"
+    },
+    {
+      "id": "J-AI-04",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, GPU Infrastructure - HPC",
+      "url": "https://jobs.ashbyhq.com/openai/f58cb1eb-9642-4a4d-a14d-d7a57d583a11",
+      "signal": "对大规模计算 fleet 的可靠性与 uptime 负责，开发服务器健康、性能与生命周期事件监控工具，降低单点硬件故障对训练与服务的扰动。",
+      "specific": "Fleet HPC；SF；2026-02 发布；属于集群/硬件生命周期可靠性方向，不是模型研发。"
+    },
+    {
+      "id": "J-AI-05",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Model Serving Platform (Performance)",
+      "url": "https://jobs.ashbyhq.com/openai/afbb911e-31db-4cfc-959a-87bbe8912f09",
+      "signal": "优化从 API gateway、路由、排队到模型执行与 token 流式返回的全路径性能，同时拥有请求路由、容量管理与 GPU fleet 效率。",
+      "specific": "Model Serving Platform；SF；2026-12 发布；覆盖分布式系统、性能工程与推理基础设施的交叉。"
+    },
+    {
+      "id": "J-AI-06",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Inference Services - Multicloud",
+      "url": "https://jobs.ashbyhq.com/openai/1fcff8ac-eb85-47f9-9206-62937dcb1f3b",
+      "signal": "在第三方云（AWS、Google Cloud）上交付高性能、高可用推理服务，解决跨云推理栈的分布式系统与性能问题。",
+      "specific": "Inference Services；SF；2026-12 发布；多云计算是特定业务形态，不外推为所有 AI Infra 的入门门槛。"
+    },
+    {
+      "id": "J-AI-07",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Compute Foundations Systems",
+      "url": "https://jobs.ashbyhq.com/openai/770d5c3f-4e72-4b49-aec4-d444e8ad7a64",
+      "signal": "把新计算资源变成可靠可用容量：Linux 镜像、内核/模块、驱动、固件、启动、bare-metal provisioning 与系统级验证，并排查跨层故障。",
+      "specific": "Frontier Systems Foundations；SF；2026-07 发布；偏平台 bring-up 与系统软件，要求底层 Linux/硬件集成深度。"
+    },
+    {
+      "id": "J-AI-08",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Fleet Infrastructure",
+      "url": "https://jobs.ashbyhq.com/openai/a58add97-1968-4d5c-b504-ab62bea12df3",
+      "signal": "建设并运维 GPU fleet 基础设施：作业调度、集群管理、snapshot 交付与 CI/CD，提升 fleet 利用率与可靠性。",
+      "specific": "Fleet Infrastructure；SF；2025-02 发布；强调控制面、自动化与平台工程。"
+    },
+    {
+      "id": "J-AI-09",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Performance Engineer",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/4020350008",
+      "signal": "识别大规模分布式系统的性能问题，构建优化吞吐与鲁棒性的系统。",
+      "specific": "SF/NYC/Seattle；通用 Performance Engineer 职能，需与具体团队职责区分。"
+    },
+    {
+      "id": "J-AI-10",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer / Performance Engineer, RL Distributed Systems",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5438030008",
+      "signal": "RL 运行中训练、采样与环境执行并发跨越大规模加速器与主机；负责调度放置、数据传输、沙箱环境、存储/检查点、网络、容错、自动扩缩与可观测性。",
+      "specific": "RL Engineering / Distributed Systems；SF/NYC/Seattle；2025–2026 发布；代表前沿 RL 基础设施方向。"
+    },
+    {
+      "id": "J-AI-11",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff + Senior Software Engineer, Inference Infrastructure",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5245851008",
+      "signal": "在多个加速器家族、多个云平台与 compute-agnostic 推理部署上解决高性能、对延迟敏感的分布式推理系统问题。",
+      "specific": "Staff+/Senior；SF/NYC/Seattle；强调跨硬件、跨云与推理基础设施，资历要求不代表初级门槛。"
+    },
+    {
+      "id": "J-AI-12",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff+ Software Engineer, ML Inference Path",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5419869008",
+      "signal": "在机器学习、大规模分布式系统与 AI 安全的交叉处，建设让分类器/防御模型可靠运行的推理平台与工具。",
+      "specific": "SF；将安全分类器推理纳入低延迟高可靠服务路径，是安全与推理基础设施结合的特定方向。"
+    },
+    {
+      "id": "J-AI-13",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff+ Software Engineer, Capacity Engineering",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5310731008",
+      "signal": "让基础设施资源可核算、高利用与高效分配：容量规划、Kubernetes 原生运营、集群健康、占用告警、调度碎片修复、跨训练/推理/eval 的利用率基线。",
+      "specific": "Capacity Engineering；SF/NYC/Seattle；跨研究、基础设施、推理与财务协作；资历为 Staff+。"
+    },
+    {
+      "id": "J-AI-14",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff+ Software Engineer, Storage + Transfer",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5428950008",
+      "signal": "建设并运营支撑训练、CI、沙箱、推理、数仓与长期留存的多云 exabyte 级存储和传输基础设施。",
+      "specific": "Storage + Transfer；SF/NYC；强调 blob storage 超大规模设计、治理、安全与优化。"
+    },
+    {
+      "id": "J-AI-15",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research Engineer, Infrastructure, Training Systems",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/9dabecde-1bdb-47c6-b943-ff7b0526657c",
+      "signal": "让持续数天到数周的 accelerator cluster 训练高效可靠：跨加速器切分、FP4/FP8 训练、并行策略、通信瓶颈、分布式检查点与作业调度，提升 MFU。",
+      "specific": "SF；2026-08 发布；明确点名 FSDP、分片优化器、expert/context parallelism 与分布式检查点。"
+    },
+    {
+      "id": "J-AI-16",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research Engineer, Infrastructure, Inference",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/4087e0f6-4295-419a-ba02-08e95a74ceea",
+      "signal": "让推理更快、更省、更可靠且可复现；为新架构优化延迟、吞吐、带宽、显存与硬件 FLOPs 利用率。",
+      "specific": "SF；2026-08 发布；强调与研究员合作、reproducible inference 与全栈利用效率。"
+    },
+    {
+      "id": "J-AI-17",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research Engineer, Infrastructure, Kernels",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/2d7a9e99-836a-475b-9ae3-b6b1df8baa6d",
+      "signal": "开发 CUDA/CuTe/Triton 高性能 LLM 内核（attention、矩阵乘、gating、normalization），优化低精度算术与内存带宽瓶颈，并跨硬件代际剖析。",
+      "specific": "SF；2026-08 发布；偏内核/编译与数值策略研究工程，是 AI Infra 的深内核分支。"
+    },
+    {
+      "id": "J-AI-18",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research Engineer, Infrastructure, RL Infra / Systems",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/c09f086c-b34b-4d34-b1fb-e5672c666dd8",
+      "signal": "建设大规模 RL 训练核心系统：优化 rollout 与 reward 管线、分布式 RL 工作负载吞吐、可靠性、可观测性、编排与可复现性。",
+      "specific": "SF；2026-11 发布；要求同时理解 RL 算法语义与分布式训练/推理现实。"
+    },
+    {
+      "id": "J-AI-19",
+      "grade": "A",
+      "org": "Modal",
+      "role": "Member of Technical Staff - Inference Runtime",
+      "url": "https://jobs.ashbyhq.com/modal/6195f552-ca6f-4540-b7f6-e7e6054e47ad",
+      "signal": "负责容器 runtime 栈：Linux、容器、文件系统、存储、GPU 驱动与分布式系统，降低冷启动、提升 token 吞吐、支持多 GPU 与 RDMA 并保持隔离。",
+      "specific": "SF；2026-10 发布；聚焦 serverless 容器 runtime，控制面与安全隔离是核心。"
+    },
+    {
+      "id": "J-AI-20",
+      "grade": "A",
+      "org": "Modal",
+      "role": "Member of Technical Staff - ML Performance",
+      "url": "https://jobs.ashbyhq.com/modal/af17da5e-23ca-4802-854d-5f0546e1ed32",
+      "signal": "优化语言与扩散模型推理吞吐与延迟，推进开源内核和容器 runtime 的性能。",
+      "specific": "New York；2026-04 发布；偏推理性能与运行时。"
+    },
+    {
+      "id": "J-AI-21",
+      "grade": "A",
+      "org": "Baseten",
+      "role": "Software Engineer - Training Infrastructure",
+      "url": "https://jobs.ashbyhq.com/baseten/6f947409-2bc0-491a-81b3-507cdc95df85",
+      "signal": "架构并推进训练平台，让研究者和模型开发者能部署、扩展和监控高性能、可靠的训练工作负载。",
+      "specific": "SF；2025-08 发布；训练平台产品方向。"
+    },
+    {
+      "id": "J-AI-22",
+      "grade": "A",
+      "org": "Baseten",
+      "role": "Software Engineer - GPU Networking & Distributed Systems",
+      "url": "https://jobs.ashbyhq.com/baseten/1f7d7fda-5540-4205-890b-cdbf774f0814",
+      "signal": "把 RDMA 做成基础设施的一等构件，在 H100/B200/NVL72 上将数千 GPU 编织成统一系统，实现通信与计算协同优化。",
+      "specific": "SF；2026-02 发布；明确要求 GPU networking 与分布式系统，代表 high-performance fabric 方向。"
+    },
+    {
+      "id": "J-AI-23",
+      "grade": "A",
+      "org": "Baseten",
+      "role": "Software Engineer - Inference Performance",
+      "url": "https://jobs.ashbyhq.com/baseten/7cb19a05-8e5b-44cf-b3e7-19949e2eff04",
+      "signal": "跨越推理引擎、runtime、调度、serving 与路由做性能工程，从第一性原理定位时间与显存去向并缩小差距。",
+      "specific": "SF；2026-10 发布；强调全链路性能而非单点 kernel。"
+    },
+    {
+      "id": "J-AI-24",
+      "grade": "A",
+      "org": "Perplexity",
+      "role": "Member of Technical Staff (Software Engineer, GPU Cluster Infrastructure)",
+      "url": "https://jobs.ashbyhq.com/Perplexity/886f4ab3-e691-45ed-b2db-069edf6f5413",
+      "signal": "建设跨云 GPU 集群平台：provisioning、生命周期、可靠性、容量集成、调度与放置，把多提供商容量封装成统一自助训练/推理平台。",
+      "specific": "SF；2026-10 发布；跨云 fleet 与平台自助化是该公司的特定形态。"
+    },
+    {
+      "id": "J-AI-25",
+      "grade": "A",
+      "org": "Perplexity",
+      "role": "Member of Technical Staff (Software Engineer, Training Infrastructure)",
+      "url": "https://jobs.ashbyhq.com/Perplexity/ec527647-fa98-4a40-bd7b-531daceab188",
+      "signal": "建设分布式系统编排全球算力上的 RL 与 Agent 评估工作负载；要求可靠性、扩展性、性能及云/容器编排经验。",
+      "specific": "SF；2026-11 发布；RL 与 agent eval 训练平台方向，2+ 年相关经验为岗位特定要求。"
+    },
+    {
+      "id": "J-AI-26",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Member of Technical Staff, Training Infra Engineer",
+      "url": "https://jobs.ashbyhq.com/cohere/a13207e7-dc82-473f-8ca4-e832452fe8c3",
+      "signal": "设计高吞吐可扩展训练软件，从基础设施与代码性能角度改进训练循环，在 Kubernetes/Slurm、Ray 与大规模分布式训练策略上做试验。",
+      "specific": "Paris；2025-02 发布；跨研究与生产训练基础设施。"
+    },
+    {
+      "id": "J-AI-27",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Staff Software Engineer, Inference Infrastructure",
+      "url": "https://jobs.ashbyhq.com/cohere/41f23dad-9da2-451a-bd1e-a1800437cb64",
+      "signal": "与多团队合作把优化后的模型部署到低延迟、高吞吐、高可用生产环境，要求分布式系统与高性能服务端语言能力。",
+      "specific": "United States；2026-01 发布；Staff 级推理基础设施。"
+    },
+    {
+      "id": "J-AI-28",
+      "grade": "A",
+      "org": "CoreWeave",
+      "role": "Senior Software Engineer - AI Infrastructure Performance Insights & Observability",
+      "url": "https://coreweave.com/careers/job?4702966006&board=coreweave&gh_jid=4702966006",
+      "signal": "建设近实时可观测性与洞察工具，回答 GPU fleet、fabric 与训练运行是否按预期工作以及原因；构建异常/回归检测、时序指标与告警。",
+      "specific": "Sunnyvale/Bellevue；面向云厂商 GPU fleet；强调 observability 的 P99 新鲜度与诊断逻辑。"
+    },
+    {
+      "id": "J-AI-29",
+      "grade": "A",
+      "org": "SambaNova",
+      "role": "Senior ML Infrastructure Engineer",
+      "url": "https://sambanova.ai/sambanova-available-positions/?gh_jid=6007942004",
+      "signal": "把 speculative decoding、constrained decoding 与长上下文服务从原型推进到生产，并建设准确性与性能验证基础设施，支撑 RDU 推理平台。",
+      "specific": "Austin/San Jose；RDU 数据流架构与 SambaStack/SambaCloud 产品背景；异构加速器特定要求。"
+    },
+    {
+      "id": "J-AI-30",
+      "grade": "A",
+      "org": "Tencent 腾讯",
+      "role": "微信-WeLM 强化学习系统研发工程师（RL Infra）",
+      "url": "https://careers.tencent.com/detail.html?postId=2121540742668267520",
+      "signal": "建设大模型强化学习训练基础设施，支撑 RL 训练系统、采样/rollout 与分布式训练工程；中文企业岗位将 RL Infra 作为独立方向。",
+      "specific": "中国/微信 WeLM；腾讯招聘官方页面；中文岗位样本用于校验英文市场的 RL Infra 方向，不将具体地区/业务要求外推。"
+    }
+  ],
+  "careerDirections": [
+    {
+      "id": "D1",
+      "title": "训练效率与训练平台架构师",
+      "next": [
+        "AIC-C14",
+        "AIC-C15",
+        "AIC-C16",
+        "AIC-C18",
+        "AIC-C19",
+        "AIC-C20",
+        "AIC-C50",
+        "AIC-C52"
+      ],
+      "adjacent": "大模型预训练工程师",
+      "evidence": "Thinking Machines Training Systems、OpenAI Training Performance、Cohere Training Infra 均要求分片、通信、低精度与 MFU 优化证据。",
+      "risk": "只会配置 Megatron/FSDP 参数，缺少性能模型、数值正确性与大规模故障经验。",
+      "path": "pretraining"
+    },
+    {
+      "id": "D2",
+      "title": "推理系统与推理性能负责人",
+      "next": [
+        "AIC-C32",
+        "AIC-C33",
+        "AIC-C35",
+        "AIC-C36",
+        "AIC-C37",
+        "AIC-C38",
+        "AIC-C39",
+        "AIC-C51"
+      ],
+      "adjacent": "推理优化工程师",
+      "evidence": "OpenAI Model Serving Platform、Anthropic Inference Infrastructure、Baseten Inference Performance 与 SambaNova 都把生产级推理全链路作为职责。",
+      "risk": "只做单模型 benchmark 或 kernel 微调，忽略排队、KV、路由、容量与尾延迟。",
+      "path": "inference"
+    },
+    {
+      "id": "D3",
+      "title": "RL/后训练基础设施负责人",
+      "next": [
+        "AIC-C40",
+        "AIC-C41",
+        "AIC-C42",
+        "AIC-C43",
+        "AIC-C44",
+        "AIC-C25"
+      ],
+      "adjacent": "强化学习工程师",
+      "evidence": "Thinking Machines RL Infra、Anthropic RL Distributed Systems、Perplexity Training Infrastructure 与腾讯 WeLM RL Infra 形成独立岗位簇。",
+      "risk": "不理解 RL 算法语义，或把训练稳定性和奖励问题误归因于 rollout 引擎。",
+      "path": "rl"
+    },
+    {
+      "id": "D4",
+      "title": "集群平台、可靠性与容量架构师",
+      "next": [
+        "AIC-C23",
+        "AIC-C24",
+        "AIC-C25",
+        "AIC-C26",
+        "AIC-C29",
+        "AIC-C30",
+        "AIC-C31",
+        "AIC-C47"
+      ],
+      "adjacent": "Agent Infra 工程师（控制面/隔离方向）",
+      "evidence": "OpenAI Fleet/Compute Foundations、Anthropic Capacity Engineering、Perplexity GPU Cluster Infrastructure 与 CoreWeave observability 岗位强调平台生命周期、容量与故障治理。",
+      "risk": "只做资源 CRUD 或看板，没有故障归因、调度算法和容量模型；把物理运维当作 AI Infra 全部。",
+      "path": "agent-infra"
+    },
+    {
+      "id": "D5",
+      "title": "数据/存储平台与 AI 系统研究员",
+      "next": [
+        "AIC-C06",
+        "AIC-C21",
+        "AIC-C27",
+        "AIC-C46",
+        "AIC-C48",
+        "AIC-C49",
+        "AIC-C52",
+        "AIC-C53"
+      ],
+      "adjacent": "大模型数据工程师 / 大模型算法研究员",
+      "evidence": "Anthropic Storage + Transfer、OpenAI Training Runtime 与 CoreWeave 可观测性岗位需要 I/O、存储、分布式一致性与性能实验能力。",
+      "risk": "偏阅读论文缺工程验证，或偏运维缺可证伪实验与数值/架构理解。",
+      "path": "data"
+    },
+    {
+      "id": "D6",
+      "title": "多模态与异构推理平台工程师",
+      "next": [
+        "AIC-C34",
+        "AIC-C37",
+        "AIC-C38",
+        "AIC-C39",
+        "AIC-C46",
+        "AIC-C53",
+        "AIC-C48"
+      ],
+      "adjacent": "多模态算法工程师",
+      "evidence": "Anthropic 多加速器/多云推理、OpenAI AI accelerator Runtime 与 SambaNova dataflow 推理平台要求把新硬件/多模态负载落到服务栈。",
+      "risk": "只适配单一 GPU/云厂商，忽略精度、语义质量、隔离与跨硬件可移植性。",
+      "path": "multimodal"
+    }
+  ]
+}

@@ -1,0 +1,671 @@
+{
+  "updated": "2026-12-26",
+  "thesis": "AI Infra 的前沿不是“又出了什么框架”，而是一组关于约束迁移的判断：哪一层成为瓶颈、收益依赖什么负载/规模/硬件假设、失败与回退条件是什么、对工程师能力意味着什么。本页把 2025–2026 的变化整理为 10 个可检验专题，分为主流已验证、试点/快速演化与早期观察；每个专题绑定来源、开放问题、观察信号和可上手练习。",
+  "frontier": [
+    {
+      "id": "F1",
+      "title": "超大规模可靠性：checkpointless、快速恢复与自动网络修复",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "当千卡/万卡作业每天多次故障，能否把恢复从“读检查点+重排队”压缩到分钟级且不破坏数值一致性？",
+      "whatChanged": "Llama 3/MegaScale 把硬件故障、慢卡、网络降级量化进训练日常；ByteRobust、PRISM 与 GPU resilience 研究进一步推进自动检测、隔离、网络恢复和快速重启；checkpointless/冗余状态与本地盘暂存在部分集群试点，但一致性假设和整机故障边界仍在收敛。",
+      "evidence": [
+        {
+          "source": "llama3-2024",
+          "claim": "Llama 3 报告在 16,384 张 GPU 的 54 天训练中出现 466 次作业中断，硬件问题是主要来源。"
+        },
+        {
+          "source": "megascale",
+          "claim": "万卡训练需要细粒度监控、拓扑诊断和故障隔离，慢卡会显著拖慢同步作业。"
+        },
+        {
+          "source": "byte-robust-2025",
+          "claim": "字节大规模训练平台将故障检测、诊断、隔离与恢复自动化，降低作业中断和恢复开销。"
+        },
+        {
+          "source": "prism-2026",
+          "claim": "PRISM 面向超大规模 AI 训练网络做负载感知的自动故障恢复。"
+        },
+        {
+          "source": "gpu-resilience-2025",
+          "claim": "H100/A100 的错误与恢复特征存在差异，不能假设硬件“坏了就明显报错”。"
+        }
+      ],
+      "implications": [
+        "AI Infra 的可靠性能力从“会配 checkpoint”升级为“设计可观测、隔离、恢复和故障注入闭环”。",
+        "必须把数值/优化器/数据游标一致性与 RTO/RPO 一起验证，否则 checkpointless 只是更快地产生错误状态。",
+        "集群提供方的网络/硬件诊断开始进入训练性能栈，调度器需知道故障域。"
+      ],
+      "openQuestions": [
+        "checkpointless 在整机/机架故障、拓扑变化和弹性重配下如何保证模型状态一致？",
+        "如何量化“慢卡”和网络降级对同步步时间的影响，并在不误伤正常作业的情况下自动隔离？",
+        "恢复时间与检查点/冗余存储成本的最优点是否随模型规模和工作负载变化？"
+      ],
+      "signals": [
+        "训练平台岗位明确要求故障隔离、可观测性、checkpoint/RTO 与自动修复。",
+        "更多工作讨论 in-memory checkpoint、异步/增量检查点和 checkpointless；出现故障恢复基准。",
+        "交换机/网卡遥测与 NCCL/作业 trace 进入统一诊断平台。"
+      ],
+      "practice": [
+        "为一个 512–1024 卡 Llama/DeepSeek 类训练作业写故障树和 RTO 模型，对比标准 DCP、本地盘异步检查点与 checkpointless 的假设，并设计故障注入实验清单。"
+      ],
+      "capabilities": [
+        "AIC-C26",
+        "AIC-C27",
+        "AIC-C28",
+        "AIC-C29",
+        "AIC-C31",
+        "AIC-C54"
+      ],
+      "topics": [
+        "sys.train.cluster",
+        "sys.hw.storage",
+        "sys.hw.measure",
+        "ev.res.repro"
+      ]
+    },
+    {
+      "id": "F2",
+      "title": "FP8/FP4 低精度训练与推理：速度、误差与系统协同",
+      "status": "mainstream",
+      "statusLabel": "主流验证",
+      "question": "更低精度何时能同时保住质量、稳定性和端到端收益，什么时候只是把误差和隐形成本推给别处？",
+      "whatChanged": "FP8 已进入旗舰模型训练与推理栈（如 DeepSeek-V3 的 FP8 训练/MLA/EP 组合），Blackwell 时代的 FP4/NVFP4 研究与工具快速出现；硬件峰值提升伴随缩放、累加、块量化和内核约束，误差控制不再是“后处理”。",
+      "evidence": [
+        {
+          "source": "fp8-formats",
+          "claim": "FP8 通过不同指数/尾数格式与缩放支持神经网络训练，但动态范围和精度需要专门设计。"
+        },
+        {
+          "source": "deepseek-v3-2024",
+          "claim": "DeepSeek-V3 报告 FP8 训练、MLA、细粒度 MoE 与通信/内核协同，说明低精度是系统级共同设计。"
+        },
+        {
+          "source": "fp4-moe-hopper-2026",
+          "claim": "在 Hopper 上实现实际可用的 FP4 MoE 训练，需要块缩放、稳定性和内核/路由协同。"
+        },
+        {
+          "source": "quartet-fp4-2025",
+          "claim": "Quartet 探索原生 FP4 训练的量化方案与可达到的质量边界。"
+        },
+        {
+          "source": "samepath-2026",
+          "claim": "跨 GPU 代际/厂商推理的确定性显示低精度/内核差异会影响结果一致性。"
+        }
+      ],
+      "implications": [
+        "必须把数值验证、缩放策略、最坏输入和训练动力学纳入性能评估，而不是只测平均吞吐。",
+        "内核、编译器、量化工具与硬件代际绑定增强，跨硬件可移植性成为成本项。",
+        "RL/后训练对训推数值一致性更敏感，FP8/FP4 误差会进入策略偏差。"
+      ],
+      "openQuestions": [
+        "FP4 训练在更大模型、更长训练和不同优化器下是否保持稳定？需要哪些缩放/累加/异常值处理？",
+        "如何形式化或自动化验证低精度算子与推理路径的最坏误差？",
+        "低精度带来的硬件收益在存储、通信和内核融合后还剩多少端到端净收益？"
+      ],
+      "signals": [
+        "旗舰模型报告给出 FP8/FP4 训练配方与失败恢复细节，而非只列峰值。",
+        "编译器/内核开始原生支持块缩放与低精度融合，量化基准包含训练稳定性/长尾。",
+        "岗位描述同时要求数值正确性、内核与分布式通信，而不是单列“会量化”。"
+      ],
+      "practice": [
+        "选一个 attention/MLP kernel 或小模型训练步骤，比较 BF16、FP8 和（可选）FP4 的吞吐、显存、loss 曲线与异常样本，写清哪些结论能外推到旗舰规模。"
+      ],
+      "capabilities": [
+        "AIC-C03",
+        "AIC-C09",
+        "AIC-C10",
+        "AIC-C35",
+        "AIC-C41",
+        "AIC-C52"
+      ],
+      "topics": [
+        "sys.hw.precision",
+        "sys.hw.kernels",
+        "sys.inf.quant",
+        "sys.train.efficiency"
+      ]
+    },
+    {
+      "id": "F3",
+      "title": "KV 中心化与 PD 分离：缓存成为推理的一等资源",
+      "status": "mainstream",
+      "statusLabel": "主流验证",
+      "question": "当 KV 容量/带宽主导成本，分离 prefill/decode、分层缓存和缓存路由能否提升 goodput，又带来哪些新瓶颈？",
+      "whatChanged": "PagedAttention/vLLM 把 KV 分页带进生产；SGLang RadixAttention/HiCache、Mooncake、DistServe/Splitwise 进一步把 KV 当作全局可调度资源，PD 分离和缓存池在生产出现。与此同时 KV 传输、缓存失效、内存带宽和分层 offload 成为新瓶颈。",
+      "evidence": [
+        {
+          "source": "vllm",
+          "claim": "PagedAttention 通过分页 KV 与高利用率内存管理显著提升服务吞吐。"
+        },
+        {
+          "source": "mooncake",
+          "claim": "Mooncake 以 KV Cache 为中心设计分离式推理架构，强调全局缓存与传输调度。"
+        },
+        {
+          "source": "sglang-hicache-doc",
+          "claim": "HiCache 将 KV 缓存扩展到分层存储，需权衡带宽、容量与驱逐策略。"
+        },
+        {
+          "source": "distserve",
+          "claim": "DistServe 分离 prefill/decode 以优化 goodput，并按两阶段资源特征独立扩缩。"
+        },
+        {
+          "source": "kv-cache-memory-wall-2026",
+          "claim": "长上下文与并发下 KV Cache 成为新的内存墙，容量/带宽显著约束服务。"
+        }
+      ],
+      "implications": [
+        "容量规划必须从“副本数”转向 KV 字节、命中率、传输带宽和两阶段资源配比。",
+        "缓存感知路由/调度成为 AI Infra 的核心控制面，和租户隔离/隐私产生新冲突。",
+        "端到端 benchmark 必须包含真实长度分布、前缀复用和突发流量。"
+      ],
+      "openQuestions": [
+        "PD 分离在什么流量/模型/网络条件下优于共置？如何避免两池比例漂移和故障域放大？",
+        "分层 KV 缓存的驱逐/预取如何在命中率、尾延迟、传输成本和隐私之间优化？",
+        "跨实例 KV 共享/迁移如何保证租户隔离、数据生命周期与确定性？"
+      ],
+      "signals": [
+        "引擎/云产品把 KV cache offload、pool、transfer、cache-aware router 作为独立能力。",
+        "生产岗位要求 TTFT/TPOT、PD 配比、KV 传输、路由和容量核算。",
+        "评测从单请求延迟转向真实 trace 回放和 goodput/P99。"
+      ],
+      "practice": [
+        "用公开的 vLLM/SGLang 文档与 trace 假设，建立一个混合长短请求的 PD 分离容量模型，比较共置、PD 与分层 KV 缓存的 GPU 配比、网络成本和 SLO 风险。"
+      ],
+      "capabilities": [
+        "AIC-C32",
+        "AIC-C33",
+        "AIC-C37",
+        "AIC-C38",
+        "AIC-C39",
+        "AIC-C48"
+      ],
+      "topics": [
+        "sys.inf.kv",
+        "sys.inf.kvcache",
+        "sys.inf.distributed",
+        "sys.inf.serving",
+        "sys.inf.reliability"
+      ]
+    },
+    {
+      "id": "F4",
+      "title": "RL 后训练基础设施：训推协同、异步与数值一致",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "当 RL 训练变成 rollout—reward—train 的持续流水线，怎样在吞吐、策略滞后和训推一致性之间设计系统？",
+      "whatChanged": "verl/HybridFlow、OpenRLHF、AReaL 与 Agent Lightning 等把 rollout 编排、异步训练、环境执行和权重同步做成独立基础设施；IsoExec/vLLM bitwise 等工作直指训练/推理 logprob 不一致和 off-policy 稳定性。岗位从“会调 RLHF 脚本”转向“会建 RL 系统”。",
+      "evidence": [
+        {
+          "source": "verl-2024",
+          "claim": "HybridFlow/verl 以单一控制器编排 RLHF 的 rollout、训练和资源，强调灵活并行与数据流。"
+        },
+        {
+          "source": "areal-2025",
+          "claim": "AReaL 探索大规模异步 RL 训练系统，以提升推理/训练吞吐并处理异步策略滞后。"
+        },
+        {
+          "source": "isoexec-2026",
+          "claim": "IsoExec 针对 RL 系统中训练—推理不一致问题提出消除方案。"
+        },
+        {
+          "source": "vllm-bitwise-blog",
+          "claim": "vLLM 与 Torch 的 bitwise 一致性实践说明 on-policy 数值一致是系统问题。"
+        },
+        {
+          "source": "agent-lightning-2025",
+          "claim": "Agent Lightning 把 Agent/多轮交互纳入 RL 训练，扩大环境与执行基础设施边界。"
+        }
+      ],
+      "implications": [
+        "RL Infra 必须定义权重版本、重分片、采样参数、环境/奖励版本和数值容差的契约。",
+        "吞吐优化（异步、共置、多引擎）必须和收敛质量/样本滞后一起测量。",
+        "Agentic RL 把环境执行、超时重试和沙箱隔离带入训练平台，需要与 Agent Infra 明确接口。"
+      ],
+      "openQuestions": [
+        "异步/off-policy RL 的样本滞后如何进入优化保证？系统监控应暴露哪些版本和分布指标？",
+        "训推 logprob 不一致的根因怎样分层（精度、内核、并行、缓存、版本）并可回归？",
+        "多轮环境 rollout 的长尾与不可复现如何影响奖励信号，平台应承担多少隔离/重试责任？"
+      ],
+      "signals": [
+        "RL Infra/分布式系统岗位独立出现，职责包含 rollout、权重同步、环境、可观测性和容错。",
+        "框架支持异步 rollout、训推分离、版本化权重与确定性/bitwise 对齐。",
+        "论文/工程博客开始报告训练-推理 mismatch 与策略滞后的系统测量。"
+      ],
+      "practice": [
+        "画出一个异步 GRPO/PPO 系统的资源时序与版本流，定义至少 6 个可观测指标，设计一次“同步 vs 异步”对照实验并写清滞后/吞吐/收敛的判定标准。"
+      ],
+      "capabilities": [
+        "AIC-C40",
+        "AIC-C41",
+        "AIC-C42",
+        "AIC-C43",
+        "AIC-C44",
+        "AIC-C51"
+      ],
+      "topics": [
+        "sys.train.rl-infra",
+        "sys.train.efficiency",
+        "core.rl.agentic",
+        "ev.res.repro"
+      ]
+    },
+    {
+      "id": "F5",
+      "title": "MoE 与 wide EP：专家并行、All-to-All 与推理服务",
+      "status": "mainstream",
+      "statusLabel": "主流验证",
+      "question": "MoE 如何在不牺牲负载均衡与通信效率的情况下扩展到训练和服务，推理 EP/wide-EP 的收益边界在哪里？",
+      "whatChanged": "DeepSeek-V3/R1 等把细粒度 MoE、专家并行、DeepEP/DeepGEMM、EPLB 与 PD/wide EP 推理推进生产；SGLang/vLLM/MegaScale-Infer 等在 DeepSeek 类模型上探索专家并行、冗余专家和 PD 分离。通信、负载不均和显存成为主要瓶颈。",
+      "evidence": [
+        {
+          "source": "deepseek-v3-2024",
+          "claim": "DeepSeek-V3 使用大规模 MoE、MLA 与专家并行，并配套通信/计算流水和负载均衡机制。"
+        },
+        {
+          "source": "deepseek-v2",
+          "claim": "MLA 与 DeepSeekMoE 展示注意力/专家结构如何影响 KV 与计算/通信系统设计。"
+        },
+        {
+          "source": "sglang-kimi-k2-ep-blog",
+          "claim": "在 128 张 H200 上部署 Kimi K2 需要 PD 分离和大规模专家并行，体现 wide-EP 的工程复杂度。"
+        },
+        {
+          "source": "megascale-infer",
+          "claim": "MegaScale-Infer 用分离式专家并行服务大规模 MoE 模型。"
+        },
+        {
+          "source": "eplb-repo",
+          "claim": "EPLB 等工具处理专家并行下的负载均衡与专家放置。"
+        },
+        {
+          "source": "deepgemm-repo",
+          "claim": "DeepGEMM 等专用 GEMM 内核体现 MoE/低精度训练与推理的系统协同。"
+        }
+      ],
+      "implications": [
+        "工程师需同时理解路由负载、专家放置、All-to-All、内核和显存，不能套用稠密模型并行直觉。",
+        "推理服务的 MoE EP/冗余专家/PD 分离与多租户容量规划深度耦合。",
+        "评测需区分总参数、激活参数、专家热点与尾延迟，避免峰值/平均指标误导。"
+      ],
+      "openQuestions": [
+        "在什么规模和网络下 wide-EP 优于较小 EP/单机专家并置？",
+        "动态负载下专家迁移/复制的切换成本与一致性如何控制？",
+        "MoE 训练的专家负载均衡、容量丢弃和路由稳定性怎样纳入系统验收？"
+      ],
+      "signals": [
+        "生产部署报告给出 EP 规模、PD 配比、专家冗余和 All-to-All 带宽需求。",
+        "框架/内核持续增加专家并行、paged expert、EPLB 与通信重叠支持。",
+        "岗位要求 MoE 训练/推理、EP、集合通信和容量分析，而非只理解模型结构。"
+      ],
+      "practice": [
+        "用一个 671B 类 MoE 配置估算每层激活专家、All-to-All 字节、专家热点与推理 KV/EP 显存，比较 TP+EP 与 PD+wide-EP 的容量和故障域。"
+      ],
+      "capabilities": [
+        "AIC-C16",
+        "AIC-C18",
+        "AIC-C37",
+        "AIC-C22",
+        "AIC-C52"
+      ],
+      "topics": [
+        "sys.train.moe",
+        "sys.inf.moe",
+        "sys.inf.distributed",
+        "sys.hw.accelerators"
+      ]
+    },
+    {
+      "id": "F6",
+      "title": "长上下文与百万 token：注意力、并行与显存墙",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "上下文从 128K 走向百万 token，长序列训练和推理如何避免二次注意力/显存成本吞噬收益？",
+      "whatChanged": "FlashAttention/分块、context parallel、稀疏/滑窗/混合注意力（如 NSA/MInference）和推理侧 chunked prefill/分层 KV 持续演进；但长上下文仍受注意力计算、KV 容量与通信/调度约束，收益依任务与检索/压缩策略强相关。",
+      "evidence": [
+        {
+          "source": "context-parallel-2024",
+          "claim": "Context Parallelism 沿序列维度并行处理百万 token 级输入，但引入通信与负载均衡设计。"
+        },
+        {
+          "source": "nsa-2025",
+          "claim": "Native Sparse Attention 通过硬件对齐、可训练稀疏注意力降低长上下文注意力的计算/访存成本。"
+        },
+        {
+          "source": "minference-2024",
+          "claim": "MInference 通过动态稀疏注意力加速长上下文 prefill，但依赖输入模式与实现约束。"
+        },
+        {
+          "source": "sglang-chunked-pipeline-blog",
+          "claim": "SGLang 用流水线并行扩展百万 token 上下文服务，说明长上下文服务需要系统级拆分。"
+        },
+        {
+          "source": "flashattention-3",
+          "claim": "FlashAttention-3 利用 Hopper 异步/低精度特性提升 attention 性能，但仍受 IO 与硬件约束。"
+        }
+      ],
+      "implications": [
+        "长上下文不是“加大序列长度”，需要 CP/分块/稀疏/量化/缓存/路由的联合设计。",
+        "评估要同时看有效质量、TTFT/TPOT、KV 容量、通信和尾延迟，不能只看支持窗口大小。",
+        "长短请求混部调度需要隔离/预算，否则短请求被长 prefill 阻塞。"
+      ],
+      "openQuestions": [
+        "稀疏/混合注意力在训练与推理间如何保持质量与硬件效率，能否跨模型迁移？",
+        "百万 token 下 KV 压缩/分层与检索的误差如何影响任务可靠性？",
+        "长上下文训练/服务的带宽、电力/成本和 SLO 最优配置如何随负载变化？"
+      ],
+      "signals": [
+        "模型/引擎报告给出真实长上下文负载的 latency–quality–cost 曲线。",
+        "内核/编译器支持可训练稀疏与更高效的 attention 布局。",
+        "集群/服务岗位要求处理长上下文 KV、CP 和混合请求调度。"
+      ],
+      "practice": [
+        "取 8K/128K/1M 三种长度，估算注意力 FLOPs、KV 显存、CP 通信与首 token 延迟，比较全注意力、稀疏和分层 KV 的假设与风险。"
+      ],
+      "capabilities": [
+        "AIC-C15",
+        "AIC-C22",
+        "AIC-C32",
+        "AIC-C33",
+        "AIC-C38"
+      ],
+      "topics": [
+        "sys.train.longctx",
+        "sys.inf.kv",
+        "sys.inf.batching",
+        "core.arch.efficient"
+      ]
+    },
+    {
+      "id": "F7",
+      "title": "可观测性与自动恢复：从看板到可执行的故障归因",
+      "status": "mainstream",
+      "statusLabel": "主流验证",
+      "question": "如何把 GPU/网络/作业的异构遥测转成可验证的根因和自动动作，而不是事后堆看板？",
+      "whatChanged": "万卡训练/大规模推理云把 DCGM、NCCL 日志、拓扑、时序数据库、异常检测和自动隔离/重调度变成 AI Infra 基础能力；CoreWeave/Anthropic/OpenAI 岗位明确要求 near-real-time 性能洞察、容量健康和自动化。故障归因从“运维经验”转向“平台化数据/模型”。",
+      "evidence": [
+        {
+          "source": "prism-2026",
+          "claim": "PRISM 以负载感知的自动诊断/恢复处理超大规模训练网络故障。"
+        },
+        {
+          "source": "straggler-collective-2026",
+          "claim": "集合通信可用于识别/缓解混合并行训练中的 straggler，说明诊断需结合通信语义。"
+        },
+        {
+          "source": "byte-robust-2025",
+          "claim": "大规模训练平台需要平台级故障检测、诊断、隔离和恢复机制。"
+        },
+        {
+          "source": "gpu-resilience-2025",
+          "claim": "GPU 型号/代际的错误表现不同，健康信号与隔离策略不能一刀切。"
+        }
+      ],
+      "implications": [
+        "可观测性工程师要定义可行动指标与因果链，而不是收集所有指标。",
+        "自动修复需要误报/漏报代价模型、回滚与人工接管机制。",
+        "观测数据本身成为成本和隐私面（含请求/样本信息），需治理。"
+      ],
+      "openQuestions": [
+        "如何用少量标签数据学习跨硬件/工作负载的故障归因，避免过拟合到某集群？",
+        "自动隔离/重调度的误伤和抖动如何最小化，谁对自动动作负责？",
+        "如何在观测层统一训练/推理/RL 的 SLO、成本与安全审计而不泄露敏感内容？"
+      ],
+      "signals": [
+        "岗位要求定义检测/诊断逻辑、时序数据库、告警/自动扩缩，而非仅维护仪表盘。",
+        "平台将故障归因、容量健康与变更/演练联动。",
+        "更多论文/系统把 straggler/网络恢复与训练 runtime 结合。"
+      ],
+      "practice": [
+        "为“训练步时间变慢 + 推理 P99 升高”的共享集群写诊断树，列出每层指标、分流规则、误报代价与自动动作的回退条件。"
+      ],
+      "capabilities": [
+        "AIC-C08",
+        "AIC-C26",
+        "AIC-C29",
+        "AIC-C30",
+        "AIC-C31",
+        "AIC-C54"
+      ],
+      "topics": [
+        "sys.train.cluster",
+        "sys.hw.measure",
+        "sys.inf.reliability",
+        "ev.res.repro"
+      ]
+    },
+    {
+      "id": "F8",
+      "title": "自动内核生成与 Agent 驱动优化：搜索、验证与责任边界",
+      "status": "watch",
+      "statusLabel": "早期观察",
+      "question": "LLM/Agent 能否可靠生成或优化 CUDA/Triton/编译器内核，怎样证明正确性、可维护性和跨硬件收益？",
+      "whatChanged": "KernelBench/TritonBench/FlashInfer-Bench 等提出内核生成与评测基准；KernelOPT/CAKE 等探索 Agent 搜索/编译器协同，VeriTile 探索形式化/机器检查验证。早期结果显示搜索能生成有竞争力的 kernel，但正确性、泛化与真实负载收益仍高度依赖验证和专家判断。",
+      "evidence": [
+        {
+          "source": "kernelbench-2025",
+          "claim": "KernelBench 评估 LLM 生成 GPU kernel 的正确性与性能，显示能力提升但可靠达标仍难。"
+        },
+        {
+          "source": "tritonbench-2025",
+          "claim": "TritonBench 对生成 Triton 算子做系统评测，强调正确性与速度联合验证。"
+        },
+        {
+          "source": "kernelopt-2026",
+          "claim": "KernelOPT 用调度感知的 Agent 搜索优化 GPU kernel。"
+        },
+        {
+          "source": "autocomp-2025",
+          "claim": "Autocomp 用编译器/优化器思路提升张量加速器代码性能。"
+        },
+        {
+          "source": "veritile-2026",
+          "claim": "VeriTile 探索对 LLM 生成的 Triton kernel 做机器检查验证。"
+        }
+      ],
+      "implications": [
+        "AI Infra 的判断力转向：定义验证/基准/回退，而不是逐行手写所有 kernel。",
+        "生成内核必须进入可复现 benchmark、边界测试和数值验证，不能直接进生产。",
+        "工程师需要能读生成代码、理解代码所有权、许可证、硬件移植与调试责任。"
+      ],
+      "openQuestions": [
+        "如何对生成内核做可扩展的正确性/安全验证，并覆盖边界 dtype/形状？",
+        "搜索/生成在真实模型端到端能带来多少净收益，维护成本是否可接受？",
+        "生成代码的失败模式和可解释性如何进入 CI/发布门禁？"
+      ],
+      "signals": [
+        "出现被生产采用、带可复现基准与验证流程的生成/自动调优内核。",
+        "编译器/运行时原生集成 Agent 优化与形式化/差分验证。",
+        "岗位从“会手写 Triton”转向“能设计 kernel 评测/验证与性能模型”。"
+      ],
+      "practice": [
+        "选一个不熟悉的 Triton softmax/attention 候选，设计正确性（边界、dtype、NaN）与性能（roofline、端到端）验收，并写出拒绝该候选的条件。"
+      ],
+      "capabilities": [
+        "AIC-C09",
+        "AIC-C10",
+        "AIC-C13",
+        "AIC-C50",
+        "AIC-C51"
+      ],
+      "topics": [
+        "sys.hw.autokernel",
+        "sys.hw.compilers",
+        "sys.hw.kernels",
+        "ev.res.repro"
+      ]
+    },
+    {
+      "id": "F9",
+      "title": "电力、能耗与算力经济学：性能不再只由 FLOPS 决定",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "当机柜功率、散热、电价和供应成为上限，如何把每 token/训练任务的能耗与成本纳入容量和架构？",
+      "whatChanged": "大模型训练/推理能耗与电力约束开始被系统研究：功率感知规划、GPU 功率上限下的吞吐、Agent/推理能耗剖析等出现；数据中心电力/冷却/供应限制使“峰值性能”与“可持续可用容量”分离，容量/成本岗位越来越多地要求跨财务/基础设施协作。",
+      "evidence": [
+        {
+          "source": "power-limit-amd-2026",
+          "claim": "功率受限场景下需要功率感知的 LLM 训练/服务规划，不能按额定峰值假设容量。"
+        },
+        {
+          "source": "energy-agent-blackwell-2026",
+          "claim": "Agent 推理在 Blackwell GPU 上的能耗分布不同，端到端能耗需要按阶段剖析。"
+        },
+        {
+          "source": "power-hungry",
+          "claim": "模型部署/推理的能源成本不可忽略，需要纳入生命周期评估。"
+        },
+        {
+          "source": "megascale",
+          "claim": "超大规模训练集群的性能与运维受实际硬件/网络/环境条件约束。"
+        }
+      ],
+      "implications": [
+        "容量模型要从 GPU 数扩展到功率、散热、供电冗余、电价和区域约束。",
+        "性能优化需报告能耗/功率护栏，避免用更高功耗换“更快”却降低总体效率。",
+        "成本归因从 GPU-小时扩展到能源、存储、网络、闲置与重试。"
+      ],
+      "openQuestions": [
+        "如何同时优化训练/推理的延迟、SLO、能耗和碳/成本而不产生隐藏转移？",
+        "功率上限和热设计如何影响吞吐/SLO 及故障率，怎样动态调度？",
+        "Agent/多轮推理的能耗归因能否准确分摊到请求/租户并驱动优化？"
+      ],
+      "signals": [
+        "岗位出现 power/fleet efficiency、TCO、capacity planning 和财务协作。",
+        "硬件/云发布给出每瓦性能、功率封顶和热设计约束下的实测曲线。",
+        "服务/训练基准开始报告能耗或功率指标。"
+      ],
+      "practice": [
+        "给定一个 10MW 功率上限与峰谷电价，为一个训练+推理混合集群算可用 GPU 数、每 token 电费、余量与峰值降级策略，并做敏感性分析。"
+      ],
+      "capabilities": [
+        "AIC-C08",
+        "AIC-C25",
+        "AIC-C47",
+        "AIC-C53",
+        "AIC-C54"
+      ],
+      "topics": [
+        "sys.hw.measure",
+        "sys.train.efficiency",
+        "sys.train.cluster"
+      ]
+    },
+    {
+      "id": "F10",
+      "title": "异构加速器、多云与机密计算：可移植性成为一等能力",
+      "status": "watch",
+      "statusLabel": "早期观察",
+      "question": "当训练/推理跨 GPU、TPU、自研加速器与多个云，性能、确定性、隔离和运维成本如何保持可控？",
+      "whatChanged": "TPU/Trn/Trainium、自研加速器和多云推理服务并存；Anthropic/OpenAI 岗位强调 compute-agnostic、多加速器与多云推理；SamePath/机密 Hopper 等探索跨代确定性和机密计算性能代价。软件生态、内核/编译器成熟度和数据重力仍是迁移主要障碍。",
+      "evidence": [
+        {
+          "source": "tpu-v4",
+          "claim": "TPU v4 使用可重构/光互联与专用编译栈，系统设计与 GPU 生态差异显著。"
+        },
+        {
+          "source": "trainium-page",
+          "claim": "Trainium 代表云端 ASIC 推理/训练路线，需要专用软件栈和适配。"
+        },
+        {
+          "source": "samepath-2026",
+          "claim": "SamePath 探索跨 GPU 代际/厂商的全栈确定性推理，说明可重复性需要系统设计。"
+        },
+        {
+          "source": "confidential-hopper-2024",
+          "claim": "Hopper 机密计算提供隔离能力但有明确性能开销，需按负载评估。"
+        },
+        {
+          "source": "blackwell-blog",
+          "claim": "Blackwell 架构在内存/精度/互联上继续演进，加速器代际差异要求软件适配。"
+        }
+      ],
+      "implications": [
+        "平台接口需抽象硬件差异但不隐藏性能/精度/故障语义；可移植性测试要进入基准。",
+        "多云容量/数据搬运/出口费与供应风险成为 TCO 的核心变量。",
+        "机密计算/隔离和性能权衡需要按租户/负载量化，不能默认免费。"
+      ],
+      "openQuestions": [
+        "怎样在不承诺相同性能的前提下提供可移植的运行时/算子语义？",
+        "跨硬件确定性/数值一致性能否满足 RL 与服务回归？",
+        "机密计算/多租户隔离的性能开销何时可接受，如何按业务分级？"
+      ],
+      "signals": [
+        "企业岗位要求多加速器/多云推理或统一容量平台。",
+        "编译器/运行时提供跨后端抽象，且 benchmark 报告硬件差异与兼容性。",
+        "云厂商发布机密计算/异构实例的性能与隔离证据。"
+      ],
+      "practice": [
+        "为一个推理/训练负载写两代硬件×两朵云的迁移评估矩阵，列出兼容/性能/确定性/隔离/出口费/人力成本与退出条件。"
+      ],
+      "capabilities": [
+        "AIC-C34",
+        "AIC-C39",
+        "AIC-C46",
+        "AIC-C48",
+        "AIC-C53"
+      ],
+      "topics": [
+        "sys.hw.accelerators",
+        "sys.inf.reliability",
+        "sys.train.cluster",
+        "ev.safe.privacy"
+      ]
+    }
+  ],
+  "learningLoop": [
+    {
+      "step": "选层与建问题",
+      "detail": "每两周扫描系统/ML 会议、官方文档与硬件/云发布，只选 1–2 项与当前目标相关的变化；先写“它改变了哪一层、什么约束、可证伪问题”。",
+      "output": "一页前沿卡（问题、层次、假设、证据）"
+    },
+    {
+      "step": "读一手证据",
+      "detail": "优先读论文/技术报告/官方文档，再读工程博客与招聘岗位；区分机制证据、性能声明与营销数字，记录来源与实验条件。",
+      "output": "证据表与失效条件"
+    },
+    {
+      "step": "做最小复现/估算",
+      "detail": "用公式/模型/小规模可复现实验检验关键主张，不追大工程；记录失败和被排除的解释。",
+      "output": "可复算估算或最小实验记录"
+    },
+    {
+      "step": "映射到能力与路线",
+      "detail": "把结论映射到 AIC 能力与先修主题，决定是“现在进入主线”“做选修”还是“继续观察”，并更新学习订单。",
+      "output": "能力映射与下一步动作"
+    },
+    {
+      "step": "定期淘汰",
+      "detail": "每月回看观察项：若证据不足、与瓶颈无关或维护成本过高，主动降级/删除；把已验证实践沉淀进 benchmark/runbook/ADR。",
+      "output": "更新后的观察清单与标准"
+    }
+  ],
+  "sourceTracks": [
+    {
+      "name": "系统与 ML 会议",
+      "items": "OSDI/SOSP/NSDI/ASPLOS/MLSys、NeurIPS/ICML/ICLR/ACL 系统 track；关注训练/推理/RL/集群论文与 artifact。",
+      "cadence": "每周 1–2 篇"
+    },
+    {
+      "name": "官方技术报告与文档",
+      "items": "模型技术报告、NVIDIA/SGLang/vLLM/Dynamo/DeepSeek/Megatron/PyTorch/Kubernetes/云厂商文档；优先看限制、假设与 benchmark 复现。",
+      "cadence": "每周更新"
+    },
+    {
+      "name": "工程博客与开源仓库",
+      "items": "实验室/云厂商工程博客、GitHub release/issue；关注性能回归、故障复盘与设计取舍。",
+      "cadence": "每两周"
+    },
+    {
+      "name": "硬件与供应路线",
+      "items": "GPU/TPU/ASIC 白皮书、互联/存储/电力规范、行业分析；区分峰值规格与实际可用条件。",
+      "cadence": "每季度"
+    },
+    {
+      "name": "岗位与组织能力信号",
+      "items": "企业官方招聘 ATS/职位页面；把岗位变化当作能力需求证据，不把单条 JD 当行业定论。",
+      "cadence": "每季度"
+    }
+  ]
+}

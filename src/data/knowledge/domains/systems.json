@@ -1068,6 +1068,27 @@
                 "blackwell-confidential-2026",
                 "confidential-hopper-2024"
               ]
+            },
+            {
+              "id": "sys.hw.measure.capacity",
+              "title": "容量规划、功率/能源约束与 TCO 核算",
+              "summary": "把容量从按峰值算卡数升级为带 SLO、KV/排队、故障域、功率封顶、散热与单位成本约束的系统模型；比较少卡满功率/统一封顶/负载感知规划、自建/租用/多云与扩容路径。",
+              "keypoints": [
+                "有效容量 = 名义资源 × 可用率/有效利用率/调度碎片与 SLO 余量；不能只看 GPU 数或平均利用率",
+                "功率封顶会改变频率/吞吐/尾延迟；功率受限下应联合选 GPU 数、每卡 cap 与负载分组并纳入非 GPU 能耗",
+                "TCO 含硬件/电力/冷却/网络/存储/运维/故障/空闲/迁移；用满足 SLO 的有效 token/任务作分母",
+                "容量/TCO 报告需含假设、测量环境、场景敏感性、里程碑与退出条件，避免用标价/单次 benchmark 决策"
+              ],
+              "sources": [
+                "power-limit-amd-2026",
+                "power-hungry",
+                "energy-agent-blackwell-2026",
+                "distserve",
+                "burstgpt-2024",
+                "kv-cache-memory-wall-2026",
+                "mlperf-inference",
+                "gpu-resilience-2025"
+              ]
             }
           ],
           "outcomes": [
@@ -1082,6 +1103,10 @@
             {
               "capability": "可复现基准与能耗",
               "standard": "能设计固定质量目标、披露硬件/软件/批大小/精度的基准；能说明能耗与碳排的测量边界与每 token 归一化方法。"
+            },
+            {
+              "capability": "容量规划与 TCO",
+              "standard": "能在功率/散热、SLO、KV/排队与故障约束下推导有效容量、比较功率/配置方案，构建 TCO 与单位 token/任务成本模型并给出可审计的扩容/采购/退出决策。"
             }
           ],
           "frontier": [
@@ -2355,6 +2380,26 @@
                 "pytorch-dcp-docs",
                 "pytorch-elastic-docs"
               ]
+            },
+            {
+              "id": "sys.train.cluster.lifecycle",
+              "title": "GPU 集群生命周期、验收与可观测运营",
+              "summary": "把节点从到货、provisioning、burn-in、验收到灰度/隔离/返修，用跨层指标与归因把健康信号转成可行动动作；覆盖驱动/固件/拓扑一致性、配置漂移、变更门禁、故障演练与多租户运营。",
+              "keypoints": [
+                "状态机与门禁：未通过硬件诊断/验收不得带生产标签；隔离/漂移/返修复验均可审计",
+                "Burn-in/验收分层覆盖算力、显存、NVLink/IB、存储、端到端作业与故障注入，而非只看能开机",
+                "可观测性要绑定检测延迟、归因粒度、动作与验证闭环，防止告警疲劳和自动误伤",
+                "变更灰度、配置漂移、租户隔离与容量有效 GPU-小时联动；遥测与演练比单次演示更可信"
+              ],
+              "sources": [
+                "prism-2026",
+                "byte-robust-2025",
+                "gpu-resilience-2025",
+                "k8s-docs",
+                "slurm-docs",
+                "vllm-metrics-doc",
+                "megascale"
+              ]
             }
           ],
           "outcomes": [
@@ -2369,6 +2414,10 @@
             {
               "capability": "检查点与弹性设计",
               "standard": "能设计分布式检查点、异步写入、版本/游标保存与弹性作业重配置，说明其一致性与恢复时间边界。"
+            },
+            {
+              "capability": "集群生命周期与可观测运营",
+              "standard": "能设计节点 provisioning→burn-in→验收→灰度→隔离→复验的状态机、分层遥测与归因流程，并用故障注入/演练证明检测、隔离、恢复和变更回滚有效。"
             }
           ],
           "frontier": [
