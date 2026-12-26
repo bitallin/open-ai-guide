@@ -1,0 +1,257 @@
+{
+  "questions": [
+    {
+      "id": "F01",
+      "category": "F",
+      "level": "L1",
+      "title": "KV Cache 的字节公式与数量级",
+      "question": "一个 32 层、GQA 8 个 KV 头、头维 128、BF16 的模型，上下文 4K，单请求 KV Cache 多大？batch=16 呢？如果改用 MHA（32 个 KV 头）会怎样？",
+      "intent": "检验 KV 公式、GQA/MHA 差异、精度与并发显存的单位换算。",
+      "answer": [
+        "KV Cache 保存每一层、每个 KV 头的 K 和 V。每 token 的字节数为 $2\\times L\\times H_{kv}\\times d_h\\times b_{\\mathrm{elem}}$，其中 $L$ 是层数，$2$ 对应 K 和 V，$b_{\\mathrm{elem}}$ 是每元素字节数，BF16 为 2 B。因此 4K 上下文的单请求占用为 $2\\times32\\times8\\times128\\times2\\times4096=536{,}870{,}912$ B，约 512 MiB（0.5 GiB）。",
+        "batch=16 时如果都到 4K 上下文，KV 约 $16\\times0.5=8$ GiB；真实引擎还要加权重、激活/工作区、采样缓冲、分页对齐与碎片、CUDA Graph 捕获缓冲，以及输出增长预留。粗算时用 GiB（$1024^3$）时 512 MiB 正好是 0.5 GiB；若按十进制 GB 则约 0.537 GB，报告中必须写清单位。",
+        "若改成 MHA 32 个 KV 头，每 token 和每请求 KV 翻 4 倍：4K 单请求约 2 GiB，batch=16 约 32 GiB，很容易先撞显存墙而不是算力墙。GQA 通过共享 K/V 头把 KV 压到 1/4；MLA 则把 KV 压到低秩 latent 加 RoPE 分量，公式不同，不能直接套 $2H_{kv}d_h$。这只是容量账，decode 每步还要把这些 KV 从 HBM 读一遍，带宽同样是瓶颈。"
+      ],
+      "formula": "M_{\\mathrm{KV}}=2\\,L\\,H_{kv}\\,d_h\\,b_{\\mathrm{elem}}\\,n_{\\mathrm{ctx}}",
+      "keyPoints": [
+        "写出 $2L H_{kv} d_h b n_{ctx}$，并解释 2、L、Hkv、d_h、b 的含义。",
+        "GQA 8 头相对 MHA 32 头把 KV 降到 1/4；MLA 不是同一公式。",
+        "区分 GiB/GB、单请求/batch、静态上下文与输出增长及引擎开销。"
+      ],
+      "followups": [
+        {
+          "q": "如果是 FP8 KV Cache，结果和精度影响怎么变？",
+          "a": "每元素 1 B，容量和每步读取减半；但需要 scale/校准、硬件支持与误差评估，长上下文与离群值可能先退化，不能只说“省一半”。"
+        },
+        {
+          "q": "为什么 KV 越来越长时比权重更麻烦？",
+          "a": "权重是固定的一次性容量，KV 随上下文和并发线性增长，还每步重读；长上下文下 KV 容量和带宽会同时成为主瓶颈。"
+        }
+      ],
+      "pitfalls": [
+        "漏掉 K 和 V 两份而少算一半。",
+        "把 1 GiB 当 1 GB，或只算单请求不算并发与输出增长。"
+      ],
+      "topics": [
+        "sys.inf.kv",
+        "core.arch.attention",
+        "sys.hw.gpu"
+      ],
+      "sources": [
+        "vllm",
+        "deepseek-v2"
+      ]
+    },
+    {
+      "id": "F02",
+      "category": "F",
+      "level": "L1",
+      "title": "Prefill 与 decode 的 roofline 判断",
+      "question": "7B 模型 BF16，单卡 H100（BF16 稠密峰值约 990 TFLOP/s、HBM 约 3.35 TB/s）。单请求 decode、batch=32 decode 和 4K prefill 分别受什么限制？给一个上界估算。",
+      "intent": "检验算术强度、batch 对 decode 的影响、roofline 与 prefill/decode 两阶段差异。",
+      "answer": [
+        "先看权重的字节与计算：7B BF16 权重约 14 GB。单请求生成一个 token 的矩阵乘主要计算量约 $2N=14$ GFLOP，读取权重约 14 GB（再加 KV），算术强度约 $14\\text{GFLOP}/14\\text{GB}\\approx1$ FLOP/B。H100 的 roofline 拐点约为 $990/3.35\\approx295$ FLOP/B，所以单请求 decode 远在带宽受限区，理想上界约 $3.35\\text{TB/s}/14\\text{GB}\\approx240$ token/s（还没扣 KV、内核效率与同步）。",
+        "batch=32 时权重只读一次、被 32 个请求复用，FLOP 增到约 $32\\times14\\approx448$ GFLOP；若 KV 约 16 GiB 被读取，字节约 30 GB，算术强度升到约 15 FLOP/B，仍小于 295，通常仍受带宽限制，但比单请求更接近算力区；实际会把 KV 字节、注意力 FLOPs 和内核效率一起计入。batch 增大让权重复用更充分，吞吐上升，但每步耗时也上升，需要按目标 TPOT 选批大小。",
+        "4K prefill 是 4096 个 token 的并行计算，线性层 FLOPs 约 $2N\\times4096\\approx57$ TFLOP，远大于读一次权重的 14 GB；注意力和 MLP 的算术强度显著高于 decode，通常进入算力受限或混合区。但要加注意力随长度的二次项、kernel tiling 效率与 TTFT 目标；上界时间约 $57/990\\approx58$ ms（理想满峰值），真实值按有效利用率和硬件配置估算。"
+      ],
+      "keyPoints": [
+        "decode 单 token 的权重字节约为 $2N$，FLOPs 约为 $2N$，AI 接近 1 FLOP/B，常受带宽限制。",
+        "batch 复用权重使 AI 上升，但 KV 读取也随之增长；是否受算力限制要用总字节重新算。",
+        "prefill 一次处理很多 token，算术强度高，更接近算力受限；还要加注意力二次项与 batch 形状影响。"
+      ],
+      "followups": [
+        {
+          "q": "H100 FP8 峰值翻倍，decode 会直接翻倍吗？",
+          "a": "单请求仍受权重带宽限制，权重字节减半才可能接近翻倍；还必须看 FP8 缩放/反量化、质量与内核支持。若 batch 足够大进入算力受限区，FP8 算力收益才可能显现。"
+        },
+        {
+          "q": "为什么不能只按标称 990 TFLOP/s 估时延？",
+          "a": "有效内核受 occupancy、tiling、启动、通信和内存带宽影响；roofline 是上界，需用 profiler 和端到端曲线校准。"
+        }
+      ],
+      "pitfalls": [
+        "忽略 KV 读取、只按权重算 decode 带宽。",
+        "把单请求 decode 的结论外推到所有 batch/上下文；把标称峰值当可达性能。"
+      ],
+      "topics": [
+        "sys.hw.gpu",
+        "sys.inf.kv",
+        "core.arch.attention"
+      ],
+      "sources": [
+        "roofline-2009",
+        "flash-2022",
+        "vllm"
+      ]
+    },
+    {
+      "id": "F03",
+      "category": "F",
+      "level": "L1",
+      "title": "TTFT、TPOT、goodput 与 SLO 口径",
+      "question": "业务说“首 token 1 秒内、后续 30 ms 一个、95% 达标”。请定义指标、说明如何计算 goodput，并指出一个平均指标可能掩盖的陷阱。",
+      "intent": "检验服务指标定义、分位数/联合 SLO、goodput 与统计口径。",
+      "answer": [
+        "设请求 $i$ 到达（或客户端发出）为 $a_i$，首 token 时刻 $t_{i,1}$，最后 token 时刻 $c_i$，输出 token 数 $N_i^{out}$。TTFT$_i=t_{i,1}-a_i$；TPOT$_i=(c_i-t_{i,1})/(N_i^{out}-1)$（输出 1 个 token 时分母为 0，需单独处理）；端到端 $E2E_i=c_i-a_i$。TBT/ITL 是相邻流式事件间隔，和 TPOT 在投机/一次吐多 token 时不相同。",
+        "“95% 达标”应写成 $\\Pr(\\mathrm{TTFT}\\le S_T)\\ge0.95$、$\\Pr(\\mathrm{TPOT}\\le S_P)\\ge0.95$，且最好同时检查联合达标（两个 SLO 至少一个违约的比例 ≤ 预算）。goodput 是单位时间“成功完成且满足全部 SLO（与质量约束）”的请求或输出 token 数，可写为 $\\mathrm{Goodput}=\\lambda_{\\mathrm{complete}}\\times$联合达标率；如果只统计完成的请求而把超时/错误/降级请求丢掉，数字会被人为美化。",
+        "陷阱：平均 TTFT=200 ms 可能由 90% 的 100 ms 和 10% 的 1 s 长尾组成；P95 需要至少约 20 个尾部样本（更严格 P99 至少约 100 个）才有统计意义；排队、长 prefill、冷启动和网络可能只影响尾部。报告至少要有输入/输出长度分桶、客户端/服务端口径、冷热与开环/闭环绕过、失败/取消口径和统计窗口。"
+      ],
+      "formula": "\\mathrm{Goodput}(\\lambda)=\\lambda_{\\mathrm{complete}}(\\lambda)\\cdot\\Pr\\!\\left(\\mathrm{TTFT}\\le S_T\\ \\wedge\\ \\mathrm{TPOT}\\le S_P\\right)",
+      "keyPoints": [
+        "给出 TTFT/TPOT/E2E 定义和分母边界；区分 TBT/ITL 与 TPOT。",
+        "SLO 是分布约束，不是平均值；多 SLO 要检查联合达标/违约预算。",
+        "goodput 只计算满足 SLO 的成功请求/token，需说明完成/失败与负载模式。"
+      ],
+      "followups": [
+        {
+          "q": "如果业务只关心“每 token 30 ms”，还需要看 PP 吗？",
+          "a": "需要看 P99/TBT 与长尾。TPOT 是平均间隔，chunked prefill/抢占会让个别 TBT 跳高，平均值正常但流式体验变差；可同时报告 TBT P95/P99。"
+        },
+        {
+          "q": "闭循环压测和开环压测的延迟为什么不同？",
+          "a": "闭循环等上一请求完成才发下一个，并发受限，掩盖排队/突发；开环按到达过程发压，才能看到真实 P99 与 goodput 拐点。"
+        }
+      ],
+      "pitfalls": [
+        "把平均值达标当 SLO 达标，或丢弃失败/超时请求。",
+        "用服务端 TTFT 直接对比客户端体验，不说明测量点与长度分布。"
+      ],
+      "topics": [
+        "sys.inf.serving",
+        "sys.hw.measure",
+        "ev.eval.stats"
+      ],
+      "sources": [
+        "distserve",
+        "sarathi-serve",
+        "vllm-metrics-doc"
+      ]
+    },
+    {
+      "id": "F04",
+      "category": "F",
+      "level": "L2",
+      "title": "量化不是“位宽越低越好”",
+      "question": "把一个 7B 模型从 BF16 压到 INT8、INT4 W4A16、FP8 或 4-bit KV，显存、decode 带宽、prefill 算力与精度风险分别如何变化？为什么端到端不一定线性加速？",
+      "intent": "检验量化方案的系统收益、精度/内核约束与两阶段差异。",
+      "answer": [
+        "先算账：7B BF16 权重约 14 GB，INT8/FP8 约 7 GB，INT4 约 3.5 GB，再加 group scale/zero 等元数据（例如 g128 会多出约 3–6%，具体看格式）；KV 量化只影响 KV 部分，通常按 token 线性节省。若目标是在单卡 80GB 上提高并发，权重从 14 降到 4 GB 可能把更多显存留给 KV；但如果模型和上下文本身很小，容量收益可能没有想象中大。",
+        "decode 每步主要读权重和 KV，权重字节下降通常能提升 decode；prefill 是大矩阵乘，W4A16 仍要把权重反量化到 FP16/BF16 参与计算，计算吞吐未必提升，反而可能因反量化 kernel 变慢。W8A8/FP8 若能走低精度 Tensor Core，对 prefill 和计算受限区域更有价值；需要硬件代际与内核支持，FP4/NVFP4 在 Hopper 没有原生 FP4 计算时还要桥接或回退。",
+        "精度风险也不同：权重量化受离群通道、校准集和 group size 影响；激活/KV 量化受动态范围、per-token scale、长上下文累积误差影响，通常比权重更敏感。还要看 batch：低 batch decode 受带宽限制，量化收益大；高 batch 进入计算受限区，收益取决于低精度算力与内核效率。所以结论必须落到“目标模型×硬件×负载×SLO×质量门禁”的组合上。"
+      ],
+      "keyPoints": [
+        "分别算权重、KV 与元数据字节；区分容量收益与带宽/算力收益。",
+        "decode 常受带宽限制受益于降字节，prefill 计算受限更看低精度 Tensor Core 与内核。",
+        "精度风险：激活/KV 通常更敏感，需校准、长上下文与任务回归；硬件支持决定实际路径。"
+      ],
+      "followups": [
+        {
+          "q": "为什么 GPTQ/AWQ 4-bit 在 batch 很大时加速会变小？",
+          "a": "高 batch 可能把 decode 从内存受限推向计算受限，而且 W4A16 权重反量化仍走 FP16 计算；若未使用 W4A8 或低精度 Tensor Core，带宽收益会被计算/反量化限制。"
+        },
+        {
+          "q": "如果我只想增加并发，不一定要做量化，还能怎么做？",
+          "a": "可用更大显存 GPU、KV 量化/稀疏/分层 offload、PD 分离、降低 max_num_seqs 与上下文上限，或把模型切到多卡；需比较质量、通信与成本。"
+        }
+      ],
+      "pitfalls": [
+        "只看权重压缩率就承诺端到端加速。",
+        "把 KV 量化当无损，忽略长上下文/离群值和校准集。"
+      ],
+      "topics": [
+        "sys.inf.quant",
+        "sys.hw.precision",
+        "sys.inf.kv"
+      ],
+      "sources": [
+        "awq",
+        "gptq",
+        "qserve-2024"
+      ]
+    },
+    {
+      "id": "F05",
+      "category": "F",
+      "level": "L2",
+      "title": "从峰值流量与单副本 goodput 估 GPU 数",
+      "question": "服务日均 1 亿请求，峰值系数约 5，平均输入 2K、输出 300 token，目标 P95 TTFT 1 s、TPOT 40 ms。已知单副本在目标 SLO 下 goodput 为 15 req/s，规划利用率 0.7，N+1 冗余。至少需要多少副本？还缺哪些约束？",
+      "intent": "检验峰值系数、Little 定律、goodput、冗余与 KV/存储瓶颈的联合判断。",
+      "answer": [
+        "先把日请求换成平均 QPS：$10^8/86400\\approx1157$ req/s，乘峰值系数 5 得 $\\lambda_{peak}\\approx5787$ req/s（峰值系数需来自分钟级 trace，不应拍脑袋）。按单副本 goodput 15 req/s 与规划利用率 $u=0.7$，无冗余副本数 $\\lceil5787/(0.7\\times15)\\rceil=\\lceil551.1\\rceil=552$，再按 N+1 或按故障域留冗余（如多机/多可用区）加到至少 553 个，实际还要看扩缩速度和故障域。",
+        "这个估算只验证了请求率，还要交义检查三条约束：① KV/并发：Little 定律给出平均在制请求 $L=\\lambda\\times E[T]$，峰值时要能放进 $\\sum C_{KV}$，长输入/长输出或长尾输出会让平均上下文远小于 P99；② token 吞吐/带宽：输出 300 token/请求，峰值输出约 $5787\\times300\\approx1.74$M token/s，decode 与 prefill 的资源配比可能比请求数更紧；③ 存储/网络/预热/故障余量：模型加载、冷启动、图捕获和缓存预热意味着扩容不是瞬时；PD 分离时 P/D 两池要分别算。",
+        "此外还要确认 goodput 的测量条件与目标一致（长度分布、SLO、模型/精度/并发），若目标负载有长尾/突发，单副本 goodput 会下降；N+1 的粒度是副本还是机架/可用区要明确。最后用开环 trace 压测和敏感性分析（峰值系数 3/5/10、输出长度翻倍、缓存命中下降）给出区间，不把一个点估计当容量承诺。"
+      ],
+      "formula": "N_{\\mathrm{GPU}}=\\left\\lceil\\frac{\\lambda_{\\mathrm{peak}}}{u\\cdot X_{\\mathrm{goodput}}}\\right\\rceil+N_{\\mathrm{redundancy}},\\qquad \\lambda_{\\mathrm{peak}}=k_p\\frac{R_{\\mathrm{day}}}{86400}",
+      "keyPoints": [
+        "先算平均 QPS 与峰值 QPS，再除以 $u\\times$单副本 goodput 并加冗余。",
+        "同时检查 KV/并发、token 带宽、PD 配比、存储/冷启动和故障域；单请求率不是全部。",
+        "goodput 必须与目标 SLO/长度分布同口径，容量要给敏感性区间而非单点数。"
+      ],
+      "followups": [
+        {
+          "q": "如果实际输出长度均值 300，但 P99 是 4K，会怎样？",
+          "a": "均值掩盖大量长输出请求；长请求会占 KV、增加每步带宽与 decode 时长，使 goodput 低于按均值估算，且 P99 尾延迟先崩。需按分桶/P99 规划和分池。"
+        },
+        {
+          "q": "为什么不能直接用离线吞吐 100 req/s？",
+          "a": "离线吞吐通常无 SLO/到达过程、可无限排队或忽略冷启动，且配置可能是大 batch；它不能代表目标 SLO 下每副本能服务的有效率。"
+        }
+      ],
+      "pitfalls": [
+        "用平均 QPS 乘请求成本代替峰值+冗余。",
+        "只看请求率不看 token/ KV/冷启动；忽略 goodput 的测量条件与长度分布。"
+      ],
+      "topics": [
+        "sys.inf.serving",
+        "sys.hw.measure",
+        "sys.inf.distributed"
+      ],
+      "sources": [
+        "burstgpt-2024",
+        "distserve"
+      ]
+    },
+    {
+      "id": "F06",
+      "category": "F",
+      "level": "L1",
+      "title": "GPU 内存层次与推理瓶颈",
+      "question": "为什么 GPU 的 HBM 带宽对 decode 比 FLOPS 更关键？共享内存、L2、寄存器分别解决什么问题？请结合一个 attention 或量化 kernel 说明。",
+      "intent": "检验 GPU 存储层次、带宽/容量/延迟的区别和 kernel 设计直觉。",
+      "answer": [
+        "GPU 的 HBM 容量大（几十到数百 GB）但延迟高、带宽有限；寄存器、共享内存/L1、L2 逐级更小更快。decode 每生成一个 token 都要把权重和 KV 从 HBM 读一遍，计算量相对读取字节很少，所以常受 HBM 带宽约束；prefill 把多个 token 组成大矩阵，权重复用高，才更可能受 Tensor Core 算力约束。",
+        "共享内存用于 block 内线程复用数据（如 FlashAttention 的分块 Q/K/V、GEMM tile），寄存器用于线程私有累加与 MMA 操作数，L2 用于跨 SM 的数据复用与缓存。设计 kernel 时要让数据在片上多复用、合并访存并减少重复读写；否则即使理论 FLOPs 很高，实际会卡在访存、occupancy 或指令发射。",
+        "以 FlashAttention 为例：朴素实现会把 $QK^T$ 的 $N\\times N$ 中间矩阵写回 HBM 再读，长序列下产生 $O(N^2)$ 流量；分块在线 softmax 把中间结果留在片上，只读写必要数据，减少 HBM 流量。量化 kernel 则相反：4-bit 权重看似省带宽，但解包、乘 scale 和反量化需要指令；若 Hopper 无原生 FP4 Tensor Core，可能先被指令/反量化卡住，而不是 HBM 带宽。"
+      ],
+      "keyPoints": [
+        "区分容量、带宽、延迟：decode 看每步字节与带宽，容量决定并发，片上层次决定复用。",
+        "HBM 慢而大、SRAM 快而小、寄存器更私有；tiling/fusion 用片上存储减少 HBM 流量。",
+        "FlashAttention 减少 $O(N^2)$ 中间矩阵流量；低位宽 kernel 还要看反量化指令与硬件支持。"
+      ],
+      "followups": [
+        {
+          "q": "为什么更多 SM 或更高 FLOPS 不一定让 decode 更快？",
+          "a": "decode 受 HBM 带宽或延迟/occupancy 限制，算力空闲；必须提升有效带宽利用率或减少读取字节（权重复用/量化/KV 压缩）。"
+        },
+        {
+          "q": "L2 变大对 decode 有什么帮助？",
+          "a": "在 batch 内权重或 KV 的复用可能命中 L2，减少 HBM 访问；但工作集往往远大于 L2，命中率取决于模型、batch 与调度，不能默认可命中。"
+        }
+      ],
+      "pitfalls": [
+        "把内存带宽和算力混为一谈，只看 TFLOPS。",
+        "认为低比特必然更快，忽略片上/反量化/指令限制。"
+      ],
+      "topics": [
+        "sys.hw.gpu",
+        "sys.hw.kernels",
+        "sys.hw.precision"
+      ],
+      "sources": [
+        "hopper-bench-2024",
+        "blackwell-blog",
+        "flash-2022"
+      ]
+    }
+  ]
+}

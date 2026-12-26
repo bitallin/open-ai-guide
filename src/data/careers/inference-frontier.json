@@ -1,0 +1,621 @@
+{
+  "updated": "2026-12-26",
+  "thesis": "2025–2026 的推理优化前沿不再是“换一个更快的 kernel”，而是围绕 KV 生命周期、阶段解耦、低比特/解码协同、Agent/长上下文工作负载、异构可移植与可审计经济性，构建可验证的联合优化闭环。下面 10 个专题按证据成熟度分为主流（已进入生产/岗位要求）、试点（有强证据但条件未统一）与观察（影响大但仍在早期），每个都给出可证伪的判断与观察信号。",
+  "frontier": [
+    {
+      "id": "F1",
+      "title": "KV Cache 内存墙与分层/池化缓存",
+      "status": "mainstream",
+      "statusLabel": "主流",
+      "question": "当 KV 容量与读取带宽成为首要约束，如何通过压缩、分层、池化与生命周期治理让上下文/并发继续扩展？",
+      "whatChanged": "2024–2026 的工作从单机 PagedAttention 走向 KV 中心：KIVI/KVQuant/FP8 KV 降低位宽，HiCache/LMCache 把 KV 分层到 CPU/NVMe/远端，LoomKV 研究无损 GPU→SSD 压缩，Mooncake 把 KV 池与 PD 结合；KV Memory Wall 论文把容量/带宽/成本作为独立研究问题。",
+      "evidence": [
+        {
+          "source": "kv-cache-memory-wall-2026",
+          "claim": "把 KV Cache 的容量、带宽与调度作为 LLM serving 的新内存墙，讨论其对延迟/成本/系统架构的约束。"
+        },
+        {
+          "source": "loomkv-2026",
+          "claim": "提出从 GPU 显存到 SSD 的无损 KV 压缩/分层路径，扩展可服务上下文。"
+        },
+        {
+          "source": "sglang-hicache-distributed-blog",
+          "claim": "在多并行与分布式服务中把 KV 分层/缓存跨存储扩展，报告命中与容量收益（条件依赖实现与负载）。"
+        }
+      ],
+      "implications": [
+        "KV 容量/带宽需要与算力同等建模；副本扩容不一定解决 KV 容量/缓存问题，反而增加缓存碎片。",
+        "压缩/分层/池化把复杂度转移到命中率、传输、隔离与数据一致性，需要端到端 SLO 与安全验收。",
+        "推理工程师要同时会算 byte/token、传输时间、命中率和缓存生命周期。"
+      ],
+      "openQuestions": [
+        "分层 KV 的命中率/传输延迟在真实混合租户负载下如何稳定预测？",
+        "压缩/量化 KV 与长上下文推理、投机、前缀缓存、租户隔离如何组合而不叠加误差或侧信道？",
+        "KV 池的元数据一致性、故障恢复与多云/多租户隔离标准是什么？"
+      ],
+      "signals": [
+        "引擎把 prefix/KV 缓存与池化作为一等配置/指标，岗位要求出现“KV cache-aware routing/分层缓存”。",
+        "出现可复现的 KV 压缩/分层质量与延迟曲线，而不仅是内存节省倍数。"
+      ],
+      "practice": [
+        "为 100K 上下文多轮会话手算 HBM/CPU/SSD 三层 KV 容量、传输时间与重算盈亏平衡；设计租户隔离/驱逐/命中监控。",
+        "阅读 LoomKV/KV Memory Wall，复算一个 KV byte/token 与带宽收益，并写出何时 offload 比 prefill 更慢。"
+      ],
+      "capabilities": [
+        "IOE-C15",
+        "IOE-C18",
+        "IOE-C19",
+        "IOE-C44",
+        "IOE-C45"
+      ],
+      "topics": [
+        "sys.inf.kv",
+        "sys.inf.kvcache",
+        "sys.inf.distributed"
+      ]
+    },
+    {
+      "id": "F2",
+      "title": "PD / EP / Attention-Expert 解耦与缓存感知路由",
+      "status": "mainstream",
+      "statusLabel": "主流",
+      "question": "把 prefill、decode、attention 与 expert 放到不同资源池，能否在真实负载与网络下持续提高 goodput 并控制尾延迟？",
+      "whatChanged": "DistServe/Splitwise 把 PD 分离与 goodput 目标化；Mooncake 以 KV 为中心做池化与分离；MegaScale-Infer 将 attention 与 expert 解耦；SGLang/Kimi K2 等展示大规模 PD+EP 部署；生产岗位（Baseten、腾讯、Anthropic）直接要求 PD/路由/多池编排。",
+      "evidence": [
+        {
+          "source": "distserve",
+          "claim": "在 TTFT/TPOT 约束下以 goodput 为目标分离 prefill/decode，并报告显著收益（依赖模型、长度分布与硬件）。"
+        },
+        {
+          "source": "megascale-infer",
+          "claim": "把 MoE 推理拆为 attention 与 expert 池，以动态专家并行提升吞吐/成本效率。"
+        },
+        {
+          "source": "sglang-kimi-k2-ep-blog",
+          "claim": "在 128 H200 规模使用 PD 分离与大规模 EP 部署 Kimi K2，给出工程配置与观察。"
+        }
+      ],
+      "implications": [
+        "架构选择从“单副本参数”扩展为池化资源配比、KV 传输、路由与故障域设计。",
+        "PD/EP 分离不是默认最优：网络、负载比例、两池均衡与运维复杂度决定盈亏。",
+        "容量/TCO 模型必须按阶段与池分别计算。"
+      ],
+      "openQuestions": [
+        "如何在线自适应 PD/EP 配比，在突发/多租户/混合模型下避免池间失衡？",
+        "KV 传输/池化在跨机房、拥塞与故障下的尾延迟和隔离如何保证？",
+        "Attention-expert 解耦在不同 MoE 架构/EP 大小下何时优于共置？"
+      ],
+      "signals": [
+        "岗位与开源引擎把 PD/EP/cache-aware routing 作为核心能力与默认部署选项。",
+        "出现按 goodput/成本而非峰值吞吐的公开/可复现部署报告。"
+      ],
+      "practice": [
+        "给定输入/输出长度比与 SLO，手算 P/D 池 GPU 数与每百万有效 token 成本，并给出不分离的条件。",
+        "设计一个带 KV 传输失败、池失衡和热点租户的 PD 路由方案，写清检测/降级/回滚。"
+      ],
+      "capabilities": [
+        "IOE-C42",
+        "IOE-C43",
+        "IOE-C44",
+        "IOE-C45",
+        "IOE-C46"
+      ],
+      "topics": [
+        "sys.inf.distributed",
+        "sys.inf.moe",
+        "sys.inf.serving"
+      ]
+    },
+    {
+      "id": "F3",
+      "title": "FP4 / NVFP4 与低比特 KV 的硬件协同",
+      "status": "pilot",
+      "statusLabel": "试点",
+      "question": "当权重、激活与 KV 都降到 4-bit 时，哪些硬件/内核/模型组合能同时获得带宽收益和可接受质量？",
+      "whatChanged": "FP8 已进入主流推理，Blackwell 带来原生 FP4/NVFP4 与块缩放；SGLang 报告 NVFP4 KV 长上下文/Agent 收益；Hopper 无 FP4 Tensor Core 时通过桥接/指令优化实现 4-bit KV；TensorBridge 把微缩放 FP4 权重桥接到 FP8 Tensor Core；量化 KV 与权重组合仍缺统一质量/性能模型。",
+      "evidence": [
+        {
+          "source": "blackwell-blog",
+          "claim": "Blackwell 支持 FP4/NVFP4/MXFP4 微缩放等数值能力，为低比特推理提供硬件路径。"
+        },
+        {
+          "source": "sglang-nvfp4-kv-blog",
+          "claim": "报告 NVFP4 KV 在长上下文/Agent 负载上的容量与性能收益，并说明实现/质量条件。"
+        },
+        {
+          "source": "tensorbridge-2026",
+          "claim": "在无原生 FP4 计算的 Hopper 上把 NVFP4 权重映射到 FP8 Tensor Core，报告质量/速度条件化结果。"
+        },
+        {
+          "source": "fp4-kv-hopper-2026",
+          "claim": "分析 4-bit KV 内核在 Hopper 上的指令预算，说明为何低位宽未必比 FP8 快。"
+        }
+      ],
+      "implications": [
+        "低比特收益取决于硬件代际、内核/指令、块缩放元数据与质量门禁，不能按位宽线性外推。",
+        "FP4/低比特 KV 会改变量化、投机接受率、长上下文与内核选择，需要联合实验。",
+        "国产/NPU/AMD 等硬件对格式支持不同，跨平台能力矩阵是关键。"
+      ],
+      "openQuestions": [
+        "FP4 权重/激活/KV 的最优 bit 分配与组合如何随模型/任务稳定迁移？",
+        "在 4-bit 下如何保证长尾事实、推理链、长上下文与多模态质量，门禁如何统计上可靠？",
+        "缺少原生 FP4 的硬件上，桥接/模拟的指令预算与能耗何时仍值得？"
+      ],
+      "signals": [
+        "主流引擎/硬件提供可用的 FP4/NVFP4 权重与 KV 路径，并有公开质量/延迟对比。",
+        "生产岗位明确要求 FP4/4-bit KV 与跨硬件验证。"
+      ],
+      "practice": [
+        "比较 BF16/FP8/NVFP4 在 7B/70B、4K/128K 上下文下的字节、理想带宽时间、内核/指令限制与质量门禁设计。",
+        "复现 P05 的 NVFP4 有效位宽/再量化讨论，写出一页试点方案与停止条件。"
+      ],
+      "capabilities": [
+        "IOE-C10",
+        "IOE-C18",
+        "IOE-C31",
+        "IOE-C32",
+        "IOE-C33"
+      ],
+      "topics": [
+        "sys.hw.precision",
+        "sys.inf.quant",
+        "sys.inf.kv",
+        "sys.hw.gpu"
+      ]
+    },
+    {
+      "id": "F4",
+      "title": "投机/并行解码与 MTP 的自适应生产化",
+      "status": "mainstream",
+      "statusLabel": "主流",
+      "question": "草稿来源从独立模型走向特征级、检索式和模型原生 MTP 后，如何在高并发/多负载下自动选择步数/开关并保持质量与 SLO？",
+      "whatChanged": "EAGLE/EAGLE-2/EAGLE-3、Medusa、Lookahead/REST/Suffix、MTP（DeepSeek-V3/TensorRT-LLM 类支持）把草稿退化为“可训练/可插入”的组件；SGLang 等按 batch/EMA 自适应调 γ；MagicDec 分析长上下文/高吞吐场景的收益边界。",
+      "evidence": [
+        {
+          "source": "eagle3-2025",
+          "claim": "EAGLE-3 用多层特征与 training-time test 提升接受长度/加速比，但需要适配与训练。"
+        },
+        {
+          "source": "mtp-2024",
+          "claim": "把多 token 预测作为训练目标，DeepSeek-V3 报告第二 token 接受率与推理加速示例。"
+        },
+        {
+          "source": "sglang-adaptive-spec-doc",
+          "claim": "按 batch 分档与接受率监控动态调投机步数，说明生产需要自适应而非固定 γ。"
+        },
+        {
+          "source": "magicdec-2024",
+          "claim": "分析投机解码在长上下文/不同 batch 下的收益边界，提示高并发时验证成本会吞掉收益。"
+        }
+      ],
+      "implications": [
+        "投机优化要同时看接受率、草稿/验证成本、batch/上下文、内核与流式口径；质量/分布保持是前提。",
+        "MTP/特征草稿把部分训练与推理耦合，更换模型/量化/层配置需要重新适配与验证。",
+        "生产需要自适应策略、监控和自动回退，而不是单一最佳倍数。"
+      ],
+      "openQuestions": [
+        "如何在线估计未知负载的接受率/草稿成本并做无抖动切换？",
+        "树验证/并行解码与 CUDA Graph、量化 KV、PD、多租户批处理如何协同？",
+        "投机在推理模型/Agent 长输出上的收益与 TBT/任务成本如何统一评估？"
+      ],
+      "signals": [
+        "引擎把自适应投机、按 batch 分档、动态关闭作为稳定特性。",
+        "岗位要求投机/并行解码并强调规范、正确性与服务收益，而非只写算法。"
+      ],
+      "practice": [
+        "手算 α/γ/c 变化下的加速比与盈亏平衡，设计按 batch 分档与关闭阈值，并写出质量/流式口径。",
+        "比较 EAGLE-3/MTP/Suffix 在代码/对话/长输出上的草稿成本与接受率假设，做小规模 trace 验证计划。"
+      ],
+      "capabilities": [
+        "IOE-C35",
+        "IOE-C36",
+        "IOE-C37",
+        "IOE-C40"
+      ],
+      "topics": [
+        "sys.inf.spec",
+        "sys.inf.serving",
+        "sys.inf.engine"
+      ]
+    },
+    {
+      "id": "F5",
+      "title": "Agentic 与推理负载的会话级调度",
+      "status": "pilot",
+      "statusLabel": "试点",
+      "question": "当请求变成多轮、长 CoT、工具调用和并行采样时，如何按会话/任务而非单请求调度 KV、算力与预算？",
+      "whatChanged": "Autellix 将 Agent 程序作为调度单位；KV Metastability 2026 研究 KV 容量压力如何触发 Agentic 服务的失稳；KV Memory Wall/Agent 能耗等工作显示长会话 KV 生命周期、工具等待、重试与并行分支会放大资源；SGLang 等支持程序级执行与缓存复用。",
+      "evidence": [
+        {
+          "source": "autellix-2025",
+          "claim": "提出把 LLM Agent 程序作为整体调度，减少程序级排队/资源浪费（依赖具体负载与引擎）。"
+        },
+        {
+          "source": "kv-metastability-2026",
+          "claim": "揭示 KV 容量压力导致 Agentic 服务性能突然失稳的机制，并给出预防方向。"
+        },
+        {
+          "source": "kv-cache-memory-wall-2026",
+          "claim": "将 KV 容量/带宽作为长会话/高并发服务的核心瓶颈，解释会话级资源压力。"
+        },
+        {
+          "source": "sglang-hicache-distributed-blog",
+          "claim": "展示跨并行/分布式缓存复用在长会话/程序负载中的潜力与工程条件。"
+        }
+      ],
+      "implications": [
+        "SLO 从单请求 TTFT/TPOT 扩展到任务完成时间、每任务成本与 KV/会话生命周期。",
+        "调度需要感知程序结构、工具等待、共享前缀与分支，避免把会话当独立请求反复 prefill。",
+        "需要会话隔离、预算、取消/回收与公平性策略。"
+      ],
+      "openQuestions": [
+        "会话级 SLO/公平性与多租户配额如何定义与计量？",
+        "工具等待/外部延迟下如何释放/恢复 KV，不牺牲任务成功率？",
+        "MCP/多 Agent/长程序如何与推理调度器协作、避免 KV 抖动与雪崩？"
+      ],
+      "signals": [
+        "出现以会话/程序为单位的调度 API、缓存策略与服务水平指标。",
+        "公开 trace/基准覆盖多轮 Agent、工具延迟与 KV 生命周期，而非仅单轮问答。"
+      ],
+      "practice": [
+        "把一个多轮工具 Agent 拆成请求树，估算每轮 prefill/KV、共享前缀、工具等待与取消时机，设计会话预算/配额。",
+        "针对 KV 容量打满的 Agent 服务，写出 metastability 的检测指标、隔离、降级与恢复步骤。"
+      ],
+      "capabilities": [
+        "IOE-C01",
+        "IOE-C20",
+        "IOE-C26",
+        "IOE-C39",
+        "IOE-C40",
+        "IOE-C45",
+        "IOE-C48"
+      ],
+      "topics": [
+        "sys.inf.reasoning",
+        "sys.inf.serving",
+        "sys.inf.kvcache"
+      ]
+    },
+    {
+      "id": "F6",
+      "title": "长上下文：上下文并行、稀疏/线性注意力与分层记忆",
+      "status": "pilot",
+      "statusLabel": "试点",
+      "question": "百万 token 上下文如何服务：上下文并行、稀疏/线性注意力、KV 压缩与检索/摘要分层各自能走多远？",
+      "whatChanged": "Context Parallel/LoongServe 等把长序列分散到多卡并弹性调度；SGLang chunked pipeline 扩展到百万 token；MInference 等稀疏注意力加速长 prefill；RAG/分层摘要与长上下文混合架构在生产中普及；长上下文真实利用率仍受位置外推与任务质量限制。",
+      "evidence": [
+        {
+          "source": "context-parallel-2024",
+          "claim": "介绍面向百万 token 推理的上下文并行方法与系统权衡。"
+        },
+        {
+          "source": "sglang-chunked-pipeline-blog",
+          "claim": "报告用 chunked pipeline parallelism 支撑百万 token 上下文的工程实现与性能条件。"
+        },
+        {
+          "source": "loongserve-2024",
+          "claim": "用弹性序列并行服务长上下文，分析并行/调度对吞吐与延迟的影响。"
+        },
+        {
+          "source": "minference-2024",
+          "claim": "用动态稀疏注意力加速长上下文 prefill，但收益依赖任务/模式。"
+        }
+      ],
+      "implications": [
+        "长上下文是并行、KV、压缩、调度与检索的系统联合问题，不是单点算法。",
+        "全上下文 vs RAG 需要按任务质量/延迟/成本路由，不能只按标称窗口。",
+        "长上下文请求要分池/配额，否则会拖垮短请求 SLO。"
+      ],
+      "openQuestions": [
+        "百万 token 服务的成本/有效质量曲线如何标准化？",
+        "稀疏/线性注意力在真实长上下文任务上的质量与硬件利用率如何兼顾？",
+        "长上下文与缓存/多租户/工具调用的安全隔离如何设计？"
+      ],
+      "signals": [
+        "主流引擎提供可用的上下文并行/长上下文服务配置与可复现性能。",
+        "生产服务采用路由式“RAG vs 长上下文”或分层记忆，而不是默认全塞上下文。"
+      ],
+      "practice": [
+        "为 1M token 请求设计上下文并行+KV 压缩+chunked prefill 方案，手算每卡 KV/传输与成本。",
+        "比较全上下文/RAG/分层的质量、延迟与成本，设计任务路由与降级。"
+      ],
+      "capabilities": [
+        "IOE-C15",
+        "IOE-C22",
+        "IOE-C38",
+        "IOE-C39",
+        "IOE-C47"
+      ],
+      "topics": [
+        "sys.inf.distributed",
+        "sys.inf.kv",
+        "core.arch.efficient"
+      ]
+    },
+    {
+      "id": "F7",
+      "title": "异构 / 多厂商推理与确定性一致",
+      "status": "pilot",
+      "statusLabel": "试点",
+      "question": "当服务跨越 NVIDIA/AMD/TPU/NPU/自研芯片与多代 GPU 时，如何保持性能、质量与确定性一致且不被单一厂商锁定？",
+      "whatChanged": "Anthropic/Cerebras/SambaNova/腾讯等岗位要求跨加速器、多硬件适配与国产 NPU；AMD MI325X 等研究给出架构感知推理优化基准；SamePath 2026 提出跨 GPU 代际/厂商的全栈确定性推理；SGLang 等推动确定性推理以支持 RL/评测。",
+      "evidence": [
+        {
+          "source": "samepath-2026",
+          "claim": "提出跨 GPU 代际与厂商的全栈确定性 LLM 推理，讨论性能/一致性的工程实现。"
+        },
+        {
+          "source": "amd-mi325x-2026",
+          "claim": "在 AMD Instinct GPU 上系统评测架构感知 LLM 推理优化与部署取舍。"
+        },
+        {
+          "source": "sglang-deterministic-blog",
+          "claim": "介绍 SGLang 确定性推理与可复现 RL 训练的工程实践与代价。"
+        },
+        {
+          "source": "ironwood-blog",
+          "claim": "Google Ironwood TPU 面向推理时代的设计与部署方向，代表专用加速器路线。"
+        }
+      ],
+      "implications": [
+        "性能/质量/数值一致性成为跨硬件选型的硬指标，不能只看峰值 FLOPS。",
+        "多后端需要能力矩阵、回退路径与统一可观测性；确定性会带来性能/调度代价。",
+        "人才与组织需要内核/编译器/平台协作，单点引擎技能不足以支撑多硬件。"
+      ],
+      "openQuestions": [
+        "不同硬件的非确定性/精度差异如何标准化度量与验收？",
+        "多厂商之间内核/量化/投机/通信能力差异如何形成可移植中间层？",
+        "跨硬件确定性/机密/性能的最优折中是什么？"
+      ],
+      "signals": [
+        "引擎支持多后端并可复现同一模型的质量/行为；出现跨硬件确定性基准。",
+        "云/企业采购把可移植性、确定性与单位成本写入推理平台要求。"
+      ],
+      "practice": [
+        "制定一份模型×硬件×精度能力矩阵与回退档，含质量/数值/确定性验收。",
+        "复算 SamePath 类“确定性 vs 性能”取舍，写一个多硬件灰度与回滚方案。"
+      ],
+      "capabilities": [
+        "IOE-C09",
+        "IOE-C27",
+        "IOE-C53",
+        "IOE-C54",
+        "IOE-C55"
+      ],
+      "topics": [
+        "sys.hw.accelerators",
+        "sys.inf.engine",
+        "sys.inf.reliability"
+      ]
+    },
+    {
+      "id": "F8",
+      "title": "功率 / 能源感知的推理容量与成本",
+      "status": "watch",
+      "statusLabel": "观察",
+      "question": "当功耗、散热与电价成为硬约束，如何在不违反 SLO/质量的前提下做功率感知的容量、模型与调度决策？",
+      "whatChanged": "Power Is the Limit 研究 AMD GPU 上训练/服务的功率感知规划；Agent 推理能耗分析开始拆解 Blackwell 上长 Agent 的能耗；MLPerf Inference 将 system power/energy 纳入报告；数据中心电力/散热约束从设施问题变成推理容量与单位成本的一部分。",
+      "evidence": [
+        {
+          "source": "power-limit-amd-2026",
+          "claim": "研究 AMD Instinct GPU 在功率受限下的训练/服务规划，说明功率与性能/容量耦合。"
+        },
+        {
+          "source": "energy-agent-blackwell-2026",
+          "claim": "对 Blackwell GPU 上的 LLM Agent 推理进行能耗剖析，识别各阶段/组件的能耗去向。"
+        },
+        {
+          "source": "mlperf-inference",
+          "claim": "MLPerf Inference 报告 System Power 或 Energy Per Stream，提供标准化能耗口径。"
+        }
+      ],
+      "implications": [
+        "容量模型要从“GPU 数×价格”扩展到功率/散热/电价/利用率/PUE 与能耗费用。",
+        "功率封顶、降频与热约束会改变延迟/吞吐，负载整形与调度可能需要功率感知。",
+        "绿色/成本报告需要统一口径（实测墙端 vs 标称），避免只报 token/s。"
+      ],
+      "openQuestions": [
+        "功率受限下最优的批处理/并行/精度/调度策略是什么？",
+        "如何准确归因 KV 缓存/网络/存储/空闲/重试对总能耗的贡献？",
+        "不同硬件/区域的电价/碳排放如何进入单位有效 token 成本与调度？"
+      ],
+      "signals": [
+        "推理基准/监控把功率、能耗/token 与延迟一起报告。",
+        "云/服务商提供功率上限、热节流与碳感知调度能力。"
+      ],
+      "practice": [
+        "为一个 8 卡服务建立功率/电费/PUE 与每百万 token 能耗账，做功率上限与批大小敏感性分析。",
+        "设计功率受限时的降级/调度方案，约定 SLO 与成本验收。"
+      ],
+      "capabilities": [
+        "IOE-C40",
+        "IOE-C50",
+        "IOE-C51",
+        "IOE-C55"
+      ],
+      "topics": [
+        "sys.hw.measure",
+        "sys.inf.serving",
+        "sys.inf.reasoning"
+      ]
+    },
+    {
+      "id": "F9",
+      "title": "机密计算、多租户隔离与缓存隐私",
+      "status": "watch",
+      "statusLabel": "观察",
+      "question": "在共享 GPU、KV 缓存与机密计算环境中，如何证明租户数据/提示不被泄漏且性能损失可控？",
+      "whatChanged": "Blackwell 机密计算下推理性能研究显示加密/隔离开销与可恢复路径；Prompt Leakage 2026 研究 CPU-GPU KV 管理导致提示泄漏；DP-Prefix 等工作探索隐私保护的前缀缓存共享；Cohere/腾讯/金融医疗场景把机密/隔离放进推理岗位。",
+      "evidence": [
+        {
+          "source": "blackwell-confidential-2026",
+          "claim": "分析 Blackwell GPU 机密计算下的 LLM 服务性能损耗与恢复/优化方向。"
+        },
+        {
+          "source": "prompt-leakage-2026",
+          "claim": "展示 CPU-GPU KV 缓存管理路径可能导致提示泄漏，说明缓存不是普通内存。"
+        },
+        {
+          "source": "dp-prefix-2026",
+          "claim": "探索差分隐私的前缀缓存共享，权衡隐私预算与缓存复用。"
+        },
+        {
+          "source": "confidential-hopper-2024",
+          "claim": "基准测试 Hopper 机密计算的开销，提供早期性能参考。"
+        }
+      ],
+      "implications": [
+        "KV/前缀缓存从性能优化变成安全边界：共享键、驱逐、残留、时序与日志都需威胁建模。",
+        "机密推理的安全收益需用性能/容量/成本代价度量，不能默认零开销。",
+        "多租户平台要把隔离/审计/密钥管理纳入 SLA 与发布门禁。"
+      ],
+      "openQuestions": [
+        "KV/前缀缓存侧信道如何统一威胁模型与可验证清理？",
+        "机密计算下的性能损失能否通过调度/硬件/协议优化到可接受？",
+        "隐私保护缓存共享的收益/风险边界如何量化？"
+      ],
+      "signals": [
+        "主流推理引擎/云提供可用的机密推理与租户级缓存隔离配置。",
+        "出现 KV 缓存侧信道/隐私的系统化防御与标准测试。"
+      ],
+      "practice": [
+        "为多租户 API 画 KV/缓存/日志数据流与信任边界，设计隔离/清理/审计矩阵。",
+        "估算机密推理的性能损失与合规收益，给出何时需要专池/机密计算/不接受风险。"
+      ],
+      "capabilities": [
+        "IOE-C20",
+        "IOE-C52",
+        "IOE-C54",
+        "IOE-C55"
+      ],
+      "topics": [
+        "sys.inf.reliability",
+        "sys.inf.kvcache",
+        "ev.safe.privacy"
+      ]
+    },
+    {
+      "id": "F10",
+      "title": "自动剖析、配置搜索与 AI 驱动的优化闭环",
+      "status": "mainstream",
+      "statusLabel": "主流",
+      "question": "如何把请求 trace、profiler、质量/性能基准与配置搜索连成持续、可复现的优化闭环，而不是依赖专家灵光？",
+      "whatChanged": "FlashInfer-Bench 建立内核/系统评测循环；Autocomp 等自动优化张量代码；TMA 工作负载刻画等把微架构特性与真实 shape 连接；Snowflake/OpenAI/Baseten 等岗位明确要求自动剖析、配置搜索、基准套件；推理引擎暴露更多指标/配置与自动调优接口。",
+      "evidence": [
+        {
+          "source": "flashinfer-bench-2026",
+          "claim": "提出面向 LLM 系统/kernel 的可复现基准与反馈循环，减少 AI 驱动优化的评测缺口。"
+        },
+        {
+          "source": "autocomp-2025",
+          "claim": "使用自动搜索/优化生成高性能张量加速器代码，说明自动代码优化路径。"
+        },
+        {
+          "source": "tma-characterization-2026",
+          "claim": "基于真实负载刻画 TMA 何时/为何有益，提示微架构优化需工作负载证据。"
+        },
+        {
+          "source": "vllm-anatomy-blog",
+          "claim": "系统拆解 vLLM 高层架构/调度/执行与性能路径，为自动剖析与配置提供可见性基础。"
+        }
+      ],
+      "implications": [
+        "推理优化从“专家调参”转向“可观测+可复现实验+自动搜索/门禁”的工程系统。",
+        "自动化会放大基准过拟合/质量忽略风险，需要形状/负载覆盖、正确性与统计门禁。",
+        "工程师要会定义搜索空间、护栏指标与停止条件，并维护可复现 benchmark。"
+      ],
+      "openQuestions": [
+        "如何自动选择批处理/并行/量化/投机/PD 配置而不在长尾负载上过拟合？",
+        "AI 生成/搜索的内核与配置如何做正确性、数值、安全与维护性验证？",
+        "跨硬件/跨引擎的基准与配置迁移如何标准化？"
+      ],
+      "signals": [
+        "引擎/平台提供自动调优/自动配置搜索并带护栏与回滚，而非只离线生成报告。",
+        "岗位 JD 出现 profiling、benchmark automation、config search、AI-native systems 等职责。"
+      ],
+      "practice": [
+        "为一个 3 模型×2 硬件服务设计自动基准/配置搜索：搜索维度、形状覆盖、质量护栏、成本与回滚。",
+        "复现一个简单批处理/并行/量化配置搜索，报告过拟合与跨形状泛化风险。"
+      ],
+      "capabilities": [
+        "IOE-C06",
+        "IOE-C07",
+        "IOE-C08",
+        "IOE-C11",
+        "IOE-C13",
+        "IOE-C14",
+        "IOE-C48",
+        "IOE-C55"
+      ],
+      "topics": [
+        "sys.hw.autokernel",
+        "sys.hw.measure",
+        "sys.inf.engine"
+      ]
+    }
+  ],
+  "learningLoop": [
+    {
+      "step": "1. 建问题清单",
+      "detail": "围绕 KV/调度/量化/解码/分布式/可靠性/经济性建 2–3 个待验证问题，写明假设与可证伪预测。",
+      "output": "一页问题卡（假设、指标、负载/硬件条件）"
+    },
+    {
+      "step": "2. 读一手证据",
+      "detail": "优先原文/官方文档/技术报告，标注证据等级、适用硬件/模型/负载与作者/厂商利益。",
+      "output": "证据摘录：机制、关键数字、限制、反例"
+    },
+    {
+      "step": "3. 复算与最小复现",
+      "detail": "复算 KV/roofline/接受率/排队/成本等关键公式；在可控小实验或已有数据上验证数量级。",
+      "output": "公式/单位检查表与最小复现实验记录"
+    },
+    {
+      "step": "4. 映射到自己的负载",
+      "detail": "用真实/合成 trace 检查形状、长度、并发与质量约束是否匹配，估计收益上界与失败条件。",
+      "output": "负载适配判断与风险清单"
+    },
+    {
+      "step": "5. 试点与门禁",
+      "detail": "设计单变量消融、质量/数值回归、灰度与回滚；用 goodput、P99、质量和 TCO 验收。",
+      "output": "试点报告、门禁阈值与停止/回滚条件"
+    },
+    {
+      "step": "6. 更新知识库",
+      "detail": "把确认的机制、条件化数字、失败案例与观察信号写入团队笔记/基准库，定期重新验证过期结论。",
+      "output": "更新的技术判断卡/基准与下一轮问题"
+    }
+  ],
+  "sourceTracks": [
+    {
+      "name": "论文与预印本",
+      "track": "arXiv/SOSP/OSDI/NSDI/MLSys/ICML/NeurIPS",
+      "items": "KV/缓存、调度/解耦、量化、投机、长上下文、能耗/机密/确定性",
+      "cadence": "每周扫题目/摘要，每月精读 1–2 篇并复算"
+    },
+    {
+      "name": "开源引擎与官方文档",
+      "track": "vLLM / SGLang / TensorRT-LLM / FlashInfer / LMCache",
+      "items": "release notes、设计文档、benchmark/性能博客、issues 中的真实瓶颈",
+      "cadence": "每个 release 看变更与配置默认值，季度跑回归"
+    },
+    {
+      "name": "硬件与系统厂商",
+      "track": "NVIDIA/AMD/Google/云厂商/国产加速器",
+      "items": "架构白皮书、调优指南、推理 benchmark、机密/功耗",
+      "cadence": "新代际/固件/驱动发布时更新能力矩阵"
+    },
+    {
+      "name": "生产负载与标准",
+      "track": "BurstGPT / MLPerf Inference / 内部 trace/质量集",
+      "items": "长度/突发/失败/多租户、能耗口径、质量基准",
+      "cadence": "季度更新 trace 画像与基准，模型/精度变更时重跑"
+    },
+    {
+      "name": "岗位与社区实践",
+      "track": "官方 ATS JD / 工程博客 / 会议分享 / 开源 issue",
+      "items": "岗位职责、部署案例、失败复盘与工具链",
+      "cadence": "每季度复核岗位样本与路线假设"
+    }
+  ]
+}

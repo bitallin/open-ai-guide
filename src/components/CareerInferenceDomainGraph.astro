@@ -1,0 +1,57 @@
+---
+const nodes = [
+  { id: 'workload', label: '负载与建模', x: 8 },
+  { id: 'hardware', label: '硬件与内核', x: 166 },
+  { id: 'kv', label: 'KV 与显存', x: 324 },
+  { id: 'engine', label: '引擎与调度', x: 482 },
+  { id: 'quant', label: '量化与精度', x: 640 },
+  { id: 'decode', label: '解码与协同', x: 798 },
+  { id: 'distributed', label: '分布式与服务', x: 956 },
+  { id: 'serving', label: '容量与经济', x: 1114 },
+]
+const w = 124
+const center = (x: number) => x + w / 2
+const arcs: Array<[number, number, number]> = [
+  [70, 388, 236], [70, 546, 268], [70, 704, 292], [70, 1020, 316], [70, 1176, 326],
+  [228, 546, 244], [228, 704, 272], [228, 862, 296], [228, 1020, 318],
+  [386, 704, 242], [386, 1020, 286], [386, 1176, 314],
+  [544, 704, 238], [544, 1020, 268], [544, 1176, 296],
+  [702, 1020, 250], [702, 1176, 276],
+  [860, 1020, 236], [860, 1176, 254],
+]
+
+---
+
+<figure class="career-graph">
+  <svg viewBox="0 0 1250 340" role="img" aria-labelledby="inference-graph-title inference-graph-desc">
+    <title id="inference-graph-title">推理优化工程师能力领域依赖图</title>
+    <desc id="inference-graph-desc">主干从负载与性能建模出发，经硬件与内核、KV 与显存、引擎与调度、量化与精度、解码与协同、分布式与服务，最终落到容量与经济性；虚线表示跨领域依赖，例如硬件到量化/解码/容量，KV 到量化/解码/分布式，引擎到分布式/容量，分布式到容量与可靠性判断。</desc>
+    <defs>
+      <marker id="inference-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker>
+    </defs>
+    <g class="career-graph-edges" fill="none" stroke="currentColor" stroke-width="1.8" marker-end="url(#inference-arrow)">
+      {nodes.slice(0, -1).map((n, i) => (
+        <line x1={n.x + w} y1="104" x2={nodes[i + 1].x - 4} y2="104" />
+      ))}
+      {arcs.map(([x1, x2, y]) => (
+        <path d={`M${x1} 168 C${x1} ${y}, ${x2} ${y}, ${x2} 172`} stroke-dasharray="6 5" />
+      ))}
+    </g>
+    <g class="career-graph-nodes">
+      {nodes.map((n) => (
+        <g>
+          <rect x={n.x} y="78" width={w} height="58" rx="11" />
+          <text x={center(n.x)} y="101" text-anchor="middle" class="node-title">{n.label}</text>
+          <text x={center(n.x)} y="119" text-anchor="middle" class="node-id">{n.id}</text>
+        </g>
+      ))}
+    </g>
+    <g class="career-graph-legend">
+      <line x1="16" y1="318" x2="56" y2="318" stroke="currentColor" stroke-width="1.8" />
+      <text x="64" y="322">相邻领域主干</text>
+      <line x1="200" y1="318" x2="240" y2="318" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 5" />
+      <text x="248" y="322">跨领域依赖（主要路径，完整能力边见下表）</text>
+    </g>
+  </svg>
+  <figcaption>按学习阶段排列的领域主干；箭头表示“先掌握左侧领域，再进入右侧”。量化、解码与分布式可部分并行，但都需要负载/建模、硬件/内核、KV 与调度作为依据；容量与经济性依赖所有前序证据。</figcaption>
+</figure>

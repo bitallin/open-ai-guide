@@ -1,0 +1,258 @@
+{
+  "questions": [
+    {
+      "id": "P01",
+      "category": "P",
+      "level": "L2",
+      "title": "PagedAttention、前缀共享与碎片",
+      "question": "PagedAttention 解决什么问题？块表、写时复制、前缀共享和驱逐如何工作？它是否“没有代价”或“完全消除碎片”？",
+      "intent": "检验分页 KV 的内存管理机制、共享/回收代价与边界。",
+      "answer": [
+        "连续分配要为每个请求按最大可能长度预留一整块 KV，变长请求会造成大量内部/外部碎片。PagedAttention 把 KV 按固定 token 数的 block 切分，逻辑块通过 block table 映射到物理块，按实际生成长度分配；类似虚拟内存分页，碎片主要是最后一个块的内部浪费与块表开销，论文报告可将 KV 浪费压到很低，但并非绝对为零。",
+        "共享前缀时多个请求的逻辑块指向同一物理块，引用计数为 1 以上；写时复制（CoW）在某个请求要改写块时才复制，适合并行采样/beam search；前缀缓存则把已完成块按哈希/树结构保存，后续请求匹配到相同 token 前缀就跳过 prefill，命中块继续被引用。驱逐要等引用计数归零并遵循 LRU/水位策略。",
+        "代价与边界：块表查询、间接寻址与非连续布局增加 kernel 复杂度和显存访问开销；块大小影响内部碎片与元数据；前缀匹配要求 token/模板/位置/模型版本完全一致；共享引入租户隔离与生命周期问题；驱逐/CoW 会增加写和调度开销。它让更大 batch 成为可能，但不会让带宽/算力问题消失。"
+      ],
+      "keyPoints": [
+        "固定块与逻辑→物理映射替代连续预留，减少碎片并支持扩容/共享。",
+        "共享前缀靠引用计数与写时复制；前缀缓存命中要求 token 前缀完全一致。",
+        "有块表/非连续访问/最后一块浪费/隔离与驱逐开销，不是零成本。"
+      ],
+      "followups": [
+        {
+          "q": "为什么前缀缓存命中率可能很低？",
+          "a": "请求开头模板/系统提示不同、tokenizer/模型版本变化、路由到无缓存副本、缓存容量不足被驱逐、会话历史变化或顺序不同，都会让前缀提前分叉。"
+        },
+        {
+          "q": "PagedAttention 对投机解码/树验证意味着什么？",
+          "a": "可以共享前缀块并用 CoW 处理分支，但树验证需要管理分支块、回滚和临时物理块，内核要支持树掩码与多分支 KV 访问，调度更复杂。"
+        }
+      ],
+      "pitfalls": [
+        "认为分页完全消除碎片、块表/间接寻址免费。",
+        "忽略引用计数/驱逐/租户隔离，跨租户共享缓存。"
+      ],
+      "topics": [
+        "sys.inf.kv",
+        "sys.inf.kvcache",
+        "sys.inf.engine"
+      ],
+      "sources": [
+        "vllm",
+        "sglang"
+      ]
+    },
+    {
+      "id": "P02",
+      "category": "P",
+      "level": "L2",
+      "title": "连续批处理、Chunked Prefill 与混批预算",
+      "question": "连续批处理为什么提高吞吐？Chunked Prefill 如何影响 TTFT 与 TBT？给定每步 token 预算，你会如何选 chunk 大小和优先级？",
+      "intent": "检验连续批处理与 chunked prefill 的机制、延迟/吞吐权衡和调度预算。",
+      "answer": [
+        "静态批处理要等整批结束才换入下一批，短请求结束后批次仍被长请求占着，GPU 利用不足；连续批处理在每次 decode 迭代检查哪些请求完成、哪些新请求可加入，使批内持续有工作，结合分页 KV 可显著提升吞吐。但 batch 增大使每步耗时上升、混入长 prefill 会拖慢 decode，所以吞吐提升通常伴随 TPOT/TBT 变差或尾延迟风险。",
+        "Chunked Prefill 把长 prompt 的 prefill 切成若干 chunk，与 decode 步混在同一迭代里执行。好处是长 prefill 不会一次性独占 GPU 造成 decode 长时间停顿，从而控制 TBT/尾延迟并提高利用率；代价是 chunk 切分增加调度/内核启动次数，长请求的 TTFT 可能因分多步而增加，且注意力计算/KV 写入被拆开。典型约束可写成：本步 token 数 $\\sum_i c_i + B_{dec}\\le C_{token}$，每步耗时随 prefill token 与 decode 批大小共同增长。",
+        "选择时先看 SLO：若目标是流式 TBT 稳定，给 decode 保留 token 预算并限制每步 prefill chunk；若目标是 TTFT，优先让新请求尽快开始并避免被大 prefill 排队。还要考虑长度分布、优先级/租户、KV 峰值、内核对混批形状的友好程度，以及是否会饿死 decode。不要把 chunk 设得极小（启动/调度开销）或极大（尾延迟抖动）；用真实长度分布扫参数，同时看 TTFT、TBT P99、goodput 与 GPU 利用率。"
+      ],
+      "formula": "T_{\\mathrm{iter}}\\approx f_{\\mathrm{prefill}}\\!\\left(\\sum_i c_i\\right)+f_{\\mathrm{decode}}(B_{\\mathrm{dec}}),\\qquad \\sum_i c_i+B_{\\mathrm{dec}}\\le C_{\\mathrm{token}}",
+      "keyPoints": [
+        "连续批处理按迭代动态进出，提高 GPU 持续利用率，但会改变 TPOT/TBT。",
+        "Chunked Prefill 将长 prefill 切块与 decode 混合，降低停顿/TBT 抖动但增加调度开销与 TTFT 风险。",
+        "调度需按 token 预算、优先级、长度分布选 chunk，既防饥饿又兼顾内核效率。"
+      ],
+      "followups": [
+        {
+          "q": "为什么超长 prefill 会伤害其他请求？",
+          "a": "长 prefill 会占用大量 token 预算与算力，导致同批 decode 无法推进，TBT 出现尖峰；chunking/隔离/优先级可以缓解但会牺牲部分吞吐或 TTFT。"
+        },
+        {
+          "q": "连续批处理一定比静态批处理快吗？",
+          "a": "在请求持续到达且 decode 受带宽/算力空闲较多时通常更快；极端长批/同步需求、强隔离或内核不支持动态变化时未必，需测 SLO 下的 goodput。"
+        }
+      ],
+      "pitfalls": [
+        "认为 chunked prefill 只提升吞吐，不影响 TTFT/TBT。",
+        "只看平均 TBT，不看 P99 与 decode 饥饿。"
+      ],
+      "topics": [
+        "sys.inf.batching",
+        "sys.inf.engine",
+        "sys.inf.serving"
+      ],
+      "sources": [
+        "orca",
+        "sarathi-serve",
+        "vllm-anatomy-blog"
+      ]
+    },
+    {
+      "id": "P03",
+      "category": "P",
+      "level": "L2",
+      "title": "投机解码为什么能保持目标分布",
+      "question": "投机解码如何做到不改变目标模型的采样分布？接受率、草稿长度和草稿成本怎样影响加速比？什么情况下会变慢？",
+      "intent": "检验拒绝采样/验证机制、期望接受长度与收益条件。",
+      "answer": [
+        "设目标模型分布为 $p$、草稿模型为 $q$。草稿先自回归生成 $\\gamma$ 个候选 token，目标模型一次并行前向得到这些位置的概率。对每个草稿 token 以 $\\min(1,p(x)/q(x))$ 接受；若拒绝，则从归一化的残差分布 $\\max(0,p-q)$ 采样一个 token，之后的草稿作废。这样最终每个位置的边际分布仍等于 $p$，属于精确采样（在相同数值/截断精度下），贪心验证则保留目标贪心路径。",
+        "若各步接受概率近似独立为 $\\alpha$，接受长度 $L$ 的期望约为 $\\mathbb{E}[L]=(1-\\alpha^{\\gamma+1})/(1-\\alpha)$，最大为 $\\gamma+1$（含目标模型自己在验证后生成的一个）。加速比约 $S=\\mathbb{E}[L]/(1+c\\gamma)$，$c$ 是草稿相对目标前向的成本；当 $c$ 很小、$\\alpha$ 高、$\\gamma$ 适中时收益大。但实际接受率相关、草稿模型有误，且目标模型对 $\\gamma$ 个位置的验证比单 token 解码更贵。",
+        "变慢或失效的典型情况：低 batch 时草稿成本占比小、收益明显，但高 batch 下目标验证本来就已摊薄权重读取，额外 $\\gamma$ 个位置的注意力/MLP 计算让验证成本上升，收益递减；接受率低或草稿与目标分布差异大时无效；量化、树验证、长上下文、CUDA Graph 与批处理不匹配会增加开销；此外投机一次吐出多个 token 会影响流式/计费/评估口径。"
+      ],
+      "keyPoints": [
+        "接受/拒绝+残差采样保证目标分布不变；树验证需正确掩码/路径与回滚。",
+        "期望接受长度随 α 与 γ 增长但边际递减；加速比还除草稿成本与验证边际成本。",
+        "低 batch 常受益，高 batch/低接受率/长上下文/实现开销下可能变慢。"
+      ],
+      "followups": [
+        {
+          "q": "草稿树和线性草稿有什么区别？",
+          "a": "树一次验证多个分支，可提高候选命中概率，但需要树注意力掩码、KV 回滚和更大的验证批次；树越大验证成本越高，且要保证树上采样规则正确。"
+        },
+        {
+          "q": "为什么贪心解码更容易保证正确性？",
+          "a": "贪心验证只要目标模型对候选前缀的 argmax 与草稿一致即可接受，无需拒绝采样；但随机采样仍必须用精确接受/残差规则，否则分布会偏。"
+        }
+      ],
+      "pitfalls": [
+        "把接受率直接当加速比，忽略草稿和验证成本。",
+        "以为所有采样/树验证实现都自动保持分布；忽略数值误差和截断。"
+      ],
+      "topics": [
+        "sys.inf.spec",
+        "sys.inf.kv",
+        "core.arch.attention"
+      ],
+      "sources": [
+        "speculative-decoding",
+        "speculative-sampling",
+        "eagle2"
+      ]
+    },
+    {
+      "id": "P04",
+      "category": "P",
+      "level": "L2",
+      "title": "PD 分离与缓存感知路由",
+      "question": "Prefill-Decode 分离为什么能提升 goodput？KV 如何传输、何时不划算？缓存感知路由相比轮询有什么收益和风险？",
+      "intent": "检验 PD 解耦的资源逻辑、KV 传输代价与路由/热点风险。",
+      "answer": [
+        "Prefill 是算力密集（大矩阵、长输入二次注意力），decode 是带宽/延迟敏感（每步读权重与 KV、受串行步长约束）；两者混在同一 GPU 上会互相干扰并难以分别扩缩。PD 分离把两类工作放到不同资源池，按各自 SLO/负载独立扩缩与批处理，理论上能用更少的 GPU 在 TTFT/TPOT 约束下服务更多请求（goodput 提升）。DistServe/Splitwise/Mooncake 等展示了这种收益，但依赖模型、长度比与网络。",
+        "代价是 KV 要从 prefill 池传到 decode 池：传 KV 的字节等于每 token KV 字节×序列长度，可走 NVLink/RDMA/RDMA over IB 或经缓存层/存储。网络带宽与延迟会拉高 TTFT，传输失败/重排/一致性问题增加故障域；两池比例也随输入/输出长度比变化。若 KV 传输时间大于重新 prefill 或收益被网络/scheduler 吃掉，分离就不划算；短请求、低负载、单机 NVLink 内、P/D 比例失衡或网络差时尤其要谨慎。",
+        "缓存感知路由进一步把请求路由到已缓存其前缀或 KV 的实例，提升前缀缓存命中并减少重复 prefill/传输；但路由需要知道缓存位置与负载，可能造成热点、缓存局部性与负载均衡冲突，还引入会话粘性、故障转移和租户隔离问题。实践中常用“前缀哈希+负载/水位/租户配额”的加权路由，设缓存容量上限与过期策略，并监控命中率、P99、热点与迁移成本。"
+      ],
+      "keyPoints": [
+        "PD 将算力密集 prefill 与带宽/延迟密集 decode 分池，独立扩缩与批处理，提升 goodput。",
+        "KV 传输/网络/两池配比是主要代价；短请求、低负载或网络差时可能不划算。",
+        "缓存感知路由重用前缀/KV，但会带来热点、负载不均、会话粘性和隔离风险。"
+      ],
+      "followups": [
+        {
+          "q": "PD 分离后还需要 continuous batching 吗？",
+          "a": "需要，decode 池仍是连续批处理，prefill 池也有自己的 token 预算/调度；只是两池目标不同，prefill 更关注 TTFT/算力，decode 更关注 TPOT/带宽。"
+        },
+        {
+          "q": "如何评估路由策略是否真的提升了 goodput？",
+          "a": "固定到达 trace 与缓存状态做 A/B，比较前缀命中率、prefill 节省、负载公平、P99/goodput 与跨实例迁移成本；同时看热点租户和故障转移。"
+        }
+      ],
+      "pitfalls": [
+        "把 PD 当无条件加速；忽略 KV 传输、两池失衡和额外故障域。",
+        "只按缓存命中率路由，导致热点/排队或租户隔离失效。"
+      ],
+      "topics": [
+        "sys.inf.distributed",
+        "sys.inf.kvcache",
+        "sys.inf.serving"
+      ],
+      "sources": [
+        "distserve",
+        "mooncake",
+        "sglang-hicache-distributed-blog"
+      ]
+    },
+    {
+      "id": "P05",
+      "category": "P",
+      "level": "L2",
+      "title": "FP8/FP4 的误差来源与内核约束",
+      "question": "FP8、4-bit 权重/NVFP4 和 4-bit KV 的误差来源与硬件执行路径有什么不同？为什么 Hopper 上的 4-bit 方案可能不如 FP8？",
+      "intent": "检验数值格式、缩放/硬件支持与“低位宽≠更快”的系统判断。",
+      "answer": [
+        "FP8 常见两种格式：E4M3 动态范围较小、精度较高（3 位尾数），E5M2 动态范围大、精度较低（2 位尾数）。权重/激活需按张量或块选择 scale，离群值或校准集偏移会造成较大误差；累加仍用更高精度（如 FP32）。FP8 对权重带宽和 prefill GEMM 都可能有效，但需要硬件原生支持（Hopper 起）及内核融合，否则转换开销会吞掉收益。",
+        "4-bit 权重的典型格式是 E2M1（可表示值很少、动态范围窄），必须配合 block scale（如 MXFP4 每 32 个值、NVFP4 每 16 个值加二级缩放）才能保持精度；有效位宽通常是 4.25 或 4.5 bit 而非 4 bit。解包、乘 scale、反量化需要指令和布局支持；Hopper 没有原生 FP4 Tensor Core，NVFP4 权重可能要桥接到 FP16/FP8 或模拟，指令预算会成为瓶颈。Blackwell 有原生 FP4/NVFP4 路径，收益条件才更直接。",
+        "KV 量化的误差来源又与权重不同：K 有通道维离群与 RoPE 位置影响，V 有 token 维分布；常做 per-channel/per-token 分组、保留离群或残差。低比特 KV 的内核需要高效反量化与 attention 融合，且长上下文会累积误差。因此不能用“位数减半”直接推断延迟减半：要看 Tensor Core/反量化、block scale/元数据、内核融合、形状、硬件代际和目标模型的质量。"
+      ],
+      "formula": "b_{\\mathrm{eff}}=4+\\frac{b_s}{K_b}+\\frac{b_t}{N}\\quad(\\mathrm{MXFP4}:4.25,\\ \\mathrm{NVFP4}:4.5)",
+      "keyPoints": [
+        "FP8 误差来自有限指数/尾数、scale/离群与校准；Hopper/Blackwell 支持不同。",
+        "4-bit 权重需块缩放与反量化，Hopper 无原生 FP4 计算，指令/桥接成本高；NVFP4 有效位宽 >4。",
+        "KV 量化受 K/V 分布与长上下文累积影响；内核融合与硬件代际决定能否兑现带宽收益。"
+      ],
+      "followups": [
+        {
+          "q": "为什么 FP8 KV 在长上下文可能更敏感？",
+          "a": "长上下文 KV 数量多、读取频繁，每 token 量化误差会在 attention 中累积；K 的通道离群和 RoPE 使误差更不均匀，可能需要分组/保留离群/校准，质量门禁不能只看短上下文 PPL。"
+        },
+        {
+          "q": "NVFP4 一定能比 FP8 快 2 倍吗？",
+          "a": "不一定。每 16 值需块 scale（有效 4.5 bit），解包/缩放指令、内核效率、batch 与质量都可能限制；只有在带宽受限且内核利用了原生 FP4 计算的形状下才接近字节比例。"
+        }
+      ],
+      "pitfalls": [
+        "把 4-bit 当 4.0 bit 和 2× 加速承诺。",
+        "忽略 Hopper/Blackwell 计算路径差异、反量化指令与 Kernel 融合。"
+      ],
+      "topics": [
+        "sys.inf.quant",
+        "sys.hw.precision",
+        "sys.hw.kernels"
+      ],
+      "sources": [
+        "fp8-formats",
+        "sglang-nvfp4-kv-blog",
+        "fp4-kv-hopper-2026",
+        "tensorbridge-2026"
+      ]
+    },
+    {
+      "id": "P06",
+      "category": "P",
+      "level": "L2",
+      "title": "MTP、EAGLE 与自适应投机",
+      "question": "MTP、EAGLE-3 和自适应投机分别解决什么问题？为什么生产环境需要按 batch/负载动态开关或调草稿步数？",
+      "intent": "检验多 token 预测、特征级草稿与运行时自适应策略的机制和工程边界。",
+      "answer": [
+        "MTP（Multi-Token Prediction）把多步预测写进训练目标，让模型在原生结构里学会预测未来多个 token（DeepSeek-V3 报告了 MTP 模块及第二 token 约 85%–90% 接受率、约 1.8× TPS 的部署示例）。它把“草稿能力”从外挂小模型迁移到目标模型自身，部署时通常只保留一层或轻量模块；缺点是改变训练目标/架构，需要训练和检查点适配。",
+        "EAGLE 在特征空间自回归预测下一 token 的隐藏特征，再用 LM head 输出；EAGLE-2 用动态草稿树提高接受率，EAGLE-3 转为多层特征融合并使用 training-time test 来缓解特征预测损失的上限。它通常需要训练轻量草稿头且依赖目标模型的特征，换模型/层/量化要重新适配，树验证增加 KV 与注意力复杂度。",
+        "投机收益随 batch 与负载变化：低 batch/短输出时目标模型带宽受限，投机容易盈利；高 batch 时目标验证的算力/延迟成本上升，草稿成本占比变化，收益可能消失。自适应投机（如 SGLang 按 batch 分档维护 EMA、动态调整草稿步数；SuffixDecoding 用于 Agent/重复模式）通过在线接受率/延迟监控选择 γ 或关闭投机。生产上要监控接受率、每请求有效输出 token、TBT/P99、验证成本、质量/一致性和流式口径，并设自动回退。"
+      ],
+      "keyPoints": [
+        "MTP 把多 token 预测纳入模型训练/结构，原生草稿；EAGLE 用特征级草稿头，需适配目标模型。",
+        "两者收益都受接受率、批大小、验证成本与上下文影响；树/多 token 改变 KV/注意力调度。",
+        "自适应投机按 batch/负载/接受率调 γ 或关闭，需监控与回退，避免高并发负收益。"
+      ],
+      "followups": [
+        {
+          "q": "MTP 和独立草稿模型哪个部署更简单？",
+          "a": "独立草稿模型不改目标模型、上手快，但多一份权重/显存且接受率受小模型能力限制；MTP 需要目标模型训练时支持，但共享主干、部署更紧凑，推理实现更依赖模型结构。"
+        },
+        {
+          "q": "为什么 Agent/代码场景特别适合某些无模型投机？",
+          "a": "代码、工具调用和 Agent 输出有大量重复片段/模板，n-gram/后缀/检索式草稿成本低、接受率可能高；但通用对话或低重复场景未必有效。"
+        }
+      ],
+      "pitfalls": [
+        "把 MTP 当外挂模块不需要训练/结构改动。",
+        "静态 γ 用到底，不按 batch 和线上接受率自适应。"
+      ],
+      "topics": [
+        "sys.inf.spec",
+        "core.arch.block",
+        "sys.inf.engine"
+      ],
+      "sources": [
+        "eagle3-2025",
+        "mtp-2024",
+        "sglang-adaptive-spec-doc"
+      ]
+    }
+  ]
+}

@@ -11,11 +11,11 @@ status: published
 
 推理服务“能跑”不等于“能上线”：同一块 GPU 上批大小、并发上限、队列策略、模型驻留与适配器调度不同，用户体验与成本可能相差数倍。**本模块回答：如何把延迟、吞吐与成本写进 SLO，并在真实负载下用指标、排队模型、复用策略与容量规划守住它。** 它不重复引擎内部实现，而是把“快”变成可测量的 SLO、可执行的调度与可核算的成本。
 
-学完本模块，你应能：① 用 TTFT、TPOT/TBT、E2E 与 goodput 描述服务并正确报告分位与长度分布；② 用排队与批处理模型分析利用率、突发、队头阻塞与池化，设计准入、限流、降级与背压；③ 比较多模型独占、时间复用、空间共置、统计复用与 sleep mode 的切换与隔离代价；④ 由峰值流量、长度分布与单副本曲线规划副本数、PD 配比与每千 token 成本；⑤ 设计多 LoRA 的内核、分页、热度调度、配额与版本控制。
+学完本模块，你应能：① 用 TTFT、TPOT/TBT、E2E 与 goodput 描述服务并正确报告分位与长度分布；② 用排队与批处理模型分析利用率、突发、队头阻塞与池化，设计准入、限流、降级与背压；③ 比较多模型独占、时间复用、空间共置、统计复用与 sleep mode 的切换与隔离代价；④ 由峰值流量、长度分布与单副本曲线规划副本数、PD 配比与每千 token 成本；⑤ 设计多 LoRA 的内核、分页、热度调度、配额与版本控制；⑥ 用请求级 trace、数量级检查与配对实验做性能归因，并把结论变成可回滚的回归门禁。
 
 ## 知识树与单元分工
 
-五个单元按“尺子—排队—复用—容量—适配器”组织：单元 1 定义指标与 SLO 口径，单元 2 解释排队与批处理权衡，单元 3 与 5 分别讨论整模型与适配器级复用，单元 4 把前述约束收敛为副本数、GPU 数与成本。
+六个单元按“尺子—排队—复用—容量—适配器—归因闭环”组织：单元 1 定义指标与 SLO 口径，单元 2 解释排队与批处理权衡，单元 3 与 5 分别讨论整模型与适配器级复用，单元 4 把前述约束收敛为副本数、GPU 数与成本，单元 6 把症状、trace、实验与回归连成可验证的优化流程。
 
 | 顺序 | 知识单元 | 核心问题与产出 | 边界 |
 | --- | --- | --- | --- |
@@ -24,11 +24,12 @@ status: published
 | 3 | [多模型复用与统计复用](unit:sys.inf.serving.multiplex) | 统计复用、AlpaServe/MuxServe、sleep mode、常驻与租户配额 | 路由/放置归 `sys.inf.distributed.routing` |
 | 4 | [容量规划与成本估算](unit:sys.inf.serving.capacity) | 峰值系数、Little 与 KV、PD 分池、成本分解与压测 | PD 机制归 `sys.inf.distributed` |
 | 5 | [多 LoRA 与多适配器服务](unit:sys.inf.serving.lora) | LoRA 显存、SGMV/异构批处理、Unified Paging、命中率、缓存/量化兼容 | 训练/PEFT 归 `core.posttrain.peft` |
+| 6 | [推理性能归因、优化实验与回归闭环](unit:sys.inf.serving.attribution) | 请求时间瀑布、Little/容量一致性检查、分层与配对实验、护栏/灰度/回归 | profiler 工具操作归 `sys.hw.measure`；引擎机制归 `sys.inf.engine` |
 
 <figure class="theory-figure">
-<svg viewBox="0 0 700 150" role="img" aria-labelledby="serving-map-title serving-map-desc">
-<title id="serving-map-title">五个单元的关系</title>
-<desc id="serving-map-desc">单元 1 指标与 SLO 连到 2 排队与批处理、3 多模型复用、4 容量与成本；5 多 LoRA 适配器与 3、4 相接。</desc>
+<svg viewBox="0 0 720 150" role="img" aria-labelledby="serving-map-title serving-map-desc">
+<title id="serving-map-title">六个单元的关系</title>
+<desc id="serving-map-desc">单元 1 指标与 SLO 连到 2 排队与批处理、3 多模型复用、4 容量与成本、6 性能归因与实验；5 多 LoRA 适配器与 3、4 相接。</desc>
 <g font-size="12" fill="#152234">
 <rect x="6" y="12" width="150" height="44" rx="6" fill="#eef6f4" stroke="#057465"/>
 <text x="14" y="39">1 指标与 SLO</text>
@@ -40,12 +41,14 @@ status: published
 <text x="524" y="39">4 容量与成本</text>
 <rect x="240" y="96" width="220" height="42" rx="6" fill="#eef2fb" stroke="#4a63a8"/>
 <text x="250" y="122">5 多 LoRA 与适配器</text>
+<rect x="496" y="96" width="218" height="42" rx="6" fill="#fdf2f1" stroke="#b0473e"/>
+<text x="506" y="122">6 性能归因与实验闭环</text>
 </g>
 <g stroke="#586779" fill="none">
-<path d="M156 34 H174"/><path d="M326 34 H344"/><path d="M496 34 H514"/><path d="M350 96 V58"/><path d="M450 96 V58"/>
+<path d="M156 34 H174"/><path d="M326 34 H344"/><path d="M496 34 H514"/><path d="M350 96 V58"/><path d="M450 96 V58"/><path d="M560 96 V58"/>
 </g>
 </svg>
-<figcaption>图 1：单元 1 定义指标与 SLO，单元 2 解释排队与批处理权衡，单元 3 讨论多模型复用，单元 4 汇总容量与成本，单元 5 处理多 LoRA 适配器。</figcaption>
+<figcaption>图 1：单元 1 定义指标与 SLO，单元 2 解释排队与批处理权衡，单元 3 讨论多模型复用，单元 4 汇总容量与成本，单元 5 处理多 LoRA 适配器，单元 6 把度量和模型变成可验证的归因/实验闭环。</figcaption>
 </figure>
 
 ## 在技术演进主线中的位置
@@ -62,9 +65,9 @@ status: published
 
 这是建议路线，不是依赖硬约束。
 
-**路线 A（首次系统学习）。** 按 1→2→3→4→5，每单元至少手算一次：goodput 曲线；M/M/1 与批处理 SLO 上限；池化收益与切换时间；副本/PD/每千 token 成本；LoRA 显存与批吞吐。**路线 B（有部署经验）。** 按症状切入：TTFT 高看 1/2，P99 差看突发与长短分池，利用率低看 3，成本高看 4，适配器多看 5。**路线 C（研究）。** 精读 DistServe、Sarathi-Serve、AlpaServe/MuxServe、BurstGPT、OSplit 与 vLLM/SGLang 文档。
+**路线 A（首次系统学习）。** 按 1→2→3→4→5→6，每单元至少手算一次：goodput 曲线；M/M/1 与批处理 SLO 上限；池化收益与切换时间；副本/PD/每千 token 成本；LoRA 显存与批吞吐；一次分桶归因/配对实验。**路线 B（有部署经验）。** 按症状切入：TTFT 高看 1/2，P99 差看突发、长短分池与 6 的分桶 trace，利用率低看 3，成本高看 4，适配器多看 5，优化无收益/回退看 6。**路线 C（研究/平台）。** 精读 DistServe、Sarathi-Serve、AlpaServe/MuxServe、BurstGPT、OSplit、vLLM/SGLang 文档与请求级 tracing/benchmark feedback 工作。
 
-成果：① 指标体系——定义 TTFT/TPOT/TBT/E2E/goodput 并按分位、长度分布与窗口报告；② 排队与容量——用 Little 与 M/M/1/M/G/1 算副本、PD 配比与每千 token 成本；③ 复用与成本——比较独占、统计复用与多 LoRA 的显存、切换、命中率与隔离；④ 可运营设计——准入/限流/降级/背压/观测及失效条件。
+成果：① 指标体系——定义 TTFT/TPOT/TBT/E2E/goodput 并按分位、长度分布与窗口报告；② 排队与容量——用 Little 与 M/M/1/M/G/1 算副本、PD 配比与每千 token 成本；③ 复用与成本——比较独占、统计复用与多 LoRA 的显存、切换、命中率与隔离；④ 可运营设计——准入/限流/降级/背压/观测及失效条件；⑤ 归因与实验——用分桶 trace、数量级一致性、配对/随机化 A/B、护栏与回归闭环证明收益。
 
 ## 研究前沿与开放问题
 
@@ -74,6 +77,6 @@ status: published
 
 ## 单元阅读顺序与检查方式
 
-建议顺序：1 [TTFT、TPOT 与 SLO](unit:sys.inf.serving.metrics) → 2 [排队、批处理与延迟-吞吐权衡](unit:sys.inf.serving.queue) → 3 [多模型复用与统计复用](unit:sys.inf.serving.multiplex) → 4 [容量规划与成本估算](unit:sys.inf.serving.capacity) → 5 [多 LoRA 与多适配器服务](unit:sys.inf.serving.lora)。多租户平台可并读 3、5 与 [可靠性、容错与多租户](topic:sys.inf.reliability)。
+建议顺序：1 [TTFT、TPOT 与 SLO](unit:sys.inf.serving.metrics) → 2 [排队、批处理与延迟-吞吐权衡](unit:sys.inf.serving.queue) → 3 [多模型复用与统计复用](unit:sys.inf.serving.multiplex) → 4 [容量规划与成本估算](unit:sys.inf.serving.capacity) → 5 [多 LoRA 与多适配器服务](unit:sys.inf.serving.lora) → 6 [推理性能归因、优化实验与回归闭环](unit:sys.inf.serving.attribution)。多租户平台可并读 3、5 与 [可靠性、容错与多租户](topic:sys.inf.reliability)；做线上问题排查时把 6 与 [性能剖析、基准与能耗](topic:sys.hw.measure) 并读。
 
-检查：完成各单元自测与手算；给定模型、GPU、长度与 SLO，算单副本容量、副本数、KV 瓶颈、PD 配比与每千 token 成本；解释“P95 TTFT 高但 TPOT 正常”或“平均利用率高但 SLO 违约”；比较多模型/多 LoRA 的显存、切换、命中率与隔离；反例：只看吞吐不看 goodput、70% 利用率阈值、切换只算权重、适配器共享 KV。
+检查：完成各单元自测与手算；给定模型、GPU、长度与 SLO，算单副本容量、副本数、KV 瓶颈、PD 配比与每千 token 成本；解释“P95 TTFT 高但 TPOT 正常”或“平均利用率高但 SLO 违约”；比较多模型/多 LoRA 的显存、切换、命中率与隔离；用 6 把一次“优化后 goodput 不升/质量退化”做成可复现归因与实验；反例：只看吞吐不看 goodput、70% 利用率阈值、切换只算权重、适配器共享 KV、把前后各跑一次当因果实验。

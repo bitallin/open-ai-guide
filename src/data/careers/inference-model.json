@@ -1,0 +1,2531 @@
+{
+  "updated": "2026-12-26",
+  "importanceDefinitions": {
+    "must": {
+      "title": "必学",
+      "definition": "岗位所有方向共同依赖的底层能力；缺少它会导致性能判断、质量验证或服务设计出现系统性错误。"
+    },
+    "focus": {
+      "title": "重点",
+      "definition": "形成岗位区分度的高频能力，通常决定能否独立负责复杂负载、系统或跨团队优化。"
+    },
+    "advanced": {
+      "title": "进阶",
+      "definition": "前沿或深度分支能力，适合内核/研究/平台专家在特定方向深入；不要求所有入门者立即掌握。"
+    },
+    "elective": {
+      "title": "选修",
+      "definition": "按业务场景选学的扩展能力，如多模型/多 LoRA 复用；理解边界即可按需深入。"
+    }
+  },
+  "levels": [
+    {
+      "id": "L1",
+      "name": "见习/辅助",
+      "alias": "Assisted",
+      "scope": "在明确任务与护栏下完成单点测量、配置复现与数据整理，理解所改参数影响的阶段与指标。",
+      "autonomy": "能按给定实验方案运行基准、整理分桶延迟/显存结果，发现异常向上游报告；不独立决定上线配置。",
+      "deliverable": "可复现的基线与单变量实验记录、清晰的指标口径与失败样例。",
+      "evidence": "能在他人评审下复现一次 TTFT/TPOT/吞吐测量，解释 KV 公式与 prefill/decode 差异。",
+      "boundary": "不把一次跑分、热缓存结果或单个 kernel 微基准当作端到端结论。"
+    },
+    {
+      "id": "L2",
+      "name": "独立优化",
+      "alias": "Independent",
+      "scope": "独立负责一个模型/硬件/负载组合的性能优化，从基线到质量回归、灰度与回滚闭环交付。",
+      "autonomy": "能自主定义假设、选择引擎/调度/量化/投机手段、设计消融并决定是否上线；在既定 SLO 与质量门禁内决策。",
+      "deliverable": "一项可复现的端到端优化：延迟/吞吐/成本改进、质量不回归、容量与回退方案齐全。",
+      "evidence": "能拿出前后对照的 goodput、P99、KV/吞吐与质量报告，并说明收益在哪些负载/硬件下失效。",
+      "boundary": "不因单点指标提升而牺牲质量、尾延迟或运维可维护性。"
+    },
+    {
+      "id": "L3",
+      "name": "系统负责人",
+      "alias": "System Owner",
+      "scope": "负责多模型、多硬件或 PD/缓存/路由等服务架构，在容量、可靠性、成本与质量间做系统级设计。",
+      "autonomy": "决定技术路线与资源配比，主导跨团队压测/故障演练/发布门禁，能在证据不足时设计低成本试点。",
+      "deliverable": "服务架构与容量模型、优化路线图、跨团队验收与故障复盘，形成可复用平台能力。",
+      "evidence": "能在峰值与故障场景守住 SLO；用单位有效 token 成本与可靠性证明方案优于替代路线。",
+      "boundary": "不把组织级技术栈偏好当普适最优；不越过质量/安全/合规接受线。"
+    },
+    {
+      "id": "L4",
+      "name": "领域定义者",
+      "alias": "Domain Leader",
+      "scope": "定义推理优化方法论、平台接口与硬件/模型协同方向，影响多代硬件、模型架构与行业实践。",
+      "autonomy": "在不确定前沿中设定问题、投资方向与停止条件；建立可迁移的评测标准、工具链和组织能力。",
+      "deliverable": "被多团队复用的引擎能力/评测标准/性能模型，推动模型—系统—硬件协同的跨代改进。",
+      "evidence": "形成可复现、可迁移、可审计的方法与标准，并培养出能独立负责系统的工程师。",
+      "boundary": "不追逐不可验证的峰值演示；明确技术、经济、可靠性与安全的边界与剩余风险。"
+    }
+  ],
+  "ratingScale": [
+    {
+      "value": 0,
+      "label": "未涉及",
+      "meaning": "不需要理解或仅需知道名词。"
+    },
+    {
+      "value": 1,
+      "label": "能解释",
+      "meaning": "能用自己的话解释概念、适用条件与常见误区。"
+    },
+    {
+      "value": 2,
+      "label": "能应用",
+      "meaning": "能在给定场景中独立计算、配置、选择并验证。"
+    },
+    {
+      "value": 3,
+      "label": "能设计",
+      "meaning": "能主导跨组件方案设计、权衡取舍与故障/回归分析。"
+    },
+    {
+      "value": 4,
+      "label": "能定义",
+      "meaning": "能定义方法论/标准、推动跨代技术路线并指导他人。"
+    }
+  ],
+  "domains": [
+    {
+      "id": "workload",
+      "title": "推理负载、数学与性能建模",
+      "short": "负载与建模",
+      "question": "如何把业务请求翻译成可计算的长度、并发、延迟、显存与成本约束，并判断瓶颈在哪里？",
+      "summary": "先刻画负载与 SLO，再建立 prefill/decode、KV/显存、roofline、排队与请求级归因模型；任何优化都必须能回答“改善哪一段、上界是多少、什么条件下失效”。",
+      "modules": [
+        {
+          "id": "M1.1",
+          "title": "负载、SLO 与服务契约",
+          "question": "请求从哪里来、长什么样、什么算“快且可用”？",
+          "capabilities": [
+            {
+              "id": "IOE-C01",
+              "title": "推理负载刻画与分布",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.serving",
+                "sys.inf.reasoning",
+                "app.product.api",
+                "ev.eval.context"
+              ],
+              "statement": "能从请求 trace 或业务假设还原输入/输出长度、到达过程、并发、模型/租户混合与会话复用，识别平均值掩盖的尾部。",
+              "objective": "为一次推理优化建立可复现的工作负载画像，输出分桶分布、峰值系数、缓存复用机会与对 SLO 的主要风险。",
+              "check": "给定 7 天生产日志，产出按模型、租户、输入/输出长度与时段的负载报告，并预测长上下文占比翻倍时 TTFT 与 KV 压力如何变化。",
+              "failure": "只用平均 QPS 与平均长度估算容量，忽略长度分布、突发、会话复用与失败重试，系统性低估峰值和 KV 占用。",
+              "questions": [
+                "F05",
+                "S01"
+              ]
+            },
+            {
+              "id": "IOE-C02",
+              "title": "SLO、尾延迟与 goodput 口径",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.serving",
+                "sys.hw.measure",
+                "ev.eval.stats",
+                "app.product.api"
+              ],
+              "statement": "能严格区分 TTFT、TPOT、TBT/ITL、端到端延迟、吞吐与 goodput，按正确分位数、样本量、长度桶与冷热状态定义 SLO。",
+              "objective": "把业务体验翻译成可测量、可验收且不会被平均值美化的服务等级目标，并解释多个指标同时约束时的联合违约。",
+              "check": "为流式对话、代码补全与长文档摘要分别写出一页 SLO 规格，包含测量点、分桶、分位、统计窗口、失败/降级口径和样本量要求。",
+              "failure": "用服务端平均 TTFT 或总 token 吞吐代替用户口径；丢弃超时/失败请求；把一次流式事件间隔等同于逐 token 延迟。",
+              "questions": [
+                "F03",
+                "D04",
+                "S01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M1.2",
+          "title": "计算、显存与性能模型",
+          "question": "一步推理需要多少 FLOPs、字节与显存，硬件上界是什么？",
+          "capabilities": [
+            {
+              "id": "IOE-C03",
+              "title": "Prefill/Decode 计算图与算术强度",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.kv",
+                "core.arch.attention",
+                "core.arch.block",
+                "sys.hw.gpu"
+              ],
+              "statement": "能从 Transformer 前向图推导 prefill 与 decode 的矩阵形状、注意力二次项、KV 读取和算术强度差异，解释为何 decode 常受带宽限制。",
+              "objective": "对给定模型与长度算出两阶段的 FLOPs/字节/算术强度，判断受算力、带宽还是容量约束，并预测批大小变化带来的拐点。",
+              "check": "手算 7B/70B、GQA/MLA 模型在 1K/32K 上下文、batch=1/32 下的 prefill FLOPs、decode 每步字节与算术强度，并与 roofline 拐点比较。",
+              "failure": "把所有 token 当成同质计算；忽略注意力随序列长度增长、decode 每步重复读权重与 KV，或把 prefill 吞吐当 decode 吞吐。",
+              "questions": [
+                "F02",
+                "D02"
+              ]
+            },
+            {
+              "id": "IOE-C04",
+              "title": "KV、权重与激活显存账本",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.kv",
+                "core.arch.attention",
+                "sys.hw.gpu",
+                "core.arch.moe"
+              ],
+              "statement": "能按层、KV 头、头维、精度、序列长度、并发与运行时开销精确核算权重、KV、激活与临时工作区显存，解释 GQA/MLA/MoE 的差异。",
+              "objective": "在部署前给出可信显存预算，推导最大并发、可配批大小与 OOM 边界，定位显存碎片或隐性缓冲造成的容量损失。",
+              "check": "为 70B GQA 模型在 80GB GPU、32K 上下文与 FP8 KV 下写出显存账，比较 tp=4/8 与不同 max_num_seqs 的并发上限及预留余量。",
+              "failure": "只算权重不算 KV 与工作区；漏掉 K/V 两份、输出 token 增长、分页/对齐开销或 CUDA Graph 静态缓冲；把 GiB 与 GB 混用。",
+              "questions": [
+                "F01",
+                "D01"
+              ]
+            },
+            {
+              "id": "IOE-C05",
+              "title": "Roofline、瓶颈归因与性能上界",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.gpu",
+                "sys.hw.measure",
+                "sys.inf.engine",
+                "sys.hw.kernels"
+              ],
+              "statement": "能用 roofline、Little 定律、服务时间分解与关键路径把观测性能与硬件/算法上界对齐，识别算力、带宽、容量、延迟或排队瓶颈。",
+              "objective": "在动手优化前建立“理论下界—当前实现—差距来源”的定量模型，并按潜在收益/成本给优化项排序。",
+              "check": "给定一次 7B decode 实测 tokens/s，推导带宽与算力上界，拆出内核、调度、KV 读取与量化开销，给出可达上界和验证实验。",
+              "failure": "只凭 profiler 里最热的 kernel 决定方向；忽略 Amdahl 定律与端到端排队；把标称峰值、稀疏峰值或热缓存结果当可达上界。",
+              "questions": [
+                "F02",
+                "F06",
+                "FU01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M1.3",
+          "title": "测量、归因与实验",
+          "question": "如何让性能数字可信、可比较、可追溯？",
+          "capabilities": [
+            {
+              "id": "IOE-C06",
+              "title": "基准方法、统计显著性与回归",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.measure",
+                "ev.eval.stats",
+                "ev.res.repro",
+                "sys.inf.serving"
+              ],
+              "statement": "能设计固定模型/精度/硬件/软件/负载的推理基准，区分闭循环与开环到达，正确报告分位、置信区间、配对比较与回归阈值。",
+              "objective": "让一次优化结论经得起复现与复核，避免把噪声、漂移、缓存效应或基准过拟合当成改进。",
+              "check": "为一次量化或调度改动设计 A/B 协议：固定变量、随机化/ABBA 顺序、样本量、分桶结果、显著性与护栏指标，并能复现原始运行。",
+              "failure": "只报最好一次或单次平均值；未预热/固定 cache；改动多个变量；跨模型/精度/长度分布比较数字；忽略 P99 样本量与尾部。",
+              "questions": [
+                "F03",
+                "FU02",
+                "S06"
+              ]
+            },
+            {
+              "id": "IOE-C07",
+              "title": "请求级 tracing 与端到端归因",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.measure",
+                "sys.inf.serving",
+                "sys.inf.engine",
+                "sys.inf.distributed"
+              ],
+              "statement": "能在同一时钟/追踪体系下沿 gateway、队列、调度、prefill、decode、KV 传输与网络分段计时，定位慢请求与慢批次。",
+              "objective": "从客户端症状快速建立分段证据链，区分服务端内部时间与网络/网关时间，并用少量判别实验验证假设。",
+              "check": "给定一组 P99 慢请求 trace，制作时间瀑布图，找出主导段并提出两种可证伪实验，说明如何用同一指标验收。",
+              "failure": "只看聚合监控或 GPU 利用率；把排队时间算进 prefill；缺少请求 ID 关联；用平均值解释只有少数请求出现的长尾。",
+              "questions": [
+                "F06",
+                "S01",
+                "S06",
+                "FU01"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hardware",
+      "title": "加速器、内核与编译",
+      "short": "硬件与内核",
+      "question": "GPU/NPU 的内存层次、数值单元、内核与编译栈如何共同决定推理执行效率？",
+      "summary": "从 SM/存储层次、Tensor Core 与数值格式，到 attention/GEMM/MoE 内核、融合、图捕获、编译与自动调优；目标是按工作负载选择并验证后端，而不是背硬件规格。",
+      "modules": [
+        {
+          "id": "M2.1",
+          "title": "加速器架构与数值路径",
+          "question": "硬件能提供多少有效算力与带宽，精度路径是否匹配？",
+          "capabilities": [
+            {
+              "id": "IOE-C08",
+              "title": "GPU 存储层次、Tensor Core 与代际差异",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.gpu",
+                "sys.hw.precision",
+                "sys.hw.accelerators"
+              ],
+              "statement": "能解释 SM、寄存器/共享内存/L2/HBM、warp 调度、Tensor Core 形状与 Hopper/Blackwell 代际变化对推理内核和显存带宽的影响。",
+              "objective": "由硬件规格与代际特性判断某个推理内核是否可能跑满，识别 occupancy、访存合并、异步拷贝与内存布局的限制。",
+              "check": "为 decode GEMV、prefill GEMM 与 attention 内核分别估算瓶颈，解释为何 H100/B200 的 FP8/FP4 路径与 Hopper 完全不同。",
+              "failure": "只看 TFLOPS 不看带宽与访存；忽略 warp 占用、寄存器压力、Tensor Core 形状/布局约束；把稀疏或低精度峰值当稠密 FP16 峰值。",
+              "questions": [
+                "F06",
+                "D02"
+              ]
+            },
+            {
+              "id": "IOE-C09",
+              "title": "异构加速器架构与可移植约束",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.hw.accelerators",
+                "sys.inf.engine",
+                "sys.hw.compilers",
+                "sys.inf.distributed"
+              ],
+              "statement": "能比较 GPU、TPU/Trainium、NPU、数据流芯片在编程模型、内存、互联与数值能力上的差异，识别把推理栈移植到另一硬件的关键约束。",
+              "objective": "在跨硬件选型或国产化项目中列出必须重写的内核/调度/精度能力、性能验证矩阵与回退方案，避免假设“换卡即加速”。",
+              "check": "为一个已调优的 vLLM/SGLang 服务制定迁移到 NPU 或第二家 GPU 的方案，列明算子覆盖、精度、通信、图捕获和回归缺口。",
+              "failure": "把 CUDA 语义直接套到其他加速器；忽略算子缺失与图捕获差异；只做模型精度验证不做性能与内存回归。",
+              "questions": [
+                "SD04",
+                "FU02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M2.2",
+          "title": "Attention、GEMM 与 MoE 内核",
+          "question": "矩阵乘与注意力的性能来自哪里，何时需要自定义内核？",
+          "capabilities": [
+            {
+              "id": "IOE-C10",
+              "title": "数值格式与低精度硬件路径",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.precision",
+                "sys.hw.gpu",
+                "sys.inf.quant"
+              ],
+              "statement": "能区分 FP32/TF32/BF16/FP16/FP8/FP4 与 INT8 的范围、尾数、缩放和累加规则，说明它们如何映射到 Tensor Core 与内核。",
+              "objective": "根据精度容忍度、硬件支持与内核成熟度选择数值路径，解释量化误差、溢出、累加与回退条件。",
+              "check": "比较 BF16、FP8 E4M3、FP8 E5M2、NVFP4 在 7B 权重与 KV 上的位宽、动态范围、典型误差和硬件支持，并指出各自适用阶段。",
+              "failure": "认为低精度只是“省显存”，忽略累加精度、缩放粒度、溢出与内核支持；把训练数值经验直接套到推理。",
+              "questions": [
+                "P05",
+                "D05"
+              ]
+            },
+            {
+              "id": "IOE-C11",
+              "title": "Attention/GEMM/MoE 内核与 IO 感知",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.kernels",
+                "sys.inf.engine",
+                "core.arch.attention",
+                "sys.inf.moe"
+              ],
+              "statement": "能解释 FlashAttention 的分块/在线 softmax/重计算，decode attention 的 KV 访存，GEMM tiling 与 MoE routing 内核的 IO 与并行结构。",
+              "objective": "读懂并分析关键推理内核的时间去向，判断优化应改分块、融合、布局、指令还是调度，并能验证正确性。",
+              "check": "比较朴素 attention 与 FlashAttention 的 HBM 流量，手算 decode attention 在 GQA 下的 KV 读取，解释 PagedAttention 内核如何与分页布局配合。",
+              "failure": "把 kernel 时间等同于端到端时间；忽略 GQA 共享、KV 布局、softmax 重计算与非连续访存；只改 tile 不验证数值。",
+              "questions": [
+                "P01",
+                "FU01"
+              ]
+            },
+            {
+              "id": "IOE-C12",
+              "title": "Attention 后端、融合与内核选择",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.kernels",
+                "sys.inf.engine",
+                "sys.hw.compilers",
+                "core.arch.efficient"
+              ],
+              "statement": "能在 FlashAttention、FlashInfer、xFormers、厂商库与融合内核之间按头维、掩码、KV 布局、精度、序列长度与硬件选择后端，并解释回退路径。",
+              "objective": "为服务配置稳定且可解释的 attention/GEMM 后端，确保长上下文、投机树、量化 KV 与多模态编码器场景下不会悄然回退到慢路径。",
+              "check": "给定 MLA/GQA、64/128/256 头维、混合长度与 FP8 KV 的服务，列出后端选择矩阵、触发条件、基准用例与回退监控项。",
+              "failure": "默认安装的默认后端最快；忽略头维/shape 特化与动态回退；融合后只测吞吐不测数值与尾延迟。",
+              "questions": [
+                "P02",
+                "S02",
+                "FU01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M2.3",
+          "title": "图捕获、编译与自动优化",
+          "question": "如何减少启动、动态形状与手工调参开销？",
+          "capabilities": [
+            {
+              "id": "IOE-C13",
+              "title": "CUDA Graph、编译与执行开销",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.compilers",
+                "sys.hw.kernels",
+                "sys.inf.engine",
+                "fnd.eng.os"
+              ],
+              "statement": "能解释 eager 执行中的 Python/调度/内核启动开销、CUDA Graph 的捕获/重放与动态形状限制，以及 torch.compile/Inductor/图优化在推理中的作用。",
+              "objective": "判断某类延迟来自 host 启动、动态分配、守卫重编译还是设备执行，并设计图捕获、静态缓冲与编译策略。",
+              "check": "在 7B decode 中把每步多个小内核与 Python 调度开销量化出来，设计 CUDA Graph 捕获方案并说明 batch/序列长度变化的处理与回退。",
+              "failure": "把 CUDA Graph 当无条件加速；忽略捕获后显存占用、动态控制流与多 LoRA 切换；不测首次编译/捕获冷启动。",
+              "questions": [
+                "S02",
+                "S06",
+                "FU01"
+              ]
+            },
+            {
+              "id": "IOE-C14",
+              "title": "自动化内核、自动调优与正确性验证",
+              "importance": "advanced",
+              "rating": [
+                0,
+                0,
+                1,
+                3
+              ],
+              "topics": [
+                "sys.hw.autokernel",
+                "sys.hw.measure",
+                "sys.hw.kernels",
+                "ev.res.repro"
+              ],
+              "statement": "理解自动生成/搜索内核、配置调优与代理模型的基本方法，知道如何用形状覆盖、正确性、数值误差与端到端收益约束调优结果。",
+              "objective": "评估并引入自动调优/自动内核工具，避免只对少数 benchmark 形状过拟合，建立可复现的搜索空间与验收标准。",
+              "check": "为 attention/GEMM 内核设计调优与验证方案：形状分布、基线、正确性容差、跨代硬件泛化、搜索成本与端到端验收。",
+              "failure": "只看单个 shape 的最佳配置；跳过数值与边界形状测试；把编译时间/搜索成本排除在收益之外。",
+              "questions": [
+                "FU01",
+                "FU02",
+                "SD06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kv",
+      "title": "KV Cache 与显存治理",
+      "short": "KV 与显存",
+      "question": "如何管理随上下文与并发增长的 KV，使显存、带宽、命中率、隔离与成本同时可控？",
+      "summary": "KV 是推理服务的一等资源：从容量/布局公式与分页分配，到前缀复用、量化压缩、分层 offload、缓存中心与租户隔离；所有手段都在压缩、精度、带宽、命中率与管理复杂度之间取舍。",
+      "modules": [
+        {
+          "id": "M3.1",
+          "title": "KV 结构、分配与复用",
+          "question": "KV 如何存储、分页、共享和回收？",
+          "capabilities": [
+            {
+              "id": "IOE-C15",
+              "title": "KV 容量、布局与并发上限",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.kv",
+                "core.arch.attention",
+                "sys.hw.gpu",
+                "sys.inf.batching"
+              ],
+              "statement": "能推导 MHA/GQA/MLA 的每 token KV 字节与总容量，解释布局、对齐、精度和输出长度对最大并发与 batch 上限的约束。",
+              "objective": "由模型结构、上下文、KV 精度与可用显存推导并发上限，并与吞吐上限交叉检查，找出先撞到的资源墙。",
+              "check": "手算 32 层、8 个 KV 头、128 头维、4K 上下文的每请求 KV，并推导 80GB GPU 在留出权重/工作区后的最大并发与所需 batch。",
+              "failure": "漏算 K 与 V 两份、层数/头维或输出增长；把 KV 当作固定开销；忽略 MLA 的低秩压缩表示与对齐元数据。",
+              "questions": [
+                "F01",
+                "D01",
+                "S01"
+              ]
+            },
+            {
+              "id": "IOE-C16",
+              "title": "分页分配、碎片与抢占",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.kv",
+                "sys.inf.batching",
+                "sys.inf.engine",
+                "sys.hw.gpu"
+              ],
+              "statement": "能解释 PagedAttention 的块表、按需分配、写时复制、内部/外部碎片、交换/重算与抢占恢复，比较连续分配与分页的代价。",
+              "objective": "分析引擎在变长请求、共享前缀与显存压力下的分配行为，选择块大小、预留与抢占策略，避免显存碎片与抖动。",
+              "check": "为混合长度请求模拟分页分配，计算块内部浪费与并发变化，并解释为何 PagedAttention 能提升 batch 但带来块表/内核开销。",
+              "failure": "认为分页零成本或完全消除碎片；忽略块大小与对齐；把抢占重算当作无代价，或把显存占用等同于有效 KV。",
+              "questions": [
+                "P01",
+                "S04",
+                "D01"
+              ]
+            },
+            {
+              "id": "IOE-C17",
+              "title": "前缀缓存、RadixAttention 与缓存感知路由",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.kv",
+                "sys.inf.engine",
+                "sys.inf.distributed",
+                "app.prompt.context"
+              ],
+              "statement": "能解释前缀缓存命中条件、哈希/基数树索引、引用计数与驱逐，以及 RadixAttention 如何把共享前缀复用变为 prefill 与显存节省。",
+              "objective": "设计或评估前缀缓存策略，并把它与路由/调度结合，让重复系统提示、多轮会话、few-shot 与 Agent 分支真正命中。",
+              "check": "给定多轮对话与 few-shot 负载，计算不同缓存容量与路由策略下的 prefill 节省、命中率与跨租户风险，并给出监控口径。",
+              "failure": "把任意相似文本当可复用前缀；忽略 tokenizer/消息模板差异；缓存命中率只看请求不看 token；不隔离租户或不做驱逐。",
+              "questions": [
+                "P01",
+                "P04",
+                "S04",
+                "SD01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M3.2",
+          "title": "压缩、分层与生命周期",
+          "question": "KV 能否更小、更久、更安全地存在？",
+          "capabilities": [
+            {
+              "id": "IOE-C18",
+              "title": "KV 压缩、量化与稀疏保留",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.kvcache",
+                "sys.inf.quant",
+                "sys.inf.kv",
+                "sys.hw.precision"
+              ],
+              "statement": "能比较 KV 量化（K/V 不同轴、分组、FP8/FP4）、token 驱逐/稀疏保留、低秩/跨层共享与压缩重建的误差、带宽收益和失效条件。",
+              "objective": "在长上下文与高并发下选择可验证的 KV 压缩方案，并说明它与注意力内核、精度、检索/推理任务的交互。",
+              "check": "为 128K 上下文服务比较 FP8 KV、4-bit KV 与重度驱逐方案的显存、每步带宽、质量回归与内核支持，设计联合评估。",
+              "failure": "只降 KV 位数不看 K/V 分布与 kernel；把困惑度无变化当长上下文能力无变化；叠加驱逐与量化却不做组合评估。",
+              "questions": [
+                "P05",
+                "D05",
+                "S03",
+                "S04"
+              ]
+            },
+            {
+              "id": "IOE-C19",
+              "title": "分层 KV、Offload 与缓存中心",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.kvcache",
+                "sys.inf.distributed",
+                "sys.hw.storage",
+                "sys.inf.engine"
+              ],
+              "statement": "能解释 GPU HBM→CPU 内存→NVMe/远端存储的分层 KV 缓存、传输带宽/延迟、命中与重算取舍，以及以 KV 为中心的分离架构。",
+              "objective": "评估分层 offload 或 KV 池是否值得：计算搬运时间、命中率、TTFT/TPOT 影响与故障域，避免把“容量变大”误当“服务更快”。",
+              "check": "为 100K 上下文多轮会话估算 HBM/CPU/SSD 分层 KV 的容量、PCIe/网络传输时间与预期命中率，给出何时 offload 比重新 prefill 更优。",
+              "failure": "忽略传输时间与带宽争用；把冷 KV 当热 KV；缓存中心没有元数据一致性、租户隔离或故障恢复设计。",
+              "questions": [
+                "P04",
+                "S04",
+                "SD05",
+                "D06"
+              ]
+            },
+            {
+              "id": "IOE-C20",
+              "title": "缓存生命周期、驱逐、隔离与安全",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.kvcache",
+                "sys.inf.reliability",
+                "sys.inf.serving",
+                "ev.safe.privacy"
+              ],
+              "statement": "能设计 KV/前缀缓存的生命周期：TTL、LRU/LFU/容量水位、会话绑定、租户命名空间、驱逐与失效，理解共享缓存的侧信道与泄漏风险。",
+              "objective": "在命中率、内存占用、会话一致性与安全隔离之间取得平衡，能够定义缓存清理、配额和审计证据。",
+              "check": "为多租户 API 设计前缀缓存隔离方案，说明哪些键可共享、如何防止跨租户命中/时序推断、TTL 与驱逐如何验证。",
+              "failure": "默认跨租户共享相同 system prompt 的 KV；只靠 TTL 当隔离；缓存键不含模型/精度/适配器版本导致错误复用。",
+              "questions": [
+                "FU04",
+                "S04",
+                "SD01"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "engine",
+      "title": "批处理、调度与推理引擎",
+      "short": "引擎与调度",
+      "question": "如何在请求到达、显存约束与 SLO 之间组织批处理、抢占、混合批和引擎执行？",
+      "summary": "从连续批处理、chunked prefill、抢占/公平与显存预算，到引擎请求生命周期、结构化程序执行、执行后端与选型；调度器是延迟—吞吐曲线的实际塑造者。",
+      "modules": [
+        {
+          "id": "M4.1",
+          "title": "连续批处理与请求调度",
+          "question": "哪些请求一起算、何时插入、谁来让出？",
+          "capabilities": [
+            {
+              "id": "IOE-C21",
+              "title": "连续批处理与迭代级调度",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.batching",
+                "sys.inf.serving",
+                "sys.inf.engine",
+                "sys.hw.kernels"
+              ],
+              "statement": "能解释静态批处理与迭代级连续批处理的差异、每步组批规则、批大小对 t_step 与吞吐/延迟的影响，以及 token 预算/队列的影响。",
+              "objective": "根据长度分布与 SLO 选择批处理策略与并发上限，解释吞吐上升而 TPOT 恶化或尾延迟变差的机制。",
+              "check": "用 t_step(B)=t0+αB 模型拟合实测批处理曲线，推导吞吐与 TPOT 随 B 的变化，并选出满足 TPOT SLO 的最大 B。",
+              "failure": "认为 batch 越大越好；忽略长短请求混批对步时的影响；把离线最大吞吐配置直接用于在线服务。",
+              "questions": [
+                "P02",
+                "F05",
+                "D04"
+              ]
+            },
+            {
+              "id": "IOE-C22",
+              "title": "Chunked Prefill 与混合批延迟控制",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.batching",
+                "sys.inf.kv",
+                "sys.inf.serving",
+                "core.arch.attention"
+              ],
+              "statement": "能解释 chunked prefill 如何把长提示切块并与 decode 混批，以控制 TBT/尾延迟、提升利用率，并分析切块大小与调度预算的权衡。",
+              "objective": "为长提示与流式输出并存的负载选择 chunk 大小、token 预算与优先级，预测 TTFT 与 TBT 的变化并设计压测。",
+              "check": "给定 32K prefill 与 20 个 decode 流，比较不同 chunk 大小与 mixing 策略的 TTFT/TBT/goodput，说明队头阻塞如何被缓解或转移。",
+              "failure": "认为 chunked prefill 只提升吞吐不增加 TTFT；忽略注意力二次项与 chunk 间 KV 写入；切得太碎导致调度/内核启动开销上升。",
+              "questions": [
+                "P02",
+                "S01",
+                "S02"
+              ]
+            },
+            {
+              "id": "IOE-C23",
+              "title": "抢占、优先级、公平与队列策略",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.batching",
+                "sys.inf.serving",
+                "sys.inf.reliability",
+                "fnd.eng.os"
+              ],
+              "statement": "能解释显存不足时的重算/换出抢占、FCFS/优先级/deadline/长度感知调度，以及多租户公平、队列上限与饥饿防护。",
+              "objective": "在过载与多租户环境下设计准入、排队、抢占和降级策略，避免长请求拖垮短请求或高价值请求无限等待。",
+              "check": "为混合租户负载设计队列与配额：给出并发/队列上限、优先级反转与饥饿防护、降级动作和 P99 验收指标。",
+              "failure": "单一 FCFS 队列；无上限排队导致雪崩；只按租户加权不看请求长度；抢占频繁导致重算抖动。",
+              "questions": [
+                "D04",
+                "S02",
+                "SD01"
+              ]
+            },
+            {
+              "id": "IOE-C24",
+              "title": "显存预算、KV 分配器与并发配置",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.batching",
+                "sys.inf.kv",
+                "sys.inf.engine",
+                "sys.hw.gpu"
+              ],
+              "statement": "能基于引擎的显存预算、KV 分配器、CUDA Graph 缓冲与最大序列数推导实际并发，解释 gpu_memory_utilization 等配置的代价。",
+              "objective": "配置并验证显存水位与并发，解释 OOM、频繁抢占、吞吐突降和利用率异常的因果关系。",
+              "check": "给定引擎日志与监控，重建显存账本，判定 OOM 来自权重、KV、工作区还是图捕获，并设计不牺牲 SLO 的调整。",
+              "failure": "把最大并发配到显存极限不留余量；忽略输出增长与碎片；只调 max_num_seqs 不看 KV 预算与步时。",
+              "questions": [
+                "F01",
+                "D01",
+                "S04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M4.2",
+          "title": "引擎架构与程序执行",
+          "question": "请求如何穿过引擎，何时需要改造或更换引擎？",
+          "capabilities": [
+            {
+              "id": "IOE-C25",
+              "title": "引擎请求生命周期与执行后端",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.engine",
+                "sys.inf.serving",
+                "sys.inf.batching",
+                "sys.inf.reliability"
+              ],
+              "statement": "能描述请求从 tokenize、调度、KV 分配、prefill/decode、采样、流式返回到回收的完整生命周期，以及引擎与网关/worker 的职责边界。",
+              "objective": "读懂 vLLM/SGLang/TensorRT-LLM 等引擎的架构与关键配置，定位问题发生在协议层、调度层、内核层还是控制面。",
+              "check": "画出一次流式请求的组件与状态变化，标出超时、重试、取消与断连时 KV 如何回收，并解释常见泄漏/悬挂的来源。",
+              "failure": "把引擎当黑盒只调参数；忽略取消/断连后的 KV 回收与队列状态；混淆网关重试与服务端幂等。",
+              "questions": [
+                "P02",
+                "S06",
+                "SD01"
+              ]
+            },
+            {
+              "id": "IOE-C26",
+              "title": "结构化程序执行、约束解码与 RadixAttention",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.engine",
+                "sys.inf.kv",
+                "app.prompt.structured",
+                "sys.inf.serving"
+              ],
+              "statement": "能解释 SGLang 类前端 DSL、RadixAttention 前缀复用与 JSON Schema/正则约束解码的机制、开销与并行分支收益。",
+              "objective": "为 Agent/结构化输出负载设计程序级执行与缓存复用方案，验证语法正确性、延迟与缓存命中收益。",
+              "check": "对多分支工具调用与 JSON 输出负载，估算共享前缀节省、约束编译/掩码开销和并发调度收益，并设计回退。",
+              "failure": "把约束解码当零成本；忽略复杂语法的每步掩码与状态机开销；前端并行分支不做缓存/限流控制。",
+              "questions": [
+                "P01",
+                "SD01",
+                "SD03"
+              ]
+            },
+            {
+              "id": "IOE-C27",
+              "title": "引擎选型、模块化与硬件适配",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.engine",
+                "sys.hw.compilers",
+                "sys.hw.accelerators",
+                "fnd.eng.os"
+              ],
+              "statement": "能比较 vLLM、SGLang、TensorRT-LLM、厂商引擎与自研 runtime 的能力边界、扩展点、硬件支持与运维成本，做出条件化选型。",
+              "objective": "为团队选择或组合推理栈，明确必须自研的部分、上游贡献策略、版本兼容与回退路径，避免重复造轮子或锁死单一厂商。",
+              "check": "为“多模型、多硬件、多租户、长上下文”的服务写选型备忘录：列出硬需求、候选引擎、缺口、试点指标与迁移成本。",
+              "failure": "按 star 数/单次 benchmark 选引擎；忽略版本升级与上游分叉成本；所有需求都靠改开源引擎解决。",
+              "questions": [
+                "SD04",
+                "S06",
+                "FU06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quant",
+      "title": "量化、压缩与精度治理",
+      "short": "量化与精度",
+      "question": "如何降低权重、激活、KV 与计算精度/规模，同时使误差可控、内核可用、质量可验收？",
+      "summary": "从量化映射/校准、GPTQ/AWQ/SmoothQuant 与 FP8/FP4 路径，到 KV 量化、稀疏/蒸馏和上线质量门禁；核心是“位宽—误差—带宽/算力—内核—质量”的联合账本。",
+      "modules": [
+        {
+          "id": "M5.1",
+          "title": "量化算法与低精度系统",
+          "question": "算子如何映射到低位、误差从哪里来、硬件能否加速？",
+          "capabilities": [
+            {
+              "id": "IOE-C28",
+              "title": "量化映射、粒度与校准",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.quant",
+                "sys.hw.precision",
+                "sys.inf.kv",
+                "fnd.math.linear"
+              ],
+              "statement": "能写出仿射/对称/非对称量化与反量化公式，区分 per-tensor/channel/group、scale/zero、校准统计与舍入误差来源。",
+              "objective": "根据权重/激活/KV 的分布选择粒度、映射与校准集，手算有效位宽、压缩率与误差界。",
+              "check": "手算 4-bit 分组量化含 scale/zero 的有效位宽与 7B 模型权重体积，比较 per-channel 与 group=128 的量化误差来源。",
+              "failure": "忽略元数据与分组开销；用极小校准集或错误分布；把量化误差当无偏噪声；不区分权重、激活与 KV 的敏感度。",
+              "questions": [
+                "P05",
+                "D05",
+                "S03"
+              ]
+            },
+            {
+              "id": "IOE-C29",
+              "title": "权重量化 GPTQ/AWQ 与离群值处理",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.quant",
+                "core.arch.block",
+                "sys.hw.gpu",
+                "sys.hw.precision"
+              ],
+              "statement": "能解释 GPTQ 的逐层 Hessian/误差补偿、AWQ 的激活感知缩放与 GPTQ/AWQ 在 W4A16 下的适用阶段，识别离群通道与校准集偏移。",
+              "objective": "比较权重后训练量化方法并选择适合 decode 带宽受限场景的方案，解释精度、内核与吞吐的联合取舍。",
+              "check": "给定 7B/70B 模型与代码/多语言/长上下文流量，选择 GPTQ 或 AWQ、分组和校准集，设计困惑度+任务+长上下文评估并预测 decode 收益。",
+              "failure": "认为 4-bit 必然带来 4 倍端到端加速；只测 WikiText 困惑度；忽略反量化内核与 batch 大小；校准集与线上分布不匹配。",
+              "questions": [
+                "P05",
+                "S03"
+              ]
+            },
+            {
+              "id": "IOE-C30",
+              "title": "W8A8、FP8 与 KV 量化",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.quant",
+                "sys.inf.kv",
+                "sys.hw.precision",
+                "sys.hw.kernels"
+              ],
+              "statement": "能比较 SmoothQuant/W8A8、FP8 权重/激活量化、KV 量化在精度、动态范围、内核与硬件上的差异，解释 prefill 与 decode 的不同收益。",
+              "objective": "为混合负载选择权重/激活/KV 精度组合，并设计校准、scale 更新、长上下文与精度回归验证。",
+              "check": "为 70B 服务选择 BF16、FP8 W8A8、FP8 KV 与 4-bit KV 的组合，计算权重/KV 字节、带宽收益和可能的质量回退点。",
+              "failure": "把 FP8 当作与 BF16 同样数值行为；忽略 scale/校准、KV 离群与长上下文退化；W4A16 对计算受限 prefill 预期过高。",
+              "questions": [
+                "P05",
+                "D05",
+                "S03"
+              ]
+            },
+            {
+              "id": "IOE-C31",
+              "title": "FP4/NVFP4、W4A8KV4 与硬件协同",
+              "importance": "advanced",
+              "rating": [
+                0,
+                0,
+                1,
+                3
+              ],
+              "topics": [
+                "sys.inf.quant",
+                "sys.hw.precision",
+                "sys.hw.gpu",
+                "sys.inf.kv"
+              ],
+              "statement": "能解释 E2M1 块缩放、NVFP4/MXFP4、W4A8KV4 与 QServe/TensorBridge 类系统协同，识别 Hopper/Blackwell 代际差异与反量化指令预算。",
+              "objective": "评估 4-bit 权重/激活/KV 在目标硬件上的真实收益与移植成本，避免被“位宽降低=吞吐提升”的线性外推误导。",
+              "check": "比较 Blackwell NVFP4 与 Hopper 上模拟/桥接 4-bit 路径的显存、带宽、内核与质量差异，给出回退与选型条件。",
+              "failure": "忽略硬件缺 FP4 Tensor Core、块缩放元数据与反量化指令；把研究内核在单 shape 的收益外推到服务负载。",
+              "questions": [
+                "P05",
+                "D05",
+                "FU02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M5.2",
+          "title": "压缩收益与质量门禁",
+          "question": "压缩是否真的更省/更快，质量是否守住？",
+          "capabilities": [
+            {
+              "id": "IOE-C32",
+              "title": "压缩与系统收益评估",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.quant",
+                "sys.hw.measure",
+                "sys.inf.serving",
+                "sys.hw.kernels"
+              ],
+              "statement": "能把压缩率转换为显存、带宽、并发、吞吐与成本收益，识别反量化、内核与 batch 大小导致的收益吞没。",
+              "objective": "设计压缩方案的端到端收益账本与实验矩阵，判断何时仅省显存、何时真正改善 SLO/成本。",
+              "check": "对 W4A16、W8A8、FP8 KV、4-bit KV 四种方案分别推导理论字节收益，并与实测吞吐/显存/成本对比解释差距。",
+              "failure": "只看模型体积下降；不测预填充/解码两阶段；忽略低 batch 到高 batch 的瓶颈切换与内核回退。",
+              "questions": [
+                "F04",
+                "D05",
+                "FU01",
+                "FU05"
+              ]
+            },
+            {
+              "id": "IOE-C33",
+              "title": "量化质量评估、长上下文回退与发布门禁",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.quant",
+                "ev.eval.context",
+                "ev.eval.stats",
+                "ev.eval.generation",
+                "sys.inf.serving"
+              ],
+              "statement": "能设计覆盖困惑度、下游能力、长上下文、推理/Agent、多语言/代码/多模态与生成稳定性的量化评估，并设定统计上可判定的发布门禁。",
+              "objective": "为量化/稀疏/蒸馏改动建立分层质量回归、灰度与自动回退，避免平均值正常但关键能力静默退化。",
+              "check": "给定 FP8/INT4 量化模型与基线，设计不少于五层的评估卡与样本量，列出通过阈值、失败样例归因和回退条件。",
+              "failure": "只看 PPL 或单一榜单；评测样本太少无法检测关键能力回退；用同一测试集调校准与验收造成泄漏。",
+              "questions": [
+                "S03",
+                "SD06",
+                "FU05"
+              ]
+            },
+            {
+              "id": "IOE-C34",
+              "title": "稀疏化、蒸馏与高效结构压缩",
+              "importance": "advanced",
+              "rating": [
+                0,
+                0,
+                1,
+                3
+              ],
+              "topics": [
+                "core.arch.efficient",
+                "sys.inf.quant",
+                "sys.hw.precision",
+                "sys.hw.kernels"
+              ],
+              "statement": "能区分结构化/非结构化稀疏、蒸馏与剪枝、线性/稀疏注意力等压缩路径的机制、硬件收益条件与质量风险。",
+              "objective": "判断某类模型压缩是否能在目标硬件上转化为端到端收益，并设计与量化/投机组合的验证。",
+              "check": "比较 2:4 稀疏、MoE 稀疏激活、蒸馏小模型与线性注意力在 decode/prefill、显存和质量上的取舍，指出各自失败条件。",
+              "failure": "把算法 FLOPs 下降等同于硬件加速；忽略稀疏格式/内核支持；蒸馏/剪枝后只测通用能力不测目标分布。",
+              "questions": [
+                "S03",
+                "FU05",
+                "SD06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "decode",
+      "title": "解码加速与模型—系统协同",
+      "short": "解码与协同",
+      "question": "如何用投机、并行、高效注意力与场景化协同减少串行解码与长上下文/多模态成本？",
+      "summary": "在不改变目标分布（或有明确质量边界）的前提下，用草稿/验证、树/并行解码、MTP、稀疏/线性注意力、上下文并行、推理/Agent 调度与多模态/扩散优化降低端到端成本。",
+      "modules": [
+        {
+          "id": "M6.1",
+          "title": "投机解码与草稿家族",
+          "question": "如何用一次验证换多步生成，收益条件是什么？",
+          "capabilities": [
+            {
+              "id": "IOE-C35",
+              "title": "投机解码理论、接受率与分布保持",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.spec",
+                "sys.inf.kv",
+                "core.arch.attention",
+                "fnd.math.probability"
+              ],
+              "statement": "能解释草稿-验证、拒绝采样/典型接受、树验证与 KV 回滚，推导接受率、期望接受长度与加速比对草稿成本的依赖。",
+              "objective": "判断某负载/模型/批大小下投机是否可能盈利，并说明严格分布保持与贪心验证的边界。",
+              "check": "手算 α=0.7、γ=4 的期望接受 token 与加速比，并分析草稿成本/验证边际成本上升时收益何时转负。",
+              "failure": "认为投机永远保持分布或永远加速；忽略草稿成本、验证形状与批大小；把接受率等同于端到端加速比。",
+              "questions": [
+                "P03",
+                "D03",
+                "S02"
+              ]
+            },
+            {
+              "id": "IOE-C36",
+              "title": "草稿模型家族：Medusa/EAGLE/Lookahead/MTP",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.spec",
+                "core.arch.block",
+                "sys.inf.engine",
+                "sys.hw.gpu"
+              ],
+              "statement": "能比较独立草稿、Medusa 多头、EAGLE 特征级、Lookahead/检索/后缀与 MTP 的候选来源、训练成本、缓存/树验证需求与适用负载。",
+              "objective": "为代码补全、对话、推理或 Agent 负载选择草稿来源，说明训练/适配成本与维护边界。",
+              "check": "比较 EAGLE-3、Medusa、Suffix/REST 与 MTP 在短请求/长输出/高并发下的接受率、树大小、训练成本与预计加速。",
+              "failure": "只看论文加速倍数；忽略训练数据与目标模型耦合；在高 batch 或长上下文下默认投机有收益。",
+              "questions": [
+                "P06",
+                "D03",
+                "S02"
+              ]
+            },
+            {
+              "id": "IOE-C37",
+              "title": "投机解码的服务集成与经济学",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.spec",
+                "sys.inf.batching",
+                "sys.inf.serving",
+                "sys.inf.engine"
+              ],
+              "statement": "能把投机解码与连续批处理、CUDA Graph、量化、PD、前缀缓存与自适应步数结合，解释批大小/接受率/草稿成本对 goodput 的影响。",
+              "objective": "在生产服务中设计投机的开关、按 batch 分档、监控与回退，避免吞吐/延迟或质量回退。",
+              "check": "给定线上批大小分布与接受率，模拟固定/自适应 γ 的吞吐与 TPOT，设计分档策略、SLO 护栏与自动关闭条件。",
+              "failure": "静态 γ 用到底；只测单流延迟；忽略投机 token 对流式输出/计费/评测口径的影响；不监控接受率漂移。",
+              "questions": [
+                "P06",
+                "S02",
+                "D03",
+                "FU05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M6.2",
+          "title": "长上下文与高效结构",
+          "question": "长上下文和注意力替代结构如何改变服务成本？",
+          "capabilities": [
+            {
+              "id": "IOE-C38",
+              "title": "高效注意力、稀疏/线性注意力与结构协同",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "core.arch.efficient",
+                "sys.hw.kernels",
+                "sys.inf.kv",
+                "core.arch.attention"
+              ],
+              "statement": "能比较 MHA/GQA/MLA、滑动窗口、稀疏/线性/混合注意力、状态空间模型在复杂度、KV 需求、内核成熟度与能力上的差异。",
+              "objective": "评估新注意力/序列模型能否在目标硬件与任务上降低 prefill/KV 成本，识别“算法 FLOPs 更低但硬件更慢”的反例。",
+              "check": "对 128K 长上下文模型比较完整注意力、滑动窗口/稀疏与线性注意力的 KV、FLOPs、内核支持与长上下文任务质量。",
+              "failure": "把 O(N) FLOPs 当一定更快；忽略递归状态/固定窗口造成的信息瓶颈、内核缺失和批处理效率；不做长上下文任务评估。",
+              "questions": [
+                "P02",
+                "S01",
+                "SD05",
+                "FU05"
+              ]
+            },
+            {
+              "id": "IOE-C39",
+              "title": "长上下文推理、上下文并行与压缩",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.distributed",
+                "sys.inf.kv",
+                "core.arch.position",
+                "sys.inf.kvcache"
+              ],
+              "statement": "能解释长上下文的 prefill 二次注意力成本、KV 容量墙、上下文并行/分块流水、位置外推与上下文压缩/检索替代。",
+              "objective": "为 100K–1M token 服务选择并行、分块、KV 压缩与 RAG/压缩上下文策略，估算 TTFT、TPOT 与显存上限。",
+              "check": "为 1M token 分析请求设计上下文并行、KV 量化/分层与 chunked prefill 组合，手算每卡 KV 与关键传输量。",
+              "failure": "只增加 GPU 不拆 prefill/上下文；忽略位置编码在超训练长度上的退化；把上下文截断/压缩当无损。",
+              "questions": [
+                "SD05",
+                "S04",
+                "D06"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M6.3",
+          "title": "推理、Agent 与多模态负载",
+          "question": "长思考、多轮会话与多模态生成如何改变服务形态？",
+          "capabilities": [
+            {
+              "id": "IOE-C40",
+              "title": "推理模型与 Test-Time Scaling 服务调度",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.reasoning",
+                "core.reasoning.tts",
+                "sys.inf.serving",
+                "sys.inf.reliability"
+              ],
+              "statement": "能刻画长 CoT、并行采样、树搜索、验证器与多轮 Agent 的请求树和长度/并发分布，解释任务级延迟、KV 生命周期与资源放大。",
+              "objective": "为推理/Agent 服务设计预算、并发、缓存、取消与调度策略，在准确率、延迟与成本之间做可验证取舍。",
+              "check": "为“每题并行采样 16 条 + 验证 + 重试”的推理服务估算 token 放大、KV 峰值、尾延迟与每有效答案成本，并设计取消/降级策略。",
+              "failure": "沿用单轮问答的 SLO 与容量模型；忽略分支共享前缀/独立 suffix、取消后的 KV 释放、验证器排队和长尾答案。",
+              "questions": [
+                "S02",
+                "SD02",
+                "FU03"
+              ]
+            },
+            {
+              "id": "IOE-C41",
+              "title": "多模态、扩散与流式生成服务优化",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.multimodal",
+                "core.arch.diffusion",
+                "core.mm.vlm",
+                "sys.inf.serving"
+              ],
+              "statement": "能拆解视觉编码器、语言模型、扩散/语音生成与全模态流式管线的计算/内存/缓存结构，识别 EPD 分离、扩散步并行与编码器复用机会。",
+              "objective": "为 VLM、文生图/视频、语音等负载设计服务拓扑、批处理、量化、并行与流式交付方案，并守住生成质量。",
+              "check": "为多模态对话与视频生成混合负载画出阶段流水线，估算各阶段资源占比、缓存复用与延迟预算，给出 PD/EPD 与并行选择。",
+              "failure": "把多模态请求当纯文本请求；忽略图像/视频 token 数、编码器排队、扩散多步迭代与生成结果的非确定性。",
+              "questions": [
+                "SD03",
+                "SD05",
+                "S05"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "distributed",
+      "title": "分布式推理与大规模服务",
+      "short": "分布式与服务",
+      "question": "如何跨 GPU、节点、专家与资源池扩展推理，同时控制通信、路由、缓存与尾延迟？",
+      "summary": "覆盖 TP/PP/EP、PD 分离与资源配比、KV 传输与缓存中心、缓存感知路由与弹性、MoE 专家并行、长上下文并行及多模型/多 LoRA 复用。",
+      "modules": [
+        {
+          "id": "M7.1",
+          "title": "模型并行与 PD 分离",
+          "question": "模型如何跨卡切分，prefill 与 decode 是否应分池？",
+          "capabilities": [
+            {
+              "id": "IOE-C42",
+              "title": "推理 TP/PP/EP 与通信瓶颈",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.distributed",
+                "sys.hw.accelerators",
+                "sys.inf.engine",
+                "sys.hw.gpu"
+              ],
+              "statement": "能解释推理张量并行、流水并行与专家并行的切分方式、每步通信（all-reduce/all-to-all）与延迟/带宽代价，比较单机 NVLink 与跨节点网络。",
+              "objective": "为模型规模、延迟与成本约束选择并行策略与副本数，解释通信为何使 decode 扩卡收益递减。",
+              "check": "为 70B/400B 模型比较 1/2/4/8 卡 TP 与 PP 的单步延迟、通信量和吞吐，手算跨节点 all-reduce 时间并选择配置。",
+              "failure": "认为卡越多越快；忽略每次 decode 的 TP 通信、跨节点带宽与延迟；把训练并行经验直接套到低 batch decode。",
+              "questions": [
+                "P04",
+                "D06",
+                "S05"
+              ]
+            },
+            {
+              "id": "IOE-C43",
+              "title": "Prefill-Decode 分离与资源池配比",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.distributed",
+                "sys.inf.serving",
+                "sys.inf.kv",
+                "sys.hw.accelerators"
+              ],
+              "statement": "能解释 PD 分离如何隔离 prefill 的算力密集与 decode 的带宽密集，理解 KV 传输、配比、调度与 goodput 收益条件及代价。",
+              "objective": "根据输入/输出长度比、SLO 与硬件，规划 P/D 池比例与扩缩策略，判断何时不应分离。",
+              "check": "为长输入短输出与短输入长输出两种负载分别估算 PD 比例、KV 传输开销、TTFT/TPOT 与每 GPU goodput，给出是否分离的结论。",
+              "failure": "把 PD 分离当无条件最优；忽略 KV 传输与两池失衡；decode 池空闲/prefill 池排队仍坚持静态配比。",
+              "questions": [
+                "P04",
+                "D06",
+                "FU03",
+                "SD02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M7.2",
+          "title": "KV 传输、路由与弹性",
+          "question": "请求和 KV 如何在实例、池与集群间流动？",
+          "capabilities": [
+            {
+              "id": "IOE-C44",
+              "title": "KV 传输、缓存中心与分布式前缀复用",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.distributed",
+                "sys.inf.kvcache",
+                "sys.hw.storage",
+                "fnd.eng.networks"
+              ],
+              "statement": "能比较 P2P KV 传输、集中式 KV 池/缓存中心与分层存储的架构、协议、带宽/延迟、元数据、一致性与故障处理。",
+              "objective": "为多实例/多轮 Agent 服务设计 KV 传输或缓存复用方案，判断网络与存储成本是否小于重算收益。",
+              "check": "估算 32K KV 在 100Gbps 网络/PCIe/NVMe 上的传输时间，比较重算 prefill 与取回 KV 的盈亏平衡点。",
+              "failure": "忽略网络带宽/延迟与序列化；把 KV 当免费共享；没有版本/租户/失效控制；故障时无法重算回退。",
+              "questions": [
+                "P04",
+                "S04",
+                "SD05"
+              ]
+            },
+            {
+              "id": "IOE-C45",
+              "title": "缓存感知路由、负载均衡与多实例弹性",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.distributed",
+                "sys.inf.serving",
+                "sys.inf.reliability",
+                "fnd.eng.networks"
+              ],
+              "statement": "能解释缓存感知路由、会话粘性、负载均衡、副本扩缩与 PD 感知路由的权衡，避免热点、缓存失效与路由抖动。",
+              "objective": "设计多实例路由策略，使前缀命中、队列长度、KV 水位、硬件/模型版本与租户配额共同参与决策，并能处理故障转移。",
+              "check": "给定多副本热点与前缀命中日志，评估轮询/最少负载/缓存感知/前缀感知路由的 goodput、命中率与 P99，并设计会话迁移。",
+              "failure": "只按请求数轮询或只按缓存命中；忽略副本负载与 KV 水位；扩缩容导致粘性会话与缓存全部失效。",
+              "questions": [
+                "P04",
+                "SD01",
+                "SD04",
+                "S04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M7.3",
+          "title": "MoE、长上下文与多模型复用",
+          "question": "当模型/专家/适配器比 GPU 多时如何服务？",
+          "capabilities": [
+            {
+              "id": "IOE-C46",
+              "title": "MoE 推理、专家并行与专家缓存",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.moe",
+                "core.arch.moe",
+                "sys.hw.accelerators",
+                "sys.inf.distributed"
+              ],
+              "statement": "能解释 MoE 推理的 all-to-all、专家负载均衡、冗余/迁移、专家分页与 attention–expert 解耦，分析为何总参数大但激活参数小不等价于低成本。",
+              "objective": "为大 MoE 服务选择 EP/专家并行、专家放置与缓存策略，识别专家不均衡、通信与尾延迟瓶颈。",
+              "check": "为 671B/37B 激活 MoE 估算专家显存、每 token 通信与 EP 配置，比较单机与跨机 EP 的吞吐/尾延迟和失败域。",
+              "failure": "按激活参数估算总显存；忽略 all-to-all 与专家热点；把稀疏算力当零成本；不做专家冗余与故障回退。",
+              "questions": [
+                "S05",
+                "D06",
+                "SD02"
+              ]
+            },
+            {
+              "id": "IOE-C47",
+              "title": "多模型、多 LoRA 与统计复用",
+              "importance": "elective",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "sys.inf.serving",
+                "sys.inf.batching",
+                "core.posttrain.peft",
+                "sys.inf.engine"
+              ],
+              "statement": "能比较整模型独占、时间复用、空间共置、统计复用、sleep mode 与多 LoRA/适配器批处理的显存、切换、命中与隔离代价。",
+              "objective": "在多模型/多租户平台中决定哪些模型共置、哪些适配器合并批处理，保证 SLO 隔离与成本可控。",
+              "check": "为 20 个 LoRA 与 3 个基座模型设计服务拓扑：显存、批处理、适配器缓存、切换开销、隔离与扩缩策略。",
+              "failure": "把所有适配器当独立模型；忽略适配器热度和 KV/显存碎片；共置后不测噪声邻居与 P99；切换成本只算权重。",
+              "questions": [
+                "SD03",
+                "SD01",
+                "FU03"
+              ]
+            },
+            {
+              "id": "IOE-C48",
+              "title": "弹性扩缩、容量调度与预热池",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.distributed",
+                "sys.inf.serving",
+                "sys.inf.reliability",
+                "sys.inf.engine"
+              ],
+              "statement": "能根据排队、KV 水位、请求阶段与租户配额设计扩缩触发、预热池、实例放置和容量隔离，解释缩容/扩容滞后对 SLO 的影响。",
+              "objective": "为突发流量设计可验证的弹性策略与预热机制，避免扩容器冷启动或缩容驱逐缓存造成 P99 恶化。",
+              "check": "为峰值系数 5 的突发负载设计触发阈值、预热实例数、缩容延迟与冷却窗口，并用开环压测验证。",
+              "failure": "按 GPU 利用率单一指标扩缩；忽略加载/图捕获/缓存预热时间；频繁抖动缩容；扩缩后不验证 SLO 与单位成本。",
+              "questions": [
+                "SD01",
+                "SD04",
+                "S06",
+                "S02"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "serving",
+      "title": "容量、可靠性、经济性与技术判断",
+      "short": "服务与经济",
+      "question": "如何在峰值、故障、多租户与长期演进中守住 SLO、质量、安全与单位成本？",
+      "summary": "从排队/准入、容量与 PD 配比、TCO/能源，到冷启动、更新回滚、故障降级、确定性、多租户隔离与机密推理，最后回到硬件/模型选型、自动调优与路线判断。",
+      "modules": [
+        {
+          "id": "M8.1",
+          "title": "排队、容量与单位成本",
+          "question": "需要多少副本、怎样的余量，每百万 token 到底多少钱？",
+          "capabilities": [
+            {
+              "id": "IOE-C49",
+              "title": "排队、批处理曲线、准入与降级",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.serving",
+                "sys.hw.measure",
+                "sys.inf.reliability",
+                "sys.inf.reasoning"
+              ],
+              "statement": "能用 Little 定律、M/M/1、M/G/1 与批处理服务模型估算等待和副本数，解释突发、队头阻塞、利用率阈值、准入与背压。",
+              "objective": "为在线服务设置并发、队列上限、限流与降级策略，在过载时保护 SLO 不雪崩。",
+              "check": "给定到达率、服务时间分布与 P99 目标，手算副本数/等待时间，并用开环压测验证排队拐点与降级阈值。",
+              "failure": "套用固定 70% 利用率阈值；忽略服务时间方差与突发；把超过容量的请求无限排队；降级后不跟踪体验。",
+              "questions": [
+                "D04",
+                "F05",
+                "SD01",
+                "FU03"
+              ]
+            },
+            {
+              "id": "IOE-C50",
+              "title": "容量规划、峰值系数与 PD 配比",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.serving",
+                "sys.hw.measure",
+                "sys.hw.storage",
+                "sys.inf.distributed"
+              ],
+              "statement": "能从日请求、长度分布、峰值系数与单副本 goodput 推导 GPU/副本、PD 配比、N+1 冗余与 KV/存储约束，并做敏感性分析。",
+              "objective": "产出可审计的容量模型，明确假设、置信区间、瓶颈资源与扩缩阈值，避免按平均 QPS 拍脑袋扩容。",
+              "check": "为日 1 亿请求、P95 TTFT/TPOT 约束的服务核算峰值 QPS、goodput、GPU 数与每 copy token 成本，并给出三档敏感性。",
+              "failure": "用离线最大吞吐代替 SLO 下 goodput；忽略峰值与冗余；只算算力不算 KV/网络/存储；容量假设不随模型/长度更新。",
+              "questions": [
+                "F05",
+                "D06",
+                "SD02",
+                "SD04"
+              ]
+            },
+            {
+              "id": "IOE-C51",
+              "title": "TCO、单位有效 token 成本与能源",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.serving",
+                "sys.hw.measure",
+                "sys.inf.edge",
+                "fnd.math.calculus"
+              ],
+              "statement": "能把 GPU 租用/折旧、能耗/PUE、存储、网络、空闲与失败重试拆成单位有效 token 成本，并分析功率/热/碳排放约束。",
+              "objective": "比较精度、硬件、调度与部署方案的 TCO，识别“更快但更贵/更耗电”与“省显存但不省成本”的方案。",
+              "check": "比较 BF16/FP8/FP4、按需/预留 GPU 与跨区域部署的每百万有效 token 成本，说明利用率、能耗与失败率敏感性。",
+              "failure": "把 GPU 标价除以峰值吞吐；忽略空闲/冗余/失败/重试与能耗；不同硬件/精度口径混比。",
+              "questions": [
+                "D05",
+                "D06",
+                "FU05",
+                "SD04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M8.2",
+          "title": "可靠性、隔离与确定性",
+          "question": "故障、更新、多租户和数值差异如何不让服务失守？",
+          "capabilities": [
+            {
+              "id": "IOE-C52",
+              "title": "冷启动、模型加载、更新与回滚",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.reliability",
+                "sys.hw.storage",
+                "sys.inf.engine",
+                "sys.inf.serving"
+              ],
+              "statement": "能分析模型加载/权重分片、图捕获/编译、缓存预热与 Pod 调度造成的冷启动，比较蓝绿/金丝雀/滚动更新与回滚的代价。",
+              "objective": "设计冷启动预算、实例预热、版本化模型/适配器与无损回滚，避免扩缩容时延迟雪崩或新版本质量事故。",
+              "check": "为自动扩缩的 70B 服务制定冷启动预算：加载/捕获/预热时间、缓冲实例、预热池与回滚步骤，并计算扩容响应时间。",
+              "failure": "忽略冷启动与图捕获，把扩容当秒级；更新时清空所有缓存造成惊群；没有版本/配置回滚或兼容性验证。",
+              "questions": [
+                "S06",
+                "SD01",
+                "SD04"
+              ]
+            },
+            {
+              "id": "IOE-C53",
+              "title": "故障降级、重试、确定性与一致性",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.reliability",
+                "sys.hw.measure",
+                "sys.inf.serving",
+                "sys.inf.distributed"
+              ],
+              "statement": "能设计超时/重试/熔断/降级与故障隔离，理解推理非确定性的来源（内核归约、浮点、batch/并行、采样）及其对评估与 RL 的影响。",
+              "objective": "在故障与变化中保持可接受的体验和一致的评估/训练信号，明确“确定性”需要付出的性能代价。",
+              "check": "列出慢卡、KV 传输失败、副本过载与版本升级四类故障的检测、止损、降级与恢复步骤，并设计确定性回归。",
+              "failure": "重试风暴压垮服务；静默降级不告知；把不同 batch/内核结果差异当模型变化；为确定性牺牲全部吞吐而不评估收益。",
+              "questions": [
+                "S06",
+                "SD02",
+                "FU03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "M8.3",
+          "title": "隔离、安全与技术判断",
+          "question": "多租户/机密场景如何隔离，何时押注新硬件或新方法？",
+          "capabilities": [
+            {
+              "id": "IOE-C54",
+              "title": "多租户隔离、缓存安全与机密推理",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.reliability",
+                "sys.inf.kvcache",
+                "sys.hw.accelerators",
+                "ev.safe.privacy"
+              ],
+              "statement": "能解释推理多租户的显存/算力/缓存/日志隔离，前缀缓存侧信道与提示泄漏，机密计算/加密推理的安全收益与性能开销。",
+              "objective": "在共享 GPU 与缓存的服务中落地租户隔离、配额、清理与审计；为机密推理量化性能/安全边界。",
+              "check": "为金融/医疗多租户平台设计隔离矩阵：哪些模型/缓存可共享、如何配额与清理、机密推理的性能开销与降级。",
+              "failure": "把逻辑租户当物理隔离；共享 KV 不清理；忽略缓存时序/前缀泄漏；机密计算只测正确性不测吞吐与延迟。",
+              "questions": [
+                "FU04",
+                "SD01",
+                "SD04",
+                "S03"
+              ]
+            },
+            {
+              "id": "IOE-C55",
+              "title": "硬件/模型选型、自动调优与路线判断",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                4
+              ],
+              "topics": [
+                "sys.inf.engine",
+                "sys.hw.accelerators",
+                "sys.hw.autokernel",
+                "sys.hw.measure"
+              ],
+              "statement": "能综合 SLO、质量、容量、TCO、可靠性与生态成熟度评估硬件/模型/引擎路线，用自动剖析与配置搜索建立持续优化闭环。",
+              "objective": "在不确定与快速变化的硬件/模型环境中做出可退出、可验证的技术判断，并组织持续基准与配置回归。",
+              "check": "为一个未来 12 个月的推理平台写路线备忘录：候选硬件/引擎/量化/解码方案、试点矩阵、停止条件、预算与迁移风险。",
+              "failure": "追新不看成熟度；只做一次性 benchmark 不做持续回归；把厂商/论文峰值当自身负载收益；没有停止条件与退出路径。",
+              "questions": [
+                "FU02",
+                "FU06",
+                "FU05",
+                "SD06"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "graph": {
+    "edges": [
+      {
+        "from": "IOE-C01",
+        "to": "IOE-C02",
+        "type": "hard",
+        "why": "先知道请求长度/到达分布，才能定义合理 SLO 与分桶口径。"
+      },
+      {
+        "from": "IOE-C01",
+        "to": "IOE-C03",
+        "type": "soft",
+        "why": "负载中的输入/输出长度决定 prefill/decode 的计算与内存形态。"
+      },
+      {
+        "from": "IOE-C02",
+        "to": "IOE-C06",
+        "type": "hard",
+        "why": "没有明确 SLO 与口径，基准无法判断“更快”是否有效。"
+      },
+      {
+        "from": "IOE-C03",
+        "to": "IOE-C04",
+        "type": "hard",
+        "why": "计算图与 KV 生成机制是显存账本的前提。"
+      },
+      {
+        "from": "IOE-C03",
+        "to": "IOE-C05",
+        "type": "hard",
+        "why": "算术强度与字节量是 roofline 与瓶颈判断的输入。"
+      },
+      {
+        "from": "IOE-C04",
+        "to": "IOE-C05",
+        "type": "soft",
+        "why": "容量约束常与算力/带宽共同决定实际可达性能。"
+      },
+      {
+        "from": "IOE-C05",
+        "to": "IOE-C07",
+        "type": "hard",
+        "why": "先有性能模型，刻画 trace 时才知道该验证哪些分解假设。"
+      },
+      {
+        "from": "IOE-C06",
+        "to": "IOE-C07",
+        "type": "soft",
+        "why": "可复现基准与统计方法保证归因不是偶然噪声。"
+      },
+      {
+        "from": "IOE-C05",
+        "to": "IOE-C08",
+        "type": "hard",
+        "why": "理解 roofline 与访存瓶颈后才能读懂 GPU 存储层次与代际差异。"
+      },
+      {
+        "from": "IOE-C03",
+        "to": "IOE-C11",
+        "type": "hard",
+        "why": "Attention/GEMM 内核分析依赖 prefill/decode 计算图与 KV 读取模型。"
+      },
+      {
+        "from": "IOE-C04",
+        "to": "IOE-C15",
+        "type": "hard",
+        "why": "KV 容量公式是显存治理与并发上限的起点。"
+      },
+      {
+        "from": "IOE-C08",
+        "to": "IOE-C11",
+        "type": "hard",
+        "why": "内核分块、occupancy 与 Tensor Core 约束要建立在 GPU 架构上。"
+      },
+      {
+        "from": "IOE-C08",
+        "to": "IOE-C10",
+        "type": "hard",
+        "why": "数值格式的硬件路径与累加规则依赖 Tensor Core 与代际能力。"
+      },
+      {
+        "from": "IOE-C10",
+        "to": "IOE-C11",
+        "type": "soft",
+        "why": "低精度内核的布局、缩放与累加决定 attention/GEMM 实现细节。"
+      },
+      {
+        "from": "IOE-C11",
+        "to": "IOE-C12",
+        "type": "hard",
+        "why": "理解内核 IO 与访问模式才能合理选择 attention 后端。"
+      },
+      {
+        "from": "IOE-C12",
+        "to": "IOE-C13",
+        "type": "soft",
+        "why": "知识后端与动态形状影响图捕获和编译策略。"
+      },
+      {
+        "from": "IOE-C11",
+        "to": "IOE-C14",
+        "type": "soft",
+        "why": "自动调优的对象是内核实现与 shape 配置，需要内核分析能力。"
+      },
+      {
+        "from": "IOE-C08",
+        "to": "IOE-C16",
+        "type": "soft",
+        "why": "分页分配与碎片最终体现为显存容量与内核访存效率。"
+      },
+      {
+        "from": "IOE-C15",
+        "to": "IOE-C16",
+        "type": "hard",
+        "why": "先能计算 KV 容量，才能分析分页分配与碎片/抢占。"
+      },
+      {
+        "from": "IOE-C16",
+        "to": "IOE-C17",
+        "type": "hard",
+        "why": "前缀复用依赖分页 KV 的块共享、引用计数与生命周期。"
+      },
+      {
+        "from": "IOE-C17",
+        "to": "IOE-C18",
+        "type": "soft",
+        "why": "缓存复用与压缩都在 KV 容量/带宽约束下取舍。"
+      },
+      {
+        "from": "IOE-C15",
+        "to": "IOE-C18",
+        "type": "hard",
+        "why": "KV 压缩的收益与误差建立在按 token 容量公式上。"
+      },
+      {
+        "from": "IOE-C17",
+        "to": "IOE-C19",
+        "type": "soft",
+        "why": "前缀缓存命中率决定分层/远端 KV 缓存是否值得。"
+      },
+      {
+        "from": "IOE-C18",
+        "to": "IOE-C19",
+        "type": "soft",
+        "why": "压缩 KV 会影响分层缓存的容量、传输带宽与命中策略。"
+      },
+      {
+        "from": "IOE-C17",
+        "to": "IOE-C20",
+        "type": "hard",
+        "why": "前缀缓存共享引入驱逐、失效与跨租户隔离问题。"
+      },
+      {
+        "from": "IOE-C16",
+        "to": "IOE-C20",
+        "type": "hard",
+        "why": "缓存回收与抢占必须遵守生命周期与隔离边界。"
+      },
+      {
+        "from": "IOE-C21",
+        "to": "IOE-C22",
+        "type": "hard",
+        "why": "chunked prefill 是连续批处理调度上的混批/切块策略。"
+      },
+      {
+        "from": "IOE-C15",
+        "to": "IOE-C21",
+        "type": "hard",
+        "why": "KV 容量与最大并发决定连续批处理可用批大小。"
+      },
+      {
+        "from": "IOE-C21",
+        "to": "IOE-C23",
+        "type": "soft",
+        "why": "抢占与公平策略在批处理调度器中实现。"
+      },
+      {
+        "from": "IOE-C16",
+        "to": "IOE-C24",
+        "type": "hard",
+        "why": "KV 分配器与显存预算是并发配置的直接约束。"
+      },
+      {
+        "from": "IOE-C21",
+        "to": "IOE-C24",
+        "type": "hard",
+        "why": "步时、批大小与显存预算需联合配置。"
+      },
+      {
+        "from": "IOE-C21",
+        "to": "IOE-C25",
+        "type": "hard",
+        "why": "理解连续批处理生命周期才能读懂引擎请求流程。"
+      },
+      {
+        "from": "IOE-C17",
+        "to": "IOE-C26",
+        "type": "hard",
+        "why": "RadixAttention 是前缀缓存复用思想的程序级实现。"
+      },
+      {
+        "from": "IOE-C24",
+        "to": "IOE-C27",
+        "type": "soft",
+        "why": "引擎选型必须考虑显存管理、图捕获与硬件适配能力。"
+      },
+      {
+        "from": "IOE-C22",
+        "to": "IOE-C26",
+        "type": "soft",
+        "why": "chunked prefill 与程序级并行/约束解码共同影响调度。"
+      },
+      {
+        "from": "IOE-C11",
+        "to": "IOE-C27",
+        "type": "soft",
+        "why": "引擎能力边界很大程度由内核后端与硬件支持决定。"
+      },
+      {
+        "from": "IOE-C28",
+        "to": "IOE-C29",
+        "type": "hard",
+        "why": "量化映射/粒度/校准是 GPTQ/AWQ 等方法的基础。"
+      },
+      {
+        "from": "IOE-C28",
+        "to": "IOE-C30",
+        "type": "hard",
+        "why": "W8A8/FP8 的 scale、粒度与误差分析继承基本量化公式。"
+      },
+      {
+        "from": "IOE-C10",
+        "to": "IOE-C28",
+        "type": "hard",
+        "why": "数值格式的范围、舍入与累加规则决定量化可实现性。"
+      },
+      {
+        "from": "IOE-C29",
+        "to": "IOE-C32",
+        "type": "hard",
+        "why": "无权重压缩收益账本，无法判断 AWQ/GPTQ 是否值得上线。"
+      },
+      {
+        "from": "IOE-C30",
+        "to": "IOE-C31",
+        "type": "hard",
+        "why": "FP8/W8A8 的实践是理解 4-bit 块缩放与 W4A8KV4 的前序。"
+      },
+      {
+        "from": "IOE-C30",
+        "to": "IOE-C33",
+        "type": "hard",
+        "why": "激活/KV 量化带来更隐蔽的长上下文与任务退化，需质量门禁。"
+      },
+      {
+        "from": "IOE-C29",
+        "to": "IOE-C33",
+        "type": "hard",
+        "why": "权重量化必须评估下游能力与长上下文回退。"
+      },
+      {
+        "from": "IOE-C34",
+        "to": "IOE-C32",
+        "type": "soft",
+        "why": "稀疏/蒸馏同样要算端到端字节/吞吐收益，而非只看 FLOPs。"
+      },
+      {
+        "from": "IOE-C33",
+        "to": "IOE-C34",
+        "type": "hard",
+        "why": "任何结构压缩都要经过同一质量门禁与回退流程。"
+      },
+      {
+        "from": "IOE-C24",
+        "to": "IOE-C32",
+        "type": "soft",
+        "why": "批量与显存配置决定压缩是否转化为真实吞吐收益。"
+      },
+      {
+        "from": "IOE-C15",
+        "to": "IOE-C35",
+        "type": "hard",
+        "why": "投机验证需要 KV 回滚、额外槽位与容量预算。"
+      },
+      {
+        "from": "IOE-C35",
+        "to": "IOE-C36",
+        "type": "hard",
+        "why": "接受率/验证框架是 Medusa/EAGLE/Lookahead/MTP 的共同基础。"
+      },
+      {
+        "from": "IOE-C36",
+        "to": "IOE-C37",
+        "type": "hard",
+        "why": "选择草稿家族后要把它接入批处理、图捕获与服务调度。"
+      },
+      {
+        "from": "IOE-C21",
+        "to": "IOE-C37",
+        "type": "hard",
+        "why": "投机收益随批大小与草稿成本变化，必须在调度器中评估。"
+      },
+      {
+        "from": "IOE-C12",
+        "to": "IOE-C37",
+        "type": "soft",
+        "why": "树验证/多 token 注意力需要特定后端与 KV 布局。"
+      },
+      {
+        "from": "IOE-C11",
+        "to": "IOE-C38",
+        "type": "hard",
+        "why": "稀疏/线性/滑窗注意力需要对应内核与访存模式才能兑现收益。"
+      },
+      {
+        "from": "IOE-C17",
+        "to": "IOE-C38",
+        "type": "soft",
+        "why": "注意力结构改变 KV 形状与可复用性。"
+      },
+      {
+        "from": "IOE-C15",
+        "to": "IOE-C39",
+        "type": "hard",
+        "why": "长上下文首先撞上 KV 容量墙与注意力计算增长。"
+      },
+      {
+        "from": "IOE-C38",
+        "to": "IOE-C39",
+        "type": "soft",
+        "why": "高效注意力/稀疏方法会影响长上下文并行与压缩策略。"
+      },
+      {
+        "from": "IOE-C41",
+        "to": "IOE-C40",
+        "type": "soft",
+        "why": "多模态/推理/Agent 的长输出与多阶段负载需要不同调度目标。"
+      },
+      {
+        "from": "IOE-C35",
+        "to": "IOE-C41",
+        "type": "soft",
+        "why": "多模态/扩散生成的并行解码与投机思想可迁移但收益条件不同。"
+      },
+      {
+        "from": "IOE-C01",
+        "to": "IOE-C41",
+        "type": "hard",
+        "why": "多模态负载的编码器/生成器长度与阶段分布是容量模型输入。"
+      },
+      {
+        "from": "IOE-C15",
+        "to": "IOE-C42",
+        "type": "hard",
+        "why": "TP/PP 切分首先受每卡 KV 与权重显存约束。"
+      },
+      {
+        "from": "IOE-C11",
+        "to": "IOE-C42",
+        "type": "hard",
+        "why": "跨卡通信/内核实现决定并行效率。"
+      },
+      {
+        "from": "IOE-C21",
+        "to": "IOE-C43",
+        "type": "hard",
+        "why": "PD 分离后仍需批处理调度，且两池策略不同。"
+      },
+      {
+        "from": "IOE-C42",
+        "to": "IOE-C43",
+        "type": "soft",
+        "why": "TP/EP 与 PD 分离的资源切分互相影响。"
+      },
+      {
+        "from": "IOE-C19",
+        "to": "IOE-C44",
+        "type": "soft",
+        "why": "分层 KV 与缓存中心依赖 KV 传输与存储架构。"
+      },
+      {
+        "from": "IOE-C16",
+        "to": "IOE-C44",
+        "type": "soft",
+        "why": "KV 分页块表是分布式传输/共享的最小单位。"
+      },
+      {
+        "from": "IOE-C17",
+        "to": "IOE-C45",
+        "type": "hard",
+        "why": "缓存感知路由依赖前缀缓存命中机制与键设计。"
+      },
+      {
+        "from": "IOE-C43",
+        "to": "IOE-C45",
+        "type": "soft",
+        "why": "PD 分离需要按阶段/池路由与负载均衡。"
+      },
+      {
+        "from": "IOE-C42",
+        "to": "IOE-C46",
+        "type": "hard",
+        "why": "MoE 推理把 TP/EP 与 all-to-all 专家通信结合起来。"
+      },
+      {
+        "from": "IOE-C39",
+        "to": "IOE-C47",
+        "type": "soft",
+        "why": "长上下文并行与多实例调度共享 KV/并行资源约束。"
+      },
+      {
+        "from": "IOE-C25",
+        "to": "IOE-C48",
+        "type": "soft",
+        "why": "多 LoRA 服务依赖引擎的适配器批处理/调度能力。"
+      },
+      {
+        "from": "IOE-C23",
+        "to": "IOE-C49",
+        "type": "hard",
+        "why": "队列/准入/降级与调度器策略直接耦合。"
+      },
+      {
+        "from": "IOE-C02",
+        "to": "IOE-C49",
+        "type": "hard",
+        "why": "没有 goodput/SLO 口径就无法评估排队与降级。"
+      },
+      {
+        "from": "IOE-C21",
+        "to": "IOE-C49",
+        "type": "hard",
+        "why": "批处理服务曲线是容量模型的核心输入。"
+      },
+      {
+        "from": "IOE-C49",
+        "to": "IOE-C50",
+        "type": "hard",
+        "why": "容量规划以排队模型与单副本 goodput 曲线为输入。"
+      },
+      {
+        "from": "IOE-C43",
+        "to": "IOE-C50",
+        "type": "hard",
+        "why": "PD 分离服务的容量需要分池估算与配比。"
+      },
+      {
+        "from": "IOE-C42",
+        "to": "IOE-C50",
+        "type": "soft",
+        "why": "模型并行的副本粒度影响 GPU 容量与冗余。"
+      },
+      {
+        "from": "IOE-C50",
+        "to": "IOE-C51",
+        "type": "hard",
+        "why": "单位成本必须基于实际容量与有效 token，而非峰值。"
+      },
+      {
+        "from": "IOE-C27",
+        "to": "IOE-C51",
+        "type": "soft",
+        "why": "引擎/硬件平台决定成本结构。"
+      },
+      {
+        "from": "IOE-C30",
+        "to": "IOE-C51",
+        "type": "soft",
+        "why": "精度方案直接影响显存/带宽/能耗与单位成本。"
+      },
+      {
+        "from": "IOE-C25",
+        "to": "IOE-C52",
+        "type": "hard",
+        "why": "模型加载/图捕获/请求回收发生在引擎与 runtime 生命周期内。"
+      },
+      {
+        "from": "IOE-C49",
+        "to": "IOE-C52",
+        "type": "soft",
+        "why": "冷启动与扩缩容必须结合排队与容量余量设计。"
+      },
+      {
+        "from": "IOE-C07",
+        "to": "IOE-C53",
+        "type": "hard",
+        "why": "故障定位依赖端到端 tracing 与归因。"
+      },
+      {
+        "from": "IOE-C25",
+        "to": "IOE-C53",
+        "type": "hard",
+        "why": "请求生命周期中的取消/重试/回收决定故障传播与一致性。"
+      },
+      {
+        "from": "IOE-C52",
+        "to": "IOE-C53",
+        "type": "soft",
+        "why": "升级/回滚是故障处理与一致性的重要一环。"
+      },
+      {
+        "from": "IOE-C20",
+        "to": "IOE-C54",
+        "type": "hard",
+        "why": "缓存生命周期与隔离是租户安全的基础。"
+      },
+      {
+        "from": "IOE-C17",
+        "to": "IOE-C54",
+        "type": "soft",
+        "why": "共享前缀缓存带来侧信道与泄漏边界。"
+      },
+      {
+        "from": "IOE-C51",
+        "to": "IOE-C54",
+        "type": "soft",
+        "why": "机密推理的安全收益要和性能/成本一起评估。"
+      },
+      {
+        "from": "IOE-C27",
+        "to": "IOE-C55",
+        "type": "hard",
+        "why": "硬件/模型路线判断必须理解引擎可移植性与后端约束。"
+      },
+      {
+        "from": "IOE-C53",
+        "to": "IOE-C55",
+        "type": "soft",
+        "why": "可靠性与确定性是技术路线取舍的硬约束。"
+      },
+      {
+        "from": "IOE-C50",
+        "to": "IOE-C55",
+        "type": "hard",
+        "why": "路线决策需要容量/成本模型与敏感性分析。"
+      },
+      {
+        "from": "IOE-C12",
+        "to": "IOE-C41",
+        "type": "soft",
+        "why": "多模态编码器/生成器依赖后端与内核适配。"
+      },
+      {
+        "from": "IOE-C20",
+        "to": "IOE-C26",
+        "type": "soft",
+        "why": "程序执行的前缀缓存同样需要生命周期隔离。"
+      },
+      {
+        "from": "IOE-C03",
+        "to": "IOE-C21",
+        "type": "soft",
+        "why": "批处理步时与吞吐模型建立在 prefill/decode 计算形状差异上。"
+      },
+      {
+        "from": "IOE-C04",
+        "to": "IOE-C21",
+        "type": "hard",
+        "why": "KV 容量决定连续批处理的最大并发与可用批大小。"
+      },
+      {
+        "from": "IOE-C05",
+        "to": "IOE-C06",
+        "type": "soft",
+        "why": "性能模型帮助基准选择敏感指标与有意义的对比条件。"
+      },
+      {
+        "from": "IOE-C08",
+        "to": "IOE-C09",
+        "type": "soft",
+        "why": "GPU 执行与存储模型是迁移到异构加速器的参照。"
+      },
+      {
+        "from": "IOE-C09",
+        "to": "IOE-C27",
+        "type": "hard",
+        "why": "跨硬件选型必须把架构/编程模型差异映射到引擎能力。"
+      },
+      {
+        "from": "IOE-C09",
+        "to": "IOE-C55",
+        "type": "soft",
+        "why": "硬件可移植性与生态成熟度是路线取舍的重要约束。"
+      },
+      {
+        "from": "IOE-C12",
+        "to": "IOE-C22",
+        "type": "soft",
+        "why": "attention 后端与内核选择影响 chunked prefill 的延迟和吞吐。"
+      },
+      {
+        "from": "IOE-C13",
+        "to": "IOE-C25",
+        "type": "hard",
+        "why": "CUDA Graph/编译策略是引擎 runtime 生命周期的一部分。"
+      },
+      {
+        "from": "IOE-C14",
+        "to": "IOE-C55",
+        "type": "hard",
+        "why": "自动调优与自动内核是持续优化闭环的核心工具。"
+      },
+      {
+        "from": "IOE-C15",
+        "to": "IOE-C22",
+        "type": "soft",
+        "why": "KV 容量与块分配约束 chunked prefill 的并发和切块预算。"
+      },
+      {
+        "from": "IOE-C16",
+        "to": "IOE-C21",
+        "type": "hard",
+        "why": "分页分配与前缀共享是连续批处理能维持高并发的显存基础。"
+      },
+      {
+        "from": "IOE-C18",
+        "to": "IOE-C24",
+        "type": "soft",
+        "why": "KV 量化/压缩改变可用显存预算与最大并发。"
+      },
+      {
+        "from": "IOE-C19",
+        "to": "IOE-C39",
+        "type": "soft",
+        "why": "分层 KV 与 offload 是长上下文容量扩展的重要选项。"
+      },
+      {
+        "from": "IOE-C20",
+        "to": "IOE-C45",
+        "type": "hard",
+        "why": "缓存路由必须遵守驱逐、失效与租户隔离的生命周期规则。"
+      },
+      {
+        "from": "IOE-C25",
+        "to": "IOE-C43",
+        "type": "soft",
+        "why": "PD 分离改变请求在引擎/worker 间的生命周期与状态边界。"
+      },
+      {
+        "from": "IOE-C29",
+        "to": "IOE-C30",
+        "type": "soft",
+        "why": "权重量化的误差/校准经验帮助理解激活与 KV 量化。"
+      },
+      {
+        "from": "IOE-C31",
+        "to": "IOE-C33",
+        "type": "hard",
+        "why": "FP4/W4A8 路径的精度风险需要更严格的分层评估。"
+      },
+      {
+        "from": "IOE-C31",
+        "to": "IOE-C51",
+        "type": "soft",
+        "why": "低比特方案的硬件支持与反量化开销影响单位 token 成本。"
+      },
+      {
+        "from": "IOE-C43",
+        "to": "IOE-C44",
+        "type": "hard",
+        "why": "PD 分离把 KV 传输变成请求路径的一部分。"
+      },
+      {
+        "from": "IOE-C43",
+        "to": "IOE-C48",
+        "type": "soft",
+        "why": "PD 两池的独立扩缩与配比是弹性容量调度的一部分。"
+      },
+      {
+        "from": "IOE-C45",
+        "to": "IOE-C54",
+        "type": "soft",
+        "why": "路由与缓存共享扩大租户隔离和侧信道分析面。"
+      },
+      {
+        "from": "IOE-C47",
+        "to": "IOE-C48",
+        "type": "soft",
+        "why": "多模型/适配器调度与容量隔离需要在弹性策略中统一考虑。"
+      },
+      {
+        "from": "IOE-C48",
+        "to": "IOE-C50",
+        "type": "hard",
+        "why": "扩缩容的滞后、预热池和余量直接影响容量规划与冗余。"
+      },
+      {
+        "from": "IOE-C21",
+        "to": "IOE-C40",
+        "type": "soft",
+        "why": "并行采样、树搜索和 Agent 程序都需要调度器支持多请求/分支编排。"
+      },
+      {
+        "from": "IOE-C15",
+        "to": "IOE-C40",
+        "type": "hard",
+        "why": "长 CoT、并行采样与多轮会话放大 KV 占用与会话生命周期管理。"
+      },
+      {
+        "from": "IOE-C35",
+        "to": "IOE-C40",
+        "type": "soft",
+        "why": "推理模型的长输出与投机解码收益/成本需要联合判断。"
+      },
+      {
+        "from": "IOE-C39",
+        "to": "IOE-C40",
+        "type": "soft",
+        "why": "长上下文推理与长 CoT 在 KV、上下文并行和延迟预算上相互影响。"
+      },
+      {
+        "from": "IOE-C22",
+        "to": "IOE-C40",
+        "type": "soft",
+        "why": "推理/Agent 长短请求混排高度依赖 chunked prefill 与优先级策略。"
+      },
+      {
+        "from": "IOE-C21",
+        "to": "IOE-C41",
+        "type": "soft",
+        "why": "多模态/扩散服务仍要把编码器、生成器请求纳入批处理与流式调度。"
+      },
+      {
+        "from": "IOE-C17",
+        "to": "IOE-C41",
+        "type": "soft",
+        "why": "视觉/多模态共享系统提示或前缀时，缓存复用可降低 prefill 成本。"
+      },
+      {
+        "from": "IOE-C22",
+        "to": "IOE-C41",
+        "type": "soft",
+        "why": "多模态长输入与流式生成需要混合批与延迟控制。"
+      },
+      {
+        "from": "IOE-C42",
+        "to": "IOE-C41",
+        "type": "soft",
+        "why": "多模态大模型的 TP/EP/编码器分离会影响生成阶段资源配比。"
+      },
+      {
+        "from": "IOE-C53",
+        "to": "IOE-C54",
+        "type": "soft",
+        "why": "故障与确定性机制是租户隔离和机密推理可靠性的基础。"
+      },
+      {
+        "from": "IOE-C51",
+        "to": "IOE-C55",
+        "type": "soft",
+        "why": "TCO/能源模型是硬件/精度路线取舍的必要输入。"
+      },
+      {
+        "from": "IOE-C06",
+        "to": "IOE-C55",
+        "type": "soft",
+        "why": "可复现评测与回归体系支撑长期技术路线判断。"
+      },
+      {
+        "from": "IOE-C54",
+        "to": "IOE-C55",
+        "type": "soft",
+        "why": "安全/隐私边界会改变硬件与引擎路线的可行集。"
+      },
+      {
+        "from": "IOE-C28",
+        "to": "IOE-C51",
+        "type": "soft",
+        "why": "有效位宽、元数据和内核开销最终进入成本模型。"
+      },
+      {
+        "from": "IOE-C09",
+        "to": "IOE-C12",
+        "type": "soft",
+        "why": "异构后端的能力差异影响 attention/GEMM 内核选择。"
+      },
+      {
+        "from": "IOE-C07",
+        "to": "IOE-C49",
+        "type": "soft",
+        "why": "请求级分段计时为排队和降级策略提供证据。"
+      }
+    ]
+  }
+}

@@ -3793,7 +3793,7 @@
         {
           "id": "sys.inf.spec",
           "title": "投机解码与并行解码",
-          "summary": "投机解码用小而快的草稿模型或预测头提出多个候选 token，再由目标模型一次前向并行验证，在保持输出分布不变的前提下减少串行解码步数；收益取决于接受率、草稿成本与批大小。",
+          "summary": "从草稿-验证与接受率出发，串联 Medusa、EAGLE、Lookahead、MTP 与自适应投机，并把草稿/验证成本、批大小、上下文/量化与生产监控/回退纳入收益模型。",
           "aliases": [
             "speculative decoding",
             "Medusa",
@@ -3904,6 +3904,27 @@
                 "sglang-mtp-blog",
                 "sglang-adaptive-spec-doc",
                 "eagle2"
+              ]
+            },
+            {
+              "id": "sys.inf.spec.serving",
+              "title": "投机解码的生产集成、自适应与收益边界",
+              "summary": "把草稿/验证成本、批大小、上下文、量化、树验证/调度与流式口径纳入统一收益模型；按 batch/负载自适应草稿步数与开关，并设计接受率、TBT/TPOT、goodput、质量与回退的生产验收。",
+              "keypoints": [
+                "生产加速比由 E[L] 与验证成本 v(γ,B,C)+cγ 共同决定，不能从单流论文倍数外推。",
+                "高 batch/长上下文/量化会抬高验证成本并改变接受率；最大化单流不保证服务 goodput。",
+                "按 batch/负载分档维护接受率/耗时 EMA，小候选集+滞回+最小驻留避免抖动。",
+                "集成需处理树验证 KV 回滚、CUDA Graph、调度 token 预算、流式 TBT、取消/超时与 KV 水位。",
+                "验收同时看接受长度、草稿/验证耗时、有效 token/s、goodput@SLO、质量与单位成本。"
+              ],
+              "sources": [
+                "speculative-decoding",
+                "speculative-sampling",
+                "eagle3-2025",
+                "mtp-2024",
+                "sglang-adaptive-spec-doc",
+                "magicdec-2024",
+                "sglang-mtp-blog"
               ]
             }
           ],
@@ -4266,7 +4287,7 @@
         {
           "id": "sys.inf.serving",
           "title": "服务指标、调度与容量",
-          "summary": "推理服务的核心是把延迟、吞吐与成本纳入 SLO：TTFT、TPOT、端到端延迟、goodput 与排队/批处理权衡决定用户体验；容量规划需要从负载分布、模型配置与硬件规格估算副本数与峰值冗余。",
+          "summary": "把 TTFT/TPOT/SLO 与 goodput 变成可测口径，用排队与批处理解释延迟-吞吐曲线，再覆盖多模型统计复用、容量成本规划、多 LoRA 适配器服务与性能归因/实验闭环。",
           "aliases": [
             "TTFT",
             "TPOT",
@@ -4381,6 +4402,26 @@
                 "slora-2023",
                 "vllm-lora-doc",
                 "sglang-lora-doc"
+              ]
+            },
+            {
+              "id": "sys.inf.serving.attribution",
+              "title": "推理性能归因、优化实验与回归闭环",
+              "summary": "从请求时间瀑布、资源与排队一致性检查出发，把 TTFT/TPOT/吞吐/成本症状转成可证伪假设，用分层、配对/随机化 A/B、护栏指标与回归门禁验证优化，避免把噪声、瓶颈迁移或平均值改善误当收益。",
+              "keypoints": [
+                "先核对指标口径、样本量与 Little/容量数量级一致性，再打开 profiler。",
+                "按输入/输出长度、租户、模型/精度、缓存与冷热分桶，定位慢请求的价格与关键路径。",
+                "每个假设写出预测、反例、所需证据与最小单变量实验；优先观测/影子，再做灰度。",
+                "用配对/交错 A/B、预注册主要指标与护栏（质量、错误、P99、成本）区分真实效应与漂移。",
+                "优化必须配置化、可回滚并沉淀为持续回归，防止瓶颈迁移和负载变化让收益消失。"
+              ],
+              "sources": [
+                "vllm-anatomy-blog",
+                "vllm-metrics-doc",
+                "flashinfer-bench-2026",
+                "burstgpt-2024",
+                "kv-metastability-2026",
+                "distserve"
               ]
             }
           ],

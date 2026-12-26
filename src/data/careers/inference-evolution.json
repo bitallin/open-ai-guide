@@ -1,0 +1,334 @@
+{
+  "updated": "2026-12-26",
+  "premise": "推理优化从“让模型在 GPU 上跑起来”演化为“在 SLO、质量、显存、网络、能源与多租户约束下持续交付高 goodput”。主线不是单个框架的版本史，而是五个相互咬合的能力迁移：内存墙与 KV 生命周期、批处理到解耦调度、数值格式与解码协同、从吞吐到 goodput/成本/能源、以及从手工调优到自动评测与硬件协同。",
+  "eras": [
+    {
+      "id": "E1",
+      "period": "2018–2021",
+      "title": "服务化与压缩前夜：把模型部署成稳定服务",
+      "question": "如何把训练好的模型变成低延迟、可批量、可部署的线上服务？",
+      "driver": "深度学习服务化、TensorRT/Triton 等推理引擎、INT8 量化/剪枝/蒸馏与 GPU 推理图优化；早期 LLM 尚未成为主流负载。",
+      "shift": "从“训练脚本”转向推理图优化、批处理与硬件加速；性能评估开始从准确率转向延迟、吞吐、显存与服务成本。",
+      "roleImplication": "推理工程师以引擎/模型压缩与部署集成为主，性能模型和请求级服务指标尚未成为独立能力。",
+      "capabilities": [
+        "IOE-C01",
+        "IOE-C02",
+        "IOE-C03",
+        "IOE-C05",
+        "IOE-C06",
+        "IOE-C28",
+        "IOE-C32"
+      ],
+      "topics": [
+        "sys.hw.gpu",
+        "sys.inf.serving",
+        "sys.inf.kv",
+        "app.product.api"
+      ],
+      "sources": [
+        "roofline-2009",
+        "tensorrt-llm-repo",
+        "mlperf-inference"
+      ]
+    },
+    {
+      "id": "E2",
+      "period": "2022–2023",
+      "title": "Attention 内核、分页 KV 与连续批处理",
+      "question": "自回归解码串行、权重/KV 反复读取、请求长度变化时，如何让 GPU 真正被填满？",
+      "driver": "Transformer 成为主流；FlashAttention 降低 attention IO，Orca 提出迭代级调度，vLLM 用 PagedAttention 管理 KV，投机解码与 GPTQ/AWQ/SmoothQuant 进入视野。",
+      "shift": "瓶颈从“模型能不能跑”转为 KV 显存 vs 带宽 vs 批处理曲线；调度器、分页内存与内核成为核心优化面。",
+      "roleImplication": "需要推导 prefill/decode、KV 容量与批处理延迟曲线，能读懂引擎调度与 attention 内核，并开始做量化/投机选型。",
+      "capabilities": [
+        "IOE-C03",
+        "IOE-C04",
+        "IOE-C11",
+        "IOE-C16",
+        "IOE-C21",
+        "IOE-C28",
+        "IOE-C29",
+        "IOE-C35"
+      ],
+      "topics": [
+        "sys.hw.kernels",
+        "sys.inf.kv",
+        "sys.inf.batching",
+        "sys.inf.quant",
+        "sys.inf.spec"
+      ],
+      "sources": [
+        "flash-2022",
+        "orca",
+        "vllm",
+        "speculative-decoding",
+        "gptq",
+        "awq",
+        "smoothquant"
+      ]
+    },
+    {
+      "id": "E3",
+      "period": "2023–2024",
+      "title": "从单机引擎到系统：前缀复用、PD 分离与 goodput",
+      "question": "单卡调度之上，如何跨请求/跨阶段重放缓存、拆分 prefill/decode，并用 goodput 而非峰值吞吐衡量收益？",
+      "driver": "SGLang RadixAttention 与结构化程序执行、Chunked Prefill/Sarathi-Serve、Splitwise/DistServe 的 PD 分离与 goodput、Medusa/EAGLE 草稿家族、MoE 推理与长上下文需求。",
+      "shift": "从“批处理与单副本吞吐”转向阶段解耦、缓存复用、SLO 约束下的 goodput；系统设计与调度策略成为主战场。",
+      "roleImplication": "能设计 PD/前缀缓存/分池与 SLO 压测，理解 KV 传输、缓存命中与尾延迟，并用 goodput/成本而非单一吞吐汇报。",
+      "capabilities": [
+        "IOE-C02",
+        "IOE-C17",
+        "IOE-C22",
+        "IOE-C36",
+        "IOE-C38",
+        "IOE-C42",
+        "IOE-C43"
+      ],
+      "topics": [
+        "sys.inf.engine",
+        "sys.inf.distributed",
+        "sys.inf.serving",
+        "sys.inf.spec",
+        "sys.inf.moe"
+      ],
+      "sources": [
+        "sglang",
+        "distserve",
+        "sarathi-serve",
+        "eagle2",
+        "mooncake",
+        "megascale-infer"
+      ]
+    },
+    {
+      "id": "E4",
+      "period": "2024–2025",
+      "title": "KV 中心化、大规模 EP 与推理/Agent 负载",
+      "question": "当 KV 成为比算力更紧的资源，且请求变成多轮、长思考、工具调用的程序时，如何按生命周期和阶段组织资源？",
+      "driver": "Mooncake/LMCache/HiCache 等 KV 缓存中心与分层；MegaScale-Infer/wide-EP 与 attention-expert 解耦；Context Parallel/LoongServe 支持长上下文；推理模型、Test-Time Scaling 与 Agent 负载改变长度/并发分布。",
+      "shift": "KV 作为一等资源被池化、分层、路由与复用；服务优化从单请求转向会话/任务级 goodput；MoE/长上下文/Agent 成为独立系统问题。",
+      "roleImplication": "需要会算 KV 池/传输/命中与上下文并行，设计缓存感知路由与弹性容量；能把 Agent/推理负载拆成请求树、KV 生命周期与任务级 SLO。",
+      "capabilities": [
+        "IOE-C18",
+        "IOE-C19",
+        "IOE-C39",
+        "IOE-C40",
+        "IOE-C44",
+        "IOE-C45",
+        "IOE-C46"
+      ],
+      "topics": [
+        "sys.inf.kvcache",
+        "sys.inf.distributed",
+        "sys.inf.reasoning",
+        "sys.inf.moe",
+        "sys.inf.reliability"
+      ],
+      "sources": [
+        "mooncake",
+        "megascale-infer",
+        "context-parallel-2024",
+        "sglang-kimi-k2-ep-blog",
+        "autellix-2025",
+        "sglang-hicache-distributed-blog"
+      ]
+    },
+    {
+      "id": "E5",
+      "period": "2025–2026",
+      "title": "低精度、解码协同与异构 fleet",
+      "question": "当硬件代际、FP4/FP8、量化 KV、投机/MTP 与多厂商 GPU/NPU 并存时，如何为每个模型/负载找到正确执行路径并守住质量？",
+      "driver": "Blackwell 原生 FP4/NVFP4 与微缩放、SGLang NVFP4 KV/Hopper 4-bit KV/TensorBridge；EAGLE-3/MTP/自适应投机；多硬件/多云 fleet；SamePath 等确定性跨代推理；厂商性能工程岗位从单点 kernel 扩展到全链路。",
+      "shift": "优化从“单点内核/框架”转为“模型结构—数值格式—解码—引擎—硬件”协同设计；质量门禁、可移植性与跨代一致性成为硬约束。",
+      "roleImplication": "能权衡量化/KV/投机/硬件的组合收益与失效条件，建立跨硬件基准与质量回归，识别反量化指令、精度回退与生态成熟度风险。",
+      "capabilities": [
+        "IOE-C10",
+        "IOE-C27",
+        "IOE-C30",
+        "IOE-C31",
+        "IOE-C34",
+        "IOE-C37",
+        "IOE-C48",
+        "IOE-C54"
+      ],
+      "topics": [
+        "sys.inf.quant",
+        "sys.inf.spec",
+        "sys.hw.precision",
+        "sys.hw.accelerators",
+        "sys.inf.engine"
+      ],
+      "sources": [
+        "blackwell-blog",
+        "sglang-nvfp4-kv-blog",
+        "fp4-kv-hopper-2026",
+        "tensorbridge-2026",
+        "eagle3-2025",
+        "samepath-2026"
+      ]
+    },
+    {
+      "id": "E6",
+      "period": "2026+",
+      "title": "Agentic、自动化与能源/安全约束下的持续优化",
+      "question": "当请求变成长期 Agent、KV 波动会引发服务失稳，能源/机密计算/租户隔离与成本同时约束时，如何把优化变成可观测、可自动验证的闭环？",
+      "driver": "Agentic 负载与 KV 容量驱动的 metastability；KV 池/分层与提示泄漏/DP 前缀缓存研究；FlashInfer-Bench/Autocomp 等自动基准与配置搜索；功率限制与能耗分析；Blackwell 机密计算性能研究；Snowflake/OpenAI/Baseten 等岗位把自动剖析、质量 benchmark 与配置搜索写进职责。",
+      "shift": "从一次性手工加速转为持续基准、自动归因/配置搜索与 SLO/质量/成本/安全联合门禁；推理系统成为可审计的控制系统。",
+      "roleImplication": "需要定义并运行持续评测/门禁，能把功率、缓存隔离、确定性、质量与成本纳进容量模型，能对不确定硬件/方法设计试点与停止条件。",
+      "capabilities": [
+        "IOE-C01",
+        "IOE-C06",
+        "IOE-C07",
+        "IOE-C14",
+        "IOE-C50",
+        "IOE-C51",
+        "IOE-C53",
+        "IOE-C55"
+      ],
+      "topics": [
+        "sys.inf.reasoning",
+        "sys.inf.serving",
+        "sys.hw.autokernel",
+        "sys.inf.reliability",
+        "sys.hw.measure"
+      ],
+      "sources": [
+        "autellix-2025",
+        "kv-metastability-2026",
+        "flashinfer-bench-2026",
+        "power-limit-amd-2026",
+        "blackwell-confidential-2026",
+        "loomkv-2026"
+      ]
+    }
+  ],
+  "threads": [
+    {
+      "id": "T1",
+      "title": "内存墙与 KV 生命周期",
+      "summary": "注意力 IO、KV 容量/带宽、分页/前缀复用、量化/压缩、分层 offload、缓存中心与隔离构成推理优化的第一主线；每一代都在“更多的上下文与并发”和“更少的字节/更可控的寿命”之间做权衡。",
+      "evidence": "FlashAttention 减少 attention HBM 流量，PagedAttention 让 KV 可分页/共享，KIVI/KVQuant 降低 KV 位宽，LoomKV/HiCache/Mooncake 将 KV 分层/池化；2026 年 KV Memory Wall 与 Prompt Leakage 研究把容量/带宽与安全一起推到前台。",
+      "capabilities": [
+        "IOE-C04",
+        "IOE-C15",
+        "IOE-C16",
+        "IOE-C17",
+        "IOE-C18",
+        "IOE-C19",
+        "IOE-C20",
+        "IOE-C44"
+      ],
+      "topics": [
+        "sys.inf.kv",
+        "sys.inf.kvcache",
+        "sys.inf.distributed"
+      ],
+      "sources": [
+        "ai-memory-wall",
+        "vllm",
+        "kivi",
+        "kvquant-2024",
+        "mooncake",
+        "loomkv-2026"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "调度与解耦：从批处理到程序",
+      "summary": "静态批处理→连续批处理→chunked prefill→PD/EP/attention-expert 解耦→缓存感知路由→Agent/推理程序级调度；调度粒度越来越细，目标从填满 GPU 变成在 SLO/质量/成本下服务请求树。",
+      "evidence": "Orca 迭代级调度与 Sarathi-Serve 的 chunked prefill 解决批处理与延迟；DistServe/Splitwise 把 prefill/decode 解耦；MegaScale-Infer 分离 attention/expert；Autellix 把 Agent 程序作为调度对象；SGLang HiCache/路由把缓存局部性纳入调度。",
+      "capabilities": [
+        "IOE-C21",
+        "IOE-C22",
+        "IOE-C23",
+        "IOE-C40",
+        "IOE-C43",
+        "IOE-C45",
+        "IOE-C48"
+      ],
+      "topics": [
+        "sys.inf.batching",
+        "sys.inf.distributed",
+        "sys.inf.reasoning",
+        "sys.inf.engine"
+      ],
+      "sources": [
+        "orca",
+        "sarathi-serve",
+        "distserve",
+        "megascale-infer",
+        "autellix-2025",
+        "vllm-anatomy-blog"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "数值格式与解码协同",
+      "summary": "从 FP16/INT8 到 FP8、FP4/NVFP4、4-bit KV，再到投机解码、EAGLE/MTP 与高效注意力，算法/数值/内核/硬件协同决定能否把更低字节或更少串行步数兑现为端到端收益。",
+      "evidence": "LLM.int8/SmoothQuant/GPTQ/AWQ 把量化带入 LLM；FP8 与 Blackwell NVFP4 改变权重/激活/KV 路径；EAGLE-3/MTP/自适应投机减少串行步数；TensorBridge/Hopper 4-bit KV 表明无原生硬件支持时指令/桥接成本会限制收益。",
+      "capabilities": [
+        "IOE-C10",
+        "IOE-C28",
+        "IOE-C29",
+        "IOE-C30",
+        "IOE-C31",
+        "IOE-C34",
+        "IOE-C35",
+        "IOE-C36",
+        "IOE-C37"
+      ],
+      "topics": [
+        "sys.hw.precision",
+        "sys.inf.quant",
+        "sys.inf.spec",
+        "core.arch.efficient"
+      ],
+      "sources": [
+        "llm-int8",
+        "smoothquant",
+        "fp8-formats",
+        "blackwell-blog",
+        "sglang-nvfp4-kv-blog",
+        "eagle3-2025",
+        "mtp-2024"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "从吞吐到 goodput、成本、能源与自动优化",
+      "summary": "评价标准从单一吞吐/加速比，转向 TTFT/TPOT/TBT 下的 goodput、尾部与质量、单位有效 token 的 TCO/能耗、隔离/机密计算开销，以及可持续自动剖析/配置搜索/门禁。",
+      "evidence": "MLPerf Inference 与 BurstGPT 规范负载与能耗口径，DistServe 推动 goodput；Power Is the Limit/Agent 能耗分析把功率与能耗纳入规划；Blackwell 机密计算研究量化安全开销；FlashInfer-Bench/Autocomp 推动自动基准/优化。",
+      "capabilities": [
+        "IOE-C02",
+        "IOE-C06",
+        "IOE-C07",
+        "IOE-C14",
+        "IOE-C49",
+        "IOE-C50",
+        "IOE-C51",
+        "IOE-C53",
+        "IOE-C55"
+      ],
+      "topics": [
+        "sys.hw.measure",
+        "sys.inf.serving",
+        "sys.inf.reliability",
+        "sys.hw.autokernel"
+      ],
+      "sources": [
+        "mlperf-inference",
+        "distserve",
+        "burstgpt-2024",
+        "power-limit-amd-2026",
+        "blackwell-confidential-2026",
+        "flashinfer-bench-2026"
+      ]
+    }
+  ],
+  "readingMethod": [
+    "先带着问题读：每篇工作先写“原瓶颈、关键机制、收益在什么负载/硬件/精度下成立、何时失效”，再记结论数字。",
+    "区分证据等级：同行评议/官方文档/预印本/博客/厂商公告分别标注；厂商峰值和论文最好 benchmark 不能直接当线上收益。",
+    "复算一个关键数字：KV 字节、算术强度、接受率/加速比、吞吐/成本或质量差值；公式与单位对不上时不要继续引用结论。",
+    "回到自己的负载：用真实或合成 trace 映射形状/长度/并发/硬件，设计小规模单变量消融与质量回归，最后才决定是否试点/上线。",
+    "记录开放问题：每读一轮更新“已确认机制 / 条件化证据 / 未验证假设 / 需观察的论文/产品/指标”，纳入持续学习日志。"
+  ]
+}

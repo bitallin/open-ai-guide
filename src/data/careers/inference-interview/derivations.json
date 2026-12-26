@@ -1,0 +1,260 @@
+{
+  "questions": [
+    {
+      "id": "D01",
+      "category": "D",
+      "level": "L2",
+      "title": "70B GQA 模型的 KV 容量与最大并发",
+      "question": "70B 模型、80 层、GQA 8 个 KV 头、头维 128、BF16 KV，部署在 4×80GB GPU 上，权重与工作区每卡约占 43GB，留 1GB 余量。若 TP=4，4K 上下文最多支持多少并发？改用 FP8 KV 呢？TP=8 时呢？",
+      "intent": "检验 KV 公式、张量并行下 KV 分片、权重/工作区预算与单位换算。",
+      "answer": [
+        "总 KV 每 token 为 $2\\times80\\times8\\times128\\times2=327{,}680$ B（320 KiB）。TP=4 时 KV 头按 tensor parallel 切到 4 卡（8 个头可被 4 整除），每卡每 token 存 $320/4=80$ KiB，4K 上下文每卡每请求为 $80\\text{KiB}\\times4096=320$ MiB $=0.3125$ GiB。每卡可用 KV 预算 $80-43-1=36$ GiB，理论并发约 $\\lfloor36/0.3125\\rfloor=115$ 个 4K 请求。",
+        "这 115 是“所有请求都恰好 4K、且全部到同一张卡”的上界：真实请求输出会继续增长，P99 长上下文会远超均值，分页最后一块有内部碎片，调度还有 `max_num_seqs`、token budget 与工作区波动。因此生产上要给 4K 平均/更长 P99 留余量，按分桶/输出分布算，不能把 115 当承诺。若 FP8 KV，每元素 1 B，KV 字节减半，理论并发约 230；但需要 scale/校准、内核支持与长上下文质量回归。",
+        "若改 TP=8（假设 8 卡）：权重每卡约 17.5GB，工作区可能略变，留 1GB 后 KV 预算约 53.5 GiB；每卡 KV 头 1 个，每 token 40 KiB，4K 每请求 160 MiB，理论并发约 $\\lfloor53.5/0.15625\\rfloor\\approx342$。注意 TP 增大虽让每卡 KV 更少、可由更多 GPU 分担，但每步 all-reduce/通信与 8 卡并行开销会上升，decode 延迟未必下降；并发上限要同时对比 TP 通信与吞吐曲线。并发数不是总量乘 GPU：TP=4 的四张卡组成一个副本，115 就是该副本可并发的 4K 请求数。"
+      ],
+      "formula": "C_{\\mathrm{KV,max}}=\\left\\lfloor\\frac{M_{\\mathrm{KV,avail}}}{2\\,L\\,(H_{kv}/\\mathrm{TP})\\,d_h\\,b_{\\mathrm{elem}}\\,\\bar n_{\\mathrm{ctx}}}\\right\\rfloor",
+      "keyPoints": [
+        "TP 下 KV 头被切分，每 GPU 每 token KV 除以 TP；权重/工作区先扣再算 KV 预算。",
+        "4K 每请求 320 MiB/卡，36 GiB 预算约 115 并发；FP8 KV 字节减半。",
+        "并发上界不等于真实容量：输出增长、P99、碎片、max_num_seqs 与 TP 通信都要计入。"
+      ],
+      "followups": [
+        {
+          "q": "如果 8 个 KV 头用 TP=6 会怎样？",
+          "a": "不能均匀切分 KV 头（8 不能整除 6），要么 KV 头复制/划分不均导致显存不均衡，要么引擎只支持 TP=4/8 等可整除配置；需查引擎约束，不能简单按 8/6 算。"
+        },
+        {
+          "q": "为什么“每卡 KV 少一半就并发翻倍”不一定成立？",
+          "a": "并发还受算力/带宽、调度器最大序列数、工作区、分页碎片与通信约束；KV 头减半带来的容量需与吞吐曲线一起验证。"
+        }
+      ],
+      "pitfalls": [
+        "只算总 KV 不除以 TP，或忘记扣权重/工作区。",
+        "把理论并发当生产承诺，不看 P99/输出增长/碎片与 TP 通信。"
+      ],
+      "topics": [
+        "sys.inf.kv",
+        "sys.inf.distributed",
+        "sys.hw.gpu"
+      ],
+      "sources": [
+        "vllm",
+        "deepseek-v2"
+      ]
+    },
+    {
+      "id": "D02",
+      "category": "D",
+      "level": "L2",
+      "title": "7B 模型单步 decode 的 FLOPs、字节与时间下界",
+      "question": "7B dense 模型、32 层、32 个 query 头、头维 128、BF16；batch=32、上下文 4K。估算一步 decode 的 FLOPs、每步必须读取的权重+KV 字节，以及单张 H100 上的时间下界（峰值带宽 3.35 TB/s、BF16 稠密峰值 990 TFLOP/s）。",
+      "intent": "检验 prefill/decode 计算量模型、KV 读取、算术强度与带宽/算力瓶颈判断。",
+      "answer": [
+        "权重矩阵乘的 FLOPs 约为 $2N\\times B=2\\times7\\times10^9\\times32=448$ GFLOP。注意力部分每个请求每步要对 4K KV 做 QK^T 和 AV：按 32 个 query 头、128 维、32 层，每请求约 $4LH_qd_hC=4\\times32\\times32\\times128\\times4096\\approx2.15$ GFLOP，batch=32 时约 68.7 GFLOP；粗总 FLOPs 约 517 GFLOP（O 投影、MLP 已含在 $2N$，norm/softmax/采样少量另计）。",
+        "字节方面，权重 BF16 约 14 GB（一步内 batch 共享读一次）；KV 按 F01 同结构：单请求 4K 约 0.5 GiB，32 个请求约 16 GiB（若 GQA 8 头则约 4 GiB，本例按 query 头/MHA 口径要注明；这里假定 MHA 32 头，KV 与 $H_q$ 同规模）。合计每步约 14+17.2=31.2 GB（十进制约 31.2GB；若 GQA 则是 14+4.3=18.3GB）。",
+        "roofline 下界取 $\\max(F/P_{\\mathrm{peak}},B_{\\mathrm{bytes}}/BW)$：算力项 $517\\text{GFLOP}/(990\\text{TFLOP/s})$ 约 0.52 ms，带宽项若按 31.2GB/3.35TB/s 约 9.3 ms（GQA 约 5.5 ms）。所以即使算力利用率不高，时间下界主要由带宽决定；实测通常更慢，因为有效带宽、softmax/采样、调度、启动与非连续 KV 访问。若想提升，应降 KV 字节（GQA/MLA、KV 量化/压缩）或改善权重复用/批大小，而不是只换更高 FLOPS 的卡。"
+      ],
+      "formula": "F_{\\mathrm{dec}}\\approx B\\left(2N+4LH_qd_hC\\right),\\qquad T_{\\mathrm{step}}\\ge\\max\\!\\left(\\frac{F_{\\mathrm{dec}}}{P_{\\mathrm{peak}}},\\ \\frac{M_W+B\\,M_{\\mathrm{KV}}}{BW}\\right)",
+      "keyPoints": [
+        "decode FLOPs ≈ $2NB$ 加注意力项 $4BLH_qd_hC$；KV 字节要按实际头数/精度另算。",
+        "HBM 字节由权重一次 + KV 每请求读取组成；时间下界取 max(算力时间, 带宽时间)。",
+        "例中带宽项远大于算力项，说明为带宽受限；GQA/量化/压缩才直接打中瓶颈。"
+      ],
+      "followups": [
+        {
+          "q": "batch 从 32 变到 64，会怎样？",
+          "a": "权重读取仍一份、FLOPs 和 KV 读取约翻倍；算术强度略升但 KV 字节也翻倍，可能仍在带宽区、每步更慢但总吞吐更高；需要看每 GPU token/s 与 SLO。"
+        },
+        {
+          "q": "为什么实际测到的时间可能高于带宽下界？",
+          "a": "有效带宽低于峰值、KV 非连续/分页访问、内核启动/调度、采样与同步、L2 miss、图未捕获等；profiler 和分段 trace 才能量化差距。"
+        }
+      ],
+      "pitfalls": [
+        "忘记 KV 读取或把它按 batch 只算一次。",
+        "把 517GFLOP 算力时间当下界，忽略更大的带宽下界。"
+      ],
+      "topics": [
+        "sys.inf.kv",
+        "sys.inf.serving",
+        "sys.hw.gpu"
+      ],
+      "sources": [
+        "roofline-2009",
+        "hopper-bench-2024",
+        "vllm"
+      ]
+    },
+    {
+      "id": "D03",
+      "category": "D",
+      "level": "L2",
+      "title": "投机解码的期望接受长度与加速比",
+      "question": "设每步草稿接受率近似独立且 α=0.7，草稿长度 γ=4，草稿模型成本约为目标模型单次前向的 c=0.05。估算期望接受 token 数与加速比。若高 batch 下有效验证成本使 c 升到 0.15，结论如何？",
+      "intent": "检验接受长度/加速比公式、简化假设与 batch 对收益的影响。",
+      "answer": [
+        "对线性草稿，若每步以概率 $\\alpha$ 接受，最多接受 $\\gamma$ 个草稿 token，再加目标模型验证后自己生成的一个 token。期望接受 token 数（含最后目标 token）为 $\\mathbb E[L]=\\sum_{k=0}^{\\gamma}\\alpha^k=(1-\\alpha^{\\gamma+1})/(1-\\alpha)$。代入 $\\alpha=0.7,\\gamma=4$：$1+0.7+0.49+0.343+0.2401=2.773$（也可近似为手动/线性期望；实际接受概率随文本位置相关，不是独立同分布）。",
+        "把一次目标前向约等于 1 个单位时间，草稿 $\\gamma$ 步成本为 $c\\gamma$，则加速比近似 $S\\approx\\mathbb E[L]/(1+c\\gamma)$。c=0.05 时 $S\\approx2.773/(1+0.2)=2.31$；c=0.15 时 $S\\approx2.773/(1+0.6)=1.73$；若 c 再高或 α 更低，收益迅速缩小，盈亏平衡要求 $\\mathbb E[L]>1+c\\gamma$（实际还要考虑验证的目标前向对 $\\gamma+1$ 个位置比单 token 更贵、树验证/调度/显存）。",
+        "高 batch 时，单请求的权重读取已被 batch 分摊，目标模型本来就在更高算力/带宽利用率下运行；投机把验证序列拉长、注意力/KV 读取增加，额外计算成本可能更显性，同时采样/校验、CUDA Graph 与树结构开销上升。因此“单流加速 2×”不等于高并发服务 goodput 提升 2×；需要按实际 batch 分布、长度、接受率和 SLO 测每 GPU 有效 token，必要时按 batch 自适应调 γ 或在阈值以上关闭。"
+      ],
+      "formula": "\\mathbb E[L]=\\frac{1-\\alpha^{\\gamma+1}}{1-\\alpha},\\qquad S\\approx\\frac{\\mathbb E[L]}{1+c\\gamma}",
+      "keyPoints": [
+        "线性草稿期望接受 token $E[L]=(1-α^{γ+1})/(1-α)$，含最后目标 token。",
+        "加速比 ≈ $E[L]/(1+cγ)$；c 上升、α 下降会压低收益，需满足盈亏平衡。",
+        "实际接受率相关、验证成本随 γ/上下文变化；高 batch 收益可能缩小，需按负载测量与自适应。"
+      ],
+      "followups": [
+        {
+          "q": "如果草稿不是独立模型而是 EAGLE 特征草稿，公式还成立吗？",
+          "a": "期望接受长度仍可用作近似，但 EAGLE 的接受率/草稿成本不同，树验证会一次验证多个候选；需按方法测 c 与 α，或直接用端到端 goodput 验证。"
+        },
+        {
+          "q": "如何让投机在推理模型/长输出上更稳？",
+          "a": "结合输出分布/长度监控与自适应 γ，避免在长上下文/高 batch 固定大步数；评估对 TBT/流式与思考预算的影响，必要时按请求类分池。"
+        }
+      ],
+      "pitfalls": [
+        "把 α=0.7 当每步必然接受，或忘记最后目标 token。",
+        "只看单流加速比，忽略高 batch 验证成本与真实 SLO。"
+      ],
+      "topics": [
+        "sys.inf.spec",
+        "sys.inf.serving",
+        "fnd.math.probability"
+      ],
+      "sources": [
+        "speculative-decoding",
+        "magicdec-2024",
+        "sglang-adaptive-spec-doc"
+      ]
+    },
+    {
+      "id": "D04",
+      "category": "D",
+      "level": "L2",
+      "title": "排队模型、尾延迟与副本数",
+      "question": "某单副本推理服务的平均服务时间为 2 s，服务时间变异系数 c_s=1.5；请求按泊松到达，平均 0.4 req/s。用 M/G/1 估算平均排队时间；若要求利用率不超过 0.7，需几个副本？说明模型假设。",
+      "intent": "检验排队论公式、利用率与方差对等待的影响、容量余量与模型边界。",
+      "answer": [
+        "到达率 $\\lambda=0.4$，服务率 $\\mu=1/2=0.5$，利用率 $\\rho=\\lambda/\\mu=0.8$。M/G/1 的 Pollaczek–Khinchine 公式为 $\\mathbb E[W_q]=\\lambda\\mathbb E[S^2]/[2(1-\\rho)]$。已知均值 2 s、$c_s=1.5$，则 $\\mathbb E[S^2]=(1+c_s^2)(\\mathbb E[S])^2=(1+2.25)\\times4=13$ s²。代入得 $W_q=0.4\\times13/[2\\times0.2]=13$ s。若错误套 M/M/1（$c_s=1$）只有 8 s，说明服务时间方差会把排队放大。",
+        "若要求 $\\rho\\le0.7$，每副本可承受到达率 $0.7\\mu=0.35$ req/s；平均需 $\\lceil0.4/0.35\\rceil=2$ 个等价副本（且假设请求可池化共享队列、服务时间同分布、无亲和/缓存/模型绑死）。两副本的 M/M/c/G/c 等待远低于单副本高利用率，但真实系统还受副本冷启动、路由不均、模型/缓存亲和和突发到达影响，需留 N+1 故障余量并做开环压测。",
+        "模型假设也要说清：泊松到达是简化（真实 trace 有突发与日内峰值，BurstGPT 显示突发/长度相关）；服务时间在 LLM 中是长尾且随输出长度与批大小变化；M/G/1 假设单队列、无优先级、无抢占、稳定（λ<μ）。公式适合判断方向/量级与解释“为什么利用率 80% 以上尾延迟陡增”，不能替代真实 trace 仿真；生产容量要结合峰值系数与 P99 SLO，而非只用均值。"
+      ],
+      "formula": "\\mathbb E[W_q]=\\frac{\\lambda\\,\\mathbb E[S^2]}{2(1-\\rho)}=\\frac{\\rho}{1-\\rho}\\cdot\\frac{1+c_s^2}{2}\\cdot\\mathbb E[S]",
+      "keyPoints": [
+        "$W_q=\\lambda E[S^2]/(2(1-\\rho))$；$E[S^2]=(1+c_s^2)E[S]^2$，方差越高等待越大。",
+        "给定利用率上限算所需副本，再考虑池化/亲和/故障冗余。",
+        "说明泊松、稳定、同分布、单队列等假设；真实 LLM 服务需 trace 仿真与分位数压测。"
+      ],
+      "followups": [
+        {
+          "q": "如果两条流量各占一半、各绑定不同模型不能共享队列，会怎样？",
+          "a": "池化收益消失，每条独立 M/G/1 的等待会显著高于共享池；容量要分别按各自峰值/利用率算，不能直接合并总 QPS 除副本数。"
+        },
+        {
+          "q": "为什么 P99 与平均等待差很多？",
+          "a": "排队尾部随利用率非线性放大，且长输出/批大小波动；均值可能看起来低，但在 80%+ 利用率或突发时 P99 迅速恶化，需按分位与峰值窗口看。"
+        }
+      ],
+      "pitfalls": [
+        "直接套 M/M/1 或忽略服务时间方差/突发。",
+        "把平均副本数当峰值/N+1 容量，忽略模型/缓存亲和与路由不均。"
+      ],
+      "topics": [
+        "sys.inf.serving",
+        "sys.hw.measure",
+        "sys.inf.reliability"
+      ],
+      "sources": [
+        "burstgpt-2024",
+        "distserve"
+      ]
+    },
+    {
+      "id": "D05",
+      "category": "D",
+      "level": "L2",
+      "title": "4-bit 权重与 KV 的带宽、时延和单位成本",
+      "question": "7B 模型、BF16 权重约 14GB，4-bit 权重量化后约 3.5GB（含元数据按 3.7GB 计）；单请求 4K KV BF16 约 0.5GiB，FP8 KV 减半。单卡 H100 峰值带宽 3.35TB/s、GPU 成本按 3 美元/小时（示例）。估算 batch=1 decode 的带宽下界、token/s 上界与每百万 token 成本，并指出实际差距。",
+      "intent": "检验量化字节账、带宽下界、成本换算与理想上界的边界。",
+      "answer": [
+        "batch=1、BF16 权重+BF16 KV 每步至少读 $14+0.5\\times1.0737\\approx14.54$ GB，带宽下界 $14.54/3.35\\approx4.34$ ms，理想上界约 $1000/4.34\\approx230$ token/s。若权重 W4（3.7GB）+FP8 KV（0.268GB），字节约 3.98GB，下界 $3.98/3.35\\approx1.19$ ms，理想上界约 840 token/s（约 3.65×），但这是把所有字节都按满带宽、零开销、反量化免费的乐观上界。",
+        "每百万 token 成本按 $C_{1M}=c_{GPU-h}/(X_{tok/s}\\times3600)\\times10^6$ 粗算：BF16 230 token/s 时约 $3/(828000)\\times10^6\\approx3.62$ 美元/百万 token；W4+FP8 KV 840 token/s 时约 $0.99$ 美元/百万 token。真实成本还要加空闲、冗余、失败/重试、CPU/存储/网络、能耗与跨区冗余；商业 API 的输入 token 与 prefill 成本另算，输出 token 价格也不同。",
+        "实际达不到上界的原因：有效带宽低于峰值、分页 KV 非连续、反量化/缩放指令、内核启动/调度、采样与 softmax、batch=1 时利用率低、质量约束逼迫用更高精度/混合回退；此外 prefill/长输入、并发与并发调度会改变瓶颈。报告应同时给理论下界、实测值、差值与 profiler 证据，并对质量回退做门禁。"
+      ],
+      "formula": "T_{\\mathrm{step}}\\ge\\frac{M_W+M_{\\mathrm{KV}}}{BW_{\\mathrm{eff}}},\\qquad C_{1M}=\\frac{c_{\\mathrm{GPU/h}}}{X_{\\mathrm{tok/s}}\\times3600}\\times10^6",
+      "keyPoints": [
+        "每步字节=权重+KV；带宽下界=字节/峰值带宽，token/s 上限=1000/ms（batch=1）。",
+        "成本=GPU 小时价/(token/s×3600)×1e6，记得加实际利用率/冗余/失败；示例仅数量级。",
+        "实际差距来自有效带宽、内核/反量化、分页/调度/采样与质量约束；量化不是线性 4×。"
+      ],
+      "followups": [
+        {
+          "q": "batch=32 时成本怎么变？",
+          "a": "权重被分摊，每步读权重一份+32 份 KV，token 吞吐大幅上升，单位成本下降；但 KV 字节/注意力增长、TPOT 与显存并发约束需重新算，可能进入算力受限区。"
+        },
+        {
+          "q": "为什么 FP8 权重对 decode 的字节收益可能小于 2×？",
+          "a": "KV 仍占字节、权重含 scale/元数据、FP8 内核/反量化效率与有效带宽不同；且小 batch 下调度/启动开销显式，不一定按字节线性缩短。"
+        }
+      ],
+      "pitfalls": [
+        "把 4-bit 当 4×端到端加速或 4×成本下降。",
+        "忘记加 KV/元数据/实际利用率与冗余，只报理论上界当实测。"
+      ],
+      "topics": [
+        "sys.inf.quant",
+        "sys.hw.measure",
+        "sys.inf.serving"
+      ],
+      "sources": [
+        "awq",
+        "qserve-2024",
+        "fp4-kv-hopper-2026"
+      ]
+    },
+    {
+      "id": "D06",
+      "category": "D",
+      "level": "L2",
+      "title": "PD 分离的容量配比与单位 token 成本",
+      "question": "某服务平均 20 req/s，平均输入 2000 token、输出 400 token。单 GPU 在 SLO 下的 prefill 吞吐 40,000 输入 token/s、decode 吞吐 2,000 输出 token/s；规划利用率 0.7，单 GPU 成本 3 美元/小时。分别估算共置与 PD 分离（忽略 KV 传输）的 GPU 数、每百万输出 token 成本，并说明输入变长时如何变化。",
+      "intent": "检验 token 流量、prefill/decode 分池容量、资源配比与成本换算。",
+      "answer": [
+        "输入 token 率 $\\Lambda_{in}=20\\times2000=40{,}000$ tok/s，输出 $\\Lambda_{out}=20\\times400=8{,}000$ tok/s。PD 分离时 prefill 需 $N_P=\\lceil\\Lambda_{in}/(0.7\\times40{,}000)\\rceil=\\lceil1.43\\rceil=2$ 张；decode 需 $N_D=\\lceil8{,}000/(0.7\\times2{,}000)\\rceil=\\lceil5.71\\rceil=6$ 张，共 8 张。每小时有效输出 $8{,}000\\times3600=28.8$M token，成本约 $8\\times3/28.8\\approx0.83$ 美元/百万输出 token（不含冗余/失败/存储/网络/输入侧计费与 KV 传输）。",
+        "共置方案若没有统一口径，不能把两类吞吐简单相加：同一 GPU 上 prefill 与 decode 争用算力/带宽和 KV，实际 goodput 要由 SLO 压测给出；假设共置单卡 goodput 等价于 1.2 个“混合单位”或实测 $X_{mix}$ 请求/s，则 $N_{mix}=\\lceil20/(0.7 X_{mix})\\rceil$。PD 的优势是两类资源能分别按各自负载扩缩，避免一类瓶颈拖累另一类；若两池实际配比与流量不匹配，仍会排队。",
+        "输入长度翻倍到 4000 时，Λ_in 翻倍，N_P 变为 4（其它不变），总 GPU 12；输出长度不变，N_D 仍 6。输出长度翻倍时 N_D 翻倍；所以 PD 的容量比例强烈依赖输入/输出长度分布与 SLO，而不是固定 1:3。实际还要加 KV 传输/缓存、P/D 池的 N+1 冗余、突发峰值系数与扩缩滞后；若 P 池低利用而 D 池满载，静态配比就浪费，应按窗口动态调或混合部署。"
+      ],
+      "formula": "N_P=\\left\\lceil\\frac{\\Lambda_{\\mathrm{in}}}{u R_P}\\right\\rceil,\\quad N_D=\\left\\lceil\\frac{\\Lambda_{\\mathrm{out}}}{u R_D}\\right\\rceil,\\quad C_{1M}=\\frac{(N_P+N_D)c_{\\mathrm{GPU/h}}}{\\Lambda_{\\mathrm{out}}\\times3600}\\times10^6",
+      "keyPoints": [
+        "分别算输入 token 率与输出 token 率，再除以各自单卡 goodput×利用率，得 PD 两池 GPU 数。",
+        "成本按有效输出 token 摊销，注明未含冗余/KV 传输/输入计价/失败；PD 比例随输入/输出长度比与 SLO 变。",
+        "PD 优势是独立扩缩与减少干扰，不是无条件省卡；需验证配比/突发/传输与冗余。"
+      ],
+      "followups": [
+        {
+          "q": "如果 KV 传输占用网络且每请求要 200ms，什么时候 PD 不划算？",
+          "a": "当 KV 传输时间/失败使 TTFT/P99 超过 SLO，或传输带宽成本高于节省的 GPU 时；短请求/低负载/输入输出比例稳定且共置已高效时尤其不划算。"
+        },
+        {
+          "q": "为什么只按总 token/s 算 PD 会错？",
+          "a": "prefill 与 decode 的单位 token 成本、单卡吞吐和 SLO 不同；总 token 相等但输入/输出比例不同会让 P/D 瓶颈完全不同，必须分开算。"
+        }
+      ],
+      "pitfalls": [
+        "把输入与输出 token 混为一个吞吐指标。",
+        "忘记利用率/冗余/失败与 KV 传输成本，或假设 P/D 比例固定。"
+      ],
+      "topics": [
+        "sys.inf.distributed",
+        "sys.inf.serving",
+        "sys.hw.measure"
+      ],
+      "sources": [
+        "distserve",
+        "provisioning-disagg-2026",
+        "mooncake"
+      ]
+    }
+  ]
+}

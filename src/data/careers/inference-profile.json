@@ -1,0 +1,722 @@
+{
+  "id": "inference-engineer",
+  "slug": "inference-engineer",
+  "title": "推理优化工程师",
+  "english": "Inference Optimization Engineer",
+  "updated": "2026-12-26",
+  "status": "published",
+  "tagline": "用第一性原理把模型、KV 与请求流映射到延迟、吞吐、质量与成本，在 prefill/decode 两阶段与硬件内存层次之间做可验证的优化。",
+  "summary": "推理优化工程师对线上模型“跑得多快、多稳、多省、质量是否守住”负责：刻画请求与长度分布，建立 TTFT/TPOT/goodput 与显存/带宽/成本模型，定位排队、prefill、decode、KV、内核、通信与冷启动瓶颈，组合引擎调度、KV 管理、量化、投机解码、并行与分离部署，并用可复现基准、质量回归、灰度和容量模型证明收益。",
+  "definition": "在给定模型、硬件、SLO 与质量约束下，设计并优化从请求进入网关到 token 流式返回的推理执行路径；以可复现证据交付延迟、吞吐、显存、质量与单位成本之间的联合改进，而不是单点 kernel 或框架参数的调优。",
+  "mission": "把“模型能生成”变成“在明确负载、质量与成本边界内稳定、可解释地生成”：既能算出瓶颈在哪，也能证明优化没有偷走质量，还能说明何时不该优化。",
+  "responsibility": [
+    "刻画工作负载与 SLO：拆分输入/输出长度分布、并发与突发、租户/模型/多模态比例、流式体验与质量门槛，把业务目标转成 TTFT、TPOT/TBT、goodput、可用性与成本约束。",
+    "建立基线与端到端归因：在固定模型、硬件、精度、引擎版本与负载下测量冷/热、稳态/峰值表现，沿 gateway→队列→prefill→decode→网络追踪时间与显存去向，区分排队、内核、带宽、通信、调度与冷启动。",
+    "建立性能与容量模型：推导 KV/权重/激活账本、prefill/decode 算术强度、roofline、排队与批处理曲线、PD/EP 资源配比，先算上界与瓶颈，再决定实验与硬件投入。",
+    "设计优化组合：在连续批处理/chunked prefill、分页 KV/前缀缓存、量化低精度、投机/并行解码、TP/PP/EP、PD 分离与路由之间选择满足 SLO 的组合，并说明收益条件与退化边界。",
+    "守住质量与数值一致性：设计困惑度、下游任务、长上下文、推理/Agent、多模态与确定性回归；量化、稀疏、量化 KV、投机和并行改动必须通过质量门禁并记录回退点。",
+    "引擎与 runtime 集成：把优化落到 vLLM/SGLang/TensorRT-LLM/自研 runtime 或内核/编译路径，处理 CUDA Graph、内存分配、调度器、KV 传输与硬件后端适配，保留可观测与漂移检测。",
+    "压测、灰度与回滚：用开环到达、真实 trace 与混合负载验证 P99/尾延迟、goodput、故障注入与容量余量；设计影子流量、金丝雀、自动回退与版本兼容策略。",
+    "运营成本与路线判断：按有效 token 核算 GPU、能耗、存储、网络与冗余成本，结合硬件代际、模型架构和负载变化决定自建/租用、量化/精度路径、引擎路线与何时重构。"
+  ],
+  "scope": {
+    "owns": [
+      "推理性能基线、瓶颈归因与优化方案",
+      "KV Cache、批处理、调度、量化、投机解码与并行/分离部署的推理侧设计",
+      "单副本/集群 goodput、尾延迟与单位 token 成本模型",
+      "量化/低精度/投机等改动的质量回归与可回滚验证",
+      "推理引擎/runtime/内核的集成、配置与性能可观测性"
+    ],
+    "collaborates": [
+      "模型/后训练团队：新架构、注意力、MoE、长上下文与多模态的推理可服务性",
+      "AI Infra/训练平台与硬件团队：GPU/NPU 容量、网络、驱动、固件与集群健康",
+      "平台/SRE：网关、部署、扩缩容、多租户、可用性与故障响应",
+      "产品/应用/Agent 团队：负载形式、体验指标、预算与降级策略",
+      "安全/合规：多租户缓存隔离、隐私、机密推理与审计证据"
+    ],
+    "notOwns": [
+      "模型预训练目标、后训练配方与算法能力本身",
+      "训练集群调度器、训练框架、语料与奖励设计",
+      "通用网关/身份/计费平台的完整产品实现",
+      "芯片电路/驱动/固件的底层设计",
+      "法律合规的最终裁决与数据许可决策"
+    ]
+  },
+  "boundaries": [
+    {
+      "role": "模型算法 / 后训练研究员",
+      "theyOwn": "模型结构、训练目标、数据配方、对齐与能力评估；决定“模型是什么”。",
+      "inferenceOwns": "评估结构与数值选择对推理延迟/显存/吞吐的影响，提出可服务性约束；在量化、投机、稀疏注意力与解码策略上做模型—系统协同，并守住质量。",
+      "handoff": "模型卡与结构约束、目标质量集、可接受的精度/行为退化范围、长上下文与多模态负载假设。",
+      "confusion": "“模型榜单好就能上线”——忽略 prefill/decode 成本、KV 增长、输出长度分布与投机/量化后的行为退化。"
+    },
+    {
+      "role": "AI Infra / 训练平台",
+      "theyOwn": "训练 runtime、并行训练框架、GPU 集群 provisioning、调度、网络与训练可靠性。",
+      "inferenceOwns": "推理引擎/runtime、KV 与请求调度、SLO 下的 goodput、推理容量曲线与优化组合；消费训练团队定义的模型与集群健康信号。",
+      "handoff": "可用 GPU/NPU 池与拓扑、网络与存储能力、故障/健康遥测、模型 checkpoint 与版本。",
+      "confusion": "“都只是调 GPU”——把训练 MFU/goodput 与推理 TTFT/TPOT/goodput 混为一谈。"
+    },
+    {
+      "role": "推理平台 / SRE",
+      "theyOwn": "API 网关、部署与配置管理、自动扩缩容、多租户配额、告警值班、事故响应与 SLA 治理。",
+      "inferenceOwns": "单副本/集群性能、请求调度与 KV 策略、引擎/内核/量化/投机实现、容量曲线和质量回归；为平台提供可操作的指标与回退开关。",
+      "handoff": "性能基线与容量表、引擎配置、仪表盘与告警阈值、灰度/回滚手册及残余风险。",
+      "confusion": "“服务已部署=优化完成”——上线成功但 P99、goodput、单位成本或质量回退无人负责。"
+    },
+    {
+      "role": "内核 / 编译器 / 硬件团队",
+      "theyOwn": "内核库、编译器 pass、ISA/指令与加速器微架构；决定“硬件能提供什么能力”。",
+      "inferenceOwns": "把模型形状、精度、KV 布局与调度特征变成内核/编译需求；选择 attention/MoE/GEMM 后端，验证端到端加速比，拒绝不可复现的微基准。",
+      "handoff": "形状与精度矩阵、基线内核、profiling 证据、正确性/数值测试与端到端复现脚本。",
+      "confusion": "“内核峰值更快=服务更快”——忽略启动、调度、通信、回写、图捕获与质量约束。"
+    },
+    {
+      "role": "产品 / 应用 / Agent 团队",
+      "theyOwn": "用户流程、提示与上下文、Agent 工具编排、业务指标与成本预算；决定“用来做什么”。",
+      "inferenceOwns": "负载分布与长度/会话特征、流式体验的延迟预算、缓存复用与多轮状态、容量/成本边界，以及在不损害任务质量前提下的降级策略。",
+      "handoff": "真实或合成的请求 trace、任务级质量指标、SLO/预算与可接受的降级方案。",
+      "confusion": "“平均延迟达标=体验好”——用闭循环平均值掩盖 P99、TBT 抖动、首 token 与长尾输出。"
+    },
+    {
+      "role": "硬件 / 云厂商",
+      "theyOwn": "芯片、驱动/固件、云实例、网络与容量供给、硬件可用性。",
+      "inferenceOwns": "硬件感知的服务配置、性能刻画与可移植性、跨硬件/跨云回退、单位 token 的 TCO 比较；不把厂商峰值直接当业务容量。",
+      "handoff": "规格与拓扑、驱动/固件版本、内存/带宽与功耗口径、实例价格与供给约束。",
+      "confusion": "“标称 TFLOPS/带宽 = 推理吞吐”——混淆 dense/sparse、精度、batch、prefill/decode 与软件成熟度。"
+    },
+    {
+      "role": "安全 / 合规 / 隐私",
+      "theyOwn": "威胁模型、访问控制、隐私预算、合规政策与最终风险接受；决定“允许怎么用”。",
+      "inferenceOwns": "在 KV/前缀缓存、多租户、日志、权重与机密计算路径中落地隔离与最小暴露；测量机密/加密/隔离对性能的影响并保留证据。",
+      "handoff": "租户/数据隔离要求、可审计字段、机密计算威胁模型与可接受开销。",
+      "confusion": "“缓存共享默认安全”或“TTL 等于隔离”——忽略跨租户侧信道、前缀泄漏与缓存驱逐残留。"
+    }
+  ],
+  "workflow": [
+    {
+      "id": "W1",
+      "title": "定义负载、SLO 与质量边界",
+      "question": "谁在什么硬件上、以什么长度/并发/突发分布、调用哪些模型，快与省要满足什么门槛，质量允许退化多少？",
+      "deliverables": [
+        "工作负载与长度分布摘要",
+        "TTFT/TPOT/TBT/goodput 与可用性 SLO",
+        "质量与回退门禁"
+      ],
+      "capabilities": [
+        "IOE-C01",
+        "IOE-C02"
+      ]
+    },
+    {
+      "id": "W2",
+      "title": "建立基线并做端到端归因",
+      "question": "请求的时间与显存究竟花在网关、排队、prefill、decode、通信、内核还是冷启动？",
+      "deliverables": [
+        "可复现基线报告",
+        "请求级 trace 与时间分解",
+        "瓶颈排序与假设清单"
+      ],
+      "capabilities": [
+        "IOE-C05",
+        "IOE-C06",
+        "IOE-C07"
+      ]
+    },
+    {
+      "id": "W3",
+      "title": "建立性能、容量与成本模型",
+      "question": "给定模型与硬件，KV、带宽、算力、队列与 PD 配比的理论极限是多少？离极限差多少？",
+      "deliverables": [
+        "KV/显存账本与 roofline",
+        "批处理/排队与 goodput 曲线",
+        "副本数、PD 配比与单位 token 成本"
+      ],
+      "capabilities": [
+        "IOE-C03",
+        "IOE-C04",
+        "IOE-C05",
+        "IOE-C49",
+        "IOE-C50"
+      ]
+    },
+    {
+      "id": "W4",
+      "title": "选择并组合优化方案",
+      "question": "在调度、KV、量化、投机、并行与分离部署之间，哪些改动针对已确认的瓶颈，组合后是否仍成立？",
+      "deliverables": [
+        "优化方案与优先级",
+        "预期收益/代价/失效条件",
+        "单变量与组合消融计划"
+      ],
+      "capabilities": [
+        "IOE-C21",
+        "IOE-C25",
+        "IOE-C29",
+        "IOE-C34",
+        "IOE-C41",
+        "IOE-C42"
+      ]
+    },
+    {
+      "id": "W5",
+      "title": "验证质量、长上下文与数值一致性",
+      "question": "优化是否改变了模型分布、长上下文能力、推理/Agent 行为或多模态保真度？",
+      "deliverables": [
+        "质量回归卡",
+        "长上下文/领域/多模态分层评估",
+        "确定性/数值一致性结果"
+      ],
+      "capabilities": [
+        "IOE-C32",
+        "IOE-C33",
+        "IOE-C52"
+      ]
+    },
+    {
+      "id": "W6",
+      "title": "引擎集成与可发布变更",
+      "question": "优化能否稳定进入引擎/runtime、兼容新模型与硬件、可观测且能安全更新？",
+      "deliverables": [
+        "引擎/内核/runtime 改动与配置",
+        "兼容性与冷启动验证",
+        "灰度与发布计划"
+      ],
+      "capabilities": [
+        "IOE-C14",
+        "IOE-C27",
+        "IOE-C51"
+      ]
+    },
+    {
+      "id": "W7",
+      "title": "压测、容量、灰度与回滚",
+      "question": "在峰值与故障下是否守住 SLO？扩容/降级/回滚是否有效？",
+      "deliverables": [
+        "开环/真实 trace 压测报告",
+        "容量与故障注入报告",
+        "金丝雀/回滚与告警阈值"
+      ],
+      "capabilities": [
+        "IOE-C48",
+        "IOE-C49",
+        "IOE-C51",
+        "IOE-C52",
+        "IOE-C55"
+      ]
+    },
+    {
+      "id": "W8",
+      "title": "运营、成本复盘与技术路线",
+      "question": "单位有效 token 成本是否下降、质量与可靠性是否守住，下一步押注哪条硬件/模型/算法路线？",
+      "deliverables": [
+        "月度性能/成本复盘",
+        "技术路线与试点建议",
+        "更新后的基准与容量档案"
+      ],
+      "capabilities": [
+        "IOE-C50",
+        "IOE-C54",
+        "IOE-C55"
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "name": "负载与 SLO 规格",
+      "content": "模型/精度/硬件、输入输出长度分布、并发与突发、租户结构、TTFT/TPOT/TBT/goodput 与成本目标。",
+      "evidence": "真实 trace 或可复现生成器、分桶统计、冷/热与峰值窗口定义。"
+    },
+    {
+      "name": "推理性能基线",
+      "content": "固定环境下的延迟分布、吞吐、显存、KV 使用、缓存命中、错误率与能耗；区分单流与批处理、prefill 与 decode。",
+      "evidence": "版本锁定的复现脚本/配置、原始分位数与置信区间、失败请求处理。"
+    },
+    {
+      "name": "KV/显存与 roofline 账本",
+      "content": "权重/激活/KV 字节、算术强度、带宽/算力上界、最大并发与 PD/EP 资源配比。",
+      "evidence": "手算过程、单位与假设、与实测曲线的偏差解释。"
+    },
+    {
+      "name": "优化实验报告",
+      "content": "问题假设、改动、单变量/组合消融、收益、代价、质量与回退条件。",
+      "evidence": "配对运行或 ABBA、显著性与尾部指标、回退配置。"
+    },
+    {
+      "name": "质量回归卡",
+      "content": "困惑度/下游、长上下文、推理/Agent、多模态与确定性检查；量化/稀疏/投机后的退化边界。",
+      "evidence": "分层评测集与阈值、失败样例、回退点与审批记录。"
+    },
+    {
+      "name": "服务配置与引擎变更",
+      "content": "引擎/内核/runtime 版本、并行与调度配置、KV 策略、量化/投机开关、硬件后端与降级路径。",
+      "evidence": "配置 diff、兼容性矩阵、冷启动/加载时间与回滚脚本。"
+    },
+    {
+      "name": "容量与成本模型",
+      "content": "单副本 goodput 曲线、峰值系数、N+1 冗余、单位有效 token 成本、能源与跨硬件对比。",
+      "evidence": "开环/真实 trace 压测、故障注入、敏感性分析与容量余量。"
+    },
+    {
+      "name": "灰度与复盘记录",
+      "content": "金丝雀比例、护栏指标、自动回退条件、事故复盘与路线建议。",
+      "evidence": "监控快照、回退演练、质量/性能/成本前后对照与残余风险。"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "TTFT",
+      "definition": "请求到达至首 token 可用的时间，拆为排队、prefill、调度与网络。",
+      "caution": "服务端与客户端口径不同；平均值会掩盖长输入与排队尾部。"
+    },
+    {
+      "name": "TPOT / TBT / ITL",
+      "definition": "每输出 token 平均时间与相邻流式事件间隔；TBT 捕捉抖动。",
+      "caution": "一次吐出多 token（投机/批量流）时 ITL 与逐 token TPOT 不可互换。"
+    },
+    {
+      "name": "goodput@SLO",
+      "definition": "在全部 SLO 与质量约束下成功完成的请求/token 速率或每 GPU 最大达标请求率。",
+      "caution": "必须声明分母是到达、完成还是成功请求；不能把超时丢弃。"
+    },
+    {
+      "name": "单 GPU 有效吞吐",
+      "definition": "单位时间每 GPU 服务的有效输入/输出 token 或请求数。",
+      "caution": "prefill 与 decode 成本不同；硬件峰值与软件有效值不可混用。"
+    },
+    {
+      "name": "KV 使用率与缓存命中",
+      "definition": "KV 占用、碎片/抢占比例、前缀复用与缓存命中率、驱逐原因。",
+      "caution": "高命中率可能来自重复基准；需区分冷/热、租户与缓存容量。"
+    },
+    {
+      "name": "质量与行为差值",
+      "definition": "量化/投机/并行后相对基线的困惑度、任务、长上下文、推理/Agent 与多模态指标差。",
+      "caution": "平均知识分无法覆盖长尾、格式、拒答与多语言退化。"
+    },
+    {
+      "name": "尾延迟与可用性",
+      "definition": "P95/P99/CVaR 延迟、超时/错误/降级比例、恢复时间与 SLO 达成率。",
+      "caution": "P99 需要足够样本；重试与降级成功不等于体验成功。"
+    },
+    {
+      "name": "单位有效 token 成本",
+      "definition": "GPU、能耗、存储、网络与冗余成本除以满足 SLO 的有效输出 token。",
+      "caution": "忽略空闲、失败、重复与缓存占用会低估成本；不同精度/硬件不可直接横比。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "KV Cache 成为一等资源与内存墙",
+      "summary": "长上下文、多轮 Agent 与高并发让 KV 容量、读取带宽和生命周期超过算力成为首要约束；分页、前缀复用、量化/压缩、分层 offload、统一 KV 池与缓存感知路由成为基础设施。",
+      "signal": "Baseten 岗位直接要求 KV 管理与 PD；Mooncake、LoomKV、HiCache、KV Memory Wall 2026 与腾讯 WeLM 的 Page/上下文并行要求。"
+    },
+    {
+      "title": "Prefill/Decode 与 Attention/Expert 解耦",
+      "summary": "把算力密集的 prefill、带宽密集的 decode 与 MoE/专家执行分池，按 goodput 和负载比例调度；代价是 KV 传输、路由复杂度与尾部延迟。",
+      "signal": "DistServe、Splitwise、MegaScale-Infer、SGLang PD/EPD 文档；Baseten、腾讯游戏与专有云岗位均要求 PD 分离。"
+    },
+    {
+      "title": "低精度延伸到激活、KV 与成熟硬件协同",
+      "summary": "FP8 已进入主流部署，FP4/NVFP4、W4A8KV4 与低比特 KV 在 Blackwell 及模拟路径上快速发展；收益取决于内核、指令预算、块缩放、精度与硬件代际。",
+      "signal": "SGLang NVFP4 KV、FP4 KV on Hopper、TensorBridge、Blackwell；Baseten、腾讯 WeLM 与 Snowflake 岗位提到 FP8/FP4 与 W8A8C8/W4A8C8。"
+    },
+    {
+      "title": "投机/并行解码走向自适应与模型原生",
+      "summary": "Medusa/EAGLE/Lookahead/MTP 与 MTP 训练目标让一次验证推进多 token；生产收益受批大小、草稿成本、接受率与推理/Agent 输出影响，需要按负载自适应开关。",
+      "signal": "EAGLE-3、DeepSeek-V3 MTP、MagicDec、SGLang Adaptive Speculative；Baseten、Snowflake 与 SambaNova 的投机/并行解码要求。"
+    },
+    {
+      "title": "推理负载从问答转向推理与 Agent",
+      "summary": "长输出、多轮会话、工具调用、并行采样与缓存复用改变请求形状；SLO 从单请求延迟扩展到会话/任务完成时间与 KV 生命周期。",
+      "signal": "Autellix、KV Metastability 2026、Agent energy profiling；OpenAI Responses API、Perplexity 与 Snowflake 的 Agent/推理相关要求。"
+    },
+    {
+      "title": "异构硬件与可移植推理",
+      "summary": "GPU 代际、国产 NPU、专用数据流芯片与多云部署并存；优化必须跨 SM90/SM100、ROCm、Trainium/TPU/自研芯片可迁移，并处理确定性与驱动兼容。",
+      "signal": "Anthropic 跨加速器、Cerebras/SambaNova、腾讯 NPU、Modal ROCm；SamePath、AMD MI325X 2026 与 vLLM/SGLang 多后端。"
+    },
+    {
+      "title": "从单点优化走向全链路与自动化",
+      "summary": "性能工作覆盖 gateway→排队→引擎→内核→流式返回，使用请求 trace、profiler、自动配置搜索和回归系统；优化人员更像“评测+系统”工程师。",
+      "signal": "OpenAI Model Serving Platform、Baseten Model Performance Systems、Snowflake 自动化配置搜索；FlashInfer-Bench、Autocomp 与 vLLM Anatomy。"
+    },
+    {
+      "title": "能源、成本与机密推理进入同一张表",
+      "summary": "单位有效 token 成本、功率上限/热约束、PUE 与机密计算开销开始和延迟/吞吐一起约束设计；隔离与缓存安全也成为服务正确性的一部分。",
+      "signal": "Power Is the Limit、Blackwell Confidential Serving、Prompt Leakage via KV；MLPerf Inference 能耗口径与腾讯私有云/Cohere 企业合规要求。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "J-IO-01",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Model Serving Platform (Performance)",
+      "url": "https://jobs.ashbyhq.com/openai/afbb911e-31db-4cfc-959a-87bbe8912f09",
+      "signal": "全链路推理性能：gateway、路由、排队、模型执行与 token 流式返回",
+      "specific": "强依赖 Responses API 与平台团队分工"
+    },
+    {
+      "id": "J-IO-02",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Model Runtime",
+      "url": "https://jobs.ashbyhq.com/openai/ec317080-e2d2-4a73-93e6-e0a9ae6fdf96",
+      "signal": "自研加速器上的推理 runtime：调度、连续批处理、KV/显存、分布式执行与性能建模",
+      "specific": "自研芯片与软硬件协同方向"
+    },
+    {
+      "id": "J-IO-03",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Inference Services - Multicloud",
+      "url": "https://jobs.ashbyhq.com/openai/1fcff8ac-eb85-47f9-9206-62937dcb1f3b",
+      "signal": "多云推理服务性能与可靠性：集群网络、GPU 容量、负载均衡与推理引擎",
+      "specific": "AWS/GCP 多云交付形态"
+    },
+    {
+      "id": "J-IO-04",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research Engineer, Infrastructure, Inference",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/4087e0f6-4295-419a-ba02-08e95a74ceea",
+      "signal": "让推理更快、更省、更可靠且可复现；优化延迟、吞吐、带宽、显存与 FLOPs 利用率",
+      "specific": "研究型基础设施，evergreen 人才池"
+    },
+    {
+      "id": "J-IO-05",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research Engineer, Infrastructure, Kernels",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/2d7a9e99-836a-475b-9ae3-b6b1df8baa6d",
+      "signal": "CUDA/CuTe/Triton 内核、低精度算术、带宽瓶颈与跨硬件剖析",
+      "specific": "深度内核/编译分支"
+    },
+    {
+      "id": "J-IO-06",
+      "grade": "A",
+      "org": "Baseten",
+      "role": "Software Engineer - Inference Performance",
+      "url": "https://jobs.ashbyhq.com/baseten/7cb19a05-8e5b-44cf-b3e7-19949e2eff04",
+      "signal": "跨引擎、runtime、调度、serving 与路由做性能工程；用 PD 分离、投机与 KV 管理优化",
+      "specific": "平台型全链路性能岗位"
+    },
+    {
+      "id": "J-IO-07",
+      "grade": "A",
+      "org": "Baseten",
+      "role": "Software Engineer - Model Performance Systems",
+      "url": "https://jobs.ashbyhq.com/baseten/75d7beac-0298-40fa-b206-2e0c0c08a64f",
+      "signal": "自动化质量与性能基准、长上下文/KV 复用/分离部署套件、profiler 归因与开源工具",
+      "specific": "评测基础设施与平台产品方向"
+    },
+    {
+      "id": "J-IO-08",
+      "grade": "A",
+      "org": "Baseten",
+      "role": "Software Engineer - GPU Kernels",
+      "url": "https://jobs.ashbyhq.com/baseten/ddb5bc98-6116-49a2-802e-1c05398663f1",
+      "signal": "GEMM、attention、MoE routing 内核；FP8/FP4、稀疏、访存合并与算子通信重叠",
+      "specific": "CUDA/PTX 与专用内核分支"
+    },
+    {
+      "id": "J-IO-09",
+      "grade": "A",
+      "org": "Modal",
+      "role": "Member of Technical Staff - ML Performance",
+      "url": "https://jobs.ashbyhq.com/modal/af17da5e-23ca-4802-854d-5f0546e1ed32",
+      "signal": "语言与扩散模型推理性能；内核、容器 runtime、occupancy 与 host 开销",
+      "specific": "serverless GPU 与底层性能方向"
+    },
+    {
+      "id": "J-IO-10",
+      "grade": "A",
+      "org": "Modal",
+      "role": "Member of Technical Staff - Inference Runtime",
+      "url": "https://jobs.ashbyhq.com/modal/6195f552-ca6f-4540-b7f6-e7e6054e47ad",
+      "signal": "容器 runtime、GPU 驱动、存储/RDMA、冷启动、多 GPU 隔离与 token 吞吐",
+      "specific": "serverless 容器运行时方向"
+    },
+    {
+      "id": "J-IO-11",
+      "grade": "A",
+      "org": "Perplexity",
+      "role": "Member of Technical Staff (AI Inference Engineer)",
+      "url": "https://jobs.ashbyhq.com/Perplexity/8a976851-9bef-4b07-8d36-567fa9540aef",
+      "signal": "retrieval/生成/多模态推理；权重加载、调度、KV、CuTe DSL、Rust runtime 与全链路 profiling",
+      "specific": "搜索业务、Rust/CUDA/CuTe 技术栈特定"
+    },
+    {
+      "id": "J-IO-12",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Staff Software Engineer, Inference Infrastructure",
+      "url": "https://jobs.ashbyhq.com/cohere/41f23dad-9da2-451a-bd1e-a1800437cb64",
+      "signal": "低延迟高吞吐高可用推理部署；Kubernetes/GPU 集群、多云与计算存储网络成本",
+      "specific": "Staff 级、企业多云部署方向"
+    },
+    {
+      "id": "J-IO-13",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Senior/Staff Software Engineer (Back-End), Inference",
+      "url": "https://jobs.ashbyhq.com/cohere/14aef6d9-763e-4f56-a498-206fb31dd0c6",
+      "signal": "推理平台控制面：身份、部署、计量、计费、安全隐私与机密计算",
+      "specific": "企业平台与机密计算分支"
+    },
+    {
+      "id": "J-IO-14",
+      "grade": "A",
+      "org": "Fireworks",
+      "role": "Member of Technical Staff, Performance Optimization",
+      "url": "https://jobs.ashbyhq.com/fireworks/7ad6d17e-950e-4413-be33-9c1489f069d8",
+      "signal": "LLM/VLM/视频模型的低层内核到分布式系统全栈性能优化",
+      "specific": "多模态生成平台与 GPU 内核要求"
+    },
+    {
+      "id": "J-IO-15",
+      "grade": "A",
+      "org": "Cerebras",
+      "role": "Software Engineer, GPU Inference",
+      "url": "https://jobs.ashbyhq.com/cerebras/1c8cdbc4-bd74-46df-9645-bb910eaa7a37",
+      "signal": "生产化 GPU 推理栈；TTFT、吞吐、尾延迟、容量效率、部署升级回滚与恢复",
+      "specific": "AMD GPU fleet 与运维一体化职责"
+    },
+    {
+      "id": "J-IO-16",
+      "grade": "A",
+      "org": "Cerebras",
+      "role": "Software Engineer, Inference Platform",
+      "url": "https://jobs.ashbyhq.com/cerebras/80775253-7fba-4a3b-87ee-0e70ce8e995c",
+      "signal": "推理平台编排：Kubernetes operator、安全策略、CI/CD、可观测与故障域",
+      "specific": "平台控制面方向"
+    },
+    {
+      "id": "J-IO-17",
+      "grade": "A",
+      "org": "Cerebras",
+      "role": "Kernel Engineer",
+      "url": "https://jobs.ashbyhq.com/cerebras/1fd0045d-8469-4dc6-ab13-d4fd0bf26f8b",
+      "signal": "专用硬件内核库与并行算法；底层 DSL、性能调优与验证",
+      "specific": "Cerebras WSE/CSL 专属分支"
+    },
+    {
+      "id": "J-IO-18",
+      "grade": "A",
+      "org": "Snowflake",
+      "role": "Senior/Staff System Research Engineer – LLM Inference Optimization",
+      "url": "https://jobs.ashbyhq.com/snowflake/9e0ae021-f264-4efb-bc80-26c04bd06df6",
+      "signal": "分布式 serving、runtime、GPU 执行与内核；投机/并行解码、PD、KV、量化、自适应与自动化配置搜索",
+      "specific": "研究型系统岗位、senior/staff"
+    },
+    {
+      "id": "J-IO-19",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff + Senior Software Engineer, Inference Infrastructure",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5245851008",
+      "signal": "从智能路由到跨加速器 fleet 编排；多云与 compute-agnostic 推理效率",
+      "specific": "Staff+/Senior、多硬件多云形态"
+    },
+    {
+      "id": "J-IO-20",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff + Senior Software Engineer, Inference",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5385998008",
+      "signal": "推理系统与路由、fleet 编排、容量效率和前沿模型研究基础设施",
+      "specific": "Staff+/Senior、加拿大多伦多岗位"
+    },
+    {
+      "id": "J-IO-21",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff+ Software Engineer, Inference Velocity",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5257650008",
+      "signal": "推理开发者生产力：GPU/TPU/Trainium 工具链、测试与发布反馈闭环",
+      "specific": "Staff+ 工具链与组织能力方向"
+    },
+    {
+      "id": "J-IO-22",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff+ Software Engineer, ML Inference Path",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5419869008",
+      "signal": "安全分类器与防御模型的实时推理；延迟/吞吐、监控、自动化测试部署回滚",
+      "specific": "Safeguards 安全关键推理特定场景"
+    },
+    {
+      "id": "J-IO-23",
+      "grade": "A",
+      "org": "SambaNova",
+      "role": "Senior AI Performance Engineer",
+      "url": "https://sambanova.ai/sambanova-available-positions/?gh_jid=5719052004",
+      "signal": "在专用加速器上 bring-up/优化 DeepSeek、Llama、Qwen；跨编译、runtime、硬件剖析与量化调度",
+      "specific": "SambaNova RDU 数据流架构特定"
+    },
+    {
+      "id": "J-IO-24",
+      "grade": "A",
+      "org": "SambaNova",
+      "role": "Runtime Engineer - New Grad",
+      "url": "https://sambanova.ai/sambanova-available-positions/?gh_jid=6224843004",
+      "signal": "内核驱动、用户态 runtime、RDMA/NCCL/UCX 网络瓶颈、profiling 工具与多节点验证",
+      "specific": "新毕业生底层 runtime 分支"
+    },
+    {
+      "id": "J-IO-25",
+      "grade": "A",
+      "org": "Baseten",
+      "role": "Software Engineer - Inference Platform",
+      "url": "https://jobs.ashbyhq.com/baseten/14c4a663-0b1f-4c11-93ff-1359741ee456",
+      "signal": "大规模分布式推理 runtime：路由、自动扩缩、调度、KV-aware routing 与多云容量",
+      "specific": "平台与产品型岗位"
+    },
+    {
+      "id": "J-IO-26",
+      "grade": "A",
+      "org": "腾讯 Tencent",
+      "role": "腾讯专有云-大模型推理优化工程师-深圳/北京",
+      "url": "https://careers.tencent.com/detail.html?postId=2105251548329324544",
+      "signal": "私有云 MaaS 推理架构、吞吐/TTFT/TPOT/显存、主流模型适配、异构卡适配与性能基线回归",
+      "specific": "私有化、多模型×多硬件与国产卡约束"
+    },
+    {
+      "id": "J-IO-27",
+      "grade": "A",
+      "org": "腾讯 Tencent",
+      "role": "混元大模型推理加速工程师（北京/深圳）",
+      "url": "https://careers.tencent.com/detail.html?postId=1967484294205169664",
+      "signal": "高吞吐低延迟推理系统、成本与框架易用性；GPU 编程、TensorRT/vLLM 与分布式推理",
+      "specific": "模型业务自研推理栈"
+    },
+    {
+      "id": "J-IO-28",
+      "grade": "A",
+      "org": "腾讯 Tencent",
+      "role": "微信-WeLM 推理加速工程师(深圳/上海)",
+      "url": "https://careers.tencent.com/detail.html?postId=2121540739929387008",
+      "signal": "内部推理框架、稀疏/线性/SWA Page 管理、PD 分离、W8A8C8/W4A8C8、上下文并行与路由",
+      "specific": "微信内部框架、SM90/SM100 特定经验"
+    },
+    {
+      "id": "J-IO-29",
+      "grade": "A",
+      "org": "腾讯 Tencent",
+      "role": "腾讯游戏-大模型推理性能优化工程师/专家",
+      "url": "https://careers.tencent.com/detail.html?postId=2072330945872183296",
+      "signal": "LLM/VLM/DiT 推理引擎联合优化；PD、低比特、并行、算子、GPU 与异构芯片",
+      "specific": "游戏业务与多模态生成模型特定"
+    },
+    {
+      "id": "J-IO-30",
+      "grade": "A",
+      "org": "腾讯 Tencent",
+      "role": "多模态模型推理优化工程师",
+      "url": "https://careers.tencent.com/detail.html?postId=2112076044369571840",
+      "signal": "千卡级多模态推理基础设施；图编译、动态 batching、显存复用、算子融合、量化蒸馏与 NPU 适配",
+      "specific": "AIGC 多模态与国产 NPU 特定，3 年经验"
+    }
+  ],
+  "careerDirections": [
+    {
+      "id": "D1",
+      "title": "推理内核、编译与性能专家",
+      "next": [
+        "IOE-C10",
+        "IOE-C11",
+        "IOE-C12",
+        "IOE-C13",
+        "IOE-C14",
+        "IOE-C54"
+      ],
+      "adjacent": "GPU/NPU 内核、编译器与性能工程",
+      "evidence": "能在指定硬件上端到端定位并消除内核/调度/访存瓶颈，交付可复现加速与正确性验证，并影响硬件/编译路线。",
+      "risk": "只追微基准峰值，忽略服务级 SLO、质量回退与软件维护成本。",
+      "path": "ai-infra"
+    },
+    {
+      "id": "D2",
+      "title": "模型—系统协同与推理算法研究员",
+      "next": [
+        "IOE-C18",
+        "IOE-C31",
+        "IOE-C34",
+        "IOE-C35",
+        "IOE-C37",
+        "IOE-C39"
+      ],
+      "adjacent": "高效模型架构、量化、投机与 Test-Time Scaling 研究",
+      "evidence": "提出或复现新的量化/投机/稀疏注意力/多模态推理方法，在多个模型与硬件上形成可复现的 SLO/质量/成本曲线。",
+      "risk": "论文收益依赖特定模型或形状，无法进入真实引擎或无法通过质量门禁。",
+      "path": "researcher"
+    },
+    {
+      "id": "D3",
+      "title": "推理平台与服务架构师",
+      "next": [
+        "IOE-C25",
+        "IOE-C44",
+        "IOE-C48",
+        "IOE-C49",
+        "IOE-C50",
+        "IOE-C51",
+        "IOE-C52"
+      ],
+      "adjacent": "大规模推理服务、多租户平台与可靠性架构",
+      "evidence": "设计跨集群/多硬件的路由、容量、隔离与回滚方案，在峰值与故障下守住 SLO 与单位成本。",
+      "risk": "把“平台功能上线”当“服务最优”，缺少容量/成本/尾延迟证据。",
+      "path": "ai-infra"
+    },
+    {
+      "id": "D4",
+      "title": "多模态与生成式推理加速专家",
+      "next": [
+        "IOE-C37",
+        "IOE-C38",
+        "IOE-C40",
+        "IOE-C41",
+        "IOE-C42",
+        "IOE-C45"
+      ],
+      "adjacent": "视觉语言、扩散/视频、语音与全模态服务",
+      "evidence": "能拆解多模态编码器/生成器/扩散步的算力与缓存，组合量化、并行、分离与缓存方案并守住生成质量。",
+      "risk": "套用纯文本 LLM 的 KV/延迟经验，忽略视觉 token、扩散步与多阶段管线。",
+      "path": "multimodal"
+    },
+    {
+      "id": "D5",
+      "title": "Agent / RL 推理与训练闭环工程师",
+      "next": [
+        "IOE-C36",
+        "IOE-C39",
+        "IOE-C43",
+        "IOE-C44",
+        "IOE-C47",
+        "IOE-C53"
+      ],
+      "adjacent": "Agentic 推理服务、RL rollout 与训练—推理一致性",
+      "evidence": "能设计多轮会话/工具调用/并行采样的 KV 生命周期、调度与确定性/一致性验证，连接推理与 RL rollout。",
+      "risk": "只优化单轮问答，忽略会话级缓存、长尾工具停顿与训推数值不一致。",
+      "path": "rl"
+    },
+    {
+      "id": "D6",
+      "title": "推理产品 / 解决方案架构师",
+      "next": [
+        "IOE-C01",
+        "IOE-C02",
+        "IOE-C48",
+        "IOE-C49",
+        "IOE-C50",
+        "IOE-C53",
+        "IOE-C54"
+      ],
+      "adjacent": "推理云、企业私有化与模型部署方案",
+      "evidence": "能把客户负载与合规约束翻译成可核算的性能/容量/成本方案，并协调模型、硬件与平台交付。",
+      "risk": "只做售前参数对比，缺少负载 trace、质量验收与全生命周期成本。",
+      "path": "llm-app"
+    }
+  ]
+}

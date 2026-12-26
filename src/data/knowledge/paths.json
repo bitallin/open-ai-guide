@@ -3135,145 +3135,263 @@
       "aliases": [
         "推理工程师",
         "Inference Engineer",
-        "LLM Serving Engineer"
+        "LLM Serving Engineer",
+        "Inference Optimization Engineer",
+        "推理性能工程师",
+        "推理加速工程师"
       ],
       "icon": "Gauge",
       "tone": "teal",
-      "summary": "推理优化工程师负责降低首 token 延迟、提升吞吐并控制单位请求成本：理解自回归解码与 KV Cache、连续批处理与显存管理、量化与投机解码、并行与分布式推理、服务指标与容量规划。核心能力是建立延迟-吞吐-成本模型，定位 prefill 与 decode 瓶颈并在精度、延迟与硬件之间做权衡；与模型团队协作结构改造，与平台团队协作服务化。",
-      "responsibility": "负责推理引擎选型与优化、量化与压缩、批处理与调度策略、容量与 SLO 设计、线上故障定位；交付 benchmark、延迟分布、成本模型与部署配置；与算法团队协作把新结构落到引擎。",
-      "entry": "能在单卡上部署一个 7B 模型，测量 prefill 与 decode 延迟、吞吐与显存，解释 KV Cache 大小公式，并通过批大小或量化使吞吐提升并报告精度损失。",
+      "summary": "推理优化工程师在给定模型、硬件、SLO 与质量约束下，把从请求进入网关到 token 流式返回的路径压到更低的延迟、更高的 goodput 与单位成本：建立负载/KV/roofline/排队模型，定位排队、prefill、decode、缓存、内核、通信与冷启动瓶颈，组合引擎调度、量化/压缩、投机解码、并行与 PD 分离，并用可复现基准、质量门禁、容量/TCO 与灰度回滚证明收益。边界是不做模型预训练/后训练算法本身、通用网关业务与芯片设计，而是负责推理执行路径的性能、质量约束与服务经济性。",
+      "responsibility": "负责推理性能基线、瓶颈归因与优化方案；设计 KV Cache/批处理/调度/量化/投机/并行方案；建立 SLO-goodput 与容量/TCO 模型；守住量化/低精度/投机后的质量与回退；把优化集成进引擎/runtime/内核并做压测、灰度、故障演练与持续回归。",
+      "entry": "能在单卡部署一个 7B 模型，测量 TTFT/TPOT/吞吐/显存，推导 KV 容量与 prefill/decode 算术强度，解释连续批处理、分页 KV、量化与投机解码的机制，并用一次可复现消融证明优化收益且不以质量回退为代价。",
+      "prerequisites": [
+        "app.prompt.basics",
+        "core.mm.alignment",
+        "core.mm.vision",
+        "core.posttrain.sft",
+        "core.pretrain.dedup",
+        "core.pretrain.objective",
+        "core.pretrain.quality",
+        "core.pretrain.sources",
+        "core.reasoning.cot",
+        "core.reasoning.limits",
+        "core.reasoning.search",
+        "core.token.algorithms",
+        "ev.eval.benchmarks",
+        "ev.eval.theory",
+        "ev.res.experiment",
+        "ev.res.method",
+        "fnd.dl.architecture",
+        "fnd.dl.neural",
+        "fnd.dl.pytorch",
+        "fnd.eng.algorithms",
+        "fnd.eng.python",
+        "fnd.math.discrete",
+        "fnd.math.information",
+        "fnd.ml.learning",
+        "fnd.ml.optimization",
+        "fnd.ml.representation",
+        "fnd.ml.statistics",
+        "fnd.nlp.linguistics",
+        "fnd.nlp.lm",
+        "fnd.nlp.seq2seq",
+        "fnd.nlp.words"
+      ],
       "stages": [
         {
-          "key": "basics",
-          "title": "Transformer 推理与硬件基础",
+          "key": "foundations",
+          "title": "单卡基础：数学、架构、GPU 与内核",
           "topics": [
-            "fnd.dl.neural",
+            "fnd.math.linear",
+            "fnd.math.calculus",
+            "fnd.math.probability",
+            "fnd.eng.os",
+            "fnd.eng.networks",
             "core.arch.attention",
             "core.arch.block",
             "core.arch.position",
-            "sys.hw.gpu"
+            "sys.hw.gpu",
+            "sys.hw.precision",
+            "sys.hw.kernels",
+            "sys.hw.compilers",
+            "sys.hw.storage"
           ],
-          "outcome": "能从计算图与内存层次解释推理的两个阶段，计算 FLOPs、KV Cache 与显存上限。",
+          "outcome": "建立从 Transformer 计算图、GPU 存储层次/数值格式到算子与编译的性能语言：能算 FLOPs/字节、KV、算术强度与 roofline，理解 attention/GEMM/MoE 内核、图捕获与内存布局。",
           "criteria": [
-            "能推导 prefill 与 decode 的算术强度差异，解释为何 decode 常受显存带宽限制。",
-            "能计算不同 batch、上下文长度与层数下的 KV Cache 体积。",
-            "能解释位置编码、注意力实现与归一化对推理 kernel 的影响。",
-            "能用 roofline 分析判断一个解码步的瓶颈类型。"
+            "写出 GQA/MHA/MLA 的 KV 公式、prefill/decode 计算/字节与算术强度，并判断算力/带宽/容量瓶颈。",
+            "解释 FlashAttention/分页 KV/量化 GEMM 的 IO 与硬件约束，能区分内核时间与端到端时延。",
+            "解释 CUDA Graph/编译/数值格式对启动、动态 shape、精度与回退的影响。",
+            "给定 GPU/模型/长度，估算显存预算、最大并发与带宽下界，并用一次单卡基线验证。"
           ]
         },
         {
-          "key": "engine",
-          "title": "KV Cache、批处理与引擎",
+          "key": "kv-engine",
+          "title": "KV、批处理与推理引擎",
           "topics": [
             "sys.inf.kv",
+            "sys.inf.kvcache",
             "sys.inf.batching",
             "sys.inf.engine",
-            "sys.hw.measure",
-            "sys.inf.kvcache"
+            "sys.inf.quant",
+            "sys.inf.spec"
           ],
-          "outcome": "能解释 PagedAttention、连续批处理与调度策略，建立延迟与吞吐的测量方法。",
+          "outcome": "理解推理引擎的请求生命周期与 KV/批处理/解码核心机制：能推导分页/前缀缓存、连续批处理/chunked prefill、抢占、量化与投机解码的收益、代价与失效条件。",
           "criteria": [
-            "能解释分页 KV Cache 如何降低碎片、支持前缀共享与抢占恢复。",
-            "能对比静态批处理与连续批处理的吞吐-延迟曲线，设计优先级与抢占策略。",
-            "能读懂推理引擎的调度器、内存分配与 CUDA Graph 机制。",
-            "能测量 TTFT、TPOT、端到端延迟与 QPS，并报告分位数与负载条件。"
+            "比较 PagedAttention、连续批处理、chunked prefill 与抢占对 TTFT/TPOT/goodput/KV 的影响。",
+            "解释前缀缓存/RadixAttention 的命中条件、生命周期与隔离风险。",
+            "比较 GPTQ/AWQ/SmoothQuant/FP8/FP4 与 KV 量化在权重/激活/带宽/内核上的取舍。",
+            "推导投机解码接受率/加速比，判断 batch/上下文/草稿成本下的收益边界。"
           ]
         },
         {
-          "key": "compression",
-          "title": "量化、投机解码与算子",
+          "key": "compression-decode",
+          "title": "压缩、解码与模型结构协同",
           "topics": [
-            "sys.inf.quant",
-            "sys.inf.spec",
-            "sys.hw.kernels",
-            "sys.hw.storage",
-            "core.arch.efficient"
+            "core.arch.moe",
+            "core.arch.efficient",
+            "core.arch.diffusion",
+            "sys.inf.edge",
+            "sys.inf.multimodal"
           ],
-          "outcome": "能应用量化、投机解码与高效注意力优化延迟与成本，评估精度与稳定性代价。",
+          "outcome": "能把 MoE、高效注意力、扩散/多模态与端侧结构映射到推理资源，选择压缩/解码/并行组合，并识别算法 FLOPs 收益与硬件/质量收益之间的差距。",
           "criteria": [
-            "能比较 GPTQ、AWQ、SmoothQuant 与 8bit 激活量化的误差来源与适用场景。",
-            "能实现或配置投机解码，分析接受率、草稿模型成本与加速比。",
-            "能使用 FlashAttention、PagedAttention 等 kernel，理解 IO 感知与分块。",
-            "能评估长上下文稀疏注意力或状态空间模型的推理收益与质量风险。"
+            "解释 MoE 激活参数/总参数、专家并行与 KV 的不同资源账，以及多模态编码器/生成器的阶段成本。",
+            "比较稀疏/线性/滑窗注意力、扩散/自回归与端侧 offload 的延迟/显存/质量边界。",
+            "为端侧或多模态负载组合量化、缓存、投机/并行与硬件约束，说明回退路径。",
+            "评估压缩/蒸馏/结构改动能否在目标硬件转化为端到端收益，而非仅 FLOPs 下降。"
+          ]
+        },
+        {
+          "key": "distributed",
+          "title": "分布式、MoE 与异构执行",
+          "topics": [
+            "sys.hw.accelerators",
+            "sys.inf.distributed",
+            "sys.inf.moe",
+            "sys.hw.autokernel"
+          ],
+          "outcome": "能把单机引擎扩展到 TP/PP/EP、PD 分离、KV 传输/缓存中心、MoE 专家并行与异构加速器，理解通信/拓扑/放置/自动调优对延迟、吞吐与故障域的影响。",
+          "criteria": [
+            "推导 TP/PP/EP 推理的每步通信、KV 分片与延迟/吞吐边界，说明 decode 扩卡收益递减。",
+            "设计 PD 分离/缓存感知路由/KV 传输的资源配比、失败处理与回退。",
+            "分析 MoE all-to-all、专家热点/放置、跨机网络与分页专家对 P99 的影响。",
+            "比较 GPU/NPU/专用加速器的可移植性、自动内核/编译与跨硬件能力矩阵。"
           ]
         },
         {
           "key": "serving",
-          "title": "分布式、边缘与服务可靠性",
+          "title": "服务指标、容量、可靠性与经济性",
           "topics": [
-            "sys.inf.distributed",
-            "sys.inf.reliability",
-            "sys.inf.edge",
-            "sys.hw.accelerators",
-            "app.product.api",
+            "sys.hw.measure",
             "sys.inf.serving",
             "sys.inf.reasoning",
-            "sys.inf.multimodal"
+            "sys.inf.reliability"
           ],
-          "outcome": "能设计多卡并行、分离部署、边缘推理与多租户故障隔离方案，并遵守服务 API 约束。",
+          "outcome": "把性能优化纳入可运营服务：定义 TTFT/TPOT/goodput 与分桶口径，用排队/容量/TCO 规划资源，设计冷启动、更新回滚、降级、多租户隔离与确定性，并处理推理/Agent 负载。",
           "criteria": [
-            "能比较 TP、PP 与 prefill-decode 分离部署的通信与容量权衡。",
-            "能设计超时、重试、降级、限流与多租户隔离策略。",
-            "能分析端侧量化和算子约束下的模型选择与延迟预算。",
-            "能解释流式 API、token 计费、缓存命中与容量规划的关系。"
+            "用 Little/M/G/1 与批处理曲线估算副本、PD 配比、N+1 与单位有效 token 成本，并做敏感性分析。",
+            "设计开环/真实 trace 压测、故障注入、冷启动/回滚与多租户隔离/审计方案。",
+            "解释推理/Agent 长输出、并行采样、工具等待与 KV 生命周期对 SLO/容量的影响。",
+            "把功率/能耗/失败/重试/空闲纳入 TCO，明确质量/可靠性与成本冲突时的取舍。"
+          ]
+        },
+        {
+          "key": "judgment",
+          "title": "应用接口、评估、安全与技术治理",
+          "topics": [
+            "app.product.api",
+            "app.prompt.context",
+            "app.prompt.structured",
+            "ev.eval.stats",
+            "ev.eval.context",
+            "ev.eval.generation",
+            "ev.res.repro",
+            "ev.safe.privacy",
+            "core.reasoning.tts",
+            "core.mm.vlm",
+            "core.posttrain.peft"
+          ],
+          "outcome": "把推理优化连接到应用接口/上下文/结构化输出、评估统计、长上下文/生成质量、隐私隔离与模型—系统协同，形成可复现、可审计、可演进的技术判断与发布门禁。",
+          "criteria": [
+            "为流式 API/上下文/结构化输出/多模态/VLM 设计性能与质量约束，并验证缓存/约束解码/适配器复用的边界。",
+            "设计分层的量化/模型/长上下文/生成质量评估与统计显著的门禁。",
+            "解释 KV/缓存隔离、隐私/机密推理与可复现性的证据要求。",
+            "在准确度、延迟、吞吐、质量、可靠性、安全与成本间做条件化决策，给出试点与退出条件。"
           ]
         }
       ],
       "advanced": [
         {
-          "title": "模型架构与长上下文优化",
+          "title": "内核、编译与数据供给深水区",
           "topics": [
-            "core.arch.moe",
+            "sys.train.communication",
+            "sys.train.memory",
+            "sys.train.data",
+            "fnd.eng.hpc",
+            "fnd.eng.algorithms",
+            "fnd.eng.python"
+          ],
+          "outcome": "能进一步分析集合通信/内存复用/数据管线、数值与底层性能问题，把自定义内核或编译优化与端到端 SLO/质量/维护成本连接起来。"
+        },
+        {
+          "title": "模型结构、多模态与端侧扩展",
+          "topics": [
+            "core.token.algorithms",
+            "core.token.vocab",
             "core.arch.families",
             "core.arch.theory",
-            "fnd.eng.os",
-            "core.arch.diffusion",
-            "sys.inf.moe"
+            "core.mm.vision",
+            "core.mm.audio",
+            "core.mm.video",
+            "core.mm.generation",
+            "core.mm.unified",
+            "core.mm.eval"
           ],
-          "outcome": "能评估 MoE、长上下文与新架构的推理特性，并调整引擎支持与调度。"
+          "outcome": "能理解词表/架构/理论边界与视觉/语音/视频/统一多模态的推理特性，为多模态/端侧服务选择合理的模型、压缩与系统方案。"
         },
         {
-          "title": "编译、量化与显存",
+          "title": "训练—推理闭环与集群平台",
           "topics": [
-            "sys.hw.compilers",
-            "fnd.dl.pytorch",
-            "fnd.eng.algorithms",
-            "sys.train.memory",
-            "sys.hw.precision",
-            "sys.hw.autokernel"
+            "sys.train.parallel",
+            "sys.train.frameworks",
+            "sys.train.cluster",
+            "sys.train.efficiency",
+            "sys.train.rl-infra"
           ],
-          "outcome": "能利用编译器与自定义 kernel 优化图执行，分析显存复用与量化精度。"
+          "outcome": "能把推理优化与训练/RL rollout、集群调度、检查点/恢复和可观测性连接，处理训推一致、权重同步与训练/服务共享资源的边界。"
         },
         {
-          "title": "应用侧性能预算",
+          "title": "评估、安全与研究方法",
           "topics": [
-            "app.product.architecture",
-            "app.prompt.context",
-            "app.rag.ann",
-            "app.rag.index"
+            "ev.eval.theory",
+            "ev.eval.benchmarks",
+            "ev.eval.human",
+            "ev.eval.judge",
+            "ev.eval.agent",
+            "ev.eval.safety",
+            "ev.res.experiment",
+            "ev.res.stats",
+            "ev.safe.governance",
+            "ev.safe.attack"
           ],
-          "outcome": "能从应用链路出发做端到端延迟与成本拆解，优化上下文长度、检索与缓存。"
+          "outcome": "能用严谨的评估/统计/安全方法设计与审计推理质量、Agent 任务与红队结果，避免基准过拟合、裁判偏差与安全回退被性能指标掩盖。"
         }
       ],
       "frontier": [
         {
-          "title": "推理时计算的调度",
+          "title": "KV 池化、Agentic 调度与功率/机密约束",
           "topics": [
-            "core.reasoning.tts",
+            "sys.train.longctx",
+            "sys.train.moe",
             "core.reasoning.search",
             "core.reasoning.verifier"
           ],
           "questions": [
-            "当模型对每个请求做多次采样或搜索时，如何在延迟预算内分配测试时算力？",
-            "推理型模型的长度分布与自验证开销如何改变容量规划？",
-            "投机解码在推理模型上是否仍有效，接受率与思考步数如何相关？"
+            "当 KV 成为跨实例/跨存储的一等资源时，如何设计缓存池、路由、隔离与故障恢复？",
+            "长 CoT/并行采样/Agent 工具调用下，任务级 goodput、会话 KV 生命周期与公平性如何定义？",
+            "功率封顶/机密计算/多租户隔离同时约束时，容量、调度与回退策略如何取舍？"
+          ]
+        },
+        {
+          "title": "统一多模态、端侧具身与推理安全前沿",
+          "topics": [
+            "core.mm.embodied",
+            "app.product.safety",
+            "ev.safe.multimodal",
+            "ev.safe.control"
+          ],
+          "questions": [
+            "统一多模态/端侧具身模型的推理是否继续以 autoregressive KV 为中心，还是需要新的缓存/调度抽象？",
+            "多模态生成、推理模型与 Agent 的质量/安全回退如何在量化、投机与长上下文优化下被检测？",
+            "当推理优化改变输出分布或延迟时，如何保持评测有效性、可复现性与可审计性？"
           ]
         }
       ],
       "interview": [
         {
-          "question": "KV Cache 的显存公式如何推导？batch=32、4K 上下文、32 层、8 KV heads、128 维时占用多少？",
-          "focus": "KV Cache 计算",
+          "question": "KV Cache 的显存公式如何推导？batch=32、4K 上下文、32 层、8 KV 头、128 维时占用多少？",
+          "focus": "KV Cache 计算与 TP 分片",
           "topics": [
             "sys.inf.kv",
             "core.arch.attention"
@@ -3281,15 +3399,16 @@
         },
         {
           "question": "为什么 decode 阶段通常是内存带宽受限？prefill 与 decode 的算术强度有何不同？",
-          "focus": "性能模型",
+          "focus": "性能模型与 roofline",
           "topics": [
             "sys.hw.gpu",
-            "core.arch.block"
+            "core.arch.block",
+            "sys.hw.measure"
           ]
         },
         {
           "question": "连续批处理如何提升吞吐？请求长度方差很大时会出现什么问题？",
-          "focus": "批处理调度",
+          "focus": "批处理调度与尾延迟",
           "topics": [
             "sys.inf.batching",
             "sys.inf.serving"
@@ -3297,29 +3416,32 @@
         },
         {
           "question": "PagedAttention 解决什么问题？前缀共享、写时复制与交换分别如何实现？",
-          "focus": "显存管理",
+          "focus": "分页 KV 与共享",
           "topics": [
             "sys.inf.kv",
             "sys.inf.engine"
           ]
         },
         {
-          "question": "量化到 INT8 或 INT4 后精度下降，你会从哪里排查？哪些层或激活更敏感？",
-          "focus": "量化误差",
+          "question": "量化到 INT8/FP8/INT4 后精度下降，你会从哪里排查？哪些层、激活或 KV 更敏感？",
+          "focus": "量化误差与质量门禁",
           "topics": [
-            "sys.inf.quant"
+            "sys.inf.quant",
+            "sys.hw.precision",
+            "ev.eval.context"
           ]
         },
         {
-          "question": "投机解码的加速比由什么决定？草稿模型如何选择与训练？",
-          "focus": "投机解码",
+          "question": "投机解码的加速比由什么决定？草稿模型/树验证与批大小如何影响生产收益？",
+          "focus": "投机解码收益边界",
           "topics": [
-            "sys.inf.spec"
+            "sys.inf.spec",
+            "sys.inf.serving"
           ]
         },
         {
-          "question": "TTFT 与 TPOT 的 SLO 冲突时，你如何调整并行与调度？",
-          "focus": "服务容量",
+          "question": "TTFT 与 TPOT 的 SLO 冲突时，你如何调整并行、批处理与 PD 分离？",
+          "focus": "SLO 冲突与调度",
           "topics": [
             "sys.inf.distributed",
             "sys.inf.serving",
@@ -3327,59 +3449,106 @@
           ]
         },
         {
-          "question": "端侧 7B 模型只有 8GB 内存，你会如何组合量化、投机与缓存策略？",
-          "focus": "端侧部署",
+          "question": "端侧 7B 模型只有 8GB 内存，你会如何组合量化、投机、缓存与 offload？",
+          "focus": "端侧推理资源约束",
           "topics": [
-            "sys.inf.edge"
+            "sys.inf.edge",
+            "sys.inf.quant",
+            "sys.hw.storage"
+          ]
+        },
+        {
+          "question": "前缀缓存如何提高命中率？缓存感知路由与多租户隔离如何设计？",
+          "focus": "前缀缓存与路由隔离",
+          "topics": [
+            "sys.inf.kvcache",
+            "sys.inf.distributed",
+            "sys.inf.reliability"
+          ]
+        },
+        {
+          "question": "PD 分离在什么条件下提升 goodput，何时反而更慢/更贵？",
+          "focus": "PD 分离与容量配比",
+          "topics": [
+            "sys.inf.distributed",
+            "sys.inf.serving",
+            "sys.inf.kv"
+          ]
+        },
+        {
+          "question": "FP8/NVFP4 与低比特 KV 的硬件与内核约束是什么？为什么 Hopper 上 4-bit 未必更快？",
+          "focus": "低精度硬件协同",
+          "topics": [
+            "sys.inf.quant",
+            "sys.hw.precision",
+            "sys.hw.gpu"
+          ]
+        },
+        {
+          "question": "MoE 推理为什么总参数显存大而计算由激活参数决定？专家并行 all-to-all 如何影响 P99？",
+          "focus": "MoE 推理与专家并行",
+          "topics": [
+            "sys.inf.moe",
+            "core.arch.moe",
+            "sys.inf.distributed"
+          ]
+        },
+        {
+          "question": "给定峰值 QPS、token 长度与 SLO，如何规划副本、PD 配比和单位 token 成本？",
+          "focus": "容量规划与 TCO",
+          "topics": [
+            "sys.inf.serving",
+            "sys.hw.measure",
+            "sys.hw.storage"
+          ]
+        },
+        {
+          "question": "量化/投机/新引擎上线后，如何设计质量回归、灰度和回滚？",
+          "focus": "质量门禁与发布判断",
+          "topics": [
+            "sys.inf.quant",
+            "ev.eval.stats",
+            "ev.eval.generation",
+            "sys.inf.reliability"
           ]
         }
       ],
       "mastery": [
         {
           "level": "入门",
-          "standard": "能部署常见模型并正确测量 TTFT、TPOT、吞吐与显存，解释 KV Cache 计算。"
+          "standard": "能部署常见模型并正确测量 TTFT/TPOT、吞吐、显存与 KV 占用，解释 prefill/decode、批处理与分页 KV 的基本机制。"
         },
         {
           "level": "独立",
-          "standard": "能独立完成一次推理优化：通过批处理、量化或 kernel 改进，报告延迟、吞吐与精度三角权衡。"
+          "standard": "能独立完成一次推理优化：通过调度/KV/量化/投机或内核改动提升端到端 goodput/成本，并报告质量回归、容量与回滚条件。"
         },
         {
           "level": "进阶",
-          "standard": "能设计分布式或分离部署方案，建立容量模型和 SLO 监控，定位复杂线上性能故障。"
+          "standard": "能设计 PD/缓存/路由/多硬件/多租户服务架构，建立容量/TCO/可靠性模型，定位复杂线上尾延迟与质量故障并主导跨团队发布。"
         },
         {
           "level": "专家",
-          "standard": "能主导推理平台路线：在模型架构、硬件代际与成本目标间制定优化策略并推动引擎演进。"
+          "standard": "能在模型结构、精度、解码、引擎、硬件代际与服务质量之间制定路线，建立可复现的评测/自动优化闭环并影响行业实践。"
         }
       ],
       "practice": [],
       "sources": [
         "vllm",
-        "flash-2022",
-        "llm-int8",
-        "speculative-decoding"
-      ],
-      "prerequisites": [
-        "app.prompt.basics",
-        "core.posttrain.sft",
-        "core.pretrain.objective",
-        "core.pretrain.sources",
-        "core.token.algorithms",
-        "fnd.dl.architecture",
-        "fnd.eng.algorithms",
-        "fnd.eng.networks",
-        "fnd.eng.os",
-        "fnd.math.calculus",
-        "fnd.math.discrete",
-        "fnd.math.information",
-        "fnd.math.linear",
-        "fnd.math.probability",
-        "fnd.ml.learning",
-        "fnd.ml.optimization",
-        "fnd.nlp.linguistics",
-        "fnd.nlp.lm",
-        "fnd.nlp.seq2seq",
-        "fnd.nlp.words"
+        "vllm-docs",
+        "sglang",
+        "distserve",
+        "sarathi-serve",
+        "mooncake",
+        "megascale-infer",
+        "eagle3-2025",
+        "sglang-nvfp4-kv-blog",
+        "fp4-kv-hopper-2026",
+        "kv-cache-memory-wall-2026",
+        "samepath-2026",
+        "flashinfer-bench-2026",
+        "autellix-2025",
+        "sglang-adaptive-spec-doc",
+        "mlperf-inference"
       ]
     },
     {

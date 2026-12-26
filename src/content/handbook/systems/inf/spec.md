@@ -11,7 +11,7 @@ status: published
 
 自回归解码每步只生成一个 token，下一步必须等待；小批大小、短到中等上下文时，GPU 大量时间花在读权重与 KV 上。投机解码先让便宜的草稿来源提出多个候选，再让目标模型一次验证，用拒绝采样/树验证决定接受哪段前缀，在严格条件下保持目标分布；它不减少总 FLOPs，而是松开“一次前向推进一个 token”的串行链。
 
-收益取决于接受率、草稿成本与验证边际成本：接受率高、草稿便宜、验证不额外花时间时收益大；低接受率、过大草稿步数、高批大小或长上下文使验证成为实打实开销时可能变慢。五个单元分别覆盖基础理论、草稿来源、无模型并行与训练-运行时协同。边界：KV 管理属于 [KV Cache 与自回归解码](topic:sys.inf.kv)，调度/批处理属于 [连续批处理与内存管理](topic:sys.inf.batching)，长 CoT/Agent 负载属于 [推理负载与 Test-Time Scaling 服务](topic:sys.inf.reasoning)。
+收益取决于接受率、草稿成本与验证边际成本：接受率高、草稿便宜、验证不额外花时间时收益大；低接受率、过大草稿步数、高批大小或长上下文使验证成为实打实开销时可能变慢。六个单元分别覆盖基础理论、草稿来源、无模型并行、训练-运行时协同，以及服务级生产集成、自适应与收益边界。边界：KV 管理属于 [KV Cache 与自回归解码](topic:sys.inf.kv)，调度/批处理属于 [连续批处理与内存管理](topic:sys.inf.batching)，长 CoT/Agent 负载属于 [推理负载与 Test-Time Scaling 服务](topic:sys.inf.reasoning)。
 
 ## 知识树与单元分工
 
@@ -22,19 +22,21 @@ status: published
 | 3 | [EAGLE 特征级草稿](unit:sys.inf.spec.eagle) | 特征不确定性、动态树、EAGLE-3 TTT |
 | 4 | [Lookahead 与并行解码](unit:sys.inf.spec.lookahead) | Jacobi 池、REST、SuffixDecoding、MagicDec |
 | 5 | [多 token 预测与自适应投机](unit:sys.inf.spec.mtp) | MTP、EAGLE-3 TTT、EMA 档位、监控与回退 |
+| 6 | [投机解码的生产集成、自适应与收益边界](unit:sys.inf.spec.serving) | 服务收益模型、batch/上下文/量化交互、按 batch 自适应、集成/监控/验收 |
 
 <figure class="theory-figure">
-<svg viewBox="0 0 480 110" role="img" aria-labelledby="spec-map-title spec-map-desc" xmlns="http://www.w3.org/2000/svg">
-<title id="spec-map-title">五个单元的关系</title>
-<desc id="spec-map-desc">单元 1 草稿-验证与接受率是基础；单元 2 到 4 提供 Medusa、EAGLE、Lookahead 与检索等候选来源；单元 5 把 MTP 与自适应投机接回成本模型与运行时控制。</desc>
+<svg viewBox="0 0 660 110" role="img" aria-labelledby="spec-map-title spec-map-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="spec-map-title">六个单元的关系</title>
+<desc id="spec-map-desc">单元 1 草稿-验证与接受率是基础；单元 2 到 4 提供 Medusa、EAGLE、Lookahead 与检索等候选来源；单元 5 把 MTP 与自适应投机接回成本模型；单元 6 把收益模型、系统集成、自适应控制与生产验收闭合。</desc>
 <g font-family="sans-serif" font-size="11" fill="#152234">
 <rect x="8" y="28" width="128" height="48" rx="6" fill="#eef6f4" stroke="#057465"/><text x="18" y="57">1 草稿-验证</text>
 <rect x="158" y="28" width="146" height="48" rx="6" fill="#f6f8fb" stroke="#8aa0b3"/><text x="168" y="57">2–4 候选来源</text>
 <rect x="326" y="28" width="146" height="48" rx="6" fill="#eef2fb" stroke="#4a63a8"/><text x="336" y="57">5 MTP 与自适应</text>
-<path d="M136 52 H156 M304 52 H324" stroke="#586779" stroke-width="1.5" fill="none"/>
+<rect x="492" y="28" width="156" height="48" rx="6" fill="#fdf2f1" stroke="#b0473e"/><text x="502" y="57">6 生产集成与收益闭环</text>
+<path d="M136 52 H156 M304 52 H324 M472 52 H490" stroke="#586779" stroke-width="1.5" fill="none"/>
 </g>
 </svg>
-<figcaption>图 1：单元 1 是基础，单元 2–4 是候选来源，单元 5 接回成本模型与运行时控制。</figcaption>
+<figcaption>图 1：单元 1 是基础，单元 2–4 是候选来源，单元 5 接回成本模型与运行时控制，单元 6 把生产收益模型、系统集成、自适应与验收闭合。</figcaption>
 </figure>
 
 ## 在技术演进主线中的位置
@@ -49,9 +51,9 @@ status: published
 
 ## 学习路线与学习成果
 
-**路线 A（首次系统学习）**：按 1→2→3→4→5 阅读，先用拒绝采样证明与 $\alpha=0.7$、$\gamma=4$ 手算掌握成本模型，再比较 Medusa、EAGLE、Lookahead/REST/Suffix 与 MTP/自适应。**路线 B（有部署经验）**：从症状切入——接受率不低但加速小，先算草稿成本与验证边际成本；短请求/代码补全看 n-gram/检索/后缀与 EAGLE；模型原生多 token 看 MTP；高并发收益下降看自适应档位与回退。**路线 C（研究/平台）**：精读论文与技术报告，把“加速倍数”还原到模型、GPU、精度、批大小、输入/输出长度、接受率、草稿成本与基线配置。
+**路线 A（首次系统学习）**：按 1→2→3→4→5→6 阅读，先用拒绝采样证明与 $\alpha=0.7$、$\gamma=4$ 手算掌握成本模型，再比较 Medusa、EAGLE、Lookahead/REST/Suffix 与 MTP/自适应，最后用单元 6 把收益模型、系统集成与监控/回退闭合。**路线 B（有部署经验）**：从症状切入——接受率不低但加速小，先算草稿成本与验证边际成本；短请求/代码补全看 n-gram/检索/后缀与 EAGLE；模型原生多 token 看 MTP；高并发收益下降看自适应档位、调度/图捕获与回退。**路线 C（研究/平台）**：精读论文与技术报告，把“加速倍数”还原到模型、GPU、精度、批大小、输入/输出长度、接受率、草稿成本、验证成本与基线配置，并做服务级 goodput/TBT 验收。
 
-可观察成果：① **加速比推导**：写出期望接受长度与加速比，说明批大小、上下文与草稿成本如何改变最优步数；② **方法比较**：比较独立草稿、Medusa、EAGLE、Lookahead/REST/Suffix、MTP 的机制、训练成本与适用负载；③ **无损性与实现边界**：说明拒绝采样、贪心验证、典型接受、树验证的分布保证及偏差来源；④ **系统集成**：解释批大小、序列长度、PD、量化、CUDA Graph 与自适应档位的影响，并设计监控与回退。
+可观察成果：① **加速比推导**：写出期望接受长度与加速比，说明批大小、上下文与草稿成本如何改变最优步数；② **方法比较**：比较独立草稿、Medusa、EAGLE、Lookahead/REST/Suffix、MTP 的机制、训练成本与适用负载；③ **无损性与实现边界**：说明拒绝采样、贪心验证、典型接受、树验证的分布保证及偏差来源；④ **系统集成**：解释批大小、序列长度、PD、量化、CUDA Graph 与自适应档位的影响，并设计监控与回退；⑤ **生产收益闭环**：用 $E[L]$、草稿/验证成本、接受率/耗时监控、TBT/TPOT 与 goodput/成本判断开关与分档策略，写出上线与回退验收。
 
 ## 研究前沿与开放问题
 
@@ -67,4 +69,4 @@ status: published
 4. [Lookahead 与并行解码](unit:sys.inf.spec.lookahead)：解释 Jacobi 池与验证，手算窗口开销与后缀树路径价值，说明 REST/Suffix/MagicDec 的适用负载。
 5. [多 token 预测与自适应投机](unit:sys.inf.spec.mtp)：写出 MTP 损失与 DeepSeek-V3 模块，解释训练/推理复用、EMA 目标步数与按 BS 分档。
 
-检查：① 每单元自测至少完成 3 题，手算例独立复算；② 给出一个“加速为负”的例子并解释；③ 选一个 2024+ 方法，核对模型、GPU、精度、批大小、输入/输出长度与基线；④ 设计部署方案：目标模型、负载类型、草稿来源、接受率统计与回退条件。
+检查：① 每单元自测至少完成 3 题，手算例独立复算；② 给出一个“加速为负”的例子并解释；③ 选一个 2024+ 方法，核对模型、GPU、精度、批大小、输入/输出长度与基线；④ 设计部署方案：目标模型、负载类型、草稿来源、接受率统计与回退条件；⑤ 用单元 6 把方案落成按 batch 分档的自适应策略、监控指标、TBT/质量护栏与灰度/回退验收。

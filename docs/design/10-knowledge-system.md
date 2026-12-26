@@ -195,10 +195,10 @@
     sys.inf.batching 连续批处理与内存管理 · 4 单元  ← sys.inf.kv、fnd.eng.os
     sys.inf.engine 推理引擎架构 · 5 单元  ← sys.inf.kv、sys.inf.batching
     sys.inf.quant 量化与压缩 · 5 单元  ← fnd.dl.neural、sys.inf.kv
-    sys.inf.spec 投机解码与并行解码 · 5 单元  ← sys.inf.kv
+    sys.inf.spec 投机解码与并行解码 · 6 单元  ← sys.inf.kv
     sys.inf.distributed 分布式推理与分离部署 · 5 单元  ← sys.inf.engine、fnd.eng.networks、sys.hw.accelerators
     sys.inf.moe MoE 推理与专家并行 · 3 单元  ← sys.inf.distributed、sys.inf.kv
-    sys.inf.serving 服务指标、调度与容量 · 5 单元  ← sys.inf.engine、sys.inf.batching、sys.inf.distributed
+    sys.inf.serving 服务指标、调度与容量 · 6 单元  ← sys.inf.engine、sys.inf.batching、sys.inf.distributed
     sys.inf.edge 端侧与边缘推理 · 4 单元  ← sys.inf.quant、sys.inf.kv、sys.hw.storage
     sys.inf.multimodal 多模态与扩散推理服务 · 3 单元  ← sys.inf.engine、sys.inf.kv
     sys.inf.reliability 可靠性、容错与多租户 · 5 单元  ← sys.inf.serving、sys.inf.distributed
