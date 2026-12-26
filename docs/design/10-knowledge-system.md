@@ -263,15 +263,15 @@ Agent 智能体  /learn/agents/
     agt.harness.research 深度研究 Agent（Deep Research） · 4 单元  ← agt.harness.loop、agt.harness.tools、agt.harness.context
     agt.harness.realtime 实时语音与全双工 Agent · 4 单元  ← agt.harness.loop、agt.harness.tools、agt.harness.context
   Agent Infrastructure  #infra
-    agt.infra.runtime 沙箱、容器与执行环境 · 5 单元  ← fnd.eng.os
+    agt.infra.runtime 沙箱、容器与执行环境 · 6 单元  ← fnd.eng.os
     agt.infra.workspace 文件系统、工作区与版本 · 4 单元  ← fnd.eng.os
     agt.infra.scheduling 队列、租约、并发与配额 · 4 单元  ← fnd.eng.os、fnd.eng.networks、sys.train.cluster
     agt.infra.persistence 状态存储与事件日志 · 5 单元  ← fnd.eng.networks
     agt.infra.observability 追踪、审计与成本 · 4 单元  ← agt.harness.loop
     agt.infra.tools 工具注册中心与权限网关 · 4 单元  ← agt.harness.tools、agt.harness.permissions
-    agt.infra.scaling 多租户与弹性扩缩容 · 4 单元  ← agt.infra.scheduling、sys.inf.reliability
+    agt.infra.scaling 多租户与弹性扩缩容 · 5 单元  ← agt.infra.scheduling、sys.inf.reliability
     agt.infra.security 供应链、密钥与网络隔离 · 5 单元  ← fnd.eng.networks
-    agt.infra.deployment 平台部署与运维 · 4 单元  ← agt.infra.scaling、sys.inf.reliability
+    agt.infra.deployment 平台部署与运维 · 5 单元  ← agt.infra.scaling、sys.inf.reliability
   Multi-Agent 与自主学习  #multi
     agt.multi.protocols 多 Agent 通信与协议 · 5 单元  ← agt.harness.protocols、agt.harness.loop
     agt.multi.topology 协作拓扑与角色分工 · 5 单元  ← agt.found.llm、agt.found.planning

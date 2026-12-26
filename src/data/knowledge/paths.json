@@ -3717,215 +3717,364 @@
       "aliases": [
         "Agent 基础设施工程师",
         "Agent Infrastructure Engineer",
-        "Agent 平台工程师"
+        "Agent 平台工程师",
+        "Agent Runtime 平台工程师",
+        "沙箱平台工程师"
       ],
       "icon": "Network",
       "tone": "orange",
-      "summary": "Agent Infra 工程师负责多租户 Agent 的隔离、调度、持久化与可观测运行平台：沙箱与执行环境、工作区与版本、队列与配额、状态存储与日志、追踪审计与成本、工具注册与权限网关、弹性扩缩容与供应链安全。与 Harness 工程师相比，更强调平台级隔离、租户公平与运维；与 AI Infra 相比，更关注 Agent 任务级生命周期而非 GPU 训练。",
-      "responsibility": "负责沙箱运行时、任务调度与队列、持久化与事件日志、工具注册与权限网关、可观测与审计、多租户扩缩容与安全；交付平台 SLI 与 SLO、故障隔离与容量报告；与 Harness 团队协作定义运行时 API。",
-      "entry": "能在 Kubernetes 上部署一个受隔离限制的代码执行沙箱，支持并发任务、超时回收、工作区快照与审计日志；能解释容器、gVisor、Firecracker 的隔离边界与启动开销差异。",
+      "summary": "Agent Infra 工程师负责多租户 Agent 的执行平台：把不可信代码与工具调用放进受隔离的沙箱和工作区，用队列/租约/配额/弹性容量调度会话，用事件日志/检查点/持久执行支撑长时恢复，用身份委托/凭证代理/网络策略/工具与 MCP 网关约束行为，并以追踪、审计、SLO 与单位成本证明平台可靠且划算。与 Harness 相比更强调跨任务平台原语、租户公平、系统运维与隔离经济；与 AI Infra 相比更关注 Agent 会话与工具执行生命周期而非 GPU 训练/推理引擎内核。",
+      "responsibility": "负责沙箱运行时与隔离等级、工作区与制品、会话/状态/事件与持久恢复、队列/租约/fencing/配额/公平调度、身份委托/凭证代理/网络隔离/工具与 MCP 网关、供应链/检测/审计、平台 SLO/可观测/灾备/成本与自建托管判断；交付稳定 API、隔离/恢复/公平证据、容量/成本模型与事故复盘；与 Harness、应用、AI Infra/推理、后训练/RL、SRE、安全与产品团队按契约交接。",
+      "entry": "能在多租户环境部署一个隔离沙箱会话：支持工作区、超时/取消/配额、检查点与外部动作对账、持久事件、租户网络/凭证边界、trace 与成本归因；能解释容器/gVisor/microVM 的隔离边界、租约/fencing 脑裂窗口、快照 CoW 风险与隔离溢价。",
       "stages": [
         {
-          "key": "runtime-security",
-          "title": "运行时、工作区与安全",
-          "topics": [
-            "fnd.eng.os",
-            "fnd.eng.networks",
-            "agt.infra.runtime",
-            "agt.infra.workspace",
-            "agt.infra.security"
-          ],
-          "outcome": "能选择并部署隔离执行环境，管理文件系统与工作区版本，理解密钥与网络隔离。",
-          "criteria": [
-            "能比较容器、gVisor、microVM 的系统调用隔离与性能开销。",
-            "能设计工作区快照、只读挂载、配额与版本回滚。",
-            "能配置网络出口策略、凭证注入与最小权限服务账号。",
-            "能识别供应链攻击面，包括镜像、依赖与工具包。"
-          ]
-        },
-        {
-          "key": "harness-integration",
-          "title": "Harness 运行时集成",
+          "key": "platform-contract",
+          "title": "平台契约、会话与 Harness 接口",
           "topics": [
             "agt.harness.loop",
+            "agt.harness.context",
+            "agt.harness.patterns",
             "agt.harness.tools",
             "agt.harness.protocols",
-            "agt.harness.recovery",
-            "agt.harness.context"
+            "agt.harness.verification"
           ],
-          "outcome": "能理解 Harness 对运行时的需求，提供会话语义、工具调用与恢复所需的平台接口。",
+          "outcome": "能定义平台/Harness/应用/推理/SRE 的边界与 Session/Environment/Event 生命周期、幂等/取消/恢复语义，设计稳定的运行时/工具/验证接口与 N/N-1 兼容规则",
           "criteria": [
-            "能实现任务状态持久化与断点续跑所需的 API。",
-            "能设计工具注册、版本管理与网络访问代理。",
-            "能隔离不同会话的工作区与上下文存储。",
-            "能与 Harness 团队约定超时、取消与重试语义。"
+            "能画出控制面/数据面与 Session/Run/Step/Artifact/Lease 模型，说明创建/流式/暂停/恢复/删除的幂等与错误语义。",
+            "能区分平台保证、Harness 决定与模型/工具行为，定义取消传播、超时、预算与 N/N-1 兼容规则。",
+            "能设计 Harness 所需的运行时/工具/事件/验证接口，避免把上下文/验证策略写进平台或泄漏云/引擎细节。",
+            "能识别“REST CRUD 包装”与“无状态语义”的反例，并用三条轨迹核对契约。"
           ]
         },
         {
-          "key": "serving-foundation",
-          "title": "分布式与推理服务基础",
+          "key": "sandbox-workspace",
+          "title": "隔离沙箱、工作区与领域执行环境",
           "topics": [
-            "sys.train.parallel",
-            "sys.train.frameworks",
-            "sys.train.cluster",
-            "sys.inf.serving",
-            "sys.inf.reliability"
+            "fnd.eng.algorithms",
+            "fnd.eng.os",
+            "agt.infra.runtime",
+            "agt.infra.workspace",
+            "agt.harness.coding",
+            "agt.harness.computer"
           ],
-          "outcome": "能解释训练并行、集群调度与推理服务可靠性的基本约束，为 Agent 平台调度与容量规划提供依据。",
+          "outcome": "能按风险选择隔离引擎与加固基线，设计工作区/镜像/制品生命周期、快照/预热/主机运行时，并区分 Coding/Computer-Use 领域环境要求",
           "criteria": [
-            "能说明数据并行、张量并行与流水并行的通信开销，并估算显存与吞吐。",
-            "能解释集群调度、容错检查点与慢卡处理对 Agent 任务执行的影响。",
-            "能区分训练与服务场景下的可用性、超时、重试与限流语义。",
-            "能根据队列与负载指标估算所需副本数、并发上限与预算。"
+            "能解释 namespace/cgroup/seccomp/capability/只读根与容器/gVisor/microVM/机密容器的隔离边界、兼容性与启动/密度取舍。",
+            "能给出一份可执行的加固基线与逃逸/错误配置测试，覆盖宿主 socket、特权、挂载、syscall、网络与回收。",
+            "能设计 overlay/卷/对象存储工作区、快照/回滚、TTL 配额与孤儿对账，证明不共享租户数据。",
+            "能说明快照/fork 的唯一性、加密、CPU/内核兼容与 CoW 风险，以及预热池命中/补丁/回收策略。"
           ]
         },
         {
-          "key": "state-scheduling",
-          "title": "状态、调度、可观测与部署",
+          "key": "state-recovery",
+          "title": "状态、事件、恢复与分布式基础",
           "topics": [
             "agt.infra.persistence",
+            "agt.harness.recovery",
+            "sys.hw.storage",
+            "sys.inf.distributed",
+            "app.product.api"
+          ],
+          "outcome": "能设计 run/step/artifact 状态、追加事件日志、检查点与持久执行，并把复制/一致性/故障模型、存储层级与外部 API 语义接到恢复与备份",
+          "criteria": [
+            "能定义状态模型、事务边界、条件写/CAS/发件箱与并发不变量，覆盖重复认领/更新/配额计数。",
+            "能设计稳定幂等键、意图日志、未决动作查询/补偿/升级，覆盖写前/写中/写后崩溃与响应丢失。",
+            "能解释持久执行谱系与确定性边界、schema/工作流版本化，不允许直接重放不兼容历史。",
+            "能解释分布式复制/一致性/故障模型与 API 幂等/超时语义，给出事件日志/工件/卷备份、时间点恢复与跨区灾备演练。"
+          ]
+        },
+        {
+          "key": "scheduling-capacity",
+          "title": "调度、弹性容量、公平与单位成本",
+          "topics": [
+            "sys.inf.serving",
+            "sys.inf.reliability",
+            "sys.train.cluster",
             "agt.infra.scheduling",
             "agt.infra.scaling",
-            "agt.infra.tools",
+            "agt.harness.subagent",
             "agt.infra.observability",
-            "agt.infra.deployment"
+            "fnd.math.probability"
           ],
-          "outcome": "能设计任务队列、租约、并发控制与事件日志，实现多租户配额、弹性扩缩容、追踪审计与发布回滚。",
+          "outcome": "能设计队列/租约/fencing/公平调度/多租户隔离与扩缩容，规划推理与沙箱容量、分解尾延迟，并以 trace、审计与分位数模型归因单位成功任务成本",
           "criteria": [
-            "能解释至少一次与恰好一次语义，设计幂等、去重与事件日志。",
-            "能实现租约续期、超时取消、优先级、配额与公平调度。",
-            "能设计 trace、span 与成本归集模型，串联任务、工具调用与模型请求。",
-            "能制定发布、灰度、回滚、灾备与 SLO 监控方案。"
+            "能分析租约过期、GC 停顿、网络分区下的陈旧/重叠窗口，用单调 fencing/条件写/幂等关闭双写。",
+            "能设计 worker 池、层级配额/权重/上限/借还、令牌桶、准入与会话亲和，覆盖扇出突发与噪声邻居/隔离等级。",
+            "能用 Little 定律、分布/分位数、预热命中与余量估算沙箱/worker/模型配额容量，避免均值掩盖 P95/P99。",
+            "能设计队列/等待/预热/恢复率驱动的扩缩与排空，拆解排队/启动/模型/工具/存储/网络/重试延迟。",
+            "能建立含闲置/预热/存储/出网/追踪/代付的单位成本模型、预算熔断与隔离溢价，并以 trace/审计/成本指标验证。"
+          ]
+        },
+        {
+          "key": "identity-security",
+          "title": "身份、网络、工具网关与安全治理",
+          "topics": [
+            "agt.infra.security",
+            "agt.infra.tools",
+            "agt.harness.permissions",
+            "agt.multi.protocols",
+            "ev.safe.privacy",
+            "ev.safe.agent",
+            "ev.safe.attack",
+            "ev.safe.defense",
+            "ev.safe.control",
+            "ev.safe.governance"
+          ],
+          "outcome": "能设计工作负载/Agent 身份与用户委托、短期凭证代理、租户网络与受控出网、工具注册/MCP 网关策略、威胁检测/供应链/隐私审计的纵深防御",
+          "criteria": [
+            "能区分 workload/agent/user/downstream 主体，设计每跳受众/scope/TTL/撤销的委托与凭证签发，防 confused deputy。",
+            "能设计默认拒绝的租户网络、出网代理/元数据封禁与工具/MCP 网关的协议/版本/参数/审批/输出隔离。",
+            "能建立覆盖逃逸/注入/工具投毒/协议故障/供应链的威胁模型、检测/隔离/取证 runbook 与红队验证。",
+            "能落盘镜像/依赖/工具/MCP 服务器的摘要/SBOM/签名/重审，并把调试日志与合规审计/PII 脱敏/留存分离。"
+          ]
+        },
+        {
+          "key": "reliability-evolution",
+          "title": "控制面、可观测、SLO、灾备与平台演进",
+          "topics": [
+            "agt.infra.deployment",
+            "agt.harness.eval",
+            "agt.multi.failure",
+            "ev.eval.agent",
+            "ev.eval.stats"
+          ],
+          "outcome": "能建设声明式控制面与对账/fencing、Agent 原生 trace/指标/SLO/错误预算、灰度/schema 迁移/灾备/事故响应，并用评估与 TCO 做平台演进/自建托管判断",
+          "criteria": [
+            "能设计期望/观测状态对账、generation/conditions、幂等 finalizer、退避/队列，以及租约接管窗口与 fencing token 防陈旧写。",
+            "能定义覆盖调度/沙箱/模型/工具/子代理的 trace/span、有限指标维度、采样/脱敏与可观测成本治理。",
+            "能从用户视角定义平台 SLI/SLO、错误预算/燃烧率与平台/模型/工具/应用归因，驱动发布/降级/投资。",
+            "能设计 N/N-1、expand-contract、灰度/排空/回滚、RPO/RTO、区域切换、事故指挥与真实恢复演练。",
+            "能用负载/故障/安全评估与样本量/阈值证明平台变更，并写清自建/托管/混合的 TCO、锁定与退出条件。"
           ]
         }
       ],
       "advanced": [
         {
-          "title": "多租户安全与隐私",
+          "title": "多 Agent 平台与协作运行时",
           "topics": [
-            "ev.safe.agent",
-            "ev.safe.privacy",
-            "ev.safe.attack",
-            "ev.safe.defense"
-          ],
-          "outcome": "能威胁建模多租户平台，实施数据隔离、脱敏、攻击防御与合规审计。"
-        },
-        {
-          "title": "分布式存储与调度",
-          "topics": [
-            "sys.train.communication",
-            "sys.hw.storage",
-            "fnd.eng.algorithms"
-          ],
-          "outcome": "能优化平台级分布式存储、复制与调度算法，处理脑裂与一致性问题。"
-        },
-        {
-          "title": "多 Agent 平台化",
-          "topics": [
-            "agt.multi.frameworks",
-            "agt.multi.protocols",
             "agt.multi.topology",
-            "agt.multi.failure"
+            "agt.multi.coordination",
+            "agt.multi.eval"
           ],
-          "outcome": "能支撑多 Agent 应用的注册、发现、通信与故障隔离。"
+          "outcome": "能评估多 Agent 拓扑/协作/评估在平台层的调度、配额、隔离与失败传播，不把多 Agent 当默认解。"
+        },
+        {
+          "title": "研究环境、RL 与推理容量边界",
+          "topics": [
+            "agt.harness.research",
+            "sys.train.rl-infra",
+            "sys.inf.kv",
+            "sys.inf.batching"
+          ],
+          "outcome": "能区分研究/RL 环境与生产多租户平台的治理目标，并与推理平台的 KV/批处理/配额/容量接口协作。"
+        },
+        {
+          "title": "评估治理、动态基准与可复现",
+          "topics": [
+            "ev.eval.dynamic",
+            "ev.eval.safety",
+            "ev.eval.context",
+            "ev.res.repro"
+          ],
+          "outcome": "能把动态/安全/长上下文评估与可复现实验方法用于平台与工具生态演进，控制污染与偏差。"
         }
       ],
       "frontier": [
         {
-          "title": "长时沙箱与隔离前沿",
+          "title": "长时、实时、多模态与边缘运行时",
           "topics": [
-            "agt.multi.emergence",
-            "ev.safe.governance",
+            "agt.harness.realtime",
             "sys.inf.edge",
-            "sys.inf.distributed"
+            "sys.inf.multimodal"
           ],
           "questions": [
-            "Agent 任务运行数小时后，如何保证沙箱状态可迁移、可审计且不漂移？",
-            "多租户共享推理与执行资源时，如何防止侧信道与资源计量作弊？",
-            "边缘与混合部署下，如何统一策略、数据主权与可观测性？"
-          ]
+            "会话运行数小时至数天后如何跨节点/跨区迁移且不重复外部副作用？",
+            "实时语音/Computer-Use/多模态任务对隔离、网络、设备与尾延迟提出哪些平台新约束？",
+            "边缘/混合部署下如何统一策略、数据驻留、版本与可观测性？"
+          ],
+          "outcome": "能为长时/实时/多模态/边缘 Agent 负载识别平台差距、隔离与迁移边界，制定条件化路线。"
+        },
+        {
+          "title": "前沿安全、能力评估与治理",
+          "topics": [
+            "ev.safe.capability",
+            "ev.safe.multimodal",
+            "ev.safe.science"
+          ],
+          "questions": [
+            "如何对沙箱逃逸、工具/MCP 供应链和跨租户泄露做可复现的持续安全评估？",
+            "多模态/多 Agent 平台的攻击面与隔离等级如何变化，哪些控制需要重新验证？",
+            "高风险 Agent 部署需要哪些审计、证明、红队与人工监督证据，谁来接受剩余风险？"
+          ],
+          "outcome": "能把前沿安全/评估研究转为平台隔离、准入、审计与红队证据，明确剩余风险与治理边界。"
         }
       ],
       "interview": [
         {
-          "question": "容器、gVisor 与 Firecracker 的隔离边界分别是什么？如何按工作负载选型？",
-          "focus": "隔离技术",
+          "question": "Agent Infra 与 Harness、AI Infra、SRE、安全的边界怎么划？用托管沙箱例子说明交接物。",
+          "focus": "岗位边界与控制/数据面",
+          "topics": [
+            "agt.infra.runtime",
+            "agt.harness.loop",
+            "agt.infra.deployment"
+          ]
+        },
+        {
+          "question": "Session/Environment/Event 如何建模？取消、暂停、恢复、重复提交由哪一层保证？",
+          "focus": "会话 API 与幂等语义",
+          "topics": [
+            "agt.harness.loop",
+            "agt.harness.recovery",
+            "agt.infra.persistence"
+          ]
+        },
+        {
+          "question": "容器、gVisor、microVM、Kata 的隔离边界与启动/密度/兼容性如何比较和分级选型？",
+          "focus": "隔离引擎选型",
           "topics": [
             "agt.infra.runtime",
             "agt.infra.security"
           ]
         },
         {
-          "question": "如何设计 Agent 任务队列与租约，保证 worker 崩溃后可恢复且不重复执行副作用？",
-          "focus": "调度与幂等",
+          "question": "namespace/cgroup/seccomp 如何组成边界？哪些错误配置会把工具调用变成宿主 root？",
+          "focus": "Linux 隔离与加固",
           "topics": [
-            "agt.infra.scheduling",
-            "agt.infra.persistence"
+            "fnd.eng.os",
+            "agt.infra.runtime",
+            "agt.infra.security"
           ]
         },
         {
-          "question": "多租户环境下如何防止一个租户耗尽资源或读取他人数据？",
-          "focus": "多租户隔离",
+          "question": "快照/克隆为何带来唯一性、CoW 内存与跨租户泄露问题？预热池如何设计？",
+          "focus": "快照、预热与隔离",
           "topics": [
+            "agt.infra.runtime",
             "agt.infra.scaling",
-            "ev.safe.privacy"
-          ]
-        },
-        {
-          "question": "工作区快照如何设计？能否支持分支、回滚与并发写入？",
-          "focus": "工作区管理",
-          "topics": [
             "agt.infra.workspace"
           ]
         },
         {
-          "question": "如何把一次 Agent 运行拆成可观测的 span 并做成本归因？",
-          "focus": "可观测与成本",
+          "question": "事件日志、检查点、幂等键与持久执行如何配合？为什么引擎不能自动保证外部副作用一次？",
+          "focus": "状态、重放与外部对账",
           "topics": [
-            "agt.infra.observability"
+            "agt.infra.persistence",
+            "agt.harness.recovery"
           ]
         },
         {
-          "question": "工具注册中心如何管理版本、权限与审批？",
-          "focus": "工具网关",
+          "question": "租约过期、GC 停顿与旧 worker 醒来如何避免脑裂和重复执行？fencing/条件写怎么落？",
+          "focus": "租约、fencing 与恢复",
           "topics": [
+            "agt.infra.scheduling",
+            "agt.harness.recovery",
+            "fnd.eng.networks"
+          ]
+        },
+        {
+          "question": "层级配额、令牌桶、公平队列、准入与会话亲和如何兼顾公平、突发与利用率？",
+          "focus": "多租户公平与容量",
+          "topics": [
+            "agt.infra.scheduling",
+            "agt.infra.scaling",
+            "sys.inf.reliability"
+          ]
+        },
+        {
+          "question": "如何计算会话容量、预热命中、CoW 内存、P95 尾延迟与每成功任务成本？",
+          "focus": "容量与单位经济",
+          "topics": [
+            "agt.infra.scaling",
+            "agt.infra.observability",
+            "fnd.math.probability"
+          ]
+        },
+        {
+          "question": "Agent 如何代表用户访问下游：身份委托、短期凭证、网络隔离与 MCP 网关每跳如何设计？",
+          "focus": "身份委托与工具网关",
+          "topics": [
+            "agt.infra.security",
             "agt.infra.tools",
-            "agt.harness.protocols"
+            "agt.harness.protocols",
+            "agt.harness.permissions"
           ]
         },
         {
-          "question": "平台部署时如何做无宕机升级与故障演练？",
-          "focus": "平台运维",
+          "question": "间接注入驱动数据外泄或 MCP 服务器审批后换壳，如何止损、归因、修复与红队回归？",
+          "focus": "注入、工具供应链与事件响应",
           "topics": [
+            "agt.infra.security",
+            "agt.infra.tools",
+            "ev.safe.attack",
+            "ev.safe.defense"
+          ]
+        },
+        {
+          "question": "如何设计 Agent 会话 trace/span、OTel GenAI、采样脱敏与平台 SLI/SLO/错误预算？",
+          "focus": "可观测性与 SLO",
+          "topics": [
+            "agt.infra.observability",
             "agt.infra.deployment",
             "sys.inf.reliability"
           ]
         },
         {
-          "question": "Agent Harness 需要运行时提供哪些最小接口？请定义状态、取消与恢复的契约。",
-          "focus": "运行时边界",
+          "question": "多区域故障时如何切换、保证 RPO/RTO、防双主并恢复长时会话外部副作用？",
+          "focus": "灾备、双主与会话恢复",
           "topics": [
+            "agt.infra.deployment",
+            "agt.infra.persistence",
+            "sys.inf.reliability"
+          ]
+        },
+        {
+          "question": "设计一个多租户托管代码执行沙箱平台：控制/数据面、隔离、工作区、配额、观测与成本。",
+          "focus": "平台系统设计",
+          "topics": [
+            "agt.infra.runtime",
+            "agt.infra.workspace",
+            "agt.infra.scheduling",
+            "agt.infra.scaling",
+            "agt.infra.security"
+          ]
+        },
+        {
+          "question": "设计持久会话服务与混合托管/自托管运行时：API、状态/恢复、worker 版本、安全与退出。",
+          "focus": "长时状态与混合部署",
+          "topics": [
+            "agt.infra.persistence",
             "agt.harness.recovery",
-            "agt.harness.loop"
+            "agt.infra.deployment",
+            "agt.infra.runtime"
+          ]
+        },
+        {
+          "question": "模型/Harness 升级让扇出涨 5 倍、成本涨 60% 时，如何用容量/公平/隔离/评估决定扩容、限流或改造？",
+          "focus": "演进、容量与经济判断",
+          "topics": [
+            "agt.infra.scaling",
+            "agt.infra.observability",
+            "agt.harness.patterns",
+            "agt.harness.eval"
           ]
         }
       ],
       "mastery": [
         {
           "level": "入门",
-          "standard": "能部署隔离沙箱与基础队列，记录任务轨迹与资源使用。"
+          "standard": "能在多租户环境部署一个带加固/配额/超时/工作区/TTL清理的隔离沙箱会话，记录 trace/成本并解释隔离/启动/容量基本取舍。"
         },
         {
           "level": "独立",
-          "standard": "能交付支持多租户配额、租约、持久化与审计的平台组件，定义 SLO。"
+          "standard": "能独立交付沙箱池、事件/状态服务、队列/租约/配额、身份/工具网关或可观测模块，定义 API/SLO，完成崩溃/租约/多租户测试与灰度回滚。"
         },
         {
           "level": "进阶",
-          "standard": "能设计跨区域调度、容错与安全隔离方案，处理侧信道、供应链与大规模故障。"
+          "standard": "能设计跨区/多引擎/多租户的平台架构，权衡隔离等级、公平、容量、单位成本、威胁模型与灾备，做受控评估/故障注入并带教团队。"
         },
         {
           "level": "专家",
-          "standard": "能主导 Agent 平台架构：统一执行、工具、可观测与治理标准，支撑内部多业务与外部租户。"
+          "standard": "能定义组织级 Agent 运行平台标准、稳定 API/多租户隔离与信任架构、自托管/多云端/托管布局、可靠性经济与模型/Harness 演进策略，并对长期锁定/风险取舍负责。"
         }
       ],
       "practice": [
@@ -3936,28 +4085,57 @@
         "firecracker-nsdi20",
         "gvisor-docs",
         "k8s-docs",
-        "ray-docs"
+        "ray-docs",
+        "anthropic-managed-agents-docs",
+        "ai-code-sandboxes-2026",
+        "kueue-docs",
+        "slsa",
+        "k8s-operator",
+        "k8s-leases",
+        "cacheprobe-2026",
+        "e2b-docs"
       ],
       "prerequisites": [
         "agt.found.concepts",
         "agt.found.llm",
-        "agt.harness.permissions",
+        "agt.found.planning",
+        "agt.found.reasoning",
+        "agt.multi.topology",
+        "app.prompt.basics",
         "core.arch.attention",
+        "core.arch.block",
+        "core.mm.alignment",
+        "core.mm.eval",
+        "core.mm.vision",
+        "core.mm.vlm",
+        "core.posttrain.behavior",
+        "core.posttrain.dpo",
+        "core.posttrain.reward",
+        "core.posttrain.rlhf",
         "core.posttrain.sft",
+        "core.posttrain.theory",
+        "core.pretrain.dedup",
         "core.pretrain.objective",
+        "core.pretrain.quality",
         "core.pretrain.sources",
+        "core.reasoning.cot",
         "core.token.algorithms",
+        "ev.eval.benchmarks",
+        "ev.eval.theory",
+        "ev.safe.alignment",
+        "ev.safe.harm",
         "fnd.dl.architecture",
         "fnd.dl.neural",
         "fnd.dl.training",
-        "fnd.eng.algorithms",
+        "fnd.eng.networks",
         "fnd.math.calculus",
         "fnd.math.discrete",
         "fnd.math.information",
         "fnd.math.linear",
-        "fnd.math.probability",
         "fnd.ml.learning",
         "fnd.ml.optimization",
+        "fnd.ml.representation",
+        "fnd.ml.statistics",
         "fnd.nlp.linguistics",
         "fnd.nlp.lm",
         "fnd.nlp.seq2seq",
@@ -3965,11 +4143,12 @@
         "sys.hw.accelerators",
         "sys.hw.gpu",
         "sys.inf.batching",
-        "sys.inf.distributed",
         "sys.inf.engine",
         "sys.inf.kv",
         "sys.train.communication",
-        "sys.train.memory"
+        "sys.train.frameworks",
+        "sys.train.memory",
+        "sys.train.parallel"
       ]
     },
     {

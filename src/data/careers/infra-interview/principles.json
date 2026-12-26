@@ -1,0 +1,289 @@
+{
+  "questions": [
+    {
+      "id": "P01",
+      "category": "P",
+      "level": "L1–L3",
+      "title": "namespace、cgroup、seccomp 如何组成边界？哪些配置会把容器变成宿主 root？",
+      "question": "请从 Linux 隔离原语出发，解释 namespace、cgroup v2 与 seccomp-bpf 各自限制什么、如何叠加。给出至少 5 类会把一次工具调用升级为宿主权限或逃逸的配置，并说明加固与验证方式。",
+      "intent": "检查是否真正理解隔离边界与常见逃逸配置，不把“容器/非 root 用户”当口号。",
+      "answer": [
+        "namespace 隔离进程可见的资源视图：mount（挂载点）、pid（进程 ID 空间）、net（网络接口/路由）、user（UID/GID 映射与 capability 作用域）、uts（主机名）、ipc（System V/POSIX IPC）、cgroup（cgroup 视图）、time（时钟偏移）。它让容器“看起来”有独立系统，但共享内核；namespace 本身不是防逃逸安全边界。cgroup v2 限制和计量 CPU（cpu.max）、内存（memory.max/swap）、pids、IO 等资源，决定 OOM、限流与配额；seccomp-bpf 过滤系统调用号/参数，缩小可触达内核接口；再叠加 capability 丢弃（尤其 CAP_SYS_ADMIN）、no_new_privs、只读根、非 root UID、AppArmor/SELinux、禁挂载宿主路径，才是可辩护的运行时基线。",
+        "会把一次调用变成宿主权限/严重逃逸的配置包括：privileged 容器或保留 CAP_SYS_ADMIN；挂载 /var/run/docker.sock、宿主 /proc、/sys、/dev、根文件系统可写；hostPID/hostNetwork/hostIPC 与宿主共享 namespace；mount 可写宿主敏感目录或允许用户命名空间内挂载；未限制 seccomp/允许危险 syscall（如 mount、bpf、kexec、keyctl 等按内核版本）；主机内核/运行时未打补丁（CVE）或旧版 gVisor/Firecracker; 在沙箱内放长期云凭证/节点 token 且可访问元数据服务。即使未直接 root，也可通过凭证/网络横向移动。",
+        "加固与验证要成对：默认非 root + runAsNonRoot、只读根 + 显式可写卷、drop ALL capabilities + 只加必需项、禁止 privileged/宿主 socket/host namespace、seccomp 默认拒绝或最小白名单、AppArmor/SELinux、NetworkPolicy 默认拒绝 + 元数据端点封禁、每个会话/租户资源上限与超时强杀、镜像 digest/签名与补丁 SLA。验证不是审 YAML：跑错误配置回归（挂宿主 socket/提权/读 `/proc/1/root`/访问元数据应失败）、内核/运行时 CVE 扫描、逃逸与跨租户红队、syscall 兼容测试与资源压力/孤儿回收检查；定期审查实际运行配置漂移。",
+        "还要理解边界组合：容器共享内核，内核逃逸影响大；gVisor 拦截 syscall 减少暴露但仍有兼容与用户态漏洞面；microVM 独立 guest 内核限制逃逸到宿主但仍有设备模型/vsock/快照风险。因此运行时加固、最小权限、网络与凭证隔离要叠加，而不是因为换了 microVM 就省略。"
+      ],
+      "keyPoints": [
+        "namespace 是视图隔离，cgroup v2 是资源限额/计量，seccomp 是 syscall 过滤；共享内核下必须叠加 capability drop、非 root、只读根、LSM。",
+        "逃逸/提权清单要具体：privileged/CAP_SYS_ADMIN、宿主 socket/挂载、host namespaces、危险 syscall、未打补丁内核/运行时、沙箱内长期凭证与元数据可达。",
+        "加固需可执行且有验证：错误配置回归、逃逸/跨租户红队、CVE/补丁 SLA、镜像/配置漂移审计、资源压力与超时强杀。",
+        "区分容器/gVisor/microVM 的剩余风险；隔离不等于凭证/网络/工具安全。"
+      ],
+      "followups": [
+        {
+          "q": "为什么禁掉 CAP_SYS_ADMIN 还不够？",
+          "a": "还有其他 capability（如 CAP_NET_ADMIN 可改网络、CAP_SYS_PTRACE 可注入进程、CAP_DAC_READ_SEARCH 可绕过文件权限）、可写宿主挂载/宿主 socket、内核 CVE、错误 seccomp/LSM 配置与网络访问元数据。应按能力最小集、只读根、无宿主路径和内核/运行时补丁综合评估。"
+        },
+        {
+          "q": "cgroup v2 的内存限制能保证不 OOM 整个宿主吗？",
+          "a": "memory.max 限制该 cgroup 的内存并触发局部 OOM/回收，但内核、页缓存、共享内存/CoW、内核态内存与节点系统保留仍可能造成压力；需要内存预留、系统切片保护、pids/IO 限额、节点容量余量与超卖策略，不能只给容器设一个 memory.max 就认为宿主安全。"
+        }
+      ],
+      "pitfalls": [
+        "把 namespace 当安全边界",
+        "容器加固只列 privileged=false",
+        "不验证实际运行配置漂移",
+        "换了 microVM 就取消最小权限/网络/凭证控制",
+        "忽略 seccomp 兼容性直接全禁导致任务失败"
+      ],
+      "topics": [
+        "fnd.eng.os",
+        "agt.infra.runtime",
+        "agt.infra.security"
+      ],
+      "sources": [
+        "linux-seccomp",
+        "nist-container-guide",
+        "gvisor-docs",
+        "ai-code-sandboxes-2026"
+      ]
+    },
+    {
+      "id": "P02",
+      "category": "P",
+      "level": "L2–L4",
+      "title": "快照、UFFD/CoW 克隆与预热池：恢复为什么会泄露或冲突？",
+      "question": "Firecracker/gVisor 风格快照保存哪些状态？full/diff、UFFD/SharedMemfd 与进程检查点如何工作？克隆/预热池为何会导致随机数冲突、网络异常或跨租户泄露，怎样设计才安全？",
+      "intent": "检查对执行状态、懒加载、写时复制与唯一性/租户隔离的理解，能发现“快照克隆”的隐性安全与兼容问题。",
+      "answer": [
+        "执行状态快照不只是磁盘文件：至少包含 CPU/vCPU 寄存器、虚拟设备（virtio、vsock、中断控制器等）状态与内存镜像；gVisor 的 Checkpoint/Restore 保存 Sentry 与进程状态（部分内核对象/文件描述符）。文件系统数据、卷与外部副作用不在同一快照里，需要 overlay/卷快照 + 事件/幂等对账配合。full 快照保存完整内存镜像；diff 只记录相对基线/上次快照的脏页，体积小但依赖 base，恢复/管理需要考虑 diff 链合并；UFFD 在恢复时按页触发缺页从快照文件加载，SharedMemfd 以共享内存文件映射，适合懒加载与 CoW 共享，但增加缺页/共享页治理复杂度。",
+        "克隆快照会复制内存中的凭据/令牌、PRNG/DRBG 状态、TLS 会话密钥/nonce、IP/MAC/vsock CID、连接四元组、时钟/定时器、缓存与上一租户数据。两个克隆同时运行时可能出现：相同随机数/nonce 破坏加密、相同网络标识/连接冲突、相同定时器同时触发、旧令牌仍有效、共享只读页/页缓存/快照缓存把前一租户数据暴露给后一租户、快照恢复重放旧外部动作。因此快照必须按敏感数据加密、访问控制与租户绑定，克隆时重置 VMGenID/vsock/网络标识、重新播种随机数、刷新/撤销凭据、校验时钟/连接，禁止跨租户共享快照缓存或 CoW 页；共享池预热实例也必须按租户/安全域隔离，不能“谁先到谁复用”。",
+        "预热池用内存/快照换延迟：池大小需覆盖补货提前期与突发，过期/健康检查/回收要有配额。安全设计要点：每租户或安全域独立模板/快照/池；克隆唯一 ID/epoch；快照生成后扫描/排除密钥并加密；恢复前校验 CPU 特性、内核/运行时版本、设备模型、镜像/卷摘要与区域；健康检查失败回退冷启动并销毁实例；记录快照谱系与访问审计；对 CoW 内存放大、共享页释放与内存去重做配额与安全测试。高敏感租户优先不共享页/专属池，甚至避免 fork 而冷启动或机密计算。"
+      ],
+      "keyPoints": [
+        "执行快照含 CPU/设备/内存；文件系统/外部副作用另算；full/diff/UFFD/SharedMemfd/进程检查点各有依赖与恢复成本。",
+        "克隆复制凭据、PRNG、网络/vsock 标识、时钟/定时器与用户数据，必须重置/加密/隔离，否则随机数复用、网络冲突、跨租户泄露。",
+        "快照/CoW 页与快照缓存是共享边界，需租户绑定、禁止跨租户复用、配额/回收与安全测试；高敏感租户用专属/不共享。",
+        "兼容性受 CPU/内核/运行时/设备/镜像限制，跨节点恢复要校验并健康检查，失败回退冷启动。"
+      ],
+      "followups": [
+        {
+          "q": "为什么在快照里重置 VMGenID 还不够？",
+          "a": "VMGenID/PRNG 只处理随机数重置的一部分；内存里的已签发令牌/会话密钥、网络连接、vsock CID、文件锁、缓存与租户数据仍可能存在。还需要撤销/刷新凭据、重建网络/连接、隔离/加密存储与共享页、校验工作区和外部动作；不能靠单一标识重置解决所有状态复制问题。"
+        },
+        {
+          "q": "UFFD 懒加载会不会让恢复更快但不安全？",
+          "a": "懒加载把读取/缺页成本后移，可能降低初始恢复时间但增加首访延迟与缺页放大（大页会读放大）；它不提供安全隔离。快照文件与共享页权限、加密、租户绑定和页缓存隔离仍需单独保证，跨节点还要校验页内容/版本。"
+        }
+      ],
+      "pitfalls": [
+        "把快照当文件备份或事务回滚",
+        "克隆只重置一个 ID 就上线",
+        "共享快照缓存/CoW 页跨租户",
+        "忽略 CPU/内核/设备兼容性",
+        "只看平均恢复时间不看缺页/CoW 内存放大"
+      ],
+      "topics": [
+        "agt.infra.runtime",
+        "agt.infra.workspace",
+        "agt.infra.scaling"
+      ],
+      "sources": [
+        "firecracker-snapshot-docs",
+        "gvisor-checkpoint-restore",
+        "firecracker-nsdi20",
+        "ai-code-sandboxes-2026"
+      ]
+    },
+    {
+      "id": "P03",
+      "category": "P",
+      "level": "L2–L4",
+      "title": "事件日志、检查点与持久执行：重放为什么不能自动保证一次副作用？",
+      "question": "请解释事件日志/事件溯源、检查点、幂等键与持久执行引擎（Temporal/Restate/DBOS 等）如何配合。为什么“用了持久执行”仍可能重复支付、发信或写库？设计边界是什么？",
+      "intent": "检查是否理解可重放状态与外部副作用的边界，能区分引擎内 exactly-once 与端到端对账。",
+      "answer": [
+        "事件日志按单调 sequence 追加不可变事实（步骤开始/意图、工具调用、结果/未知、定时器、信号、状态转移）；事件溯源可由日志折叠当前状态；检查点是已提交历史的压缩快照，让恢复从最近点继续而非全量重放。持久执行把工作流代码限制在确定性逻辑，把时钟、随机、网络、模型/工具调用等封装为活动/步骤，把结果写入历史；崩溃后按历史重放已记录步骤、只执行未记录步骤。Temporal/Restate/DBOS/Inngest/LangGraph 分别代表外部编排、durable runtime、内嵌库/图检查点，部署与状态归属不同，但都依赖版本兼容与副作用治理。",
+        "引擎的“恰好一次”通常只在它管理的历史/状态边界内成立：活动结果提交与引擎状态可能不是一个事务；更关键的是外部支付/邮件/数据库写不受引擎控制。如果调用已成功但响应丢失、结果未记录就崩溃、或代码升级改变分支/工具 schema 导致重放分歧，恢复后可能再次调用。若幂等键随机/由模型生成、下游不支持去重，重复副作用就会发生。检查点（应用级）也不能写在外部调用之后，否则崩溃窗口内“做了但系统不知道”。",
+        "设计边界：调用前持久化意图——操作 ID、稳定幂等键（租户/工作流/步骤/动作确定性派生）、参数摘要、工具版本、主体/scope、状态 in-flight；调用后记录结果或 unknown；恢复遇到 in-flight 不重发，先查询下游真实状态或用同键重试由下游去重；无法确认则补偿/人工升级。外部系统必须支持幂等键/唯一约束/查询接口。工作流代码只做确定性逻辑，所有非确定输入从历史返回；工作流/事件 schema 版本化，升级时用兼容补丁、版本固定、continue-as-new 或新流程迁移，避免旧历史被新代码错误重放。事件日志/检查点与工作区快照、凭证/网络重建一起构成完整恢复，不能各自为政。"
+      ],
+      "keyPoints": [
+        "事件日志记录事实并支持重建；检查点压缩历史；持久执行把非确定活动结果写入历史，重放时复用、只执行未完成步骤。",
+        "引擎内 exactly-once 不覆盖外部支付/邮件/写库；结果丢失/提交窗口/版本分歧/随机幂等键都会导致重复。",
+        "调用前落盘意图与稳定幂等键，调用后记结果/unknown；恢复先查询/去重/补偿，不盲目重放写动作。",
+        "工作流代码确定性、历史/schema 版本化（补丁、版本固定、continue-as-new/迁移），外部系统需支持去重/查询。"
+      ],
+      "followups": [
+        {
+          "q": "为什么不能把所有步骤都做成“记录结果再执行”？",
+          "a": "执行后到记录前仍可能崩溃，且状态会认为没执行；必须先记录意图/幂等键，再执行，结果未知时可查询/去重。若先写结果再执行，崩溃会让系统跳过实际动作；两种顺序都需要明确窗口与对账协议。"
+        },
+        {
+          "q": "代码升级后直接重放旧工作流历史为什么会出错？",
+          "a": "非确定性逻辑若依赖新代码分支、时钟/随机/配置或工具 schema 改变，重放会产生与历史不同的步骤序列/参数，导致卡住、重复调用或错误状态。需固定工作流代码版本、使用 getVersion/patch、限制历史大小用 continue-as-new，或用新版本+迁移/补偿处理旧实例；外部活动参数也应带版本。"
+        }
+      ],
+      "pitfalls": [
+        "以为持久执行=端到端 exactly-once",
+        "检查点/结果写在调用后",
+        "在工作流里直接读时钟/网络/随机",
+        "升级代码后直接重放旧历史",
+        "幂等键随机或由模型生成"
+      ],
+      "topics": [
+        "agt.infra.persistence",
+        "agt.harness.recovery",
+        "agt.harness.loop"
+      ],
+      "sources": [
+        "temporal-docs",
+        "restate-docs",
+        "dbos-docs",
+        "inngest-docs"
+      ]
+    },
+    {
+      "id": "P04",
+      "category": "P",
+      "level": "L2–L4",
+      "title": "租约脑裂与 fencing：旧 worker 从 GC 停顿中醒来还能写吗？",
+      "question": "worker A 持有 30 秒租约，心跳 5 秒；它发生 40 秒 GC 停顿，期间租约到期、worker B 接管并执行。A 醒来后继续写存储/发调用，会发生什么？请设计 fencing、条件写与幂等如何关闭双写窗口。",
+      "intent": "检查对分布式租约活性与一致性边界的理解，能定量描述重叠窗口并选择正确防护。",
+      "answer": [
+        "租约是有期限的独占授权：A 在最近一次成功续租后租约到 T+L 有效，B 等待可见性/租约到期后以新 epoch 接管。GC 停顿让 A 无法及时续租或自我终止，但 A 的线程醒来后并不知道所有权已变化，仍会按本地状态写存储、发外部请求。若存储/下游不校验所有权，A（旧 epoch）与 B（新 epoch）会同时写入：出现重复执行、乱序覆盖、双扣款或状态回退。租约过期只保证调度器可重投，不保证旧执行停止，这就是脑裂窗口。",
+        "核心防护是 monotonic fencing token/epoch：每次成功获取所有权时分配严格递增编号，调度/租约服务返回给 worker；所有被保护资源（数据库行更新、对象/卷写、队列确认、配额计数、下游调用凭证）要求携带 token，并拒绝小于已见最大值的写。数据库用条件更新 `UPDATE ... WHERE owner_epoch < :new` 或唯一约束/事务，对象存储用版本/条件头，内部服务用 epoch 校验。这样即使 A 醒来，其 token 已过期，写被拒绝；A 应停止并在下一次心跳发现失去所有权后自毁/清理，但不能依赖它“自觉”。",
+        "fencing 还要配合幂等与未知动作对账：B 接管后对 in-flight/未知外部调用先查询/按稳定幂等键去重，不能假设 A 没执行；外部系统若不校验 fencing，就只能依赖幂等键/业务唯一约束或人工。Kubernetes Lease 等对象仅提供带 resourceVersion 的协调/选举，不自动向数据库/存储传递 fencing token；K8s 的乐观并发也不等于被保护资源校验。测试要主动暂停 A（SIGSTOP/网络隔离）直到 B 接管，再恢复 A，断言其写入被拒、B 结果唯一、外部副作用不重复；同时监控 epoch 冲突/拒绝率与租约续期延迟。"
+      ],
+      "keyPoints": [
+        "租约是活性/接管机制，不阻止旧持有者醒来；GC 停顿/分区后可能出现旧新 owner 同时运行。",
+        "每次获权分配单调 fencing token/epoch，被保护资源拒绝旧 token 的条件写；不能只靠过期时间/本地时钟。",
+        "接管后必须对 in-flight/未知外部动作查询/幂等对账；外部系统不认 fencing 时需幂等/唯一约束/人工。",
+        "K8s Lease/Redis 锁不等于 fencing；用暂停旧 worker 的故障注入验证，并监控 epoch 冲突。"
+      ],
+      "followups": [
+        {
+          "q": "把租约设得很长（比如 5 分钟）不就能避免重叠？",
+          "a": "只降低发生概率，不能消除分区/长时间停顿；同时故障接管要等更久，P99 恢复和用户体验变差。fencing 让租约可以短、接管快且安全，但心跳负载更高（可与批量/层次续租结合）。如果不做 fencing，长租约仍是理论可突破的一致性缺陷。"
+        },
+        {
+          "q": "fencing token 要不要传给外部支付 API？",
+          "a": "多数外部 API 不认你的 epoch，需把幂等键/业务唯一约束/请求 ID 传给下游或使用其去重机制；对不支持去重且不可逆的调用，只能不自动重试、查询对账或人工补偿。fencing 保护你拥有的存储/网关边界，网关可在转发前校验调用所属会话 epoch，避免旧 worker 通过网关发新动作。"
+        }
+      ],
+      "pitfalls": [
+        "认为租约过期后旧 worker 会自动停止",
+        "用 K8s Lease/Redis 锁当 fencing",
+        "只保护数据库不保护对象存储/队列/网关",
+        "接管后直接重发未知外部写",
+        "不测试暂停旧 worker 后恢复"
+      ],
+      "topics": [
+        "agt.infra.scheduling",
+        "agt.harness.recovery",
+        "fnd.eng.networks"
+      ],
+      "sources": [
+        "k8s-leases",
+        "postgres-isolation",
+        "temporal-docs"
+      ]
+    },
+    {
+      "id": "P05",
+      "category": "P",
+      "level": "L2–L4",
+      "title": "Agent 身份委托、凭证代理与 MCP 网关：每跳令牌怎么走？",
+      "question": "一个 Agent 代表用户（属组织 O）经你的平台读取 SaaS A 的订单，再调用 SaaS B 创建退款。请设计身份、委托、短期凭证、网络与 MCP/工具网关链路：每跳的主体、受众、scope、撤销、审计是什么？如何防止 confused deputy 与 token 透传？",
+      "intent": "检查能否把工作负载身份、用户委托、凭证代理、网关策略与协议安全连成最小权限链路。",
+      "answer": [
+        "先区分主体：用户 U 通过 O 授权给 Agent 会话 S；平台的工作负载/沙箱 W 有自己的身份（如 SPIFFE SVID/mTLS）证明“我是哪个租户/会话的沙箱”；Agent 不是长期共享服务账号。用户授权应产生受众受限、scope 最小、短 TTL 的委托令牌/授权记录（OAuth 2.0 Token Exchange/RFC 8693 或同等机制），把 subject=user U、actor=agent/session、audience=目标资源、scope=read:orders 等写入；平台自身身份用于向凭证代理/网关证明调用来源，不能把用户令牌原样塞进不受信沙箱让模型/代码任取。",
+        "调用路径示例：S 需要调用工具 read_orders 时，沙箱/工具运行器向凭证代理出示工作负载身份 + 会话/步骤/工具 ID；网关检查会话租约/epoch、风险策略、委托 scope 与参数范围后，用 Token Exchange 向身份提供方换取只对 SaaS A 的短期 downstream token（audience=A, scope=orders:read, TTL 分钟级），由网关代理请求或短期注入，调用结束撤销/过期。调用 B 创建退款则必须另取 audience=B、scope=refunds:write 的令牌，可能触发审批/二次验证与幂等键；A 的 token 不能用于 B，也不能透传用户原始 token。",
+        "MCP/工具网关做工具注册/schema/版本固定、租户可见性、策略即代码（允许/拒绝/需审批）、参数约束、输出截断/不可信标记、速率/审计；工具服务器按 OAuth resource server 建模，受保护资源元数据（RFC 9728）帮助发现授权服务器，MCP 规范要求资源指示器/受众约束，避免把令牌发给错误资源。网络默认拒绝、出网走代理白名单、封禁元数据地址；沙箱不存长期密钥，日志/快照排除 token，凭证代理审计每次签发/使用/撤销。防 confused deputy 靠受众、scope、调用主体/委托链、参数/资源归属校验与审批，不只靠“调用方看起来可信”。"
+      ],
+      "keyPoints": [
+        "主体分离：用户 U、组织 O、Agent 会话 S、沙箱工作负载 W、平台服务各有身份；用户令牌不原样进沙箱/透传。",
+        "每跳令牌有 subject/actor、audience、scope、TTL、撤销；按目标资源交换短期凭证，A 的 token 不能用于 B。",
+        "网关执行注册/schema/版本、策略、参数约束、审批、输出截断、审计；网络默认拒绝+代理白名单+元数据封禁。",
+        "防 confused deputy 靠受众/资源归属/委托链/审批/最小权限；凭证不落盘、不进日志/快照、可审计撤销。"
+      ],
+      "followups": [
+        {
+          "q": "为什么不让 Agent 直接拿用户 OAuth token？",
+          "a": "用户 token 往往 scope 宽、受众未限制、生命周期长；Agent 被注入或误用时可代表用户访问所有资源。把它放进沙箱/上下文还会进入日志/快照。应由代理按动作换取受众/scope 最小的短期令牌，保留用户同意/委托与审批，且可撤销。"
+        },
+        {
+          "q": "MCP 服务器是内部部署的，还需要 OAuth/网关吗？",
+          "a": "内部不等于可信：服务器可能被投毒、权限过宽、日志泄露或被攻击者控制工具描述。仍要固定版本/来源、最小权限、身份认证、出网/文件限制、调用策略/审计；是否用完整 OAuth 可按环境裁剪，但“谁被授权访问什么资源”的强制点不能取消。"
+        }
+      ],
+      "pitfalls": [
+        "Agent 共用长期服务账号",
+        "用户 token 原样放进上下文/沙箱",
+        "一个 token 访问所有下游/无 audience 校验",
+        "MCP 内部服务器直接放行不走策略/审计",
+        "网关只做认证不做参数/资源授权与审批"
+      ],
+      "topics": [
+        "agt.infra.tools",
+        "agt.infra.security",
+        "agt.harness.permissions",
+        "agt.harness.protocols"
+      ],
+      "sources": [
+        "rfc8693",
+        "rfc9728",
+        "spiffe-overview",
+        "mcp-spec",
+        "mcp-security-survey-2025",
+        "toolpriv-2026"
+      ]
+    },
+    {
+      "id": "P06",
+      "category": "P",
+      "level": "L2–L4",
+      "title": "Agent 会话的 trace/span、OTel GenAI 与 SLO：如何不被高基数和敏感数据淹没？",
+      "question": "请为一个包含调度、沙箱、模型调用、工具/MCP、子代理与存储的 Agent 会话设计 trace/span 模型与指标。异步/并发如何传播上下文？采样、脱敏、成本与告警如何设计，才能既可排障又不泄露/爆炸？",
+      "intent": "检查是否理解分布式追踪语义、Agent 特殊拓扑、可观测成本/隐私与 SLO 指标口径。",
+      "answer": [
+        "以一次会话/trace 为根（tenant/session/env/agent version 作为受控属性），span 覆盖队列等待/租约获取、沙箱创建/快照恢复/健康检查、命令执行、模型请求（含 model/operation/token/缓存命中/重试）、工具/MCP 调用（工具名/版本/网关策略结果）、子代理（父子或链接表达 fan-out/fan-in）与存储/工件操作。span 带稳定 ID、parent/link、开始/结束、状态/错误分类、重试/尝试号、租约 epoch、工具有副作用标记；异步任务与沙箱内部需显式注入 W3C traceparent/ baggage（仅必要字段），跨进程/队列/网络边界传播；并发子代理用 span links 或父子关系表达，避免时间线看似串行。",
+        "OTel GenAI 语义约定统一模型名、操作、token 用量、结束原因等属性，便于跨模型/供应商统计延迟与成本；但属性仍在演进，且 prompt/工具输出默认敏感——不能直接全量入库。采集层按字段白名单/脱敏/哈希，默认不记录完整 prompt/凭证/文件内容，必要调试内容走受限/短保留的加密渠道。高基数标签（user/session/step ID、任意工具参数、URL 全路径）不能放到指标标签，放 trace/日志字段并控制保留；指标用租户层级/模型/工具/引擎/区域/错误类等有限维度。",
+        "采样采用头部基础采样 + 尾部/错误/慢请求/安全事件定向采样：保留所有错误、恢复、策略拒绝与高延迟样本；对成功大批量可低采样，但保留汇总计数/分位数。可观测自身要计量（字节/span/日志/索引成本）并设预算、保留分层与背压，避免排障系统拖垮平台或账单。告警基于用户视角 SLI 与多窗口燃烧率（如会话启动成功率、命令执行可用、恢复可用），告警必须绑定 runbook；审计事件与调试日志分开存储/权限/保留，通过 trace/会话 ID 关联，满足合规与取证。"
+      ],
+      "keyPoints": [
+        "span 覆盖队列/租约、沙箱启动/恢复、命令、模型、工具/MCP、子代理与存储；用 parent/link、attempt、epoch、错误类表达并发/重试。",
+        "异步/队列/沙箱内显式传播 trace 上下文；OTel GenAI 统一模型/token/tool 属性，但关注属性稳定性与厂商差异。",
+        "敏感 prompt/输出/凭证默认不采集或脱敏；指标避免高基数，trace/日志分层保留；调试与审计隔离可关联。",
+        "采样保留错误/慢/安全/恢复，监控可观测成本；告警用 SLI+多窗口燃烧率并绑定 runbook。"
+      ],
+      "followups": [
+        {
+          "q": "为什么不能把所有请求都全量追踪？",
+          "a": "高吞吐下 span/属性/日志的存储、索引和网络成本会很高，敏感数据暴露面也扩大；全量会拖慢/压垮可观测管道。应分层采样+异常定向保留+指标汇总，保证关键故障/安全/慢请求可查，同时设基数/字节预算与保留策略。"
+        },
+        {
+          "q": "trace 显示某个模型调用很慢，能直接归因模型吗？",
+          "a": "不能只看单个 span；要看它是否排队（模型/服务配额）、输入 token/缓存命中、重试、网络、工具等待或网关限流，结合模型侧指标与固定配置对照。若模型调用 span 包含排队/重试时间需拆细；还需区分模型服务故障与平台路由/配额问题。"
+        }
+      ],
+      "pitfalls": [
+        "span 只到 HTTP 不到沙箱/异步/工具内部",
+        "全量采集 prompt/凭证到日志",
+        "把 session/user ID 当指标标签导致高基数",
+        "所有请求全采样导致成本失控",
+        "把模型 span 慢全部归因模型"
+      ],
+      "topics": [
+        "agt.infra.observability",
+        "agt.harness.eval",
+        "agt.infra.deployment"
+      ],
+      "sources": [
+        "otel-genai",
+        "otel-genai-repo",
+        "trail-2025",
+        "sre-book"
+      ]
+    }
+  ]
+}

@@ -3,7 +3,7 @@ uid: agt.infra.runtime
 kind: topic
 title: 沙箱、容器与执行环境
 description: 从隔离原语、容器与 microVM、用户态内核，到运行时加固与执行状态快照，建立为不可信 Agent 代码选择与运营执行环境的系统视角。
-reviewed: "2026-12-25"
+reviewed: "2026-12-26"
 status: published
 ---
 
@@ -11,54 +11,59 @@ status: published
 
 当 Agent 从"在开发者本机跑一个脚本"走向"为多租户执行不可信代码"时，最先暴露的不是模型能力，而是执行环境：模型生成的代码可能读宿主文件、耗尽内存、发起内网请求、挂载宿主 socket，或者只是写坏一个共享工作区；任务可能只持续几百毫秒，也可能跨小时运行；同一台宿主上可能同时有几十个租户的沙箱。平台必须在**隔离强度、启动延迟、内存密度、系统调用兼容性与运维复杂度**之间做选择，并回答：用什么边界运行不可信代码？边界失效时损害能被限制到什么范围？如何让短任务也负担得起强隔离？如何把配置、镜像、快照与租户身份管住？
 
-本主题是 [Agent Infra](branch:agt.infra) 方向的第一站，聚焦"执行环境"这一层：Linux namespace、cgroup 与 seccomp 如何构成隔离底座；Docker/OCI 容器、Firecracker 等 microVM 与 Kata 如何在共享内核与独立内核之间取舍；gVisor 如何用用户态 Sentry 拦截系统调用；运行时如何通过非 root、只读根、capability 裁剪、超时强杀与基线扫描加固；以及执行状态快照、恢复与 fork 如何把冷启动压到毫秒级并支撑预热池。学完本主题，你应能：
+本主题是 [Agent Infra](branch:agt.infra) 方向的第一站，聚焦"执行环境"这一层：Linux namespace、cgroup 与 seccomp 如何构成隔离底座；Docker/OCI 容器、Firecracker 等 microVM 与 Kata 如何在共享内核与独立内核之间取舍；gVisor 如何用用户态 Sentry 拦截系统调用；运行时如何通过非 root、只读根、capability 裁剪、超时强杀与基线扫描加固；执行状态快照、恢复与 fork 如何把冷启动压到毫秒级并支撑预热池；以及托管执行环境如何把会话、环境与自托管数据面契约组织起来。学完本主题，你应能：
 
 1. 解释 namespace、cgroup 与 seccomp 各自限制什么、如何叠加，并能手算 CPU 配额、内存 OOM 条件、宿主容量与过滤覆盖率。
 2. 比较容器、microVM、Kata 与用户态内核的隔离边界、启动开销、内存密度与兼容性，按任务风险给出有条件的选型。
 3. 解释 gVisor 的 Sentry/Gofer/runsc 架构与平台层（systrap 默认、KVM，历史 ptrace）的拦截开销，设计应用兼容性测试并评估 Checkpoint/Restore 限制。
 4. 给出可执行的运行时加固基线（非 root、只读根、capability 白名单、禁止宿主 socket、超时强杀、来源验证），并计算孤儿沙箱与配置漂移账本。
 5. 解释 Firecracker/gVisor 快照的组成、full/diff、UFFD/SharedMemfd、克隆唯一性与跨节点兼容性，评估预热池与 CoW 内存放大的成本与泄露风险。
+6. 解释托管执行环境中 Agent、Environment、Session、Events 的契约与自托管 worker 边界，区分托管便利与迁出/自持控制面所需承担的责任。
 
-## 知识树：五个单元的分工
+## 知识树：六个单元的分工
 
 <figure class="theory-figure">
-<svg viewBox="0 0 760 250" role="img" aria-labelledby="runtime-map-title runtime-map-desc" xmlns="http://www.w3.org/2000/svg">
-<title id="runtime-map-title">沙箱、容器与执行环境五个单元</title>
-<desc id="runtime-map-desc">从左到右依次是隔离原语、容器与 microVM、用户态内核、运行时加固、执行状态快照；隔离原语是底座，加固贯穿各层，快照依赖容器与用户态内核的执行状态。</desc>
+<svg viewBox="0 0 900 250" role="img" aria-labelledby="runtime-map-title runtime-map-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="runtime-map-title">沙箱、容器与执行环境六个单元</title>
+<desc id="runtime-map-desc">从左到右依次是隔离原语、容器与 microVM、用户态内核、运行时加固、执行状态快照、托管执行环境；隔离原语是底座，加固贯穿各层，快照与托管环境依赖容器/用户态内核的执行状态与租户唯一性。</desc>
 <defs><marker id="runtime-map-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#586779"/></marker></defs>
 <g font-family="sans-serif" font-size="11" fill="#152234">
 <rect x="6" y="18" width="138" height="72" rx="8" fill="#eef6f4" stroke="#057465" stroke-width="1.5"/>
 <text x="16" y="42" font-weight="700">1 隔离原语</text>
 <text x="16" y="60" font-size="9" fill="#586779">namespace · cgroup</text>
 <text x="16" y="74" font-size="9" fill="#586779">seccomp · capability</text>
-<rect x="158" y="18" width="138" height="72" rx="8" fill="#f6f8fb" stroke="#8aa0b3" stroke-width="1.5"/>
-<text x="168" y="42" font-weight="700">2 容器与 microVM</text>
-<text x="168" y="60" font-size="9" fill="#586779">共享内核 vs 独立内核</text>
-<text x="168" y="74" font-size="9" fill="#586779">Firecracker · Kata</text>
-<rect x="310" y="18" width="138" height="72" rx="8" fill="#eef2fb" stroke="#4a63a8" stroke-width="1.5"/>
-<text x="320" y="42" font-weight="700">3 用户态内核</text>
-<text x="320" y="60" font-size="9" fill="#586779">Sentry · Gofer · runsc</text>
-<text x="320" y="74" font-size="9" fill="#586779">systrap / KVM · 兼容性</text>
-<rect x="462" y="18" width="138" height="72" rx="8" fill="#fdf0f0" stroke="#b23b3b" stroke-width="1.5"/>
-<text x="472" y="42" font-weight="700">4 运行时加固</text>
-<text x="472" y="60" font-size="9" fill="#586779">非 root · 只读根 · 基线</text>
-<text x="472" y="74" font-size="9" fill="#586779">超时强杀 · 来源验证</text>
-<rect x="614" y="18" width="140" height="72" rx="8" fill="#f3f0fa" stroke="#5b4b9a" stroke-width="1.5"/>
-<text x="624" y="42" font-weight="700">5 快照与恢复</text>
-<text x="624" y="60" font-size="9" fill="#586779">full/diff · UFFD</text>
-<text x="624" y="74" font-size="9" fill="#586779">克隆 · 预热池 · CoW</text>
-<rect x="6" y="120" width="748" height="30" rx="7" fill="#f6f8fb" stroke="#c5d0da"/>
+<rect x="156" y="18" width="138" height="72" rx="8" fill="#f6f8fb" stroke="#8aa0b3" stroke-width="1.5"/>
+<text x="166" y="42" font-weight="700">2 容器与 microVM</text>
+<text x="166" y="60" font-size="9" fill="#586779">共享内核 vs 独立内核</text>
+<text x="166" y="74" font-size="9" fill="#586779">Firecracker · Kata</text>
+<rect x="306" y="18" width="138" height="72" rx="8" fill="#eef2fb" stroke="#4a63a8" stroke-width="1.5"/>
+<text x="316" y="42" font-weight="700">3 用户态内核</text>
+<text x="316" y="60" font-size="9" fill="#586779">Sentry · Gofer · runsc</text>
+<text x="316" y="74" font-size="9" fill="#586779">systrap / KVM · 兼容性</text>
+<rect x="456" y="18" width="138" height="72" rx="8" fill="#fdf0f0" stroke="#b23b3b" stroke-width="1.5"/>
+<text x="466" y="42" font-weight="700">4 运行时加固</text>
+<text x="466" y="60" font-size="9" fill="#586779">非 root · 只读根 · 基线</text>
+<text x="466" y="74" font-size="9" fill="#586779">超时强杀 · 来源验证</text>
+<rect x="606" y="18" width="138" height="72" rx="8" fill="#f3f0fa" stroke="#5b4b9a" stroke-width="1.5"/>
+<text x="616" y="42" font-weight="700">5 快照与恢复</text>
+<text x="616" y="60" font-size="9" fill="#586779">full/diff · UFFD</text>
+<text x="616" y="74" font-size="9" fill="#586779">克隆 · 预热池 · CoW</text>
+<rect x="756" y="18" width="138" height="72" rx="8" fill="#eef6f4" stroke="#2f6f4e" stroke-width="1.5"/>
+<text x="766" y="42" font-weight="700">6 托管执行环境</text>
+<text x="766" y="60" font-size="9" fill="#586779">Agent/Environment/Session</text>
+<text x="766" y="74" font-size="9" fill="#586779">Events · 自托管 worker</text>
+<rect x="6" y="120" width="888" height="30" rx="7" fill="#f6f8fb" stroke="#c5d0da"/>
 <text x="20" y="139" font-size="10" fill="#586779">共享内核：容器 / 用户态内核　←── 隔离强度与兼容性权衡 ──→　独立内核：microVM / Kata</text>
-<rect x="6" y="164" width="748" height="30" rx="7" fill="#fff7ea" stroke="#b57b22"/>
+<rect x="6" y="164" width="888" height="30" rx="7" fill="#fff7ea" stroke="#b57b22"/>
 <text x="20" y="183" font-size="10" fill="#586779">贯穿约束：最小权限与只读根 · 资源上限与超时 · 配置/镜像/快照来源可信 · 租户唯一与可审计</text>
-<rect x="6" y="208" width="748" height="30" rx="7" fill="#eef6f4" stroke="#057465"/>
-<text x="20" y="227" font-size="10" fill="#586779">依赖关系：1 是底座；2 与 3 是两条隔离路线；4 贯穿 1–5；5 依赖 2/3 的执行状态与 4 的租户唯一性</text>
+<rect x="6" y="208" width="888" height="30" rx="7" fill="#eef6f4" stroke="#057465"/>
+<text x="20" y="227" font-size="10" fill="#586779">依赖关系：1 是底座；2 与 3 是两条隔离路线；4 贯穿 1–6；5 依赖 2/3 的执行状态；6 定义会话/环境契约并可接到 2–5 的数据面</text>
 </g>
 <g stroke="#586779" stroke-width="1.5" fill="none" marker-end="url(#runtime-map-arr)">
-<path d="M146 54 H156"/><path d="M298 54 H308"/><path d="M450 54 H460"/><path d="M602 54 H612"/>
+<path d="M144 54 H154"/><path d="M294 54 H304"/><path d="M444 54 H454"/><path d="M594 54 H604"/><path d="M744 54 H754"/>
 </g>
 </svg>
-<figcaption>图 1：五个单元从隔离原语出发，比较容器、microVM 与用户态内核两条路线，再由运行时加固贯穿各层，最后用执行状态快照与预热池解决冷启动。</figcaption>
+<figcaption>图 1：六个单元从隔离原语出发，比较容器、microVM 与用户态内核两条路线，再由运行时加固贯穿各层，用执行状态快照与预热池解决冷启动，并由托管执行环境统一会话、环境与自托管数据面的契约。</figcaption>
 </figure>
 
 | 顺序 | 知识单元 | 回答的问题 | 边界与不覆盖 |
@@ -68,6 +73,7 @@ status: published
 | 3 | [用户态内核：gVisor 的拦截模型](unit:agt.infra.runtime.userspace-kernel) | Sentry/Gofer/runsc 如何拦截 syscall？systrap/KVM 开销与兼容性边界在哪？ | 不重复 microVM 启动账本与快照安全 |
 | 4 | [运行时加固与权限收缩](unit:agt.infra.runtime.hardening) | 哪些配置会把一次调用变成宿主 root？如何加固、回收与防漂移？ | 不展开工作区 overlay 与密钥/网络细节 |
 | 5 | [执行状态快照、恢复与 fork](unit:agt.infra.runtime.snapshot-restore) | 快照保存什么？full/diff、UFFD、克隆唯一性与预热池如何权衡？ | 不重复文件系统回滚与扩缩容策略 |
+| 6 | [托管执行环境：会话、环境与自托管数据面](unit:agt.infra.runtime.managed-environments) | Agent/Environment/Session/Events 如何映射到沙箱与数据面？托管与自托管边界、幂等与迁移成本怎么算？ | 不重复隔离引擎实现、调度公平、持久执行重放与网络/凭证细节 |
 
 单元 1 是入口，为 2、3、4 提供原语；单元 2 与 3 是两条隔离路线，需要对比阅读；单元 4 的控制项贯穿所有单元，建议在读完 2、3 后读，以便理解"配置在哪个边界上生效"；单元 5 依赖 2 的 microVM 启动账本、3 的 gVisor Checkpoint/Restore 与 4 的租户唯一性，放在最后。
 
@@ -95,7 +101,7 @@ status: published
 
 ## 学习路线与学习成果
 
-**路线 A（首次系统学习）：1 → 2 → 3 → 4 → 5。** 先读 [隔离原语](unit:agt.infra.runtime.isolation-primitives)，手算 CPU/内存/UID/过滤账本；再读 [容器与 microVM](unit:agt.infra.runtime.container-vs-vm)，建立"共享内核 vs 独立内核"的选型框架；接着读 [用户态内核](unit:agt.infra.runtime.userspace-kernel)，理解 gVisor 的折中与兼容性；然后读 [运行时加固](unit:agt.infra.runtime.hardening)，把配置、回收与漂移账本补齐；最后读 [执行状态快照](unit:agt.infra.runtime.snapshot-restore)，把冷启动、克隆与预热池接上。
+**路线 A（首次系统学习）：1 → 2 → 3 → 4 → 5 → 6。** 先读 [隔离原语](unit:agt.infra.runtime.isolation-primitives)，手算 CPU/内存/UID/过滤账本；再读 [容器与 microVM](unit:agt.infra.runtime.container-vs-vm)，建立"共享内核 vs 独立内核"的选型框架；接着读 [用户态内核](unit:agt.infra.runtime.userspace-kernel)，理解 gVisor 的折中与兼容性；然后读 [运行时加固](unit:agt.infra.runtime.hardening)，把配置、回收与漂移账本补齐；接着读 [执行状态快照](unit:agt.infra.runtime.snapshot-restore)，把冷启动、克隆与预热池接上；最后读 [托管执行环境](unit:agt.infra.runtime.managed-environments)，把会话/环境/事件契约与托管或自托管数据面边界接上。
 
 **路线 B（按故障诊断）：** 容器内能读宿主文件或看到宿主进程 → 查 [隔离原语](unit:agt.infra.runtime.isolation-primitives) 的 mount/PID namespace、`/proc` 重挂载与宿主挂载，再查 [运行时加固](unit:agt.infra.runtime.hardening) 的非 root、capability 与宿主 socket；任务越权或数据外泄 → 查 [运行时加固](unit:agt.infra.runtime.hardening) 的网络/凭据/基线，以及 [沙箱与安全边界](unit:agt.harness.permissions.sandbox-boundary) 的策略与数据流；短任务启动慢或吞吐低 → 查 [容器与 microVM](unit:agt.infra.runtime.container-vs-vm) 的启动开销与 [执行状态快照](unit:agt.infra.runtime.snapshot-restore) 的预热池/CoW；应用在 gVisor 下报 `ENOSYS` 或性能退化 → 查 [用户态内核](unit:agt.infra.runtime.userspace-kernel) 的兼容性矩阵与平台层；内存 OOM 或成本失控 → 查 cgroup 限额、超时与孤儿回收账本。
 
@@ -121,7 +127,8 @@ status: published
 3. [用户态内核：gVisor 的拦截模型](unit:agt.infra.runtime.userspace-kernel)：画出 Sentry/Gofer/平台/runsc 的数据流，手算 systrap、KVM 与历史 ptrace 的 syscall 开销与阈值、兼容性测试通过率与工具链失败概率；解释与 microVM 的折中。
 4. [运行时加固与权限收缩](unit:agt.infra.runtime.hardening)：给出非 root、只读根、capability 白名单、禁止宿主 socket、超时强杀的基线；手算最坏成本、并发、孤儿稳态、漂移概率与扫描频率；说明来源验证与租户唯一性。
 5. [执行状态快照、恢复与 fork](unit:agt.infra.runtime.snapshot-restore)：解释快照组成、full/diff、UFFD/SharedMemfd、克隆唯一性与跨节点兼容性；手算压缩检查点、缺页开销、diff 链、CoW 内存放大与预热池命中率。
+6. [托管执行环境：会话、环境与自托管数据面](unit:agt.infra.runtime.managed-environments)：解释 Agent/Environment/Session/Events 对象模型、托管与自托管边界、幂等/迁移成本与租户隔离；比较选用托管与自持控制面的责任和退出条件。
 
-检查方式：给定宿主内存、每沙箱内存、启动时间与任务时长，能否在十分钟内算出可容纳沙箱数、启动开销与单槽吞吐？给定一份容器/沙箱配置，能否指出所有能把一次工具调用变成宿主 root 的路径，并写出修复项？给定一个 gVisor 应用，能否设计兼容性测试矩阵并按工具链评估风险？给定一个短任务平台，能否设计快照/预热池方案并说明加密、标识重置、CoW 配额与回收？完成标准是能独立复算五个单元的手算示例，并把每个结论落到配置、指标与失效条件上。
+检查方式：给定宿主内存、每沙箱内存、启动时间与任务时长，能否在十分钟内算出可容纳沙箱数、启动开销与单槽吞吐？给定一份容器/沙箱配置，能否指出所有能把一次工具调用变成宿主 root 的路径，并写出修复项？给定一个 gVisor 应用，能否设计兼容性测试矩阵并按工具链评估风险？给定一个短任务平台，能否设计快照/预热池方案并说明加密、标识重置、CoW 配额与回收？完成标准是能独立复算六个单元的手算示例，并把每个结论落到配置、指标与失效条件上。
 
 边界提示：本主题只讲**执行环境与隔离底座**。任务层的权限语义、审批与提示注入归 [权限、审批与安全边界](topic:agt.harness.permissions)；工作区 overlay、文件系统快照与回滚归 [文件系统、工作区与版本](topic:agt.infra.workspace)；队列、租约与配额调度归 [队列、租约、并发与配额](topic:agt.infra.scheduling)；状态存储与事件日志归 [状态存储与事件日志](topic:agt.infra.persistence)；密钥、网络策略与供应链归 [供应链、密钥与网络隔离](topic:agt.infra.security)；预热池与弹性策略归 [多租户与弹性扩缩容](topic:agt.infra.scaling)。跨主题阅读时，请以"隔离底座—任务语义—平台调度"的层次区分各自负责的边界。

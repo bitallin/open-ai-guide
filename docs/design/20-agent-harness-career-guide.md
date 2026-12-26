@@ -38,7 +38,7 @@
 
 ## 页面结构
 
-`/careers/` 现为三指南入口；`/careers/agent-harness-engineer/` 有 11 个章节页面：
+`/careers/` 当时为三指南入口（现为四指南入口，见 [21 号文档](21-agent-infra-career-guide.md)）；`/careers/agent-harness-engineer/` 有 11 个章节页面：
 
 1. 岗位全景（`/`）
 2. 能力模型（`competency/`）
@@ -60,7 +60,7 @@
 
 - `scripts/career-harness-report.mjs`（`npm run career:harness:check`）复用 `career-core` 校验：字段完整、ID 唯一、主题/来源/题号/阶段引用有效、评级单调与分类规则、依赖无环且阶段顺序一致、5 条路线覆盖所有阶段且每条覆盖 6 阶段、每题答案/要点/追问/陷阱、前沿证据与开放问题、每项能力映射题号有效等。
 - `scripts/career-harness-coverage.mjs` 生成 `docs/careers/agent-harness-engineer/coverage.md`。
-- `tests/career-harness.test.mjs` 验证数据、构建页面 h1、章节导航、能力卡 40、知识树 8、先修 SVG、题数 36、6 个公式、矩阵 40 行、6 个剧本、3 个诊断 tier、6 个成果、10 个前沿、6 个演进阶段、三指南入口与路径提示。
+- `tests/career-harness.test.mjs` 验证数据、构建页面 h1、章节导航、能力卡 40、知识树 8、先修 SVG、题数 36、6 个公式、矩阵 40 行、6 个剧本、3 个诊断 tier、6 个成果、10 个前沿、6 个演进阶段、四指南入口与路径提示。
 - `tests/browser.mjs` 增加 Harness 指南桌面/窄屏、收藏/进度、公式与 axe 可访问性检查；`/careers/` 卡片数断言更新为 3。
 - `tests/catalog.test.mjs` 的全局内部链接、锚点与搜索意图测试覆盖新页面与 `catalog.json` 条目。
 
@@ -71,7 +71,7 @@
   1. `agt.harness.loop.co-design`（Harness 假设与模型协同）；
   2. `agt.harness.eval.attribution`（模型—Harness 失效归因与受控消融）；
   3. `agt.harness.eval.disclosure`（Harness 披露、榜单审计与持续基准）。
-- 单元上限调整：知识校验原先要求每主题 3–5 个单元；Harness 的三个深度单元与既有主题高度耦合，拆成新主题会人为割裂控制语义与评估证据，因此将上限放宽到 8（常规仍 3–5），`agt.harness.loop` 为 6 单元、`agt.harness.eval` 为 7 单元，并同步 `docs/design/11-theory-content-standard.md` 与 `tests/knowledge.test.mjs`。`agents` 领域仍有 42 主题 / 196 单元，理论审计与内容审计 0 issues。
+- 单元上限调整：知识校验原先要求每主题 3–5 个单元；Harness 的三个深度单元与既有主题高度耦合，拆成新主题会人为割裂控制语义与评估证据，因此将上限放宽到 8（常规仍 3–5），`agt.harness.loop` 为 6 单元、`agt.harness.eval` 为 7 单元，并同步 `docs/design/11-theory-content-standard.md` 与 `tests/knowledge.test.mjs`。`agents` 领域当时为 42 主题 / 196 单元；Agent Infra 指南回补 3 单元后现为 42 主题 / 199 单元，理论审计与内容审计 0 issues。
 
 ## 设计取舍
 

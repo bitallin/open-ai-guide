@@ -1,0 +1,621 @@
+{
+  "updated": "2026-12-26",
+  "thesis": "截至 2026-12，Agent Infra 的前沿不再是“把代码跑进容器”，而是把多租户执行平台做成可测量、可恢复、可委托、可审计、可迁移且算得清成本的系统：隔离引擎的安全证据、托管/自托管运行时契约、长时有状态会话与迁移、身份委托与 MCP 工具供应链、租户公平与缓存隔离、Agent 原生可观测与 SLO、成本感知调度与可移植平台。判断标准是它是否改变隔离边界、失败半径、恢复语义、单位经济或可比性，而不是是否出现在热榜。",
+  "frontier": [
+    {
+      "id": "RF1",
+      "title": "隔离引擎安全测量与机密容器",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "容器、用户态内核、microVM 与机密容器如何用可复现测量而非架构标签比较，多租户平台如何分级准入？",
+      "whatChanged": "2026 年 AI Code Sandboxes 从攻击面、信息泄露、可叠加性、CVE 历史、补丁节奏与 fuzzing 比较五款 AI 代码沙箱；ARM CCA 机密容器把信任根下沉到硬件；gVisor/Firecracker 文档持续演化，使“隔离等级”从概念变成可测与准入问题。",
+      "evidence": [
+        {
+          "source": "ai-code-sandboxes-2026",
+          "claim": "预印本：引擎级安全测量显示单一隔离类别不足以比较 AI 代码沙箱，CVE 历史与补丁节奏同样关键。"
+        },
+        {
+          "source": "gvisor-docs",
+          "claim": "官方文档：Sentry/systrap/KVM 拦截模型、兼容性与 Checkpoint/Restore 边界随版本变化。"
+        },
+        {
+          "source": "firecracker-docs",
+          "claim": "官方文档：microVM 设备模型、快照/恢复与配置约束；性能数字需注明版本与配置。"
+        },
+        {
+          "source": "shielded-containers-2026",
+          "claim": "预印本：基于 ARM CCA 的轻量机密容器探索硬件信任根，性能/证明/生态仍 open。"
+        }
+      ],
+      "implications": [
+        "平台应按租户数据敏感度、对抗性与 SLO 建隔离等级矩阵，并用持续准入测试替代一次性选型。",
+        "镜像、客户机内核、运行时版本与补丁节奏进入供应链 SLA；CVE 暴露窗口是可观测风险。"
+      ],
+      "openQuestions": [
+        "如何建立跨引擎可复现的逃逸/横向移动/侧信道基准并控制硬件差异？",
+        "机密容器的远程证明、密钥释放、快照/迁移与性能代价何时能产品化？",
+        "如何把 CVE 历史、补丁 SLA 与 fuzz 覆盖变成动态隔离调度信号？"
+      ],
+      "signals": [
+        "主流云/沙箱平台发布可核验的隔离等级与独立审计报告",
+        "出现统一的 Agent 沙箱安全基准与可复现工具链",
+        "企业采购把补丁 SLA/机密计算证明写入合同"
+      ],
+      "practice": [
+        "选 3 个引擎列攻击面/CVE/补丁/兼容矩阵，并写清一个租户必须升级隔离等级的触发条件。"
+      ],
+      "capabilities": [
+        "AI-C05",
+        "AI-C18",
+        "AI-C32",
+        "AI-C39"
+      ],
+      "topics": [
+        "agt.infra.runtime",
+        "agt.infra.security",
+        "agt.infra.scaling",
+        "ev.safe.control"
+      ]
+    },
+    {
+      "id": "RF2",
+      "title": "托管 Agent 运行时与自托管数据面",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "Environment/Session/Event 等稳定 API 能否同时支撑托管云沙箱、客户自带 Kubernetes/runc 与混合部署，并保持语义一致？",
+      "whatChanged": "2026 年 Claude Managed Agents 文档把 Agent、Environment、Session、Events 作为核心对象，支持 Anthropic 托管沙箱与客户自托管 worker、Vault/Memory、暂停/恢复/备份、预算与风险检测；E2B 等继续扩大多云 Agent 云；OpenAI/Anthropic 岗位把托管与自托管执行环境写为核心职责。",
+      "evidence": [
+        {
+          "source": "anthropic-managed-agents-docs",
+          "claim": "官方文档：Managed Agents 的四类核心概念、Vault/Memory、预算、风险检测与自托管 worker（Kubernetes/runc）及备份/恢复边界。"
+        },
+        {
+          "source": "e2b-docs",
+          "claim": "官方文档：托管代码沙箱模板、存储、网络、密钥管理、SSO 与配额；多云区域运行。"
+        },
+        {
+          "source": "anthropic-long-harness",
+          "claim": "工程博客：长时 Agent 的平台支持与上下文/恢复责任边界。"
+        }
+      ],
+      "implications": [
+        "平台 API 必须把模型/Harness/引擎变化隔离在 Environment/Session 语义之后；自托管不是换部署位置，而是显式列出能力差异与版本偏差。",
+        "控制面与数据面的 SLO、故障归因、数据驻留与升级顺序要分别定义。"
+      ],
+      "openQuestions": [
+        "托管与自托管 worker 如何保证事件顺序、时钟、网络与状态语义等价？",
+        "客户自托管环境中的风险检测/审计证据如何可信且不泄露数据？",
+        "API 版本、worker 版本与 Harness 版本的兼容窗口应多大？"
+      ],
+      "signals": [
+        "自托管 worker 成为主流 Agent 平台标配并公开差异矩阵",
+        "出现跨托管/自托管的兼容性测试套件",
+        "企业要求数据面本地化但控制面托管"
+      ],
+      "practice": [
+        "为托管+自托管混合画控制面/数据面与版本偏差矩阵，列 3 个语义差异与验收测试。"
+      ],
+      "capabilities": [
+        "AI-C01",
+        "AI-C02",
+        "AI-C07",
+        "AI-C37",
+        "AI-C40"
+      ],
+      "topics": [
+        "agt.infra.runtime",
+        "agt.infra.deployment",
+        "agt.harness.loop",
+        "agt.infra.persistence"
+      ]
+    },
+    {
+      "id": "RF3",
+      "title": "长时有状态会话、持久执行与可迁移恢复",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "会话持续数小时到数天后，如何在节点/区域故障、重放、升级与迁移下保持状态正确且不重复外部副作用？",
+      "whatChanged": "持久执行引擎（Temporal/Restate/DBOS/Inngest）与事件溯源成熟；Firecracker Snapshotting 与 gVisor Checkpoint/Restore 支持执行状态保存/恢复；托管平台把长时会话暂停/恢复/备份与事件流做成原语；但跨节点/跨区迁移仍受 CPU/内核/密钥/网络与外部副作用约束。",
+      "evidence": [
+        {
+          "source": "firecracker-snapshot-docs",
+          "claim": "官方文档：full/diff 快照、UFFD/SharedMemfd、VMGenID/vsock 与唯一性安全约束。"
+        },
+        {
+          "source": "gvisor-checkpoint-restore",
+          "claim": "官方文档：进程/Sentry 检查点、压缩/零页排除与兼容性边界。"
+        },
+        {
+          "source": "temporal-docs",
+          "claim": "官方文档：工作流历史、确定性重放、版本化与活动重试语义。"
+        },
+        {
+          "source": "anthropic-managed-agents-docs",
+          "claim": "官方文档：长时会话暂停/恢复/备份与自托管沙箱的恢复边界。"
+        }
+      ],
+      "implications": [
+        "恢复设计要把事件历史、工作区/工件、执行状态快照、凭证/网络与外部对账作为一组，而非单独“恢复容器”。",
+        "工作流/事件 schema 必须版本化；升级不能直接重放不兼容历史，需要 continue-as-new/迁移/校验。"
+      ],
+      "openQuestions": [
+        "跨 CPU/内核/区域的快照何时可移植，如何做兼容性协商与回退？",
+        "持久执行、沙箱快照与事件日志的恢复点如何一致裁剪，避免状态分裂？",
+        "可迁移会话的密钥、缓存与随机状态如何安全重置与证明？"
+      ],
+      "signals": [
+        "平台提供跨节点/区域迁移 SLA 与兼容性矩阵",
+        "出现快照/事件/工作区一致性验证工具",
+        "长时任务恢复 RTO/RPO 进入标准 SLO"
+      ],
+      "practice": [
+        "给一个 8 小时会话设计“事件历史 + 检查点 + 工作区快照 + 外部对账”的一致性恢复方案。"
+      ],
+      "capabilities": [
+        "AI-C06",
+        "AI-C11",
+        "AI-C12",
+        "AI-C13",
+        "AI-C14",
+        "AI-C38"
+      ],
+      "topics": [
+        "agt.infra.persistence",
+        "agt.harness.recovery",
+        "agt.infra.runtime",
+        "agt.infra.workspace",
+        "agt.infra.deployment"
+      ]
+    },
+    {
+      "id": "RF4",
+      "title": "Agent 身份委托、凭证代理与工具/MCP 供应链",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "Agent 如何以最小权限代表用户/组织行动，工具与 MCP 服务器如何持续可信而不在更新后变脸？",
+      "whatChanged": "SPIFFE 工作负载身份、OAuth Token Exchange 与资源元数据发现进入 Agent 身份设计；MCP 规范/安全综述、MCP Faults 与 ToolPriv 揭示协议故障、过权工具与恶意服务器风险；托管平台 Vault、工作负载授权与工具网关成为原语；SLSA/Sigstore/OPA 进入工具与 MCP 供应链。",
+      "evidence": [
+        {
+          "source": "spiffe-overview",
+          "claim": "标准文档：工作负载身份与 SVID 用于服务/工作负载认证，不等同用户委托。"
+        },
+        {
+          "source": "rfc8693",
+          "claim": "OAuth 2.0 Token Exchange：受委托的短期、受众受限令牌交换基础。"
+        },
+        {
+          "source": "toolpriv-2026",
+          "claim": "预印本：LLM Agent 可能选择权限过高的工具，提示需要最小权限与网关约束。"
+        },
+        {
+          "source": "mcp-security-survey-2025",
+          "claim": "综述：MCP 的工具投毒、令牌、协议与供应链攻击面。"
+        },
+        {
+          "source": "slsa",
+          "claim": "供应链框架：构建来源与可验证性等级，用于镜像/工具/服务器制品。"
+        }
+      ],
+      "implications": [
+        "身份链要区分 workload、agent、user 与 downstream；凭证由代理按调用签发，沙箱不持长期密钥。",
+        "工具/MCP 注册必须按版本/digest 固定，schema/描述/代码变化触发重审与灰度；网关做授权、参数约束、输出隔离与审计。"
+      ],
+      "openQuestions": [
+        "跨组织/跨代理的委托链与撤销如何保持低延迟、可验证且不泄露用户身份？",
+        "工具/MCP 服务器如何做持续证明与行为基线，而非一次性审批？",
+        "如何防止工具描述/schema 改变触发 TOCTOU 与 shadow tool？"
+      ],
+      "signals": [
+        "企业 Agent 平台支持用户委托撤销/受众受限令牌与集中 MCP 网关",
+        "MCP 服务器签名/来源验证与变更审批成为商业平台能力",
+        "安全研究给出可复现的 rug pull/混淆代理基准"
+      ],
+      "practice": [
+        "画一张“用户→Agent→网关→SaaS”的四跳令牌/scope/受众/撤销图，并设计 MCP 服务器更新重审流程。"
+      ],
+      "capabilities": [
+        "AI-C25",
+        "AI-C26",
+        "AI-C28",
+        "AI-C29",
+        "AI-C30",
+        "AI-C32"
+      ],
+      "topics": [
+        "agt.infra.tools",
+        "agt.infra.security",
+        "agt.harness.protocols",
+        "agt.harness.permissions",
+        "agt.multi.protocols"
+      ]
+    },
+    {
+      "id": "RF5",
+      "title": "多租户公平、缓存隔离与噪声邻居治理",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "高扇出、重尾和共享缓存的 Agent 负载下，如何让每个租户稳定获得其份额且不读他人数据？",
+      "whatChanged": "Agent 子代理/工具扇出放大突发；Kueue 等队列/配额与公平调度原语进入 K8s；缓存隔离审计（CacheProbe/提示缓存审计）与 CoW/共享页风险让“共享提升利用率”必须附带隔离证明；多租户平台岗位把容量/公平/隔离写进职责。",
+      "evidence": [
+        {
+          "source": "kueue-docs",
+          "claim": "官方文档：Kubernetes 原生作业队列、配额、准入与抢占；不等于 Agent 级租户语义。"
+        },
+        {
+          "source": "cacheprobe-2026",
+          "claim": "预印本/研讨会：对网关 API 提示缓存隔离进行审计，揭示共享缓存侧信道风险。"
+        },
+        {
+          "source": "auditing-prompt-caching-2025",
+          "claim": "预印本：提示缓存机制可被审计并可能造成跨用户信息泄露。"
+        },
+        {
+          "source": "ai-code-sandboxes-2026",
+          "claim": "预印本：沙箱引擎信息泄露与可叠加性是隔离选型维度。"
+        }
+      ],
+      "implications": [
+        "配额必须覆盖并发、CPU/内存、磁盘/IO、出网、工具调用与模型 token，并支持权重/上限/保留/借还。",
+        "共享缓存/快照/CoW 必须按租户或安全域分区，对不可信租户提供专属隔离等级。"
+      ],
+      "openQuestions": [
+        "如何在多资源（CPU/内存/缓存/推理配额）上定义 Agent 任务的公平性并防止策略博弈？",
+        "共享前缀/KV 缓存如何在提升命中率的同时给出可验证的隔离与计量？",
+        "隔离溢价的定价与调度如何自动化，让租户按风险付费？"
+      ],
+      "signals": [
+        "主流平台提供可配置隔离等级与每租户公平性看板",
+        "缓存隔离审计成为模型网关/Agent 平台常规测试",
+        "公平队列原生理解 Agent 工作流与工具调用成本"
+      ],
+      "practice": [
+        "对共享 vs 专属池做一次噪声邻居/缓存隔离实验，计算每租户 P99 与隔离溢价。"
+      ],
+      "capabilities": [
+        "AI-C18",
+        "AI-C19",
+        "AI-C20",
+        "AI-C24",
+        "AI-C27"
+      ],
+      "topics": [
+        "agt.infra.scaling",
+        "agt.infra.scheduling",
+        "agt.infra.observability",
+        "ev.safe.privacy",
+        "agt.infra.security"
+      ]
+    },
+    {
+      "id": "RF6",
+      "title": "Agent 原生可观测、审计与成本计量",
+      "status": "mainstream",
+      "statusLabel": "主流",
+      "question": "如何用一套 Agent 语义的 trace/指标/审计同时支持排障、SLO、合规与成本归因，而不让敏感数据与高基数拖垮系统？",
+      "whatChanged": "OpenTelemetry GenAI 语义约定（含 Agent/MCP 扩展方向）推动跨厂商 span 与 token/工具指标；Langfuse/LangSmith 等 LLM 可观测成熟；TRAIL/HAL 研究把轨迹错误定位与整体评估作为基础设施；托管平台提供 OTel/用量/预算；Agent 岗位明确要求 trace、成本与可靠性。",
+      "evidence": [
+        {
+          "source": "otel-genai",
+          "claim": "开放标准：模型/工具调用的 GenAI 语义约定，支持跨供应商统一观测。"
+        },
+        {
+          "source": "otel-genai-repo",
+          "claim": "标准仓库：GenAI 语义约定持续演进，Agent/MCP 属性仍在变化。"
+        },
+        {
+          "source": "trail-2025",
+          "claim": "论文：轨迹级错误分类与定位，支持从失败轨迹追到模型/工具/编排问题。"
+        },
+        {
+          "source": "hal-2025",
+          "claim": "论文：整体 Agent 评估基础设施，强调跨任务/预算/可复现与成本。"
+        }
+      ],
+      "implications": [
+        "span 模型要覆盖调度/沙箱/模型/工具/子代理/存储，并传播异步上下文与重试/并发链接。",
+        "调试日志、合规审计与计费需分开保留与访问控制，再用关联 ID 串联；可观测本身要有基数/采样/成本预算。"
+      ],
+      "openQuestions": [
+        "跨厂商 Agent/MCP span 的最小公共语义与隐私边界是什么？",
+        "如何对沙箱/工具/模型做统一单位成本而不重复计费或漏算闲置？",
+        "如何在低采样下可靠定位稀有逃逸/恢复失败？"
+      ],
+      "signals": [
+        "OTel GenAI Agent/MCP 语义稳定并被多家平台采用",
+        "可观测平台支持租户级成本/审计/合规视图分离",
+        "企业以 trace 完成跨团队事故归因"
+      ],
+      "practice": [
+        "为一次失败会话设计 span/指标/审计/计费字段表，并标出脱敏、采样与保留策略。"
+      ],
+      "capabilities": [
+        "AI-C24",
+        "AI-C33",
+        "AI-C34",
+        "AI-C35",
+        "AI-C36",
+        "AI-C39"
+      ],
+      "topics": [
+        "agt.infra.observability",
+        "agt.harness.eval",
+        "ev.eval.agent",
+        "agt.infra.deployment"
+      ]
+    },
+    {
+      "id": "RF7",
+      "title": "Agent 任务级 SLO、错误预算与渐进发布",
+      "status": "mainstream",
+      "statusLabel": "主流",
+      "question": "如何用用户视角的任务成功率/恢复率/尾延迟定义平台 SLO，并在模型/工具失败与平台失败间正确归因？",
+      "whatChanged": "SRE 的错误预算/多窗口燃烧率成为云平台标准，但 Agent 任务失败常由模型/工具/应用引起；平台需要区分归因、排除项与可恢复性，并把发布、降级与事故优先级绑定错误预算；Kubernetes Operator/Lease 与灰度工具提供控制面基础。",
+      "evidence": [
+        {
+          "source": "sre-book",
+          "claim": "SRE 经典：SLI/SLO、错误预算与发布决策框架。"
+        },
+        {
+          "source": "nist-sp-800-61r3",
+          "claim": "事故响应指南更新：事件指挥、沟通、取证与复盘。"
+        },
+        {
+          "source": "k8s-operator",
+          "claim": "官方文档：声明式控制器/Operator 对账模式，用于控制面发布与漂移修复。"
+        },
+        {
+          "source": "anthropic-managed-agents-docs",
+          "claim": "官方文档：托管平台的会话事件、预算、恢复与风险检测提供任务级观测原语。"
+        }
+      ],
+      "implications": [
+        "SLI 分母/分子/排除项必须可计算；平台对调度/沙箱/存储/网络/身份失败负责，模型/工具/业务失败单独归因。",
+        "任务级 SLO 与错误预算应驱动灰度门禁、降级与事故等级，而不是只做仪表盘。"
+      ],
+      "openQuestions": [
+        "如何为“平台导致但可恢复”的中断定义成功/失败与用户可见影响？",
+        "跨租户/跨模型路由下如何避免把模型或供应商故障算进平台 SLO？",
+        "SLO 与成本/隔离等级如何联合成为产品等级？"
+      ],
+      "signals": [
+        "Agent 平台公开任务级 SLO 与归因规则",
+        "发布系统直接消费错误预算与恢复 SLO",
+        "审计/监管要求可解释的可靠性证据"
+      ],
+      "practice": [
+        "定义一个托管会话平台的 4 个 SLI（含分母/排除项），用一个月样例计算错误预算与燃烧率。"
+      ],
+      "capabilities": [
+        "AI-C23",
+        "AI-C35",
+        "AI-C36",
+        "AI-C37",
+        "AI-C38"
+      ],
+      "topics": [
+        "agt.infra.deployment",
+        "sys.inf.reliability",
+        "agt.infra.observability"
+      ]
+    },
+    {
+      "id": "RF8",
+      "title": "沙箱启动、快照预热与密度经济",
+      "status": "mainstream",
+      "statusLabel": "主流",
+      "question": "如何在安全/隔离不降级的前提下压低 P95 启动、提升宿主密度并让预热/快照/闲置成本可解释？",
+      "whatChanged": "Firecracker 快照/恢复、gVisor Checkpoint/Restore、E2B/Daytona 等把预热池/模板/快照产品化；产业岗位提出亚 200ms 启动、单主机高密度与单客户十万并发目标；成本成为托管平台竞争核心，预热池与 CoW 内存放大成为必须计量的经济变量。",
+      "evidence": [
+        {
+          "source": "firecracker-snapshot-docs",
+          "claim": "官方文档：full/diff 快照、UFFD/SharedMemfd 与安全/兼容约束。"
+        },
+        {
+          "source": "gvisor-checkpoint-restore",
+          "claim": "官方文档：检查点压缩/零页排除/后台恢复与兼容性边界。"
+        },
+        {
+          "source": "e2b-docs",
+          "claim": "官方文档：托管沙箱模板/快照/资源与配额产品能力。"
+        },
+        {
+          "source": "firecracker-nsdi20",
+          "claim": "NSDI'20 论文：特定配置下约 125ms 启动、<5MiB VMM 内存；非普适基准。"
+        }
+      ],
+      "implications": [
+        "启动优化要同时看命中率、补货能力、恢复/健康检查、网络重建与尾延迟，不只是快照文件读取。",
+        "每会话成本必须包含闲置预热、CoW 写放大、快照存储、日志与跨区流量；密度目标不能突破隔离/可靠性底线。"
+      ],
+      "openQuestions": [
+        "如何把预热池规模/租户隔离/命中率做成在线最优控制？",
+        "CoW/共享页的隔离与内存放大能否形式化并系统验证？",
+        "在异构 CPU/内核 fleet 上如何管理快照兼容与迁移？"
+      ],
+      "signals": [
+        "新平台公开可复现的 P95/P99 启动与成本/成功任务",
+        "快照/预热成为独立计费与 SLA 产品",
+        "硬件/内核特性（机密计算、新 ISA）改变恢复边界"
+      ],
+      "practice": [
+        "给定命中率/恢复/冷启动/CoW 写比例，手算期望启动与每会话内存，并给出预热池最优规模边界。"
+      ],
+      "capabilities": [
+        "AI-C06",
+        "AI-C07",
+        "AI-C21",
+        "AI-C22",
+        "AI-C24"
+      ],
+      "topics": [
+        "agt.infra.runtime",
+        "agt.infra.scaling",
+        "agt.infra.workspace",
+        "sys.inf.serving"
+      ]
+    },
+    {
+      "id": "RF9",
+      "title": "平台评估、混沌/安全基准与可复现证据",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "如何证明平台在节点故障、租约竞态、协议故障、注入与多租户压力下不退化，而不是只展示峰值 QPS？",
+      "whatChanged": "AI Code Sandboxes 安全比较、MCP Faults 协议故障基准、τ²-bench/Gaia2 动态环境评估、HAL/TRAIL 整体评估基础设施让 Agent 评估从单轮问答转向环境/轨迹/故障；平台可靠性仍缺统一的 Agent 特有混沌/恢复基准。",
+      "evidence": [
+        {
+          "source": "mcp-faults-2026",
+          "claim": "预印本：真实 MCP 故障下工具/模型规模不自动带来容错，需评估故障语义。"
+        },
+        {
+          "source": "ai-code-sandboxes-2026",
+          "claim": "预印本：沙箱隔离安全需要多维可复现测量。"
+        },
+        {
+          "source": "hal-2025",
+          "claim": "论文：整体 Agent 评估需要统一环境、预算、成本与可复现基础设施。"
+        },
+        {
+          "source": "tau2-bench-2025",
+          "claim": "论文：双控制环境下的多轮 Agent 评估，强调交互与环境状态。"
+        }
+      ],
+      "implications": [
+        "平台变更评估必须含负载（含长尾/扇出）+ 故障注入（节点/租约/存储/网络/控制面）+ 安全红队 + 恢复演练。",
+        "用固定基线、分位数、置信区间与回归用例；单次演示或平均成功率不能作为上线证据。"
+      ],
+      "openQuestions": [
+        "Agent 平台的故障注入如何保持任务语义可复现（模型非确定性、外部服务）？",
+        "如何跨隔离引擎/租户/规模比较恢复与安全而不泄露私有实现？",
+        "平台级评估与模型/Harness 评估如何共享预算/轨迹/披露而不混淆归因？"
+      ],
+      "signals": [
+        "出现开源/行业 Agent 平台混沌与恢复基准",
+        "采购要求提供故障注入/恢复/红队证据而非问卷",
+        "评估结果与 trace/成本/披露绑定成为惯例"
+      ],
+      "practice": [
+        "设计一套平台版本对比评估：列出负载、5 类故障注入、安全场景、指标与判定阈值。"
+      ],
+      "capabilities": [
+        "AI-C12",
+        "AI-C23",
+        "AI-C31",
+        "AI-C36",
+        "AI-C38",
+        "AI-C39"
+      ],
+      "topics": [
+        "ev.eval.agent",
+        "agt.harness.eval",
+        "agt.infra.observability",
+        "ev.eval.stats",
+        "agt.multi.failure"
+      ]
+    },
+    {
+      "id": "RF10",
+      "title": "自托管/多云端可移植性与自建-托管决策",
+      "status": "watch",
+      "statusLabel": "观察",
+      "question": "平台怎样在数据驻留、成本、隔离与供应商能力之间选择自建/托管/混合，并保留退出的技术路径？",
+      "whatChanged": "Managed Agents 支持自托管 worker 与 K8s/runc 差异处理；Kueue/KEDA/Kubernetes Operator 让控制面可在多集群编排；但云厂商的限定能力、计费/配额、网络与机密计算差异使“API 兼容”不代表“行为等价”；Agent 平台岗位持续强调多云容量与自建/托管取舍。",
+      "evidence": [
+        {
+          "source": "anthropic-managed-agents-docs",
+          "claim": "官方文档：托管与自托管环境的能力/行为差异、K8s/runc 运行与升级/回滚约束。"
+        },
+        {
+          "source": "k8s-operator",
+          "claim": "官方文档：声明式 Operator 模式可承载平台控制面与漂移修复。"
+        },
+        {
+          "source": "spiffe-overview",
+          "claim": "标准文档：跨环境工作负载身份为可移植控制提供身份抽象。"
+        },
+        {
+          "source": "kueue-docs",
+          "claim": "官方文档：集群内队列/配额/准入与抢占，可做自建调度基础但需平台语义封装。"
+        }
+      ],
+      "implications": [
+        "稳定平台 API 与能力矩阵必须高于 Kubernetes/云原语；自托管 worker 要支持版本固定、差异检测、升级顺序与回滚。",
+        "自建/托管决策必须算 TCO（闲置、运维、迁移、退出、锁定）与风险，而非只比单价或功能表。"
+      ],
+      "openQuestions": [
+        "自托管 worker 与托管控制面之间的信任边界、证明与审计如何标准化？",
+        "多云/跨区的配额、网络、身份与计费差异如何通过统一抽象吸收？",
+        "何时保留可替换的第二引擎/供应商在经济上合理？"
+      ],
+      "signals": [
+        "企业采购要求 Agent 平台自托管/数据驻留与退出条款",
+        "平台提供兼容性认证/差异报告与迁移工具",
+        "第二供应商切换演练进入年度计划"
+      ],
+      "practice": [
+        "写一份自建 vs 托管 vs 混合的决策备忘录：3 年 TCO、隔离/合规/锁定、退出条件与 2 个反方证据。"
+      ],
+      "capabilities": [
+        "AI-C14",
+        "AI-C22",
+        "AI-C24",
+        "AI-C37",
+        "AI-C40"
+      ],
+      "topics": [
+        "agt.infra.deployment",
+        "sys.inf.distributed",
+        "agt.infra.runtime",
+        "agt.infra.scaling"
+      ]
+    }
+  ],
+  "learningLoop": [
+    {
+      "step": "建立问题地图",
+      "detail": "把新论文/产品/事故放回 Agent Infra 问题：它改变隔离边界、租约/恢复、租户公平、身份/工具网关、观测还是单位成本？",
+      "output": "一页问题卡：现状、瓶颈、受影响租户/负载、与现有控制的关系。"
+    },
+    {
+      "step": "读一手证据并分级",
+      "detail": "优先官方规范/文档、同行评议论文与可复现实验；区分机制证据、基准数字、厂商宣称与预印本；记录版本、日期、配置与基线。",
+      "output": "证据表：主张、来源类型、版本/日期、可复现条件、反例/局限。"
+    },
+    {
+      "step": "做最小对照或推演",
+      "detail": "固定任务/环境/预算，对隔离引擎、调度策略、缓存隔离、预热/快照或发布版本做配对比较或手算；至少包含当前基线。",
+      "output": "可复跑/可复算报告：分位数、恢复/安全指标、成本与失败切片。"
+    },
+    {
+      "step": "写成可反驳判断",
+      "detail": "明确“在什么租户风险、SLO、负载、合规与成本下采用”；列反例、监控信号与退出条件，避免把产品发布当定论。",
+      "output": "1 页架构决策记录/评估备忘录，含备选方案与停止条件。"
+    },
+    {
+      "step": "灰度与回补",
+      "detail": "小范围租户/区域验证，监控 SLO、隔离事件、重复副作用、成本与公平；把故障/红队用例转为回归，季度重审证据与假设。",
+      "output": "灰度复盘、回归用例库与季度重审记录。"
+    }
+  ],
+  "sourceTracks": [
+    {
+      "name": "官方平台与规范文档",
+      "items": "Claude Managed Agents（Environment/Session/Events、Vault、self-hosted、K8s/runc、backup）、E2B/Daytona、Firecracker/gVisor/Kata、Kubernetes/Operator/Lease、Kueue/KEDA、Temporal/Restate/DBOS/Inngest、MCP/A2A、SPIFFE/OAuth/RFC 9728、OTel GenAI",
+      "cadence": "每月浏览更新；重大版本/安全公告即时复核"
+    },
+    {
+      "name": "隔离、安全与供应链论文",
+      "items": "AI Code Sandboxes、Shielded Containers、MCP 安全/故障、ToolPriv、cacheprobe/提示缓存审计、SLSA/Sigstore/OPA 实践、AI 红队与 CUA 威胁研究",
+      "cadence": "每月扫描新论文/漏洞；每季度更新威胁模型与红队用例"
+    },
+    {
+      "name": "可靠性与多租户工程",
+      "items": "SRE 错误预算、NIST SP 800-61r3、Kueue 公平队列/配额、KEDA 扩缩、多租户缓存/存储隔离、容量与成本模型、真实事故复盘",
+      "cadence": "每季度复盘 SLO/事故与隔离溢价；重大事故后即时回补"
+    },
+    {
+      "name": "Agent 评估与基准",
+      "items": "τ²-bench、Gaia2、Terminal-Bench、HAL、TRAIL、SWE-rebench、MCP faults、长时任务/记忆/多 Agent 失败基准",
+      "cadence": "每月扫描；每季度更新平台评估/故障注入回归集"
+    }
+  ]
+}

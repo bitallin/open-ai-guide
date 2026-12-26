@@ -1,0 +1,640 @@
+{
+  "id": "agent-infra",
+  "slug": "agent-infra-engineer",
+  "title": "Agent Infra 工程师",
+  "english": "Agent Infrastructure Engineer",
+  "updated": "2026-12-26",
+  "status": "published",
+  "tagline": "为成千上万个 Agent 会话提供隔离、可调度、可恢复、可审计、算得清成本的运行时平台。",
+  "summary": "Agent Infra 工程师负责多租户 Agent 的执行底座与生命周期平台：把不可信代码与工具调用放进受隔离的沙箱和工作区，用队列、租约、配额与弹性容量调度会话，用事件日志、检查点与持久执行支撑长时任务恢复，用身份委托、凭证代理、网络策略与工具/MCP 网关约束行为，并通过追踪、审计、SLO 与成本计量证明平台可靠且经济。与 Agent Harness 相比，更关注跨任务的平台原语、租户公平、资源效率与运维；与 AI Infra 相比，更关注 Agent 会话与工具执行的生命周期，而非 GPU 训练或推理引擎内核。",
+  "definition": "Agent Infra 工程师是 Agent 从演示走向多租户生产时的运行平台架构者：Harness 决定“下一步做什么”，Infra 保证“无论哪个租户、哪个模型、哪个区域、哪种故障，下一步都在正确的隔离边界内被调度、执行、记录、恢复与计费”。其核心工作是把隔离强度、启动延迟、资源密度、状态持久性、数据边界与单位成本做成可度量、可回退、可演进的平台契约。",
+  "mission": "用可验证的平台机制回答五个问题：不可信代码与工具在什么边界内运行（隔离与工作区）；长时会话如何在崩溃、重启、扩缩容与跨区后继续（调度与恢复）；一个租户如何既不能读到、也不能拖垮另一个租户（多租户与公平）；Agent 能以谁的身份、访问什么、留下什么证据（身份、凭证、网络、工具网关与审计）；平台怎样证明这么多会话既可靠又划算（SLO、追踪、评估与成本）。",
+  "responsibility": [
+    "定义平台分层与控制面/数据面边界：把 Harness 的 loop、工具调用、上下文与状态需求翻译成 Environment、Session、Event、Lease、Quota、Artifact 等稳定 API 与语义保证，明确与 Harness、应用、SRE、安全、模型与推理团队的交接。",
+    "建设多租户沙箱运行时与工作区：选择容器、用户态内核、microVM 或混合隔离，落地 Linux 隔离原语与加固，管理镜像/模板、overlay 工作区、快照、预热池、制品回收与领域执行环境。",
+    "设计状态、持久化与恢复：为 run/session/task/step/artifact 建模，追加事件日志，定义检查点、幂等键、未决动作对账与持久执行/重放边界，提供备份、时间点恢复与跨节点/跨区灾备。",
+    "建设调度、租约与多租户治理：实现队列、可见性超时、心跳、fencing token、worker 池、取消/抢占、会话亲和与重调度，以及层级配额、公平队列、准入控制、噪声邻居隔离与隔离等级。",
+    "管理身份、网络、凭证与工具网关：落地工作负载/Agent 身份与委托链、短期凭证代理、网络命名空间与出网白名单、工具注册与 schema 版本、MCP/协议网关、策略即代码与审批审计。",
+    "建立安全与供应链基线：覆盖逃逸、横向移动、注入驱动的数据外泄、工具投毒、镜像/依赖/MCP 服务器供应链、SBOM/来源证明、运行时威胁检测、隔离处置与合规留存。",
+    "运营平台并做演进判断：定义平台 SLI/SLO 与错误预算，建设 span/trace、审计、成本归因、负载/故障/混沌评估、灰度与回滚、事故与灾备演练，并对自建/托管、隔离等级、多云端与容量投资给出可审计取舍。"
+  ],
+  "scope": {
+    "owns": [
+      "多租户沙箱运行时、执行环境与隔离等级，以及预热池/快照恢复策略",
+      "会话工作区、overlay/版本/制品存储、快照与回收生命周期",
+      "run/session/step/artifact 状态模型、事件日志、检查点、持久执行与恢复接口",
+      "队列、租约、fencing、worker 池、配额、公平调度、准入、扩缩容与容量模型",
+      "工作负载/Agent 身份、凭证代理、网络隔离与出站控制、工具注册与 MCP 网关",
+      "平台级安全基线、供应链信任、运行时检测、审计留存与合规证据",
+      "平台追踪/指标/日志、成本计量、SLO、发布/灾备/事故响应与平台技术选型"
+    ],
+    "collaborates": [
+      "与 Agent Harness 工程师定义 loop、工具执行、取消、暂停、恢复、上下文/工件存储与验证所需的运行时接口和失败语义",
+      "与 Agent 应用工程师对齐任务成功标准、领域工具、业务审批、数据保留与人工升级流程",
+      "与 AI Infra/推理平台对齐模型配额、路由、KV/前缀缓存隔离、推理延迟与容量，以及沙箱 CPU/内存与 GPU 的联合调度",
+      "与模型后训练/RL 平台共享隔离环境、可复现任务、轨迹采集与验证器接口，区分生产平台与训练环境的目标",
+      "与 SRE/云平台共建集群、存储、网络、可观测与多区域基础设施，约定控制面/数据面边界和联合 SLO",
+      "与安全/隐私/合规团队共建威胁模型、策略、红队、事件响应、数据驻留与审计证据",
+      "与平台 API/开发者体验/领域产品团队把稳定原语固化为 API/SDK/CLI，并管理版本与弃用"
+    ],
+    "notOwns": [
+      "业务任务是否值得做、领域工作流规则、产品交互与最终价值验收",
+      "Agent 的规划/提示/上下文压缩/验证策略与具体领域 Harness 逻辑（但提供原语与约束）",
+      "基座模型训练、后训练算法、奖励设计与推理引擎内部（KV Cache 分页/量化/算子）",
+      "通用云厂商、Kubernetes 上游、硬件与数据中心基础设施本身的研发和容量采购",
+      "组织级风险接受、合规签字、法务判断与安全策略的最终批准",
+      "所有业务应用的 SLA 与模型能力本身造成的失败；平台只对可归因的基础设施/语义违约负责"
+    ]
+  },
+  "boundaries": [
+    {
+      "role": "Agent Harness 工程师",
+      "theyOwn": "单个任务的控制语义：显式循环/状态机、工具契约与 ACI、上下文预算与压缩、验证/反馈、终态判定、领域 Harness 与轨迹级归因。",
+      "infraOwns": "承载这些语义的运行平台：Environment/Session 生命周期、隔离沙箱与工作区、队列/租约/配额、事件日志与检查点存储、凭证/网络/工具网关、追踪/审计/成本与平台 SLO。",
+      "handoff": "Harness 提交会话/步骤状态、工具调用与资源需求（隔离等级、超时、并发、恢复点）；Infra 返回稳定 API、错误/重试/取消语义、恢复位置、事件与计量数据；共同演练故障注入并划清平台故障与模型/编排失败。",
+      "confusion": "有沙箱、队列或事件日志不等于有 Harness；Harness 也不能把多租户公平、凭证隔离、平台容量或跨区恢复推给“框架默认”。"
+    },
+    {
+      "role": "Agent 应用工程师",
+      "theyOwn": "业务任务定义、用户/业务成功标准、领域工具含义与政策、产品交互、业务评估与上线价值。",
+      "infraOwns": "领域工具得以安全执行的通用底座：租户与身份、沙箱/工作区、工具注册与调用策略执行点、审批/审计记录、配额/预算执行与运行可观测性。",
+      "handoff": "应用定义租户层级、数据敏感度、工具风险等级、SLO 与数据保留；Infra 提供可配置隔离等级、配额/预算策略、工具网关与证据查询；双方共享故障分类与升级点。",
+      "confusion": "应用不能把“哪些数据能出网、谁有权批准”留给模型判断；Infra 也不能替业务决定工具的业务含义、成功标准或人工接管体验。"
+    },
+    {
+      "role": "AI Infra / 推理服务工程师",
+      "theyOwn": "GPU 集群、训练/推理框架、KV Cache/批处理/量化/投机解码、模型服务吞吐/延迟与模型副本调度。",
+      "infraOwns": "Agent 任务级运行：会话、沙箱、工作区、任务队列/租约、工具执行、凭证/网络、长时状态与平台计量；与推理平台协商模型配额与缓存命名空间。",
+      "handoff": "Infra 声明任务并发、模型调用 QPS/token 预算、上下文/前缀复用与隔离要求；推理团队提供租户/项目级配额、缓存隔离与容量 SLO；联合计算端到端延迟与单位任务成本。",
+      "confusion": "推理服务吞吐高不等于 Agent 平台可靠；Agent 平台也不负责实现推理引擎或 GPU 调度算法。两者共用容量指标但优化对象不同。"
+    },
+    {
+      "role": "模型后训练 / RL 平台工程师",
+      "theyOwn": "模型能力、奖励/验证信号、训练与 RL 算法、可复现实验环境、rollout 调度与模型评估方法。",
+      "infraOwns": "生产多租户执行平台与可复用的环境/快照/状态/可观测原语；为训练环境提供隔离、镜像、快照与容量能力，但按研究吞吐/可复现与生产多租户 SLO 分别治理。",
+      "handoff": "研究定义任务分布、验证器与模型假设；Infra 提供可复现沙箱、环境版本、快照/恢复、轨迹/资源计量与隔离；模型升级后共同复核 Harness/平台的过时约束。",
+      "confusion": "研究沙箱与生产 Agent 平台目标不同：前者追求实验吞吐与可复现，后者追求多租户隔离、SLO、审计与成本；共用底层引擎不等于共用治理模型。"
+    },
+    {
+      "role": "SRE / 云平台工程师",
+      "theyOwn": "云账户、集群/Kubernetes 底座、宿主机与网络、通用存储/消息/可观测基础设施、值班体系与云级灾备。",
+      "infraOwns": "Agent 特定控制面：会话状态机、Agent 调度/租约/配额、沙箱池与快照、工具网关、租户模型、Agent 语义的 SLO 与成本归因。",
+      "handoff": "SRE 提供集群/节点/存储/网络原语与修复窗口；Infra 在其上构建 Agent 编排与租户策略，或通过 Operator 扩展集群；共享事件指挥，按“基础设施故障 vs 平台语义故障”归因。",
+      "confusion": "能运维 Kubernetes 不等于能设计 Agent 平台；队列、租约、fencing、租户公平与工具网关无法由通用 SRE 工具自动给出。"
+    },
+    {
+      "role": "安全 / 隐私与合规工程师",
+      "theyOwn": "组织威胁模型、风险分级、安全策略基线、红队与事件响应、隐私影响评估、合规要求与风险接受。",
+      "infraOwns": "把策略变成运行时强制点：隔离边界、网络/凭证/工具权限、不可信输入隔离、审批与审计、运行时检测/隔离、供应链与数据留存证据。",
+      "handoff": "安全给出风险等级、攻击场景、数据分类与合规控制；Infra 给出隔离矩阵、策略执行日志、检测信号、取证与修复证据；共同做红队、演练与复盘。",
+      "confusion": "提示词、内容过滤或安全签字不能替代强制的沙箱、最小权限、凭证代理与审计；Infra 也不能单方面接受剩余风险。"
+    },
+    {
+      "role": "平台 API / 开发者体验 / 领域产品工程师",
+      "theyOwn": "对外 API/SDK/CLI 的人体工学、配额/计费展示、控制台、自助配置、领域产品交互与开发者支持。",
+      "infraOwns": "API 背后的运行时语义与保证：对象状态机、幂等/错误/重试、租户隔离、资源调度、版本兼容、数据驻留与 SLO 的可实现性。",
+      "handoff": "Infra 输出语义规范与兼容性承诺；平台产品固化为稳定接口、文档和 SDK，收集开发者反馈；任何破坏性变更按弃用周期与迁移工具发布。",
+      "confusion": "定义了 REST 端点不等于定义了可恢复/幂等语义；稳定接口的价值在于底层模型、沙箱与调度实现多次替换后行为契约不变。"
+    }
+  ],
+  "workflow": [
+    {
+      "id": "WF1",
+      "title": "负载、租户与 SLO 契约",
+      "question": "谁在用平台、任务多长、并发与突发多大、数据多敏感、失败代价与隔离要求是什么？哪些指标才算平台负责？",
+      "deliverables": [
+        "负载画像与租户分层",
+        "隔离/SLO/数据驻留契约",
+        "平台与模型/工具故障分类"
+      ],
+      "capabilities": [
+        "AI-C01",
+        "AI-C02",
+        "AI-C18",
+        "AI-C36"
+      ]
+    },
+    {
+      "id": "WF2",
+      "title": "执行环境、工作区与领域运行时",
+      "question": "运行不可信代码需要哪一级隔离？镜像/依赖如何固定？工作区如何分层、快照、回滚与回收？Coding/Computer-Use/实时场景有何差异？",
+      "deliverables": [
+        "隔离引擎选型与安全基线",
+        "工作区/镜像/快照规范",
+        "领域环境差异表"
+      ],
+      "capabilities": [
+        "AI-C04",
+        "AI-C05",
+        "AI-C06",
+        "AI-C08",
+        "AI-C09"
+      ]
+    },
+    {
+      "id": "WF3",
+      "title": "会话 API、状态与恢复语义",
+      "question": "Session/Step/Artifact 如何建模？事件日志与检查点何时写？超时、取消、重试与暂停后由谁对账？持久执行如何重放而不重复副作用？",
+      "deliverables": [
+        "会话/状态机 API 契约",
+        "事件/检查点/幂等 schema",
+        "持久执行与恢复边界"
+      ],
+      "capabilities": [
+        "AI-C02",
+        "AI-C03",
+        "AI-C10",
+        "AI-C11",
+        "AI-C12",
+        "AI-C13"
+      ]
+    },
+    {
+      "id": "WF4",
+      "title": "调度、租约与多租户公平",
+      "question": "任务如何入队与认领？worker 崩溃、GC 停顿或网络分区时如何避免重复执行？配额、公平队列、准入与会话亲和怎样兼顾利用率与尾延迟？",
+      "deliverables": [
+        "队列/租约/fencing 协议",
+        "配额与公平调度表",
+        "容量/弹性模型"
+      ],
+      "capabilities": [
+        "AI-C15",
+        "AI-C16",
+        "AI-C17",
+        "AI-C19",
+        "AI-C20",
+        "AI-C21",
+        "AI-C22"
+      ]
+    },
+    {
+      "id": "WF5",
+      "title": "身份、网络、凭证与工具网关",
+      "question": "Agent 以谁的身份行动、如何委托与撤销？密钥怎样不进入沙箱？出网能到哪？工具/MCP 服务器如何注册、版本固定、授权与审批？",
+      "deliverables": [
+        "身份/委托与凭证签发链",
+        "网络隔离/出网策略",
+        "工具注册与 MCP 网关策略"
+      ],
+      "capabilities": [
+        "AI-C25",
+        "AI-C26",
+        "AI-C27",
+        "AI-C28",
+        "AI-C29"
+      ]
+    },
+    {
+      "id": "WF6",
+      "title": "安全基线、供应链与运行时响应",
+      "question": "逃逸、注入、横向移动、工具投毒与供应链攻击如何分层防御？谁发现、隔离、取证与修复？哪些日志是合规证据？",
+      "deliverables": [
+        "威胁模型与红队用例",
+        "SBOM/来源证明与补丁节奏",
+        "检测/隔离/取证 runbook"
+      ],
+      "capabilities": [
+        "AI-C30",
+        "AI-C31",
+        "AI-C32",
+        "AI-C33"
+      ]
+    },
+    {
+      "id": "WF7",
+      "title": "可观测、评估、成本与容量闭环",
+      "question": "如何从一次失败任务追到沙箱/租约/模型/工具？平台 SLO 与 burn rate 怎样算？每成功任务成本花在哪？升级前用什么负载/故障/安全评估证明不退化？",
+      "deliverables": [
+        "trace/span 与指标字典",
+        "SLO/错误预算与看板",
+        "负载/混沌/安全评估与成本模型"
+      ],
+      "capabilities": [
+        "AI-C07",
+        "AI-C14",
+        "AI-C23",
+        "AI-C24",
+        "AI-C34",
+        "AI-C35",
+        "AI-C39"
+      ]
+    },
+    {
+      "id": "WF8",
+      "title": "发布、灾备、平台演进与选型",
+      "question": "控制面、worker、schema 如何灰度与回滚？区域故障时 RTO/RPO 是多少？自建、托管还是混合？模型/Harness 下一代变化时哪些平台假设要重审？",
+      "deliverables": [
+        "发布/迁移/回滚方案",
+        "灾备演练与事故复盘",
+        "自建/托管/多云端决策备忘录"
+      ],
+      "capabilities": [
+        "AI-C37",
+        "AI-C38",
+        "AI-C40"
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "name": "平台架构与 API 契约",
+      "content": "控制面/数据面边界、租户模型、Environment/Session/Event/Lease/Artifact 状态与错误/幂等/取消语义、版本与兼容承诺。",
+      "evidence": "架构评审记录、OpenAPI/状态机图、契约测试与 N/N-1 兼容矩阵。"
+    },
+    {
+      "name": "沙箱运行时与工作区规范",
+      "content": "隔离引擎选型、Linux 加固基线、镜像/模板固定、overlay 工作区、快照/预热池、制品回收与领域环境差异。",
+      "evidence": "隔离测试/逃逸演练、镜像 digest 与 SBOM、启动 P95/P99、回收对账报告。"
+    },
+    {
+      "name": "状态、恢复与持久执行设计",
+      "content": "run/step/artifact 数据模型、事件日志、检查点与幂等键、未决动作对账、确定性重放边界、备份/PITR 与 RPO/RTO。",
+      "evidence": "写前/写中/写后崩溃注入报告、重复副作用计数、恢复演练与重放兼容测试。"
+    },
+    {
+      "name": "调度、配额与容量模型",
+      "content": "队列/租约/fencing 协议、worker 池与取消/抢占、层级配额与公平队列、隔离等级、autoscaling 与容量预算。",
+      "evidence": "租约脑裂/抢占测试、噪声邻居复现、每租户延迟/份额看板、容量与成本模型。"
+    },
+    {
+      "name": "身份、网络与工具网关策略",
+      "content": "工作负载/Agent 身份、委托与撤销、凭证代理、网络隔离/出网白名单、工具注册/schema 版本、MCP 网关与策略分级。",
+      "evidence": "越权/令牌重放测试、策略决策日志、工具变更审批、隔离与红队结果。"
+    },
+    {
+      "name": "平台可观测、审计与成本体系",
+      "content": "span/trace 模型、指标/日志、审计与调试分离、租户/会话/工具/沙箱成本归因、SLO/错误预算与告警。",
+      "evidence": "故障复盘可追踪链路、审计留存抽样、SLO/burn-rate 看板、单位任务成本报告。"
+    },
+    {
+      "name": "评估、发布与演进决策",
+      "content": "负载/混沌/安全/恢复评估、灰度与回滚、灾备演练、事故复盘，以及隔离引擎、自建/托管、多云端与容量投资判断。",
+      "evidence": "评估与演练报告、变更失败率、决策备忘录（备选/成本/退出条件）与后续指标。"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "沙箱启动 P95/P99 与失败率",
+      "definition": "从调度决定到沙箱可执行首个命令的端到端时延分位数，按隔离引擎、镜像、是否命中预热/快照及区域切片。",
+      "caution": "只报冷启动均值会掩盖预热池命中率与 P99；恢复/快照数字受硬件、镜像与配置影响，不能跨环境直接比较。"
+    },
+    {
+      "name": "平台归因任务失败率与恢复成功率",
+      "definition": "在明确故障分类下，因沙箱、调度、存储、网络、凭证或平台升级导致的任务失败比例，以及中断后续跑成功比例。",
+      "caution": "把模型/工具/业务失败算进平台 SLO 会污染归因；只报“系统可用”会掩盖大量静默恢复失败。"
+    },
+    {
+      "name": "隔离与越权阻断指标",
+      "definition": "逃逸尝试、跨租户访问拦截、未授权出网/工具调用阻断、策略拒绝与隔离处置的数量、覆盖面和误报率。",
+      "caution": "阻断次数受攻击流量影响，不能作为安全绩效单一指标；零告警可能是没监控而非安全。"
+    },
+    {
+      "name": "队列等待、公平性与拒绝率",
+      "definition": "按租户权重/等级统计 P95/P99 排队、抢占、限流、拒绝与服务份额，结合利用率与突发。",
+      "caution": "平均利用率高不等于公平；全局 P95 会掩盖小租户长期饥饿，必须分租户与优先级。"
+    },
+    {
+      "name": "恢复 RTO/RPO 与重复副作用",
+      "definition": "计划内/外故障的恢复时间、恢复点数据损失，以及重试/重放导致的重复扣款、重复写入、重复消息计数。",
+      "caution": "检查点存在不等于可恢复；RTO 只统计“重启成功”会忽略状态不一致、对账失败与租户可见错误。"
+    },
+    {
+      "name": "每成功任务单位成本",
+      "definition": "把沙箱 CPU/内存/存储/出网、快照/预热闲置、控制面、日志/追踪与模型/工具代付按成功任务分摊，按租户与工作负载切片。",
+      "caution": "只看平均 CPU 利用率会激励过度共享、损害隔离；只看 token 单价会漏掉预热池、存储与跨区流量成本。"
+    },
+    {
+      "name": "平台 SLO 错误预算与变更失败率",
+      "definition": "用户视角的平台 SLI（会话成功启动、命令执行可用、事件不丢、恢复可用等）对应错误预算消耗、燃烧率与发布回滚比例。",
+      "caution": "SLO 口径必须写明排除项和归因；预算未超不代表用户体验好，且不能拿错误预算为安全/隔离控制降级。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "托管 Agent 运行时成为一等平台",
+      "summary": "2026 年头部厂商把 Agent、Environment、Session、Events、Vault、Memory、预算与自托管 worker 做成稳定 API，而不是让每个应用自行拼沙箱与状态。",
+      "signal": "Anthropic Managed Agents 文档与 Claude Managed Agents 岗位把长时会话、环境、凭证/内存、自托管沙箱与恢复作为产品原语；E2B/OpenAI 岗位强调托管执行环境与平台可靠交付。"
+    },
+    {
+      "title": "隔离引擎安全从“容器 vs VM”走向可测量与机密边界",
+      "summary": "选型不再只看隔离类别，而是比较攻击面、补丁节奏、CVE 历史、信息泄露、叠加能力与机密计算；多租户平台开始要求持续准入测试。",
+      "signal": "2026 年 AI Code Sandboxes 引擎级比较、ARM CCA 机密容器研究、Firecracker/gVisor 文档与 OpenAI/Anthropic/E2B 安全岗位共同指向“可验证隔离”。"
+    },
+    {
+      "title": "长时有状态会话、持久执行与快照迁移",
+      "summary": "Agent 会话可以运行数小时至数天，需断线续接、事件流回放、暂停/恢复、备份/恢复与跨节点/跨区迁移；事件日志、检查点与状态外置成为核心原语。",
+      "signal": "Temporal/Restate/DBOS 等 durable execution、Firecracker/gVisor 快照、Managed Agents 的 session/pause/restore 与 E2B 的 snapshot 能力进入生产。"
+    },
+    {
+      "title": "身份委托、凭证代理与工具/MCP 网关平台化",
+      "summary": "Agent 以用户/组织身份行动需要细粒度委托、短期凭证、撤销、工作负载身份与统一工具网关；工具描述与 MCP 服务器成为新的供应链边界。",
+      "signal": "OpenAI Agent Identity 岗位、SPIFFE/OAuth Token Exchange、MCP 2025-11-25 规范、MCP 安全综述与 ToolPriv 研究、托管平台 Vault/权限原语同步出现。"
+    },
+    {
+      "title": "多租户公平、配额与噪声邻居治理",
+      "summary": "Agent 扇出、并发工具调用与突发会话使单一租户可瞬间挤满沙箱池、推理配额和网络；平台需层级配额、公平队列、准入、隔离等级与成本归属。",
+      "signal": "Kueue/KEDA 等队列与弹性原语、Anthropic/OpenAI 容量与多租户岗位、缓存隔离审计与 Agent 多 Agent 高扇出负载共同推动。"
+    },
+    {
+      "title": "Agent 原生可观测、审计与成本计量",
+      "summary": "一次会话的 trace 要串起模型、工具、沙箱命令与子代理；调试信号、合规审计与计费证据分离又可关联，成本需按租户/会话/工具/沙箱归因。",
+      "signal": "OpenTelemetry GenAI 语义约定、Langfuse/LangSmith、TRAIL/HAL 评估基础设施、托管平台 OTel/用量/预算与 OpenAI 可观测岗位。"
+    },
+    {
+      "title": "供应链、策略即代码与运行时响应硬化",
+      "summary": "镜像、依赖、模型、工具描述与 MCP 服务器都需来源固定、SBOM、签名与变更重审；策略即代码、运行时异常检测与隔离处置成为平台默认能力。",
+      "signal": "SLSA/Sigstore、OPA、SBOM、MCP 投毒/rug pull 研究、AI Code Sandboxes CVE 测量与 OpenAI Agent Security/E2B Security 岗位。"
+    },
+    {
+      "title": "自托管/多云端与可移植平台契约",
+      "summary": "客户要求数据驻留、自带云或私有集群运行沙箱，同时保持与托管环境一致的 API；控制面与数据面分离、版本偏差、能力矩阵和回滚成为平台设计题。",
+      "signal": "Managed Agents 自托管 worker（Kubernetes/runc）、Anthropic/OpenAI 多云容量岗位、Kubernetes Operator/Lease、跨境数据与合规需求。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "J-AI-01",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Agent Platform",
+      "url": "https://jobs.ashbyhq.com/openai/783704d7-5afa-45aa-899b-1d6799f73004",
+      "signal": "建设 Agent 执行/编排平台：执行环境、API 与服务、工具集成、可靠性与可观测，支撑 Codex 与 ChatGPT 工具使用。",
+      "specific": "Applied AI/Agent Platform 团队；要求大规模后端或基础设施经验，强调与产品/研究/基础设施协作及把原型推到生产。"
+    },
+    {
+      "id": "J-AI-02",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Cloud Agents",
+      "url": "https://jobs.ashbyhq.com/openai/f6278b60-dd42-4aa8-a3cd-c105f75ae8ae",
+      "signal": "负责长时云 Agent 的编排、沙箱隔离、环境连通、密钥/身份、可观测、可靠性与成本控制。",
+      "specific": "Cloud Agents 团队；Python/Rust、分布式系统与云基础设施为加分，服务 ChatGPT/API/Codex 多产品。"
+    },
+    {
+      "id": "J-AI-03",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Research Sandboxing",
+      "url": "https://jobs.ashbyhq.com/openai/c1316397-25bb-4add-9e9d-0e3ea8ba929a",
+      "signal": "构建研究用大规模沙箱计算平台：跨异构机群高效启动/管理沙箱、数据搬运、强隔离、分布式调度与虚拟化/内核。",
+      "specific": "面向 RL、评估与合成数据；与安全/产品环境团队分工，跨 VM/硬件平台与网络/存储优化。"
+    },
+    {
+      "id": "J-AI-04",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Security Engineer, Agent Security",
+      "url": "https://jobs.ashbyhq.com/openai/e9bea775-7eb6-438a-ab96-27d5f941e69d",
+      "signal": "设计并落地 Agentic AI 的身份、网络与运行时防御（沙箱、策略执行），保护数据并建立可扩展安全控制。",
+      "specific": "安全团队与 Agent Infrastructure 栈集成；强调跨团队策略、隔离、可用性与快速交付。"
+    },
+    {
+      "id": "J-AI-05",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Agent Identity",
+      "url": "https://jobs.ashbyhq.com/openai/a9a5a979-06a5-49af-95f3-7c537e3105c0",
+      "signal": "构建 Agent 身份基础设施：认证、委托授权、凭证生命周期、撤销与外部平台集成。",
+      "specific": "Agent Identity 团队；跨身份、安全、分布式系统，服务 ChatGPT/Codex 等；不把某协议作为唯一能力。"
+    },
+    {
+      "id": "J-AI-06",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, Caching Infrastructure",
+      "url": "https://jobs.ashbyhq.com/openai/a20b7fc6-6f01-4618-ba35-37b40083f93e",
+      "signal": "建设高可用多租户分布式缓存平台，服务推理、身份、配额与产品，关注尾延迟、自动扩缩与成本。",
+      "specific": "要求 Redis/Memcached、网络与 Kubernetes 经验；缓存是跨团队核心基础设施，需定义路线图与成本/性能权衡。"
+    },
+    {
+      "id": "J-AI-07",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff Software Engineer, Environments Infrastructure",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5367436008",
+      "signal": "建设 RL 环境框架与运行基础设施、生产 RL 运行监控；设计 API/抽象、类型安全、静默失败防护与可维护环境工具。",
+      "specific": "Environments 组织；Python 深度、静态类型/异步、状态分布式系统（工作流/actor/durable execution）经验；轮岗嵌入研究团队。"
+    },
+    {
+      "id": "J-AI-08",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff+ Software Engineer, Product Sandboxing",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5394943008",
+      "signal": "拥有 Claude 代码执行/浏览/Computer-Use 背后的安全执行环境：容器化工作负载、隔离与可扩展基础设施，服务百万级产品用户。",
+      "specific": "Staff+ 跨组织架构与多月经纬；分布式系统、云、Kubernetes、多云网络与 Python/Go/Rust 经验；8+ 年与地点偏好属该岗位条件。"
+    },
+    {
+      "id": "J-AI-09",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff+ Software Engineer, Claude Managed Agents",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5395767008",
+      "signal": "建设托管 Agent 平台：长时有状态会话、持久事件/状态存储、沙箱编排、流式、调度与多租户隔离；与模型代际联合重审 Harness 与评估。",
+      "specific": "Agentic Systems/Platform；覆盖 Anthropic 托管沙箱、客户自托管与其他云；稳定 API、时长可达小时/天、恢复与成本效率。"
+    },
+    {
+      "id": "J-AI-10",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Engineering Manager, Agent Runtime Platform",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5316593008",
+      "signal": "负责内部 Agent 运行时平台：安全凭证管理环境、容量规划、可复用原语、沙箱/隔离/凭证策略与平台可靠性。",
+      "specific": "管理岗 10+ 年平台/分布式系统、1+ 年管理；容器/VM 大规模编排、跨云容量与利用率、Harness 与安全敏感基础设施经验。"
+    },
+    {
+      "id": "J-AI-11",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff+ Software Engineer, Safeguards Infrastructure",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5074908008",
+      "signal": "建设安全监测/干预系统：数据存储管理、指标与评估系统、人工与 Agent 审查工具、多层实时防御。",
+      "specific": "Safeguards 团队；Python、跨栈、面向运营团队的工具；看信任与安全/滥用检测经验，服务安全与客户双重目标。"
+    },
+    {
+      "id": "J-AI-12",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff+ Software Engineer, Multi-Agent Systems",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5505465008",
+      "signal": "为基础设施运维构建多 Agent 群体 Harness：编排、记忆/上下文、工具、权限护栏、人工监督、评估与事故根因。",
+      "specific": "Infrastructure 组织；要求大规模分布式系统、Agent harness 实操、Linux/Kubernetes/云经验；是 Agent Infra 与 Harness 的交叉方向。"
+    },
+    {
+      "id": "J-AI-13",
+      "grade": "A",
+      "org": "E2B",
+      "role": "Software Engineer, Infrastructure",
+      "url": "https://jobs.ashbyhq.com/e2b/b183352f-bfbb-42fa-9e8f-a03f42162b74",
+      "signal": "拥有 Agent 云控制面：Go API/gRPC/OpenAPI、边缘代理与路由、跨云 Kubernetes、区域一致性；支撑单客户十万级并发沙箱。",
+      "specific": "Series A，Firecracker 沙箱规模跨 GCP/AWS/Azure；控制面 Go/Postgres/Redis/GitOps，与系统工程师分工主机运行时。"
+    },
+    {
+      "id": "J-AI-14",
+      "grade": "A",
+      "org": "E2B",
+      "role": "Software Engineer, Systems",
+      "url": "https://jobs.ashbyhq.com/e2b/98c4b5ca-05c0-4456-9b86-78fa4922d448",
+      "signal": "建设每主机沙箱服务：创建/暂停/恢复/销毁、Linux 网络/内存/隔离；优化启动到 200ms 内、快照跨主机恢复与高密度。",
+      "specific": "主机运行时 Go/Linux；与 Prague 沙箱团队（Firecracker、guest kernel、存储、live migration）及基础设施团队协作；单主机约 200 沙箱。"
+    },
+    {
+      "id": "J-AI-15",
+      "grade": "A",
+      "org": "E2B",
+      "role": "Security Engineer",
+      "url": "https://jobs.ashbyhq.com/e2b/c4743f3a-333a-4d6c-8c50-0378f3bb7dac",
+      "signal": "保护 Firecracker microVM 基础设施：纵深防御、实时威胁检测、seccomp/eBPF/namespace、内核级控制与合规。",
+      "specific": "Remote EU；8+ 年生产安全基础设施、大规模分布式系统与容器/microVM 加固经验；亚 200ms 性能约束。"
+    },
+    {
+      "id": "J-AI-16",
+      "grade": "A",
+      "org": "Cognition",
+      "role": "Software Engineer, Infrastructure",
+      "url": "https://jobs.ashbyhq.com/cognition/13fdacf7-b4dc-4b9a-ac43-addc87de79ec",
+      "signal": "为长时程 Devin/Windsurf 构建算力、编排、网络与平台系统，支撑百万级会话、沙箱环境、子代理与工具调用。",
+      "specific": "Applied AI lab 的基础设施岗位；强调产品感、工程严谨与跨 compute/orchestration/network/platform 所有权。"
+    },
+    {
+      "id": "J-AI-17",
+      "grade": "A",
+      "org": "Cognition",
+      "role": "Security Engineer",
+      "url": "https://jobs.ashbyhq.com/cognition/71165bb4-9bc8-49df-9eca-49c4232f72ff",
+      "signal": "加固 Agent 执行面：沙箱/隔离/运行时控制、跨长时任务的工具使用安全、产品与基础设施安全控制。",
+      "specific": "安全团队；面向敏感代码、凭证与基础设施访问；DevOps/SDLC/云安全与应用安全并重，AI-native 开发工具场景。"
+    },
+    {
+      "id": "J-AI-18",
+      "grade": "A",
+      "org": "GitLab",
+      "role": "Backend Engineer, Trusted Agentic Development",
+      "url": "https://job-boards.greenhouse.io/gitlab/jobs/8935315002",
+      "signal": "建设 Agent 代码审查与验证后端：判断生成代码是否实现意图而非只过测试，提供反馈让 Agent 自纠，并度量采纳/信任质量。",
+      "specific": "Remote Poland；Rust/Ruby/Go 语言感知验证，跨工程团队试点；不是 QA/测试自动化岗位，属于 Agent 平台/Harness 邻近职责。"
+    },
+    {
+      "id": "J-AI-19",
+      "grade": "A",
+      "org": "GitLab",
+      "role": "Staff Software Engineer, AI Engineering: Agent Foundations",
+      "url": "https://job-boards.greenhouse.io/gitlab/jobs/8988161002",
+      "signal": "定义 Agent 平台架构：步骤协调、工具/状态/上下文/模型选择、评估、接口契约、向后兼容、注入防御、工具权限与可观测。",
+      "specific": "Staff 跨团队影响；Python/Go/Ruby，gRPC/GraphQL/REST，Flow Registry；用客户/生产使用、成功率、可靠性、延迟、成本驱动改进。"
+    },
+    {
+      "id": "J-AI-20",
+      "grade": "A",
+      "org": "Decagon",
+      "role": "Staff Software Engineer, Agent Platform",
+      "url": "https://jobs.ashbyhq.com/decagon/7df0a996-5a9f-496f-9f8b-c302983765b2",
+      "signal": "建设生产 Agent 运行时与模型编排层：工作流/工具/护栏路由、执行框架、实验平台、实时语音与长时执行可靠性。",
+      "specific": "Agent Platform/Agent Harness 交叉；客服对话场景，要求低延迟与在线实验，团队会随模型演进重审系统设计。"
+    },
+    {
+      "id": "J-AI-21",
+      "grade": "A",
+      "org": "Replit",
+      "role": "Staff Software Engineer, Agent Platform",
+      "url": "https://jobs.ashbyhq.com/replit/43bd4e63-22c3-4b80-abd2-67eaf2c89790",
+      "signal": "建设 Agent 后端与协作运行时：高吞吐流式聊天、多人/Agent 共享 shell/文件系统/状态、实时无冲突协作、MCP 边界与 Linux 系统。",
+      "specific": "Staff 8+ 年后端/系统/平台；OT/CRDT/Git 或事件溯源经验加分，产品工程与 Linux 系统交叉。"
+    }
+  ],
+  "careerDirections": [
+    {
+      "id": "CD1",
+      "title": "执行控制层 / Agent Harness 架构",
+      "next": [
+        "AI-C02",
+        "AI-C03",
+        "AI-C12",
+        "AI-C30",
+        "AI-C36"
+      ],
+      "adjacent": "Agent Harness 工程师、Agent 执行层架构师",
+      "evidence": "提交一个可恢复会话的状态/事件契约、一次沙箱故障归因与一套 Harness-Infra 联合故障注入报告。",
+      "risk": "把平台 API 当控制语义，忽略上下文/验证/模式选择；或反过来陷入单任务提示优化。",
+      "path": "agent-harness"
+    },
+    {
+      "id": "CD2",
+      "title": "AI Infra / 推理平台",
+      "next": [
+        "AI-C14",
+        "AI-C21",
+        "AI-C22",
+        "AI-C23",
+        "AI-C24"
+      ],
+      "adjacent": "AI Infra 工程师、推理平台工程师",
+      "evidence": "给出一份联合容量模型：Agent 并发、沙箱资源与模型配额如何相互约束，以及一次缓存隔离/扩容演练。",
+      "risk": "只追 GPU 吞吐而忽视 Agent 会话状态与租户公平；低估推理引擎和训练系统知识门槛。",
+      "path": "ai-infra"
+    },
+    {
+      "id": "CD3",
+      "title": "Agent 应用 / 解决方案架构",
+      "next": [
+        "AI-C01",
+        "AI-C03",
+        "AI-C29",
+        "AI-C36",
+        "AI-C40"
+      ],
+      "adjacent": "Agent 应用工程师、解决方案架构师（FDE）",
+      "evidence": "交付一个多租户应用接入平台的重构方案，量化隔离等级、工具网关与 SLO 对交付速度和成本的影响。",
+      "risk": "从平台视角忽视业务成功标准与用户体验；把工具政策与产品交互当成纯技术问题。",
+      "path": "agent-app"
+    },
+    {
+      "id": "CD4",
+      "title": "AI 安全 / 信任与治理架构",
+      "next": [
+        "AI-C18",
+        "AI-C25",
+        "AI-C30",
+        "AI-C31",
+        "AI-C32",
+        "AI-C33"
+      ],
+      "adjacent": "AI 安全工程师、平台安全架构师、隐私与合规工程师",
+      "evidence": "产出一套威胁模型 + 红队复现 + 跨租户隔离/工具供应链控制证据，并说明剩余风险由谁接受。",
+      "risk": "把策略文档当运行时控制；缺少对沙箱、身份、凭证与检测机制的手感，风险容易变成合规口号。",
+      "path": "eval-safety"
+    },
+    {
+      "id": "CD5",
+      "title": "后训练 / RL 平台工程",
+      "next": [
+        "AI-C06",
+        "AI-C15",
+        "AI-C19",
+        "AI-C22",
+        "AI-C39",
+        "AI-C40"
+      ],
+      "adjacent": "RL 平台工程师、后训练基础设施工程师",
+      "evidence": "交付一套可复现的研究环境运行报告：版本固定、快照恢复、隔离与吞吐，以及生产平台差异分析。",
+      "risk": "研究环境强调实验速度，生产平台强调租户隔离/SLO/审计；直接照搬会引入成本与安全债。",
+      "path": "posttraining"
+    },
+    {
+      "id": "CD6",
+      "title": "平台产品 / 开发者体验工程",
+      "next": [
+        "AI-C01",
+        "AI-C02",
+        "AI-C03",
+        "AI-C28",
+        "AI-C40"
+      ],
+      "adjacent": "平台产品工程师、开发者体验工程师、技术产品经理",
+      "evidence": "设计并评估一套 Agent 平台 API/SDK 的兼容、错误语义与自助配置体验，附开发者任务成功率与支持成本。",
+      "risk": "只做接口包装而忽略状态/可靠性语义，或为了易用牺牲隔离与审计；需补产品发现与沟通能力。",
+      "path": "llm-app"
+    }
+  ]
+}

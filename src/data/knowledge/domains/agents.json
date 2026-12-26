@@ -3873,7 +3873,10 @@
             "ai-code-sandboxes-2026",
             "shielded-containers-2026",
             "docker-security",
-            "kata-containers"
+            "kata-containers",
+            "anthropic-managed-agents-docs",
+            "k8s-docs",
+            "anthropic-long-harness"
           ],
           "units": [
             {
@@ -3975,6 +3978,24 @@
                 "daytona-docs",
                 "ai-code-sandboxes-2026",
                 "shielded-containers-2026"
+              ]
+            },
+            {
+              "id": "agt.infra.runtime.managed-environments",
+              "title": "托管执行环境：会话、环境与自托管数据面",
+              "summary": "托管 Agent 平台把沙箱封装为 Agent、Environment、Session 与 Events 等稳定原语：控制面管理身份、调度、配额、元数据与事件流，数据面在托管云或客户 Kubernetes/runc 集群中执行。自托管与托管环境的差异、暂停/恢复/备份版本、API 兼容与风险检测，决定平台能否跨模型与部署形态保持语义一致。",
+              "keypoints": [
+                "托管执行环境的对象模型：Agent 配置、Environment（托管沙箱或自托管 worker）、Session（运行实例与事件流）、输出/文件/内存/凭证等关联资源，构成 Harness 之上的稳定 API",
+                "控制面与数据面分离：控制面负责认证授权、路由、会话元数据、配额与调度，数据面 worker 执行沙箱并回传事件；故障归因与 SLO 必须按边界拆开",
+                "自托管 worker 在客户 Kubernetes 上用 runc 等运行时执行，网络、时钟、文件、密钥与队列语义可能不同于托管云；平台需提供版本固定、兼容矩阵、升级/回滚与备份恢复",
+                "长时会话支持运行、暂停、停止、备份/恢复和断线续接；恢复后要重建网络与凭证、核对租约和外部副作用，不能把“会话对象还在”当作执行状态已恢复",
+                "API 稳定性把模型/Harness 变化隔离在 Environment 与 Session 契约之外；风险检测与人工审查是平台信号，不替代沙箱、权限与审计强制点"
+              ],
+              "sources": [
+                "anthropic-managed-agents-docs",
+                "e2b-docs",
+                "k8s-docs",
+                "anthropic-long-harness"
               ]
             }
           ],
@@ -4790,7 +4811,12 @@
             "gvisor-checkpoint-restore",
             "restate-docs",
             "temporal-docs",
-            "e2b-docs"
+            "e2b-docs",
+            "kueue-docs",
+            "cacheprobe-2026",
+            "auditing-prompt-caching-2025",
+            "ai-code-sandboxes-2026",
+            "k8s-docs"
           ],
           "units": [
             {
@@ -4863,6 +4889,25 @@
                 "k8s-concepts",
                 "temporal-docs",
                 "k8s-operator"
+              ]
+            },
+            {
+              "id": "agt.infra.scaling.fair-isolation",
+              "title": "公平调度、隔离等级与噪声邻居",
+              "summary": "多租户隔离不是给资源加 tenant_id：共享池、专属池与独立节点提供不同隔离等级，租户权重、保留容量、上限与借还决定公平性。CPU steal、内存带宽与 LLC、快照 CoW 页、缓存命名空间、存储 IOPS、出网代理与推理配额都会让一个租户拖慢或污染另一个租户；需要把隔离等级、公平性指标与隔离溢价一起设计。",
+              "keypoints": [
+                "公平域分为租户、项目与运行/会话；权重决定竞争时的份额，上限防止单租户占满，保留容量保障基线与关键租户，借还机制只在空闲时出借",
+                "隔离等级从共享节点与共享缓存，到独立快照/页缓存、专属节点池、专用 microVM 或机密计算；等级由数据敏感度、对抗性、合规与尾延迟 SLO 决定，不能全局一刀切",
+                "噪声邻居来源包括 CPU steal、LLC/内存带宽、页缓存与 CoW 共享页、快照/镜像缓存、存储 IOPS、连接池与缓存键冲突、出网代理排队及推理/GPU 配额",
+                "侧信道与缓存隔离要求前缀/KV/结果缓存按租户或安全域分区，不可信租户不共享快照与写时复制页；快照缓存与去重必须可审计并设置 TTL 与配额",
+                "公平性 SLI 应报告每租户加权服务份额、P95/P99 等待与启动延迟、限流/拒绝率、抢占次数与隔离违规；平均集群利用率会掩盖饥饿与长期偏斜"
+              ],
+              "sources": [
+                "kueue-docs",
+                "cacheprobe-2026",
+                "auditing-prompt-caching-2025",
+                "ai-code-sandboxes-2026",
+                "k8s-docs"
               ]
             }
           ],
@@ -5113,7 +5158,10 @@
             "k8s-operator",
             "nist-sp-800-61r3",
             "restate-docs",
-            "k8s-leases"
+            "k8s-leases",
+            "keda-docs",
+            "kueue-docs",
+            "anthropic-managed-agents-docs"
           ],
           "units": [
             {
@@ -5183,6 +5231,25 @@
                 "nist-sp-800-61r3",
                 "k8s-operator",
                 "k8s-leases"
+              ]
+            },
+            {
+              "id": "agt.infra.deployment.control-plane",
+              "title": "控制面、声明式对账与多云端可移植性",
+              "summary": "Agent Infra 平台本身是一个控制面/数据面系统：控制面保存期望状态、身份、配额、会话元数据与调度决策，控制器以声明式 API 和水平触发对账把实际状态拉回期望；数据面运行沙箱、worker、存储与网络。Kubernetes Operator/CRD、Lease 协调、Kueue 队列与 KEDA 扩缩容提供原语，但跨云与自托管可移植性取决于更上层的稳定 API、能力矩阵、版本偏差与回滚设计。",
+              "keypoints": [
+                "控制面拥有期望状态、认证、配额、路由、会话与调度元数据；数据面拥有沙箱、worker、卷、网络与本地缓存；API 只承诺语义，不泄露某个集群或云的区域细节",
+                "声明式对账是水平触发的：比较 spec 与 observed status，幂等推进，用 finalizer 保证清理；依赖 watch 事件逐次执行的脚本式控制器会在丢事件、重启与并发下漂移",
+                "Lease 仅用于心跳/领导选举等协调，不向被保护资源传递 fencing token；跨服务写边界仍需条件写、epoch 或单调令牌，避免旧控制面继续写入",
+                "可移植性以能力矩阵表达：runc、gVisor、microVM、GPU、对象存储、身份与出网能力并非每云等价；自托管 worker 需注册、证明、版本偏差窗口与升级顺序",
+                "控制面与数据面可分别发布；CRD/事件/API schema 用 expand-contract 与转换，支持 N/N-1 版本偏差、灰度、备份恢复与回滚；控制面故障时应明确数据面可继续执行到哪一步"
+              ],
+              "sources": [
+                "k8s-operator",
+                "k8s-leases",
+                "keda-docs",
+                "kueue-docs",
+                "anthropic-managed-agents-docs"
               ]
             }
           ],

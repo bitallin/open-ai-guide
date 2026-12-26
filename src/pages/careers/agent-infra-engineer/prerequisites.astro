@@ -1,0 +1,150 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import CareerInfraDomainGraph from '../../../components/CareerInfraDomainGraph.astro'
+import { model, careerHref, capabilityById, topicTitle, validateCareer, profile, sections } from '../../../lib/careers-infra'
+import { url, topicHref, topic } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const edges = model.graph.edges
+const incoming = new Map<string, typeof edges>()
+const outgoing = new Map<string, typeof edges>()
+for (const e of edges) {
+  incoming.set(e.to, [...(incoming.get(e.to) ?? []), e])
+  outgoing.set(e.from, [...(outgoing.get(e.from) ?? []), e])
+}
+const cross = edges.filter((e) => capabilityById.get(e.from)?.domain.id !== capabilityById.get(e.to)?.domain.id)
+const closure = (id: string) => {
+  const seen = new Set<string>()
+  const out: string[] = []
+  const visit = (x: string) => {
+    for (const e of incoming.get(x) ?? []) if (!seen.has(e.from)) { seen.add(e.from); out.push(e.from); visit(e.from) }
+  }
+  visit(id)
+  return out
+}
+const anchorCaps = ['AI-C06', 'AI-C11', 'AI-C18', 'AI-C21', 'AI-C27', 'AI-C39']
+const anchorTopics = ['agt.infra.runtime', 'agt.infra.workspace', 'agt.infra.persistence', 'agt.infra.scheduling', 'agt.infra.scaling', 'agt.infra.security', 'agt.infra.tools', 'agt.harness.recovery']
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/agent-infra/'), pathLabel: '岗位路径卡 · agent-infra' }
+---
+
+<Shell title="先修知识与能力依赖图" description="Agent Infra 工程师的先修关系：能力依赖、跨领域连接、典型闭包、常见先修断层与补救顺序。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: 'Agent Infra 工程师', href: careerHref() }, { label: '先修图' },
+    ]} />
+    <CareerNav active="prerequisites" {...nav} />
+    <CareerMeta section="prerequisites" eyebrow="Agent Infra 工程师 · 职业指南" updated={profile.updated} href={careerHref} title="先修图：能力如何相互解锁" lead={`共 ${s.capabilities} 项能力、${s.graphEdges} 条直接依赖，其中 ${s.graphHard} 条硬依赖。硬依赖表示缺少前项会导致后项学习或决策失真；软依赖表示有助理解、可以并行补。所有依赖无环，并满足学习阶段顺序。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>领域级主干</h2><small>八个领域不是并列课程，而是一条“契约—沙箱—状态—调度—容量—身份网关—安全—可靠演进”链，跨领域边贯穿隔离、租户边界与故障归因</small></div>
+      <CareerInfraDomainGraph />
+      <div class="career-three">
+        <div class="career-card"><h3>硬依赖</h3><p>不先掌握前项，后项会退化为背结论。例如不懂 Linux 隔离与快照语义，就无法评估克隆泄露/预热安全；不懂租约/fencing 与状态模型，就无法设计幂等恢复、公平调度和跨区灾备。</p></div>
+        <div class="career-card"><h3>软依赖</h3><p>前项能显著提高理解质量，但可以在项目中并行补。例如先懂推理服务指标/KV 缓存隔离，能更合理设计模型配额与成本；先懂可观测与评估，能更早把故障/公平/隔离做成可复现证据。</p></div>
+        <div class="career-card"><h3>跨领域连接</h3><p>Infra 的难点几乎都在边界：会话状态依赖事件/幂等与存储，快照/预热依赖内核/运行时与租户唯一性，多租户公平依赖隔离等级/配额/缓存，安全依赖身份/凭证/网络/工具网关，可靠性依赖 trace/SLO/灾备与评估。</p></div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>典型先修闭包</h2><small>想掌握一项能力，最少要先补哪些能力？</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>目标能力</th><th>传递先修（按依赖追踪）</th><th>为什么看这个闭包</th></tr></thead>
+          <tbody>
+            {anchorCaps.map((id) => {
+              const cl = closure(id)
+              const c = capabilityById.get(id)!
+              return (
+                <tr>
+                  <th scope="row"><a href={careerHref('competency') + '#cap-' + id}>{id.replace('AI-', '')} {c.title}</a></th>
+                  <td><div class="chip-row">{cl.map((x) => <a href={careerHref('competency') + '#cap-' + x}>{x.replace('AI-', '')}</a>)}</div></td>
+                  <td>共 {cl.length} 项前置；若缺其中关键项，先补再看目标能力，避免“会开容器/建队列不会定义隔离、恢复与公平语义”。</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>跨领域依赖</h2><small>{cross.length} 条连接契约、沙箱、状态、调度、容量、身份网关、安全与可靠演进</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>从</th><th>到</th><th>类型</th><th>为什么</th></tr></thead>
+          <tbody>
+            {cross.map((e) => {
+              const a = capabilityById.get(e.from)!, b = capabilityById.get(e.to)!
+              return (
+                <tr>
+                  <td><a href={careerHref('competency') + '#cap-' + a.id}>{a.id.replace('AI-', '')} {a.title}</a><br/><small>{a.domain.short}</small></td>
+                  <td><a href={careerHref('competency') + '#cap-' + b.id}>{b.id.replace('AI-', '')} {b.title}</a><br/><small>{b.domain.short}</small></td>
+                  <td><span class={`edge-type edge-${e.type}`}>{e.type === 'hard' ? '硬' : '软'}</span></td>
+                  <td>{e.why}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>能力依赖表</h2><small>每项能力的直接先修与解锁</small></div>
+      <div class="table-wrap">
+        <table class="career-table career-dep-table">
+          <thead><tr><th>能力</th><th>阶段</th><th>直接先修</th><th>解锁</th></tr></thead>
+          <tbody>
+            {model.domains.flatMap((d) => d.modules.flatMap((m) => m.capabilities)).map((c) => (
+              <tr id={'dep-' + c.id}>
+                <th scope="row"><a href={careerHref('competency') + '#cap-' + c.id}>{c.id.replace('AI-', '')} {c.title}</a></th>
+                <td><a href={careerHref('outcomes') + '#' + capabilityById.get(c.id)?.stage?.id}>{capabilityById.get(c.id)?.stage?.id}</a></td>
+                <td><div class="chip-row">{(incoming.get(c.id) ?? []).map((e) => <a class={e.type === 'soft' ? 'soft-chip' : ''} href={'#dep-' + e.from}>{e.from.replace('AI-', '')}</a>) || '—'}</div></td>
+                <td><div class="chip-row">{(outgoing.get(c.id) ?? []).map((e) => <a href={'#dep-' + e.to}>{e.to.replace('AI-', '')}</a>) || '—'}</div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>常见先修断层与补救</h2><small>不是“零基础能不能学”，而是“缺哪一层会卡住”</small></div>
+      <div class="career-two">
+        <article class="career-card"><h3>断层 1：会开容器/写 API，不会建平台契约与会话状态</h3><p><strong>表现</strong>：能跑一个沙箱 Demo，但说不清 Session 状态、幂等/取消/暂停/恢复语义、租户/环境边界，长时会话无法安全续跑。</p><p><strong>补救</strong>：补 C01–C03，写平台契约、Session/Event 状态机、幂等/错误表，并用断线重连与取消轨迹核对。</p></article>
+        <article class="career-card"><h3>断层 2：会建队列，不懂租约/fencing 与外部副作用</h3><p><strong>表现</strong>：任务能异步跑，但 worker 崩溃/GC 停顿后重复执行、旧 worker 醒来覆盖结果，外部写入未知就重试。</p><p><strong>补救</strong>：补 C10–C13、C15–C17，做事件日志/检查点、稳定幂等键、未决动作对账、单调 fencing 与崩溃注入。</p></article>
+        <article class="career-card"><h3>断层 3：懂 K8s 运维，不会隔离引擎与快照经济</h3><p><strong>表现</strong>：能部署 Pod/NetworkPolicy，但说不清容器/gVisor/microVM 逃逸面、快照克隆唯一性/CoW 泄露、启动与密度成本。</p><p><strong>补救</strong>：补 C04–C09，做隔离引擎 ADR、加固/逃逸测试、快照/预热/CoW 手算与跨节点兼容矩阵。</p></article>
+        <article class="career-card"><h3>断层 4：只做访问控制，不懂身份委托与工具/MCP 网关</h3><p><strong>表现</strong>：给 Agent 一个服务账号/静态密钥，用户 token 原样透传；工具/MCP 服务器审批一次永久有效，无法防过宽权限、rug pull 或数据外泄。</p><p><strong>补救</strong>：补 C25–C33，设计工作负载/用户委托、短期受众受限凭证、出网白名单、工具注册/版本固定、MCP 策略/审批、检测与供应链审计。</p></article>
+        <article class="career-card"><h3>断层 5：只看平均利用率/总成功率，不做公平、尾延迟与故障/安全评估</h3><p><strong>表现</strong>：平均启动正常但小租户 P99 饥饿；只有峰值压测不做租约/节点/区域/注入故障；分不清平台/模型/工具/应用失败。</p><p><strong>补救</strong>：补 C18–C24、C34–C39，做双租户竞争/噪声邻居/缓存隔离测试、分区队列/成本模型、trace/SLO 与负载/混沌/红队评估。</p></article>
+        <article class="career-card"><h3>断层 6：追托管/引擎，不做版本偏差、TCO 与退出</h3><p><strong>表现</strong>：直接采用 latest/自动更新，升级后事件/worker/schema 不兼容；只看单价/功能表选自建或托管，无迁移/退出计划。</p><p><strong>补救</strong>：补 C37–C40、C14，做 N/N-1 与 schema 迁移演练、版本固定/回滚、真实灾备恢复，以及含锁定/退出/隔离溢价的 3 年 TCO 备忘录。</p></article>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>知识主题的直接先修示例</h2><small>能力图背后是真实主题依赖；完整图见知识地图</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>知识主题</th><th>直接先修主题</th><th>说明</th></tr></thead>
+          <tbody>
+            {anchorTopics.map((id) => (
+              <tr>
+                <th scope="row"><a href={topicHref(id)}>{topicTitle(id)}</a></th>
+                <td><div class="chip-row">{topic(id).requires.length ? topic(id).requires.map((r) => <a href={topicHref(r)}>{topicTitle(r)}</a>) : <span>无（入口主题）</span>}</div></td>
+                <td>{topic(id).requires.length ? '见能力模型' : '可直接进入'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="career-note">全部 {s.topics} 个岗位相关主题的完整先修、关联与知识单元见 <a href={url('learn/')}>全站知识地图</a>；数据校验脚本会检查主题引用存在、无环且阶段顺序正确。</p>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('roadmap')}>学习路线</a> <a href={careerHref('outcomes')}>学习成果</a> <a href={careerHref('matrix')}>能力矩阵</a>
+    </aside>
+  </div>
+</Shell>

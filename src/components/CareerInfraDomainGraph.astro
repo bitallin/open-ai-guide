@@ -1,0 +1,60 @@
+---
+const nodes = [
+  { id: 'platform-contract', label: '契约平台', x: 10 },
+  { id: 'sandbox-workspace', label: '沙箱工作区', x: 155 },
+  { id: 'state-recovery', label: '状态恢复', x: 300 },
+  { id: 'scheduling-tenancy', label: '调度租户', x: 445 },
+  { id: 'capacity-economics', label: '容量成本', x: 590 },
+  { id: 'identity-gateway', label: '身份网关', x: 735 },
+  { id: 'security-governance', label: '安全治理', x: 880 },
+  { id: 'reliability-evolution', label: '可靠演进', x: 1025 },
+]
+const w = 115
+const center = (x: number) => x + w / 2
+---
+
+<figure class="career-graph">
+  <svg viewBox="0 0 1160 340" role="img" aria-labelledby="infra-graph-title infra-graph-desc">
+    <title id="infra-graph-title">Agent Infra 工程师能力领域依赖图</title>
+    <desc id="infra-graph-desc">主干从平台契约依次流向沙箱工作区、状态恢复、调度租户、容量成本、身份网关、安全治理、可靠演进；虚线表示跨领域依赖：契约到状态、安全与演进，沙箱到调度、身份与安全，状态到容量、安全与演进，调度到容量与身份，容量到演进，身份到安全与演进，安全到演进。</desc>
+    <defs>
+      <marker id="infra-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker>
+    </defs>
+    <g class="career-graph-edges" fill="none" stroke="currentColor" stroke-width="1.8" marker-end="url(#infra-arrow)">
+      {nodes.slice(0, -1).map((n, i) => (
+        <line x1={n.x + w} y1="104" x2={nodes[i + 1].x - 4} y2="104" />
+      ))}
+      <path d="M67.5 168 C67.5 278, 357.5 278, 357.5 172" stroke-dasharray="6 5" />
+      <path d="M67.5 168 C67.5 302, 792.5 302, 792.5 172" stroke-dasharray="6 5" />
+      <path d="M67.5 168 C67.5 318, 937.5 318, 937.5 172" stroke-dasharray="6 5" />
+      <path d="M212.5 168 C212.5 284, 502.5 284, 502.5 172" stroke-dasharray="6 5" />
+      <path d="M212.5 168 C212.5 306, 792.5 306, 792.5 176" stroke-dasharray="6 5" />
+      <path d="M212.5 168 C212.5 320, 937.5 320, 937.5 176" stroke-dasharray="6 5" />
+      <path d="M357.5 168 C357.5 286, 647.5 286, 647.5 172" stroke-dasharray="6 5" />
+      <path d="M357.5 168 C357.5 294, 937.5 294, 937.5 180" stroke-dasharray="6 5" />
+      <path d="M357.5 168 C357.5 308, 1082.5 308, 1082.5 172" stroke-dasharray="6 5" />
+      <path d="M502.5 168 C502.5 290, 647.5 290, 647.5 176" stroke-dasharray="6 5" />
+      <path d="M502.5 168 C502.5 298, 792.5 298, 792.5 180" stroke-dasharray="6 5" />
+      <path d="M647.5 168 C647.5 292, 1082.5 292, 1082.5 176" stroke-dasharray="6 5" />
+      <path d="M792.5 168 C792.5 288, 937.5 288, 937.5 176" stroke-dasharray="6 5" />
+      <path d="M792.5 168 C792.5 304, 1082.5 304, 1082.5 180" stroke-dasharray="6 5" />
+      <path d="M937.5 168 C937.5 286, 1082.5 286, 1082.5 184" stroke-dasharray="6 5" />
+    </g>
+    <g class="career-graph-nodes">
+      {nodes.map((n) => (
+        <g>
+          <rect x={n.x} y="72" width={w} height="64" rx="12" />
+          <text x={center(n.x)} y="97" text-anchor="middle" class="node-title">{n.label}</text>
+          <text x={center(n.x)} y="116" text-anchor="middle" class="node-id">{n.id}</text>
+        </g>
+      ))}
+    </g>
+    <g class="career-graph-legend">
+      <line x1="16" y1="324" x2="56" y2="324" stroke="currentColor" stroke-width="1.8" />
+      <text x="64" y="328">相邻领域主干</text>
+      <line x1="210" y1="324" x2="250" y2="324" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 5" />
+      <text x="258" y="328">跨领域依赖（部分主要路径，完整边见下表）</text>
+    </g>
+  </svg>
+  <figcaption>按学习阶段排列的主干与跨领域连接；箭头表示“先学左边，再到右边”。</figcaption>
+</figure>

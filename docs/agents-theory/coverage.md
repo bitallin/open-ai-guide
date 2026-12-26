@@ -7,8 +7,8 @@
 - 领域总览：已完成
 - 方向导论：4 / 4
 - 主题导论：42 / 42
-- 知识单元正文：196 / 196
-- 正文字符数（非空白）：3,313,152
+- 知识单元正文：199 / 199
+- 正文字符数（非空白）：3,348,555
 - 报告问题数：0
 
 ## 分方向覆盖
@@ -17,7 +17,7 @@
 | --- | ---: | ---: | ---: |
 | Agent 基础、推理、规划与决策（agt.found） | 10/10 | 49/49 | 49 |
 | Agent Harness（agt.harness） | 14/14 | 69/69 | 69 |
-| Agent Infrastructure（agt.infra） | 9/9 | 39/39 | 39 |
+| Agent Infrastructure（agt.infra） | 9/9 | 42/42 | 42 |
 | Multi-Agent 与自主学习（agt.multi） | 9/9 | 39/39 | 39 |
 
 ## 逐主题与单元
@@ -310,7 +310,7 @@
 
 ### 沙箱、容器与执行环境（agt.infra.runtime）
 
-- 主题导论：完成（11414 字符）
+- 主题导论：完成（12295 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -319,6 +319,7 @@
 | 用户态内核：gVisor 的拦截模型（agt.infra.runtime.userspace-kernel） | complete | 20206 | 8944 |  |
 | 运行时加固与权限收缩（agt.infra.runtime.hardening） | complete | 18362 | 8917 |  |
 | 执行状态快照、恢复与 fork（agt.infra.runtime.snapshot-restore） | complete | 21632 | 10587 |  |
+| 托管执行环境：会话、环境与自托管数据面（agt.infra.runtime.managed-environments） | complete | 10142 | 5293 |  |
 
 ### 文件系统、工作区与版本（agt.infra.workspace）
 
@@ -378,7 +379,7 @@
 
 ### 多租户与弹性扩缩容（agt.infra.scaling）
 
-- 主题导论：完成（6638 字符）
+- 主题导论：完成（7524 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -386,6 +387,7 @@
 | 弹性扩缩容与冷启动控制（agt.infra.scaling.autoscaling） | complete | 15679 | 7425 |  |
 | 会话亲和与有状态调度（agt.infra.scaling.session-affinity） | complete | 14420 | 7438 |  |
 | 容量规划、排队与成本权衡（agt.infra.scaling.capacity） | complete | 15358 | 6668 |  |
+| 公平调度、隔离等级与噪声邻居（agt.infra.scaling.fair-isolation） | complete | 11088 | 5802 |  |
 
 ### 供应链、密钥与网络隔离（agt.infra.security）
 
@@ -401,7 +403,7 @@
 
 ### 平台部署与运维（agt.infra.deployment）
 
-- 主题导论：完成（6403 字符）
+- 主题导论：完成（7360 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -409,6 +411,7 @@
 | 渐进式发布、灰度与回滚（agt.infra.deployment.rollout） | complete | 11619 | 6426 |  |
 | 灾备、备份与恢复演练（agt.infra.deployment.disaster-recovery） | complete | 11923 | 6535 |  |
 | 变更、值班与事故响应（agt.infra.deployment.operations） | complete | 11385 | 6132 |  |
+| 控制面、声明式对账与多云端可移植性（agt.infra.deployment.control-plane） | complete | 11449 | 5993 |  |
 
 ### 多 Agent 通信与协议（agt.multi.protocols）
 

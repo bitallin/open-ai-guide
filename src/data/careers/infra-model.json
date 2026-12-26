@@ -1,0 +1,2182 @@
+{
+  "updated": "2026-12-26",
+  "importanceDefinitions": {
+    "must": {
+      "title": "必学",
+      "definition": "所有 Agent Infra 工程师在独立承担生产模块前都应达到。缺失会直接导致越权/逃逸、重复副作用、数据丢失、租户互相拖垮或平台不可恢复，是不可替代的底座。"
+    },
+    "focus": {
+      "title": "重点",
+      "definition": "区分普通平台实现者与高级/负责人。要求能把机制、容量、经济、故障与迁移写成可验证设计，并在 L3 独立权衡、诊断与复盘。"
+    },
+    "advanced": {
+      "title": "进阶",
+      "definition": "面向 Staff+/专家与平台负责人：在成本、隔离、合规与多团队约束下做单位经济与自建/托管战略取舍，不要求所有初级工程师全覆盖。"
+    },
+    "elective": {
+      "title": "选修",
+      "definition": "按团队方向选择：Coding、Computer-Use、浏览器、实时语音/多模态等专用执行环境；用于形成差异化，不作为统一门槛。"
+    }
+  },
+  "levels": [
+    {
+      "id": "L1",
+      "name": "起步",
+      "alias": "校招 / 转岗初期 / 平台组件开发",
+      "scope": "在明确设计与评审下实现一个受约束的平台组件：沙箱模板/加固项、队列消费者、配额规则、日志/指标、单个工具适配或事件 schema 的一部分。",
+      "autonomy": "需要指导与设计/代码评审；能在故障中保留证据并按 runbook 升级。",
+      "deliverable": "可复现的组件变更、测试/故障注入记录、配置基线与限制说明。",
+      "evidence": "能解释 namespace/cgroup/seccomp 或租约/幂等的基本机制，按规范完成变更并用测试证明不破坏隔离、不重复副作用、不越过配额。",
+      "boundary": "不独立承担多租户隔离架构、跨区灾备、凭证信任根或平台 SLO 目标。"
+    },
+    {
+      "id": "L2",
+      "name": "独立",
+      "alias": "中级平台工程师 / 模块 Owner",
+      "scope": "独立负责一个平台模块或服务（沙箱池、工作区/快照、调度/租约、配额、状态存储、工具网关、可观测/成本）从 API、实现、上线到值班迭代。",
+      "autonomy": "在既定架构与目标下拆解任务，识别风险并给选项、回退与验证计划；可参与 on-call 与事故响应。",
+      "deliverable": "生产可用的平台组件、API/语义文档、故障注入/容量报告、看板与 runbook。",
+      "evidence": "能定义状态/错误/幂等/恢复或租户/配额/隔离语义；能定位平台与模型/工具故障边界；用压测、故障注入与回归门禁证明改动有效。",
+      "boundary": "不独立设定组织级隔离/合规基线、跨区灾备或供应商/自建战略；高风险身份、供应链与跨区变更需与安全、SRE 和平台负责人评审。"
+    },
+    {
+      "id": "L3",
+      "name": "高级",
+      "alias": "Senior / 技术负责人",
+      "scope": "对一条平台域或跨团队共享底座负责：沙箱运行时、调度与多租户、状态/恢复、身份与工具网关、可靠性/成本或区域架构，并带教团队。",
+      "autonomy": "把模糊目标转成架构与路线；在隔离、成本、性能、安全、合规与组织约束间权衡；处理跨组件事故与迁移。",
+      "deliverable": "跨团队架构与兼容方案、隔离/SLO/配额标准、容量与灾备方案、重大事故复盘与平台演进路线。",
+      "evidence": "能预测规模/模型/负载变化下的风险；能设计分级隔离、租约/fencing、跨区恢复与工具网关；能用对照/演练证据反驳不充分结论并推动落地。",
+      "boundary": "不替代组织级风险接受与合规签字；不把模型训练、推理引擎内核或全部云厂商基础设施作为自身交付。"
+    },
+    {
+      "id": "L4",
+      "name": "专家",
+      "alias": "Staff+ / 方向负责人 / 平台架构师",
+      "scope": "定义组织级 Agent 运行平台战略：稳定 API 与多租户原语、隔离与信任标准、自托管/多云端布局、可靠性经济与模型/Harness 协同演进。",
+      "autonomy": "在高度不确定、跨组织与供应商约束下设定问题、投资、标准与停止条件；对长期技术债与锁定负责。",
+      "deliverable": "组织级平台架构与标准、跨代际/多区域路线、重大自建/托管/供应商决策、安全与可靠性治理机制。",
+      "evidence": "能证明平台契约在多代模型、沙箱引擎与云之间保持可迁移；能在隔离、合规、成本与交付速度间做可审计取舍；能培养负责人并建立评估/演练制度。",
+      "boundary": "不直接承担业务合规责任、模型后训练算法或 GPU 推理内核；对方向与标准做取舍并授权团队执行。"
+    }
+  ],
+  "ratingScale": [
+    {
+      "value": 0,
+      "label": "不要求",
+      "meaning": "该级别无需具备，了解名词即可。"
+    },
+    {
+      "value": 1,
+      "label": "认知",
+      "meaning": "能解释概念、边界与常见失败，在提示下能读设计、配置或排障记录。"
+    },
+    {
+      "value": 2,
+      "label": "应用",
+      "meaning": "能在明确任务下独立实现/配置/分析平台组件，并给出可复现证据。"
+    },
+    {
+      "value": 3,
+      "label": "设计",
+      "meaning": "能从约束出发做架构/协议/容量/隔离/恢复设计，处理非典型故障与权衡，并指导他人。"
+    },
+    {
+      "value": 4,
+      "label": "引领",
+      "meaning": "能定义组织标准与方向，在多区域/多代模型/高风险不确定性下做可审计决策。"
+    }
+  ],
+  "domains": [
+    {
+      "id": "platform-contract",
+      "title": "平台架构与生命周期契约",
+      "short": "平台契约",
+      "question": "平台拥有哪些语义、会话如何建模，Harness/应用/云平台怎样交接才不出现职责真空？",
+      "summary": "从岗位边界与用户负载出发，把平台拆成控制面/数据面与 Environment/Session/Event 等稳定原语，先把生命周期、幂等、取消、恢复与版本兼容写成契约，后面的沙箱、调度、状态与安全都围绕这些契约落地。",
+      "modules": [
+        {
+          "id": "boundary-model",
+          "title": "定位、负载与责任边界",
+          "question": "Agent Infra 对什么负责，与 Harness、应用、AI Infra/SRE/安全怎样划界？",
+          "capabilities": [
+            {
+              "id": "AI-C01",
+              "title": "平台定位、分层与责任边界",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.runtime",
+                "agt.harness.loop",
+                "agt.harness.patterns",
+                "agt.infra.deployment"
+              ],
+              "statement": "能区分 Agent Infra 与 Harness、应用、AI Infra/推理、SRE/云平台与安全团队的职责，明确控制面/数据面、Environment/Session/Run 等平台原语和交接契约。",
+              "objective": "针对一个多租户 Agent 产品画平台分层与责任矩阵，标出每个故障由谁定义语义、谁执行强制点、谁承担修复与风险。",
+              "check": "写一页平台契约备忘录：列出 owns/collaborates/not-owns、Environment/Session API 边界、三处最易扯皮的故障归属，并为每处给出可测试的交接物与回退条件。",
+              "failure": "把“有沙箱/队列/框架”当成平台能力；把模型/工具失败算作基础设施故障；或只画组件图不定义 API 语义与责任。",
+              "questions": [
+                "F01",
+                "SD01",
+                "SD06",
+                "FU06"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "lifecycle-api",
+          "title": "会话生命周期与运行时 API",
+          "question": "Session/Run/Step/Artifact 如何建模，向 Harness 暴露哪些稳定接口与错误语义？",
+          "capabilities": [
+            {
+              "id": "AI-C02",
+              "title": "Agent 会话生命周期与 API 契约",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "agt.harness.loop",
+                "agt.harness.context",
+                "agt.harness.recovery",
+                "agt.infra.persistence"
+              ],
+              "statement": "能把 Session/Environment/Run/Step/Artifact 建模为显式状态机，定义创建、流式事件、暂停、取消、恢复、归档与删除的幂等/错误/超时语义，并保持 API 跨实现稳定。",
+              "objective": "为托管 Agent 会话写一份 API 与状态机规范，覆盖重连、重复提交、取消传播、暂停/恢复、预算耗尽与版本升级。",
+              "check": "提交状态/事件/错误表与 OpenAPI 草案，并用三条轨迹（正常流式、断线重连、取消后重试）核对每个转移与幂等键；说明旧客户端如何兼容 N/N-1。",
+              "failure": "只定义 REST 资源不定义状态与幂等；把暂停/恢复说成“再发一次请求”；取消只停 HTTP 连接不传播到沙箱/工具。",
+              "questions": [
+                "F02",
+                "SD02",
+                "SD06"
+              ]
+            },
+            {
+              "id": "AI-C03",
+              "title": "Harness 集成与运行时接口",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.tools",
+                "agt.harness.protocols",
+                "agt.infra.runtime"
+              ],
+              "statement": "能为 Harness 提供稳定运行时接口：环境准备、命令/工具执行、超时/取消、事件回传、工件读写、检查点位置与恢复入口，并定义哪些语义由 Harness 决定、哪些由平台保证。",
+              "objective": "给定 Harness 的 loop/tool/recovery 需求，划分平台与 Harness 接口并指出每个接口的错误与背压语义。",
+              "check": "写一页接口契约并做兼容评审：列出 6 个运行时调用、成功/可重试/不可重试/未知结果分类、取消与超时归属、事件顺序保证及两个反对设计的反例。",
+              "failure": "接口返回裸 stdout/一个布尔值，没有结构化错误与结果未知语义；把上下文/验证策略写进平台，或让 Harness 直接拼云资源。",
+              "questions": [
+                "F02",
+                "SD06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sandbox-workspace",
+      "title": "沙箱隔离与工作区",
+      "short": "沙箱工作区",
+      "question": "不可信代码在什么边界内执行，如何兼顾隔离强度、启动速度、密度与工作区回滚？",
+      "summary": "这是 Agent Infra 与普通云平台差异最大的领域：理解 Linux 隔离原语与引擎取舍，设计快照/预热和主机运行时，把工作区、镜像、制品与领域环境做成可回收、可审计、可复现的执行层。",
+      "modules": [
+        {
+          "id": "isolation-engines",
+          "title": "隔离原语与引擎选型",
+          "question": "namespace/cgroup/seccomp 如何组成边界，容器、gVisor、microVM 如何按风险取舍？",
+          "capabilities": [
+            {
+              "id": "AI-C04",
+              "title": "Linux 隔离原语与运行时加固",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "fnd.eng.os",
+                "agt.infra.runtime",
+                "agt.infra.security"
+              ],
+              "statement": "能解释并落盘 namespace、cgroup、seccomp、capability、只读根、非 root 与超时强杀的组合边界，判断配置如何把一次工具调用升级为宿主 root 或被横向利用。",
+              "objective": "对一个容器/沙箱配置做逃逸面审计，写出资源限额、系统调用过滤、挂载、用户与回收的最小加固基线并手算容量/OOM 条件。",
+              "check": "提交加固基线与一份配置审计：指出至少 5 条可提权/逃逸路径及修复，手算 CPU 配额、内存 OOM、pids 上限与孤儿沙箱稳态，并用失败注入验证超时强杀。",
+              "failure": "以为 namespace 就是安全边界；挂载宿主 socket、特权容器或可写根；只靠镜像扫描不做运行时最小权限与回收。",
+              "questions": [
+                "F03",
+                "P01"
+              ]
+            },
+            {
+              "id": "AI-C05",
+              "title": "隔离引擎选型与多租户安全边界",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.runtime",
+                "agt.infra.security"
+              ],
+              "statement": "能按攻击面、启动时延、内存密度、系统调用兼容性、补丁节奏与数据敏感度在容器、用户态内核、microVM、Kata 与机密容器间做有条件的隔离等级选型。",
+              "objective": "为一个多租户执行平台设计分级隔离矩阵，并解释为何某类租户/任务必须或不必使用 microVM/机密计算。",
+              "check": "写一份隔离选型 ADR：至少 3 个候选引擎 × 6 个维度，引用可核对证据与版本，给出分级矩阵、准入测试、回退引擎与成本差。",
+              "failure": "以单一基准或“容器更快/VM 更安全”定结论；忽略 CVE/补丁节奏与兼容性；全租户一刀切导致成本或体验失衡。",
+              "questions": [
+                "F03",
+                "SD01",
+                "FU01",
+                "FU06"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "snapshot-startup",
+          "title": "快照、预热与启动性能",
+          "question": "如何从快照/fork 获得毫秒级恢复，同时控制唯一性、安全、密度与主机服务复杂度？",
+          "capabilities": [
+            {
+              "id": "AI-C06",
+              "title": "快照、恢复、预热池与 fork",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.runtime",
+                "agt.infra.workspace",
+                "agt.infra.scaling"
+              ],
+              "statement": "能解释 full/diff 快照、UFFD/SharedMemfd、进程检查点与文件系统快照的语义，设计预热池/fork 并处理标识重置、快照加密、租户唯一性与 CoW 内存放大。",
+              "objective": "为短任务/长会话混合负载设计快照与预热池方案，量化命中率、恢复时间、存储与 CoW 风险。",
+              "check": "提交方案与手算：full vs diff 体积/恢复时间、预热命中率下期望启动时延、CoW 内存放大、克隆唯一性检查表与跨节点兼容性准入；列出至少 3 个不能克隆的场景。",
+              "failure": "把快照当文件备份或事务回滚；克隆时未重置随机数/网络/凭证；共享快照或 CoW 页跨越租户边界。",
+              "questions": [
+                "P02",
+                "D03",
+                "SD01",
+                "FU03"
+              ]
+            },
+            {
+              "id": "AI-C07",
+              "title": "启动性能、主机运行时与执行密度",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.runtime",
+                "agt.infra.scaling",
+                "sys.inf.serving"
+              ],
+              "statement": "能拆解沙箱从调度到可执行的启动链路（调度、镜像/模板、宿主机服务、快照恢复、网络与健康检查），设计主机级生命周期服务、预热与并发限制以提高密度稳定 P95。",
+              "objective": "对一个启动慢/抖动大的沙箱平台做链路分解，给出主机服务、镜像预热、资源预留与并发策略的改进方案。",
+              "check": "提交启动链路表与压测方案：列出各阶段 P50/P95、瓶颈证据、主机可容纳沙箱数计算（含 memory/CPU/page cache 余量）与一个回归门禁。",
+              "failure": "只优化镜像拉取而忽略调度/网络/健康检查；为密度过量超卖内存与 IO；把宿主机守护进程做成单点或非幂等。",
+              "questions": [
+                "P02",
+                "D03",
+                "SD06"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "workspace-domain",
+          "title": "工作区与领域环境",
+          "question": "文件/工件如何分层、回滚与回收，Coding/Computer-Use/实时场景需要哪些专用环境能力？",
+          "capabilities": [
+            {
+              "id": "AI-C08",
+              "title": "工作区、工件生命周期与回滚",
+              "importance": "must",
+              "rating": [
+                2,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.workspace",
+                "fnd.eng.os",
+                "agt.infra.deployment"
+              ],
+              "statement": "能为每个会话提供隔离的工作区与文件系统视图，设计 overlay/volume/对象存储分层、快照与回滚、工作树隔离、TTL 配额、制品上传与孤儿回收。",
+              "objective": "为一个 Coding/文档处理任务设计工作区布局与清理对账，说明哪些状态需要快照、哪些外置为工件以及如何防止磁盘/inode 泄漏。",
+              "check": "提交工作区与生命周期规范：目录/挂载/配额表、写时复制与回滚步骤、失败/取消/超时三种清理路径、孤儿扫描对账公式，并用一次并发写与清理故障验证。",
+              "failure": "所有会话共享可写目录；只删容器不清理卷与工件；回滚只替换磁盘文件却保留错误内存/连接状态。",
+              "questions": [
+                "SD01"
+              ]
+            },
+            {
+              "id": "AI-C09",
+              "title": "领域执行环境与工作负载适配",
+              "importance": "elective",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "agt.harness.coding",
+                "agt.harness.computer",
+                "agt.harness.realtime"
+              ],
+              "statement": "能识别 Coding、Computer-Use、浏览器与实时语音/多模态 Agent 对执行环境的不同要求（图形/桌面、设备/音频、低延迟流、可重放输入、仓库/工具链），设计可复用的环境抽象。",
+              "objective": "比较三类领域环境在隔离、启动、状态、网络与可观测上的差异，并提出共享底座与专用扩展的边界。",
+              "check": "写一份领域环境差异矩阵：Coding/Computer-Use/实时各列出 5 个约束、对沙箱/调度/快照/网络的具体要求与不可共享的部分，附一个复用方案。",
+              "failure": "把浏览器/桌面/实时流当普通批处理容器；忽略图形、音频或输入重放的确定性；为单一领域把底座做成专用硬编码。",
+              "questions": [
+                "F03"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "state-recovery",
+      "title": "状态、持久化与恢复",
+      "short": "状态恢复",
+      "question": "长时会话的状态放在哪、如何可靠记录与恢复，崩溃或重放时怎样不重复外部副作用？",
+      "summary": "Agent 会话比函数调用更长、更有状态：需要显式状态模型、追加事件日志、检查点与幂等对账、持久执行边界，以及备份/灾备；核心不是“选一个数据库”，而是定义什么必须持久、什么可重算、何时可重放。",
+      "modules": [
+        {
+          "id": "state-log",
+          "title": "状态模型与事件日志",
+          "question": "run/session/step/artifact 如何建模，事件日志如何支持重建、压缩与审计？",
+          "capabilities": [
+            {
+              "id": "AI-C10",
+              "title": "运行状态模型与事务边界",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.persistence",
+                "agt.infra.scheduling",
+                "fnd.eng.networks"
+              ],
+              "statement": "能把 run/session/step/artifact/lease 等实体建模为关系或文档状态，使用条件更新、版本号/CAS、隔离级别与事务性发件箱在并发认领/更新中保持一致性。",
+              "objective": "为调度与会话状态设计数据模型与并发控制，说明哪些不变量由数据库约束、事务或应用 CAS 保证。",
+              "check": "提交 ER 图/表结构与 4 个并发场景（重复认领、并发写结果、配额计数、outbox 发布）：写出事务边界、隔离级别/条件写与失败重试，并指出至少一个不能靠最终一致性的不变量。",
+              "failure": "用“读-改-写”且无版本条件；把配额/认领一致性推给缓存；在数据库提交与消息发布之间产生不可恢复的不一致窗口。",
+              "questions": [
+                "SD02"
+              ]
+            },
+            {
+              "id": "AI-C11",
+              "title": "事件日志、事件溯源与审计轨迹",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.persistence",
+                "agt.infra.observability"
+              ],
+              "statement": "能设计按序追加、不可变的事件日志与事件溯源模型，定义事件 schema/版本、快照压缩、幂等消费者、重放与调试/审计边界。",
+              "objective": "为长时 Agent 会话设计事件流，使状态可重建、失败可追踪、消费者可去重且日志不会无限膨胀。",
+              "check": "提交事件目录与保留策略：至少 12 类事件、sequence/幂等键/关联 ID、快照/压缩规则、重放与消费者测试；说明审计证据与调试日志如何分开留存。",
+              "failure": "用日志打印代替可重放事件；事件无序列/版本/幂等键；把含密钥/PII 的原始载荷长期保存或允许静默修改。",
+              "questions": [
+                "SD02",
+                "FU04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "durable-recovery",
+          "title": "幂等、对账与持久执行",
+          "question": "在写前/写中/写后崩溃时如何知道发生了什么，持久执行在哪些边界内提供确定性？",
+          "capabilities": [
+            {
+              "id": "AI-C12",
+              "title": "检查点、幂等键与未决动作对账",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.persistence",
+                "agt.harness.recovery",
+                "agt.harness.loop"
+              ],
+              "statement": "能在副作用调用前持久化意图与稳定幂等键、调用后记录结果，定义未知结果状态与恢复时的查询/去重/补偿/人工升级流程，避免崩溃窗口重复执行。",
+              "objective": "为写工具/外部 API 设计意图—执行—结果日志与未决动作对账流程，并用故障注入验证副作用恰发生一次或可补偿。",
+              "check": "提交状态机与幂等设计：覆盖写前、写中、写后、响应丢失与重复响应五种窗口，给出稳定幂等键生成规则、对账查询与升级条件；以故障注入报告展示重复副作用为 0 或可解释。",
+              "failure": "超时即重试；幂等键随机或由模型生成；检查点写在调用之后；无法查询的外部动作直接当失败。",
+              "questions": [
+                "F04",
+                "S01",
+                "SD02"
+              ]
+            },
+            {
+              "id": "AI-C13",
+              "title": "持久执行、确定性重放与工作流版本",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.persistence",
+                "agt.harness.recovery"
+              ],
+              "statement": "能比较外部编排、durable runtime、内嵌库与图检查点的持久执行谱系，定义确定性边界、历史重放、版本化与 continue-as-new，并说明外部副作用仍需幂等。",
+              "objective": "为一个长时多步任务选择持久执行机制，划分确定性逻辑与活动/副作用边界并设计升级/重放兼容。",
+              "check": "提交选型对比（至少 3 种实现谱系）与重放设计：列出哪些输入必须记录、版本冲突如何处理、何时重置历史、外部副作用如何对账；用一个代码升级案例验证。",
+              "failure": "以为持久执行自动提供端到端 exactly-once；在工作流代码里直接读随机数/时钟/网络；升级后直接重放旧历史导致非确定性错误。",
+              "questions": [
+                "P03",
+                "S01",
+                "SD02",
+                "FU04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "storage-dr",
+          "title": "存储、备份与灾备",
+          "question": "工作区、日志与工件如何分层、保留、备份并达到 RPO/RTO？",
+          "capabilities": [
+            {
+              "id": "AI-C14",
+              "title": "制品存储、备份与灾备",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.storage",
+                "agt.infra.deployment",
+                "agt.infra.workspace"
+              ],
+              "statement": "能为镜像、工作区卷、事件日志与工件设计分层存储、生命周期与跨可用区/区域备份，明确 RPO/RTO、时间点恢复、降级模式与恢复演练。",
+              "objective": "为一个多区域 Agent 平台设计数据分级、备份保留与灾备切换流程，并验证备份可恢复而非只“任务成功”。",
+              "check": "提交灾备设计：数据分类/保留表、备份/PITR 与跨区复制策略、RPO/RTO 算术、降级模式与至少一次真实恢复演练报告；列出不可恢复的数据与接受理由。",
+              "failure": "只检查备份任务状态不演练恢复；把对象存储当唯一副本；跨区复制忽略密钥、快照兼容与数据驻留。",
+              "questions": [
+                "S06",
+                "SD04"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scheduling-tenancy",
+      "title": "调度、租约与多租户",
+      "short": "调度租户",
+      "question": "任务如何被安全认领与取消，多租户如何在共享资源上既不饿死也不互相污染？",
+      "summary": "调度不是“丢进队列”，而是租约、心跳、fencing、取消、抢占与会话亲和的组合；多租户也不只是 tenant_id，而是隔离等级、层级配额、公平队列、准入与噪声邻居治理。两者共同决定平台利用率与租户信任。",
+      "modules": [
+        {
+          "id": "queue-coordination",
+          "title": "队列、租约与 Worker 协调",
+          "question": "worker 崩溃/暂停/网络分区后谁接管，如何取消传播、抢占与防止脑裂？",
+          "capabilities": [
+            {
+              "id": "AI-C15",
+              "title": "任务队列、租约与重试语义",
+              "importance": "must",
+              "rating": [
+                2,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.scheduling",
+                "agt.harness.recovery",
+                "agt.harness.loop"
+              ],
+              "statement": "能设计至少一次投递的队列与租约协议（可见性超时、心跳续租、优先级、延迟/死信、最大重试），并与幂等、取消和背压配合。",
+              "objective": "为 Agent 步骤/会话调度定义队列语义与租约生命周期，说明各失败模式下谁会重投、何时放弃以及如何防止无限重试。",
+              "check": "提交租约时序图与状态机：覆盖 worker 崩溃、心跳丢失、处理超时、重复投递、死信与取消；用模拟/故障注入验证任务不丢失且重试有上限。",
+              "failure": "租约无心跳或续期过短导致频繁重复；无死信/最大重试；把“至少一次”当“恰好一次”而不做幂等。",
+              "questions": [
+                "F04",
+                "P04",
+                "D02",
+                "S01",
+                "SD01",
+                "SD02"
+              ]
+            },
+            {
+              "id": "AI-C16",
+              "title": "分布式锁、fencing 与脑裂防护",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.scheduling",
+                "fnd.eng.networks"
+              ],
+              "statement": "能区分租约锁的活性作用与 fencing token/epoch 的一致性作用，设计在 GC 停顿、时钟漂移与网络分区下拒绝旧持有者写入的机制。",
+              "objective": "为被多个 worker 竞争的资源（会话、工作区、配额计数）设计带单调令牌/条件写的所有权协议并证明旧持有者无法提交。",
+              "check": "提交 fencing 协议与反例分析：至少覆盖存储层校验、旧 leader 恢复写入、时钟漂移与重试；用一次注入暂停模拟证明过期持有者写入被拒绝。",
+              "failure": "只靠 Redis/K8s Lease 过期时间就认为旧持有者停止；clock 判断安全边界；以为锁自动保证下游一致性。",
+              "questions": [
+                "F04",
+                "P04",
+                "D02",
+                "SD02"
+              ]
+            },
+            {
+              "id": "AI-C17",
+              "title": "Worker 池、取消传播与抢占",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.scheduling",
+                "agt.harness.loop",
+                "agt.harness.recovery"
+              ],
+              "statement": "能设计有界并发 worker 池、背压、取消沿调用链传播到沙箱/HTTP/工具/模型调用与抢占前检查点，确保资源释放且不产生僵尸任务。",
+              "objective": "为一个高负载调度器设计 worker 池与取消/抢占流程，定义并发上限、队列策略、检查点时机与资源回收确认。",
+              "check": "提交并发/背压/取消设计：手算所需 worker 数与队列水位；列出取消传播到所有子资源的路径、抢占检查点与失败回退；用“取消时工具仍在执行”的注入验证无僵尸与重复副作用。",
+              "failure": "取消只停外层请求，子进程/网络调用继续；无背压导致内存/连接耗尽；抢占直接杀死不保存可恢复状态。",
+              "questions": [
+                "P04",
+                "D02",
+                "S01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fair-isolation",
+          "title": "配额、公平与租户隔离",
+          "question": "不同租户的隔离等级、权重、上限与准入如何设计，会话亲和与重调度如何权衡？",
+          "capabilities": [
+            {
+              "id": "AI-C18",
+              "title": "多租户隔离、噪声邻居与侧信道",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.scaling",
+                "ev.safe.privacy",
+                "agt.infra.scheduling"
+              ],
+              "statement": "能设计租户/项目/会话边界与隔离等级，识别 CPU/内存带宽/页缓存/IO/网络/缓存键/快照 CoW 的干扰与泄露路径，并选择共享池、专属池或专用隔离。",
+              "objective": "为一个共享沙箱集群做隔离等级与噪声邻居分析，说明最低成本下如何满足不同敏感度与尾延迟 SLO。",
+              "check": "提交隔离矩阵与干扰表：至少 6 类干扰源、对应症状/指标/控制；给出共享/专属池成本与 P99 差异估算；用压力任务验证一个租户不会使另一租户超 SLO 或读到缓存。",
+              "failure": "只做 tenant_id 过滤就称多租户；共享未分区前缀缓存/快照缓存；为省成本让不可信租户共享写时复制页。",
+              "questions": [
+                "F05",
+                "S02",
+                "D04",
+                "SD01",
+                "SD04",
+                "FU03",
+                "FU05"
+              ]
+            },
+            {
+              "id": "AI-C19",
+              "title": "配额、公平调度与准入控制",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.scheduling",
+                "sys.inf.reliability",
+                "agt.infra.scaling",
+                "agt.harness.subagent",
+                "fnd.eng.algorithms"
+              ],
+              "statement": "能设计租户/项目/会话的层级配额、权重与上限、公平队列、令牌桶/并发限制、准入控制与抢占，防止 noisy neighbor 并保留关键流量。",
+              "objective": "为混合交互式与批处理 Agent 负载设计配额与准入策略，并给出公平性、利用率与拒绝率的可观测定义。",
+              "check": "提交配额与调度策略表：覆盖 3 类租户、突发、降级与抢占；手算加权份额与令牌桶突发；用两租户竞争负载验证小租户不饥饿且关键流量 SLO 达标。",
+              "failure": "只有全局并发上限，没有层级配额/公平；限流只按请求数不按 Agent 成本；用平均利用率替代每租户 SLI。",
+              "questions": [
+                "F05",
+                "S02",
+                "D01",
+                "D04",
+                "SD04",
+                "FU02"
+              ]
+            },
+            {
+              "id": "AI-C20",
+              "title": "会话亲和、重调度与状态外置",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.scheduling",
+                "agt.infra.scaling"
+              ],
+              "statement": "能权衡会话亲和带来的本地性收益与负载不均/故障风险，设计一致性哈希/粘性路由、状态外置、驱逐与重平衡策略。",
+              "objective": "为有状态 Agent 会话设计路由与重调度方案，明确哪些状态可外置、迁移成本与不中断边界。",
+              "check": "提交亲和与重调度设计：比较粘性与重平衡策略的命中率/热点/恢复时间，列出状态外置清单、驱逐流程与一致性校验，并给出一个容量倾斜时的手算示例。",
+              "failure": "所有会话永久绑定节点；为亲和把状态只留本地；重平衡过频造成缓存失效与任务抖动。",
+              "questions": [
+                "SD02"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "capacity-economics",
+      "title": "弹性容量与成本",
+      "short": "容量成本",
+      "question": "需要多少沙箱与推理配额才能守住尾延迟，又如何把每成功任务成本算清并降下来？",
+      "summary": "Agent 负载的到达与时长重尾、外部工具抖动强，容量必须用分位数与排队模型而非均值；扩缩、预热、会话亲和和隔离等级共同影响弹性与成本，平台必须用同一份用量数据连接 SLO 与单位经济。",
+      "modules": [
+        {
+          "id": "scaling-capacity",
+          "title": "弹性扩缩与容量规划",
+          "question": "用什么信号扩缩，如何控制冷启动、振荡与区域冗余，容量怎样手算？",
+          "capabilities": [
+            {
+              "id": "AI-C21",
+              "title": "自动扩缩容与冷启动控制",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.scaling",
+                "sys.inf.serving",
+                "sys.train.cluster"
+              ],
+              "statement": "能以队列深度、待处理并发与延迟而非单一 CPU 驱动扩缩，结合预热池、快照恢复、最小副本、稳定窗口与排空过程控制冷启动和 thrash。",
+              "objective": "为波峰/长尾明显的 Agent 工作负载设计扩缩与预热策略，说明各指标滞后下如何避免振荡与任务中断。",
+              "check": "提交扩缩策略与仿真/压测：给出扩容信号、阈值、冷却/稳定窗口、缩容排空与预热池补货；手算突发下副本数与冷启动影响，并验证一次缩容不丢/不重复任务。",
+              "failure": "只看 CPU 扩缩；scale-to-zero 导致长尾冷启动；缩容不等在途任务结束；预热池按租户共享导致隔离失效。",
+              "questions": [
+                "D01",
+                "D03",
+                "S05",
+                "SD01",
+                "SD04",
+                "FU02"
+              ]
+            },
+            {
+              "id": "AI-C22",
+              "title": "容量规划、排队与利用率",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.scaling",
+                "fnd.math.probability",
+                "sys.inf.reliability"
+              ],
+              "statement": "能用 Little 定律、排队模型、分位数与弹性余量估算沙箱/会话/推理配额容量，权衡利用率、等待时间、突发、区域冗余与 spot 中断。",
+              "objective": "给定到达率、任务时长分布、资源规格与目标等待时间，估算所需容量、余量、成本与关键瓶颈。",
+              "check": "提交容量模型：定义假设与分位数、Little 定律/排队手算、突发与故障域冗余、成本敏感性；指出一个只看均值会严重低估的场景。",
+              "failure": "用平均值规划长尾任务；满利用率运行无余量；把模型/工具外部延迟当平台容量；忽略区域/可用区冗余。",
+              "questions": [
+                "D01",
+                "SD04",
+                "FU02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "latency-cost",
+          "title": "延迟分解与单位成本",
+          "question": "P95/P99 慢在哪，闲置/共享/跨区与模型/工具代付成本如何归因和治理？",
+          "capabilities": [
+            {
+              "id": "AI-C23",
+              "title": "延迟分解与尾延迟治理",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.observability",
+                "sys.inf.serving"
+              ],
+              "statement": "能把端到端会话延迟拆为调度排队、环境准备、模型调用、工具/沙箱执行、存储/网络与恢复，定位 P95/P99 尾延迟来源并治理。",
+              "objective": "对一个慢/抖动会话做延迟预算与瓶颈分析，区分平台噪声、外部工具抖动、重试放大与容量不足。",
+              "check": "提交延迟预算与诊断报告：列出各段 P50/P95/P99、并发/排队证据、重试放大计算与两项治理措施；用 trace 证明改进没有把瓶颈转移到别处。",
+              "failure": "只看平均延迟或单段指标；把重试算成免费；忽略慢节点/冷缓存/跨区网络；优化后不验证尾延迟和成本。",
+              "questions": [
+                "S05"
+              ]
+            },
+            {
+              "id": "AI-C24",
+              "title": "用量计量、成本归因与单位经济",
+              "importance": "advanced",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "agt.infra.observability",
+                "app.product.api",
+                "agt.infra.scaling"
+              ],
+              "statement": "能把沙箱 CPU/内存/存储/出网、闲置预热、追踪与模型/工具用量按租户/会话/步骤归因，区分固定/变动/闲置成本，设计预算、告警、硬熔断与成本感知调度。",
+              "objective": "为一个多租户平台建立单位成功任务成本模型，识别最大成本驱动与可通过架构/调度降低的部分。",
+              "check": "提交成本模型：按资源与租户拆账、固定/变动/闲置成本表、每成功任务成本与一次预算熔断演练；比较共享 vs 专属池的隔离溢价并给出优化优先级。",
+              "failure": "只按 token 计费忽略沙箱闲置与存储；成本口径与账单/用量不一致；用降本为由取消隔离或审计；没有硬预算熔断。",
+              "questions": [
+                "F06",
+                "S05",
+                "SD05",
+                "FU02",
+                "FU05"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "identity-gateway",
+      "title": "身份、网络与工具网关",
+      "short": "身份网关",
+      "question": "Agent 以谁的身份行动、如何取得短期凭证、能访问什么网络与工具，网关怎样执行策略？",
+      "summary": "Agent 平台的攻击面大量集中在“它能代表谁做什么”：身份与委托链、凭证代理、默认拒绝的网络与受控出网、工具注册与 schema 治理、MCP/协议网关与风险分级审批，构成从模型动作到真实世界副作用的最后一道可控边界。",
+      "modules": [
+        {
+          "id": "identity-credentials",
+          "title": "身份委托与凭证",
+          "question": "工作负载/Agent/用户身份如何区分，委托 token 与短期凭证如何签发、撤销和审计？",
+          "capabilities": [
+            {
+              "id": "AI-C25",
+              "title": "工作负载/Agent 身份与委托授权",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.security",
+                "agt.harness.permissions",
+                "ev.safe.agent"
+              ],
+              "statement": "能为工作负载与 Agent 建立独立身份，设计用户/组织委托、作用域、受众限制、短时凭据、撤销与委托链审计，避免 confused deputy。",
+              "objective": "为一个代表用户调用外部工具的 Agent 设计身份与委托模型，说明每跳令牌来源、受众、scope 与撤销方式。",
+              "check": "提交身份/委托序列图：列出 workload、agent、user、downstream 四类主体与每跳令牌（OAuth token exchange/SPIFFE 等）、scope/audience、过期/撤销与审计；用越权与重放测试验证。",
+              "failure": "所有 Agent 共用一个长期服务账号；把用户 token 原样透传给所有工具；只验证一次身份不校验受众/委托链。",
+              "questions": [
+                "P05",
+                "SD03",
+                "SD06",
+                "FU06"
+              ]
+            },
+            {
+              "id": "AI-C26",
+              "title": "凭证代理、密钥生命周期与隔离",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.tools",
+                "agt.infra.security",
+                "agt.harness.permissions"
+              ],
+              "statement": "能设计凭证代理/密钥管理：沙箱不持有长期密钥，调用时按工具/主体签发短期凭证，支持轮换、撤销、审计与防泄露，密钥不落入镜像/日志/快照。",
+              "objective": "为一个多工具沙箱平台设计密钥注入与代理签发流程，说明如何避免凭证进入不可信代码内存后可被滥用。",
+              "check": "提交凭证流与威胁分析：列出密钥存储/签发/注入/回收路径、TTL 与轮换、日志脱敏、快照排除；用“沙箱内读环境/文件/内存”和“工具日志泄露”两个测试验证。",
+              "failure": "把密钥烘进镜像或长期环境变量；沙箱直接持有一把万能 key；日志/快照保存原始 token；无撤销与异常读取告警。",
+              "questions": [
+                "P05",
+                "S03",
+                "SD03",
+                "FU03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "network-tools",
+          "title": "网络隔离、工具注册与协议网关",
+          "question": "如何控制出网与横向移动，如何治理工具版本、MCP 服务器与调用策略？",
+          "capabilities": [
+            {
+              "id": "AI-C27",
+              "title": "租户网络隔离与受控出网",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "fnd.eng.networks",
+                "agt.infra.security",
+                "agt.harness.permissions"
+              ],
+              "statement": "能设计租户/工作负载级网络分段、默认拒绝与选择性放行、经代理的白名单出网、云元数据封禁、DNS/SSRF 防护、mTLS 与出网审计。",
+              "objective": "为一个多租户沙箱平台设计网络策略与出网代理，说明如何阻止跨租户、内网横向与通过外传数据实施注入后果。",
+              "check": "提交网络政策与测试：按命名空间/标签的默认拒绝、允许的域/端口、元数据与内网封禁、TLS/DNS 处理、日志；用跨租户探测、SSRF、DNS 重绑定与数据外传演练验证。",
+              "failure": "依赖应用自觉不访问内网；出网全放行或只做域名黑名单；允许访问云元数据；不记录/审计被阻断与放行流量。",
+              "questions": [
+                "S02",
+                "S03",
+                "SD01",
+                "SD03"
+              ]
+            },
+            {
+              "id": "AI-C28",
+              "title": "工具注册中心、Schema 版本与发现",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.tools",
+                "agt.harness.tools",
+                "agt.harness.protocols"
+              ],
+              "statement": "能设计工具注册/目录的稳定 ID、参数/输出 schema、副作用与风险标签、租户过滤、版本固定、兼容/弃用规则与描述审核，防止工具毒化与换壳。",
+              "objective": "为一个跨团队工具生态设计注册中心数据模型与发布流程，支持发现、可见性、版本与安全审核。",
+              "check": "提交注册中心 schema 与治理流程：覆盖版本兼容规则、弃用周期、租户/角色可见性、描述/schema 变更重审与摘要固定；模拟一次工具参数破坏性变更和描述投毒并验证拦截。",
+              "failure": "把工具定义当随时可变配置；不区分兼容新增与破坏性变更；允许按名称覆盖同名工具；工具描述不做信任审查。",
+              "questions": [
+                "P05",
+                "S04",
+                "SD03"
+              ]
+            },
+            {
+              "id": "AI-C29",
+              "title": "MCP/协议网关与调用策略",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.tools",
+                "agt.harness.protocols",
+                "agt.multi.protocols"
+              ],
+              "statement": "能设计 MCP/工具协议网关：连接管理、能力协商、命名空间、认证、限流、输出截断、故障语义与策略即代码（风险分级、审批、参数约束、审计），防止恶意服务器与越权调用。",
+              "objective": "为一个企业工具网关定义协议接入、策略评估与审批流程，说明跨 MCP/function calling/A2A 的边界与降级。",
+              "check": "提交网关设计：列出 initialize/能力协商/工具列表聚合/调用/取消/错误映射、策略决策点与审批状态机、限流/超时/熔断与审计；用恶意工具返回、越权参数与协议故障注入验证。",
+              "failure": "让模型直连内部 MCP 服务器；把策略写在提示或工具描述里；不截断/隔离工具输出；审批与执行状态不持久化。",
+              "questions": [
+                "P05",
+                "S03",
+                "S04",
+                "SD03",
+                "FU05"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "security-governance",
+      "title": "安全、供应链与治理",
+      "short": "安全治理",
+      "question": "如何从威胁模型出发，把逃逸、注入、工具投毒与供应链风险变成可检测、可隔离、可审计的控制？",
+      "summary": "安全不是某个网关的开关：需要系统威胁模型、不可信输入隔离、运行时检测与分级处置、镜像/依赖/工具/MCP 供应链信任，以及调试与合规审计分离的隐私治理。平台既要阻断，也要留下可核验证据。",
+      "modules": [
+        {
+          "id": "threat-runtime",
+          "title": "威胁建模、检测与响应",
+          "question": "攻击者如何利用沙箱、工具与输出，平台如何检测、隔离、取证与恢复？",
+          "capabilities": [
+            {
+              "id": "AI-C30",
+              "title": "威胁建模与不可信输入隔离",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.safe.attack",
+                "ev.safe.agent",
+                "agt.infra.security"
+              ],
+              "statement": "能围绕资产、信任边界与攻击者能力建立 Agent 平台威胁模型，覆盖逃逸、横向移动、注入驱动越权/外泄、工具投毒与供应链，并把控制落到强制点而非提示。",
+              "objective": "为一个托管执行平台画威胁模型与数据流，列出前五风险、控制、残余风险与验证方式。",
+              "check": "提交威胁模型：资产/入口/信任边界、攻击树与 STRIDE/数据流分析、控制与检测映射、红队用例与残余风险负责人；至少一个跨租户或注入外泄场景有复现证据。",
+              "failure": "只列 OWASP 条目不对应架构；把提示注入当内容过滤问题；忽略工具输出、MCP 服务器与快照/缓存等间接边界。",
+              "questions": [
+                "P01",
+                "S03",
+                "SD03"
+              ]
+            },
+            {
+              "id": "AI-C31",
+              "title": "运行时威胁检测、隔离处置与取证",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.safe.defense",
+                "agt.infra.security",
+                "agt.infra.deployment"
+              ],
+              "statement": "能基于 seccomp/eBPF、系统调用、进程/网络/文件异常与策略拒绝信号设计检测、分级隔离（暂停/断网/终止/冻结取证）、告警与事后取证流程。",
+              "objective": "为一个沙箱逃逸或异常外连事件设计检测与响应 runbook，说明如何控制爆炸半径、保留证据并恢复服务。",
+              "check": "提交检测规则与演练报告：覆盖异常系统调用、出网、横向扫描与凭证访问；给出隔离动作分级、证据快照/哈希链、误报处置与恢复条件；用一次红队/演练验证。",
+              "failure": "检测只靠事后日志；隔离动作直接销毁全部证据；无分级响应导致误报中断所有租户；不验证检测规则失效或攻击者规避。",
+              "questions": [
+                "S03",
+                "S04",
+                "FU01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "supply-privacy",
+          "title": "供应链、隐私与合规",
+          "question": "制品与工具如何固定、签名与重审，审计/隐私/数据驻留如何落到系统控制？",
+          "capabilities": [
+            {
+              "id": "AI-C32",
+              "title": "供应链信任、SBOM 与制品签名",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.security",
+                "agt.infra.runtime",
+                "ev.safe.control"
+              ],
+              "statement": "能对镜像、基础包、运行时、模型/工具包与 MCP 服务器做摘要固定、SBOM、来源证明/签名、漏洞扫描、补丁节奏与变更重审，降低供应链投毒与 rug pull 风险。",
+              "objective": "为一个沙箱与工具平台建立制品信任链路，说明构建、签名、准入、运行时校验与应急撤销如何衔接。",
+              "check": "提交供应链基线：镜像/依赖/工具 digest、SBOM、SLSA/Sigstore 验证、准入策略、漏洞与补丁 SLA、工具服务器变更审批；模拟一次镜像或 MCP 服务器更新被投毒并验证阻断。",
+              "failure": "用 latest 标签和自动拉取；只做一次构建扫描不做准入/运行时校验；工具服务器更新不经重审；无应急撤销与回滚制品。",
+              "questions": [
+                "S04",
+                "FU01",
+                "SD03"
+              ]
+            },
+            {
+              "id": "AI-C33",
+              "title": "隐私、审计留存与合规治理",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.safe.privacy",
+                "ev.safe.governance",
+                "agt.infra.observability",
+                "agt.infra.deployment"
+              ],
+              "statement": "能区分调试日志与合规审计，设计 PII 脱敏/最小化、租户数据隔离、访问控制、不可篡改留存、数据驻留与删除/保留策略，并映射到可验证控制。",
+              "objective": "为一个跨区域多租户平台设计数据分类、日志/审计留存与隐私控制，说明哪些证据可对外、哪些只能受限访问。",
+              "check": "提交数据/审计矩阵：数据类别、保留期限、访问角色、脱敏/加密、存储位置与删除流程；附一次审计抽样与一次删除/导出演练，指出不能自动化的合规判断。",
+              "failure": "把全部提示/工具输出长期入日志；调试数据与合规证据混用；只写隐私政策不在系统强制；跨区复制忽略数据驻留。",
+              "questions": [
+                "S06",
+                "SD05",
+                "FU03",
+                "FU05"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reliability-evolution",
+      "title": "可靠性、可观测与演进",
+      "short": "可靠演进",
+      "question": "如何证明平台可靠、划算且可升级，如何在自建/托管与隔离路线间持续做证据化取舍？",
+      "summary": "平台可靠性要以用户视角的 SLI/SLO 与错误预算治理，靠跨组件 trace/指标/审计定位问题，靠灰度、迁移、灾备与事故演练控制变更风险，最后用负载/故障/安全评估和 TCO/退出条件做演进判断。",
+      "modules": [
+        {
+          "id": "observability-slo",
+          "title": "追踪、指标与 SLO",
+          "question": "span 如何覆盖 Agent 全链路，SLI 如何归因，告警与可观测成本如何治理？",
+          "capabilities": [
+            {
+              "id": "AI-C34",
+              "title": "分布式追踪与 Agent Span 建模",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.observability",
+                "agt.harness.eval"
+              ],
+              "statement": "能把一次会话拆成跨调度、沙箱、模型、工具、存储与子代理的 trace/span，正确传播上下文、表达并发 fan-out/fan-in、控制采样与脱敏。",
+              "objective": "为 Agent 平台设计 span 模型与上下文传播，使一次慢/失败会话能端到端定位到具体组件和重试。",
+              "check": "提交 trace schema 与样例：父子/链接关系、必需属性（租户/会话/模型/工具/资源/重试/错误）、采样策略与脱敏；用一次并发子代理失败轨迹验证能还原关键路径。",
+              "failure": "trace 只覆盖 HTTP 不覆盖异步任务/沙箱内部；不传播上下文导致链路断裂；全量保存敏感 prompt/输出；没有重试/并发链接语义。",
+              "questions": [
+                "P06",
+                "SD05"
+              ]
+            },
+            {
+              "id": "AI-C35",
+              "title": "指标、日志、告警与可观测成本",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.observability",
+                "agt.infra.deployment"
+              ],
+              "statement": "能定义平台 SLI 所需指标与高基数日志策略，设计多窗口燃烧率/症状告警、值班可操作 runbook，并控制可观测数据自身的成本与泄露风险。",
+              "objective": "为一个平台运营建立指标字典、告警与日志治理，避免噪声告警与成本失控。",
+              "check": "提交指标/告警规范：列 8 个 SLI 指标、标签与基数预算、多窗口燃烧率阈值、告警→runbook 映射、采样/保留与脱敏策略；用一次故障演练验证无非可操作告警。",
+              "failure": "按 CPU/内存阈值告警而非用户症状；指标带无限高基数租户/会话标签；日志全量留存且含敏感数据；告警无 runbook。",
+              "questions": [
+                "P06",
+                "D05",
+                "S05"
+              ]
+            },
+            {
+              "id": "AI-C36",
+              "title": "SLI/SLO、错误预算与平台可靠性",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "agt.infra.deployment",
+                "sys.inf.reliability"
+              ],
+              "statement": "能从用户视角定义平台 SLI/SLO（会话成功启动、命令执行、事件投递、恢复可用等），划分平台/模型/工具/应用归因，使用错误预算治理发布与降级。",
+              "objective": "为一个多租户平台定义 SLO 与归因规则，并说明错误预算如何影响发布、优先级与事故响应。",
+              "check": "提交 SLO 文档：每个 SLI 的分子/分母/排除项与数据源、目标与窗口、归因规则、燃烧率策略、错误预算政策；用一个月样本手算预算与一次超预算决策。",
+              "failure": "把模型/工具/业务失败算进平台 SLO；用基础设施可用性替代任务成功；SLO 无数据源/排除项；错误预算只展示不决策。",
+              "questions": [
+                "F06",
+                "P06",
+                "D05",
+                "S06",
+                "SD01",
+                "SD02",
+                "SD04",
+                "SD05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "delivery-dr",
+          "title": "发布、灾备与事故",
+          "question": "schema/运行时如何灰度与回滚，区域故障和事故如何恢复与复盘？",
+          "capabilities": [
+            {
+              "id": "AI-C37",
+              "title": "灰度发布、Schema 演进与回滚",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.deployment",
+                "agt.infra.persistence",
+                "agt.infra.scheduling"
+              ],
+              "statement": "能为控制面、worker、沙箱运行时、事件/schema 与配额策略设计灰度/金丝雀/蓝绿、expand-contract 迁移、功能开关、N/N-1 兼容、排空与回滚。",
+              "objective": "设计一次事件 schema 或调度器升级的发布计划，确保新旧版本共存期间数据兼容且可回滚。",
+              "check": "提交发布/迁移方案：变更分级、金丝雀指标与自动回滚、schema 先扩后缩步骤、租约/任务排空、版本偏差窗口与演练；模拟一次灰度失败并验证回滚不丢状态。",
+              "failure": "停机大爆炸升级；schema 直接破坏性修改；回滚代码不回滚数据；旧 worker 仍写新格式；发布不观察错误预算。",
+              "questions": [
+                "D06",
+                "S05",
+                "SD02",
+                "FU04"
+              ]
+            },
+            {
+              "id": "AI-C38",
+              "title": "灾备、事故响应与运维演练",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.infra.deployment",
+                "ev.safe.defense",
+                "sys.inf.reliability"
+              ],
+              "statement": "能设计 RPO/RTO、降级模式、跨区切换、事故指挥/值班/升级、无责复盘与改进跟踪，并通过真实恢复与故障演练验证。",
+              "objective": "为一个多区域平台制定灾备与事故响应手册，覆盖区域故障、数据损坏、控制面失效与安全事件。",
+              "check": "提交运维包：RPO/RTO 与降级矩阵、值班/指挥角色、告警 runbook、备份恢复与切换演练记录、复盘改进项与验证结果。",
+              "failure": "有备份无恢复演练；事故中先追责后止血；降级模式未定义；演练只测单组件不测跨团队协作；改进项无负责人/关闭验证。",
+              "questions": [
+                "S01",
+                "S06",
+                "FU01",
+                "SD04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "eval-evolution",
+          "title": "平台评估与技术判断",
+          "question": "如何做负载/故障/安全评估与对照，何时自建、托管、混合或更换引擎？",
+          "capabilities": [
+            {
+              "id": "AI-C39",
+              "title": "平台评估、负载/故障注入与消融",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.eval.agent",
+                "agt.harness.eval",
+                "agt.infra.observability",
+                "ev.eval.stats",
+                "agt.harness.verification",
+                "agt.multi.failure"
+              ],
+              "statement": "能设计平台级评估：负载/长尾/突发测试、混沌与故障注入（节点/租约/存储/网络/控制面）、安全与恢复基准、变更前后对照与统计显著性，并把失败转为回归。",
+              "objective": "为一个平台版本设计评估套件，证明它在成功率、尾延迟、恢复、隔离与成本上不退化。",
+              "check": "提交评估计划与报告模板：任务/负载分布、基线、指标（含分位数/置信区间）、故障注入清单、对照/消融与阈值、回归用例；用一次升级前后评估给出“上线/回退”结论。",
+              "failure": "只压测峰值 QPS 不看长尾/恢复；没有基线或固定环境；单次结果当结论；只测 Happy Path 不做租约/节点/网络故障注入。",
+              "questions": [
+                "D06",
+                "SD05",
+                "FU05"
+              ]
+            },
+            {
+              "id": "AI-C40",
+              "title": "技术演进、范围选择与自建/托管判断",
+              "importance": "advanced",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "agt.harness.patterns",
+                "sys.inf.distributed",
+                "agt.infra.deployment"
+              ],
+              "statement": "能把托管/自建/混合、隔离引擎、多云端、控制面实现与供应商选择写成带 TCO、锁定、合规、退出条件与演进假设的决策，随模型/Harness/负载变化重审。",
+              "objective": "为一个平台的下一阶段给出技术路线：哪些自建、哪些买、哪些保持可替换，明确触发重审的信号。",
+              "check": "写一份决策备忘录：至少 2 个备选（自建 vs 托管 vs 混合）× TCO/隔离/合规/运维/迁移风险，给出 3 年成本量级、退出计划、反方证据与重审触发条件。",
+              "failure": "只看功能表或单价；把当前模型/Harness 假设当永久；无退出/迁移方案；被单一供应商 API 锁死却无抽象层。",
+              "questions": [
+                "SD06",
+                "FU02",
+                "FU06"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "graph": {
+    "edges": [
+      {
+        "from": "AI-C01",
+        "to": "AI-C02",
+        "type": "soft",
+        "why": "职责与 API 边界决定会话生命周期及状态如何定义。"
+      },
+      {
+        "from": "AI-C01",
+        "to": "AI-C03",
+        "type": "soft",
+        "why": "明确 Harness 与平台分工才能设计运行时接口与语义保证。"
+      },
+      {
+        "from": "AI-C01",
+        "to": "AI-C18",
+        "type": "soft",
+        "why": "平台的多租户责任与隔离等级从定位和负载契约开始。"
+      },
+      {
+        "from": "AI-C01",
+        "to": "AI-C36",
+        "type": "soft",
+        "why": "SLO 必须由平台责任边界确定哪些失败可归因。"
+      },
+      {
+        "from": "AI-C01",
+        "to": "AI-C40",
+        "type": "soft",
+        "why": "范围与交接清晰是自建/托管/混合决策的前提。"
+      },
+      {
+        "from": "AI-C02",
+        "to": "AI-C03",
+        "type": "hard",
+        "why": "运行时接口是会话状态机与事件语义的对外投影。"
+      },
+      {
+        "from": "AI-C02",
+        "to": "AI-C10",
+        "type": "hard",
+        "why": "持久状态模型必须承载 Session/Step/Artifact 的状态机。"
+      },
+      {
+        "from": "AI-C02",
+        "to": "AI-C12",
+        "type": "hard",
+        "why": "恢复与幂等语义要由会话 API 明确暴露并对客户端承诺。"
+      },
+      {
+        "from": "AI-C02",
+        "to": "AI-C20",
+        "type": "soft",
+        "why": "会话/附件语义决定哪些状态可外置与重调度。"
+      },
+      {
+        "from": "AI-C02",
+        "to": "AI-C36",
+        "type": "soft",
+        "why": "用户视角的会话成功率是平台 SLI 的基础。"
+      },
+      {
+        "from": "AI-C03",
+        "to": "AI-C08",
+        "type": "soft",
+        "why": "运行时文件/工件接口约束工作区布局与回收边界。"
+      },
+      {
+        "from": "AI-C03",
+        "to": "AI-C15",
+        "type": "soft",
+        "why": "异步执行、取消与超时需要在队列/租约层兑现。"
+      },
+      {
+        "from": "AI-C03",
+        "to": "AI-C28",
+        "type": "soft",
+        "why": "工具/命令接口与注册表中的 schema/版本需要对齐。"
+      },
+      {
+        "from": "AI-C04",
+        "to": "AI-C05",
+        "type": "hard",
+        "why": "不理解 namespace/cgroup/seccomp/capability 就无法判断引擎隔离边界。"
+      },
+      {
+        "from": "AI-C04",
+        "to": "AI-C08",
+        "type": "hard",
+        "why": "工作区的挂载、命名空间与权限由 Linux 隔离原语实现。"
+      },
+      {
+        "from": "AI-C04",
+        "to": "AI-C27",
+        "type": "hard",
+        "why": "网络命名空间、权限与出网控制建立在宿主网络原语上。"
+      },
+      {
+        "from": "AI-C04",
+        "to": "AI-C30",
+        "type": "hard",
+        "why": "威胁模型需要具体到系统调用、挂载与能力边界才可执行。"
+      },
+      {
+        "from": "AI-C04",
+        "to": "AI-C31",
+        "type": "hard",
+        "why": "运行时检测信号来自 syscall/权限/进程等底层可观测点。"
+      },
+      {
+        "from": "AI-C05",
+        "to": "AI-C06",
+        "type": "hard",
+        "why": "快照/恢复机制与限制取决于所选隔离引擎。"
+      },
+      {
+        "from": "AI-C05",
+        "to": "AI-C07",
+        "type": "hard",
+        "why": "启动时延、内存密度与主机服务能力随隔离引擎而变。"
+      },
+      {
+        "from": "AI-C05",
+        "to": "AI-C18",
+        "type": "hard",
+        "why": "租户隔离等级必须映射到具体引擎与数据面边界。"
+      },
+      {
+        "from": "AI-C05",
+        "to": "AI-C30",
+        "type": "soft",
+        "why": "引擎攻击面与逃逸技术是威胁模型的重要输入。"
+      },
+      {
+        "from": "AI-C05",
+        "to": "AI-C32",
+        "type": "soft",
+        "why": "引擎、客户机内核与镜像的供应链与补丁节奏影响准入。"
+      },
+      {
+        "from": "AI-C06",
+        "to": "AI-C07",
+        "type": "hard",
+        "why": "快照、fork 与预热池是实现低启动时延的主要机制。"
+      },
+      {
+        "from": "AI-C06",
+        "to": "AI-C12",
+        "type": "hard",
+        "why": "执行状态检查点与恢复依赖可见的进程/工作区状态。"
+      },
+      {
+        "from": "AI-C06",
+        "to": "AI-C13",
+        "type": "soft",
+        "why": "快照与持久执行共同决定会话跨窗口恢复的语义。"
+      },
+      {
+        "from": "AI-C06",
+        "to": "AI-C18",
+        "type": "soft",
+        "why": "快照与 CoW 共享会改变跨租户隔离与泄露面。"
+      },
+      {
+        "from": "AI-C06",
+        "to": "AI-C20",
+        "type": "soft",
+        "why": "快照/可迁移状态是跨节点重调度与亲和释放的条件。"
+      },
+      {
+        "from": "AI-C07",
+        "to": "AI-C21",
+        "type": "hard",
+        "why": "冷启动与主机密度直接决定扩缩容效果和预热池规模。"
+      },
+      {
+        "from": "AI-C07",
+        "to": "AI-C22",
+        "type": "soft",
+        "why": "启动时延与资源开销进入容量和余量模型。"
+      },
+      {
+        "from": "AI-C07",
+        "to": "AI-C23",
+        "type": "hard",
+        "why": "启动链路是端到端尾延迟分解中的关键段落。"
+      },
+      {
+        "from": "AI-C07",
+        "to": "AI-C24",
+        "type": "soft",
+        "why": "未命中预热与闲置资源形成显著单位成本。"
+      },
+      {
+        "from": "AI-C08",
+        "to": "AI-C10",
+        "type": "soft",
+        "why": "工作区与制品元数据需要纳入状态与事件模型。"
+      },
+      {
+        "from": "AI-C08",
+        "to": "AI-C12",
+        "type": "hard",
+        "why": "工作区快照/回滚与幂等恢复必须协同，避免状态分裂。"
+      },
+      {
+        "from": "AI-C08",
+        "to": "AI-C14",
+        "type": "hard",
+        "why": "工作区与制品是存储分层、备份和灾备对象。"
+      },
+      {
+        "from": "AI-C08",
+        "to": "AI-C18",
+        "type": "soft",
+        "why": "共享工作区或存储层会成为跨租户污染源。"
+      },
+      {
+        "from": "AI-C08",
+        "to": "AI-C33",
+        "type": "soft",
+        "why": "工作区与工件涉及数据最小化、保留和删除。"
+      },
+      {
+        "from": "AI-C07",
+        "to": "AI-C09",
+        "type": "soft",
+        "why": "启动时延、主机运行时与密度约束决定领域执行环境（图形/实时/设备）的选型。"
+      },
+      {
+        "from": "AI-C09",
+        "to": "AI-C27",
+        "type": "soft",
+        "why": "Computer-Use/实时场景对网络与外部服务有特殊约束。"
+      },
+      {
+        "from": "AI-C09",
+        "to": "AI-C30",
+        "type": "soft",
+        "why": "领域环境引入额外输入与设备攻击面。"
+      },
+      {
+        "from": "AI-C10",
+        "to": "AI-C11",
+        "type": "hard",
+        "why": "事件溯源以状态实体与不变量为建模对象。"
+      },
+      {
+        "from": "AI-C10",
+        "to": "AI-C12",
+        "type": "hard",
+        "why": "检查点、幂等键与未决动作要对齐状态数据模型。"
+      },
+      {
+        "from": "AI-C10",
+        "to": "AI-C13",
+        "type": "hard",
+        "why": "持久执行的历史与状态提交必须建立在一致事务边界上。"
+      },
+      {
+        "from": "AI-C10",
+        "to": "AI-C37",
+        "type": "hard",
+        "why": "状态 schema 演进需要事务与兼容迁移策略。"
+      },
+      {
+        "from": "AI-C11",
+        "to": "AI-C12",
+        "type": "hard",
+        "why": "事件日志是恢复时判断已完成/未决动作的证据源。"
+      },
+      {
+        "from": "AI-C11",
+        "to": "AI-C13",
+        "type": "hard",
+        "why": "持久执行用事件历史重放，事件语义必须稳定。"
+      },
+      {
+        "from": "AI-C11",
+        "to": "AI-C34",
+        "type": "soft",
+        "why": "trace/span 可通过事件关联 ID 与运行历史相互印证。"
+      },
+      {
+        "from": "AI-C11",
+        "to": "AI-C35",
+        "type": "soft",
+        "why": "事件统计为指标/告警提供可追溯的原始事实。"
+      },
+      {
+        "from": "AI-C12",
+        "to": "AI-C13",
+        "type": "hard",
+        "why": "幂等/对账是持久执行处理外部副作用的必要条件。"
+      },
+      {
+        "from": "AI-C12",
+        "to": "AI-C15",
+        "type": "hard",
+        "why": "租约接管后的重试必须依赖幂等键与未决动作对账。"
+      },
+      {
+        "from": "AI-C12",
+        "to": "AI-C17",
+        "type": "hard",
+        "why": "取消/抢占后的恢复与资源回收需要检查点和幂等保护。"
+      },
+      {
+        "from": "AI-C12",
+        "to": "AI-C38",
+        "type": "hard",
+        "why": "事故恢复与灾备切换必须能对账外部副作用。"
+      },
+      {
+        "from": "AI-C12",
+        "to": "AI-C39",
+        "type": "soft",
+        "why": "故障注入与恢复评估要验证未决动作和重复副作用。"
+      },
+      {
+        "from": "AI-C13",
+        "to": "AI-C20",
+        "type": "hard",
+        "why": "会话跨节点续跑依赖状态外置与可重放/恢复机制。"
+      },
+      {
+        "from": "AI-C13",
+        "to": "AI-C37",
+        "type": "hard",
+        "why": "工作流/事件升级必须处理重放历史与版本兼容。"
+      },
+      {
+        "from": "AI-C13",
+        "to": "AI-C38",
+        "type": "hard",
+        "why": "事件日志重放与检查点是灾备恢复的核心路径。"
+      },
+      {
+        "from": "AI-C14",
+        "to": "AI-C33",
+        "type": "soft",
+        "why": "备份/留存需遵循数据驻留、隐私与删除要求。"
+      },
+      {
+        "from": "AI-C14",
+        "to": "AI-C37",
+        "type": "soft",
+        "why": "schema/数据迁移前必须验证备份与恢复路径。"
+      },
+      {
+        "from": "AI-C14",
+        "to": "AI-C38",
+        "type": "hard",
+        "why": "RPO/RTO 目标由存储备份、跨区复制与恢复演练兑现。"
+      },
+      {
+        "from": "AI-C15",
+        "to": "AI-C16",
+        "type": "hard",
+        "why": "租约与 fencing 共同定义所有权和过期写入边界。"
+      },
+      {
+        "from": "AI-C15",
+        "to": "AI-C17",
+        "type": "hard",
+        "why": "队列、租约与 worker 池/取消共同决定任务执行生命周期。"
+      },
+      {
+        "from": "AI-C15",
+        "to": "AI-C19",
+        "type": "hard",
+        "why": "配额与准入需要在入队/认领路径上执行。"
+      },
+      {
+        "from": "AI-C15",
+        "to": "AI-C21",
+        "type": "soft",
+        "why": "队列深度与待处理数是扩容信号。"
+      },
+      {
+        "from": "AI-C15",
+        "to": "AI-C22",
+        "type": "hard",
+        "why": "队列/服务时间与并发限制是容量排队模型的输入。"
+      },
+      {
+        "from": "AI-C15",
+        "to": "AI-C36",
+        "type": "soft",
+        "why": "任务等待与丢失会影响平台 SLI。"
+      },
+      {
+        "from": "AI-C16",
+        "to": "AI-C17",
+        "type": "hard",
+        "why": "抢占与接管必须先保证旧持有者的写入会被拒绝。"
+      },
+      {
+        "from": "AI-C16",
+        "to": "AI-C19",
+        "type": "hard",
+        "why": "配额计数与并发更新同样需要条件写/一致性边界。"
+      },
+      {
+        "from": "AI-C16",
+        "to": "AI-C20",
+        "type": "hard",
+        "why": "会话所有权迁移/重平衡需要 epoch 或 fencing 保护。"
+      },
+      {
+        "from": "AI-C16",
+        "to": "AI-C37",
+        "type": "soft",
+        "why": "控制面/调度器升级要避免新旧版本同时写入。"
+      },
+      {
+        "from": "AI-C16",
+        "to": "AI-C38",
+        "type": "soft",
+        "why": "区域切换与故障恢复必须防止双主脑裂。"
+      },
+      {
+        "from": "AI-C17",
+        "to": "AI-C19",
+        "type": "soft",
+        "why": "取消/抢占要及时释放配额与资源名额。"
+      },
+      {
+        "from": "AI-C17",
+        "to": "AI-C21",
+        "type": "hard",
+        "why": "worker 池与并发限制决定扩容与缩容执行方式。"
+      },
+      {
+        "from": "AI-C17",
+        "to": "AI-C23",
+        "type": "soft",
+        "why": "队列等待与取消重建会反映在尾延迟中。"
+      },
+      {
+        "from": "AI-C17",
+        "to": "AI-C39",
+        "type": "soft",
+        "why": "负载/故障注入需要模拟 worker 池过载与取消竞态。"
+      },
+      {
+        "from": "AI-C18",
+        "to": "AI-C19",
+        "type": "hard",
+        "why": "隔离等级与公平性必须通过配额/准入/调度策略实现。"
+      },
+      {
+        "from": "AI-C18",
+        "to": "AI-C20",
+        "type": "soft",
+        "why": "隔离域影响会话亲和与可重调度范围。"
+      },
+      {
+        "from": "AI-C18",
+        "to": "AI-C27",
+        "type": "hard",
+        "why": "租户隔离在网络层要求默认拒绝与分段。"
+      },
+      {
+        "from": "AI-C18",
+        "to": "AI-C30",
+        "type": "soft",
+        "why": "跨租户威胁是平台威胁模型的核心资产风险。"
+      },
+      {
+        "from": "AI-C18",
+        "to": "AI-C32",
+        "type": "soft",
+        "why": "共享镜像/快照/工具时须验证供应链与污染边界。"
+      },
+      {
+        "from": "AI-C18",
+        "to": "AI-C33",
+        "type": "hard",
+        "why": "隔离等级与数据边界直接服务于隐私和合规。"
+      },
+      {
+        "from": "AI-C19",
+        "to": "AI-C20",
+        "type": "soft",
+        "why": "配额与公平策略影响亲和保留和重平衡优先级。"
+      },
+      {
+        "from": "AI-C19",
+        "to": "AI-C21",
+        "type": "hard",
+        "why": "准入、配额与扩缩容共同决定突发下平台是否稳定。"
+      },
+      {
+        "from": "AI-C19",
+        "to": "AI-C22",
+        "type": "hard",
+        "why": "配额上限和保留容量进入容量规划。"
+      },
+      {
+        "from": "AI-C19",
+        "to": "AI-C24",
+        "type": "hard",
+        "why": "配额与隔离等级决定资源分配和成本归因口径。"
+      },
+      {
+        "from": "AI-C19",
+        "to": "AI-C36",
+        "type": "soft",
+        "why": "公平性与拒绝率需要纳入租户/平台 SLO。"
+      },
+      {
+        "from": "AI-C20",
+        "to": "AI-C21",
+        "type": "hard",
+        "why": "会话亲和与重调度策略直接约束扩缩动作。"
+      },
+      {
+        "from": "AI-C20",
+        "to": "AI-C23",
+        "type": "hard",
+        "why": "粘性路由、状态迁移和热点会造成尾延迟抖动。"
+      },
+      {
+        "from": "AI-C20",
+        "to": "AI-C24",
+        "type": "soft",
+        "why": "驻留/迁移与缓存失效影响单位成本。"
+      },
+      {
+        "from": "AI-C21",
+        "to": "AI-C22",
+        "type": "hard",
+        "why": "扩缩策略必须建立在容量需求和余量模型上。"
+      },
+      {
+        "from": "AI-C21",
+        "to": "AI-C23",
+        "type": "hard",
+        "why": "预热、冷启动与缩容排空直接影响尾延迟。"
+      },
+      {
+        "from": "AI-C21",
+        "to": "AI-C24",
+        "type": "hard",
+        "why": "副本余量、预热池与闲置资源是成本主因。"
+      },
+      {
+        "from": "AI-C22",
+        "to": "AI-C24",
+        "type": "hard",
+        "why": "容量模型决定固定/变动成本与采购规模。"
+      },
+      {
+        "from": "AI-C22",
+        "to": "AI-C36",
+        "type": "soft",
+        "why": "容量不足会消耗 SLO 错误预算并需降级策略。"
+      },
+      {
+        "from": "AI-C22",
+        "to": "AI-C38",
+        "type": "soft",
+        "why": "区域灾备与冗余容量属于容量规划。"
+      },
+      {
+        "from": "AI-C22",
+        "to": "AI-C40",
+        "type": "soft",
+        "why": "容量/成本与锁定是自建/托管决策的重要输入。"
+      },
+      {
+        "from": "AI-C23",
+        "to": "AI-C24",
+        "type": "hard",
+        "why": "延迟优化常需与单位成本/隔离等级共同权衡。"
+      },
+      {
+        "from": "AI-C23",
+        "to": "AI-C34",
+        "type": "hard",
+        "why": "尾延迟定位依赖跨组件 trace 与分段耗时。"
+      },
+      {
+        "from": "AI-C23",
+        "to": "AI-C35",
+        "type": "hard",
+        "why": "P95/P99 与排队指标需要指标管道/告警支撑。"
+      },
+      {
+        "from": "AI-C23",
+        "to": "AI-C36",
+        "type": "hard",
+        "why": "延迟 SLI 是用户视角 SLO 的核心组成。"
+      },
+      {
+        "from": "AI-C23",
+        "to": "AI-C39",
+        "type": "soft",
+        "why": "性能回归需要负载与基线评估验证。"
+      },
+      {
+        "from": "AI-C24",
+        "to": "AI-C35",
+        "type": "hard",
+        "why": "成本归因依赖统一用量指标和可查询标签。"
+      },
+      {
+        "from": "AI-C24",
+        "to": "AI-C36",
+        "type": "soft",
+        "why": "SLO 决策需要考虑可靠性成本与错误代价。"
+      },
+      {
+        "from": "AI-C24",
+        "to": "AI-C40",
+        "type": "hard",
+        "why": "TCO 与单位经济是自建/托管/多云端决策核心。"
+      },
+      {
+        "from": "AI-C25",
+        "to": "AI-C26",
+        "type": "hard",
+        "why": "身份与委托决定凭证代理为谁、签发何种短期令牌。"
+      },
+      {
+        "from": "AI-C25",
+        "to": "AI-C27",
+        "type": "hard",
+        "why": "工作负载身份是 mTLS/网络授权和出网策略的主体。"
+      },
+      {
+        "from": "AI-C25",
+        "to": "AI-C29",
+        "type": "hard",
+        "why": "工具网关必须验证 Agent 身份、委托链与受众。"
+      },
+      {
+        "from": "AI-C25",
+        "to": "AI-C30",
+        "type": "soft",
+        "why": "身份冒用与 confused deputy 是威胁模型的重要场景。"
+      },
+      {
+        "from": "AI-C25",
+        "to": "AI-C33",
+        "type": "soft",
+        "why": "委托链审计是合规证据的一部分。"
+      },
+      {
+        "from": "AI-C26",
+        "to": "AI-C27",
+        "type": "hard",
+        "why": "出网代理与凭证签发必须协同，避免凭证明文进入沙箱。"
+      },
+      {
+        "from": "AI-C26",
+        "to": "AI-C29",
+        "type": "hard",
+        "why": "工具调用需要由网关令牌换取最小范围的下游凭证。"
+      },
+      {
+        "from": "AI-C26",
+        "to": "AI-C30",
+        "type": "hard",
+        "why": "密钥暴露/外泄是安全威胁模型核心资产风险。"
+      },
+      {
+        "from": "AI-C26",
+        "to": "AI-C33",
+        "type": "hard",
+        "why": "密钥与凭证日志必须脱敏并满足留存/审计要求。"
+      },
+      {
+        "from": "AI-C27",
+        "to": "AI-C30",
+        "type": "hard",
+        "why": "网络横向移动与数据外泄是主要攻击路径。"
+      },
+      {
+        "from": "AI-C27",
+        "to": "AI-C31",
+        "type": "soft",
+        "why": "出网/连接异常是运行时检测的重要信号。"
+      },
+      {
+        "from": "AI-C27",
+        "to": "AI-C33",
+        "type": "soft",
+        "why": "数据驻留与跨境传输约束网络路径。"
+      },
+      {
+        "from": "AI-C28",
+        "to": "AI-C29",
+        "type": "hard",
+        "why": "注册中心的工具 schema/版本/风险标签是网关策略的输入。"
+      },
+      {
+        "from": "AI-C28",
+        "to": "AI-C32",
+        "type": "hard",
+        "why": "工具定义与来源必须纳入供应链固定、审核与签名。"
+      },
+      {
+        "from": "AI-C28",
+        "to": "AI-C30",
+        "type": "soft",
+        "why": "工具投毒与描述注入进入威胁模型。"
+      },
+      {
+        "from": "AI-C29",
+        "to": "AI-C30",
+        "type": "hard",
+        "why": "策略强制点与审批状态机是实现安全控制的关键。"
+      },
+      {
+        "from": "AI-C29",
+        "to": "AI-C31",
+        "type": "hard",
+        "why": "网关拒绝/异常调用是运行时检测信号。"
+      },
+      {
+        "from": "AI-C29",
+        "to": "AI-C32",
+        "type": "hard",
+        "why": "MCP 服务器与工具包属于供应链，必须固定与重审。"
+      },
+      {
+        "from": "AI-C29",
+        "to": "AI-C33",
+        "type": "hard",
+        "why": "调用决策、审批人与参数摘要需要审计留存。"
+      },
+      {
+        "from": "AI-C30",
+        "to": "AI-C31",
+        "type": "hard",
+        "why": "威胁模型决定检测规则与隔离响应优先级。"
+      },
+      {
+        "from": "AI-C30",
+        "to": "AI-C32",
+        "type": "hard",
+        "why": "供应链攻击面需要在威胁模型中显式建模。"
+      },
+      {
+        "from": "AI-C30",
+        "to": "AI-C33",
+        "type": "hard",
+        "why": "隐私/合规风险是威胁建模与数据分类的输入。"
+      },
+      {
+        "from": "AI-C31",
+        "to": "AI-C33",
+        "type": "soft",
+        "why": "隔离/取证记录构成合规与事件证据。"
+      },
+      {
+        "from": "AI-C31",
+        "to": "AI-C38",
+        "type": "hard",
+        "why": "检测后的隔离、止损、取证与恢复属于事故响应。"
+      },
+      {
+        "from": "AI-C31",
+        "to": "AI-C39",
+        "type": "hard",
+        "why": "检测有效性需要红队、故障/攻击注入评估验证。"
+      },
+      {
+        "from": "AI-C32",
+        "to": "AI-C33",
+        "type": "soft",
+        "why": "来源证明、SBOM 与补丁记录是审计证据。"
+      },
+      {
+        "from": "AI-C33",
+        "to": "AI-C38",
+        "type": "soft",
+        "why": "合规与数据驻留约束事故处置与恢复方式。"
+      },
+      {
+        "from": "AI-C33",
+        "to": "AI-C39",
+        "type": "soft",
+        "why": "隐私/合规控制需通过审计与演练验证。"
+      },
+      {
+        "from": "AI-C34",
+        "to": "AI-C35",
+        "type": "hard",
+        "why": "trace 是构造指标、日志关联和告警上下文的基础。"
+      },
+      {
+        "from": "AI-C34",
+        "to": "AI-C36",
+        "type": "hard",
+        "why": "SLO 测量需要可靠、低缺口的端到端 trace/指标。"
+      },
+      {
+        "from": "AI-C34",
+        "to": "AI-C39",
+        "type": "hard",
+        "why": "评估与故障注入结果要靠 trace 定位和归因。"
+      },
+      {
+        "from": "AI-C35",
+        "to": "AI-C36",
+        "type": "hard",
+        "why": "SLI 数据与燃烧率告警依赖指标和日志管道。"
+      },
+      {
+        "from": "AI-C35",
+        "to": "AI-C39",
+        "type": "hard",
+        "why": "评估阈值与回归监控使用同一指标口径。"
+      },
+      {
+        "from": "AI-C36",
+        "to": "AI-C37",
+        "type": "hard",
+        "why": "灰度与发布门禁由错误预算和 SLI 趋势驱动。"
+      },
+      {
+        "from": "AI-C36",
+        "to": "AI-C38",
+        "type": "hard",
+        "why": "灾备目标与事故优先级由 SLO/错误预算约束。"
+      },
+      {
+        "from": "AI-C36",
+        "to": "AI-C39",
+        "type": "soft",
+        "why": "评估结论需要结合 SLO 与统计不确定性判断。"
+      },
+      {
+        "from": "AI-C37",
+        "to": "AI-C38",
+        "type": "hard",
+        "why": "回滚、迁移与切换预案是事故和灾备演练的基础。"
+      },
+      {
+        "from": "AI-C37",
+        "to": "AI-C40",
+        "type": "soft",
+        "why": "升级兼容与退出计划影响供应商/自建选择。"
+      },
+      {
+        "from": "AI-C38",
+        "to": "AI-C39",
+        "type": "soft",
+        "why": "演练与复盘暴露的失败应进入评估回归集。"
+      },
+      {
+        "from": "AI-C38",
+        "to": "AI-C40",
+        "type": "soft",
+        "why": "容灾、锁定和运维负担进入 TCO/路线判断。"
+      },
+      {
+        "from": "AI-C39",
+        "to": "AI-C40",
+        "type": "hard",
+        "why": "演进与自建/托管决策需要平台评估证据支撑。"
+      }
+    ]
+  }
+}

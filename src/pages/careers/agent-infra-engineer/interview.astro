@@ -1,0 +1,125 @@
+---
+import katex from 'katex'
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { interview, careerHref, sourceById, topicTitle, validateCareer, profile, sections } from '../../../lib/careers-infra'
+import { url, topicHref } from '../../../lib/knowledge'
+const report = validateCareer()
+const categories = interview.categories
+const catById = new Map(categories.map((c) => [c.id, c]))
+const renderFormula = (tex: string) => katex.renderToString(tex, { throwOnError: false, displayMode: true, strict: false, trust: false })
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/agent-infra/'), pathLabel: '岗位路径卡 · agent-infra' }
+---
+
+<Shell title="Agent Infra 工程师面试体系" description="36 道 Agent Infra 工程师面试题：基础、原理、推导、场景分析、系统设计与深入追问，覆盖隔离沙箱、租约恢复、配额公平、身份工具网关、可观测 SLO、灾备与自建托管判断。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: 'Agent Infra 工程师', href: careerHref() }, { label: '面试体系' },
+    ]} />
+    <CareerNav active="interview" {...nav} />
+    <CareerMeta section="interview" eyebrow="Agent Infra 工程师 · 职业指南" updated={profile.updated} href={careerHref} title="面试体系：六类题型，36 道深度问题" lead="面试不是背答案，而是展示你能否定义平台/Harness/应用/推理/SRE 边界、解释隔离/快照/租约/fencing/持久执行/身份网关机制、亲手算容量/尾延迟/Cost/SLO/样本量、设计多租户可恢复且可审计的平台，并在攻击、故障、模型扇出与自建/托管间做证据化取舍。每题给出考察意图、结构化参考答案、关键点、追问与常见陷阱；先自己回答，再展开对照。" />
+
+    <section class="career-section">
+      <div class="section-head"><h2>题型结构与评分</h2><small>每类 6 题，覆盖从概念到系统判断</small></div>
+      <div class="career-cat-grid">
+        {categories.map((c) => (
+          <a class="career-cat-card" href={'#cat-' + c.id}>
+            <span>{c.id}</span>
+            <strong>{c.name}</strong>
+            <small>{c.english} · {interview.questions.filter((q) => q.category === c.id).length} 题 · {c.time}</small>
+            <p>{c.goal}</p>
+          </a>
+        ))}
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="面试评分表（可横向滚动）">
+        <table class="career-table">
+          <thead><tr><th>评分维度</th><th>权重</th><th>优秀表现</th><th>常见失分</th></tr></thead>
+          <tbody>
+            {interview.rubric.map((r) => (
+              <tr><th scope="row">{r.dimension}</th><td>{r.weight}</td><td>{r.excellent}</td><td>{r.fail}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div class="career-two">
+        <div class="career-card">
+          <h3>回答结构</h3>
+          <ol class="career-compact">{interview.answerStrategy.map((x) => <li>{x}</li>)}</ol>
+        </div>
+        <div class="career-card muted-card">
+          <h3>常见失误</h3>
+          <ul class="career-compact">{interview.commonMistakes.map((x) => <li>{x}</li>)}</ul>
+        </div>
+      </div>
+    </section>
+
+    {categories.map((c) => (
+      <section class="career-section career-interview-cat" id={'cat-' + c.id}>
+        <div class="career-cat-head">
+          <span>{c.id}</span>
+          <div>
+            <h2>{c.name} <small>{c.english}</small></h2>
+            <p>{c.goal}</p>
+          </div>
+        </div>
+        <div class="career-strategy"><strong>作答策略</strong> {c.strategy}</div>
+        {interview.questions.filter((q) => q.category === c.id).map((q, idx) => (
+          <article class="career-question" id={'q-' + q.id}>
+            <header class="career-q-head">
+              <div class="career-q-meta"><span class="career-id">{q.id}</span><span>{catById.get(q.category)?.name}</span><span>目标 {q.level}</span></div>
+              <h3>{q.title}</h3>
+            </header>
+            <p class="career-q-text">{q.question}</p>
+            <p class="career-q-intent"><strong>考察意图</strong> {q.intent}</p>
+            <details class="career-answer" open={c.id === 'F' && idx === 0}>
+              <summary>查看参考答案、追问与陷阱</summary>
+              <div class="career-answer-body">
+                {q.answer.map((p) => <p>{p}</p>)}
+                {q.formula && <div class="career-formula" set:html={renderFormula(q.formula)} />}
+                <div class="career-keypoints">
+                  <h4>回答必须覆盖</h4>
+                  <ul>{q.keyPoints.map((k) => <li>{k}</li>)}</ul>
+                </div>
+                <div class="career-followups">
+                  <h4>可能追问</h4>
+                  {q.followups.map((f) => (
+                    <div><p class="career-fq">问：{f.q}</p><p><strong>答：</strong>{f.a}</p></div>
+                  ))}
+                </div>
+                <div class="career-pitfalls-inline">
+                  <h4>常见陷阱</h4>
+                  <ul>{q.pitfalls.map((p) => <li>{p}</li>)}</ul>
+                </div>
+                <div class="chip-row" data-pagefind-ignore>
+                  {q.topics.map((t) => <a href={topicHref(t)}>{topicTitle(t)}</a>)}
+                </div>
+                {q.sources?.length > 0 && (
+                  <p class="career-q-sources"><strong>依据</strong> {q.sources.map((id, i) => (
+                    <span>{i > 0 && ' · '}<a href={url('resources/#source-' + id)}>{sourceById.get(id)?.title ?? id}</a></span>
+                  ))}</p>
+                )}
+              </div>
+            </details>
+          </article>
+        ))}
+      </section>
+    ))}
+
+    <section class="career-section career-callout">
+      <div class="section-head"><h2>模拟面试怎么练</h2><small>把答案变成能力</small></div>
+      <ol class="career-numbered">
+        <li><span>01</span><p><strong>限时口述</strong>：先不看答案，用 60 秒给结论+结构，再按追问补细节。先用“任务—约束—取舍”定义问题，再展开机制。</p></li>
+        <li><span>02</span><p><strong>写推导</strong>：D 类题必须手写公式、定义符号、做代入；例如会话 Little 定律容量与预热命中率、租约 GC 陈旧/重叠窗口与 fencing、快照预热/CoW 内存、令牌桶/公平份额、SLO 错误预算/燃烧率、平台升级评估样本量与聚类效应，不能只“知道思路”。</p></li>
+        <li><span>03</span><p><strong>接受追问</strong>：让同伴问“如果旧 worker 停顿后醒来 / 快照克隆泄露随机数或缓存 / 租户扇出拖垮共享池 / MCP 服务器审批后换壳 / 调度器灰度破坏租约 / 区域 A 故障切到 B 会怎样”。</p></li>
+        <li><span>04</span><p><strong>用项目证据回答</strong>：把答案与自己的评估报告、事故复盘、工具契约、上线指标对应；没有证据的结论要标明假设和验证计划。</p></li>
+      </ol>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('matrix')}>能力矩阵</a> <a href={careerHref('outcomes')}>学习成果</a> <a href={careerHref('frontier')}>研究前沿</a>
+    </aside>
+  </div>
+</Shell>

@@ -2,7 +2,7 @@
 
 状态：**已完成四级验收**（2026-12-25）· 范围：`agents` 领域 4 个方向、42 个主题、193 个知识单元（240 个内容页）。
 
-> 2026-12-26 更新：Agent Harness 工程师职业指南回补 3 个深度单元（`agt.harness.loop.co-design`、`agt.harness.eval.attribution`、`agt.harness.eval.disclosure`），当前为 4 个方向 / 42 个主题 / 196 个知识单元（243 个内容页）；新增单元已通过 `theory-report --domain agents --strict` 与 `agents-audit`，覆盖统计见 [coverage.md](coverage.md)。原 193 单元四级验收记录保留。
+> 2026-12-26 更新：Agent Harness 工程师职业指南回补 3 个深度单元（`agt.harness.loop.co-design`、`agt.harness.eval.attribution`、`agt.harness.eval.disclosure`）；随后 Agent Infra 工程师职业指南再回补 3 个深度单元（`agt.infra.runtime.managed-environments`、`agt.infra.scaling.fair-isolation`、`agt.infra.deployment.control-plane`）。当前为 4 个方向 / 42 个主题 / 199 个知识单元（246 个内容页）；新增单元均已通过 `theory-report --domain agents --strict` 与 `agents-audit`（199/199、issues 0），覆盖统计见 [coverage.md](coverage.md)。原 193 单元四级验收记录保留。
 
 ## 目标
 

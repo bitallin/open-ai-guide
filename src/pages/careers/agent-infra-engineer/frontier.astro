@@ -1,0 +1,122 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { frontier, careerHref, sourceById, capabilityById, topicTitle, profile, sections } from '../../../lib/careers-infra'
+import { url, topicHref } from '../../../lib/knowledge'
+const statusClass: Record<string, string> = { mainstream: 'st-main', pilot: 'st-pilot', watch: 'st-watch' }
+const counts = {
+  mainstream: frontier.frontier.filter((f) => f.status === 'mainstream').length,
+  pilot: frontier.frontier.filter((f) => f.status === 'pilot').length,
+  watch: frontier.frontier.filter((f) => f.status === 'watch').length,
+}
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/agent-infra/'), pathLabel: '岗位路径卡 · agent-infra' }
+---
+
+<Shell title="Agent Infra 研究前沿" description="2025–2026 Agent Infra 研究前沿：隔离引擎安全测量、托管/自托管运行时、长时有状态会话与迁移、身份委托与 MCP 工具供应链、租户公平与缓存隔离、Agent 可观测/SLO、平台评估与可移植性。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: 'Agent Infra 工程师', href: careerHref() }, { label: '研究前沿' },
+    ]} />
+    <CareerNav active="frontier" {...nav} />
+    <CareerMeta section="frontier" eyebrow="Agent Infra 工程师 · 职业指南" updated={profile.updated} href={careerHref} title="研究前沿：把论文与产品发布变成可检验的判断" lead={frontier.thesis} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>10 个前沿专题</h2><small>主流验证 {counts.mainstream} · 规模试点 {counts.pilot} · 观察探索 {counts.watch}</small></div>
+      <div class="career-frontier-legend">
+        <span class="status-pill st-main">主流</span><span>已有大规模生产/开放验证，进入常规决策。</span>
+        <span class="status-pill st-pilot">规模试点</span><span>有前景证据，但需在团队负载下验证收益/风险。</span>
+        <span class="status-pill st-watch">观察</span><span>早期或替代路线，保持低成本学习与试点。</span>
+      </div>
+      <div class="career-frontier-grid">
+        {frontier.frontier.map((f, i) => (
+          <article class="career-frontier-card" id={f.id}>
+            <header>
+              <span class="career-frontier-num">{String(i + 1).padStart(2, '0')}</span>
+              <div><h2>{f.title}</h2><span class={`status-pill ${statusClass[f.status]}`}>{f.statusLabel}</span></div>
+            </header>
+            <p class="career-frontier-q">{f.question}</p>
+            <div class="career-frontier-block">
+              <h3>发生了什么</h3>
+              <p>{f.whatChanged}</p>
+            </div>
+            <div class="career-frontier-block">
+              <h3>证据</h3>
+              <ul class="career-evidence-list">
+                {f.evidence.map((e) => (
+                  <li><a href={url('resources/#source-' + e.source)}>{sourceById.get(e.source)?.title ?? e.source}</a><span>{sourceById.get(e.source)?.year}</span><p>{e.claim}</p></li>
+                ))}
+              </ul>
+            </div>
+            <div class="career-frontier-two">
+              <div>
+                <h3>对岗位意味着什么</h3>
+                <ul>{f.implications.map((x) => <li>{x}</li>)}</ul>
+              </div>
+              <div>
+                <h3>开放问题</h3>
+                <ul>{f.openQuestions.map((x) => <li>{x}</li>)}</ul>
+              </div>
+            </div>
+            <div class="career-frontier-two">
+              <div>
+                <h3>观察信号</h3>
+                <ul>{f.signals.map((x) => <li>{x}</li>)}</ul>
+              </div>
+              <div>
+                <h3>上手练习</h3>
+                <ul>{f.practice.map((x) => <li>{x}</li>)}</ul>
+              </div>
+            </div>
+            <div class="chip-row" data-pagefind-ignore>
+              {f.topics.map((t) => <a href={topicHref(t)}>{topicTitle(t)}</a>)}
+            </div>
+            <div class="chip-row" data-pagefind-ignore>
+              {f.capabilities.map((id) => <a href={careerHref('competency') + '#cap-' + id}>{id.replace('AI-', '')} {capabilityById.get(id)?.title}</a>)}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>持续学习回路</h2><small>每季度跑一遍，而不是收藏链接</small></div>
+      <ol class="career-flow">
+        {frontier.learningLoop.map((x, i) => (
+          <li>
+            <div class="career-flow-head"><span>{String(i + 1).padStart(2, '0')}</span><h3>{x.step}</h3></div>
+            <p>{x.detail}</p>
+            <p class="career-signal"><strong>产出</strong> {x.output}</p>
+          </li>
+        ))}
+      </ol>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>信息源</th><th>重点</th><th>节奏</th></tr></thead>
+          <tbody>
+            {frontier.sourceTracks.map((t) => (
+              <tr><th scope="row">{t.name}</th><td>{t.items}</td><td>{t.cadence}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section career-callout">
+      <div class="section-head"><h2>技术判断的五个问题</h2><small>读任何沙箱引擎、托管平台、调度/缓存论文或安全公告前先问</small></div>
+      <ol class="career-numbered">
+        <li><span>01</span><p>它改善的是隔离边界、启动/恢复、租户公平、可靠性、单位成本还是合规证据？基线是否固定引擎/负载/租户风险/区域与 SLO？</p></li>
+        <li><span>02</span><p>证据来自哪些租户/负载/引擎版本，是否包含爆发、长尾、对抗与故障注入？有没有独立复现与隔离/CVE 数据？</p></li>
+        <li><span>03</span><p>收益是否在端到端指标（每租户 P99 启动/恢复、公平份额、单位成功成本、隔离事件、SLO）上成立，而非微基准或演示？</p></li>
+        <li><span>04</span><p>采用它会引入哪些供应链/逃逸/跨租户风险、厂商锁定、数据驻留与运维负担？控制面或数据面断连时能否降级/退出？</p></li>
+        <li><span>05</span><p>什么安全/公平/成本/恢复证据会让我们停止试点或回退？什么信号才允许扩大租户范围与区域？</p></li>
+      </ol>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('evolution')}>技术演进</a> <a href={careerHref('interview')}>面试体系</a> <a href={url('resources/')}>研究资料库</a>
+    </aside>
+  </div>
+</Shell>

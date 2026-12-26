@@ -1,0 +1,140 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { model, learning, careerHref, topicTitle, validateCareer, profile, sections } from '../../../lib/careers-infra'
+import { url, topicHref, topic, pathById } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const rank: Record<string, number> = { must: 0, focus: 1, advanced: 2, elective: 3 }
+const topicWeight = new Map<string, { importance: string; caps: string[] }>()
+for (const d of model.domains) for (const m of d.modules) for (const c of m.capabilities) for (const t of c.topics) {
+  const cur = topicWeight.get(t)
+  if (!cur) topicWeight.set(t, { importance: c.importance, caps: [c.id] })
+  else {
+    if (rank[c.importance] < rank[cur.importance]) cur.importance = c.importance
+    if (!cur.caps.includes(c.id)) cur.caps.push(c.id)
+  }
+}
+const grouped = Object.entries(model.importanceDefinitions).map(([id, v]) => ({
+  id, ...v,
+  caps: model.domains.flatMap((d) => d.modules.flatMap((m) => m.capabilities)).filter((c) => c.importance === id),
+}))
+const domainTopics = model.domains.map((d) => {
+  const caps = d.modules.flatMap((m) => m.capabilities)
+  const topics = [...new Set(caps.flatMap((c) => c.topics))]
+  return { d, topics, units: topics.reduce((n, t) => n + topic(t).units.length, 0) }
+})
+const maxTopics = Math.max(...domainTopics.map((x) => x.topics.length))
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/agent-infra/'), pathLabel: '岗位路径卡 · agent-infra' }
+---
+
+<Shell title="Agent Infra 工程师知识树" description="Agent Infra 工程师的完整知识子树：必学、重点、进阶与选修，逐项对应全站唯一知识主题与能力。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: 'Agent Infra 工程师', href: careerHref() }, { label: '知识树' },
+    ]} />
+    <CareerNav active="knowledge-tree" {...nav} />
+    <CareerMeta section="knowledge-tree" eyebrow="Agent Infra 工程师 · 职业指南" updated={profile.updated} href={careerHref} title="岗位知识树" lead={`岗位需要 ${s.topics} 个知识主题、${s.units} 个知识单元，全部来自全站唯一归属的知识页面。这里不复制正文，而是说明每块知识为什么属于 Agent Infra 岗位、重要程度如何、与哪些能力对应，以及按什么顺序进入。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>四类知识，四种投入策略</h2><small>必学保底，重点形成区分度，进阶与选修按方向展开</small></div>
+      <div class="career-importance-grid">
+        {grouped.map((g) => (
+          <article class={`career-importance-card imp-card-${g.id}`}>
+            <div class="career-imp-head"><span class={`imp-badge imp-${g.id}`}>{g.title}</span><strong>{g.caps.length} 项能力</strong></div>
+            <p>{g.definition}</p>
+            <ul>
+              {g.caps.slice(0, 6).map((c) => <li><a href={careerHref('competency') + '#cap-' + c.id}>{c.title}</a></li>)}
+              {g.caps.length > 6 && <li class="career-more">另有 {g.caps.length - 6} 项，见能力模型</li>}
+            </ul>
+          </article>
+        ))}
+      </div>
+      <p class="career-note">Agent Infra 岗位的“必学”覆盖平台/Harness 契约、会话生命周期、Linux 隔离与引擎选型、工作区/制品、状态模型/事件日志、幂等/持久执行、队列/租约/fencing、取消/抢占、多租户隔离、配额/公平、扩缩容、身份委托/凭证代理、网络隔离、工具注册、威胁建模、供应链、隐私审计、trace 与 SLO；它们构成多租户执行平台的底线。“重点”形成区分度：快照/预热、启动与主机运行时、备份灾备、会话亲和、容量/尾延迟/成本、MCP 网关、运行时检测、灰度/schema 迁移、灾备事故与平台评估。“进阶”与“选修”按成本经济、自建/托管与 Coding/Computer-Use/实时领域环境展开。</p>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>覆盖分布</h2><small>按能力领域统计去重后的主题与知识单元</small></div>
+      <div class="career-bars" role="img" aria-label="各能力领域关联的知识主题数量">
+        {domainTopics.map(({ d, topics }) => (
+          <div class="career-bar-row">
+            <span class="career-bar-label">{d.short}</span>
+            <span class="career-bar-track"><i style={`width:${Math.round((topics.length / maxTopics) * 100)}%`}></i></span>
+            <span class="career-bar-value">{topics.length} 主题</span>
+          </div>
+        ))}
+      </div>
+      <p class="career-note">一个主题可被多项能力复用（如租约/fencing 同时支撑队列、恢复与多租户公平；可观测性同时支撑 SLO、成本与安全检测），因此按能力汇总后会大于 {s.topics} 个去重主题。岗位路径 <a href={url('paths/agent-infra/')}>{pathById.get('agent-infra')?.title}</a> 覆盖全部主题（含先修闭包）。</p>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>完整知识子树</h2><small>领域 → 模块 → 能力 → 主题；可展开查看</small></div>
+      <div class="career-tree">
+        {domainTopics.map(({ d, topics, units }, i) => (
+          <details class="career-tree-domain" open={i === 0}>
+            <summary>
+              <span class="career-tree-index">{String(i + 1).padStart(2, '0')}</span>
+              <span class="career-tree-title"><strong>{d.title}</strong><small>{topics.length} 主题 · {units} 单元 · {d.modules.length} 模块</small></span>
+              <span class="career-tree-question">{d.question}</span>
+            </summary>
+            <div class="career-tree-body">
+              <p>{d.summary}</p>
+              {d.modules.map((m) => (
+                <div class="career-tree-module">
+                  <h3>{m.title}</h3>
+                  <p class="career-tree-mq">{m.question}</p>
+                  {m.capabilities.map((c) => (
+                    <div class="career-tree-cap">
+                      <div class="career-tree-caphead">
+                        <a href={careerHref('competency') + '#cap-' + c.id}><span class="career-id">{c.id}</span> {c.title}</a>
+                        <span class={`imp-badge imp-${c.importance}`}>{model.importanceDefinitions[c.importance].title}</span>
+                      </div>
+                      <p>{c.objective}</p>
+                      <div class="chip-row" data-pagefind-ignore>
+                        {c.topics.map((t) => <a href={topicHref(t)}>{topicTitle(t)}</a>)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>按学习阶段进入</h2><small>知识顺序服从能力依赖，不按框架文档目录</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>阶段</th><th>主题目标</th><th>能力</th><th>主要知识入口</th></tr></thead>
+          <tbody>
+            {learning.stages.map((st) => {
+              const topics = [...new Set((st.capabilities.map((id) => model.domains.flatMap((d) => d.modules.flatMap((m) => m.capabilities)).find((c) => c.id === id)?.topics ?? []).flat()))]
+              return (
+                <tr>
+                  <th scope="row"><a href={careerHref('outcomes') + '#' + st.id}>{st.id} · {st.title}</a></th>
+                  <td>{topics.length} 主题 / {topics.reduce((n, t) => n + topic(t).units.length, 0)} 单元</td>
+                  <td>{st.capabilities.map((id, i) => <span>{i > 0 && '、'}<a href={careerHref('competency') + '#cap-' + id}>{id.replace('AI-', '')}</a></span>)}</td>
+                  <td class="career-chip-cell"><div class="chip-row">{topics.slice(0, 6).map((t) => <a href={topicHref(t)}>{topicTitle(t)}</a>)}</div>{topics.length > 6 && <small>等 {topics.length} 个主题</small>}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section career-callout">
+      <div class="section-head"><h2>知识如何共同解决问题</h2><small>不要孤立背知识点</small></div>
+      <p>本页主题在六个真实平台场景中被组合使用：宿主节点宕机后的会话续跑与未知写入、单租户扇出拖垮共享池、间接注入经工具与出网外泄数据、MCP 服务器审批后换壳、调度器灰度导致 P99/成本/重复租约、区域 A 故障切到 B 并恢复长时会话。每个场景都给出能力链、动作与输出，见 <a href={careerHref('roadmap')}>学习路线</a> 的剧本与 <a href={careerHref() + '#workflow'}>岗位全景</a>。</p>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('competency')}>能力模型</a> <a href={careerHref('prerequisites')}>先修图</a> <a href={careerHref('matrix')}>能力矩阵</a> <a href={url('learn/')}>全站知识地图</a>
+    </aside>
+  </div>
+</Shell>

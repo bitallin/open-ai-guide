@@ -1,0 +1,405 @@
+{
+  "updated": "2026-12-26",
+  "premise": "Agent Infra 的演进，是把“在服务器上跑 Agent 脚本”逐步变成多租户、可隔离、可恢复、可审计、可计量的托管执行平台。主线依次是机器虚拟化与容器隔离 → 代码沙箱服务 → 长时状态/持久执行与多租户 → 托管 Agent 运行时与身份/工具网关 → 隔离安全测量与供应链硬化 → 可迁移会话、成本感知调度与可移植平台；每一代解决旧瓶颈，也把瓶颈推向租户公平、数据边界、供应链与单位经济。旧路线并未消失，而是在风险、延迟、成本与合规约束下并行采用。",
+  "eras": [
+    {
+      "id": "E1",
+      "period": "2019–2022",
+      "title": "容器隔离、轻量虚拟化与持久工作流底座",
+      "question": "如何安全运行不可信代码，并在进程崩溃后不丢多步任务？",
+      "driver": "云原生容器与 Kubernetes 普及；函数计算需要高密度、强隔离与快速启动；微服务与数据管线需要可靠长流程。",
+      "shift": "namespace/cgroup/seccomp 与镜像/编排成为默认执行底座；Firecracker 将 microVM 启动压低到百毫秒级；Temporal 等工作流把重试、定时器、状态历史变成平台原语；PostgreSQL 事务与发件箱成为一致性基础。",
+      "roleImplication": "工程师开始同时需要 Linux 隔离、虚拟化、集群调度与有状态工作流基础；但 Agent 尚未成为独立负载，能力更多分散在云平台与工作流团队。",
+      "capabilities": [
+        "AI-C04",
+        "AI-C05",
+        "AI-C10",
+        "AI-C15",
+        "AI-C16"
+      ],
+      "topics": [
+        "fnd.eng.os",
+        "agt.infra.runtime",
+        "agt.infra.workspace",
+        "agt.infra.scheduling",
+        "agt.infra.persistence"
+      ],
+      "sources": [
+        "firecracker-nsdi20",
+        "nist-container-guide",
+        "k8s-docs",
+        "k8s-leases",
+        "temporal-docs",
+        "postgres-isolation",
+        "postgres-mvcc"
+      ]
+    },
+    {
+      "id": "E2",
+      "period": "2023–2024",
+      "title": "代码沙箱服务化与早期 Agent 平台",
+      "question": "Agent 要写代码、跑命令、访问文件，如何把沙箱、模板、快照与配额封装成 API？",
+      "driver": "代码解释器、编码 Agent 与浏览器自动化兴起；每个应用自建容器池成本高、隔离与清理难；开发者需要可嵌入的远程执行环境。",
+      "shift": "E2B、Daytona 等把沙箱生命周期、模板/镜像、文件系统、快照、网络与密钥管理做成托管 API；gVisor/Kata/microVM 成为不同隔离档位；OpenTelemetry 开始统一模型/工具调用观测；工具调用与 schema 治理成为平台接口。",
+      "roleImplication": "岗位从“会运维集群”转向“设计执行环境 API 与租户隔离”；需要理解沙箱产品边界、工作区、启动性能、配额与开发者体验。",
+      "capabilities": [
+        "AI-C03",
+        "AI-C06",
+        "AI-C08",
+        "AI-C15",
+        "AI-C21",
+        "AI-C28",
+        "AI-C34"
+      ],
+      "topics": [
+        "agt.infra.runtime",
+        "agt.infra.workspace",
+        "agt.infra.scaling",
+        "agt.infra.tools",
+        "agt.infra.observability",
+        "agt.harness.tools"
+      ],
+      "sources": [
+        "e2b-docs",
+        "daytona-docs",
+        "gvisor-docs",
+        "firecracker-docs",
+        "kata-containers",
+        "otel-genai",
+        "mcp-arch"
+      ]
+    },
+    {
+      "id": "E3",
+      "period": "2024–2025",
+      "title": "长时会话、持久执行与多租户公平",
+      "question": "Agent 任务从秒级变成分钟/小时/天，多租户并发与工具调用如何不丢状态、不重复副作用、不互相拖垮？",
+      "driver": "长时 Coding/研究/自动化任务暴露崩溃续跑、上下文/状态外置、超时重试与长尾容量问题；MCP 让工具生态快速扩张，也把恶意服务器与越权调用带入平台；多 Agent/扇出放大突发。",
+      "shift": "持久执行从工作流扩展到 Agent 会话；检查点/事件日志/幂等键与未决动作对账成为恢复核心；Kueue 等队列/配额与 KEDA 弹性原语进入平台；MCP 网关、策略即代码与凭证代理开始集中化；事件、trace 与审计被要求串起全链路。",
+      "roleImplication": "平台工程师需要把“至少一次、状态一致、租户公平、工具权限”同时纳入设计；安全与可靠性从附加项变成上线门槛。",
+      "capabilities": [
+        "AI-C02",
+        "AI-C11",
+        "AI-C12",
+        "AI-C13",
+        "AI-C17",
+        "AI-C18",
+        "AI-C19",
+        "AI-C25",
+        "AI-C26",
+        "AI-C28",
+        "AI-C29",
+        "AI-C33",
+        "AI-C36"
+      ],
+      "topics": [
+        "agt.infra.persistence",
+        "agt.harness.recovery",
+        "agt.infra.scheduling",
+        "agt.infra.scaling",
+        "agt.infra.tools",
+        "agt.infra.security",
+        "agt.infra.observability",
+        "agt.harness.protocols"
+      ],
+      "sources": [
+        "temporal-docs",
+        "restate-docs",
+        "dbos-docs",
+        "inngest-docs",
+        "mcp-spec",
+        "mcp-security-survey-2025",
+        "mcp-faults-2026",
+        "kueue-docs",
+        "keda-docs",
+        "k8s-networkpolicy",
+        "langfuse-docs"
+      ]
+    },
+    {
+      "id": "E4",
+      "period": "2025–2026",
+      "title": "托管 Agent 运行时、自托管数据面与身份原语",
+      "question": "能否把 Environment、Session、Events、Vault、Memory、预算与自托管 worker 做成跨模型/跨部署稳定的平台 API？",
+      "driver": "企业要求 Agent 可托管又满足数据驻留/自带云；模型与 Harness 快速换代，需要稳定原语隔离变化；Agent 代表用户访问外部系统，身份委托与撤销成为刚需。",
+      "shift": "Managed Agents 类平台把 Agent/Environment/Session/Events 作为核心对象，支持托管云沙箱与客户 Kubernetes/runc 自托管 worker、暂停/恢复/备份、预算与风险检测；SPIFFE/OAuth token exchange 与工具网关成为身份链路组件；Kubernetes Operator/Lease 支撑声明式控制面；OTel GenAI 覆盖 Agent/MCP。",
+      "roleImplication": "平台工程师要设计控制面/数据面分离、租户与身份契约、版本偏差与自托管兼容矩阵；只会在单一云上搭沙箱已不够。",
+      "capabilities": [
+        "AI-C01",
+        "AI-C02",
+        "AI-C06",
+        "AI-C07",
+        "AI-C18",
+        "AI-C20",
+        "AI-C21",
+        "AI-C25",
+        "AI-C26",
+        "AI-C29",
+        "AI-C34",
+        "AI-C36",
+        "AI-C37",
+        "AI-C40"
+      ],
+      "topics": [
+        "agt.infra.runtime",
+        "agt.infra.persistence",
+        "agt.infra.tools",
+        "agt.infra.security",
+        "agt.infra.deployment",
+        "agt.infra.scaling",
+        "agt.infra.observability",
+        "agt.harness.loop",
+        "agt.harness.recovery"
+      ],
+      "sources": [
+        "anthropic-managed-agents-docs",
+        "anthropic-long-harness",
+        "e2b-docs",
+        "spiffe-overview",
+        "rfc9728",
+        "rfc8693",
+        "k8s-operator",
+        "k8s-leases",
+        "otel-genai",
+        "otel-genai-repo"
+      ]
+    },
+    {
+      "id": "E5",
+      "period": "2025–2026",
+      "title": "隔离引擎安全测量、供应链与运行时硬化",
+      "question": "如何证明隔离边界真的有效、工具/镜像/MCP 服务器没被投毒，并在事故中检测、隔离与取证？",
+      "driver": "Agent 能测试自身执行边界，攻击者可通过网页/文档/工具输出驱动越权；容器/microVM 的 CVE、补丁节奏与泄露风险差异难以从架构图判断；MCP 服务器与工具描述成为新的攻击面。",
+      "shift": "出现对 AI 代码沙箱的引擎级安全比较与机密容器研究；SBOM/SLSA/Sigstore 与策略即代码进入工具/服务器供应链；TOCTOU/审批后换壳、工具过权与协议故障被系统研究；运行时检测与分层隔离响应成为安全平台基线。",
+      "roleImplication": "工程师要以证据而非标签谈隔离，能把威胁模型落实为强制点与检测/取证；安全、平台与供应链团队必须共同治理，而非把安全交给提示或签字。",
+      "capabilities": [
+        "AI-C04",
+        "AI-C05",
+        "AI-C18",
+        "AI-C26",
+        "AI-C27",
+        "AI-C28",
+        "AI-C29",
+        "AI-C30",
+        "AI-C31",
+        "AI-C32",
+        "AI-C33",
+        "AI-C39"
+      ],
+      "topics": [
+        "agt.infra.runtime",
+        "agt.infra.security",
+        "agt.infra.tools",
+        "agt.infra.observability",
+        "agt.infra.deployment",
+        "agt.harness.permissions",
+        "ev.safe.control",
+        "ev.safe.privacy"
+      ],
+      "sources": [
+        "ai-code-sandboxes-2026",
+        "shielded-containers-2026",
+        "gvisor-docs",
+        "firecracker-docs",
+        "slsa",
+        "sigstore-docs",
+        "toolpriv-2026",
+        "mcp-faults-2026",
+        "opa-docs",
+        "nist-sp-800-61r3"
+      ]
+    },
+    {
+      "id": "E6",
+      "period": "2026 →",
+      "title": "可迁移有状态会话、成本感知调度与多云端可移植平台",
+      "question": "会话能否跨节点/区域/云迁移，调度与隔离能否同时满足 SLO、公平与单位经济，平台能否不被单一供应商锁定？",
+      "driver": "长时 Agent 会话价值上升而故障与突发不可预测；推理/沙箱/存储/带宽成本叠加；企业要求多区域、数据驻留与退出方案；模型/Harness 迭代要求平台原语可复用。",
+      "shift": "快照/检查点恢复与事件重放向可迁移会话演进；公平队列、隔离等级与缓存隔离被纳入多租户调度；缓存/推理/SLA 的尾延迟与成本成为联合优化对象；观测/评估/审计数据反馈到发布与预算；Kubernetes 声明式控制面 + 稳定平台 API 支持自托管/多云端。",
+      "roleImplication": "高级/专家工程师需要在隔离、可靠性、合规、成本与组织能力间做可审计取舍，并把退出条件、版本兼容和迁移演练写进架构。",
+      "capabilities": [
+        "AI-C06",
+        "AI-C07",
+        "AI-C14",
+        "AI-C20",
+        "AI-C21",
+        "AI-C22",
+        "AI-C23",
+        "AI-C24",
+        "AI-C34",
+        "AI-C35",
+        "AI-C37",
+        "AI-C38",
+        "AI-C39",
+        "AI-C40"
+      ],
+      "topics": [
+        "agt.infra.runtime",
+        "agt.infra.workspace",
+        "agt.infra.scaling",
+        "agt.infra.scheduling",
+        "agt.infra.deployment",
+        "agt.infra.observability",
+        "agt.infra.persistence",
+        "sys.inf.distributed",
+        "ev.eval.agent"
+      ],
+      "sources": [
+        "anthropic-managed-agents-docs",
+        "kueue-docs",
+        "keda-docs",
+        "firecracker-snapshot-docs",
+        "gvisor-checkpoint-restore",
+        "cacheprobe-2026",
+        "auditing-prompt-caching-2025",
+        "hal-2025",
+        "k8s-operator"
+      ]
+    }
+  ],
+  "threads": [
+    {
+      "id": "T1",
+      "title": "隔离路线：共享内核容器 → 用户态内核 → microVM / 机密容器 → 托管与自托管混合",
+      "summary": "隔离并非从容器单线升级到 VM：共享内核容器密度高但逃逸影响大，gVisor 在用户态实现 syscall 接口，Firecracker/Kata 用独立内核换更强边界，机密容器再引入硬件信任根。生产平台通常按租户/任务风险分级，并把托管与自托管数据面统一在 API 之后。",
+      "evidence": "Firecracker NSDI'20 报告约 125 ms 启动与 <5 MiB VMM 内存；gVisor 文档描述 Sentry/systrap/KVM 与兼容性边界；2026 年 AI Code Sandboxes 比较攻击面/CVE/补丁节奏/泄露；ARM CCA 机密容器研究探索硬件信任根；Managed Agents/自托管 worker 暴露不同环境差异。",
+      "capabilities": [
+        "AI-C04",
+        "AI-C05",
+        "AI-C06",
+        "AI-C18",
+        "AI-C32"
+      ],
+      "topics": [
+        "agt.infra.runtime",
+        "agt.infra.security",
+        "agt.infra.scaling",
+        "agt.infra.deployment"
+      ],
+      "sources": [
+        "firecracker-nsdi20",
+        "gvisor-docs",
+        "kata-containers",
+        "ai-code-sandboxes-2026",
+        "shielded-containers-2026",
+        "anthropic-managed-agents-docs"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "状态与恢复路线：临时容器 + 日志 → 工作流引擎 → 事件日志/检查点 → 可迁移有状态会话",
+      "summary": "最初平台只把容器当一次性执行器，恢复靠重跑；工作流引擎把活动与重试持久化；Agent 长时任务进一步需要事件日志、检查点、幂等对账与可迁移会话。无论哪种路线，外部副作用都只能靠幂等、查询/对账与补偿，而不是单靠引擎。",
+      "evidence": "Temporal/Restate/DBOS/Inngest 提供耐久执行/重放/版本化；Firecracker Snapshotting 与 gVisor Checkpoint/Restore 保存执行状态；Managed Agents 支持长时会话暂停/恢复/备份；事件溯源与状态外置支撑重调度。",
+      "capabilities": [
+        "AI-C02",
+        "AI-C10",
+        "AI-C11",
+        "AI-C12",
+        "AI-C13",
+        "AI-C14",
+        "AI-C20",
+        "AI-C38"
+      ],
+      "topics": [
+        "agt.infra.persistence",
+        "agt.harness.recovery",
+        "agt.infra.runtime",
+        "agt.infra.workspace",
+        "agt.infra.scaling",
+        "agt.infra.deployment"
+      ],
+      "sources": [
+        "temporal-docs",
+        "restate-docs",
+        "dbos-docs",
+        "firecracker-snapshot-docs",
+        "gvisor-checkpoint-restore",
+        "anthropic-managed-agents-docs",
+        "postgres-isolation"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "调度与资源路线：静态集群/配额 → 队列/租约/扩缩 → 公平队列与隔离等级 → 成本感知与跨云调度",
+      "summary": "早期平台按节点池和固定配额分配资源；随后用队列/租约/fencing 解决任务所有权与接管，用 KEDA/集群自动扩缩应对负载；多租户后需要层级配额、公平队列、准入、噪声邻居与侧信道隔离；进一步把启动/预热/会话亲和/跨区流量与成本、SLO 联合优化。",
+      "evidence": "Kubernetes Lease/Kueue/KEDA 提供协调、排队与扩缩原语但不等于 Agent 调度语义；agent 扇出让突发与公平问题放大；缓存隔离审计与隔离溢价研究揭示共享缓存/CoW 风险；托管平台把容量、预算与多租户隔离写进岗位。",
+      "capabilities": [
+        "AI-C15",
+        "AI-C16",
+        "AI-C17",
+        "AI-C18",
+        "AI-C19",
+        "AI-C20",
+        "AI-C21",
+        "AI-C22",
+        "AI-C23",
+        "AI-C24"
+      ],
+      "topics": [
+        "agt.infra.scheduling",
+        "agt.infra.scaling",
+        "agt.infra.runtime",
+        "agt.infra.observability",
+        "sys.inf.serving"
+      ],
+      "sources": [
+        "k8s-leases",
+        "kueue-docs",
+        "keda-docs",
+        "cacheprobe-2026",
+        "auditing-prompt-caching-2025",
+        "anthropic-managed-agents-docs",
+        "ai-code-sandboxes-2026"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "控制与信任路线：网络边界/最小权限 → 凭证代理与身份委托 → 工具/MCP 供应链 → SLO/审计/评估闭环",
+      "summary": "安全早年依赖网络隔离与静态最小权限；Agent 代表用户访问外部系统后，需要工作负载/Agent 身份、委托链、短期凭证与撤销；工具与 MCP 服务器成为可执行供应链，需要版本固定、审批后重审与网关策略；最终用 SLO、审计、评估与事故演练证明控制在真实负载和攻击下成立。",
+      "evidence": "SPIFFE/OAuth token exchange/RFC 9728 与 MCP 规范支撑身份与工具接入；MCP 安全综述、MCP Faults、ToolPriv 与 MCP Exposed 揭示协议/工具风险；SLSA/Sigstore/OPA 提供制品与策略基础；OTel GenAI、Managed Agents 风险检测与 SRE 事故框架支撑证据闭环。",
+      "capabilities": [
+        "AI-C25",
+        "AI-C26",
+        "AI-C27",
+        "AI-C28",
+        "AI-C29",
+        "AI-C30",
+        "AI-C31",
+        "AI-C32",
+        "AI-C33",
+        "AI-C34",
+        "AI-C35",
+        "AI-C36",
+        "AI-C38",
+        "AI-C39"
+      ],
+      "topics": [
+        "agt.infra.security",
+        "agt.infra.tools",
+        "agt.infra.observability",
+        "agt.harness.permissions",
+        "agt.harness.protocols",
+        "agt.infra.deployment"
+      ],
+      "sources": [
+        "spiffe-overview",
+        "rfc8693",
+        "rfc9728",
+        "mcp-spec",
+        "mcp-security-survey-2025",
+        "mcp-faults-2026",
+        "toolpriv-2026",
+        "slsa",
+        "sigstore-docs",
+        "otel-genai",
+        "anthropic-managed-agents-docs"
+      ]
+    }
+  ],
+  "readingMethod": [
+    "先问“旧瓶颈是什么、哪条约束变了”，再看新机制；不把“微VM/事件日志/托管平台”当普适答案，比较隔离、启动、成本、兼容性与运维负担。",
+    "把厂商文档、同行评议/预印本与你的用例分开：Firecracker 数字、预印本安全比较、产品 API 文档的证据类型不同；引用时注明版本、硬件/配置与日期。",
+    "沿数据流检查边界：代码从哪里来、在哪个隔离域执行、用什么身份和凭证、访问哪些网络/工具、状态落到哪、谁审计；任何“仅靠提示/策略文档”的控制都标红。",
+    "每条演进判断都写退出条件：在什么负载、租户风险、SLO、成本或合规线下旧路线仍更优；何时重审模型/Harness/引擎/供应商假设。"
+  ]
+}
