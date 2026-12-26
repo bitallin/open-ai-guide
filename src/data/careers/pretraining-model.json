@@ -1,0 +1,774 @@
+{
+  "updated": "2026-12-25",
+  "importanceDefinitions": {
+    "must": {
+      "title": "必学",
+      "definition": "所有预训练工程师在独立工作前都应达到。构成本岗位不可替代的知识底座，缺失会直接导致错误决策或无法独立交付。"
+    },
+    "focus": {
+      "title": "重点",
+      "definition": "区分普通执行者与高级工程师的主战场。要求至少理解机制，并在 L3 能独立设计、权衡和复盘。"
+    },
+    "advanced": {
+      "title": "进阶",
+      "definition": "面向高级/专家或特定技术路线。用于理解前沿、评估新方案与拓展技术边界，不要求初级全覆盖。"
+    },
+    "elective": {
+      "title": "选修",
+      "definition": "按团队方向选择：研究型、多模态/领域模型或长期技术规划。用于形成个人差异化，不作为统一门槛。"
+    }
+  },
+  "levels": [
+    {
+      "id": "L1",
+      "name": "起步",
+      "alias": "初级 / 校招 / 转岗初期",
+      "scope": "在明确任务与评审下完成一个组件或小规模实验；理解概念边界并能复现。",
+      "autonomy": "需要指导与代码/实验评审，遇到异常先按清单上报。",
+      "deliverable": "可复现的小实验、单元级分析、清晰的实验记录。",
+      "evidence": "能解释核心公式与机制；能在 1–8 卡规模完成受控训练并正确报告 loss、吞吐与显存；能指出自己结果的局限。",
+      "boundary": "不独立承担大规模训练配方或发布决策。"
+    },
+    {
+      "id": "L2",
+      "name": "独立",
+      "alias": "中级工程师",
+      "scope": "独立负责一个模块或子项目（如分词器评估、数据配比消融、并行配置、稳定性监控），并对结果负责。",
+      "autonomy": "在既定目标下自主拆解，能识别需要升级的风险并给出方案选项。",
+      "deliverable": "可复现实验、模块级配方、故障定位报告、对团队可用的工具或评估。",
+      "evidence": "能设计控制变量的消融；能从 loss/梯度/吞吐/数据证据定位常见问题；能交付让别人复跑的配置与报告。",
+      "boundary": "跨阶段架构/数据/系统的大取舍仍需 L3/L4 把关。"
+    },
+    {
+      "id": "L3",
+      "name": "高级",
+      "alias": "Senior / 技术负责人",
+      "scope": "对一个基座训练阶段或跨模块目标负责（如 7B+ 模型的训练配方、数据配方、长上下文阶段或性能达标）。",
+      "autonomy": "把模糊目标转成可执行计划；在数据、算法、系统约束间做权衡并处理生产事故。",
+      "deliverable": "阶段训练方案、规模化消融与外推、事故复盘、跨团队接口与评审标准。",
+      "evidence": "能预测并解释规模变化下的趋势；能主导一次完整训练或关键阶段；能指导 L1/L2 并质疑不充分证据。",
+      "boundary": "组织级技术战略、跨代架构与投资决策通常由 L4 负责。"
+    },
+    {
+      "id": "L4",
+      "name": "专家",
+      "alias": "Staff / Principal / 方向负责人",
+      "scope": "定义跨模型、跨团队的技术方向与标准；对长期能力路线、平台边界和重大投入负责。",
+      "autonomy": "在高度不确定下设定问题、取舍与停止条件；能改变组织的工作方式。",
+      "deliverable": "多代模型/平台战略、技术标准、关键难题突破、人才与评审体系。",
+      "evidence": "能判断哪些前沿值得投入、哪些证据会改变路线；能建立可复用的评估/训练/可靠性体系并影响多个团队。",
+      "boundary": "级别称谓与年限因公司而异；以责任范围、决策影响和可验证成果判断，不以头衔或年限替代。"
+    }
+  ],
+  "ratingScale": [
+    { "value": 0, "label": "不要求", "meaning": "该级别无需具备，了解名词即可。" },
+    { "value": 1, "label": "认知", "meaning": "能解释是什么、为什么重要，能在提示下识别相关风险。" },
+    { "value": 2, "label": "应用", "meaning": "能独立在具体任务中正确使用，完成分析、实现或决策支持。" },
+    { "value": 3, "label": "主导", "meaning": "能设计方法、处理边界与冲突，对跨模块结果负责并指导他人。" },
+    { "value": 4, "label": "引领", "meaning": "能定义标准、判断长期方向，在组织或领域层面解决开放问题。" }
+  ],
+  "domains": [
+    {
+      "id": "foundations",
+      "title": "数学、优化与训练科学",
+      "short": "基础建模",
+      "question": "如何用数学语言描述“模型在预测什么、为什么能泛化、怎样才算更好”？",
+      "summary": "把语言建模目标、概率统计、反向传播、优化动态和实验推断连成一套可证伪的训练科学。它决定你能否从公式推导现象、从噪声中识别信号。",
+      "modules": [
+        {
+          "id": "math-lm",
+          "title": "语言建模的数学基础",
+          "question": "交叉熵、困惑度、bits-per-byte、似然与信息论如何统一？",
+          "capabilities": [
+            {
+              "id": "PT-C01",
+              "title": "语言建模目标与信息论",
+              "importance": "must",
+              "rating": [2, 3, 3, 4],
+              "topics": ["fnd.math.information", "fnd.nlp.lm", "core.pretrain.objective", "core.pretrain.eval"],
+              "statement": "能用最大似然、交叉熵、条件概率分解与率失真/压缩视角解释自回归语言建模，并在困惑度、bits-per-token 与 bits-per-byte 之间正确换算。",
+              "objective": "为给定分词器与验证集选择正确的损失/压缩指标，推导其与 logits 梯度的关系，并识别跨分词器比较的陷阱。",
+              "check": "不查资料写出 NLL→PPL→bits-per-byte 的换算，解释为何不同词表的 PPL 不可直接比较，并给出一个公平比较方案。",
+              "failure": "把 PPL 当成跨模型通用分数；只看平均 token loss 而忽略 token 粒度与验证分布。",
+              "questions": ["F01", "D01", "D02"]
+            },
+            {
+              "id": "PT-C02",
+              "title": "概率统计与不确定性",
+              "importance": "must",
+              "rating": [1, 2, 3, 3],
+              "topics": ["fnd.math.probability", "fnd.ml.statistics", "fnd.math.highdim"],
+              "statement": "能用估计、置信区间、重采样与集中不等式描述训练/评估中的随机性，区分统计波动、系统偏差与真实效应。",
+              "objective": "为验证损失、基准分数与消融差异设计不确定性报告，判断小样本、多种子与多重比较带来的风险。",
+              "check": "给定两组各种子实验结果，说明为什么要看配对差与区间、何时需要多重比较校正，并给出可执行的报告格式。",
+              "failure": "用单次跑分或单种子差异下结论；把置信区间解释成“真实值落在区间的概率”。",
+              "questions": ["F06", "S04"]
+            }
+          ]
+        },
+        {
+          "id": "optim-science",
+          "title": "优化、反传与实验设计",
+          "question": "梯度如何流动？超参如何改变优化轨迹？怎样设计能排除混杂的预训练实验？",
+          "capabilities": [
+            {
+              "id": "PT-C03",
+              "title": "反向传播、优化器与优化动态",
+              "importance": "must",
+              "rating": [2, 3, 3, 4],
+              "topics": ["fnd.dl.neural", "fnd.dl.pytorch", "fnd.ml.optimization", "fnd.ml.learning"],
+              "statement": "能推导 Transformer 训练闭环中的梯度流与 AdamW 更新，解释 warmup、学习率、批大小、梯度裁剪、权重衰减与初始化对稳定性/泛化的作用。",
+              "objective": "为一个预训练任务选择优化器与学习率日程，诊断学习率过大、梯度过小/裁剪过频、初始化或归一化导致的问题。",
+              "check": "手推交叉熵对 logits 的梯度与 AdamW 偏差修正；用一次小规模实验说明 warmup 与 weight decay 对曲线的影响。",
+              "failure": "把 AdamW 当黑盒；混淆 L2 正则与解耦权重衰减；用“loss 不降”直接归因于优化器。",
+              "questions": ["F02", "D01"]
+            },
+            {
+              "id": "PT-C04",
+              "title": "实验设计、因果与统计推断",
+              "importance": "must",
+              "rating": [1, 2, 3, 4],
+              "topics": ["ev.res.experiment", "ev.res.stats", "ev.res.method", "fnd.ml.statistics"],
+              "statement": "能把技术问题转成可证伪假设，设计控制变量、配对比较、随机化与预注册分析，识别混杂、选择偏差和事后解释。",
+              "objective": "设计一个能区分数据、优化与系统原因的预训练消融；在规模外推时明确假设、边界与失效条件。",
+              "check": "给出一个“新数据配方让小模型涨点”的三组以上对照方案，指出混杂、样本量与停止规则，并说明什么结果会推翻结论。",
+              "failure": "一次只改一个变量却保留所有旧超参；先看结果再选指标；把相关性当因果。",
+              "questions": ["F06", "S04", "FU03"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "architecture",
+      "title": "模型架构、分词与规模设计",
+      "short": "架构与规模",
+      "question": "在固定算力与部署约束下，应该训练什么结构、词表与规模的模型？",
+      "summary": "从注意力、位置编码、归一化与 MoE，到分词器和 Scaling Laws，建立“结构—参数—数据—成本”的联合设计能力。这里最容易出现名词很多但决策不可证伪的问题。",
+      "modules": [
+        {
+          "id": "transformer",
+          "title": "Transformer 主干与长上下文",
+          "question": "注意力、块结构、归一化与位置编码如何共同影响质量、稳定性与长度外推？",
+          "capabilities": [
+            {
+              "id": "PT-C05",
+              "title": "注意力机制、KV 结构与复杂度",
+              "importance": "must",
+              "rating": [2, 3, 4, 4],
+              "topics": ["core.arch.attention", "core.arch.block", "core.arch.efficient"],
+              "statement": "能推导缩放点积注意力、多头/分组查询/潜在注意力的计算与 KV 缓存，解释 FlashAttention 的 IO 优化与稀疏/局部注意力的取舍。",
+              "objective": "为给定上下文长度、批量与显存选择 MHA/GQA/MLA 及注意力实现，估算质量风险、KV 占用与吞吐。",
+              "check": "手算 7B 模型在 4K/32K 上下文下的 KV 缓存，并说明 GQA→MLA 各省了什么、可能损失什么。",
+              "failure": "把注意力复杂度只说成 O(n²) 而不区分训练 FLOPs、KV 显存和带宽；忽略位置编码与掩码。",
+              "questions": ["P01", "D04", "D06"]
+            },
+            {
+              "id": "PT-C06",
+              "title": "Transformer 块、归一化与稳定性设计",
+              "importance": "must",
+              "rating": [2, 3, 4, 4],
+              "topics": ["core.arch.block", "fnd.dl.architecture", "core.arch.families"],
+              "statement": "能解释 Pre/Post-LN、RMSNorm、SwiGLU、残差缩放、QK-Norm/logit soft-capping 与初始化如何影响深层训练稳定性和吞吐。",
+              "objective": "为不同深度与规模选择块结构并解释稳定性收益，能在不改目标任务的前提下做结构消融。",
+              "check": "对比 Pre-RMSNorm + SwiGLU 与原始 Post-LN 的梯度路径，说明为什么前者更易扩展；给出一个判断结构改动是否值得的消融方案。",
+              "failure": "只背结构名词；把训练稳定性归因于单一技巧；忽略结构改动对 FLOPs/并行的影响。",
+              "questions": ["F03", "P05"]
+            },
+            {
+              "id": "PT-C07",
+              "title": "位置编码、长度外推与长上下文",
+              "importance": "must",
+              "rating": [1, 2, 3, 4],
+              "topics": ["core.arch.position", "core.pretrain.midtrain", "core.arch.efficient"],
+              "statement": "能比较绝对、相对、RoPE/ALiBi 及插值/缩放策略，说明长度外推失败机制，并设计长上下文继续训练与评估。",
+              "objective": "把 8K 模型扩展到 64K–256K：选择位置调整、数据课程、并行方案与短任务回归评估，判断何时需要架构改动。",
+              "check": "解释 RoPE 频率在长度外推时为何失配；给定 8K→128K 目标，列出位置、数据、系统和评估四个维度的动作与失败信号。",
+              "failure": "只改 RoPE 参数不做长上下文训练；用“能塞进 128K”代替检索/推理评估。",
+              "questions": ["F04", "S06", "SD04"]
+            }
+          ]
+        },
+        {
+          "id": "sparse-efficient",
+          "title": "稀疏、高效与新架构",
+          "question": "MoE、线性注意力、混合 SSM 与扩散语言模型各自解决什么问题，代价是什么？",
+          "capabilities": [
+            {
+              "id": "PT-C08",
+              "title": "MoE 路由、负载均衡与缩放",
+              "importance": "focus",
+              "rating": [1, 2, 3, 4],
+              "topics": ["core.arch.moe", "core.arch.families", "sys.train.moe"],
+              "statement": "能解释稀疏路由、top-k、容量因子、辅助损失/无辅助损失偏置、共享与细粒度专家、路由坍缩及 MoE 缩放规律。",
+              "objective": "在给定总参数/激活参数与部署成本下设计 MoE 结构，选择负载均衡方式并预判通信/显存/稳定性风险。",
+              "check": "比较 top-1/top-2 与细粒度共享专家；说明辅助损失为何可能伤害模型质量，并能提出至少两种替代方案。",
+              "failure": "把总参数当激活计算；认为 auxiliary loss 越大越均衡越好；忽略专家并行与路由的耦合。",
+              "questions": ["P05", "SD02", "FU05"]
+            },
+            {
+              "id": "PT-C09",
+              "title": "高效序列建模与替代架构判断",
+              "importance": "advanced",
+              "rating": [0, 1, 2, 3],
+              "topics": ["core.arch.efficient", "core.arch.diffusion", "core.arch.theory", "fnd.dl.generative"],
+              "statement": "能说明线性注意力/SSM/混合层、稀疏注意力、字节模型与扩散/块扩散语言模型的归纳偏置、训练并行性与推理性质，并从证据判断适用边界。",
+              "objective": "评估一个新架构是否值得纳入下一代基座：区分玩具规模结果、机制优势、系统成本与真实任务缺口。",
+              "check": "写一页架构评估备忘录：比较 Transformer 与混合 SSM、扩散 LM 在长上下文、复制/检索、训练吞吐与生态成熟度上的取舍。",
+              "failure": "看到线性复杂度就认为全面胜出；混淆生成范式（自回归 vs 去噪）与训练目标；忽略 KV/状态大小和硬件实现。",
+              "questions": ["FU06", "P01"]
+            }
+          ]
+        },
+        {
+          "id": "tokenization-scaling",
+          "title": "分词、词表与 Scaling 设计",
+          "question": "词表如何改变序列长度、参数和成本？如何把规模规律变成预算决策？",
+          "capabilities": [
+            {
+              "id": "PT-C10",
+              "title": "分词器设计、词表与评估",
+              "importance": "must",
+              "rating": [2, 3, 3, 4],
+              "topics": ["core.token.algorithms", "core.token.vocab", "core.token.embedding", "core.token.eval"],
+              "statement": "能比较 BPE、Unigram、WordPiece、byte-level 与无分词器路线，评估压缩率、多语言公平、序列长度、嵌入参数与下游影响。",
+              "objective": "为多语言+代码语料选择/训练分词器，设计固定算力比较与词表扩展方案，理解分词器变更对检查点和后训练的连锁影响。",
+              "check": "用 bits-per-byte、fertility、序列长度和嵌入参数说明 32K/128K 词表的取舍；给出中文/代码场景的评估集与决策规则。",
+              "failure": "只比较词表大小；把压缩率当唯一目标；忽略特殊 token、规范化、数字切分与多语言公平。",
+              "questions": ["F05", "D02"]
+            },
+            {
+              "id": "PT-C11",
+              "title": "Scaling Laws 与算力/数据分配",
+              "importance": "must",
+              "rating": [1, 2, 3, 4],
+              "topics": ["core.pretrain.scaling", "core.arch.families", "core.token.vocab", "sys.hw.precision", "ev.res.scaling"],
+              "statement": "能区分 Kaplan、Chinchilla、固定训练时长、推理感知、数据受限、MoE 与精度感知缩放，写出目标函数、约束与拟合范围。",
+              "objective": "给定 FLOPs/数据/部署约束，估算模型规模、token 数、训练时长与成本，并解释为何偏离 Chinchilla 仍可能合理。",
+              "check": "用 6ND 估算 7B 模型训练 1T token 的 FLOPs 与 H100 天数；讨论在推理量很大或数据只有 3T 时如何改动方案并说明假设。",
+              "failure": "把 20 tokens/param 当定律；用外推曲线做超出拟合范围的保证；忽视推理成本、数据重复和精度。",
+              "questions": ["P02", "D03", "SD01", "FU01", "FU02"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "title": "数据、配比与治理",
+      "short": "数据配方",
+      "question": "哪些数据能进入训练、以什么比例和顺序进入，怎样证明它有效且可追溯？",
+      "summary": "预训练的质量上限很大程度上由数据决定。这里的能力不是“多清洗几遍”，而是来源治理、质量/去重/去污染、配比与课程、合成数据验证和可复现数据系统的组合。",
+      "modules": [
+        {
+          "id": "source-quality",
+          "title": "来源、质量与污染",
+          "question": "语料从哪里来、是否可用、如何定义质量，怎样防止验证集进入训练？",
+          "capabilities": [
+            {
+              "id": "PT-C12",
+              "title": "语料来源、许可、隐私与治理",
+              "importance": "must",
+              "rating": [1, 2, 3, 4],
+              "topics": ["core.pretrain.sources", "core.pretrain.dedup", "core.pretrain.reports", "ev.safe.privacy"],
+              "statement": "能盘点网页、书籍、代码、论文、多语言与领域数据，记录来源、许可、抓取时间、PII/敏感信息与退出/删除要求，理解数据治理对训练可行性的约束。",
+              "objective": "为数据池建立血统与风险台账，在配方中标注不可用/需过滤/需脱敏部分，能解释“数据可用”不等于“可任意训练”。",
+              "check": "为一个含网页、代码与书籍的 5T token 数据池画出数据血统与许可矩阵，说明 PII、版权、抓取合规和删除请求的处理边界。",
+              "failure": "只记录总 token 数；把公开可访问等同可任意使用；忽略 PII、许可变更与删除传播。",
+              "questions": ["SD03", "S03"]
+            },
+            {
+              "id": "PT-C13",
+              "title": "清洗、去重、质量过滤与去污染",
+              "importance": "must",
+              "rating": [1, 2, 3, 4],
+              "topics": ["core.pretrain.quality", "core.pretrain.dedup", "core.pretrain.eval", "core.pretrain.sources"],
+              "statement": "能选择抽取、语言识别、启发式/分类器过滤、精确/近似/语义去重与基准去污染方法，理解其召回率、误杀率、偏差与成本。",
+              "objective": "为多语言语料设计可复现质量管线，用独立验证集和人工抽查证明过滤收益，估计去重/去污染对训练集和评估的影响。",
+              "check": "比较 MinHash/SimHash/后缀数组/语义去重的适用规模与风险；设计一个验证“去污染是否误删有用内容”的抽样协议。",
+              "failure": "把去重数量当质量；用基准关键词过滤代替语义污染审计；忽略过滤器对少数语言/代码的偏杀。",
+              "questions": ["P04", "SD03", "FU04"]
+            }
+          ]
+        },
+        {
+          "id": "mixture-synthetic",
+          "title": "配比、课程、合成与退火",
+          "question": "不同来源如何混合、何时切换，合成数据能否安全地补充数据墙？",
+          "capabilities": [
+            {
+              "id": "PT-C14",
+              "title": "数据配比、课程与退火",
+              "importance": "must",
+              "rating": [1, 2, 3, 4],
+              "topics": ["core.pretrain.mixture", "core.pretrain.midtrain", "core.pretrain.eval", "sys.train.data"],
+              "statement": "能使用 DoReMi、Data Mixing Laws、RegMix 等思路设计域权重与阶段课程，解释退火、高质量上采样与学习率切换的交互和混淆因素。",
+              "objective": "为 10+ 领域设计多尺度配比实验、退火数据与停止规则；在小模型结果外推时给出区间、假设与验证计划。",
+              "check": "设计一个三阶段（主预训练/退火/mid-training）数据配方，并说明每阶段目标、数据比例、可比较基线以及如何防止数据顺序与学习率混淆。",
+              "failure": "只凭直觉调权重；一次性在大规模试错；不区分数据效应与学习率/阶段效应。",
+              "questions": ["P03", "S04", "SD01"]
+            },
+            {
+              "id": "PT-C15",
+              "title": "合成数据、验证与模型崩溃风险",
+              "importance": "focus",
+              "rating": [0, 1, 2, 3],
+              "topics": ["core.pretrain.synthetic", "core.pretrain.quality", "core.pretrain.frontier", "ev.eval.dynamic"],
+              "statement": "能区分蒸馏、程序化生成、改写、教材/推理轨迹合成等路线，评估其多样性、正确性、分布坍缩、污染与递归训练风险。",
+              "objective": "在真实数据受限时设计合成数据实验：生成器/验证器、过滤阈值、混合比例、去重与独立评估，明确何时合成收益为负。",
+              "check": "设计一个代码/数学合成数据配方，说明生成—验证—过滤—混合流程和至少三个能提前发现坍缩或污染的监控指标。",
+              "failure": "把合成 token 当免费真实数据；用同源模型评估自己生成的数据；忽略验证器偏差与许可。",
+              "questions": ["S03", "SD03"]
+            }
+          ]
+        },
+        {
+          "id": "data-systems",
+          "title": "数据管线与可复现加载",
+          "question": "数据如何从原始语料变成训练时确定、可恢复、无泄漏的 token 流？",
+          "capabilities": [
+            {
+              "id": "PT-C16",
+              "title": "数据管线、打包与训练数据系统",
+              "importance": "must",
+              "rating": [1, 2, 3, 3],
+              "topics": ["sys.train.data", "sys.hw.storage", "fnd.eng.os", "fnd.eng.hpc"],
+              "statement": "能设计分片、tokenize、packing、文档边界/注意力掩码、全局批次切分、预取与断点恢复的数据流，保证各 rank 无重叠、无泄漏、可重放。",
+              "objective": "定位数据供给导致的 GPU 空转，设计恢复后数据游标与采样顺序一致的方案，并量化 packing 效率与边界错误风险。",
+              "check": "说明 packing 时跨文档注意力为何会泄漏；给出 global batch 在 DP/TP/PP 与恢复场景下的分片/索引方案。",
+              "failure": "只按文件随机打乱；恢复时从头或重复数据；把 padding 当无代价；忽略分词器版本变化。",
+              "questions": ["SD03"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "optimization",
+      "title": "优化配方、数值与稳定性",
+      "short": "优化与稳定",
+      "question": "如何让超大规模训练既快又稳，并在异常出现时定位到数据、公式、数值还是硬件？",
+      "summary": "把优化器、学习率、批次组织、低精度、梯度/激活异常与事故响应连成可执行的配方。能够解释 loss spike 的背后原因，比记住“回滚学习率”更有价值。",
+      "modules": [
+        {
+          "id": "recipes-batching",
+          "title": "优化器、调度与批次组织",
+          "question": "优化器、学习率、全局批大小、序列长度和数据顺序如何共同决定收敛？",
+          "capabilities": [
+            {
+              "id": "PT-C17",
+              "title": "优化器、学习率调度与批大小",
+              "importance": "must",
+              "rating": [2, 3, 4, 4],
+              "topics": ["core.pretrain.optim", "fnd.ml.optimization", "core.pretrain.batch"],
+              "statement": "能解释 AdamW、Adafactor、Muon 等优化器的更新机制与适用边界，设计 warmup/cosine/WSD 学习率、全局批大小、梯度累积与裁剪策略。",
+              "objective": "为给定模型与算力选择优化配方，判断学习率过大/过小、批大小变化与裁剪频率的异常，并给出可回滚的调整方案。",
+              "check": "比较 AdamW 与 Muon 的更新差异与超参迁移风险；解释为何增大全局批大小通常要调整学习率以及何时收益递减。",
+              "failure": "把批大小与学习率独立调；认为新优化器可直接替换无需重新扫参；频繁改多个超参导致无法归因。",
+              "questions": ["F02", "P02", "D03"]
+            },
+            {
+              "id": "PT-C18",
+              "title": "批次组织、序列打包与数据顺序",
+              "importance": "must",
+              "rating": [1, 2, 3, 3],
+              "topics": ["core.pretrain.batch", "core.pretrain.mixture", "sys.train.data", "core.token.algorithms"],
+              "statement": "能处理变长序列打包、注意力边界、截断、样本温度/领域采样、文档顺序与课程，理解它们对有效 token、梯度和评估公平性的影响。",
+              "objective": "让每条训练样本的注意力、位置与损失掩码语义正确，同时最大化有效 token 吞吐；能设计数据顺序消融。",
+              "check": "比较 packing 与 padding 的吞吐/显存差异，说明如何避免跨文档注意力和损失污染；设计一个文档顺序实验。",
+              "failure": "把多条样本直接拼进同一序列；忽略 EOS/BOS 与位置重置；把样本级 loss 平均与 token 级混为一谈。",
+              "questions": ["P06", "S04"]
+            }
+          ]
+        },
+        {
+          "id": "numerics-stability",
+          "title": "低精度、数值验证与事故响应",
+          "question": "FP8/FP4 为什么会让训练看起来正常但能力退化？异常出现时如何最小化损失？",
+          "capabilities": [
+            {
+              "id": "PT-C19",
+              "title": "低精度训练与数值验证",
+              "importance": "focus",
+              "rating": [0, 1, 2, 4],
+              "topics": ["sys.hw.precision", "core.pretrain.optim", "core.pretrain.scaling", "sys.train.memory"],
+              "statement": "能解释 BF16/FP16/FP8/FP4 的指数/尾数、块缩放、累加精度与误差传播，设计低精度训练的缩放、回退和长尾能力验证。",
+              "objective": "为 FP8/FP4 训练建立数值契约：哪些层/张量/通信可低精度、如何监控溢出与误差、如何证明不是只优化平均 loss。",
+              "check": "列出 FP8 训练的关键缩放选择，并设计一个同时检查平均 loss、稀有事实、长尾语言与梯度的验证套件。",
+              "failure": "只看 loss 曲线和吞吐；把推理量化经验直接套到训练；忽略累加精度与硬件差异。",
+              "questions": ["SD05", "FU06"]
+            },
+            {
+              "id": "PT-C20",
+              "title": "稳定性诊断、回滚与事故复盘",
+              "importance": "must",
+              "rating": [1, 2, 3, 4],
+              "topics": ["core.pretrain.optim", "core.pretrain.eval", "sys.train.cluster", "core.pretrain.frontier"],
+              "statement": "能基于 loss、梯度范数、激活/权重统计、路由负载、吞吐、数据位置与硬件日志构建假设树，区分数据异常、优化不稳、数值溢出、通信/硬件故障。",
+              "objective": "在 loss spike、停滞或发散时选择回滚点、隔离数据、调整学习率/精度/路由，保留最小复现并写清复盘。",
+              "check": "给定一次 60% 进度处的不可恢复 spike，列出前 30 分钟的证据收集、分流实验和最小损失恢复方案。",
+              "failure": "看到 spike 就跳过数据或降学习率而不留证据；只回滚不找根因；把硬件慢卡当优化问题。",
+              "questions": ["S01", "FU03", "FU05"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "systems",
+      "title": "分布式训练、硬件与性能",
+      "short": "训练系统",
+      "question": "怎样把单卡训练脚本变成万卡级、可恢复、成本可解释的训练系统？",
+      "summary": "并行切分、显存与重计算、集合通信、GPU 性能模型、集群容错和 goodput 共同构成有效算力。预训练工程师不必写所有内核，但必须能读懂瓶颈证据并做正确的配方取舍。",
+      "modules": [
+        {
+          "id": "parallel-memory",
+          "title": "并行策略与显存",
+          "question": "如何切分模型、数据和序列，既放得下又少通信？",
+          "capabilities": [
+            {
+              "id": "PT-C21",
+              "title": "分布式并行策略组合",
+              "importance": "must",
+              "rating": [1, 2, 3, 4],
+              "topics": ["sys.train.parallel", "sys.train.frameworks", "core.arch.attention", "sys.train.longctx"],
+              "statement": "能解释 DP/FSDP、TP、PP、SP/CP、EP 的切分对象、通信模式、显存收益与失败模式，并为给定模型/集群拓扑设计组合。",
+              "objective": "在节点内高带宽域与跨节点低带宽域之间放置并行维度，估算每步通信、气泡与显存，处理梯度累积和优化器步语义。",
+              "check": "为 13B dense 与 100B+ MoE 各选一套并行组合，画出 rank 网格，说明 TP/PP/EP 的放置理由和主要瓶颈。",
+              "failure": "所有并行度拉满；忽略拓扑与 batch/grad accumulation 的一致性；把 FSDP 与 TP 当成互斥。",
+              "questions": ["P06", "D05", "SD02"]
+            },
+            {
+              "id": "PT-C22",
+              "title": "显存管理、重计算与卸载",
+              "importance": "must",
+              "rating": [1, 2, 3, 4],
+              "topics": ["sys.train.memory", "sys.train.parallel", "sys.train.longctx"],
+              "statement": "能分解参数、梯度、优化器状态、激活、临时缓冲区与通信缓冲的显存；理解全量/选择性重计算、混合精度状态、CPU/NVMe offload 与碎片。",
+              "objective": "定位 OOM 与显存抖动，选择重计算/分片/offload 组合，计算峰值显存与额外 FLOPs，不把“能跑”误当“高效”。",
+              "check": "估算 7B 模型 BF16 混合精度 + AdamW 的静态显存，加上 8K 序列激活的粗略上限；说明激活重计算省在哪。",
+              "failure": "只算参数显存；忽略优化器状态与通信缓冲；把 offload 当无代价。",
+              "questions": ["S05", "SD02", "D04"]
+            }
+          ]
+        },
+        {
+          "id": "comm-performance",
+          "title": "通信、硬件与性能归因",
+          "question": "为什么理论峰值跑不满？怎样把时间损失拆到内核、通信、气泡、重计算和故障？",
+          "capabilities": [
+            {
+              "id": "PT-C23",
+              "title": "集合通信、重叠与拓扑",
+              "importance": "must",
+              "rating": [1, 2, 3, 3],
+              "topics": ["sys.train.communication", "sys.hw.accelerators", "sys.train.parallel", "sys.train.moe"],
+              "statement": "能解释 AllReduce/AllGather/ReduceScatter/AllToAll 的流量与算法，理解 NVLink/InfiniBand/RoCE 拓扑、通信桶、低精度压缩与计算重叠。",
+              "objective": "从时间线判断通信是否被隐藏、是否拥塞或等待慢卡，选择 bucket、通信域和并行放置。",
+              "check": "估算 TP=8 时每层 AllReduce 的流量，与 DP 梯度 AllReduce 对比；说明 AllToAll 在 MoE 中为何更难隐藏。",
+              "failure": "把通信当作常量；忽略拓扑与 rank 映射；只看平均带宽不看尾延迟。",
+              "questions": ["D05", "SD02", "S05"]
+            },
+            {
+              "id": "PT-C24",
+              "title": "GPU 性能模型、MFU 与成本",
+              "importance": "must",
+              "rating": [1, 2, 3, 4],
+              "topics": ["sys.hw.gpu", "sys.hw.measure", "sys.train.efficiency", "sys.hw.kernels", "sys.hw.compilers"],
+              "statement": "能用 Roofline、算术强度、Tensor Core、内核/编译与剖析工具解释性能，区分 MFU、tokens/s、时间到收敛与 goodput，并做成本归因。",
+              "objective": "读懂 Nsight/性能时间线，按内核、访存、通信、气泡、重计算、数据供给与故障拆分 step time，提出按收益排序的优化。",
+              "check": "给定 1000 GPU 每步 10s、理论 6ND 与实测 tokens/s，计算 MFU 并列出至少五种损失来源与验证方法。",
+              "failure": "用 tokens/s 单独证明训练更优；忽略重计算/低精度的 FLOPs 口径；把微基准收益当端到端收益。",
+              "questions": ["S05", "D03", "SD02"]
+            }
+          ]
+        },
+        {
+          "id": "platform-reliability",
+          "title": "框架、集群与可靠性",
+          "question": "训练框架抽象如何影响可控性？万卡故障与慢卡下怎样保证有效训练时间？",
+          "capabilities": [
+            {
+              "id": "PT-C25",
+              "title": "训练框架、集群容错与可观测性",
+              "importance": "focus",
+              "rating": [0, 1, 2, 3],
+              "topics": ["sys.train.frameworks", "sys.train.cluster", "sys.train.data", "sys.train.efficiency"],
+              "statement": "能比较 Megatron、DeepSpeed、FSDP2、JAX/Pathways 的抽象与取舍，设计检查点、故障检测、恢复、慢卡隔离、监控告警与值班手册。",
+              "objective": "为长周期训练建立可靠性与可观测性基线：关键指标、检查点频率、恢复目标、故障注入和事故升级路径。",
+              "check": "为一次 30 天训练写运行手册：监控哪些指标、何时告警、如何判断坏卡、检查点/恢复点如何验证。",
+              "failure": "把可靠性留给 Infra；检查点只存权重不存优化器/数据游标；没有恢复演练。",
+              "questions": ["S01", "SD05"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evaluation",
+      "title": "评估、交付与技术判断",
+      "short": "评估与判断",
+      "question": "如何证明基座真的更好、训练可复现、风险可接受，并让下游团队可靠接手？",
+      "summary": "从验证损失到下游基准，从污染审计到训练报告，从检查点移交到 go/no-go 判断。预训练工程师的核心价值之一，是能阻止“指标涨了但结论不成立”。",
+      "modules": [
+        {
+          "id": "eval-science",
+          "title": "训练评估与测量科学",
+          "question": "验证损失、缩放曲线与下游基准能说明什么，不能说明什么？",
+          "capabilities": [
+            {
+              "id": "PT-C26",
+              "title": "验证损失、缩放评估与曲线诊断",
+              "importance": "must",
+              "rating": [2, 3, 4, 4],
+              "topics": ["core.pretrain.eval", "fnd.ml.statistics", "core.pretrain.scaling", "ev.eval.theory"],
+              "statement": "能设计去污染、分布匹配、足够规模的验证集，解释验证损失、缩放曲线与下游能力的关系，识别过拟合、分布偏移与评估饱和。",
+              "objective": "用验证损失和缩放实验做配方决策，能解释“验证 loss 降但下游不涨”的候选原因并设计判别实验。",
+              "check": "为一个 3T token 训练设计验证集与监控频率，说明如何避免验证集泄漏、如何判断曲线异常。",
+              "failure": "把验证 loss 当唯一目标；训练时用测试集早停；验证集与训练分布不一致却直接外推。",
+              "questions": ["S02", "SD01", "SD06"]
+            },
+            {
+              "id": "PT-C27",
+              "title": "下游评测、污染审计与不确定性",
+              "importance": "must",
+              "rating": [1, 2, 3, 4],
+              "topics": ["core.pretrain.eval", "ev.eval.benchmarks", "ev.eval.dynamic", "ev.eval.stats", "ev.res.stats"],
+              "statement": "能为基座选择多任务、多提示、多指标评估，做基准污染审计、方差/置信区间估计、少样本与生成评测，并报告失败样例与长尾。",
+              "objective": "设计一套抗污染、能支持决策的评估套件，识别基准饱和、格式敏感、提示选择和数据泄漏。",
+              "check": "解释 n-gram 去污染、语义污染与动态评测各自能/不能发现什么；给出一个评估结果的区间与配对检验方案。",
+              "failure": "只报单次最高分；把 MMLU 当通用智能；忽略评测提示与数据选择导致的过拟合。",
+              "questions": ["S02", "S06", "SD06", "FU04"]
+            }
+          ]
+        },
+        {
+          "id": "delivery",
+          "title": "可复现交付与检查点移交",
+          "question": "别人能否不看作者就复现主曲线，并正确使用检查点？",
+          "capabilities": [
+            {
+              "id": "PT-C28",
+              "title": "训练报告、复现与检查点移交",
+              "importance": "must",
+              "rating": [2, 3, 4, 4],
+              "topics": ["core.pretrain.reports", "ev.res.repro", "ev.res.artifact", "fnd.eng.python", "core.pretrain.frontier"],
+              "statement": "能编写包含数据版本、配置、硬件拓扑、随机性、失败记录、评估与许可的训练报告；设计可复现配置、检查点/优化器/数据游标和模型卡。",
+              "objective": "交付可复现、可审计的训练产物，定义复现容差与独立复核方式，完成后训练/推理移交。",
+              "check": "列出训练报告与检查点包的必需字段；说明哪些因素会导致曲线不可复现，以及哪些可以接受。",
+              "failure": "只交权重不交数据/配置；隐藏失败实验；报告只写“效果显著”没有基线、区间和条件。",
+              "questions": ["SD01", "SD06", "FU02"]
+            }
+          ]
+        },
+        {
+          "id": "judgment",
+          "title": "技术判断与跨界决策",
+          "question": "证据够不够？值不值得投入？出现冲突时如何取舍并承担结果？",
+          "capabilities": [
+            {
+              "id": "PT-C29",
+              "title": "研究证据评估与前沿采用判断",
+              "importance": "focus",
+              "rating": [0, 1, 2, 4],
+              "topics": ["core.pretrain.frontier", "core.arch.theory", "ev.res.literature", "ev.res.scaling", "ev.res.method"],
+              "statement": "能阅读论文/技术报告，区分机制证据、规模外推与工程权衡；为新技术建立采纳门槛、试点与退出条件。",
+              "objective": "对一个新架构、优化器或训练方法做决策备忘录：收益假设、证据强度、成本、风险、最小试点与停止规则。",
+              "check": "对“是否采用 FP4 / Muon / 扩散语言模型”任一主题写出两页决策备忘录，列出证据缺口与可证伪试点。",
+              "failure": "把论文标题当结论；忽略测试规模与基线；追溯性挑选有利结果。",
+              "questions": ["FU06", "FU02", "FU01"]
+            },
+            {
+              "id": "PT-C30",
+              "title": "跨团队协作、风险与发布判断",
+              "importance": "must",
+              "rating": [1, 2, 2, 3],
+              "topics": ["core.pretrain.sources", "ev.safe.governance", "ev.safe.privacy", "ev.res.ethics", "core.pretrain.reports"],
+              "statement": "能在数据、算法、系统、后训练、推理、法务与安全之间对齐接口和决策记录，做成本/风险/时间的透明权衡。",
+              "objective": "主持一次训练方案的跨团队评审：明确所有权、依赖、风险、验收标准与回退方案，形成可追踪决策记录。",
+              "check": "为一次基座发布准备跨团队评审提纲：谁决定什么、数据与安全风险谁签字、交接验收如何验证。",
+              "failure": "把风险推给单一团队；口头承诺无记录；为赶进度隐藏已知评估缺口。",
+              "questions": ["SD06", "SD03"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "frontier",
+      "title": "前沿与方向选择",
+      "short": "前沿判断",
+      "question": "哪些新技术值得投入？如何在不追逐热点的前提下保持技术判断力？",
+      "summary": "前沿能力不是记住最多名词，而是能把论文主张拆成假设、证据、系统成本与试点；知道何时观望、何时小规模验证、何时切换。",
+      "modules": [
+        {
+          "id": "new-arch",
+          "title": "新架构与生成范式",
+          "question": "更高效的序列建模或非自回归生成，何时可能改变基座配方？",
+          "capabilities": [
+            {
+              "id": "PT-C31",
+              "title": "扩散、线性/混合与字节级架构判断",
+              "importance": "advanced",
+              "rating": [0, 0, 1, 3],
+              "topics": ["core.arch.diffusion", "core.arch.efficient", "core.token.algorithms", "core.arch.theory", "fnd.dl.diffusion"],
+              "statement": "能评估掩码/块扩散、线性注意力/SSM 混合与字节级分块在训练目标、并行性、推理、长上下文与生态上的机会与代价。",
+              "objective": "设计一项小规模对照实验或采用备忘录，明确替代架构必须超过的基线和失败条件。",
+              "check": "说明扩散语言模型为何可并行去噪但仍有质量/训练/评估难点；给出与自回归基线的公平比较协议。",
+              "failure": "把 benchmark 单点优势当范式替代；忽略不同生成步数/计算预算；混淆 tokenizer 与架构收益。",
+              "questions": ["FU06"]
+            }
+          ]
+        },
+        {
+          "id": "new-systems",
+          "title": "新系统与优化器",
+          "question": "FP4、Muon、自动化内核与长上下文并行如何进入生产？",
+          "capabilities": [
+            {
+              "id": "PT-C32",
+              "title": "新优化器、低精度与系统协同",
+              "importance": "advanced",
+              "rating": [0, 1, 1, 3],
+              "topics": ["sys.hw.precision", "sys.hw.kernels", "sys.hw.autokernel", "sys.train.longctx", "sys.train.parallel"],
+              "statement": "能理解 Muon 类优化器、FP4 训练、自动化内核与上下文并行的系统含义，设计分阶段试点、监控与回退。",
+              "objective": "评估新优化器/精度/并行方法在现有训练栈中的兼容性，确定最小验证矩阵与生产门槛。",
+              "check": "为把 FP8 升级到 FP4 或把 AdamW 换为 Muon 写出试点计划：范围、基线、数值/能力监控、故障回退。",
+              "failure": "直接全量切换；只测吞吐不测稳定性与长尾能力；忽略硬件/内核成熟度。",
+              "questions": ["FU06", "SD05"]
+            }
+          ]
+        },
+        {
+          "id": "data-frontier",
+          "title": "数据墙与可持续扩展",
+          "question": "高质量公开数据放缓后，靠重复、合成、多模态还是新来源继续提升？",
+          "capabilities": [
+            {
+              "id": "PT-C33",
+              "title": "数据受限下的扩展策略",
+              "importance": "advanced",
+              "rating": [0, 1, 2, 3],
+              "topics": ["core.pretrain.frontier", "core.pretrain.synthetic", "core.pretrain.scaling", "core.pretrain.sources"],
+              "statement": "能比较重复训练、合成数据、领域私有数据、多模态数据与推理时计算的边际收益和风险，设计数据受限的预算配置。",
+              "objective": "在固定高质量 token 与算力下，选择重复/合成/新来源/模型规模的组合，并设置监控与退出条件。",
+              "check": "给定 3T 高质量 token 和 10T token 训练目标，比较重复两轮、合成 2T、扩私域与缩小模型的成本/风险，并设计实验。",
+              "failure": "默认合成数据免费；忽略重复次数与数据价值的非线性；把自有数据合规风险后置。",
+              "questions": ["S03", "FU02"]
+            }
+          ]
+        },
+        {
+          "id": "agenda",
+          "title": "研究议程与开放问题",
+          "question": "如何把前沿困惑转成可执行、可证伪、能积累知识的研究问题？",
+          "capabilities": [
+            {
+              "id": "PT-C34",
+              "title": "研究议程、复现与开放科学",
+              "importance": "elective",
+              "rating": [0, 0, 1, 2],
+              "topics": ["ev.res.method", "ev.res.repro", "ev.res.integrity", "ev.res.literature", "ev.res.automation"],
+              "statement": "能跟踪研究前沿、组织系统文献阅读、识别开放问题与证据缺口，设计可复现、可积累的实验议程。",
+              "objective": "形成个人/团队的前沿地图：每个问题对应已知证据、关键假设、最小实验与失败信号。",
+              "check": "从数据墙、长上下文、低精度或新架构中选一个开放问题，写出证据综述、可证伪假设与 2–4 周最小实验计划。",
+              "failure": "把论文数量当理解；只收集支持自己观点的证据；不记录失败与复现结果。",
+              "questions": ["FU01", "FU06"]
+            }
+          ]
+        },
+        {
+          "id": "domain-extension",
+          "title": "领域与多模态扩展",
+          "question": "预训练配方如何迁移到多模态、语音、视频或强领域模型？",
+          "capabilities": [
+            {
+              "id": "PT-C35",
+              "title": "领域与多模态预训练迁移",
+              "importance": "elective",
+              "rating": [0, 0, 1, 3],
+              "topics": ["core.mm.vision", "core.mm.vlm", "core.mm.audio", "core.mm.unified", "core.mm.alignment"],
+              "statement": "能说明视觉/语音/视频编码器、跨模态对齐与统一 token 化如何改变数据配比、目标函数、评估与系统瓶颈。",
+              "objective": "在团队转向多模态或领域基座时，识别哪些预训练原则可迁移、哪些必须重建（数据、目标、评估、并行）。",
+              "check": "比较纯文本与图文/音视频预训练在数据单位、损失、打包、评估和显存上的差异。",
+              "failure": "把文本缩放规律直接套到多模态数据；忽略模态对齐质量与评估缺口。",
+              "questions": ["FU06"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "graph": {
+    "edges": [
+      { "from": "PT-C01", "to": "PT-C03", "type": "hard", "why": "交叉熵与似然给出反向传播的损失函数；不懂目标就无法判断梯度。" },
+      { "from": "PT-C01", "to": "PT-C11", "type": "hard", "why": "缩放律拟合的是语言建模损失，指标定义不一致会拟合错对象。" },
+      { "from": "PT-C01", "to": "PT-C26", "type": "hard", "why": "验证损失、PPL 与 bits-per-byte 的口径来自目标定义。" },
+      { "from": "PT-C02", "to": "PT-C04", "type": "hard", "why": "实验设计与不确定性推断需要概率统计语言。" },
+      { "from": "PT-C02", "to": "PT-C11", "type": "hard", "why": "缩放拟合、外推区间与模型比较依赖统计推断。" },
+      { "from": "PT-C02", "to": "PT-C27", "type": "hard", "why": "下游评估的方差、置信区间与多重比较需要统计基础。" },
+      { "from": "PT-C03", "to": "PT-C05", "type": "hard", "why": "注意力的反向传播与参数梯度依赖神经网络与优化基础。" },
+      { "from": "PT-C03", "to": "PT-C17", "type": "hard", "why": "优化器、学习率与梯度裁剪建立在反传和优化理论之上。" },
+      { "from": "PT-C03", "to": "PT-C22", "type": "hard", "why": "显存估算与重计算必须理解前向/反向激活与优化器状态。" },
+      { "from": "PT-C04", "to": "PT-C29", "type": "hard", "why": "判断论文与新技术需要能识别混杂、外推和证据强度。" },
+      { "from": "PT-C05", "to": "PT-C06", "type": "hard", "why": "Transformer block 的稳定性讨论以注意力与残差结构为前提。" },
+      { "from": "PT-C05", "to": "PT-C07", "type": "hard", "why": "位置编码作用于 Q/K 内积与注意力分数。" },
+      { "from": "PT-C05", "to": "PT-C21", "type": "hard", "why": "张量并行与序列并行切分注意力和矩阵乘。" },
+      { "from": "PT-C05", "to": "PT-C35", "type": "hard", "why": "多模态统一表示仍以注意力/Transformer 融合为常见主干。" },
+      { "from": "PT-C06", "to": "PT-C08", "type": "hard", "why": "MoE 替换 FFN，必须理解 block 内的归一化、残差与 FFN。" },
+      { "from": "PT-C06", "to": "PT-C09", "type": "hard", "why": "替代架构要与 Transformer block 在归纳偏置和计算上比较。" },
+      { "from": "PT-C08", "to": "PT-C23", "type": "soft", "why": "MoE 的路由把通信问题从集合通信扩展到 AllToAll；先理解系统可更好设计路由。" },
+      { "from": "PT-C09", "to": "PT-C31", "type": "hard", "why": "扩散/线性/字节架构判断是高效序列建模的延伸。" },
+      { "from": "PT-C10", "to": "PT-C11", "type": "hard", "why": "词表规模、序列长度与嵌入参数进入缩放预算。" },
+      { "from": "PT-C10", "to": "PT-C16", "type": "hard", "why": "tokenizer 版本决定 token 流、分片与恢复一致性。" },
+      { "from": "PT-C10", "to": "PT-C18", "type": "hard", "why": "序列打包、截断与损失掩码依赖 tokenizer 特殊符号。" },
+      { "from": "PT-C11", "to": "PT-C14", "type": "hard", "why": "数据配比与训练 token 预算必须服从总算力分配。" },
+      { "from": "PT-C11", "to": "PT-C29", "type": "hard", "why": "评估新技术是否值得采用，要能把收益换成规模/成本。" },
+      { "from": "PT-C11", "to": "PT-C33", "type": "hard", "why": "数据墙下的重复/合成/模型规模分配是受限缩放问题。" },
+      { "from": "PT-C11", "to": "PT-C35", "type": "hard", "why": "多模态数据单位与计算预算不同于文本 token，但需同一缩放框架。" },
+      { "from": "PT-C12", "to": "PT-C13", "type": "hard", "why": "知道数据来源与许可，才能设计合规的抽取、过滤与去重。" },
+      { "from": "PT-C12", "to": "PT-C30", "type": "hard", "why": "隐私、许可与治理风险是发布判断的一部分。" },
+      { "from": "PT-C13", "to": "PT-C14", "type": "hard", "why": "进入配比前必须先定义质量、去重与污染过滤后的数据池。" },
+      { "from": "PT-C13", "to": "PT-C15", "type": "hard", "why": "合成数据同样需要质量、去重与来源校验。" },
+      { "from": "PT-C13", "to": "PT-C27", "type": "hard", "why": "评估污染审计与训练数据过滤是同一枚硬币的两面。" },
+      { "from": "PT-C14", "to": "PT-C15", "type": "soft", "why": "合成数据需要在配比中决定比例与阶段，而非独立堆叠。" },
+      { "from": "PT-C14", "to": "PT-C18", "type": "hard", "why": "课程与领域采样通过数据顺序和批次组织实现。" },
+      { "from": "PT-C14", "to": "PT-C33", "type": "hard", "why": "数据受限时，配比、重复与合成共同决定训练分布。" },
+      { "from": "PT-C15", "to": "PT-C33", "type": "soft", "why": "合成数据是数据墙策略的一部分，但需独立验证收益。" },
+      { "from": "PT-C16", "to": "PT-C18", "type": "hard", "why": "打包、分片和恢复游标决定训练时的序列顺序与边界。" },
+      { "from": "PT-C16", "to": "PT-C25", "type": "hard", "why": "数据供给、检查点和恢复是训练可靠性的组成部分。" },
+      { "from": "PT-C17", "to": "PT-C19", "type": "hard", "why": "低精度改变梯度/优化器状态与更新数值，需要优化器知识。" },
+      { "from": "PT-C17", "to": "PT-C20", "type": "hard", "why": "学习率、批次与优化器是 loss spike 的主要可控变量。" },
+      { "from": "PT-C17", "to": "PT-C32", "type": "hard", "why": "评估 Muon 等新优化器需要先理解 AdamW 与调度。" },
+      { "from": "PT-C19", "to": "PT-C20", "type": "hard", "why": "溢出、缩放错误与舍入误差是稳定性的常见根因。" },
+      { "from": "PT-C19", "to": "PT-C32", "type": "hard", "why": "FP4/FP8 与新优化器的生产化是同一数值/系统问题。" },
+      { "from": "PT-C20", "to": "PT-C25", "type": "hard", "why": "事故响应需要检查点、监控、告警与恢复体系。" },
+      { "from": "PT-C20", "to": "PT-C28", "type": "hard", "why": "失败记录、回滚与根因是训练报告和复现的一部分。" },
+      { "from": "PT-C21", "to": "PT-C22", "type": "hard", "why": "并行切分直接改变每卡参数、优化器与激活的显存。" },
+      { "from": "PT-C21", "to": "PT-C23", "type": "hard", "why": "TP/DP/EP/CP 的通信模式由并行维度决定。" },
+      { "from": "PT-C21", "to": "PT-C24", "type": "hard", "why": "并行配置决定气泡、通信暴露与有效吞吐。" },
+      { "from": "PT-C22", "to": "PT-C23", "type": "soft", "why": "重计算与 offload 会改变计算/通信比例和重叠空间。" },
+      { "from": "PT-C22", "to": "PT-C24", "type": "soft", "why": "激活重计算增加 FLOPs，必须与 MFU 口径一起分析。" },
+      { "from": "PT-C23", "to": "PT-C24", "type": "hard", "why": "通信暴露与尾延迟是 step time 归因的关键部分。" },
+      { "from": "PT-C23", "to": "PT-C25", "type": "hard", "why": "多机通信与拓扑故障是集群可靠性的核心来源。" },
+      { "from": "PT-C24", "to": "PT-C25", "type": "soft", "why": "性能基线与看板是可靠性监控的依据。" },
+      { "from": "PT-C25", "to": "PT-C28", "type": "hard", "why": "检查点、恢复与运行记录是交付可复现训练的载体。" },
+      { "from": "PT-C26", "to": "PT-C27", "type": "hard", "why": "验证损失与下游评估需要各自的协议并相互校准。" },
+      { "from": "PT-C26", "to": "PT-C28", "type": "hard", "why": "训练报告必须包含验证损失、缩放曲线与评估口径。" },
+      { "from": "PT-C26", "to": "PT-C33", "type": "hard", "why": "判断重复/合成数据收益，需要可信的缩放评估指标。" },
+      { "from": "PT-C27", "to": "PT-C28", "type": "hard", "why": "报告必须披露评估选择、方差、污染审计与失败样例。" },
+      { "from": "PT-C27", "to": "PT-C29", "type": "hard", "why": "技术采纳判断依赖可信的评估证据而非单点分数。" },
+      { "from": "PT-C28", "to": "PT-C30", "type": "hard", "why": "跨团队评审以训练报告、风险清单和验收标准为输入。" },
+      { "from": "PT-C29", "to": "PT-C30", "type": "hard", "why": "技术判断需要转化为跨团队可执行的决策与风险承担。" },
+      { "from": "PT-C29", "to": "PT-C31", "type": "hard", "why": "新架构采用需要证据评估与试点设计。" },
+      { "from": "PT-C29", "to": "PT-C32", "type": "hard", "why": "新系统/优化器的生产判断依赖证据与成本分析。" },
+      { "from": "PT-C29", "to": "PT-C33", "type": "hard", "why": "数据墙策略涉及长期技术下注与不确定性。" },
+      { "from": "PT-C29", "to": "PT-C34", "type": "hard", "why": "研究议程是技术判断的持续化与组织化。" },
+      { "from": "PT-C29", "to": "PT-C35", "type": "hard", "why": "多模态/领域扩展需要判断可迁移原则与新增风险。" },
+      { "from": "PT-C31", "to": "PT-C34", "type": "soft", "why": "新架构证据构成开放问题议程的一部分。" },
+      { "from": "PT-C32", "to": "PT-C34", "type": "soft", "why": "低精度/优化器/并行前沿仍存在开放问题。" },
+      { "from": "PT-C33", "to": "PT-C34", "type": "soft", "why": "数据可持续性是预训练研究的核心开放问题。" },
+      { "from": "PT-C05", "to": "PT-C11", "type": "soft", "why": "架构选择改变最优参数/数据配比与每 token 计算。" }
+    ]
+  }
+}

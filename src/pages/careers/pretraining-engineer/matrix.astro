@@ -1,0 +1,79 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { model, careerHref, capabilityUnitCount, validateCareer } from '../../../lib/careers'
+import { url } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+---
+
+<Shell title="能力矩阵" description="大模型预训练工程师 35 项能力在 L1–L4 的掌握要求、检验方式、典型问题与知识主题映射。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: '大模型预训练工程师', href: careerHref() }, { label: '能力矩阵' },
+    ]} />
+    <CareerNav active="matrix" />
+    <CareerMeta section="matrix" title="能力矩阵：知识、标准与问题的一张表" lead={`${s.capabilities} 项能力 × 4 个资历层级。数字表示该层级对这项能力的要求强度；每行同时给出知识主题、检验任务与对应面试题，便于自评、带教和面试校准。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>读表方法</h2><small>先确定目标层级，再看差距与证据</small></div>
+      <div class="career-rating-legend">
+        {model.ratingScale.map((r) => (
+          <div class={`rating-legend-item r-${r.value}`}><span>{r.value}</span><strong>{r.label}</strong><p>{r.meaning}</p></div>
+        ))}
+      </div>
+      <p class="career-note">“建议等级”是教学建模，不是招聘硬门槛。目标岗位的层级不同：校招/转岗通常看 L1–L2，独立工程师 L2，高级/项目负责人 L3，专家/方向负责人 L4。判断时用右侧“检验”要求的具体产出和证据，不用年限或头衔替代。</p>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>完整能力矩阵</h2><small>按领域分组；横向滚动查看全部列</small></div>
+      <div class="table-wrap">
+        <table class="career-table career-matrix">
+          <thead>
+            <tr>
+              <th>能力</th><th>分类</th><th>L1</th><th>L2</th><th>L3</th><th>L4</th><th>主题</th><th>检验任务</th><th>典型问题</th>
+            </tr>
+          </thead>
+          {model.domains.map((d) => (
+            <tbody>
+              <tr class="matrix-group"><th colspan="9">{d.title} · {d.modules.reduce((n, m) => n + m.capabilities.length, 0)} 项</th></tr>
+              {d.modules.flatMap((m) => m.capabilities).map((c) => (
+                <tr>
+                  <th scope="row"><span class="career-id">{c.id.replace('PT-', '')}</span> <a href={careerHref('competency') + '#cap-' + c.id}>{c.title}</a></th>
+                  <td><span class={`imp-badge imp-${c.importance}`}>{model.importanceDefinitions[c.importance].title}</span></td>
+                  {c.rating.map((v) => (
+                    <td class={`matrix-cell r-${v}`}><span>{v}</span><small>{model.ratingScale[v].label}</small></td>
+                  ))}
+                  <td><strong>{c.topics.length}</strong><br/><small>{capabilityUnitCount(c)} 单元</small></td>
+                  <td><small>{c.check}</small></td>
+                  <td><div class="chip-row">{c.questions.map((q) => <a href={careerHref('interview') + '#q-' + q}>{q}</a>)}</div></td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>按目标层级自评</h2><small>把“我大概会”换成可检查的证据</small></div>
+      <div class="career-three">
+        <div class="career-card"><h3>L1 起步</h3><p><strong>看</strong>：所有必学能力是否达到 2（应用），还是只停在 1（认知）？</p><p><strong>证据</strong>：能解释公式、跑通小实验、正确报告 loss/吞吐/显存，并指出局限。</p><p><strong>优先补</strong>：C01–C07、C10、C26、C28。</p></div>
+        <div class="career-card"><h3>L2 独立</h3><p><strong>看</strong>：24 项必学能力是否至少达到 2，关键能力是否达到 3？</p><p><strong>证据</strong>：独立完成模块级配方、故障定位、可复现报告；能设计控制变量的消融。</p><p><strong>优先补</strong>：数据配方（C13/C14）、优化（C17/C20）、系统（C21–C24）、评估（C26/C27）。</p></div>
+        <div class="career-card"><h3>L3 高级</h3><p><strong>看</strong>：重点能力（MoE、合成、低精度、平台、判断）是否达到 2–3，必学是否 3–4？</p><p><strong>证据</strong>：主导阶段训练、处理事故、做多尺度外推、跨团队评审与带教。</p><p><strong>优先补</strong>：C08、C11、C15、C19、C25、C29。</p></div>
+      </div>
+      <div class="career-callout">
+        <h3>自评记录模板</h3>
+        <p>对每项目标能力写四行：目标等级；当前证据（链接到报告/实验/评审）；差距原因；下一次可验证动作与截止时间。没有证据的“会”按 0 计，有证据的“做过”按能否独立复现判断 2 或 3。</p>
+        <a class="button" href={careerHref('outcomes')}>对照阶段学习成果</a>
+      </div>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('outcomes')}>学习成果与门禁</a> <a href={careerHref('interview')}>面试体系</a> <a href={careerHref('roadmap')}>学习路线</a>
+    </aside>
+  </div>
+</Shell>

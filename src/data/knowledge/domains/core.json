@@ -2694,16 +2694,18 @@
             {
               "id": "core.pretrain.optim.optimizers",
               "title": "Adam、AdamW 与低显存优化器",
-              "summary": "Transformer 预训练默认使用 Adam 系列：一阶动量与二阶动量自适应缩放参数步长；AdamW 将权重衰减与梯度更新解耦，成为大模型标准。Adafactor 通过因子化二阶矩降低显存，LAMB 针对超大批量做层自适应缩放，减少调参需求。",
+              "summary": "Transformer 预训练默认以 AdamW 为起点：偏差校正的一阶/二阶矩为每个参数分配自适应步长，解耦权重衰减改善正则。Adafactor 用行/列因子降低状态显存，LAMB 面向超大批量；Muon 改用矩阵动量正交化与更新尺度调整，已在中等规模 MoE 上报告效率收益，但需重扫超参并独立复现。",
               "keypoints": [
                 "Adam 用偏差校正的一阶、二阶矩估计为每个参数分配自适应步长",
                 "AdamW 把权重衰减从梯度更新中解耦，改善泛化与正则效果",
                 "Adafactor 因子化二阶矩并用行/列统计替代完整矩阵，显存显著低于 Adam",
-                "LAMB 按层归一化更新幅度，支持数万批量而没有明显损失"
+                "LAMB 按层归一化更新幅度，支持数万批量而没有明显损失",
+                "Muon 通过矩阵动量正交化更新，需重扫学习率/weight decay/更新尺度，规模化证据仍需独立复现"
               ],
               "sources": [
                 "adafactor-2018",
-                "lamb-2019"
+                "lamb-2019",
+                "liu-2025-muon"
               ]
             },
             {
@@ -2744,11 +2746,13 @@
                 "梯度范数裁剪把更新限制在阈值内，防止异常 batch 放大梯度",
                 "Pre-LN/RMSNorm/QK-Norm 与 logit soft-capping 约束激活和注意力尺度",
                 "μP 通过宽度相关的参数化使最优学习率可跨规模零样本迁移",
-                "spike 处理包括回滚、跳批、降低学习率与检查数据与数值异常"
+                "spike 处理包括回滚、跳批、降低学习率与检查数据与数值异常",
+                "Kimi K2 报告 MuonClip/QK-clip 通过缩放 Q/K 投影控制注意力 logit 并报告零 loss spike（作者报告）"
               ],
               "sources": [
                 "clip-2012",
-                "spike-2023"
+                "spike-2023",
+                "kimi-k2-2025"
               ]
             },
             {

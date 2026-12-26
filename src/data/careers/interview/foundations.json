@@ -1,0 +1,137 @@
+{
+  "category": "F",
+  "questions": [
+    {
+      "id": "F01",
+      "category": "F",
+      "level": "L1–L2",
+      "title": "交叉熵、困惑度与 bits-per-byte",
+      "question": "请解释语言模型的交叉熵损失、困惑度和 bits-per-byte 之间的关系，并说明为什么不同分词器训练出的模型不能直接比较 PPL。",
+      "intent": "检查语言建模目标、信息论口径与跨分词器比较意识。",
+      "answer": [
+        "设序列有 T 个 token，模型给出条件概率 pθ(x_t | x_<t)。负对数似然 NLL = −Σ log pθ(x_t|x_<t)（单位 nats），token 平均交叉熵 CE = NLL/T；困惑度 PPL = exp(CE) = exp(NLL/T)。也可以写成 2^{bits-per-token}，其中 bits-per-token = CE / ln 2。",
+        "bits-per-byte 把损失归一到原始文本的字节数：bpb = NLL / (B · ln 2) = CE / (ln 2 · (B/T))，B 是原始文本字节数，B/T 是平均每 token 字节数。它衡量“压缩这段文本每字节需要多少比特”，不依赖词表大小。",
+        "PPL 不可跨分词器直接比较，因为 T 改变了：同一文本用 128K 词表切出的 token 更少、每个 token 条件概率不同，PPL 是每 token 的量，不是每字节的量。即使 bpb 更公平，也要固定原始验证文本、字节统计口径、特殊 token/EOS 处理，并说明分词器是否在同一文本上训练。",
+        "因此，跨分词器比较应报告 bits-per-byte（或 bits-per-character）以及原始字节数；下游能力还要单独评估，不能用 PPL 替代。"
+      ],
+      "keyPoints": ["PPL = exp(平均 token 交叉熵)", "bpb = CE / (ln2 × 平均每 token 字节数)", "PPL 的分母是 token，词表改变会改变分母", "跨分词器比较需固定原始文本与字节口径"],
+      "followups": [
+        { "q": "如果两个模型 bpb 相同，是否说明能力相同？", "a": "不一定。bpb 衡量平均压缩/预测，可能对高频模式敏感，无法保证代码、数学、长上下文或长尾事实能力相同；还需能力评估与分层损失。" },
+        { "q": "验证集里有一条超长文档，按 token 平均与按文档平均有什么区别？", "a": "按 token 平均会给长文档更大权重，按文档平均则每篇等权；两者回答的问题不同，报告时要说明并一起看分布。" }
+      ],
+      "pitfalls": ["把 PPL 当跨模型通用分数", "忘记 nats 与 bits 的 ln2 换算", "忽略特殊 token 与 EOS 对统计的影响"],
+      "topics": ["fnd.math.information", "fnd.nlp.lm", "core.pretrain.objective", "core.pretrain.eval"],
+      "sources": ["cs336", "chinchilla-2022"]
+    },
+    {
+      "id": "F02",
+      "category": "F",
+      "level": "L1–L2",
+      "title": "AdamW、warmup 与 weight decay",
+      "question": "写出 AdamW 的更新逻辑，解释偏差修正、解耦 weight decay 与 warmup 的作用。为什么大模型预训练通常从 warmup 开始？",
+      "intent": "检查优化器机制、数值稳定与训练经验。",
+      "answer": [
+        "Adam 维护梯度一阶矩 m_t = β1 m_{t−1} + (1−β1)g_t 与二阶矩 v_t = β2 v_{t−1} + (1−β2)g_t²。因为初值为 0，早期矩估计偏小，需要偏差修正：m̂_t = m_t/(1−β1^t)，v̂_t = v_t/(1−β2^t)。参数更新约为 η · m̂_t/(√v̂_t + ε)。",
+        "AdamW 的关键是把 weight decay 从梯度中解耦：θ_t = θ_{t−1} − η( m̂_t/(√v̂_t+ε) + λθ_{t−1} )。传统 Adam + L2 把 λθ 加进 g，经自适应缩放后会与梯度耦合；解耦后衰减项直接按 ηλ 收缩参数，行为更清晰，通常也更利于泛化与稳定性。",
+        "warmup 指前若干步把学习率从小线性升到峰值。大模型初始化时，梯度/二阶矩估计还不稳定，直接使用峰值学习率容易产生过大更新、loss spike 或发散；warmup 让参数先进入较稳定区域，同时让 Adam 的二阶矩估计积累。",
+        "实践中还要配合梯度裁剪、合理的 β2（大模型常用 0.95 或 0.99 以加快响应）、权重衰减和评估曲线。AdamW 不是“必然最优”，Muon 等新优化器正在验证，但任何替换都要重新扫学习率、更新尺度与衰减。"
+      ],
+      "keyPoints": ["Adam 的 m/v 偏差修正", "AdamW 将 weight decay 从梯度中解耦", "warmup 稳定早期大更新与二阶矩估计", "大模型常调低 β2，并配合梯度裁剪"],
+      "followups": [
+        { "q": "为什么大模型训练有时把 β2 从 0.999 调到 0.95？", "a": "β2 越小，二阶矩对近期梯度变化响应越快，能减少长期历史造成的滞后/不稳定；代价是方差更大，需要配合学习率与裁剪调参。" },
+        { "q": "weight decay 越大越好吗？", "a": "不是。过大会欠拟合、限制参数尺度；过小可能降低泛化与稳定性。最优值依赖模型、数据、学习率与训练时长，应与解耦形式和 schedule 一起报告。" }
+      ],
+      "pitfalls": ["把 AdamW 当无超参黑盒", "混淆 L2 正则与解耦 weight decay", "认为 warmup 只是“传统习惯”"],
+      "topics": ["fnd.dl.neural", "fnd.ml.optimization", "core.pretrain.optim"],
+      "sources": ["cs336", "llama3-2024"]
+    },
+    {
+      "id": "F03",
+      "category": "F",
+      "level": "L1–L2",
+      "title": "Pre-LN、RMSNorm 与深层稳定性",
+      "question": "比较 Post-LN 与 Pre-LN Transformer 的梯度路径，说明 RMSNorm、SwiGLU、QK-Norm/logit soft-capping 分别解决什么问题。为什么现代大模型多采用 Pre-RMSNorm？",
+      "intent": "检查结构细节与训练稳定性机制，而非只背模型图。",
+      "answer": [
+        "Post-LN 的块写作 x = LN(x + F(x))；归一化在残差相加之后，恒等路径每层都要穿过 LN，深层网络中梯度从输出回到浅层会经过多项乘积，初始化/学习率不当时容易不稳定，需要精细 warmup。Pre-LN 写作 x = x + F(LN(x))，主残差路径保留恒等映射，梯度可以更直接地回传，深层训练更稳定，通常还需要在最终输出前加一层归一化。",
+        "RMSNorm 只按均方根缩放：RMSNorm(x) = x / sqrt(mean(x²)+ε) · γ，不减均值。它比 LayerNorm 少一次均值统计，计算更省，实践中对大模型足够稳定；它不是“不会偏移”，而是把归一化重点放在尺度控制。",
+        "SwiGLU 用门控 FFN（两支线性投影，一支经 SiLU 后逐元素乘另一支）提升表达与优化效率，代价是比标准两层 FFN 多一个矩阵，需要相应调整宽度与 FLOPs。",
+        "QK-Norm 或 logit soft-capping 控制注意力 logits 的增长，降低深层/大学习率下的 logit 爆炸与 loss spike 风险；配合小初始化、残差缩放、梯度裁剪。它们是稳定性组合的一部分，不能替代数据与学习率诊断。"
+      ],
+      "keyPoints": ["Post-LN 归一化在残差相加后，Pre-LN 在子层输入前", "Pre-LN 保留恒等残差路径，深层更稳", "RMSNorm 不减均值，计算更省", "QK-Norm/soft-capping 控制注意力 logits 爆炸"],
+      "followups": [
+        { "q": "Pre-LN 有什么代价？", "a": "残差流范数可能随深度增长，尾部表示可能尺度失衡；需要最终 RMSNorm、合理初始化或残差缩放，并关注深层表示质量。" },
+        { "q": "用了 Pre-LN 还会出现 loss spike 吗？", "a": "会。Pre-LN 降低结构导致的梯度问题，但学习率、坏数据、低精度溢出、注意力 logit、MoE 路由和硬件都可能引发异常，仍要系统诊断。" }
+      ],
+      "pitfalls": ["认为 Pre-RMSNorm 解决所有稳定性问题", "只说结构名词不解释梯度路径", "忽略 SwiGLU 带来的额外参数与 FLOPs"],
+      "topics": ["core.arch.block", "fnd.dl.architecture", "core.arch.families"],
+      "sources": ["llama3-2024", "olmo2-2024"]
+    },
+    {
+      "id": "F04",
+      "category": "F",
+      "level": "L1–L2",
+      "title": "位置编码与长度外推",
+      "question": "比较可学习绝对位置、ALiBi 与 RoPE 的位置编码方式。RoPE 为什么能表达相对位置？为什么直接外推到训练长度之外通常会失败？",
+      "intent": "检查位置编码机制、长度外推失败原因与常见缓解手段。",
+      "answer": [
+        "可学习绝对位置把位置索引映射为向量加到 token embedding 上，简单直观，但训练后只见过 [0, L_train) 的位置，超出范围没有对应参数，外推能力弱。",
+        "ALiBi 在注意力 logits 上按头加距离惩罚：logit(i,j) 减去 m_h·(i−j)。它不引入位置向量，训练短序列可以外推到更长序列；代价是强局部性偏置，长距离检索/复制任务可能受限，不能自动获得更好的长程建模。",
+        "RoPE 对 Q/K 的成对维度按位置角度旋转：q'_m = R_m q_m，k'_n = R_n k_n，内积 q'_m·k'_n 只依赖相对位移 m−n，因此把相对位置注入注意力分数。它无需额外位置参数，与线性注意力/FlashAttention 兼容，成为现代 decoder 的主流。",
+        "外推失败的核心是：模型在训练中只见过有限频率与距离组合，应用到更长序列时位置相位/注意力分布落在分布外，注意力分数与 softmax 饱和或错位。仅把 max position 调大不等于学会长上下文。常见做法是位置插值（把超范围位置压缩回训练区间）、NTK-aware 缩放、YaRN 等频率缩放，并配合长文档数据继续训练与评估；短任务回归也要检查。"
+      ],
+      "keyPoints": ["绝对位置可学习参数外推弱", "ALiBi 用距离惩罚，强局部偏置", "RoPE 旋转 Q/K，内积依赖相对位移", "外推失败是位置分布外，需要缩放+继续训练+评估"],
+      "followups": [
+        { "q": "RoPE 的 theta 调大有什么影响？", "a": "会改变不同维度的频率分配：低频维度旋转更慢，可改善长距离分辨，但也会改变局部位置编码并可能损失短上下文质量，需要配合训练与评估。" },
+        { "q": "位置插值为什么可能损害短上下文？", "a": "插值压缩了位置间距，使近距离位置更难区分或改变注意力尺度；常需微调/继续训练与温度缩放，并检查短任务回归。" }
+      ],
+      "pitfalls": ["认为 RoPE 天然可外推", "把位置编码与 tokenizer 长度混淆", "只改位置参数不做长上下文训练与评估"],
+      "topics": ["core.arch.position", "core.arch.attention", "core.pretrain.midtrain"],
+      "sources": ["llama3-2024", "longcontext-survey-2025"]
+    },
+    {
+      "id": "F05",
+      "category": "F",
+      "level": "L1–L2",
+      "title": "BPE、Unigram、WordPiece 与词表规模",
+      "question": "比较 BPE、Unigram、WordPiece 与 byte-level BPE 的基本机制。词表从 32K 扩到 128K 会发生什么？在中文与代码混合语料上如何评估分词器？",
+      "intent": "检查分词算法、词表权衡与多语言/代码评估意识。",
+      "answer": [
+        "BPE 从字符或字节开始，反复合并语料中最高频的相邻符号对，得到固定词表；编码时按合并规则切分，简单高效。WordPiece 也做合并，但选择能最大提升语言模型似然（或类似增益）的合并，常见于 BERT。Unigram 反向操作：从大词表开始，用 EM 估计子词概率并剪掉低价值子词，支持概率化分词与采样。",
+        "byte-level BPE 以 256 个字节为底座，不会出现 OOV，能表示任意 Unicode、代码与符号；代价是某些多字节字符被拆开、序列更长，需要合适的预分词与规范化。SentencePiece 把空格等纳入原始序列，适合中文/日文等无空格语言。",
+        "词表扩大通常会降低序列长度、减少注意力计算、提高压缩率，但会增加 embedding 与输出 softmax 参数、可能让稀有 token 训练不足、改变最优模型宽度/深度与训练 token 数；还要重新评估多语言公平（fertility）、数字切分、代码缩进与特殊 token。",
+        "评估至少包括：bits-per-byte、压缩率/fertility（每词 token 数）、多语言与代码子集序列长度、OOV/特殊符号、嵌入参数占比、固定算力下的下游表现，以及分词器变更对检查点/后训练流程的影响。"
+      ],
+      "keyPoints": ["BPE 频率合并；WordPiece 似然增益；Unigram 概率剪枝", "byte-level 无 OOV 但可能拆多字节字符", "大词表缩短序列但增加嵌入/输出参数与长尾训练难度", "评估看 bpb、fertility、多语言/代码与固定算力质量"],
+      "followups": [
+        { "q": "词表越大越好吗？", "a": "不是。要在序列长度、嵌入/输出参数、长尾覆盖、并行通信与训练 token 之间权衡；最优词表随模型规模与语言分布改变。" },
+        { "q": "为什么代码语料上数字切分很重要？", "a": "逐位切分会拉长数字序列、破坏数值结构；按固定位数/规则切分可减少长度并提升算术相关建模，但需验证对通用文本的影响。" }
+      ],
+      "pitfalls": ["只比压缩率", "忽略 OOV 与 Unicode 规范化", "忘记分词器变更对下游/检查点的影响"],
+      "topics": ["core.token.algorithms", "core.token.vocab", "core.token.eval", "core.token.embedding"],
+      "sources": ["cs336", "vocab-scaling-2024"]
+    },
+    {
+      "id": "F06",
+      "category": "F",
+      "level": "L1–L2",
+      "title": "小实验差异是否可信",
+      "question": "三组相同配置只换随机种子，新数据配方把验证指标平均提高了 0.3%。你会如何判断这个提升是否真实？需要报告哪些统计量？",
+      "intent": "检查统计推断、方差与多重比较意识。",
+      "answer": [
+        "先确认比较单位与配对：同数据、同评估集、同超参、同训练预算，只换种子。由于随机性相关，应按种子配对计算差值 d_i = new_i − base_i，报告差值的均值、标准差、标准误与置信区间（小样本用 t 区间或 bootstrap；评估集抽样误差可另做 bootstrap）。",
+        "0.3% 是否重要取决于种子方差与评估方差。若 3 个种子的差值约为 +0.2、+0.4、+0.3，区间可能不含 0；若为 −0.5、+0.3、+1.1，均值 0.3 但区间跨 0，不能下结论。要报告样本量与可检测效应，而不是只报均值。",
+        "还要处理评估噪声与多重比较：固定主指标与主要比较，避免从十几个基准中挑一个显著；多指标用 Holm/Benjamini–Hochberg 等校正，并同时报告效应量和失败样例。",
+        "最后判断实际意义：0.3% 是否超过该基准的最小可检测变化？是否在目标能力/长尾/推理成本上一致？若不足，增加种子或提高评估功效，而不是反复跑直到显著。"
+      ],
+      "keyPoints": ["种子配对差值而非两组均值对比", "报告均值、标准差、标准误与置信区间", "评估抽样误差与训练随机性分开", "预先指定主指标并做多重比较校正"],
+      "followups": [
+        { "q": "为什么不能把 3 个种子当成 3 个独立评估样本？", "a": "种子是重复实验单位，同一模型在同一评估集上的样本高度相关；若把它们当独立样本会低估方差。需用配对种子间差异或分层 bootstrap。" },
+        { "q": "如果评估集只有 500 题，提升 1% 有多少不确定性？", "a": "二项比例的 95% 区间约为 ±4–5 个百分点（粗略 1.96√(p(1−p)/n)），实际需考虑相关性与模型间配对；500 题样本往往不足以检测 1% 差异。" }
+      ],
+      "pitfalls": ["只比较单次最高分", "忽略多重比较", "把评估集 bootstrap 当成覆盖训练种子方差"],
+      "topics": ["fnd.ml.statistics", "ev.res.stats", "ev.res.experiment"],
+      "sources": ["olmo2-2024", "observational-scaling-2024"]
+    }
+  ]
+}

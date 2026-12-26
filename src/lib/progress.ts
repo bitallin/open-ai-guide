@@ -108,7 +108,7 @@ async function renderLibrary() {
         panel.append(link)
       }
     } else {
-      for (const item of entries.filter((x) => x.kind === '岗位路径' || x.kind === '工程实践' || x.kind === '使用指南')) {
+      for (const item of entries.filter((x) => x.kind === '岗位路径' || x.kind === '职业指南' || x.kind === '工程实践' || x.kind === '使用指南')) {
         const keys = stagesOf(item)
         const done = keys.filter((k) => state.passed.includes(k)).length
         if (!done) continue

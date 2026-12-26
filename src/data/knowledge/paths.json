@@ -9,204 +9,372 @@
       ],
       "icon": "Database",
       "tone": "blue",
-      "summary": "预训练工程师负责把海量语料、算力与训练框架组织成可复现的基座模型训练配方：定义语言建模目标、设计模型与数据配比、稳定分布式训练、评估续训收益，并交付训练报告与检查点。核心栈包括 Transformer、分词、Scaling Laws、并行训练与 GPU 性能模型；能力边界是模型架构与系统训练，不主攻偏好对齐与推理服务。",
-      "responsibility": "在团队中负责基座模型的数据配方、训练脚本、并行配置、稳定性监控与评估基线；向算法研究团队提供可复现实验床，与数据工程师协作消费清洗后的语料，与 Infra 工程师协作定位吞吐和显存瓶颈，向推理团队移交结构确定的检查点。常见交付物包括训练配方卡、loss/MFU 曲线、消融报告与可复现的 checkpoint。",
-      "entry": "能在单张 GPU 上用 PyTorch 从零实现带 RoPE、RMSNorm 与 SwiGLU 的 decoder-only Transformer，在固定语料上训练并报告 loss、perplexity、tokens/s 与峰值显存；能推导交叉熵目标对 logits 的梯度，并解释 AdamW 中 warmup 与 weight decay 的作用。",
+      "summary": "预训练工程师负责把海量语料、算力与训练框架组织成可复现的基座模型训练配方：定义语言建模目标、设计模型与数据配比、稳定分布式训练、评估续训收益，并交付训练报告与检查点。核心栈包括 Transformer、分词、Scaling Laws、数据配比、并行训练、低精度与 GPU 性能模型；能力边界是基座模型架构、数据配方与系统训练，不主攻偏好对齐与推理服务。",
+      "responsibility": "在团队中负责基座模型的数据配方、训练脚本、并行与精度配置、稳定性监控与评估基线；向算法研究团队提供可复现实验床，与数据工程师协作消费清洗后的语料，与 Infra 工程师协作定位吞吐和显存瓶颈，向后训练与推理团队移交结构确定的检查点。常见交付物包括训练配方卡、loss/MFU/goodput 曲线、消融与污染审计报告、可复现检查点与运行手册。",
+      "entry": "能在单张 GPU 上用 PyTorch 从零实现带 RoPE、RMSNorm 与 SwiGLU 的 decoder-only Transformer，在固定语料上训练并报告 loss、perplexity、bits-per-byte、tokens/s 与峰值显存；能推导交叉熵对 logits 的梯度，解释 AdamW 的偏差修正、weight decay 与 warmup，并用 3 个种子与区间报告一次受控比较。",
       "stages": [
         {
-          "key": "theory",
-          "title": "预训练目标与数学基础",
+          "key": "foundations",
+          "title": "数学、语言建模与训练闭环",
           "topics": [
             "fnd.math.information",
-            "fnd.ml.optimization",
+            "fnd.nlp.lm",
             "fnd.dl.neural",
+            "fnd.dl.training",
+            "fnd.ml.statistics",
             "core.pretrain.objective",
-            "core.token.algorithms"
+            "ev.res.experiment",
+            "fnd.ml.optimization"
           ],
-          "outcome": "能从最大似然与信息论下界解释自回归语言建模目标，独立实现含反向传播与优化器的最小训练闭环，并说明 BPE 合并规则如何影响序列长度与词表规模。",
+          "outcome": "能从最大似然与信息论解释自回归语言建模，建立含反向传播、优化器、验证与统计比较的最小训练闭环，并设计可证伪的预训练消融。",
           "criteria": [
-            "能写出语言模型交叉熵损失与 log-softmax 梯度，并解释为何 perplexity 等于平均每 token 交叉熵的指数。",
-            "能从零实现 Transformer block 的前向与反向，或用数值梯度校验 autograd 结果，相对误差在 1e-5 量级。",
-            "能实现 BPE 训练与编码，比较 Byte-level BPE 与 WordPiece 在中文、代码语料上的压缩率差异。",
-            "能解释 AdamW 的偏差修正、weight decay 与 cosine schedule 各自作用，并定位学习率过大导致的 loss spike。"
+            "写出交叉熵、PPL 与 bits-per-byte 的定义与换算，并解释不同词表下 PPL 为何不可直接比较。",
+            "从 softmax 推出交叉熵对 logits 的梯度，说明数值稳定实现、混合精度与标签忽略的影响。",
+            "独立运行一个小模型训练闭环，报告 loss、吞吐、峰值显存、随机种子与数值梯度校验。",
+            "用配对种子、置信区间与多重比较校正报告一次实验差异，指出其不能外推的范围。"
           ]
         },
         {
           "key": "architecture",
-          "title": "Transformer 架构与规模设计",
+          "title": "Transformer、分词与规模设计",
           "topics": [
             "core.arch.attention",
             "core.arch.position",
             "core.arch.block",
             "core.arch.families",
-            "core.token.embedding",
-            "core.pretrain.scaling"
+            "core.token.algorithms",
+            "core.token.vocab",
+            "core.pretrain.scaling",
+            "core.arch.moe"
           ],
-          "outcome": "能按参数预算选择注意力、位置编码、归一化与 FFN 结构，计算同一模型的参数、激活显存与 FLOPs，并依据 Scaling Laws 估算数据-参数配比的训练 token 数。",
+          "outcome": "能按算力、数据与部署约束选择注意力、位置编码、归一化、MoE 与词表方案，计算参数/激活/显存/FLOPs，并用 Scaling Laws 形成带假设的预算决策。",
           "criteria": [
-            "能推导多头注意力与 GQA 的参数和 KV Cache 规模公式，并手算 7B 与 70B 模型在 4K 上下文下的显存。",
-            "能对比 RoPE、ALiBi 与可学习位置编码的长度外推表现，解释 RoPE theta 与插值策略的取舍。",
-            "能实现 Pre-Norm、RMSNorm、SwiGLU 的 Transformer block，并说明与 Post-Norm 结构的训练稳定性差异。",
-            "能依据 Chinchilla 式拟合给出给定算力的最优 N/D 配比，并指出固定预算下过训练小模型的适用条件。"
+            "推导多头/GQA/MLA 的 KV 缓存与注意力 FLOPs，手算 7B/70B 在 4K/32K 下的显存与计算量级。",
+            "比较 Pre-RMSNorm、SwiGLU、RoPE/ALiBi 与现代稳定化手段的机制、质量与成本。",
+            "设计分词器评估（bpb、fertility、多语言/代码、词表参数）并解释 32K→128K 词表的连锁影响。",
+            "区分 Kaplan/Chinchilla/推理感知/数据受限/MoE/精度感知缩放，用 6ND 给出 7B×1T 的 FLOPs 与 GPU 天估算。"
           ]
         },
         {
-          "key": "data-training",
-          "title": "数据、混合与训练稳定性",
+          "key": "data",
+          "title": "数据配方、课程与合成",
           "topics": [
             "core.pretrain.sources",
             "core.pretrain.quality",
+            "core.pretrain.dedup",
             "core.pretrain.mixture",
-            "core.pretrain.optim",
             "core.pretrain.batch",
-            "core.arch.moe"
+            "core.pretrain.synthetic"
           ],
-          "outcome": "能配置数据混合比例与 batch 组织方式，诊断 loss spike、梯度范数与吞吐下降，并解释 MoE 训练中负载均衡与通信开销的权衡。",
+          "outcome": "能为多语言/代码语料建立可追溯的数据配方，设计质量、去重、去污染、配比、打包与合成数据实验，并用多尺度证据判断其收益与风险。",
           "criteria": [
-            "能从已清洗语料构建可复现的混合配方，按领域与去重版本记录 token 来源并输出比例统计。",
-            "能解释 global batch size、序列长度与梯度累积对优化动态和样本效率的影响，并设计梯度裁剪与回滚策略。",
-            "能阅读 loss、梯度范数、专家负载与吞吐日志，定位一次训练停滞或 spike 的可能原因。",
-            "能比较 dense 与 MoE 在固定算力下的激活参数量、吞吐与显存占用，说明 top-k 路由与 auxiliary loss 的作用。"
+            "为数据池建立来源/许可/PII/删除台账，区分公开可访问与可训练使用。",
+            "比较精确、MinHash/SimHash、语义去重与 n-gram/动态去污染的机制、误杀与漏检，并设计抽检审计。",
+            "设计至少 3 个规模点 × 3 种子的配比消融，报告混合规律的外推假设与失效条件。",
+            "说明序列打包的注意力边界、损失归一化与恢复游标，并量化合成数据的验证、多样性与坍缩监控。"
           ]
         },
         {
-          "key": "systems-eval",
-          "title": "并行训练与评估交付",
+          "key": "optimization",
+          "title": "优化配方、精度与数值稳定",
           "topics": [
-            "sys.hw.gpu",
+            "core.pretrain.optim",
+            "sys.hw.precision",
+            "fnd.dl.pytorch",
+            "sys.hw.gpu"
+          ],
+          "outcome": "能选择优化器、学习率、批大小、梯度累积与低精度配方，解释数值格式与误差传播，并为 loss spike/发散设计证据驱动的诊断与恢复。",
+          "criteria": [
+            "解释 AdamW、Adafactor、Muon 的更新机制、适用边界与超参迁移风险，写出 warmup/cosine/WSD 的取舍。",
+            "说明全局批大小、梯度累积、序列长度与数据顺序对优化动态和样本效率的影响。",
+            "比较 BF16/FP16/FP8/FP4 的格式、缩放、累加与典型失败模式，设计平均 loss 之外的长尾/溢出验证。",
+            "给定一次 loss spike 的日志，按数据/优化/数值/硬件/路由建立假设树、判别实验与恢复方案。"
+          ]
+        },
+        {
+          "key": "systems",
+          "title": "分布式训练、硬件与性能",
+          "topics": [
             "sys.train.parallel",
             "sys.train.memory",
+            "sys.train.communication",
             "sys.train.frameworks",
-            "core.pretrain.eval",
-            "core.pretrain.reports"
+            "sys.train.cluster",
+            "sys.train.efficiency",
+            "sys.train.data",
+            "sys.hw.measure"
           ],
-          "outcome": "能把单卡训练脚本扩展为多卡数据并行或张量并行配置，建立验证 loss 与下游基准评估、消融记录和检查点交付流程。",
+          "outcome": "能把单卡训练扩展为多机多卡配置，估算显存/通信/气泡，读懂性能时间线并把 MFU 损失归因到内核、通信、重计算、数据或故障，设计检查点与恢复。",
           "criteria": [
-            "能读懂 FSDP 与张量并行的切分方式，估算显存节省与通信开销，并解释梯度累积下的同步点。",
-            "能用 PyTorch profiler 或硬件计数器报告 MFU、通信占比与显存峰值，并指出首要瓶颈。",
-            "能设计验证 loss 与下游基准的联合评估，识别数据污染与验证集泄露并说明修正方法。",
-            "能交付包含数据版本、超参、硬件拓扑、随机种子与已知失败的训练报告，使同事按文档复现主曲线。"
+            "为 13B dense 与 100B+ MoE 设计 TP/PP/DP/EP/CP 组合，画出 rank 映射并说明拓扑/显存理由。",
+            "推导 KV、参数/梯度/优化器/激活显存、TP 通信量与 PP 气泡，并比较重计算/offload 的代价。",
+            "用 6ND、实测 tokens/s 与 profiler 归因 step time，区分内核、带宽、通信、气泡、数据与慢卡。",
+            "设计检查点、健康检查、故障注入与恢复演练，报告 MFU、goodput、MTBF/MTTR 与残余风险。"
+          ]
+        },
+        {
+          "key": "evaluation",
+          "title": "评估、Mid-training 与交付",
+          "topics": [
+            "core.pretrain.midtrain",
+            "core.pretrain.eval",
+            "core.pretrain.reports",
+            "ev.res.repro",
+            "ev.res.artifact",
+            "ev.safe.privacy",
+            "fnd.eng.python"
+          ],
+          "outcome": "能设计去污染、多指标、带不确定性的基座评估，规划长上下文/领域 mid-training 与退火，交付可复现训练报告、检查点包和跨团队验收。",
+          "criteria": [
+            "设计验证损失+下游多任务+污染审计+失败样例的评估套件，区分真实提升、评估方差与数据泄漏。",
+            "规划 8K→128K 长上下文 mid-training：位置调整、长度课程、数据、并行与短任务回归。",
+            "解释退火/WSD、领域继续训练与遗忘风险，设计阶段消融与停止条件。",
+            "交付含数据版本、配置、硬件、评估、失败记录、许可与恢复游标的检查点包，使他人可复现基线。"
           ]
         }
       ],
       "advanced": [
         {
-          "title": "数据深水区：去重、合成与持续训练",
-          "topics": [
-            "core.pretrain.dedup",
-            "core.pretrain.synthetic",
-            "core.pretrain.midtrain",
-            "core.token.vocab",
-            "core.token.eval"
-          ],
-          "outcome": "能设计可追溯的文档级去重、合成数据筛选与 mid-training 配方，并量化其对验证 loss 与下游能力的边际收益。"
-        },
-        {
-          "title": "长上下文与训练系统扩展",
+          "title": "高效架构、扩散与表示",
           "topics": [
             "core.arch.efficient",
-            "sys.train.communication",
-            "sys.train.cluster",
-            "sys.train.efficiency",
-            "sys.train.data",
-            "sys.train.longctx",
-            "sys.train.moe"
+            "core.arch.diffusion",
+            "core.arch.theory",
+            "core.token.embedding",
+            "core.token.eval",
+            "fnd.dl.diffusion",
+            "fnd.dl.generative"
           ],
-          "outcome": "能扩展长上下文架构与训练系统，在多机多卡上诊断通信、显存与吞吐瓶颈，给出切分与重计算方案。"
+          "outcome": "能比较线性/混合序列建模、稀疏注意力、字节级分词与扩散语言模型的归纳偏置、系统成本与证据边界，评估其是否值得试点。"
         },
         {
-          "title": "理论与训练诊断",
+          "title": "训练系统深水区：MoE、长上下文与内核",
           "topics": [
-            "core.arch.theory",
-            "fnd.ml.learning",
-            "sys.hw.measure",
-            "fnd.ml.representation"
+            "sys.train.longctx",
+            "sys.train.moe",
+            "sys.hw.kernels",
+            "sys.hw.compilers",
+            "sys.hw.accelerators",
+            "fnd.eng.hpc",
+            "sys.hw.storage"
           ],
-          "outcome": "能阅读论文中的定理与实验设定，复现小规模缩放实验并区分数据、优化与架构因素对结果的影响。"
+          "outcome": "能分析 MoE AllToAll/专家放置、长上下文 CP、低层内核与编译优化对端到端训练的影响，并提出可验证的系统优化。"
+        },
+        {
+          "title": "学习理论、表示与数据科学",
+          "topics": [
+            "fnd.ml.learning",
+            "fnd.ml.representation",
+            "fnd.dl.theory",
+            "fnd.math.highdim",
+            "fnd.ml.causal",
+            "fnd.ml.shift",
+            "ev.res.stats"
+          ],
+          "outcome": "能读懂缩放/泛化/表示/因果与分布偏移文献，区分机制解释、相关性证据与对预训练配方的可操作结论。"
+        },
+        {
+          "title": "领域与多模态预训练迁移",
+          "topics": [
+            "core.mm.vision",
+            "core.mm.vlm",
+            "core.mm.audio",
+            "core.mm.unified",
+            "core.mm.alignment"
+          ],
+          "outcome": "能说明图文、音视频与统一模型如何改变数据单位、目标、打包、评估与并行，并识别哪些文本预训练原则可迁移。"
+        },
+        {
+          "title": "安全、治理与发布责任",
+          "topics": [
+            "ev.safe.governance",
+            "ev.res.ethics",
+            "ev.eval.safety",
+            "ev.safe.capability"
+          ],
+          "outcome": "能识别数据许可、隐私、版权、发布风险与治理边界，把安全/合规评估纳入基座训练与移交决策，而不是把责任全部推给下游。"
         }
       ],
       "frontier": [
         {
-          "title": "数据墙、计算最优与合成数据",
+          "title": "数据墙、合成数据与可持续扩展",
           "topics": [
             "core.pretrain.frontier",
+            "ev.eval.dynamic",
             "ev.res.scaling",
-            "ev.eval.dynamic"
+            "ev.res.integrity",
+            "ev.res.automation"
           ],
           "questions": [
-            "当高质量公开语料耗尽时，重复训练与合成数据的收益如何随模型规模和 token 预算衰减？",
-            "Chinchilla 式计算最优在推理成本不可忽略、数据受限或需要持续预训练时是否仍然成立？",
-            "合成数据自我训练会在什么条件下出现分布坍缩，如何用验证集与多样性指标提前检测？"
+            "当高质量公开语料耗尽时，重复真实数据、合成数据、私域/多模态数据与推理时计算的收益如何随规模衰减？",
+            "合成数据自我训练会在什么条件下出现分布坍缩，如何用多样性、验证器与独立评估提前检测？",
+            "数据受限下的缩放规律如何建模，外推超出拟合范围时如何报告不确定性？"
+          ]
+        },
+        {
+          "title": "后训练协同、测试时计算与自动化内核",
+          "topics": [
+            "core.reasoning.tts",
+            "core.posttrain.sft",
+            "core.posttrain.reward",
+            "sys.hw.autokernel"
+          ],
+          "questions": [
+            "基座阶段应为推理、工具使用与后训练准备哪些数据形态和能力，而不把预训练变成 SFT 堆料？",
+            "训练算力、推理成本与测试时计算如何统一进目标函数？",
+            "LLM/Agent 生成与验证内核何时能安全进入主训练栈，正确性/性能/可移植性如何验收？"
+          ]
+        },
+        {
+          "title": "评估科学与开放研究",
+          "topics": [
+            "ev.res.method",
+            "ev.res.literature",
+            "ev.eval.theory",
+            "ev.eval.context",
+            "ev.eval.stats",
+            "ev.eval.benchmarks"
+          ],
+          "questions": [
+            "当基准饱和、污染普遍、方差巨大时，如何证明基座真的变好？",
+            "观测缩放与缩放规律能否跨架构、数据分布与精度可靠外推？",
+            "长上下文与推理能力的评估如何避免“能塞进去”和单点最高分的假象？"
           ]
         }
       ],
       "interview": [
         {
-          "question": "手写一个含 RoPE、RMSNorm、SwiGLU 的 decoder-only Transformer block，并说明它相对原始 Post-Norm 结构在训练稳定性上的改进。",
-          "focus": "结构实现与机制解释",
+          "question": "不查资料写出交叉熵、PPL 与 bits-per-byte 的关系，并说明为什么不同词表的模型不能直接比较 PPL。",
+          "focus": "目标函数、信息论口径与跨分词器比较",
           "topics": [
-            "core.arch.block",
-            "core.arch.position",
-            "core.token.embedding"
+            "fnd.math.information",
+            "core.pretrain.objective",
+            "core.pretrain.eval"
           ]
         },
         {
-          "question": "Attention 的 O(n^2) 复杂度如何推导？GQA 与 MQA 为什么能降低推理期 KV Cache，代价是什么？",
-          "focus": "注意力复杂度与推理权衡",
+          "question": "写出 AdamW 的更新与偏差修正，说明 warmup、解耦 weight decay 和梯度裁剪的作用。",
+          "focus": "优化器机制与训练稳定性",
+          "topics": [
+            "fnd.ml.optimization",
+            "core.pretrain.optim"
+          ]
+        },
+        {
+          "question": "比较 MHA、GQA、MQA 与 MLA 的 KV 缓存、表达能力与工程复杂度；手算 7B/4K 的 KV 显存。",
+          "focus": "注意力结构与推理成本",
           "topics": [
             "core.arch.attention",
-            "core.arch.families"
+            "core.arch.efficient"
           ]
         },
         {
-          "question": "给定 100B token 与 8B 参数预算，你会如何划分训练 token、选择 batch size 与学习率？与 Chinchilla 最优相比会如何调整？",
-          "focus": "Scaling Laws 与训练配比",
+          "question": "Chinchilla 的 20 tokens/param 在什么条件下成立？推理成本大或数据受限时如何改？",
+          "focus": "Scaling Laws 的目标与假设",
           "topics": [
-            "core.pretrain.scaling",
-            "core.pretrain.batch"
+            "core.pretrain.scaling"
           ]
         },
         {
-          "question": "训练中出现 loss spike 后不下降，你会检查哪些信号，如何定位是数据、学习率、数值精度还是通信问题？",
-          "focus": "训练故障诊断",
-          "topics": [
-            "core.pretrain.optim",
-            "core.token.algorithms"
-          ]
-        },
-        {
-          "question": "数据配比为什么要做领域重加权？你在 10 个领域上如何设计小规模消融，并把结论外推到 10 倍 token 的训练？",
-          "focus": "数据混合与消融设计",
+          "question": "比较 DoReMi、Data Mixing Laws 与 RegMix；小规模最优配比为什么可能在 10 倍规模失效？如何重做实验？",
+          "focus": "数据配比、外推与多尺度实验",
           "topics": [
             "core.pretrain.mixture",
-            "core.pretrain.eval",
             "ev.res.experiment"
           ]
         },
         {
-          "question": "MoE 的 top-k 路由为什么会出现负载不均衡？auxiliary loss、容量因子与 token drop 分别解决什么问题？",
-          "focus": "MoE 机制与工程取舍",
+          "question": "MoE 的 top-k 路由、辅助负载均衡、容量因子与 token drop 如何耦合？无辅助损失方案如何工作？",
+          "focus": "MoE 机制与系统权衡",
           "topics": [
             "core.arch.moe",
+            "sys.train.moe"
+          ]
+        },
+        {
+          "question": "训练到 60% 出现不可恢复的 loss spike，你如何在前 30 分钟收集证据、缩小范围并恢复？",
+          "focus": "故障诊断、证据保留与恢复",
+          "topics": [
+            "core.pretrain.optim",
+            "sys.train.cluster"
+          ]
+        },
+        {
+          "question": "验证 loss 降了 0.02，但代码、数学与长上下文不涨，你如何判断是评估、分布还是真实权衡？",
+          "focus": "评估归因与数据分布",
+          "topics": [
+            "core.pretrain.eval",
+            "core.pretrain.mixture"
+          ]
+        },
+        {
+          "question": "给定 10^23 FLOPs 与 10T token，设计一个 7B 基座的端到端预训练方案（数据/结构/优化/并行/评估）。",
+          "focus": "端到端配方设计与预算",
+          "topics": [
+            "core.pretrain.scaling",
+            "core.pretrain.optim",
             "sys.train.parallel"
           ]
         },
         {
-          "question": "多机训练吞吐只有理论峰值的 30%，你的排查顺序是什么？如何区分数据供给、通信与重计算瓶颈？",
-          "focus": "系统性能定位",
+          "question": "1024 卡训练 MFU 只有 30%，你如何把剩余 70% 拆成内核、通信、气泡、重计算、数据与故障？",
+          "focus": "性能剖析与优化优先级",
           "topics": [
-            "sys.train.parallel",
-            "sys.train.memory",
-            "sys.hw.gpu"
+            "sys.train.efficiency",
+            "sys.hw.measure",
+            "sys.train.cluster"
           ]
         },
         {
-          "question": "如何判断一个基座是否被评测集污染？去重、n-gram 过滤与动态评测各自能发现什么问题？",
-          "focus": "数据污染与评估方法",
+          "question": "在 2048 卡上训练 100B+ MoE，如何设计并行、通信、精度、路由稳定、容错与评估？",
+          "focus": "大规模 MoE 系统设计",
           "topics": [
-            "core.pretrain.eval",
-            "ev.eval.dynamic",
-            "core.pretrain.dedup"
+            "core.arch.moe",
+            "sys.train.parallel",
+            "sys.train.communication",
+            "sys.train.moe"
+          ]
+        },
+        {
+          "question": "设计 8K→256K 长上下文扩展方案：位置、长文档数据、课程、并行与回归评估。",
+          "focus": "长上下文联合设计",
+          "topics": [
+            "core.arch.position",
+            "core.pretrain.midtrain",
+            "sys.train.longctx"
+          ]
+        },
+        {
+          "question": "FP8 已在大规模报告中使用，FP4 仍早期。如何设计低精度训练的验证、监控、上线与回退？",
+          "focus": "数值稳定、长尾能力与试点",
+          "topics": [
+            "sys.hw.precision",
+            "core.pretrain.eval"
+          ]
+        },
+        {
+          "question": "高质量数据只有 4T 而算力允许训 10T，你如何在重复、合成、私域、多模态与缩小模型间配置？",
+          "focus": "数据受限策略与停止条件",
+          "topics": [
+            "core.pretrain.frontier",
+            "core.pretrain.synthetic"
+          ]
+        },
+        {
+          "question": "有人说 Chinchilla 证明过训练小模型是浪费。请用目标函数、推理成本和证据回应。",
+          "focus": "总成本思维与批判性缩放",
+          "topics": [
+            "core.pretrain.scaling",
+            "sys.train.efficiency"
+          ]
+        },
+        {
+          "question": "你是否会采用 Muon、FP4、扩散 LM 或线性注意力？给出证据框架、试点与退出条件。",
+          "focus": "前沿技术判断与风险管理",
+          "topics": [
+            "core.pretrain.frontier",
+            "core.arch.diffusion",
+            "sys.hw.precision"
           ]
         }
       ],
@@ -238,12 +406,22 @@
         "cs336",
         "kaplan-2020",
         "chinchilla-2022",
-        "llama3-2024"
+        "llama3-2024",
+        "kimi-k2-2025",
+        "deepseek-v3-2024",
+        "qwen3-2025",
+        "olmo2-2024",
+        "data-constrained-2023",
+        "liu-2025-muon",
+        "precision-scaling-2024",
+        "inference-optimal-2024",
+        "mixing-laws-2024",
+        "longcontext-survey-2025"
       ],
       "prerequisites": [
         "core.arch.efficient",
+        "ev.res.method",
         "fnd.dl.architecture",
-        "fnd.dl.training",
         "fnd.eng.algorithms",
         "fnd.eng.networks",
         "fnd.eng.os",
@@ -252,13 +430,10 @@
         "fnd.math.linear",
         "fnd.math.probability",
         "fnd.ml.learning",
-        "fnd.ml.statistics",
         "fnd.nlp.linguistics",
-        "fnd.nlp.lm",
         "fnd.nlp.seq2seq",
         "fnd.nlp.words",
-        "sys.hw.accelerators",
-        "sys.train.communication"
+        "sys.hw.accelerators"
       ]
     },
     {

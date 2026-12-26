@@ -273,6 +273,8 @@ $$
 | Adafactor | 矩阵因子约 $\sum(m+n)$，无默认 $m$ | 秩一行列二阶矩 + 更新裁剪/相对步长 | 显存受限时最直接；需重调 lr、相对步长、裁剪与 eps，质量依规模而定 |
 | LAMB | $m,v$ 共 $2N$ + 每层标量 | Adam 方向 × 层信任比 | 超大批量（数万级）训练；不省显存，信任比需裁剪且 LLM 规模证据有限 |
 
+**Muon 与矩阵正交化路线。** 与逐坐标自适应不同，Muon 对矩阵参数的动量做正交化（常用 Newton–Schulz 迭代近似极分解），使更新方向在不同奇异方向上更均衡，再配合权重衰减与按参数尺度调整的更新幅度。Li 等（2025）报告在计算最优设定下相较 AdamW 约有 2 倍计算效率，并在 Moonlight 3B/16B MoE、5.7T token 上验证可扩展性；这些结果来自特定模型、数据与超参配方，尚不能推出 Muon 在所有架构/规模上更优（见 [Muon is Scalable for LLM Training](source:liu-2025-muon)）。工程上通常仍需对 embedding、输出头、归一化等非矩阵参数保留 AdamW 类更新，并重新扫描学习率、weight decay 与更新尺度；矩阵正交化的每步开销、并行实现与数值稳定性也必须计入端到端成本。是否采用应以相同预算下的时间到目标损失、稳定性与总成本对照，而不是只看“每 token 更快”。
+
 在方案选择上：绝大多数基座预训练以 **AdamW** 为起点，因为其矩估计、偏差校正与裁剪/调度配合成熟，[DeepSeek-V3 技术报告](source:deepseek-v3-2024)在 671B 总参数 MoE 上也报告采用 AdamW 并给出 $\beta_1=0.9,\beta_2=0.95$、weight decay $0.1$ 等配置（属于该报告的具体设置，不是普适最优）。当优化器状态显存成为硬瓶颈、且团队能在目标数据上复现损失时，再考虑 **Adafactor**；论文在 T5 等模型上展示了低显存优势，但秩一假设与无动量意味着不能假定与 AdamW 完全等价。只有在 batch 极大、需要按层约束相对改动时，**LAMB** 的信任比才直接针对问题，但其证据多来自 BERT 级任务，现代超大批量 LLM 也常通过 warmup、梯度裁剪与μP/调度配合 AdamW 解决。
 
 | 显存项目（$N=10^{10}$，约 $d=4096$ 的方阵层，fp32 每元素 4 字节） | 元素数量级 | 显存 |
@@ -319,5 +321,6 @@ $$
 - [Shazeer 与 Stern（2018），Adafactor](source:adafactor-2018)：ICML 2018，行/列因子化二阶矩与低显存自适应更新。
 - [You 等（2020），LAMB](source:lamb-2019)：ICLR 2020，层信任比与超大批量 BERT 训练。
 - [Yang 等（2022），Tensor Programs V](source:mup-2022)：NeurIPS 2022，μP 超参数迁移，作为与 AdamW 组合的相关背景。
+- [Li 等（2025），Muon is Scalable for LLM Training](source:liu-2025-muon)：预印本，矩阵正交化更新、权重衰减/更新尺度调整与 MoE 规模化证据；需独立复现与跨架构验证。
 
 **覆盖检查。** 本单元对应知识数据 `core.pretrain.optim.optimizers` 的全部要点：Adam 用偏差校正的一阶、二阶矩为每个参数分配自适应步长；AdamW 将权重衰减从梯度更新中解耦并改善泛化与正则；Adafactor 用行/列统计因子化二阶矩、显存显著低于 Adam；LAMB 按层归一化更新幅度、支持数万级批量。与相邻单元边界清晰：[调度单元](unit:core.pretrain.optim.schedules)负责 warmup、cosine 与 WSD 的具体日程及预算效应，[批大小与学习率单元](unit:core.pretrain.optim.batch-lr)负责临界批大小、线性缩放与学习率衰减/批大小等价性，[稳定性单元](unit:core.pretrain.optim.stability)负责梯度裁剪、Pre-LN/RMSNorm/QK-Norm、logit soft-capping、μP 与 loss spike 处置，[精度单元](unit:core.pretrain.optim.precision)负责 bf16/fp16/fp8、缩放因子与主权重细节；本单元只在优化器更新与状态显存范围内引用这些结论，并在手算中核对符号与数值。frontmatter 的 `reviewed` 为 2026-12-24，表示按当前规范完成复核；若未来来源或实现细节更新，应重新核对数值与超参数。

@@ -1,0 +1,273 @@
+{
+  "updated": "2026-12-25",
+  "premise": "预训练技术演进的主线，是把“更大规模上可预测的训练”从模型结构问题，逐步变成数据、优化、数值、系统、评估与部署成本共同约束的工程科学。每一阶段都解决旧瓶颈，同时把瓶颈推向下一层；旧路线并未消失，而是在特定预算、数据与负载下继续存在。",
+  "eras": [
+    {
+      "id": "E1",
+      "period": "2017–2019",
+      "title": "可扩展主干与预训练范式",
+      "question": "能否用一种并行友好、可堆叠的结构替代循环网络，并通过无标注语料学习通用表示？",
+      "driver": "RNN 的串行瓶颈与任务特定标注成本；注意力在 Seq2Seq 中对齐能力的启发。",
+      "shift": "Transformer 用自注意力、残差与前馈网络构成可并行主干；GPT 走因果 decoder 自回归，BERT 走双向 encoder 掩码建模，T5 统一 encoder-decoder。预训练—微调成为通用范式。",
+      "roleImplication": "理解语言建模目标、Transformer 主干与“目标—结构”匹配；能解释为什么 decoder-only 后来在生成/上下文学习上占优，但 encoder/encoder-decoder 并未消失。",
+      "capabilities": [
+        "PT-C01",
+        "PT-C03",
+        "PT-C05",
+        "PT-C06"
+      ],
+      "topics": [
+        "core.arch.attention",
+        "core.arch.block",
+        "core.arch.families",
+        "core.pretrain.objective"
+      ],
+      "sources": [
+        "vaswani-2017",
+        "bert-2018",
+        "llama-2023"
+      ]
+    },
+    {
+      "id": "E2",
+      "period": "2020–2021",
+      "title": "规模化时代：缩放律、稀疏与内存墙",
+      "question": "当参数与数据扩大几个数量级时，性能能否预测？单卡放不下如何训练？",
+      "driver": "GPT-3 展示少样本能力；Kaplan 缩放律给出可预测趋势；模型超出单卡显存与算力。",
+      "shift": "参数规模跃升；Switch/GShard 等稀疏 MoE 探索以固定激活计算扩大总容量；Megatron 的 TP/PP 与 ZeRO 的分片优化器状态、激活检查点把万亿级训练工程化；FlashAttention 把注意力从 HBM 读写瓶颈中解放。",
+      "roleImplication": "需要建立 6ND、KV、显存与并行/通信的量级直觉；知道缩放律有条件，稀疏/系统优化会改变成本与最优点。",
+      "capabilities": [
+        "PT-C11",
+        "PT-C21",
+        "PT-C22",
+        "PT-C24"
+      ],
+      "topics": [
+        "core.pretrain.scaling",
+        "core.arch.moe",
+        "sys.train.parallel",
+        "sys.train.memory"
+      ],
+      "sources": [
+        "gpt3-2020",
+        "kaplan-2020",
+        "switch-2021",
+        "zero",
+        "megatron-lm"
+      ]
+    },
+    {
+      "id": "E3",
+      "period": "2022–2023",
+      "title": "计算最优与数据质量觉醒",
+      "question": "给定算力，应该扩大模型还是数据？怎样让训练数据不再只是“越多越好”？",
+      "driver": "模型参数狂飙但数据不足；训练成本高；网页语料质量与重复问题突出。",
+      "shift": "Chinchilla 重新估计参数/数据配比，推动更小模型训练更多 token；Llama 以开放权重与 RMSNorm/SwiGLU/RoPE 等现代配方降低复现门槛；数据清洗、去重、质量过滤与公开语料（C4/Pile 及其后续）成为核心；FlashAttention/分布式训练继续降低单位成本。",
+      "roleImplication": "不再只问“模型多大”，要同时估算数据供给、配比与质量；能解释 Kaplan/Chinchilla 假设差异与过训练的服务成本动机。",
+      "capabilities": [
+        "PT-C11",
+        "PT-C12",
+        "PT-C13",
+        "PT-C14",
+        "PT-C21"
+      ],
+      "topics": [
+        "core.pretrain.scaling",
+        "core.pretrain.sources",
+        "core.pretrain.quality",
+        "core.pretrain.mixture"
+      ],
+      "sources": [
+        "chinchilla-2022",
+        "llama-2023",
+        "flash-2022",
+        "dolma-2024"
+      ]
+    },
+    {
+      "id": "E4",
+      "period": "2023–2024",
+      "title": "开放复现、MoE 与长上下文系统化",
+      "question": "如何让基座训练可复现、可审计，并在固定激活计算下扩大容量与上下文？",
+      "driver": "闭源模型差距、复现危机、推理成本压力、长文档/代码/多语言需求。",
+      "shift": "OLMo/Dolma/FineWeb/DCLM 公开数据、代码、日志与检查点，让预训练科学可复现；DeepSeek-V2/V3、Mixtral 把 MoE、MLA、细粒度专家、无辅助损失均衡与 FP8 推到生产级；Llama 3/Qwen 等扩大词表、数据与长上下文；位置缩放与长上下文继续训练成为标准阶段；Muon 等新优化器开始规模化验证。",
+      "roleImplication": "需要同时理解架构、数据配方、并行/通信、低精度与可复现交付；MoE 不再只是论文，而是系统协同；长上下文是数据+位置+系统+评估的联合工程。",
+      "capabilities": [
+        "PT-C07",
+        "PT-C08",
+        "PT-C10",
+        "PT-C19",
+        "PT-C25",
+        "PT-C28"
+      ],
+      "topics": [
+        "core.arch.moe",
+        "core.arch.position",
+        "core.pretrain.midtrain",
+        "sys.train.moe",
+        "sys.hw.precision"
+      ],
+      "sources": [
+        "olmo-2024",
+        "fineweb-2024",
+        "deepseek-v2",
+        "deepseek-v3-2024",
+        "llama3-2024"
+      ]
+    },
+    {
+      "id": "E5",
+      "period": "2024–2025",
+      "title": "多目标规模化与后训练协同",
+      "question": "当训练算力、推理成本、数据上限和最终能力同时约束时，怎样定义“最优”预训练？",
+      "driver": "推理成本占比上升；高质量公开数据增长放缓；MoE、长上下文、低精度、合成数据与后训练/推理时计算相互影响。",
+      "shift": "推理感知缩放、固定训练时长、数据受限缩放、精度感知缩放与观测缩放共同扩展 Scaling Laws；Qwen3 等模型覆盖 dense/MoE、多语言与思考模式；mid-training/退火成为独立阶段；OpenAI 等把预训练与后训练、评估、评估基础设施视为连续生产线；FP4 进入早期研究，Muon 获得更大规模验证。",
+      "roleImplication": "必须从“最低训练损失”转向“训练+推理+能力+风险”的总成本；能把后训练接口、长上下文、合成数据与模型结构纳入同一规划；对论文证据与外推做批判。",
+      "capabilities": [
+        "PT-C11",
+        "PT-C14",
+        "PT-C15",
+        "PT-C19",
+        "PT-C29",
+        "PT-C33"
+      ],
+      "topics": [
+        "core.pretrain.scaling",
+        "core.pretrain.midtrain",
+        "core.pretrain.synthetic",
+        "core.pretrain.frontier"
+      ],
+      "sources": [
+        "inference-optimal-2024",
+        "beyond-horizon-2024",
+        "precision-scaling-2024",
+        "qwen3-2025",
+        "liu-2025-muon"
+      ]
+    },
+    {
+      "id": "E6",
+      "period": "2025–2026（进行中）",
+      "title": "前沿多元：更低精度、更强系统、更多范式",
+      "question": "在数据墙、算力与能耗约束下，哪些新路线能真正改变基座训练的成本/能力边界？",
+      "driver": "高质量数据稀缺；推理与能耗成本；长上下文/多模态/Agent 负载；低精度硬件与自动化系统。",
+      "shift": "FP4/MXFP4/NVFP4 训练与长尾退化研究增多；MuonClip/QK-clip 等稳定性技术在大规模 MoE 上报告零 loss spike（作者报告）；上下文并行向可组合/变长/嵌套系统发展；混合 SSM/注意力、稀疏注意力、字节模型、扩散/块扩散语言模型并行探索；自动化内核与验证进入训练栈；评估污染与可信性成为硬问题。decoder-only 自回归仍是主流，不是被替代。",
+      "roleImplication": "重点不是追逐每个名词，而是能评估证据、算清总成本、设计小规模试点与退出条件；持续维护技术雷达，避免把预印本宣称当生产事实。",
+      "capabilities": [
+        "PT-C09",
+        "PT-C31",
+        "PT-C32",
+        "PT-C34"
+      ],
+      "topics": [
+        "core.arch.diffusion",
+        "core.arch.efficient",
+        "sys.hw.precision",
+        "sys.train.longctx",
+        "core.pretrain.frontier"
+      ],
+      "sources": [
+        "llada-2025",
+        "jamba-2024",
+        "kimi-k2-2025",
+        "fp4-moe-hopper-2026",
+        "composable-cp-2026"
+      ]
+    }
+  ],
+  "threads": [
+    {
+      "id": "T1",
+      "title": "稠密 vs 稀疏（MoE）",
+      "summary": "稠密模型简单、可预测、部署成熟；MoE 以稀疏激活扩大容量，但把路由均衡、AllToAll、专家放置、容量因子与稳定性引入训练系统。二者不是替代关系，而是按激活计算/总容量/部署成本选择。",
+      "evidence": "DeepSeek-V3 的 671B/37B 激活、MLA、无辅助损失均衡与 FP8；MoE 缩放与 upcycling 研究。",
+      "capabilities": [
+        "PT-C08",
+        "PT-C21",
+        "PT-C23"
+      ],
+      "topics": [
+        "core.arch.moe",
+        "sys.train.moe",
+        "core.pretrain.scaling"
+      ],
+      "sources": [
+        "deepseek-v3-2024",
+        "moe-scaling-2024",
+        "upcycling-2025"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "精确注意力 vs 高效/替代序列建模",
+      "summary": "精确 softmax 注意力质量强但长序列二次成本高；FlashAttention 优化 IO 而不改数学；线性注意力/SSM/混合架构降低长程复杂度，但复制/检索/并行与实现成熟度面临取舍；稀疏注意力在硬件对齐与可训练性上持续进展。",
+      "evidence": "Mamba/Jamba、NSA、长上下文系统与 2026 上下文并行研究。",
+      "capabilities": [
+        "PT-C05",
+        "PT-C09",
+        "PT-C22"
+      ],
+      "topics": [
+        "core.arch.efficient",
+        "core.arch.attention",
+        "sys.train.longctx"
+      ],
+      "sources": [
+        "mamba-2023",
+        "jamba-2024",
+        "nsa-2025",
+        "composable-cp-2026"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "自回归 token 预测 vs 扩散/字节等新范式",
+      "summary": "自回归 next-token 是数万亿 token 验证的主流目标，生态成熟；掩码/块扩散可并行去噪，字节级动态分块可绕过固定 tokenizer，但训练目标、推理步数、评估与系统都不同。前沿阶段应做公平对照，而非只比单点生成速度。",
+      "evidence": "LLaDA、Block Diffusion、Mercury、Byte Latent Transformer 等 2024–2025 工作。",
+      "capabilities": [
+        "PT-C09",
+        "PT-C31"
+      ],
+      "topics": [
+        "core.arch.diffusion",
+        "core.token.algorithms",
+        "core.arch.efficient"
+      ],
+      "sources": [
+        "llada-2025",
+        "bd3lm-2025",
+        "blt-2024",
+        "mercury-2025"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "数据扩展 vs 合成/重复/多模态增量",
+      "summary": "扩大唯一真实语料正在遇到上限；重复、合成、私域、多模态与推理时计算提供增量，但都有衰减/坍缩/许可/评估风险。可持续预训练需要数据组合与停止条件，而不是单一“更多 token”。",
+      "evidence": "数据受限缩放、FineWeb/DCLM/Dolma、合成数据崩溃与 2024–2026 数据墙研究。",
+      "capabilities": [
+        "PT-C12",
+        "PT-C13",
+        "PT-C15",
+        "PT-C33"
+      ],
+      "topics": [
+        "core.pretrain.frontier",
+        "core.pretrain.synthetic",
+        "core.pretrain.sources"
+      ],
+      "sources": [
+        "data-constrained-2023",
+        "fineweb-2024",
+        "dclm-2024",
+        "collapse-2024"
+      ]
+    }
+  ],
+  "readingMethod": [
+    "先问旧瓶颈是什么：容量、数据、显存、通信、数值、评估还是部署成本？新技术是否真的改变了约束？",
+    "再看证据：规模、基线、FLOPs/激活参数/数据量、随机种子、评估协议、独立复现与失败样例。",
+    "把收益换算成岗位语言：每 token 成本、时间到目标损失、显存/带宽、质量与风险；不要停在“更快/更强”。",
+    "判断路线阶段：主流生产、规模试点、早期观察还是暂不采用，并写出什么证据会改变判断。"
+  ]
+}

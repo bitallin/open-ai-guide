@@ -1,0 +1,275 @@
+{
+  "category": "D",
+  "questions": [
+    {
+      "id": "D01",
+      "category": "D",
+      "level": "L1–L2",
+      "title": "交叉熵对 logits 的梯度",
+      "question": "从 softmax 定义出发，推导多分类交叉熵损失对 logits 的梯度，并说明数值稳定实现中为什么要减去 logits 最大值。",
+      "intent": "检查基础反向传播、softmax Jacobian 与数值稳定。",
+      "answer": [
+        "设 logits 为 z ∈ R^K，p_i = e^{z_i}/Σ_j e^{z_j}，真实类别为 y，损失 L = −log p_y = −z_y + log Σ_j e^{z_j}。对 z_i 求偏导：当 i=y，∂L/∂z_y = −1 + p_y；当 i≠y，∂L/∂z_i = p_i。合并写作 ∂L/∂z_i = p_i − 1[i=y]。",
+        "推导也可从 Jacobian 出发：∂p_j/∂z_i = p_j(δ_{ij} − p_i)，再对 −log p_y 用链式法则得到同样结果。这个形式说明交叉熵梯度就是“预测分布减 one-hot”，量级有界，便于与上游梯度相乘。",
+        "数值上直接计算 exp(z_i) 可能溢出。利用 softmax 对整体平移不变：p_i = exp(z_i − m)/Σ_j exp(z_j − m)，其中 m = max_j z_j。这样最大指数为 0，分母至少为 1，避免上溢；同时 log-sum-exp 可稳定计算 NLL：L = log Σ_j exp(z_j − m) + m − z_y。",
+        "实际实现中还要注意：忽略标签（ignore_index）不贡献 loss/梯度；混合精度下 softmax/交叉熵常需 FP32 累加；标签平滑、z-loss 等改动会改变梯度。"
+      ],
+      "formula": "\\frac{\\partial L}{\\partial z_i}=p_i-\\mathbf{1}[i=y],\\qquad p=\\operatorname{softmax}(z)",
+      "keyPoints": [
+        "L = −z_y + log Σ exp(z_j)",
+        "梯度 = p − onehot",
+        "softmax 平移不变，减 max 防溢出",
+        "混合精度下 loss/softmax 常需 FP32 累加"
+      ],
+      "followups": [
+        {
+          "q": "标签平滑后梯度如何变化？",
+          "a": "目标分布从 one-hot 变成 (1−ε)onehot + ε/K，梯度变为 p_i − q_i；它会限制 logits 过度自信，但也改变最优概率输出。"
+        },
+        {
+          "q": "如果 logits 全是 −∞ 或 NaN，可能是哪类问题？",
+          "a": "上游权重/激活溢出、attention mask 全屏蔽、学习率过大或低精度缩放错误；需检查数值统计、mask 与尺度，而不是只裁剪梯度。"
+        }
+      ],
+      "pitfalls": [
+        "符号写反",
+        "只会用 autograd 不会推导",
+        "忽略 ignore_index 与混合精度"
+      ],
+      "topics": [
+        "fnd.dl.neural",
+        "core.pretrain.objective",
+        "fnd.math.calculus"
+      ],
+      "sources": [
+        "cs336",
+        "chinchilla-2022"
+      ]
+    },
+    {
+      "id": "D02",
+      "category": "D",
+      "level": "L1–L2",
+      "title": "PPL 与 bits-per-byte 换算",
+      "question": "一个模型在验证集上的平均 token 交叉熵是 2.0 nats，平均每个 token 对应 4 个原始字节。求 PPL、bits-per-token 与 bits-per-byte，并解释结果的比较意义。",
+      "intent": "检查公式、量纲与数值计算。",
+      "answer": [
+        "PPL = exp(CE) = e^{2.0} ≈ 7.389。它表示模型平均在约 7.4 个等概率候选 token 中犹豫，是 per-token 的量。",
+        "bits-per-token = CE / ln 2 = 2.0 / 0.6931 ≈ 2.885 bits/token。用 2 为底理解 PPL = 2^{bits-per-token} ≈ 2^{2.885} ≈ 7.389。",
+        "bits-per-byte = bits-per-token / 平均字节每 token = 2.885 / 4 ≈ 0.721 bits/byte；等价地 bpb = CE / (ln2 × 4) ≈ 0.721。即压缩这段原始文本平均每字节约需 0.72 比特。",
+        "比较意义：PPL 的分母是 token，换分词器后 T 和每个 token 的预测难度都变，PPL 不可直接比；bpb 固定原始字节数，更适合跨分词器比较。但它仍只是平均压缩指标，不能替代下游能力；若验证文本不同、字节统计不同或特殊 token 处理不同，bpb 也不可随便比。"
+      ],
+      "formula": "\\mathrm{PPL}=e^{\\mathrm{CE}},\\qquad \\mathrm{bpb}=\\frac{\\mathrm{CE}}{\\ln 2\\cdot \\bar B}",
+      "keyPoints": [
+        "e^{2.0} ≈ 7.389",
+        "bits/token = CE/ln2 ≈ 2.885",
+        "bpb = 2.885/4 ≈ 0.721",
+        "bpb 仍只衡量平均压缩，不等于能力"
+      ],
+      "followups": [
+        {
+          "q": "如果平均 token 字节数从 4 变成 3，bpb 如何变化？",
+          "a": "在 CE 不变时 bpb = CE/(ln2×3) ≈ 0.962，变大；不能把分母变化误认为模型退化，需固定文本统计口径。"
+        },
+        {
+          "q": "为什么 bpb 可能小于 1？",
+          "a": "自然语言有强可预测性/冗余，概率模型可利用上下文把每字节平均编码到少于 1 比特；bpb 不是“每字节固定 1 比特”的物理限制。"
+        }
+      ],
+      "pitfalls": [
+        "忘记 ln2 换算",
+        "用自然 log 算 bits",
+        "拿不同验证文本的 bpb 比较"
+      ],
+      "topics": [
+        "fnd.math.information",
+        "core.pretrain.eval"
+      ],
+      "sources": [
+        "cs336",
+        "chinchilla-2022"
+      ]
+    },
+    {
+      "id": "D03",
+      "category": "D",
+      "level": "L2",
+      "title": "6ND、训练 FLOPs 与 GPU 天",
+      "question": "用 6ND 近似估算：7B 参数模型训练 1T token 需要多少 FLOPs？假设只有 40% MFU 的 H100（BF16 稠密峰值约 989 TFLOPS），需要多少 GPU 天？说明近似的适用边界。",
+      "intent": "检查规模化估算、单位换算与假设意识。",
+      "answer": [
+        "稠密 Transformer 的每个参数、每个 token 前向约 2 FLOPs（乘加各算 1），反向约为前向的 2 倍，因此总 FLOPs ≈ 6ND（N 为可训练参数，D 为训练 token）。代入 N=7×10^9、D=10^12：FLOPs ≈ 6×7×10^9×10^12 = 4.2×10^22 FLOPs。",
+        "H100 稠密 BF16 峰值约 989 TFLOPS = 9.89×10^14 FLOP/s；40% MFU 下有效约 3.96×10^14 FLOP/s。时间 ≈ 4.2×10^22 / 3.96×10^14 ≈ 1.06×10^8 秒；换算 GPU 天：/86400 ≈ 1227 GPU-days（约 2.94×10^4 GPU-hours）。若用 1000 张 H100，理论墙钟约 1.23 天；实际要加排队、故障、评估、重启等 overhead。",
+        "模型边界：6ND 只计稠密矩阵乘，不含注意力随序列长度的二次项、embedding/输出 softmax、重计算、通信、流水线气泡、优化器更新与数据等待。MoE 只按每 token 激活参数计计算，但总参数影响显存/通信；GPU 峰值要区分稠密/稀疏、是否含 sparsity 与低精度吞吐；MFU 定义要说明理论 FLOPs 的口径。",
+        "因此 6ND 适合做量级估算和 MFU 分母，不应拿来做精确账单。实际报告应写清 N、D、序列长度、并行、精度、重计算与有效 MFU。"
+      ],
+      "formula": "\\mathrm{FLOPs}\\approx 6ND,\\qquad T\\approx\\frac{6ND}{\\mathrm{MFU}\\cdot P_{\\mathrm{peak}}}",
+      "keyPoints": [
+        "6ND = 6×7e9×1e12 = 4.2e22 FLOPs",
+        "40% MFU H100 有效约 3.96e14 FLOP/s",
+        "约 1.06e8 秒 ≈ 1227 GPU-days",
+        "不含注意力二次项、重计算、通信、MoE 总参数开销"
+      ],
+      "followups": [
+        {
+          "q": "如果上下文从 4K 增到 64K，6ND 会低估多少？",
+          "a": "注意力项随 s² 增长；需加上约 4Ls²d 的注意力计算以及 softmax/重计算开销，长序列时可能占显著比例，必须按公式单独估算。"
+        },
+        {
+          "q": "为什么 MFU 不能直接拿来比较不同精度？",
+          "a": "MFU 分母是硬件峰值，FP8/FP4 峰值不同；同时低精度可能改变有效 FLOPs 与数值开销，必须报告精度和口径，否则数字不可比。"
+        }
+      ],
+      "pitfalls": [
+        "单位换算错误（秒/小时/天）",
+        "用稀疏峰值冒充稠密峰值",
+        "忘记 attention/recompute 开销"
+      ],
+      "topics": [
+        "core.pretrain.scaling",
+        "sys.train.efficiency",
+        "sys.hw.gpu"
+      ],
+      "sources": [
+        "cs336",
+        "chinchilla-2022",
+        "megascale"
+      ]
+    },
+    {
+      "id": "D04",
+      "category": "D",
+      "level": "L2",
+      "title": "KV 缓存显存估算",
+      "question": "写出 KV 缓存的显存公式。以 L=32 层、32 个 KV 头、头维 128、BF16、序列 4096 为例计算单条序列的 KV 缓存；若改为 GQA 8 个 KV 头、MQA 1 个 KV 头分别是多少？",
+      "intent": "检查 KV 缓存公式、GQA 收益与数量级估算。",
+      "answer": [
+        "每层每个 token 的 K 和 V 各有 n_kv 个头、每头 d_h 维，存储 b_bytes 字节；层数为 L、序列长度 S、批量为 B。总缓存 M_KV = 2 × B × S × L × n_kv × d_h × b_bytes。公式中的 2 是 K 和 V；B 是并发序列数；b_bytes 对 BF16 为 2。",
+        "代入 B=1、S=4096、L=32、n_kv=32、d_h=128、b=2：2×4096×32×32×128×2 = 2,147,483,648 字节 = 2 GiB（约 2.15 GB）。",
+        "GQA 设 8 个 KV 头：KV 部分按 n_kv 线性缩小到 8/32=1/4，得到 512 MiB；MQA n_kv=1 降到 1/32，得到 64 MiB。",
+        "注意：这只是 KV 缓存，不含模型权重、激活、临时缓冲区与框架开销；批量/上下文翻倍都会线性增加 KV；解码还受 KV 读取带宽限制。GQA/MLA 的收益要在目标质量与内核支持上验证。"
+      ],
+      "formula": "M_{\\mathrm{KV}}=2\\,B\\,S\\,L\\,n_{\\mathrm{kv}}\\,d_h\\,b_{\\mathrm{bytes}}",
+      "keyPoints": [
+        "记住 2（K/V）× B × S × L × n_kv × d_h × bytes",
+        "示例 MHA = 2 GiB / 序列",
+        "GQA 8 头 = 512 MiB；MQA = 64 MiB",
+        "不含权重/激活/临时缓存"
+      ],
+      "followups": [
+        {
+          "q": "为什么解码时 KV 缓存是带宽瓶颈而不只是容量问题？",
+          "a": "每生成一个 token 都要读取全部历史 K/V 做注意力，读取量与上下文和批量线性增长；即使能放下，HBM 带宽也会限制吞吐。"
+        },
+        {
+          "q": "MLA 的缓存公式还能直接用这个吗？",
+          "a": "不能直接用 n_kv×d_h 的完整 K/V；MLA 缓存的是低秩 latent（加 RoPE 分量等），缓存大小由 latent 维度、层数、序列决定，需按具体结构推导。"
+        }
+      ],
+      "pitfalls": [
+        "漏掉 K/V 的因子 2",
+        "把字节当 bit 或反",
+        "只算单层"
+      ],
+      "topics": [
+        "core.arch.attention",
+        "core.arch.efficient",
+        "sys.inf.kv"
+      ],
+      "sources": [
+        "deepseek-v2",
+        "deepseek-v3-2024"
+      ]
+    },
+    {
+      "id": "D05",
+      "category": "D",
+      "level": "L2",
+      "title": "流水线气泡与 1F1B",
+      "question": "在同步流水线并行中，p 个阶段、m 个 micro-batch，1F1B 调度的气泡比例近似是多少？计算 p=8、m=32 的利用率；并解释 TP 的通信量与 PP 气泡的取舍。",
+      "intent": "检查流水线气泡、micro-batch 与并行权衡。",
+      "answer": [
+        "在每阶段计算时间相等、同步 1F1B 的简化模型下，理想流水线有 p−1 个填充/排空气泡步，总步数约 m+p−1，因此气泡比例 ≈ (p−1)/(m+p−1)，利用率 ≈ m/(m+p−1)。这忽略了通信、阶段不均、调度细节与重计算。",
+        "p=8、m=32：气泡比例 7/39 ≈ 17.9%，利用率约 82.1%；若 m=64，气泡 7/71≈9.9%，利用率约 90.1%。增加 m 可隐藏气泡，但会增加在途激活/显存压力，通常要配合激活检查点或减少微批大小；m 太少（接近 p）气泡很大。",
+        "TP 在每个 Transformer 层内部切分矩阵乘，每层需 AllReduce/AllGather 同步激活；通信量随激活大小与序列/批量增长，因此 TP 通常限制在节点内高带宽 NVLink 域。PP 只在阶段边界传激活，通信量较小但引入气泡和调度/显存权衡。",
+        "实际选择要看模型能否放进单卡、节点拓扑、序列长度、微批与容错：TP 降单卡参数和激活，PP 降层数/参数，二者可组合；不能只追求气泡最小而忽略通信与显存。"
+      ],
+      "formula": "\\mathrm{bubble}\\approx\\frac{p-1}{m+p-1},\\qquad \\mathrm{utilization}\\approx\\frac{m}{m+p-1}",
+      "keyPoints": [
+        "1F1B 气泡 ≈ (p−1)/(m+p−1)",
+        "p=8,m=32：17.9% 气泡，82.1% 利用率",
+        "m 增大减气泡但增显存/调度压力",
+        "TP 层内通信大，通常留在节点内；PP 通信小但有气泡"
+      ],
+      "followups": [
+        {
+          "q": "阶段计算时间不均衡时，公式还准吗？",
+          "a": "不准，瓶颈阶段决定节拍，气泡更大；需要按各 stage 时间重排层或做 interleaved 调度，并实测时间线。"
+        },
+        {
+          "q": "1F1B 相比 GPipe 省了什么？",
+          "a": "1F1B 在稳定期交替前向/反向，减少同时在途的 micro-batch 激活，显存更低；代价是调度更复杂、warmup/cooldown 仍有气泡。"
+        }
+      ],
+      "pitfalls": [
+        "忽略 p/m 约束",
+        "把 PP 说成无通信",
+        "只看气泡不看激活显存"
+      ],
+      "topics": [
+        "sys.train.parallel",
+        "core.pretrain.batch"
+      ],
+      "sources": [
+        "megascale",
+        "torchtitan-2024"
+      ]
+    },
+    {
+      "id": "D06",
+      "category": "D",
+      "level": "L2–L3",
+      "title": "长上下文注意力的 FLOPs",
+      "question": "近似推导一层注意力的主要 FLOPs，并比较注意力的二次项与 FFN/投影的线性项。给定 d=4096，大致在什么序列长度注意力二次项开始与线性项同量级？这对长上下文训练意味着什么？",
+      "intent": "检查复杂度推导、数量级交叉点与系统含义。",
+      "answer": [
+        "对序列长度 s、模型宽度 d，忽略 softmax/逐元素低阶项：QK^T 与 AV 两部分各约 2s²d（乘加算 2），合计 4s²d；Q/K/V/O 四个投影各约 2sd²，合计 8sd²。因此每层注意力部分 ≈ 4s²d + 8sd² + O(s²)。",
+        "FFN 若用 SwiGLU 且 d_ff≈(8/3)d，三个矩阵约 3×2s d d_ff = 16sd²（具体随 d_ff 和实现变化）。把线性项粗略合并，二次项 4s²d 与线性项 O(sd²) 的交叉点大约在 s ~ c·d，c 在数倍量级；取 d=4096、c≈4–6，大约是 16K–24K 量级（不同 FFN/是否计投影会有差异）。",
+        "这意味着短于约 10K–20K 时 FFN/投影常占主导，注意力二次项占比有限；接近或超过 32K、尤其 128K+ 时，注意力的二次 FLOPs、softmax 和激活显存迅速主导，长上下文训练成本显著上升。",
+        "系统含义：需要 FlashAttention/分块、稀疏/局部注意力或线性/SSM 替代、上下文并行（把序列切到多卡）、激活重计算与长度课程；同时长序列数据本身要构造。不能只用“支持 128K”宣称成本可接受，要按 s² 与 KV 显存做容量规划。"
+      ],
+      "formula": "\\mathrm{Attn/layer}\\approx 4s^2d+8sd^2+O(s^2),\\qquad \\mathrm{FFN}\\approx 16sd^2",
+      "keyPoints": [
+        "注意力核心 4s²d，投影 8sd²",
+        "FFN 约 16sd²（随宽度/实现变化）",
+        "交叉点约 s ~ 数倍 d，d=4096 时约 1–3 万",
+        "长上下文需要算法/系统/数据共同优化"
+      ],
+      "followups": [
+        {
+          "q": "FlashAttention 降低的是 FLOPs 吗？",
+          "a": "不是精确 FLOPs 的主体，它通过分块与重计算减少 HBM 读写与显存，不改变 O(s²d) 的数学计算量；重计算还会增加部分 FLOPs 但换 IO 收益。"
+        },
+        {
+          "q": "线性注意力是否就没有长上下文成本？",
+          "a": "不是。它把序列交互降到近线性，但状态大小、并行性、精确检索/复制能力、内核效率与质量仍是代价；长上下文成本只是改变形态。"
+        }
+      ],
+      "pitfalls": [
+        "把乘加算 1 还是 2 混用",
+        "只计 QK 不计 AV",
+        "忽略 FFN 与投影"
+      ],
+      "topics": [
+        "core.arch.attention",
+        "core.arch.efficient",
+        "sys.train.longctx"
+      ],
+      "sources": [
+        "cs336",
+        "longcontext-survey-2025",
+        "flashattention-3"
+      ]
+    }
+  ]
+}

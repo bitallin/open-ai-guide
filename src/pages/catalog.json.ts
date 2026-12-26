@@ -4,6 +4,7 @@ import {
   pathHref, storyHref, unitHref, branchPageHref, validateKnowledge, pathCoverage, sourceUsage,
 } from '../lib/catalog'
 import { validateGraph } from '../lib/graph.mjs'
+import { careerHref, learning, profile, sections as careerSections } from '../lib/careers'
 
 export async function GET() {
   const report = validateKnowledge()
@@ -30,6 +31,15 @@ export async function GET() {
       aliases: ['学习路线', '学习路径', ...p.aliases],
       stages: p.stages.map((s) => s.key),
       related: [...pathCoverage(p), ...p.prerequisites].map((id) => 'topic.' + id),
+    })),
+    ...careerSections.map((section) => ({
+      uid: section.slug ? 'career.pretraining.' + section.slug : 'career.pretraining',
+      title: section.slug ? profile.title + ' · ' + section.title : profile.title + ' · 职业指南',
+      href: careerHref(section.slug),
+      kind: '职业指南',
+      summary: section.question,
+      aliases: section.slug ? [section.title, '预训练 ' + section.short] : ['预训练工程师', 'Pretraining Engineer', '职业指南', ...profile.responsibility.slice(0, 3)],
+      stages: section.slug ? undefined : learning.stages.map((s) => s.id),
     })),
     ...docs.map(({ id, data: d }) => {
       if (!d.reviewed || !d.uid || !d.description) throw Error('Missing publication fields: ' + id)

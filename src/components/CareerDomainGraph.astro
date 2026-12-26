@@ -1,0 +1,47 @@
+---
+const nodes = [
+  { id: 'foundations', label: '基础建模', x: 30 },
+  { id: 'architecture', label: '架构与规模', x: 165 },
+  { id: 'data', label: '数据配方', x: 300 },
+  { id: 'optimization', label: '优化与稳定', x: 435 },
+  { id: 'systems', label: '训练系统', x: 570 },
+  { id: 'evaluation', label: '评估与判断', x: 705 },
+  { id: 'frontier', label: '前沿与方向', x: 840 },
+]
+const center = (x: number) => x + 60
+---
+
+<figure class="career-graph">
+  <svg viewBox="0 0 990 300" role="img" aria-labelledby="career-graph-title career-graph-desc">
+    <title id="career-graph-title">预训练工程师能力领域依赖图</title>
+    <desc id="career-graph-desc">主干从基础建模依次流向架构与规模、数据配方、优化与稳定、训练系统、评估与判断、前沿与方向；另有跨领域依赖：基础建模到优化与稳定、架构与规模到训练系统、数据配方到评估与判断、优化与稳定到前沿与方向。</desc>
+    <defs>
+      <marker id="career-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker>
+    </defs>
+    <g class="career-graph-edges" fill="none" stroke="currentColor" stroke-width="1.8" marker-end="url(#career-arrow)">
+      {nodes.slice(0, -1).map((n, i) => (
+        <line x1={n.x + 120} y1="112" x2={nodes[i + 1].x - 4} y2="112" />
+      ))}
+      <path d="M90 176 C90 270, 495 270, 495 182" stroke-dasharray="6 5" />
+      <path d="M225 176 C225 286, 630 286, 630 182" stroke-dasharray="6 5" />
+      <path d="M360 176 C360 298, 765 298, 765 182" stroke-dasharray="6 5" />
+      <path d="M495 176 C495 306, 900 306, 900 182" stroke-dasharray="6 5" />
+    </g>
+    <g class="career-graph-nodes">
+      {nodes.map((n) => (
+        <g>
+          <rect x={n.x} y="80" width="120" height="64" rx="12" />
+          <text x={center(n.x)} y="108" text-anchor="middle" class="node-title">{n.label}</text>
+          <text x={center(n.x)} y="128" text-anchor="middle" class="node-id">{n.id}</text>
+        </g>
+      ))}
+    </g>
+    <g class="career-graph-legend">
+      <line x1="30" y1="285" x2="70" y2="285" stroke="currentColor" stroke-width="1.8" />
+      <text x="78" y="289">相邻阶段主干</text>
+      <line x1="210" y1="285" x2="250" y2="285" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 5" />
+      <text x="258" y="289">跨领域依赖（部分主要路径，完整边见下表）</text>
+    </g>
+  </svg>
+  <figcaption>按学习阶段排列的主干与跨领域捷径；箭头表示“先学左边/上方，再到右边”。</figcaption>
+</figure>

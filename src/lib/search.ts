@@ -71,6 +71,7 @@ async function search() {
             'learn.agents',
             'story.core.arch',
             'path.pretraining',
+            'career.pretraining',
             'path.agent-harness',
             'train.decoder',
             'agent.loop',
