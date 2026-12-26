@@ -16,7 +16,7 @@ export interface CareerProfile {
   mission: string
   responsibility: string[]
   scope: { owns: string[]; collaborates: string[]; notOwns: string[] }
-  boundaries: { role: string; theyOwn: string; pretrainOwns?: string; appOwns?: string; harnessOwns?: string; infraOwns?: string; dataOwns?: string; posttrainOwns?: string; handoff: string; confusion: string }[]
+  boundaries: { role: string; theyOwn: string; pretrainOwns?: string; appOwns?: string; harnessOwns?: string; infraOwns?: string; dataOwns?: string; posttrainOwns?: string; rlOwns?: string; handoff: string; confusion: string }[]
   workflow: { id: string; title: string; question: string; deliverables: string[]; capabilities: string[] }[]
   deliverables: { name: string; content: string; evidence: string }[]
   metrics: { name: string; definition: string; caution: string }[]
@@ -273,7 +273,7 @@ export interface CareerData {
   base: string
   idPattern: RegExp
   pathId: string
-  boundaryOwnKey?: 'pretrainOwns' | 'appOwns' | 'harnessOwns' | 'infraOwns' | 'dataOwns' | 'posttrainOwns'
+  boundaryOwnKey?: 'pretrainOwns' | 'appOwns' | 'harnessOwns' | 'infraOwns' | 'dataOwns' | 'posttrainOwns' | 'rlOwns'
 }
 
 export function createCareerGuide(data: CareerData) {

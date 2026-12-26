@@ -7,8 +7,8 @@
 - 领域总览：已完成
 - 方向导论：7 / 7
 - 主题导论：61 / 61
-- 知识单元正文：255 / 255
-- 正文字符数（非空白）：4,159,533
+- 知识单元正文：260 / 260
+- 正文字符数（非空白）：4,211,608
 - 报告问题数：0
 
 ## 分方向覆盖
@@ -19,9 +19,9 @@
 | Tokenization 与表示学习（core.token） | 5/5 | 21/21 | 21 |
 | 预训练与数据（core.pretrain） | 13/13 | 57/57 | 57 |
 | 后训练与对齐（core.posttrain） | 8/8 | 35/35 | 35 |
-| 强化学习与大模型强化学习（core.rl） | 10/10 | 40/40 | 40 |
+| 强化学习与大模型强化学习（core.rl） | 10/10 | 44/44 | 44 |
 | 推理能力与 Test-Time Scaling（core.reasoning） | 8/8 | 32/32 | 32 |
-| 多模态与生成模型（core.mm） | 9/9 | 36/36 | 36 |
+| 多模态与生成模型（core.mm） | 9/9 | 37/37 | 37 |
 
 ## 逐主题与单元
 
@@ -445,7 +445,7 @@
 
 ### 离线 RL 与模仿学习（core.rl.offline）
 
-- 主题导论：完成（4027 字符）
+- 主题导论：完成（4785 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -453,6 +453,7 @@
 | 模仿学习：BC、DAgger 与 GAIL（core.rl.offline.imitation） | complete | 18908 | 9978 |  |
 | 保守值方法：BCQ、CQL、IQL 与 AWAC（core.rl.offline.value） | complete | 17430 | 7296 |  |
 | 序列建模与偏好优化视角（core.rl.offline.sequence） | complete | 17659 | 8075 |  |
+| 离线策略评估：IPS、双重稳健与置信区间（core.rl.offline.ope） | complete | 9236 | 4016 |  |
 
 ### RLHF 的强化学习视角（core.rl.llm-rl）
 
@@ -500,7 +501,7 @@
 
 ### Agentic RL 与环境（core.rl.agentic）
 
-- 主题导论：完成（3883 字符）
+- 主题导论：完成（4646 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -508,10 +509,11 @@
 | 多轮轨迹采样与训练循环（core.rl.agentic.rollout） | complete | 12471 | 5894 |  |
 | 代表工作：搜索、代码与工具使用（core.rl.agentic.cases） | complete | 14942 | 8842 |  |
 | 基础设施、安全与成本（core.rl.agentic.infra） | complete | 10670 | 4568 |  |
+| 环境规模化：任务生成、难度课程与质量审计（core.rl.agentic.scaling） | complete | 8751 | 4895 |  |
 
 ### RL 理论、方差与稳定性（core.rl.theory）
 
-- 主题导论：完成（3936 字符）
+- 主题导论：完成（5224 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -519,6 +521,8 @@
 | 训练稳定性：KL、裁剪、熵与长度（core.rl.theory.stability） | complete | 17946 | 7587 |  |
 | 奖励失配与优化边界（core.rl.theory.mismatch） | complete | 9108 | 4317 |  |
 | LLM RL 的开放理论问题（core.rl.theory.open） | complete | 17866 | 8748 |  |
+| 约束 RL、安全探索与风险敏感目标（core.rl.theory.cmdp） | complete | 9937 | 4665 |  |
+| RL 扩展律与计算预算分配（core.rl.theory.scaling） | complete | 9962 | 4862 |  |
 
 ### 思维链与提示式推理（core.reasoning.cot）
 
@@ -665,7 +669,7 @@
 
 ### 扩散、流匹配与生成模型（core.mm.generation）
 
-- 主题导论：完成（3963 字符）
+- 主题导论：完成（4804 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -673,6 +677,7 @@
 | 潜空间扩散、条件注入与 CFG（core.mm.generation.ldm） | complete | 10934 | 5018 |  |
 | DiT、扩展规律与 MMDiT（core.mm.generation.dit） | complete | 18825 | 9208 |  |
 | 流匹配、Rectified Flow 与少步生成（core.mm.generation.flow） | complete | 13750 | 5478 |  |
+| 生成模型的 RL 微调：奖励加权、DPO 与策略梯度（core.mm.generation.rlft） | complete | 10539 | 4731 |  |
 
 ### 统一多模态与任意到任意（core.mm.unified）
 

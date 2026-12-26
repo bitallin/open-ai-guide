@@ -1,0 +1,640 @@
+{
+  "updated": "2026-12-26",
+  "thesis": "2025–2026 的 RL 前沿不再是“哪个优化器更强”，而是“学习信号是否可信、环境是否可规模化、系统能否把算力变成有效学习、以及如何证明收益能泛化且不越过安全边界”。本页把论文、技术报告与一线岗位信号整理成 10 个可检验专题：每个专题给出证据、对岗位的含义、开放问题、观察信号与上手练习，帮助工程师形成条件化判断而非追热点。",
+  "frontier": [
+    {
+      "id": "F-RL-01",
+      "title": "Agentic RL 与环境规模化",
+      "status": "mainstream",
+      "statusLabel": "主流",
+      "question": "如何把 RL 从单轮答案扩展到多轮工具、搜索、代码与计算机操作，并把环境数量/质量/还原度做成可规模化的基础设施？",
+      "whatChanged": "2025 年 Search-R1/ReTool/SWE-RL/AgentGym-RL 等把 RL 用于搜索、代码解释器、软件工程与多轮 Agent；前沿实验室把“环境”作为独立资产与岗位（RL Environments、Environments Infrastructure、Environment Scaling），强调任务生成、沙箱、工具接口、验证器、可复现重置与状态回放。",
+      "evidence": [
+        {
+          "source": "agentic-rl-survey-2025",
+          "claim": "系统梳理 Agentic RL 的 MDP 形式、工具/环境、信用分配与训练系统，标志单轮 RLVR 向多轮 Agent RL 扩展。"
+        },
+        {
+          "source": "search-r1-2025",
+          "claim": "在推理链中学习调用搜索引擎，展示工具反馈可被 RL 优化，但依赖稳定检索环境与奖励。"
+        },
+        {
+          "source": "swe-rl-2025",
+          "claim": "用真实软件工程任务与测试验证构建 RL 训练，暴露环境状态、测试可靠性与长时程信用问题。"
+        },
+        {
+          "source": "agentgym-rl-2025",
+          "claim": "用多环境、多任务的长程交互平台训练 Agent，把环境多样性与课程作为泛化变量。"
+        }
+      ],
+      "implications": [
+        "环境工程质量直接决定可学习上限：reset/幂等/隔离/超时/日志/验证器缺一不可，环境 bug 会伪装成算法问题。",
+        "要同时设计多轮轨迹 schema、工具观测 mask、回合级奖励与部署保真评估；训练环境与线上分布差异是常见事故源。"
+      ],
+      "openQuestions": [
+        "如何在任务规模扩大的同时保持任务多样性、难度梯度与真实工作流保真，而不是模板化批量生成？",
+        "长时程多轮任务的信用分配与探索如何在不引入过程奖励作弊的前提下规模化？",
+        "如何评估环境保真度与“训练—部署分布差异”，并把它作为发布门禁？"
+      ],
+      "signals": [
+        "岗位出现 RL Environments / Environments Infrastructure / Environment Scaling / Agentic Environments 等明确 title。",
+        "出现标准化环境 API、环境版本/任务哈希、沙箱与验证器质量报告、线上失败回流到训练闭环。"
+      ],
+      "practice": [
+        "为一个多轮工具任务写环境契约与 30 个难度分层任务：接口、reset、超时、权限、验证器、泄漏检查，并用 5 条轨迹验证 mask/奖励聚合。"
+      ],
+      "capabilities": [
+        "RLE-C22",
+        "RLE-C23",
+        "RLE-C24",
+        "RLE-C41",
+        "RLE-C42"
+      ],
+      "topics": [
+        "core.rl.agentic",
+        "core.reasoning.tools",
+        "core.reasoning.search",
+        "sys.train.rl-infra",
+        "agt.found.planning"
+      ]
+    },
+    {
+      "id": "F-RL-02",
+      "title": "组相对优化变体与序列级/去偏设计",
+      "status": "mainstream",
+      "statusLabel": "主流",
+      "question": "GRPO 及其变体（GSPO、DAPO、Dr. GRPO、Flat-RLVR）如何改变比值粒度、裁剪、长度/标准差归一化与稳定性？哪些结论可迁移？",
+      "whatChanged": "DeepSeekMath 的 GRPO 用组内相对优势去掉 critic，成为可验证奖励 RL 的默认基线；DAPO 提出解耦裁剪/clip-higher/动态采样等；GSPO 用序列级似然比降低方差；Dr. GRPO 与 Flat-RLVR 分析长度/标准差归一化偏差与锐度；2026 年组优势不变性等进一步检验理论。",
+      "evidence": [
+        {
+          "source": "deepseekmath-2024",
+          "claim": "GRPO 以组内奖励均值/标准差构造优势，省去与策略同规模 critic，在数学推理上验证。"
+        },
+        {
+          "source": "dapo-2025",
+          "claim": "大规模 RLVR 系统指出裁剪上界、动态采样与 token 级损失归一化问题，提出 DAPO 配方。"
+        },
+        {
+          "source": "gspo-2025",
+          "claim": "GSPO 用序列级重要性比（几何平均）提升 MoE/长序列训练稳定性，指出 token 级比值方差问题。"
+        },
+        {
+          "source": "dr-grpo-2025",
+          "claim": "Dr. GRPO 去除长度与标准差归一化偏差，质疑 R1-Zero 类训练中的优化偏置。"
+        },
+        {
+          "source": "flat-rlvr-2026",
+          "claim": "Flat-RLVR 从锐度感知角度给出 RLVR 稳定性与泛化的改进路线。"
+        }
+      ],
+      "implications": [
+        "不能把某一个变体的“提升”当作普遍结论：必须报告基线、序列/ token 粒度、长度归一化、KL 与数据/预算匹配。",
+        "实现细节（logprob、mask、MoE 路由、梯度累积、loss 平均）会改变数学上等价的目标，工程与理论要一起看。"
+      ],
+      "openQuestions": [
+        "组内标准差的归一化到底改变了什么？它是否在奖励同质/重尾时引入不可控偏差？",
+        "序列级比值的方差优势与长度相关梯度如何权衡？是否存在长度不变的低方差估计器？",
+        "在 MoE、异步、低精度与多轮场景下，哪些变体的稳定性结论仍成立？"
+      ],
+      "signals": [
+        "新工作的消融开始同时报告 token/序列级比值、长度/标准差处理与 budget 匹配。",
+        "开源框架快速吸收/弃用某些变体，并出现可复现的第三方对照。"
+      ],
+      "practice": [
+        "在同一数据/预算下实现 GRPO 与一个变体（GSPO 序列比或 DAPO clip-higher/长度修正），比较 KL、熵、长度、裁剪比例、pass@1/pass@k 与方差。"
+      ],
+      "capabilities": [
+        "RLE-C07",
+        "RLE-C09",
+        "RLE-C10",
+        "RLE-C08"
+      ],
+      "topics": [
+        "core.rl.policy-opt",
+        "core.rl.rlvr",
+        "core.rl.theory",
+        "core.reasoning.rl"
+      ]
+    },
+    {
+      "id": "F-RL-03",
+      "title": "异步/解耦 RL 与 rollout 经济学",
+      "status": "mainstream",
+      "statusLabel": "主流",
+      "question": "当 rollout 生成主导成本，训练器与推理引擎如何解耦、权重如何同步与重排、异步滞后如何控制、数值如何保持一致？",
+      "whatChanged": "verl/HybridFlow、OpenRLHF、AReaL 等把 RL 编排/异步训练工程化；前线岗位明确要求异步 RL 算法—系统协同、rollout 吞吐/成本建模（batching、KV cache、MoE serving、speculative decoding）、长尾调度、权重同步与低精度数值一致性；研究开始量化 staleness 与 off-policy 修正。",
+      "evidence": [
+        {
+          "source": "verl-2024",
+          "claim": "HybridFlow/verl 提出可编排的 RLHF 数据流与并行化，成为开源生态常用基础。"
+        },
+        {
+          "source": "areal-2025",
+          "claim": "AReaL 面向语言推理的大规模异步 RL 系统，展示生成/训练解耦与吞吐优化。"
+        },
+        {
+          "source": "async-posttrain-2026",
+          "claim": "分析异步后训练/RL 的收敛、滞后与训练动态，指出异步不只是系统优化。"
+        },
+        {
+          "source": "staleness-control-2026",
+          "claim": "研究异步 RL 中策略滞后（staleness）的控制与偏差，提出训练策略改进。"
+        },
+        {
+          "source": "vllm-bitwise-blog",
+          "claim": "vLLM 与 TorchTitan 的 bitwise 一致性工作，暴露训练—推理 logprob 不一致对 on-policy RL 的影响。"
+        }
+      ],
+      "implications": [
+        "“系统吞吐”与“学习质量”必须联合评估：更快的异步可能产生陈旧样本、比值偏移与质量退化。",
+        "容量模型要包含 rollout 长度分布/长尾、KV/缓存、权重同步和推理引擎约束；低精度一致性是正确性问题而非纯性能问题。"
+      ],
+      "openQuestions": [
+        "异步滞后在何种任务/算法下可容忍、如何用加权/过滤/修正抵消偏差？",
+        "如何设计跨训练/推理拓扑的权重同步与在途请求语义，做到故障恢复后状态一致？",
+        "低精度/内核/采样差异导致的 logprob 不一致如何被系统性检测与量化？"
+      ],
+      "signals": [
+        "框架/平台支持部分 rollout、版本化样本、滞后监控与在途请求语义；论文报告异步 vs 同步的匹配算力质量对照。",
+        "出现以“有效训练进度/墙钟时间”而非 tokens/s 为核心指标的评测。"
+      ],
+      "practice": [
+        "为一个 70B GRPO 任务写容量/滞后模型：估算 rollout/训练 GPU 配比、权重同步开销、P95 长度下的批次等待，并提出三项吞吐优化与各自对质量的风险。"
+      ],
+      "capabilities": [
+        "RLE-C27",
+        "RLE-C28",
+        "RLE-C29",
+        "RLE-C30",
+        "RLE-C31",
+        "RLE-C32",
+        "RLE-C33"
+      ],
+      "topics": [
+        "sys.train.rl-infra",
+        "sys.train.parallel",
+        "sys.inf.engine",
+        "sys.hw.precision",
+        "core.rl.theory"
+      ]
+    },
+    {
+      "id": "F-RL-04",
+      "title": "奖励/验证器工程与 reward hacking 监控",
+      "status": "mainstream",
+      "statusLabel": "主流",
+      "question": "可验证奖励、过程奖励、生成式裁判与 rubric 如何组合？如何监控并防止奖励过优化/验证器被利用？",
+      "whatChanged": "可验证奖励从数学/代码扩展到工具、测试与 rubric；LLM judge/生成式奖励被广泛用于开放任务；同时奖励过优化、验证器漏洞、裁判偏差与“奖励涨、真实下降”成为生产事故常见原因。2026 年出现专门监控 reward hacking 的训练/评估方法与验证器审计实践。",
+      "evidence": [
+        {
+          "source": "rm-overopt-2022",
+          "claim": "给出奖励模型过优化的标度规律：代理奖励随优化增强上升但真实奖励先升后降。"
+        },
+        {
+          "source": "reward-hacking-2022",
+          "claim": "形式化定义 reward hacking 为代理与真实奖励在策略集合上的排序不一致。"
+        },
+        {
+          "source": "monitor-reward-hacking-2026",
+          "claim": "把 reward hacking 的监控引入训练/评估闭环，尝试实时检测异常优化行为。"
+        },
+        {
+          "source": "prm-survey-2025",
+          "claim": "梳理过程奖励模型（PRM）的标注、训练、聚合与评测陷阱，提示过程奖励并非天然可靠。"
+        },
+        {
+          "source": "rubrics-as-rewards-2025",
+          "claim": "用 rubric 驱动奖励/评估，提升开放任务可解释性，但依赖 rubric 质量与抗操纵。"
+        }
+      ],
+      "implications": [
+        "验证器/裁判必须像软件一样测试与版本化：覆盖、误判/漏判、对抗探针、隐藏测试与回滚；不能以训练奖励曲线作为能力证据。",
+        "过程奖励与生成式裁判会增加可优化面，需要防过度利用（格式/长度/风格/自偏好）与多信号交叉验证。"
+      ],
+      "openQuestions": [
+        "如何给验证器/裁判的不确定性建立可操作保证，并在 RL 中避免策略利用其盲区？",
+        "过程奖励与结果奖励如何加权才能既有信用又不过度优化？",
+        "能否在训练中在线检测 reward hacking，并在不严重损害学习信号的情况下隔离？"
+      ],
+      "signals": [
+        "新工作同时报告 held-out 真值、对抗探针、奖励分解与过优化曲线，而不只是训练 reward。",
+        "岗位把验证器测试/grader 抗对抗优化/裁判校准列为明确职责。"
+      ],
+      "practice": [
+        "为一个代码/开放任务写奖励审计：列出 3 个可被利用的捷径，构造对抗样例，测量验证器漏判率并给出修复与监控信号。"
+      ],
+      "capabilities": [
+        "RLE-C15",
+        "RLE-C16",
+        "RLE-C17",
+        "RLE-C21",
+        "RLE-C51"
+      ],
+      "topics": [
+        "core.rl.rlvr",
+        "core.posttrain.reward",
+        "ev.eval.judge",
+        "core.rl.theory",
+        "ev.safe.alignment"
+      ]
+    },
+    {
+      "id": "F-RL-05",
+      "title": "RL scaling：规模、时程与算力分配",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "RL 随模型规模、任务时程、rollout/训练算力如何扩展？收益递减与计算最优分配在哪里？能否从小规模外推？",
+      "whatChanged": "前沿实验室设立 RL Scaling Science / RL Scaling / RL Frontiers 等岗位，研究模型规模、上下文/任务时程、生成预算与算力的相互作用；Kimi k1.5、DeepSeek-R1 等报告长 RL 与 RL scaling 的观察；RL 可能只 elicitation 基座能力或改变采样分布，外推需更严谨评估。",
+      "evidence": [
+        {
+          "source": "kimi-k15-2025",
+          "claim": "报告长上下文 RL、长思维链与扩展训练计算对推理能力的作用，强调 RL scaling 的系统与算法选择。"
+        },
+        {
+          "source": "deepseek-r1-2025",
+          "claim": "展示纯 RL（R1-Zero）与多阶段 RL 提升推理，同时暴露长度、语言混杂与可读性问题。"
+        },
+        {
+          "source": "rl-capacity-2025",
+          "claim": "质疑 RLVR 是否真正扩展基座推理能力边界，指出 pass@k 与分布内效果差异。"
+        },
+        {
+          "source": "dapo-2025",
+          "claim": "DAPO 展示大规模 RL 的系统、算法与数据配方（clip-higher、动态采样、token 级损失）如何共同影响 scaling 收益，说明扩展不只取决于模型大小。"
+        }
+      ],
+      "implications": [
+        "RL 的“规模”至少包含模型参数、训练 token/步数、rollout 预算与时程；任何 scaling 结论必须先声明并匹配这些变量。",
+        "小规模结论外推需谨慎：任务难度/验证器/数据分布随规模变化，且系统瓶颈（长尾、异步、数值）会改变有效算力。"
+      ],
+      "openQuestions": [
+        "RL 的收益是能力扩展还是对预训练分布的再加权/elicitation？如何用可证伪的指标区分？",
+        "在固定总算力下，模型大小、训练步数、rollout 数与任务时程的最优分配是什么？",
+        "长时程 RL 的样本效率与信用分配如何随 horizon 变化，是否存在可预测的 scaling law？"
+      ],
+      "signals": [
+        "出现预注册的跨规模 RL scaling 实验、公开有效算力/样本效率曲线与长时程基准。",
+        "岗位描述明确要求“设计/解释大规模 RL 实验、构建长时程基准、性能/成本模型”。"
+      ],
+      "practice": [
+        "设计一个 3 个模型规模 × 2 个 rollout 预算的 RLVR 实验计划：控制变量、预注册指标（pass@1/pass@k、单位算力收益）、外推边界与停止规则。"
+      ],
+      "capabilities": [
+        "RLE-C34",
+        "RLE-C30",
+        "RLE-C31",
+        "RLE-C35",
+        "RLE-C38"
+      ],
+      "topics": [
+        "core.rl.theory",
+        "ev.res.scaling",
+        "core.reasoning.rl",
+        "core.rl.rlvr",
+        "core.pretrain.scaling"
+      ]
+    },
+    {
+      "id": "F-RL-06",
+      "title": "泛化、多样性与 elicitation 之争",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "RL 提升的是可迁移能力还是任务拟合？pass@1 上升时为何 pass@k/多样性可能下降？如何定义与评估真正的泛化？",
+      "whatChanged": "越来越多证据显示 RLVR 能在同分布/同族任务上大幅提升，但对 OOD、pass@k 与多样性的影响复杂；2025–2026 出现同质化、多样性坍缩、RL 能力边界等研究；前沿岗位要求构建 held-out/OOD 评估与“学技能 vs 拟合任务”的区分。",
+      "evidence": [
+        {
+          "source": "rl-capacity-2025",
+          "claim": "系统比较基座/RL 模型在 pass@k 上的表现，提出 RL 主要改进采样效率而非扩展能力边界的论点。"
+        },
+        {
+          "source": "diversity-rlvr-2026",
+          "claim": "研究 RLVR 训练中的多样性下降与缓解，提出保持探索/分布覆盖的方法。"
+        },
+        {
+          "source": "homogenization-2026",
+          "claim": "分析 RL 训练导致推理轨迹同质化的现象及其对泛化的影响。"
+        },
+        {
+          "source": "one-shot-rlvr-2025",
+          "claim": "展示少量样本 RLVR 也可带来提升，提示数据覆盖与训练分布的作用需谨慎解读。"
+        }
+      ],
+      "implications": [
+        "评估必须同时报告 pass@1、pass@k、多样性/熵/重复率、OOD 与通用能力回归；只报单点在竞争压力下会被高估。",
+        "训练设计（数据多样性、课程、KL、熵正则、探索、任务族隔离）与评估设计（污染、统计）不可分割。"
+      ],
+      "openQuestions": [
+        "如何在训练中保持或提升输出多样性而不牺牲正确率？",
+        "OOD 评估怎样避免“同模板换数字”的伪泛化与基准污染？",
+        "RL 的能力边界是否随模型规模/任务时程改变？如何预测哪些能力可被 elicitation？"
+      ],
+      "signals": [
+        "论文/模型卡把 pass@k、熵、多样性、held-out 与污染审计列为主结果。",
+        "岗位要求“构建 held-out 评估以区分学会技能与拟合训练任务”。"
+      ],
+      "practice": [
+        "为一个 RLVR 训练构建 seen/近域/远域评估矩阵，并预注册 pass@1/pass@k/多样性/样本量与停止规则；对同一模型报告训练集与 OOD 的差异。"
+      ],
+      "capabilities": [
+        "RLE-C35",
+        "RLE-C36",
+        "RLE-C37",
+        "RLE-C39",
+        "RLE-C08"
+      ],
+      "topics": [
+        "core.reasoning.rl",
+        "core.reasoning.limits",
+        "core.rl.rlvr",
+        "ev.eval.dynamic",
+        "ev.eval.stats"
+      ]
+    },
+    {
+      "id": "F-RL-07",
+      "title": "多智能体、自博弈与开放式学习",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "多 Agent 团队与自博弈/种群训练如何扩展能力？非平稳、共谋、策略退化与评估该如何处理？",
+      "whatChanged": "Anthropic 设立 Multi-Agent Scaling 岗位研究团队规模/算力/任务时程扩展；自博弈从 AlphaZero/PSRO 扩展到 LLM 偏好与推理自博弈（SPO、Absolute Zero）；多 Agent 协作/竞争与开放式自我改进（DGM）进入讨论，同时多智能体风险与安全治理被提出。",
+      "evidence": [
+        {
+          "source": "alphazero-2017",
+          "claim": "AlphaZero 用自博弈+搜索+学习证明，在明确规则环境中自博弈可超越人类；前提是完美模拟器与清晰胜负。"
+        },
+        {
+          "source": "psro-2017",
+          "claim": "PSRO 将多智能体学习泛化为种群/元博弈求解，为 league/population 训练提供理论框架。"
+        },
+        {
+          "source": "spo-2024",
+          "claim": "Self-Play Preference Optimization 把偏好优化转为自博弈，减少对人类偏好数据依赖。"
+        },
+        {
+          "source": "absolute-zero-2025",
+          "claim": "Absolute Zero 用自生成任务与自博弈推理器在零数据设定下自我提升，提示自生成任务的潜力与偏差。"
+        },
+        {
+          "source": "dgm-paper",
+          "claim": "Darwin Gödel Machine 探索自我修改代码与开放式演化，同时暴露安全/评估风险。"
+        }
+      ],
+      "implications": [
+        "自博弈/种群训练不是“无限自我提升”：需要独立对手池、冻结基线、防共谋/退化、多样性维持和外部评估。",
+        "多 Agent 系统既有能力收益也有协调成本与安全风险（错误传播、共谋、监督困难），评估需分个体/团队/反事实贡献。"
+      ],
+      "openQuestions": [
+        "如何在 LLM 多 Agent/自博弈中定义稳定的评估对手与停止规则，避免策略退化或自欺？",
+        "自生成任务/奖励如何避免偏差累积与多样性坍缩？外部锚定需要多少人类数据？",
+        "多 Agent 系统何时优于单 Agent（规模/能力/成本阈值）？如何检测共谋与失控行为？"
+      ],
+      "signals": [
+        "出现多 Agent/自博弈的独立评估基准、对手池/联盟训练报告与安全评估。",
+        "岗位要求“Agent 团队规模扩展、协调与评估”。"
+      ],
+      "practice": [
+        "为一个代码评审或辩论多 Agent 任务设计训练/评估：角色、对手池、反事实贡献、共谋检测、预算匹配与停机规则。"
+      ],
+      "capabilities": [
+        "RLE-C44",
+        "RLE-C45",
+        "RLE-C46",
+        "RLE-C53"
+      ],
+      "topics": [
+        "agt.multi.learning",
+        "agt.multi.evolve",
+        "agt.multi.emergence",
+        "core.posttrain.dpo",
+        "ev.safe.science"
+      ]
+    },
+    {
+      "id": "F-RL-08",
+      "title": "约束/安全 RL、可扩展监督与 AI Control",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "如何把安全约束、风险度量、可扩展监督与 AI Control 纳入 RL 训练与评估，而不是只做事后过滤？",
+      "whatChanged": "安全 RL 从涂鸦式惩罚走向约束 MDP/拉格朗日/CPO、安全探索与风险敏感目标；RLHF 安全/红队与推理式规范并行；可扩展监督（debate/弱到强/IDA）与 AI Control（监控、重采样、审计、CoT 可监控性）开始与 RL 训练/评估接口结合。",
+      "evidence": [
+        {
+          "source": "cpo-2017",
+          "claim": "CPO 在信赖域优化中近似求解约束 MDP，为带约束的策略优化提供原则性算法。"
+        },
+        {
+          "source": "safe-exploration-2018",
+          "claim": "Safe Exploration 用安全层/动作投影保证训练探索满足约束，显示约束不仅靠惩罚。"
+        },
+        {
+          "source": "ai-control-2024",
+          "claim": "提出 AI Control 威胁模型与监控/审计/重采样协议，关注不可信模型的部署控制。"
+        },
+        {
+          "source": "control-safety-case-2025",
+          "claim": "把 AI Control 证据组织成安全案例，讨论如何在部署中证明控制有效。"
+        },
+        {
+          "source": "weak-to-strong-2023",
+          "claim": "弱到强泛化研究用弱监督训练强模型，是可扩展监督的核心问题之一。"
+        }
+      ],
+      "implications": [
+        "安全约束应进入目标/动作空间/训练循环，并有可验证的约束违背率、尾部风险与回滚；单纯大惩罚不能保证安全。",
+        "监督/监控信号（含模型监控器）是可被策略适应甚至规避的，需要隐藏评估、红队与人工升级。"
+      ],
+      "openQuestions": [
+        "如何在 RL 中可证明/可经验验证地满足多约束并处理约束冲突？",
+        "监督模型/监控器被训练策略适应时如何保持可靠？如何检测评估感知/沙袋行为？",
+        "AI Control 协议与 RL 训练如何联合设计，使训练不削弱部署控制？"
+      ],
+      "signals": [
+        "RL 论文/系统把约束违背率、尾部风险、监控规避测试、红队/控制评估列为一等结果。",
+        "岗位要求与对齐/红队/控制团队协作，并把安全案例/回滚写入训练流程。"
+      ],
+      "practice": [
+        "为一个带成本/安全约束的 Agent 任务写约束 MDP 方案：约束定义、拉格朗日/CPO/动作屏蔽、探索限制、监控与回滚、评估指标。"
+      ],
+      "capabilities": [
+        "RLE-C51",
+        "RLE-C52",
+        "RLE-C53",
+        "RLE-C54"
+      ],
+      "topics": [
+        "ev.safe.alignment",
+        "ev.safe.control",
+        "ev.safe.science",
+        "core.rl.theory",
+        "agt.found.decision"
+      ]
+    },
+    {
+      "id": "F-RL-09",
+      "title": "持续学习、可塑性与 RL 自训练闭环",
+      "status": "watch",
+      "statusLabel": "观察",
+      "question": "模型在持续更新/自训练/经验回放中如何保持可塑性、避免遗忘与安全漂移？自进化闭环的边界在哪？",
+      "whatChanged": "2025–2026 出现持续后训练评估（任务×版本矩阵、BWT/可塑性）、RL 缓解遗忘、经验回放/参数隔离等研究；自训练/自博弈/开放演化把“数据—模型—环境”闭环推向自主，但带来选择偏差、多样性坍缩与安全漂移。",
+      "evidence": [
+        {
+          "source": "coles-2026",
+          "claim": "把持续后训练评估扩展到多版本任务矩阵，同时衡量遗忘与可塑性。"
+        },
+        {
+          "source": "rl-mitigates-forgetting-2025",
+          "claim": "研究 RL 微调对灾难性遗忘的影响，提示 RL 并非必然导致遗忘，取决于数据/目标。"
+        },
+        {
+          "source": "dgm-paper",
+          "claim": "自我修改与开放式演化展示自主改进潜力，也暴露评估与安全控制难题。"
+        },
+        {
+          "source": "absolute-zero-2025",
+          "claim": "零数据自博弈自提升显示自生成任务/推理器可行，但依赖验证机制与防退化设计。"
+        }
+      ],
+      "implications": [
+        "持续学习需要版本化评估（旧任务/新任务/安全/多样性）与回滚门禁；单次终态评估会掩盖累积退化。",
+        "自训练/自博弈闭环必须保留外部锚点（人类数据、独立评估、对手池）并监控错误放大与安全漂移。"
+      ],
+      "openQuestions": [
+        "如何量化可塑性与稳定性并在持续 RL 中做最优数据回放/正则/适配器选择？",
+        "自生成任务/奖励如何维持难度与多样性而不进入自我确认循环？",
+        "持续更新下安全行为如何不被新任务训练侵蚀？"
+      ],
+      "signals": [
+        "出现跨版本评估报告、遗忘/可塑性指标、独立安全回归与自训练多样性审计。",
+        "团队把“自进化/RSI/持续学习”从研究试点转为有门禁的生产流程。"
+      ],
+      "practice": [
+        "为一个持续 RL 智能体设计任务×版本评估矩阵与三联门禁（新能力/旧能力/安全），并写出一轮自训练的数据筛选/回放/评估方案。"
+      ],
+      "capabilities": [
+        "RLE-C46",
+        "RLE-C40",
+        "RLE-C39",
+        "RLE-C37"
+      ],
+      "topics": [
+        "core.posttrain.eval",
+        "agt.multi.evolve",
+        "core.reasoning.rl",
+        "ev.res.repro"
+      ]
+    },
+    {
+      "id": "F-RL-10",
+      "title": "生成式/多模态、控制与工业决策的 RL 扩展",
+      "status": "watch",
+      "statusLabel": "观察",
+      "question": "把 RL 用到扩散/视频/多模态生成、机器人控制与推荐/定价时，哪些假设需要重建？如何量化收益与风险？",
+      "whatChanged": "DDPO/DPOK/人类反馈直接微调等把去噪生成写为 MDP 并用策略梯度/偏好优化；多模态模型（VLM/视频/音频）与统一模型开始使用 RL；机器人/具身使用仿真+RL/模仿+策略改进；推荐/定价等领域依赖离线 RL/OPE/bandit 与约束优化。腾讯等招聘多模态 RL 与游戏/世界模型 RL 岗位。",
+      "evidence": [
+        {
+          "source": "ddpo-2023",
+          "claim": "DDPO 把扩散去噪过程视为 MDP，用奖励驱动的策略梯度微调扩散模型。"
+        },
+        {
+          "source": "dpok-2023",
+          "claim": "DPOK 在文生图微调中加入 KL 正则与策略梯度，强调奖励过优化与质量/多样性权衡。"
+        },
+        {
+          "source": "human-feedback-diffusion-2023",
+          "claim": "无需显式奖励模型的扩散偏好微调，把偏好优化扩展到生成模型。"
+        },
+        {
+          "source": "muzero-2019",
+          "claim": "MuZero 学习隐式模型并用 MCTS 规划，显示基于模型 RL 的潜力与模型误差挑战。"
+        },
+        {
+          "source": "dr-ope-2015",
+          "claim": "双重稳健 OPE 为离线决策/日志数据的策略评估提供估计工具与假设。"
+        }
+      ],
+      "implications": [
+        "生成模型的“动作”是去噪步/连续变量，信用分配、KL 与奖励设计不同于文本 token；评估需覆盖质量、多样性、对齐与安全。",
+        "控制/机器人强调样本成本、sim-to-real 与不可逆动作安全；推荐/定价强调日志偏差、OPE 置信区间、约束与线上小流量验证。"
+      ],
+      "openQuestions": [
+        "生成模型 RL 如何避免单一奖励导致的模式坍缩与奖励过优化？",
+        "世界模型误差如何在长程规划中累积，如何用不确定性/模型集成缓解？",
+        "工业决策中 OPE 的置信区间与在线探索如何兼顾隐私、合规与业务约束？"
+      ],
+      "signals": [
+        "多模态/视频生成模型报告 RL 微调的多样性/安全/成本；机器人展示可复现 sim-to-real 与安全评估。",
+        "工业团队把 OPE 置信区间与小流量实验作为上线门禁，而非离线 Q 值。"
+      ],
+      "practice": [
+        "比较一个生成任务（扩散）与文本 RLVR 的 MDP、奖励、KL、信用分配和评估差异；或为一个日志决策任务写 OPE + 小流量实验方案。"
+      ],
+      "capabilities": [
+        "RLE-C47",
+        "RLE-C48",
+        "RLE-C49",
+        "RLE-C50",
+        "RLE-C14"
+      ],
+      "topics": [
+        "core.mm.generation",
+        "core.mm.embodied",
+        "core.rl.offline",
+        "agt.found.search",
+        "core.mm.vlm"
+      ]
+    }
+  ],
+  "learningLoop": [
+    {
+      "step": "选一组问题而非一篇论文",
+      "detail": "按“奖励/环境/优化/系统/评估/安全”分组，维护一个待验证问题清单（例如 GRPO 全对组是否浪费算力、滞后 4 步的梯度是否可接受）。",
+      "output": "季度问题清单与优先级"
+    },
+    {
+      "step": "读原文并记录证据",
+      "detail": "读 arXiv/技术报告/官方博客/岗位原文，记录基线、数据、规模、预算、评估、是否开源和局限；区分预印本与独立复现。",
+      "output": "结构化文献卡与来源链接"
+    },
+    {
+      "step": "做最小可证伪实验",
+      "detail": "在可承受规模复现关键对比：固定预算、种子、评估集与统计；若不能复现，记录差异来源（实现/数据/系统/超参）。",
+      "output": "实验记录与结论（含负结果）"
+    },
+    {
+      "step": "转化为工程判断",
+      "detail": "把结论写成“在什么条件下建议/不建议采用”的规则，更新配方、门禁与 runbook；列出反例与监控信号。",
+      "output": "决策规则/模板/监控项"
+    },
+    {
+      "step": "安排复盘与再验证",
+      "detail": "每季度回看被新证据推翻/强化的判断，更新能力模型与前沿专题；对生产采用的方法做独立回归。",
+      "output": "季度复盘与更新日志"
+    }
+  ],
+  "sourceTracks": [
+    {
+      "name": "岗位与团队信号",
+      "items": "Anthropic/OpenAI/Cohere/Thinking Machines/Mercor/Scale AI 招聘页；腾讯/国内大厂 RL/Agent/Infra 岗位；看职责而非 title。",
+      "cadence": "每月"
+    },
+    {
+      "name": "论文与技术报告",
+      "items": "arXiv cs.LG/cs.CL/cs.AI（RL、RLHF、RLVR、Agentic RL、RL scaling、reward hacking）；DeepSeek/Qwen/Kimi/OpenAI/Anthropic/Google 技术报告。",
+      "cadence": "每周浏览、每月精读"
+    },
+    {
+      "name": "开源系统与复现",
+      "items": "verl、OpenRLHF、AReaL、vLLM/SGLang、TRL/OpenInstruct、环境/沙箱框架；关注 release note 与已知问题。",
+      "cadence": "每两周"
+    },
+    {
+      "name": "评测与安全",
+      "items": "held-out/OOD 基准、pass@k/统计方法、reward hacking 监控、约束 RL/监督/控制、模型卡与安全案例。",
+      "cadence": "每月"
+    },
+    {
+      "name": "课程与系统教程",
+      "items": "Spinning Up、CS234/CS285、Sutton & Barto、RLHF Book、vLLM/SGLang 文档与工程博客。",
+      "cadence": "按学习路线"
+    }
+  ]
+}

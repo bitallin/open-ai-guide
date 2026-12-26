@@ -5258,7 +5258,8 @@
           "sources": [
             "dqn-2013",
             "ppo-2017",
-            "sac-2018"
+            "sac-2018",
+            "muzero-2019"
           ],
           "units": [
             {
@@ -5384,7 +5385,10 @@
           "sources": [
             "offline-rl-tutorial-2020",
             "cql-2020",
-            "decision-transformer-2021"
+            "decision-transformer-2021",
+            "dr-ope-2015",
+            "anytime-ope-2022",
+            "ope-delayed-bandit-2026"
           ],
           "units": [
             {
@@ -5444,6 +5448,26 @@
               "sources": [
                 "decision-transformer-2021",
                 "dpo-2023"
+              ]
+            },
+            {
+              "id": "core.rl.offline.ope",
+              "title": "离线策略评估：IPS、双重稳健与置信区间",
+              "summary": "从 IPS/SNIPS/DR 的推导到覆盖/无混杂/延迟反馈假设、ESS/权重诊断、按轨迹/用户 bootstrap、anytime-valid 推断与上线门禁。",
+              "keypoints": [
+                "IPS 无偏依赖覆盖/正确权重；长时程权重方差爆炸",
+                "SNIPS 自归一化低方差但有偏；DR 需模型或权重之一正确",
+                "ESS/权重分布是实际有效样本量；按轨迹/用户分块做 CI",
+                "延迟/部分反馈、非平稳与未观测混杂无法靠更多日志自动解决",
+                "OPE 只筛候选：需独立日志、交叉拟合与小流量随机实验"
+              ],
+              "sources": [
+                "dr-ope-2015",
+                "anytime-ope-2022",
+                "ope-delayed-bandit-2026",
+                "offline-rl-tutorial-2020",
+                "cql-2020",
+                "iql-2021"
               ]
             }
           ],
@@ -6026,7 +6050,13 @@
             "agentic-rl-survey-2025",
             "search-r1-2025",
             "verl-2024",
-            "agentic-adaptation-survey-2025"
+            "agentic-adaptation-survey-2025",
+            "agentgym-rl-2025",
+            "swe-rl-2025",
+            "webarena-2023",
+            "osworld-2024",
+            "agentdojo-2024",
+            "absolute-zero-2025"
           ],
           "units": [
             {
@@ -6087,6 +6117,28 @@
               "sources": [
                 "verl-2024",
                 "openrlhf"
+              ]
+            },
+            {
+              "id": "core.rl.agentic.scaling",
+              "title": "环境规模化：任务生成、难度课程与质量审计",
+              "summary": "把环境当 Agentic RL 的数据引擎：任务生成/变体/去重、难度估计与自适应课程、沙箱吞吐容量、验证器审计、泄漏/污染与训练—部署差异。",
+              "keypoints": [
+                "有效多样性≠任务数量；任务生成/变体/去重与训练—held-out 隔离",
+                "难度 p(x) 估计与分层课程；全对/全错组零梯度与选择偏差",
+                "环境吞吐受沙箱启动/重置、工具延迟、验证与长尾限制",
+                "验证器自测/隐藏测试/对抗探针/人工抽检与泄漏扫描",
+                "线上失败→任务/变体/验证器→训练的飞轮需防污染与隐私"
+              ],
+              "sources": [
+                "agentgym-rl-2025",
+                "swe-rl-2025",
+                "search-r1-2025",
+                "webarena-2023",
+                "osworld-2024",
+                "agentdojo-2024",
+                "absolute-zero-2025",
+                "agentic-rl-survey-2025"
               ]
             }
           ],
@@ -6154,7 +6206,11 @@
           "sources": [
             "sutton-barto-2018",
             "gae-2015",
-            "dr-grpo-2025"
+            "dr-grpo-2025",
+            "cpo-2017",
+            "safe-exploration-2018",
+            "kimi-k15-2025",
+            "rl-capacity-2025"
           ],
           "units": [
             {
@@ -6215,6 +6271,45 @@
               "sources": [
                 "rl-capacity-2025",
                 "dr-grpo-2025"
+              ]
+            },
+            {
+              "id": "core.rl.theory.cmdp",
+              "title": "约束 RL、安全探索与风险敏感目标",
+              "summary": "从 CMDP/拉格朗日对偶与 CPO 到 CVaR/风险敏感目标、安全层与动作屏蔽，说明如何把安全/成本写成可优化约束并界定假设与失效边界。",
+              "keypoints": [
+                "CMDP 目标、拉格朗日乘子/影子价格、原始—对偶更新与互补松弛",
+                "CPO 用信赖域+替代约束；惩罚只是软偏好不是约束保证",
+                "CVaR 的 Rockafellar–Uryasev 形式与尾部风险；期望约束会掩盖小概率灾难",
+                "安全层/动作投影/shielding 依赖模型与状态估计，不可逆动作需沙箱/回滚/审批",
+                "多约束可能不可行/冲突；约束估计偏差与安全证明需独立评估与治理"
+              ],
+              "sources": [
+                "cpo-2017",
+                "safe-exploration-2018",
+                "ai-control-2024",
+                "control-safety-case-2025"
+              ]
+            },
+            {
+              "id": "core.rl.theory.scaling",
+              "title": "RL 扩展律与计算预算分配",
+              "summary": "分解 RL 的训练/rollout/环境/验证/评估算力，推导预算分配与收益递减，分析任务时程、pass@k 与 elicitation/能力扩展的判别。",
+              "keypoints": [
+                "RL 算力分解 6ND 训练与 2N 推理、rollout/长尾/环境/验证/评估成本",
+                "固定算力下训练与 rollout 的边际收益相等条件；验证器/环境吞吐可成为硬约束",
+                "时程 H 放大生成成本与稀疏成功，终端奖励信用分配困难",
+                "训练/测试时/评估采样预算必须分开报告，pass@k 与 OOD 用于判别 elicitation",
+                "RL scaling 外推需预算匹配、多尺度、超参迁移与停止规则"
+              ],
+              "sources": [
+                "kimi-k15-2025",
+                "deepseek-r1-2025",
+                "rl-capacity-2025",
+                "snell-2024-tts",
+                "one-shot-rlvr-2025",
+                "kaplan-2020",
+                "inference-optimal-2024"
               ]
             }
           ],
@@ -8064,7 +8159,10 @@
           "sources": [
             "ddpm-2020",
             "dit-2022",
-            "flowmatching-2022"
+            "flowmatching-2022",
+            "ddpo-2023",
+            "dpok-2023",
+            "human-feedback-diffusion-2023"
           ],
           "units": [
             {
@@ -8124,6 +8222,26 @@
               "sources": [
                 "flowmatching-2022",
                 "rectifiedflow-2022"
+              ]
+            },
+            {
+              "id": "core.mm.generation.rlft",
+              "title": "生成模型的 RL 微调：奖励加权、DPO 与策略梯度",
+              "summary": "把扩散/流去噪写成多步 MDP，推导 KL 正则倾斜分布、奖励加权回归、扩散 DPO 与 DDPO/DPOK 策略梯度，分析奖励 hack、模式坍缩、多样性与评估。",
+              "keypoints": [
+                "去噪/流生成是多步连续动作 MDP；终端奖励需跨步信用分配",
+                "KL 正则最优分布为参考按 exp(r/β) 倾斜；RWR 权重 ESS 与 β 敏感",
+                "扩散 DPO 用偏好对/隐式奖励与似然下界；依赖偏好覆盖",
+                "DDPO/DPOK 在线策略梯度可优化任意奖励但高方差/成本，需 KL/早停",
+                "CLIP/美学奖励可被视觉伪影 hack；质量/多样性/安全/人评多维评估"
+              ],
+              "sources": [
+                "ddpo-2023",
+                "dpok-2023",
+                "human-feedback-diffusion-2023",
+                "dpo-2023",
+                "sd3-2024",
+                "flow-matching-guide-2024"
               ]
             }
           ],

@@ -8,7 +8,7 @@
 
 | 命令/检查 | 结果 |
 | --- | --- |
-| `npm run career:posttrain:check` | `errors=0 warnings=0`；49 能力 / 82 主题 / 365 单元映射 / 36 题 / 5 路线 / 10 前沿；路径覆盖 82/82 |
+| `npm run career:posttrain:check` | `errors=0 warnings=0`；49 能力 / 82 主题 / 369 单元映射 / 36 题 / 5 路线 / 10 前沿；路径覆盖 82/82 |
 | `node scripts/career-posttrain-report.mjs --strict --write` | 写入 `output/career-posttrain-report.json` |
 | `node scripts/career-posttrain-coverage.mjs` | 写入 `docs/careers/posttrain-engineer/coverage.md`（176 行） |
 | `npm run career:check` | 六份指南全部 `errors=0 warnings=0`（预训练 35、Agent 应用 36、Harness 40、Infra 40、数据 41、后训练 49 项能力） |

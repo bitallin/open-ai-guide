@@ -1,0 +1,409 @@
+{
+  "updated": "2026-12-26",
+  "premise": "强化学习工程的主线不是“算法名替换”，而是学习信号、环境/数据、优化方法与系统规模四个变量反复互相推高：从表格/深度 RL 到多智能体与离线 RL，从人类偏好到可验证奖励，从单轮到 Agent/长时程，从同步到解耦异步与 scaling。每一阶段解决旧瓶颈，也把瓶颈推向奖励/验证器可靠性、环境规模化、系统吞吐、数值一致性与评估科学。",
+  "eras": [
+    {
+      "id": "E1",
+      "period": "2013–2017",
+      "title": "深度 RL 与策略梯度奠基",
+      "question": "如何用函数逼近把 RL 从表格/低维控制推向高维感知、连续动作与大规模决策？",
+      "driver": "DQN 用经验回放与目标网络在 Atari 上实现感知端到端学习；TRPO、PPO、GAE 把策略改进、优势估计与信任域变成可工程化的目标；DDPG 把确定性策略梯度带入连续控制；Sutton & Barto 与 Spinning Up 奠定公共语言。",
+      "shift": "从表格 TD 到深度值函数/策略梯度；从手工特征到神经逼近；从“改进策略”到显式控制分布漂移（KL/裁剪）、偏差—方差（GAE）与样本效率；RL 工程师的核心工作是目标推导、方差控制、环境与训练稳定性。",
+      "roleImplication": "需要掌握 MDP/Bellman、策略梯度定理、基线/优势、DQN/PPO/DDPG 与回放/目标网络；能证据化地比较 on/off-policy 与偏差—方差，而不是只会调 Gym 环境。",
+      "capabilities": [
+        "RLE-C01",
+        "RLE-C02",
+        "RLE-C04",
+        "RLE-C05",
+        "RLE-C06",
+        "RLE-C12"
+      ],
+      "topics": [
+        "core.rl.foundations",
+        "core.rl.policy-gradient",
+        "core.rl.algorithms",
+        "core.rl.theory",
+        "fnd.ml.optimization"
+      ],
+      "sources": [
+        "dqn-2013",
+        "trpo-2015",
+        "gae-2015",
+        "ppo-2017",
+        "ddpg-2015",
+        "sutton-barto-2018",
+        "spinningup-2018",
+        "ppo-details-2022"
+      ]
+    },
+    {
+      "id": "E2",
+      "period": "2016–2019",
+      "title": "模仿/离线/连续控制与多智能体",
+      "question": "在线交互昂贵或不可行时如何从示范/日志学习？多智能体如何协作、竞争与自博弈？",
+      "driver": "BC/DAgger/GAIL 把示范学习形式化；BCQ、CQL、IQL、Decision Transformer 处理离线分布偏移；TD3、SAC 与最大熵目标提升连续控制稳定性；MAPPO/CTDE 把 PPO 扩展到合作多智能体；AlphaZero 展示自博弈+搜索+学习的威力。",
+      "shift": "从“必须在线交互”到离线/混合数据、从单智能体到多智能体/自博弈；评估从“环境回报”扩展到 OOD 动作、行为覆盖、对手强度与非平稳性；工程上出现回放/保守约束/并行环境与分布式采样。",
+      "roleImplication": "RL 工程师需理解离线 RL 的外推误差、BC/DAgger 的复合误差、保守值方法与 OPE；能处理多智能体非平稳性/信用分配/对手池，并把仿真保真与自博弈评估纳入验证。",
+      "capabilities": [
+        "RLE-C13",
+        "RLE-C14",
+        "RLE-C44",
+        "RLE-C47",
+        "RLE-C48"
+      ],
+      "topics": [
+        "core.rl.offline",
+        "core.rl.algorithms",
+        "core.rl.credit",
+        "agt.multi.learning",
+        "agt.found.search",
+        "core.mm.embodied"
+      ],
+      "sources": [
+        "dagger-2010",
+        "gail-2016",
+        "bcq-2018",
+        "cql-2020",
+        "iql-2021",
+        "decision-transformer-2021",
+        "sac-2018",
+        "td3-2018",
+        "mappo-paper",
+        "alphazero-2017"
+      ]
+    },
+    {
+      "id": "E3",
+      "period": "2019–2022",
+      "title": "RLHF 把 RL 带入语言模型",
+      "question": "如何用人类偏好把语言模型对齐到有用、无害、诚实，并在不破坏基座能力的前提下优化？",
+      "driver": "InstructGPT 确立 SFT→奖励模型→PPO 的三阶段流水线与 KL 约束；Summarization RLHF、Helpful-Harmless、Constitutional AI/RLAIF 扩展偏好数据与 AI 反馈；DPO（2023）把 KL 正则 RLHF 化为离线成对损失；RL 训练开始与大型推理引擎、分布式训练和偏好数据管线结合。",
+      "shift": "RL 从游戏/控制转向语言对齐；核心对象变成偏好数据、奖励模型、KL 约束、参考策略与生成式 rollout；评价从环境回报扩展到人评/偏好胜率、长度/谄媚偏差与安全；工程规模从单机走向大模型推理+训练。",
+      "roleImplication": "RL 工程师需要理解 LLM 生成的 MDP/bandit 映射、KL 正则目标与 DPO 推导、BT 奖励模型、PPO 的 token 级实现与 rollout；并能识别偏好数据偏差、奖励过优化与分布式训练问题。",
+      "capabilities": [
+        "RLE-C03",
+        "RLE-C07",
+        "RLE-C11",
+        "RLE-C16",
+        "RLE-C21"
+      ],
+      "topics": [
+        "core.rl.llm-rl",
+        "core.posttrain.rlhf",
+        "core.posttrain.reward",
+        "core.posttrain.dpo",
+        "core.rl.policy-gradient",
+        "core.rl.theory"
+      ],
+      "sources": [
+        "summarize-rlhf-2020",
+        "instructgpt-2022",
+        "constitutional-ai-2022",
+        "rlaif-2023",
+        "dpo-2023",
+        "rlhf-survey-2023",
+        "rm-overopt-2022",
+        "reward-hacking-2022"
+      ]
+    },
+    {
+      "id": "E4",
+      "period": "2023–2024",
+      "title": "RLVR、推理与验证器工程",
+      "question": "可验证奖励（数学答案、代码测试、形式化检查）能否替代人类偏好，稳定提升长链推理与代码能力？",
+      "driver": "STaR/RFT/拒绝采样自训练把自生成数据用于推理；Let’s Verify/PRM、Math-Shepherd 等发展过程监督与步骤奖励；DeepSeekMath 的 GRPO 用组内相对优势去掉 critic；代码/数学 RLVR 与验证器/沙盒训练大规模展开。",
+      "shift": "从偏好奖励到可验证/程序化奖励，从序列级 PPO+critic 到组相对无 critic 优化；奖励设计与验证器成为独立工程对象；训练动力学（长度、熵、格式、重复、全对/全错组）成为核心诊断；过程奖励与信用分配升温。",
+      "roleImplication": "RL 工程师需要设计/验证奖励与测试、构造训练/隐藏集、理解 GRPO 的组方差与零梯度、诊断长度/格式偏置和 reward hacking，并把 PRM 校准与最终正确率联合评估。",
+      "capabilities": [
+        "RLE-C09",
+        "RLE-C15",
+        "RLE-C17",
+        "RLE-C18",
+        "RLE-C20",
+        "RLE-C35"
+      ],
+      "topics": [
+        "core.rl.rlvr",
+        "core.rl.policy-opt",
+        "core.reasoning.rl",
+        "core.reasoning.supervision",
+        "core.reasoning.verifier",
+        "core.rl.credit"
+      ],
+      "sources": [
+        "restem-2023",
+        "lets-verify-2023",
+        "math-shepherd-2023",
+        "processbench-2024",
+        "rewarding-progress-2024",
+        "deepseekmath-2024",
+        "prm-survey-2025",
+        "deepseek-r1-2025"
+      ]
+    },
+    {
+      "id": "E5",
+      "period": "2025–2026",
+      "title": "RLVR scaling、Agentic RL 与异步解耦系统",
+      "question": "如何把 RL 推到前沿规模、长时程与工具 Agent，并在 rollout 主导成本下保持训练稳定、可复现与泛化？",
+      "driver": "DeepSeek-R1/Kimi k1.5/Qwen3 把推理 RL 推到前沿；DAPO、GSPO、Dr. GRPO、Flat-RLVR 等修正裁剪/序列比值/长度与标准差归一化；Search-R1、ReTool、SWE-RL、AgentGym-RL 把 RL 扩展到搜索、代码与多轮工具；AReaL/verl/OpenRLHF 等推动异步/解耦 RL；环境规模化与 Agentic RL 成为实验室重点。",
+      "shift": "从单轮 RLVR 到多轮 Agent/环境；从同步训练到异步 rollout/权重同步/滞后控制；从单点算法到 scaling 规律、吞吐成本、长尾调度与数值一致性；从训练集分数到 held-out/OOD 泛化、多样性与 reward hacking 审计。",
+      "roleImplication": "RL 工程师需要同时理解算法变体与系统语义：能设计异步/解耦 RL、做容量与成本模型、控制 staleness/数值一致性、构建多轮环境与轨迹、用 held-out/OOD 与统计证明泛化，并把 reward/验证器漏洞当生产事故处理。",
+      "capabilities": [
+        "RLE-C10",
+        "RLE-C19",
+        "RLE-C22",
+        "RLE-C23",
+        "RLE-C25",
+        "RLE-C27",
+        "RLE-C28",
+        "RLE-C29",
+        "RLE-C30",
+        "RLE-C31",
+        "RLE-C32",
+        "RLE-C33",
+        "RLE-C34",
+        "RLE-C38",
+        "RLE-C41",
+        "RLE-C42",
+        "RLE-C49"
+      ],
+      "topics": [
+        "core.rl.policy-opt",
+        "core.rl.agentic",
+        "core.rl.theory",
+        "sys.train.rl-infra",
+        "core.reasoning.tools",
+        "core.reasoning.search",
+        "core.mm.generation",
+        "ev.res.scaling",
+        "ev.eval.dynamic"
+      ],
+      "sources": [
+        "dapo-2025",
+        "gspo-2025",
+        "dr-grpo-2025",
+        "flat-rlvr-2026",
+        "kimi-k15-2025",
+        "qwen3-2025",
+        "search-r1-2025",
+        "re-tool-2025",
+        "swe-rl-2025",
+        "agentgym-rl-2025",
+        "areal-2025",
+        "verl-2024",
+        "openrlhf",
+        "async-posttrain-2026",
+        "staleness-control-2026",
+        "transport-kl-2026",
+        "vllm-bitwise-blog",
+        "fp4-rl-moe-2026",
+        "agentic-rl-survey-2025",
+        "diversity-rlvr-2026",
+        "homogenization-2026",
+        "rl-capacity-2025"
+      ]
+    },
+    {
+      "id": "E6",
+      "period": "2026–",
+      "title": "安全 RL、持续学习与多模态/多智能体扩展",
+      "question": "当 RL 进入开放环境、多智能体、多模态生成与持续自我改进时，如何约束探索、验证监督、防止退化与漂移？",
+      "driver": "约束/安全 RL 与风险敏感目标被用于真实世界约束；可扩展监督、debate、弱到强与 AI Control 进入 RL/评估接口；持续学习与 RL 缓解遗忘（CoLES 等）、自博弈/种群/开放演化（Absolute Zero、DGM）快速发展；扩散/视频/多模态 RL 微调与多 Agent 规模扩展成为新战场；reward hacking 监控与训练审计成为常规。",
+      "shift": "从“最大化回报”到“带约束、可监控、可回滚的回报”；从单模型一次性训练到跨版本持续学习与自进化；从单智能体到多 Agent 协调/共谋/规模折叠；从文本 RL 到多模态/生成/控制；评估与治理嵌入训练闭环。",
+      "roleImplication": "RL 工程师需要把安全约束、监督/监控、权限与审计作为一等设计；能辨别能力增长与 elicitation、自训练正反馈偏差、持续学习遗忘与多智能体非平稳性；能在跨领域迁移中重学环境/奖励/评估假设，而不把 LLM RL 经验机械外推。",
+      "capabilities": [
+        "RLE-C43",
+        "RLE-C45",
+        "RLE-C46",
+        "RLE-C50",
+        "RLE-C51",
+        "RLE-C52",
+        "RLE-C53",
+        "RLE-C54"
+      ],
+      "topics": [
+        "ev.safe.alignment",
+        "ev.safe.control",
+        "ev.safe.science",
+        "agt.multi.learning",
+        "agt.multi.evolve",
+        "core.posttrain.eval",
+        "core.mm.generation",
+        "core.rl.offline"
+      ],
+      "sources": [
+        "ai-control-2024",
+        "control-safety-case-2025",
+        "weak-to-strong-2023",
+        "coles-2026",
+        "monitor-reward-hacking-2026",
+        "absolute-zero-2025",
+        "dgm-paper",
+        "multiagent-risks",
+        "safety-midtraining-2026",
+        "self-rewarding-2024",
+        "spo-2024",
+        "one-shot-rlvr-2025",
+        "focal-credit-2026",
+        "group-advantage-invariance-2026"
+      ]
+    }
+  ],
+  "threads": [
+    {
+      "id": "T1",
+      "title": "策略优化：从 PPO 到组相对与序列级目标",
+      "summary": "PPO/TRPO 的信任域与 GAE 成为深度 RL 通用配方；GRPO 用组内相对优势去掉 critic，适配可验证奖励；GSPO/DAPO/Dr. GRPO/Flat-RLVR 分别处理序列级比值方差、裁剪下界/上界、长度与标准差偏置、锐度与稳定性。并行路线是 DPO/IPO/KTO 等离线偏好优化与离线 RL（CQL/IQL/决策 Transformer）。",
+      "evidence": "DeepSeekMath 提出 GRPO 并在数学推理上验证；DAPO 给出解耦裁剪与动态采样；GSPO 用序列级几何平均比值；Dr. GRPO 去除长度/标准差偏差；Flat-RLVR 从锐度角度分析；2026 年 group-advantage-invariance 等工作继续检验组相对目标。",
+      "capabilities": [
+        "RLE-C06",
+        "RLE-C07",
+        "RLE-C09",
+        "RLE-C10",
+        "RLE-C11",
+        "RLE-C14"
+      ],
+      "topics": [
+        "core.rl.policy-opt",
+        "core.rl.algorithms",
+        "core.rl.rlvr",
+        "core.rl.theory",
+        "core.posttrain.dpo",
+        "core.rl.offline"
+      ],
+      "sources": [
+        "ppo-2017",
+        "trpo-2015",
+        "deepseekmath-2024",
+        "dapo-2025",
+        "gspo-2025",
+        "dr-grpo-2025",
+        "flat-rlvr-2026",
+        "dpo-2023",
+        "cql-2020",
+        "iql-2021",
+        "group-advantage-invariance-2026"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "奖励与验证器：从人类偏好到可验证奖励与审计",
+      "summary": "偏好数据/BT 奖励模型让 RL 适配人类目标；可验证奖励（答案/测试/形式化）降低奖励噪声并扩展到数学/代码；过程奖励（PRM）与生成式/ rubric 裁判覆盖步骤与开放任务；同时 reward hacking 与奖励过优化促使验证器审计、对抗探针、KL/早停/集成与监控成为标配。",
+      "evidence": "InstructGPT/Summarize RLHF 建立偏好奖励范式；Gao 等给出奖励过优化标度；DeepSeek-R1 与 PRM 工作展示可验证/过程奖励；2026 年 monitor-reward-hacking 与验证器审计工作把监控与对抗探针制度化。",
+      "capabilities": [
+        "RLE-C15",
+        "RLE-C16",
+        "RLE-C17",
+        "RLE-C18",
+        "RLE-C20",
+        "RLE-C21"
+      ],
+      "topics": [
+        "core.rl.rlvr",
+        "core.posttrain.reward",
+        "ev.eval.judge",
+        "core.reasoning.supervision",
+        "core.reasoning.verifier",
+        "core.rl.credit",
+        "core.rl.theory"
+      ],
+      "sources": [
+        "summarize-rlhf-2020",
+        "instructgpt-2022",
+        "rm-overopt-2022",
+        "reward-hacking-2022",
+        "lets-verify-2023",
+        "deepseek-r1-2025",
+        "prm-survey-2025",
+        "monitor-reward-hacking-2026",
+        "processbench-2024"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "环境、rollout 与 RL 系统：从同步到解耦异步",
+      "summary": "RL 从单环境交互走向沙箱化、可并行的环境云；rollout 成为主要算力成本后，训练器与推理引擎解耦、权重同步、长尾/部分 rollout 调度、异步滞后控制、并行/显存与低精度数值一致性成为关键；Agentic/多轮任务进一步要求环境状态管理、故障恢复与轨迹采集。",
+      "evidence": "verl/HybridFlow 与 OpenRLHF 推动 RLHF 编排；AReaL 研究大规模异步 RL；2026 年 async-posttrain/staleness-control/transport-kl 分析异步滞后与更新；vLLM/TorchTitan bitwise、FP4 MoE RL 等关注训练—推理数值一致性；Scale/腾讯/Anthropic 岗位描述环境平台与 RL Infra。",
+      "capabilities": [
+        "RLE-C22",
+        "RLE-C23",
+        "RLE-C25",
+        "RLE-C27",
+        "RLE-C28",
+        "RLE-C29",
+        "RLE-C30",
+        "RLE-C31",
+        "RLE-C32",
+        "RLE-C33"
+      ],
+      "topics": [
+        "core.rl.agentic",
+        "sys.train.rl-infra",
+        "sys.train.parallel",
+        "sys.inf.engine",
+        "sys.hw.precision",
+        "sys.train.cluster",
+        "ev.res.repro"
+      ],
+      "sources": [
+        "verl-2024",
+        "openrlhf",
+        "areal-2025",
+        "async-posttrain-2026",
+        "staleness-control-2026",
+        "transport-kl-2026",
+        "vllm-bitwise-blog",
+        "fp4-rl-moe-2026",
+        "agentic-rl-survey-2025",
+        "search-r1-2025"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "泛化、评估与安全：从单点分数到证据科学",
+      "summary": "训练集 reward 上涨越来越不被信任：held-out/OOD、pass@k/maj@k、配对统计、多重比较、污染检查、预算匹配消融成为标准；同时区分 elicitation 与能力增长、监测多样性坍缩；安全侧从部署过滤走向约束 MDP、安全探索、可扩展监督、AI Control 与训练审计。",
+      "evidence": "Cohere 岗位明确要求 OOD 泛化/held-out/防 reward hacking；Anthropic RL Scaling Science 要求长时程基准与可靠实验；2025–2026 研究关注 RLVR 同质化/多样性、以 RL 缓解遗忘、安全 mid-training、监控与 AI Control。",
+      "capabilities": [
+        "RLE-C35",
+        "RLE-C36",
+        "RLE-C37",
+        "RLE-C38",
+        "RLE-C39",
+        "RLE-C40",
+        "RLE-C51",
+        "RLE-C52",
+        "RLE-C53",
+        "RLE-C54"
+      ],
+      "topics": [
+        "ev.eval.stats",
+        "ev.eval.dynamic",
+        "ev.res.experiment",
+        "ev.res.repro",
+        "core.reasoning.limits",
+        "ev.safe.alignment",
+        "ev.safe.control",
+        "ev.safe.science",
+        "ev.res.scaling"
+      ],
+      "sources": [
+        "coles-2026",
+        "rl-capacity-2025",
+        "diversity-rlvr-2026",
+        "homogenization-2026",
+        "ai-control-2024",
+        "control-safety-case-2025",
+        "weak-to-strong-2023",
+        "safety-midtraining-2026",
+        "monitor-reward-hacking-2026"
+      ]
+    }
+  ],
+  "readingMethod": [
+    "先分清“学习信号（奖励/验证器）—优化目标（PPO/GRPO/DPO/离线）—数据/环境（rollout/任务）—系统（同步/异步/并行）—评估（held-out/统计）”五层，再判断一项工作改变了哪一层、是否同时改了多层。",
+    "对每篇论文/技术报告固定记录：基线、数据/任务、模型规模、预算、实现/超参、评估集与统计、复现/开源情况；把预印本宣称与独立复现分开。",
+    "关注“瓶颈迁移”：某项改进解决了旧问题后，新的瓶颈通常是验证器可靠性、环境保真、rollout 成本、数值一致性、泛化或安全约束；不要把旧瓶颈的解法机械外推。",
+    "用反例和失败模式验证理解：能否构造一个让该算法/奖励/系统失败的场景？需要什么日志、消融或证明才能发现？把开放问题写成可检验假设，而不是收藏链接。"
+  ]
+}

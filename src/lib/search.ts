@@ -82,6 +82,8 @@ async function search() {
             'path.data',
             'career.posttrain',
             'path.posttraining',
+            'career.rl',
+            'path.rl',
             'train.decoder',
             'agent.loop',
             'guide.start',

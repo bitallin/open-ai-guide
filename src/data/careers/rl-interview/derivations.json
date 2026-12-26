@@ -1,0 +1,285 @@
+{
+  "category": "D",
+  "questions": [
+    {
+      "id": "D01",
+      "category": "D",
+      "level": "L2",
+      "title": "从轨迹期望推导策略梯度、基线无偏性与 GAE",
+      "question": "从轨迹分布出发推导策略梯度定理与 REINFORCE；证明与动作无关的 baseline 不改变期望梯度；再由 k 步优势推导 GAE(λ) 并讨论 λ 的偏差—方差。",
+      "intent": "检查能否完整手推策略梯度/基线/GAE，并理解每一步假设与边界。",
+      "answer": [
+        "定义轨迹 τ=(s_0,a_0,s_1,...,s_T)，P_θ(τ)=ρ(s_0)Π_{t=0}^{T} π_θ(a_t|s_t)P(s_{t+1}|s_t,a_t)。J(θ)=E_{τ~P_θ}[R(τ)]，R(τ)=Σ_t r_t。对 θ 求导：∇J=∫R(τ)∇P_θ(τ)dτ=∫R(τ)P_θ(τ)∇logP_θ(τ)dτ。由于 logP_θ=logρ+Σ_t logπ_θ+Σ_t logP，只有策略项含 θ，得 ∇J=E_τ[R(τ)Σ_t∇logπ_θ(a_t|s_t)]。",
+        "因果性/回报后代：a_t 不能影响 t 之前的奖励，且给定 s_t 后未来动作的期望不影响对 a_t 的求导，因此可把 R(τ) 换成 G_t=Σ_{k≥t}γ^{k−t}r_k（乘 γ^t 后整体缩放的折扣因子可并入常数），得到 ∇J=E[Σ_t∇logπ_θ(a_t|s_t)G_t]。",
+        "基线：取 b(s_t)（不依赖 a_t，可依赖状态/时间）。E_{a_t~π}[b(s_t)∇logπ(a_t|s_t)]=b(s_t)Σ_aπ(a|s_t)∇logπ(a|s_t)=b(s_t)∇Σ_aπ(a|s_t)=b(s_t)∇1=0。所以 ∇J=E[Σ_t∇logπ(a_t|s_t)(G_t−b(s_t))]。方差：对常数 b，Var=E[∇logπ² (G−b)²] 的期望项中 b 最优为使 E[(G−b)²] 最小的 b=E[G²]/E[G]（当 E[G]≠0）；状态相关最优 b*=E[G_t|s_t]=V^{π}(s_t)，得到优势 A_t=G_t−V(s_t)。（若基线依赖动作则一般不成立。）",
+        "GAE：定义 δ_t=r_t+γV(s_{t+1})−V(s_t)。k 步自举优势 A^{(k)}_t=Σ_{i=0}^{k−1}γ^i r_{t+i}+γ^k V(s_{t+k})−V(s_t)=Σ_{i=0}^{k−1}γ^i δ_{t+i}（望远镜求和）。对 k 做几何加权平均（权重 (1−λ)λ^{k−1}，k≥1）：A^{GAE}_t=Σ_{l≥0}(γλ)^l δ_{t+l}。验证：λ=0 → A_t=δ_t（单步 TD，低方差但依赖 V、偏差大）；λ=1 → A_t=Σγ^l δ_{t+l}=G_t−V(s_t)（蒙特卡洛回报减基线，V 仅作基线，若轨迹到终止则无偏；截断时需 bootstrap，可能偏差）；中间 λ 在偏差与方差间插值。",
+        "边界与检查：V 不准确时 GAE 有偏，λ 越大偏差相对越小但方差越大；长序列/稀疏奖励中自举偏差可显著，需配合价值损失、优势归一化与终止/截断处理。公式仅保证估计量性质，不保证优化稳定；KL/裁剪/学习率与数据分布同样影响结果。"
+      ],
+      "formula": "\\nabla_\\theta J=\\mathbb{E}_{\\tau\\sim\\pi_\\theta}\\!\\left[\\sum_t\\nabla_\\theta\\log\\pi_\\theta(a_t\\mid s_t)\\,\\bigl(G_t-b(s_t)\\bigr)\\right],\\qquad \\hat A^{\\mathrm{GAE}}_t=\\sum_{l\\ge0}(\\gamma\\lambda)^l\\delta_{t+l},\\quad \\delta_t=r_t+\\gamma V(s_{t+1})-V(s_t)",
+      "keyPoints": [
+        "对数导数技巧 ∇P=P∇logP 与环境项与 θ 无关是策略梯度定理核心。",
+        "基线无偏来自 Σπ∇logπ=0；状态相关最优基线是 V(s)。",
+        "k 步优势 = Σγ^iδ_{t+i}（望远镜）；GAE 是对 k 的几何加权。",
+        "λ=0 偏差大/方差低，λ=1 偏差小/方差大；V 误差与截断处理影响偏差。"
+      ],
+      "followups": [
+        {
+          "q": "若轨迹在 T 处被截断而非终止，GAE 最后一步 δ_T 应如何写？",
+          "a": "δ_T 不应直接用 0 作为 V(s_{T+1})，而应保留 γV(s_{T}) 或按截断 bootstrap 处理（视是否把剩余价值视为未知）；否则早期优势被系统性低估/截断偏差。实现要区分 done 与 truncated。"
+        },
+        {
+          "q": "为什么 PPO 实现常做优势归一化？",
+          "a": "将优势按 batch 标准化（减均值除标准差）可稳定梯度尺度、对不同奖励尺度更鲁棒；但它也改变梯度权重，可能放大低方差组、引入偏差；与 GRPO 组内标准化类似，需要结合奖励/长度与评估判断。"
+        }
+      ],
+      "pitfalls": [
+        "把 R(τ) 直接换为 G_t 而不解释因果性/期望条件。",
+        "声称常数 b 对任意 b 都无偏（只有与动作无关才成立）；把 λ=1 说成绝对无偏忽略截断与 V。"
+      ],
+      "topics": [
+        "core.rl.policy-gradient",
+        "core.rl.theory",
+        "fnd.math.probability"
+      ],
+      "sources": [
+        "spinningup-2018",
+        "gae-2015",
+        "sutton-barto-2018"
+      ]
+    },
+    {
+      "id": "D02",
+      "category": "D",
+      "level": "L3",
+      "title": "从 KL 正则 RLHF 推导 DPO 损失与梯度",
+      "question": "从 KL 正则化目标出发，推导最优策略、隐式奖励与 DPO 成对损失；写出梯度形式并说明 β 与各项假设的作用。",
+      "intent": "检查是否真正掌握 DPO 的闭式推导与假设，而不是背损失。",
+      "answer": [
+        "目标：对固定 x，max_π J(π)=E_{y~π}[r(x,y)]−β KL(π(·|x)‖π_ref(·|x))=Σ_y π(y)[r(x,y)+β log(π_ref(y)/π(y))]。把 π(y)=q(y)/Z 代入（q(y)=π_ref(y)exp(r(x,y)/β)，Z=Σ q），J=−β KL(π‖q/Z)+β log Z，最大值在 π*=q/Z 处取得：π*(y|x)=π_ref(y|x)exp(r(x,y)/β)/Z(x)。",
+        "重排：β log(π*(y|x)/π_ref(y|x))=r(x,y)−β log Z(x)，即 r(x,y)=β log(π*(y|x)/π_ref(y|x))+β log Z(x)。将 π* 用参数化策略 π_θ 替换，得隐式奖励 r_θ(x,y)=β log(π_θ(y|x)/π_ref(y|x))+β log Z(x)。",
+        "偏好模型 Bradley–Terry：P(y_w≻y_l|x)=σ(r(x,y_w)−r(x,y_l))。代入 r_θ：log Z(x) 在差中抵消（同一 x），得到 P_θ=σ(β log(π_θ(y_w|x)/π_ref(y_w|x)) − β log(π_θ(y_l|x)/π_ref(y_l|x)))。对偏好数据 D 最大化对数似然 ⇔ 最小化 L_DPO=−E_{(x,y_w,y_l)∈D}[log σ(z_θ)]，z_θ=β[(logπ_θ(y_w)−logπ_ref(y_w))−(logπ_θ(y_l)−logπ_ref(y_l))]。",
+        "梯度：∂L/∂θ=−σ(−z_θ)·∂z_θ/∂θ=−σ(−z_θ)·β[∇logπ_θ(y_w|x)−∇logπ_θ(y_l|x)]。直觉：若模型相对参考更偏向 y_w 而少偏向 y_l（z 大），σ(−z) 小，梯度小；否则梯度增大，推动提高 y_w 相对 y_l 的对数概率比。β 同时出现在 z（sigmoid 斜率/偏好强度）和梯度缩放中，影响对参考策略的偏离与拟合强度。",
+        "假设与失效：① 偏好服从 BT 且数据覆盖目标策略可能访问的区域；② 参考策略 π_ref 固定且支撑足够（q/Z 中 exp 项若极大、某些 y 在 π_ref 下概率~0 会不可靠）；③ 每个 x 的配分 Z(x) 在成对差中消掉，但不同 prompt 的偏好强度/β 共享；④ 离线数据无新反馈，训练后 πθ 偏离数据分布会过拟合有限偏好集；⑤ 长度/位置/格式偏差进入偏好会被放大。违反时需在线/迭代采样、偏好校准、KL/早停或改用在线 RL。",
+        "边界：DPO 的“奖励”是隐式的、只对偏好对分布内比较有意义；它不保证控制所有行为或防止 reward hacking。若目标是真正最大化外部奖励/可验证奖励，在线 RL（PPO/GRPO）仍有不可替代的探索与反馈闭环。"
+      ],
+      "formula": "z_\\theta=\\beta\\!\\left[\\log\\frac{\\pi_\\theta(y_w\\mid x)}{\\pi_{\\mathrm{ref}}(y_w\\mid x)}-\\log\\frac{\\pi_\\theta(y_l\\mid x)}{\\pi_{\\mathrm{ref}}(y_l\\mid x)}\\right],\\quad \\mathcal L=-\\mathbb E[\\log\\sigma(z_\\theta)],\\quad \\nabla_\\theta\\mathcal L=-\\sigma(-z_\\theta)\\,\\beta\\bigl[\\nabla\\log\\pi_\\theta(y_w\\mid x)-\\nabla\\log\\pi_\\theta(y_l\\mid x)\\bigr]",
+      "keyPoints": [
+        "KL 正则目标配方 → 最优策略 π_ref·exp(r/β)/Z 与隐式奖励。",
+        "BT 偏好下同一 prompt 的 log Z(x) 抵消，得到 DPO 成对损失。",
+        "梯度为 −σ(−z)β(∇logπ(y_w)−∇logπ(y_l))；β 控制保守程度与偏好强度。",
+        "假设：BT、π_ref 支撑、离线覆盖、无长度/位置偏差；违反会过拟合/失效。"
+      ],
+      "followups": [
+        {
+          "q": "如果偏好不是传递的/有环怎么办？",
+          "a": "BT 模型无法表示非传递偏好，DPO 会学到折中/不一致；可清洗/分层建模、允许多维评分或改用列表/上下文模型；同时检查标注者一致性与位置/长度偏差。"
+        },
+        {
+          "q": "为什么 DPO 训练中模型可能把 y_w 的 logprob 和 y_l 的 logprob 都降低？",
+          "a": "损失只约束相对差 z；若 ||π_ref|| 与优化方向使整体概率下降但差扩大，也能降低损失；这会导致分布外推与长度/多样性问题；KL/正则/数据覆盖与监控序列对数概率可发现。"
+        }
+      ],
+      "pitfalls": [
+        "推导中漏掉 log Z 抵消或说 Z 可忽略。",
+        "声称 DPO 不需要任何假设/数据覆盖，或把 β 只解释为学习率。"
+      ],
+      "topics": [
+        "core.rl.llm-rl",
+        "core.posttrain.dpo",
+        "core.posttrain.rlhf"
+      ],
+      "sources": [
+        "dpo-2023",
+        "instructgpt-2022",
+        "rlhf-survey-2023"
+      ]
+    },
+    {
+      "id": "D03",
+      "category": "D",
+      "level": "L2",
+      "title": "PPO 裁剪目标的梯度、零梯度条件与 KL 控制",
+      "question": "写出 PPO clip 目标；推导 ratio 的梯度以及梯度为零的条件；说明 clip 与 KL 惩罚/信任域的区别，以及序列级裁剪为何不能保证整段 KL 有界。",
+      "intent": "检查对 PPO 实现与理论边界的掌握。",
+      "answer": [
+        "令 r_t(θ)=π_θ(a_t|s_t)/π_{old}(a_t|s_t)，L^{CLIP}(θ)=E_t[min(r_t A_t, clip(r_t,1−ε,1+ε)A_t)]（最大化；最小化取负）。梯度：∇_θ r_t = r_t ∇_θ log π_θ(a_t|s_t)。",
+        "分情况求梯度（最大化目标）：A_t>0 时 L=min(r,1+ε)A：r≤1+ε 时 ∇L=A_t r_t∇logπ_θ；r>1+ε 时 L=(1+ε)A 常数，梯度 0。A_t<0 时，考察 min(rA, clip(r)A)：当 r<1−ε 时 clip=(1−ε)，且 (1−ε)A > rA（A<0），但 min 取更小值 rA 还是 clipA？A<0 下比较：r<1−ε ⇒ rA > (1−ε)A（因为乘负数反向），所以 min(rA,(1−ε)A)=(1−ε)A=clipA，常数 → 梯度 0；r∈[1−ε,1+ε] 梯度 A_t r_t∇logπ；r>1+ε 时 min=rA（更负）→ 仍有梯度 A r∇logπ（把 r 往下降）。因此梯度被截断的条件是：A_t>0 且 r_t>1+ε，或 A_t<0 且 r_t<1−ε。",
+        "clip 与 KL：PPO clip 是对代理目标/梯度的启发式截断（local surrogate），并非对 KL 的硬约束；只有当成对/单步、小步长、on-policy 时才能近似信任域。多 epoch 更新会使样本策略/旧策略不再匹配，比值远离 1；长序列中 token 级比值连乘的方差与截断偏差使“逐 token clip”不能推出整段序列 KL 有界。TRPO 直接约束期望 KL 并用单调改进下界；KL 惩罚把 β·KL 加入目标，梯度里多出 β∇KL，会持续把策略拉向参考策略，行为不同于 clip（clip 在超标时直接停止该方向梯度）。",
+        "实现注意：ratio 用采样时的 logprob（数值一致）；mask 不计 padding/工具 token；loss 平均方式（token vs 序列 vs 全局）改变梯度权重；value loss clip 与熵项；多 epoch/批量大小/学习率会改变实际分布漂移；MoE 路由/低精度会让同一 token 的 logprob 与采样不一致，影响比值。",
+        "因此回答应强调：clip 是稳定技巧不是安全保证；要监控近似 KL、clip fraction、熵、长度、比值分位与 held-out；必要时加 KL 惩罚、早停、减小学习率/epoch 或重采样。"
+      ],
+      "formula": "\\nabla_\\theta L^{\\mathrm{CLIP}}_t=\\begin{cases}A_t r_t\\nabla_\\theta\\log\\pi_\\theta(a_t\\mid s_t),& \\text{未裁剪区}\\\\0,& A_t>0,\\ r_t>1+\\epsilon\\ \\text{或}\\ A_t<0,\\ r_t<1-\\epsilon\\end{cases}",
+      "keyPoints": [
+        "∇r=r∇logπ；正优势且 r>1+ε、负优势且 r<1−ε 时梯度被截断。",
+        "clip 是启发式代理目标，不是 KL 硬约束/单调改进保证；多 epoch 破坏 on-policy 近似。",
+        "KL 惩罚改写目标并拉向参考；TRPO 约束期望 KL；clip 只局部截断梯度。",
+        "token 级 clip 不推出序列 KL 有界；logprob 一致性、mask、loss 归一化与数值影响实际效果。"
+      ],
+      "followups": [
+        {
+          "q": "为什么一些实现报告 clip fraction 很高但仍训练成功？",
+          "a": "clip fraction 高说明很多样本被截断，可能仍有足够未截断样本/其他项（KL、熵、value）在起作用；也可能是比值噪声/MoE/数值大导致表面高；需结合 KL、熵、长度、奖励与评估，不应单指标判断。"
+        },
+        {
+          "q": "PPO 与 TRPO 的主要工程取舍？",
+          "a": "TRPO 用二阶/共轭梯度与线搜索做信赖域约束，理论更清晰但实现/计算复杂；PPO 用一阶+clip 近似，简单高效但需调参/监控；大规模 LLM RL 多以 PPO 类为主，结合 KL 惩罚/自适应与监控。"
+        }
+      ],
+      "pitfalls": [
+        "把 PPO clip 当作 KL 约束或策略单调改进定理。",
+        "只给公式不分析梯度在裁剪区外的行为，或说 token 级 clip 保证序列 KL 有界。"
+      ],
+      "topics": [
+        "core.rl.algorithms",
+        "core.rl.policy-opt",
+        "core.rl.theory"
+      ],
+      "sources": [
+        "ppo-2017",
+        "trpo-2015",
+        "ppo-details-2022"
+      ]
+    },
+    {
+      "id": "D04",
+      "category": "D",
+      "level": "L3",
+      "title": "GRPO 组相对优势的统计与长度/标准差偏置",
+      "question": "写出 GRPO 的组相对优势与 token 级目标；推导 token 平均/长度归一化、标准差归一化对梯度权重的影响；解释 GSPO 的序列级比值与 DAPO 的裁剪改动态。",
+      "intent": "检查对组相对优化的方差/偏置与实现权重的手推能力。",
+      "answer": [
+        "对 prompt x 采 G 个回答 y_1..y_G，奖励 r_i（可为结果/规则/模型分）。GRPO 优势 Â_i=(r_i−μ_G)/σ_G，μ_G=(1/G)Σr_i，σ_G=std(r_1..r_G)（部分实现省略 σ 或加 ε）。目标（最大化）L=(1/G)Σ_i (1/|y_i|)Σ_t min(ρ_{i,t}Â_i, clip(ρ_{i,t},1−ε,1+ε)Â_i)，ρ_{i,t}=π_θ(y_{i,t}|x,y_{i,<t})/π_old(y_{i,t}|·)，常含 KL 项。",
+        "统计：E_{r}[Â_i]=0（对称/除以 std）；全同组 r_i 全相等 → σ_G=0 或分子 0，Â_i=0，无梯度。Var(Â_i) 对组大小 G：μ_G、σ_G 是随机归一化，Â_i 分布依赖奖励离散度/重尾；当 G 小时均值/方差噪声大，G 大时接近标准化；但采样成本 ×G。若奖励只有 0/1 且通过率 p，σ_G²=p(1−p)，除以 σ_G 会放大低通过率/高通过率组噪声（接近全同组时不稳定）。",
+        "长度/归一化偏置：假设 on-policy 且 ρ≈1（忽略 clip/KL），对第 i 个回答的梯度为 (Â_i/|y_i|)Σ_t g_{i,t}（token 平均、组平均）；若用 token 总损失归一化（全 batch token 平均），样本 i 的权重 ∝ |y_i|/Σ_j|y_j|；若按序列平均则每个样本权重相同（1/G）。两种归一化对长/短回答的相对权重不同：总 token 平均给长回答更大梯度权重，序列平均则可能使短样本每 token 权重更大；若正确率与长度相关，Â_i 与 |y_i| 的相关会被归一化放大/抵消，产生长度偏置。Dr. GRPO 指出除以 σ_G 与按长度归一化会使目标偏向某些长度/难度，提出去除这些归一化/使用无偏形式。",
+        "GSPO：定义序列级比值 s_i(θ)=(π_θ(y_i|x)/π_old(y_i|x))^{1/|y_i|}=exp((1/|y_i|)Σ_t logρ_{i,t})，目标用 min(s_i Â_i, clip(s_i,...)Â_i)（整段一个比值/裁剪），避免 token 级比值连乘的方差与 MoE 路由下的不稳定；代价是梯度对序列内不同 token 权重被平均/长度相关的梯度缩放，局部错误信号弱化。DAPO：clip-higher（增大上界/调节下界，提高探索/避免过早熵坍缩）、解耦裁剪（分别处理正负优势或上下界）、动态采样（过滤全对/全错组）、token 级损失归一化（对每个样本按固定上界或全局 token 平均做修正），目的是在长/短回答与低概率 token 上保持稳定梯度与多样性。",
+        "检查：所有变体都需匹配数据、组大小、预算、长度与评估；理论上“去掉 std”会改变优势尺度（与奖励方差/学习率耦合），并非简单去偏；工程中需监控组内通过率分布、全同组比例、熵/长度、梯度范数与 held-out。"
+      ],
+      "formula": "\\hat A_i=\\frac{r_i-\\mu_G}{\\sigma_G},\\quad g_i\\propto\\frac{\\hat A_i}{|y_i|}\\sum_t\\nabla\\log\\pi_\\theta(y_{i,t}\\mid x,y_{i,<t}),\\qquad s_i(\\theta)=\\exp\\!\\left(\\frac{1}{|y_i|}\\sum_t\\log\\frac{\\pi_\\theta(y_{i,t}\\mid\\cdot)}{\\pi_{\\mathrm{old}}(y_{i,t}\\mid\\cdot)}\\right)",
+      "keyPoints": [
+        "组相对优势零均值、全同组零梯度；组大小/奖励通过率影响方差与尺度。",
+        "token 平均/序列平均/全局 token 平均改变样本权重；长度与正确率相关时产生长度偏置。",
+        "除以 σ_G 放大低方差组噪声、引入尺度/偏置；Dr. GRPO 去掉长度/std 归一化。",
+        "GSPO 用序列几何平均比值降方差；DAPO 用 clip-higher/解耦裁剪/动态采样/token 归一化平衡探索与稳定。"
+      ],
+      "followups": [
+        {
+          "q": "全对/全错组占多数时，如何处理而不引入选择偏差？",
+          "a": "动态采样过滤可提升有效梯度但改变训练任务分布（更难/易样本被过滤）；应监控通过率分布、分层评估，保留一定比例的全同组用于价值/过程学习或调整课程/难度；也可用过程奖励/组内前缀对比提供信号。"
+        },
+        {
+          "q": "标准差归一化在所有奖励尺度下都合理吗？",
+          "a": "不；当组内奖励方差小（接近全同）或重尾，除 std 会放大噪声/异常值；当奖励尺度随任务变化，标准化使优势可比但改变有效学习率；应固定/报告奖励尺度、尝试不除 std/裁剪及对长度/任务分层评估。"
+        }
+      ],
+      "pitfalls": [
+        "只写 GRPO 优势公式，不做归一化/长度对梯度权重的分析。",
+        "把 GSPO/DAPO/Dr. GRPO 当互斥“最强”，忽略各自的假设与代价。"
+      ],
+      "topics": [
+        "core.rl.policy-opt",
+        "core.rl.rlvr",
+        "core.rl.theory"
+      ],
+      "sources": [
+        "deepseekmath-2024",
+        "dapo-2025",
+        "gspo-2025",
+        "dr-grpo-2025",
+        "flat-rlvr-2026"
+      ]
+    },
+    {
+      "id": "D05",
+      "category": "D",
+      "level": "L3",
+      "title": "KL 预算下的奖励过优化与代理—真实奖励差",
+      "question": "在 KL 约束下，代理奖励最多能增长多少？构造一个代理/真实奖励失配的模型，推导真实奖励随 KL 预算先升后降的临界点，并说明假设与对 RL 工程的含义。",
+      "intent": "检查能否把奖励过优化从直觉变成可推导的模型与可检验预测。",
+      "answer": [
+        "一般界（Donsker–Varadhan/指数矩）：对任意函数 f，KL(π‖ref) ≥ E_π[f] − log E_ref[e^f]（取对数矩母函数）。若 f 在 ref 下是 σ²-次高斯的（log E_ref[e^{tf}] ≤ t E_ref[f] + t²σ²/2），则 E_π[f] ≤ E_ref[f] + σ√(2 KL(π‖ref))。所以仅靠 KL 预算 d，代理奖励最多比参考高 O(√d)，且这个上界可由指数倾斜策略 π∝ref·exp(f/σ²) 接近；这是“奖励随优化强度按 sqrt(KL) 增长”的形式来源。",
+        "玩具失配模型：令动作/回答质量由一维标量 a 表示，参考策略 ref 为 N(0,σ²)（或把策略写成同方差高斯均值 μ），代理奖励 r_p(a)=a（例如长度/格式/验证器表面分），真实奖励 r_t(a)=a−c a²（代理在 a 增大时与真实目标逐渐背离，c>0）。KL(N(μ,σ²)‖N(0,σ²))=μ²/(2σ²)≤d ⇒ |μ|≤σ√(2d)。最大化代理得 μ*=σ√(2d)，E_π[r_p]=σ√(2d)。",
+        "真实奖励：E_π[r_t]=E[a]−c E[a²]=μ−c(μ²+σ²)=σ√(2d)−c(2σ²d+σ²)=σ√(2d)−2cσ²d−cσ²。令 x=√d，f(x)=σ√2 x−2cσ²x²−cσ²；f′=σ√2−4cσ²x=0 ⇒ x*=1/(2√2 cσ)，即 d*=1/(8c²σ²)。此时真实奖励达到最大：f(d*)=σ√2·1/(2√2 cσ) − 2cσ²·1/(8c²σ²) − cσ² = 1/(2c)−1/(4c)−cσ² = 1/(4c)−cσ²（忽略常数 cσ² 时约 1/(4c)）；代理奖励=σ√2·1/(2√2 cσ)=1/(2c)。当 d>d*，真实奖励随 KL 增加反而下降，代理—真实差 = c(2σ²d+σ²) 增大。",
+        "含义：① 奖励有偏/失配时，越强的优化（更大 KL/更多步/更小 β）会先提升真实目标，过某点后只提升代理分；② KL 只限制漂移速度，不修复奖励错位；即使有 KL，真实奖励仍可下降；③ 需要早停/KL 预算/奖励集成/验证器审计，并用 held-out 真实指标（人工/隐藏测试）选择停止点，而不是看训练 reward；④ 模型的具体形式/常数是假设（同方差高斯、二次失配、代理/真实平滑），但“√d 代理增长 + 真实峰后下降”的定性在 Gao 等的奖励过优化实证中被观察到；不要把玩具数值外推为精确常数。"
+      ],
+      "formula": "\\mathbb E_\\pi[f]-\\mathbb E_{\\mathrm{ref}}[f]\\le\\sigma\\sqrt{2\\,\\mathrm{KL}(\\pi\\|\\mathrm{ref})},\\qquad \\mathbb E_\\pi[r_p]=\\sigma\\sqrt{2d},\\quad \\mathbb E_\\pi[r_t]=\\sigma\\sqrt{2d}-2c\\sigma^2d-c\\sigma^2,\\quad d^*=\\frac{1}{8c^2\\sigma^2}",
+      "keyPoints": [
+        "KL 预算下代理奖励最多按 √d 增长（次高斯/指数矩假设）。",
+        "构造代理/真实奖励失配模型，真实奖励随 KL 先升后降，存在最优预算 d*。",
+        "KL 不能消除奖励错位；优化越强，代理—真实差可能越大。",
+        "玩具模型的假设限制外推；工程需早停/审计/真实 held-out 指标，而非盲信训练 reward。"
+      ],
+      "followups": [
+        {
+          "q": "为什么实际中不一定看到严格的 √KL 曲线？",
+          "a": "真实奖励非高斯/重尾、策略更新不只是指数倾斜（PPO/GRPO 的裁剪/采样/优化步限制）、验证器覆盖/数据分布漂移、KL 估计器偏差与长度等都会改变曲线；√KL 是理想预算下界/近似，用于判断方向与量级而非精确拟合。"
+        },
+        {
+          "q": "如何在工程上估计“真实奖励峰”的位置？",
+          "a": "用独立 held-out/人工/隐藏测试持续评估多个训练检查点，画训练 reward 与 held-out 曲线；以 KL/步数为横轴找峰值；在线用 KL 预算、早停、奖励集成与监控；若真实指标不可用，至少用未被训练的验证器与人工抽检。"
+        }
+      ],
+      "pitfalls": [
+        "把玩具模型的精确 d*=1/(8c²σ²) 当任何任务都成立。",
+        "认为只要 KL 小/β 大就不会过优化，或用训练 reward 单调上升判断训练应继续。"
+      ],
+      "topics": [
+        "core.rl.theory",
+        "core.posttrain.reward",
+        "core.rl.rlvr"
+      ],
+      "sources": [
+        "rm-overopt-2022",
+        "reward-hacking-2022",
+        "ppo-2017",
+        "dpo-2023"
+      ]
+    },
+    {
+      "id": "D06",
+      "category": "D",
+      "level": "L2",
+      "title": "pass@k 无偏估计、置信区间与样本量/配对检验",
+      "question": "给定每题 n 次采样、c 次正确，推导 pass@k 的无偏估计；计算 pass@1 在 N 题下的置信区间与检测给定提升所需样本量；说明配对比较与多重比较如何改变设计。",
+      "intent": "检查评估统计与实验设计能力，避免用单点分数做判断。",
+      "answer": [
+        "单题 pass@k＝k 次采样中至少一次正确的概率。从 n 次采样里 c 次正确（不放回抽 k 次），估计器：pass@k=1−C(n−c,k)/C(n,k)（n≥k；若 n−c<k 则 C=0，估计=1）。无偏性：若每题真实成功概率 p，n 次采样为独立 Bernoulli，则 c~Bin(n,p)；不放回抽 k 的失败概率条件在 c 上为 C(n−c,k)/C(n,k)，其期望等于 (1−p)^k，因此 E[estimator]=1−(1−p)^k，恰为真实 pass@k。实现中通常对每题采 n 次（n≥k 且常取 n 大于 k 以减少方差），报告 k=1 与 1,4,16…; k=n 时估计退化为“至少一次成功”的 0/1，方差最大。",
+        "方差/置信区间：若每题只关心 pass@1（二值/均值），N 题上 p̂=(1/N)Σ_i I_i（或平均 pass@1），Var(p̂)≈p(1−p)/N，SE=√(p(1−p)/N)，95% CI≈p̂±1.96 SE（小样本/近 0/1 用 Wilson/Clopper–Pearson 或 bootstrap）。pass@k 的 per-problem 估计是更复杂的函数，可用 bootstrap over questions（按题重采样，保留题内相关）得到 CI，不要按 token/采样当独立样本。",
+        "样本量：比较两组比例 p1,p2，Δ=p2−p1，独立近似 n per group≈(z_{1−α/2}+z_{1−β})²[p1(1−p1)+p2(1−p2)]/Δ²。例 p1=0.40,p2=0.45,Δ=0.05，α=0.05(1.96),power=0.8(z=0.84)：n≈(2.80)²(0.24+0.2475)/0.0025≈7.84×195≈1530 per group；若 N=200，SE≈√(0.24/200)=0.0346，CI 宽约 ±0.068，远不能区分 5% 差异。",
+        "配对设计：同一题/同一 prompt 跑两个模型/配置，用每题的差值 d_i=pass_A,i−pass_B,i 做配对 t/置换或 McNemar（pass@1 二值：只看不一致题，n≈(z...)²(p10+p01)/Δ² 的量级，通常远小于独立样本；例如 discordant 率 0.2 时约 7.84×0.2/0.0025≈627，且相关越高越省）。也可用配对 bootstrap/分层 bootstrap（按任务族、难度）估计 CI 与差值分布。",
+        "多重比较/实验设计：比较多个模型/多个基准/多个指标时，未校正的 p<0.05 会假阳性；预注册主要指标、控制 family-wise error（Bonferroni/Holm）或 FDR（Benjamini–Hochberg），报告效应量与 CI，不只看显著性；对多 k、多温度/采样预算同时报告时，注意它们是相关假设与选择偏差。评估还应预注册题目集、去重/污染检查与固定解码/预算，避免“换评测集”后选择。"
+      ],
+      "formula": "\\widehat{\\mathrm{pass@}k}=1-\\frac{\\binom{n-c}{k}}{\\binom{n}{k}},\\qquad \\mathrm{SE}(\\hat p)=\\sqrt{\\frac{\\hat p(1-\\hat p)}{N}},\\qquad n\\approx\\frac{(z_{1-\\alpha/2}+z_{1-\\beta})^2\\,[p_1(1-p_1)+p_2(1-p_2)]}{(p_2-p_1)^2}",
+      "keyPoints": [
+        "pass@k 无偏估计 1−C(n−c,k)/C(n,k)；来自超几何/二项分布推导。",
+        "CI/方差要按题目整体/配对处理，题内多次采样不独立；bootstrap 需按题重采样。",
+        "样本量由最小可检测差异、基线比例、power 决定；N=200 无法可靠检测 5%。",
+        "配对/McNemar 更省样本；多比较要预注册、校正与报告效应量/CI。"
+      ],
+      "followups": [
+        {
+          "q": "为什么不能把每题 n 次采样当 nN 个独立样本算 CI？",
+          "a": "同题多次采样相关（共享提示/难度），把 nN 当独立会低估方差/CI 过窄；应按题聚合（pass@1 均值或 pass@k 估计）再在题目层做 bootstrap/聚类稳健推断。"
+        },
+        {
+          "q": "pass@k 与 maj@k 的样本量考虑有何不同？",
+          "a": "maj@k 是多数投票后的单次结果，估计更接近二值正确率（需按题聚合）；pass@k 是覆盖概率，需要足够 n≫k 与更多题控制方差；两者都要按题/配对处理，且温度/采样预算必须固定。"
+        }
+      ],
+      "pitfalls": [
+        "用 N=200 的 5% 差异直接下结论，或只报 p 值不报 CI/效应量。",
+        "把题内多次采样当独立样本；比较多个 benchmark 不校正；k=n 的 pass@k 当无偏低方差。"
+      ],
+      "topics": [
+        "ev.eval.stats",
+        "core.reasoning.search",
+        "ev.eval.theory"
+      ],
+      "sources": [
+        "humaneval-2021",
+        "errorbars-2024",
+        "dror-2018",
+        "efron-1979"
+      ]
+    }
+  ]
+}

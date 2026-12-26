@@ -1,0 +1,744 @@
+{
+  "id": "rl",
+  "slug": "rl-engineer",
+  "title": "强化学习工程师",
+  "english": "Reinforcement Learning Engineer",
+  "updated": "2026-12-26",
+  "status": "published",
+  "tagline": "把 RL 原理落成可扩展、可复现、可验证的算法与系统：设计目标、奖励、环境与 rollout，调优策略优化与稳定性，用受控实验证明泛化与真实能力收益。",
+  "summary": "强化学习工程师对“策略如何通过与环境交互变得更好”负责：把任务写成 MDP/bandit 与目标/约束，定义奖励、验证器与环境/任务分布，组织 rollout 与轨迹数据，实现并调优 PPO、GRPO、GSPO、DAPO、DPO、离线 RL 等策略优化方法，控制方差、KL、熵、长度与奖励作弊，建设或协同建设解耦/异步 RL 训练与推理系统，设计 held-out 泛化、对照消融与统计评估，并把 RL 推向推理、代码、工具/计算机操作 Agent、多模态/生成、机器人控制、推荐/定价与安全对齐等场景。与后训练工程师共享“模型行为与能力提升”的目标，但 RL 工程师更聚焦强化学习机制本身、环境/奖励/rollout/系统与扩展科学。",
+  "definition": "强化学习工程师是“策略学习循环”的设计者与验证者：把模糊的“让模型更会推理/会用工具/更稳定/更安全”翻译成状态—动作—奖励—约束、环境与 rollout 协议、可复现的优化目标与实验设计；选择并实现算法与系统，诊断训练动力学、奖励失配、泛化与系统故障，在探索、稳定性、样本效率、算力成本与安全之间做有证据的取舍，最终交付可复现配方、环境/奖励/验证器、训练与评估报告以及上线/回退建议。",
+  "mission": "用可验证的证据回答四个问题：策略要解决什么问题、环境和奖励是否忠实（形式化与验证器）；哪种算法/数据/系统能高效地学到可迁移的策略（优化与 scaling）；如何证明收益真实、可泛化且没有被 reward hack（评估与归因）；如何让训练在规模上稳定、可复现、可审计（系统与治理）。",
+  "responsibility": [
+    "把任务写成 MDP/POMDP 或序列 bandit，定义回报、约束、终止与 KL 正则目标，明确策略输入/动作粒度与评估指标。",
+    "设计奖励、验证器、过程奖励、偏好奖励与裁判校准，测试覆盖/误判/漏洞，建立防 reward hacking 的审计与回退机制。",
+    "设计环境接口、沙箱、工具、任务生成、难度课程与领域随机化，建设可复现、可并行、可验证的 rollout 环境与轨迹数据管线。",
+    "选择并实现 PPO/TRPO、GRPO/GSPO/DAPO、DPO、离线 RL/OPE 等算法与变体，处理优势估计、重要性采样、KL/裁剪、熵/长度/归一化与训练稳定性。",
+    "处理稀疏/延迟/多轮/长程奖励的信用分配、探索与过程监督，平衡结果奖励、过程奖励与多样性，防止熵坍缩与能力回退。",
+    "建设或协同设计分布式/异步 RL 系统：rollout 与训练解耦、权重同步、并行/显存、推理引擎协同、低精度数值一致性、长尾调度、容错与可观测性。",
+    "设计并执行泛化评估、held-out/OOD、消融与预算匹配实验、pass@k/统计置信区间、污染检查、reward hacking/能力回退诊断与可复现报告。",
+    "把 RL 应用于推理/代码、工具与计算机操作 Agent、多智能体/自博弈、多模态/生成与机器人/工业决策；与安全、产品、法务一起完成安全 RL、审计与发布。"
+  ],
+  "scope": {
+    "owns": [
+      "RL 问题形式化、目标/约束、回报与评估指标的定义",
+      "奖励/验证器/过程奖励/偏好奖励的设计、校准、审计与版本管理",
+      "环境接口、任务分布、沙箱、课程、rollout 采样与轨迹数据管线",
+      "策略优化算法与配方（PPO/GRPO/GSPO/DAPO/DPO/离线 RL）、优势估计与稳定性",
+      "RL 训练/rollout 系统协同、异步/滞后控制、吞吐/成本模型与运行健康",
+      "泛化评估、消融归因、统计报告、reward hacking 与能力退化诊断",
+      "Agentic/多智能体/自博弈/领域扩展训练与评估方案",
+      "RL 安全约束、监督/监控接口、训练审计与发布/回退建议"
+    ],
+    "collaborates": [
+      "与后训练团队分工：后训练负责行为规范、SFT/偏好数据与整体发布配方；RL 负责 RL 机制、环境/奖励/rollout 与训练稳定性",
+      "与预训练/算法研究团队共享基座检查点、能力诊断与 scaling 方法，反馈 RL 所需的模型/数据特性",
+      "与训练/推理 Infra 团队共建 rollout 引擎、权重同步、并行/显存、调度、容错、低精度与可观测性",
+      "与数据/环境工程与领域专家共建任务、沙箱、工具、标注/验证器与人类专家环境",
+      "与评估/安全/对齐团队共建独立评测、奖励作弊审计、可扩展监督、红队、AI Control 与发布门禁",
+      "与 Agent Harness/应用/产品团队明确任务分布、工具契约、上线指标与人机交互边界",
+      "与法务/隐私/治理团队确定环境权限、数据许可、日志保存与审计要求"
+    ],
+    "notOwns": [
+      "基座架构、预训练目标、优化器与数据配比的最终决定",
+      "通用训练集群/存储/网络/调度平台的最终设计与 SLA",
+      "独立评估机构的口径、外部红队结论与最终安全风险接受",
+      "生产 Agent Harness、工具运行时与产品交互的最终实现",
+      "法律合规结论、隐私影响评估与安全政策的最终签署",
+      "业务定价/库存/推荐策略的商业决策与 ROI 最终责任"
+    ]
+  },
+  "boundaries": [
+    {
+      "role": "后训练工程师",
+      "theyOwn": "行为规范与发布目标、SFT 数据/配方、偏好数据与奖励模型、DPO/RLHF/RLVR/Agentic RL 的整体后训练配方与评估门禁，对“基座被塑造成什么模型”负责。",
+      "rlOwns": "RL 机制的正确性与效率：目标/奖励/验证器的可优化性、策略优化算法与方差/稳定性、环境/rollout 设计、异步与 scaling、泛化与 reward hacking 诊断，提供可复用的 RL 组件与证据。",
+      "handoff": "后训练给出行为规范、数据/奖励需求、发布目标与评估矩阵；RL 交付算法/奖励/环境/训练系统组件、稳定性与泛化分析、可复现配方和风险清单。",
+      "confusion": "“跑 GRPO/PPO 脚本”不等于后训练，也不等于 RL 工程；后训练对整体行为与发布负责，RL 工程师对学习信号与训练机制是否成立负责。两者常在同一团队，但边界应在项目开始就写清。"
+    },
+    {
+      "role": "预训练/算法研究员",
+      "theyOwn": "基座架构、预训练目标、数据配比、优化器/并行与 scaling 理论；提出新算法假设与研究议程。",
+      "rlOwns": "把 RL 算法假设落成可复现实验、诊断训练动力学/数值/系统问题、评估可扩展性与真实收益，并在生产规模验证或否决；反馈模型/数据接口需求。",
+      "handoff": "研究侧给假设、原型与实验协议；RL 负责规模化、基线/预算公平、消融、系统实现与稳定性验证，返回负结果与边界条件。",
+      "confusion": "论文里的小规模提升不等于可扩展或被真实采用；RL 工程师不应只做“工程执行”而放弃对机制与证据的判断，研究员也不应跳过预算匹配与系统约束。"
+    },
+    {
+      "role": "训练/推理 Infra 工程师",
+      "theyOwn": "分布式训练框架、集群调度、显存/并行、checkpoint、推理引擎、网络与容错平台；对吞吐、可靠性与成本平台负责。",
+      "rlOwns": "RL 负载的算法—系统协同：rollout/训练解耦语义、滞后再训练的策略约束、数据/奖励/版本一致性、调度策略与数值正确性要求；验证系统改动不改变学习语义。",
+      "handoff": "Infra 提供稳定 API/吞吐与故障指标/runbook；RL 提出负载特征、正确性不变量与容量需求，并共同做 profiling 与故障归因。",
+      "confusion": "RL 运行慢/不稳既可能是系统也可能是算法（数据/奖励/超参/滞后）；不能把一切推给 Infra 或算法，需用版本/日志/指标定位。"
+    },
+    {
+      "role": "数据与环境工程团队",
+      "theyOwn": "数据来源/许可、清洗/去重/合成管线、标注运营、任务与人类专家供给、沙箱/环境平台的数据与运营侧。",
+      "rlOwns": "环境语义与验证器规范、任务分布/课程、rollout 轨迹 schema 与筛选策略、奖励/数据混合的训练效果与泄漏隔离。",
+      "handoff": "数据/环境团队按契约交付任务、工具、验证器与质检报告；RL 返回任务覆盖、难度/多样性诊断、失败轨迹与返工需求。",
+      "confusion": "“有很多任务/轨迹”不等于训练有效；数据团队保证可生产与可追溯，RL 工程师保证任务/奖励/轨迹适配学习目标且不污染评估。"
+    },
+    {
+      "role": "评估、安全与对齐研究员",
+      "theyOwn": "独立评测体系、红队、风险分类、可扩展监督/控制协议、最终安全建议与发布门禁的独立判断。",
+      "rlOwns": "把安全/对齐约束纳入奖励/环境/训练（约束 MDP、安全探索、监控信号），做训练侧自评、奖励审计与失败复盘；准备检查点、日志与证据配合独立评估。",
+      "handoff": "RL 提交待测模型、环境/奖励版本、已知失败与自评；评估/安全返回独立报告、攻击发现与阻断项；安全侧提供监督/控制协议假设供 RL 试点验证。",
+      "confusion": "自评奖励曲线不能替代独立评估；RL 工程师不应独自决定风险接受，安全团队也不应替 RL 设计奖励/环境但应审接口与约束。"
+    },
+    {
+      "role": "Agent Harness / 应用工程师",
+      "theyOwn": "生产 Agent 循环、工具协议与权限、上下文/记忆运行时、产品提示与用户体验。",
+      "rlOwns": "训练环境中的工具/任务/状态/验证器、多轮轨迹与信用分配、Agent 能力评估与训练反馈闭环。",
+      "handoff": "应用提供工具 schema、真实任务/失败轨迹与线上指标；RL 交付更强的工具/长时程策略、环境接口与训练报告。",
+      "confusion": "产品提示/工具封装能短期改善行为但不能替代训练能力；把 Agent 失败全归因于模型或 Harness 都是单因果解释。"
+    },
+    {
+      "role": "领域产品/业务与法务治理",
+      "theyOwn": "业务目标、成本/收益、用户与合规约束、风险接受与最终决策；法务/隐私/治理出具许可与审计要求。",
+      "rlOwns": "把领域目标转成可优化/可评估的奖励与约束，说明模型/数据/环境的不确定性与失效模式，提供离线/线上证据与审计产物。",
+      "handoff": "业务提供目标、约束、历史日志与验收标准；RL 返回可验证假设、OPE/小流量实验设计、成本与风险边界，不替代商业与合规签署。",
+      "confusion": "短期点击/满意度不等于长期价值；离线 OPE/仿真结果不等于线上成功；工程无法替代合规判断。"
+    }
+  ],
+  "workflow": [
+    {
+      "id": "WF1",
+      "title": "任务形式化与目标设计",
+      "question": "要学什么策略、在什么状态/动作/观测空间、奖励何时给出、哪些约束不可违反、怎么算成功？",
+      "deliverables": [
+        "问题形式化卡（MDP/bandit、回报、终止、约束）",
+        "基线策略与成功指标/评估集",
+        "数据/环境/算力预算与停止条件"
+      ],
+      "capabilities": [
+        "RLE-C01",
+        "RLE-C02",
+        "RLE-C03",
+        "RLE-C04",
+        "RLE-C05"
+      ]
+    },
+    {
+      "id": "WF2",
+      "title": "奖励、验证器、环境与数据",
+      "question": "奖励/验证器能否忠实且难被利用？环境是否可复现、可并行、可验证？任务分布与课程是否覆盖训练和泛化需要？",
+      "deliverables": [
+        "奖励/验证器规范与测试报告",
+        "环境接口契约与沙箱/工具清单",
+        "任务生成/课程与轨迹 schema/数据版本"
+      ],
+      "capabilities": [
+        "RLE-C15",
+        "RLE-C16",
+        "RLE-C21",
+        "RLE-C22",
+        "RLE-C23",
+        "RLE-C24",
+        "RLE-C25",
+        "RLE-C26"
+      ]
+    },
+    {
+      "id": "WF3",
+      "title": "算法选择与训练配方",
+      "question": "用 PPO/GRPO/GSPO/DPO/离线 RL 中的哪一种？数据是 on-policy 还是离线？KL、裁剪、优势、长度与正则如何设？",
+      "deliverables": [
+        "算法与基线选择说明",
+        "训练配置/版本/随机种子与预算",
+        "对照与消融计划"
+      ],
+      "capabilities": [
+        "RLE-C06",
+        "RLE-C07",
+        "RLE-C08",
+        "RLE-C09",
+        "RLE-C10",
+        "RLE-C11",
+        "RLE-C12",
+        "RLE-C14"
+      ]
+    },
+    {
+      "id": "WF4",
+      "title": "信用分配、探索与稳定性调优",
+      "question": "长程/稀疏/多轮奖励如何分配？探索是否足够？奖励是否被 hack、熵/长度/方差是否失控？",
+      "deliverables": [
+        "信用分配/奖励聚合方案",
+        "探索与多样性策略",
+        "稳定性诊断与干预记录"
+      ],
+      "capabilities": [
+        "RLE-C17",
+        "RLE-C18",
+        "RLE-C19",
+        "RLE-C20",
+        "RLE-C32"
+      ]
+    },
+    {
+      "id": "WF5",
+      "title": "系统扩展与运行健康",
+      "question": "rollout 与训练如何解耦/并行？滞后、长尾、显存、数值与故障如何控制？单位有效算力成本多少？",
+      "deliverables": [
+        "RL 系统架构与容量/吞吐模型",
+        "异步/滞后与一致性策略",
+        "健康仪表盘/runbook/检查点与回滚"
+      ],
+      "capabilities": [
+        "RLE-C27",
+        "RLE-C28",
+        "RLE-C29",
+        "RLE-C30",
+        "RLE-C31",
+        "RLE-C33",
+        "RLE-C34"
+      ]
+    },
+    {
+      "id": "WF6",
+      "title": "泛化评估与实验归因",
+      "question": "提升是真实能力、任务拟合还是评测/系统伪影？能否跨 OOD/held-out 泛化？消融与统计是否支持结论？",
+      "deliverables": [
+        "held-out/OOD 评估矩阵与统计报告",
+        "预算匹配的消融/对照与失败分析",
+        "污染/可复现审计与实验台账"
+      ],
+      "capabilities": [
+        "RLE-C35",
+        "RLE-C36",
+        "RLE-C37",
+        "RLE-C38",
+        "RLE-C39",
+        "RLE-C40"
+      ]
+    },
+    {
+      "id": "WF7",
+      "title": "Agentic、多智能体与领域迁移",
+      "question": "多轮工具/搜索/代码/计算机操作如何训练？长时程与记忆如何信用分配？多智能体、自博弈或领域扩展需要哪些新环境/奖励？",
+      "deliverables": [
+        "多轮 Agent 环境与轨迹方案",
+        "多智能体/自博弈或领域迁移实验计划",
+        "能力/失败/成本评估"
+      ],
+      "capabilities": [
+        "RLE-C13",
+        "RLE-C41",
+        "RLE-C42",
+        "RLE-C43",
+        "RLE-C44",
+        "RLE-C45",
+        "RLE-C46",
+        "RLE-C47",
+        "RLE-C48",
+        "RLE-C49",
+        "RLE-C50"
+      ]
+    },
+    {
+      "id": "WF8",
+      "title": "安全、审计与发布/复盘",
+      "question": "奖励失配/规范博弈/安全探索如何约束与监控？环境权限、数据许可、红队与训练审计是否通过？何时回退？",
+      "deliverables": [
+        "安全约束/监督与监控方案",
+        "环境权限/数据许可/审计记录",
+        "发布/回退建议与事故复盘"
+      ],
+      "capabilities": [
+        "RLE-C51",
+        "RLE-C52",
+        "RLE-C53",
+        "RLE-C54"
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "name": "问题形式化与目标卡",
+      "content": "任务 MDP/bandit 建模、状态/动作/观测、回报与折扣、约束、成功/失败指标、基线策略与预算。",
+      "evidence": "问题卡经评审；状态/奖励/终止定义无歧义；基线可复现并给出置信区间。"
+    },
+    {
+      "name": "奖励/验证器规范与审计报告",
+      "content": "奖励分解、验证器/测试覆盖、误判/漏判估计、裁判校准、反例/对抗探针、版本与回滚。",
+      "evidence": "验证器测试集通过；对抗探针发现已记录并修复；奖励与 held-out 真值相关性及过优化曲线可查。"
+    },
+    {
+      "name": "环境与任务版本",
+      "content": "环境接口契约、沙箱/工具权限、任务生成与难度分层、课程、重置/确定性、任务/答案/验证器隔离。",
+      "evidence": "环境可复现重置；并发无串状态；任务/评测无泄漏；版本哈希与变更记录完整。"
+    },
+    {
+      "name": "Rollout 与轨迹数据管线",
+      "content": "轨迹 schema、采样配置、logprob/版本/mask/奖励分解、筛选/回放/混合、数据版本与污染检查。",
+      "evidence": "能按 schema 重放轨迹；训练与评估数据隔离；筛选统计与偏差分析可查。"
+    },
+    {
+      "name": "RL 训练配方与消融报告",
+      "content": "算法/目标、KL/裁剪/优势/长度/熵/采样配置、超参、种子、算力预算、匹配预算的消融与失败分析。",
+      "evidence": "独立复现关键曲线；消融能区分算法/数据/系统贡献；负结果与停止原因记录。"
+    },
+    {
+      "name": "RL 系统容量与健康报告",
+      "content": "架构/并行/显存/吞吐/滞后/数值一致性模型、运行健康指标、故障树、检查点与恢复验证。",
+      "evidence": "吞吐与成本估算误差可解释；故障注入恢复演练通过；数值/版本不一致有监控与告警。"
+    },
+    {
+      "name": "泛化与评估报告",
+      "content": "seen/近域/远域 held-out 矩阵、pass@1/pass@k/maj@k、统计 CI/效应量、多样性/重复率/通用与安全回归。",
+      "evidence": "评估预注册；样本量/功效合理；报告包含 CI、污染检查与统计检验；OOD 结论有边界。"
+    },
+    {
+      "name": "安全与审计材料",
+      "content": "约束/安全探索、监督与监控、环境权限、数据许可/隐私、红队发现、发布门禁与回退方案。",
+      "evidence": "风险清单与责任人对齐；审计日志可追溯；红队/独立评估阻断项已关闭或明确接受。"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "Held-out pass@1 / pass@k / maj@k",
+      "definition": "在训练未见任务族/格式/长度/工具上的单次、k 次覆盖与多数投票表现，按难度与域分层。",
+      "caution": "仅报 in-distribution 或 pass@1 会掩盖过拟合与多样性下降；采样数与预算必须匹配。"
+    },
+    {
+      "name": "奖励与真实目标的相关/过优化 gap",
+      "definition": "训练奖励/验证器分与独立人工或 held-out 真值的一致性与随训练步的偏离。",
+      "caution": "奖励上涨不等于能力上涨；代理相关会随优化强度下降，需关注极值与尾部。"
+    },
+    {
+      "name": "组内方差与有效样本量",
+      "definition": "GRPO/组采样奖励方差、全对/全错组比例、重要性权重 ESS 与梯度方差估计。",
+      "caution": "组内奖励同质会带来零梯度与选择偏差；ESS 低时梯度方向不可信。"
+    },
+    {
+      "name": "KL / 熵 / 长度 / 裁剪比例 / 重复率",
+      "definition": "策略相对参考的漂移、输出熵、响应长度、ratio 被裁剪比例与 n-gram 重复率。",
+      "caution": "熵下降可能正常也可能坍缩；长度变化可能来自奖励、归一化或数据，不是单一指标可判。"
+    },
+    {
+      "name": "Rollout 吞吐、长尾与利用率",
+      "definition": "每秒有效轨迹/token、P50/P95/P99 延迟、GPU 空闲/等待、rollout 占总训练时间比例。",
+      "caution": "只看平均吞吐会掩盖长尾与样本选择偏差；快但陈旧/低质样本会抵消收益。"
+    },
+    {
+      "name": "策略滞后（staleness）与权重版本一致性",
+      "definition": "训练样本生成时的策略版本与当前版本差、样本年龄分布、权重同步期间混杂与 logprob 偏差。",
+      "caution": "滞后小不一定质量好，滞后大也不一定失败；需与 KL/ratio/质量联动看。"
+    },
+    {
+      "name": "验证器/裁判可靠性",
+      "definition": "验证器覆盖、误判/漏判率、裁判与人工一致性、对抗探针检出率与版本漂移。",
+      "caution": "单一总准确率掩盖对抗漏洞与域外失效；裁判一致性不是正确性证明。"
+    },
+    {
+      "name": "单位有效算力成本与可复现性",
+      "definition": "每单位提升/有效样本的 GPU 小时与成本、复现实验成功率、checkpoint 恢复一致性。",
+      "caution": "把算力成本只算训练不算 rollout 会严重低估；不同预算/数据的比较无意义。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "RL 成为前沿能力与 scaling 的核心工程",
+      "summary": "RL 从对齐微调变成推理、代码与 Agent 能力的核心训练范式；岗位分化出 RL Scaling Science、RL Engineering、RL Environments、RL Data 等。",
+      "signal": "Anthropic RL Frontiers/RL Scaling Science/RL Engineering、OpenAI RL/Reasoning、Thinking Machines RL Scaling 等岗位把 RL 算法与系统扩展作为独立方向。"
+    },
+    {
+      "title": "RLVR 走向 Agentic RL 与环境规模化",
+      "summary": "可验证奖励从数学/代码扩展到工具、搜索、计算机操作与真实工作流；环境数量、质量、任务生成与验证器成为决定性资产。",
+      "signal": "Cohere/Scale AI/Mercor/腾讯等大量招聘 RL Environments/Environment Scaling/Agentic RL；Anthropic 多 Agent Scaling 关注团队规模与任务时程。"
+    },
+    {
+      "title": "异步/解耦 RL 与 rollout 经济学",
+      "summary": "生成 rollout 主导成本，训练与推理解耦、权重同步、长尾调度、低精度与推理引擎优化成为吞吐与稳定性的主战场。",
+      "signal": "Thinking Machines 明确异步 RL 与 rollout 成本（batching、KV cache、MoE serving、speculative decoding）；腾讯 RL Infra 要求异步 Rollout/权重同步/长尾。"
+    },
+    {
+      "title": "奖励/验证器工程与反 reward hacking",
+      "summary": "奖励设计、验证器审计、过程奖励、LLM judge 校准与对抗探针成为独立能力，而非算法附属。",
+      "signal": "Cohere RL & Generalization 要求 held-out 评估与防 reward hacking；Scale AI 强调 grader 需抗 Agent 对抗优化；腾讯混元强调奖励作弊与稳定性。"
+    },
+    {
+      "title": "泛化、多样性与持续学习成为核心指标",
+      "summary": "从 pass@1 扩展到 pass@k、OOD 保持、多样性与持续学习闭环；RL 是 elicitation 还是新能力的争论推动更严格评估。",
+      "signal": "Cohere 招聘明确研究 reward design、environment/task diversity、curricula、generalization 与 held-out 评估；腾讯 WeLM 研究持续学习/RSI/自主进化闭环。"
+    },
+    {
+      "title": "多智能体、自博弈与多模态/生成式 RL",
+      "summary": "多 Agent 团队、自博弈与种群训练扩展到编码/研究/游戏；扩散/视频/多模态生成与统一框架使用 RL 微调。",
+      "signal": "Anthropic Multi-Agent Scaling；腾讯混元多模态 RL（扩散图像/视频、自回归 VLM）与多 Agent 训练；GPT/Claude 类 Agent 产品需求。"
+    },
+    {
+      "title": "安全从后处理走向训练内约束与监督",
+      "summary": "约束 MDP、安全探索、可扩展监督、AI Control、监控与红队成为 RL 训练的接口与门禁。",
+      "signal": "Anthropic RL 团队与对齐/红队协作；OpenAI 后训练与安全团队联动；腾讯安全大模型 RL 岗位要求安全对齐与 Agentic 决策。"
+    },
+    {
+      "title": "RL 系统与数值/内核协同设计",
+      "summary": "内核、低精度（FP8/FP4）、采样引擎与训练器的数值一致性、MoE/长序列/多轮支持成为 RL 工程的新边界。",
+      "signal": "Thinking Machines Tinker RL Systems 要求 numerics/kernels；腾讯 WeLM RL Infra 要求引擎协同、长序列与一致性；Anthropic RL Distributed Systems 要求调度/存储/网络/容错。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "J-RL-01",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer / Research Scientist, RL Frontiers",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5438044008",
+      "signal": "研究 RL 随模型规模、上下文长度与算力如何扩展；开发下一代架构/RL 算法并推到前沿规模；构建性能/成本模型；诊断训练动力学、发散与吞吐回归。",
+      "specific": "跨研究与工程；前沿规模 RL 与性能建模；SF。"
+    },
+    {
+      "id": "J-RL-02",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer, RL Engineering",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/4952051008",
+      "signal": "拥有并改进核心 RL 训练系统（编排、环境、训练、推理、评估）；实现稳定、快速、可测试的新训练方法；profiling/benchmark；调试大规模分布式故障。",
+      "specific": "Python/大型 ML 代码库；JAX/PyTorch；大规模 RL/预训练/后训练系统经验。"
+    },
+    {
+      "id": "J-RL-03",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer / Performance Engineer, RL Distributed Systems",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5438030008",
+      "signal": "设计/运行运行在规模上的分布式 RL 系统：调度与放置、数据移动、海量沙箱环境、存储/checkpoint、网络、容错、自动扩缩与可观测性。",
+      "specific": "通用分布式系统性能工程；跨层定位当前瓶颈。"
+    },
+    {
+      "id": "J-RL-04",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer, Machine Learning (Reinforcement Learning)",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5115935008",
+      "signal": "RL 研究覆盖计算机使用、代码生成、基础 RL、可扩展 RL 基础设施与推理能力；与对齐/红队和产品训练团队协作。",
+      "specific": "多个 RL 子团队；研究与工程并重。"
+    },
+    {
+      "id": "J-RL-05",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer, Machine Learning (RL Velocity)",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5198108008",
+      "signal": "负责 RL Science 栈的效率与可靠性；识别并移除瓶颈（调试、profiling、重构）；与研究者和推理/沙箱团队合作。",
+      "specific": "研究基础设施/工具平台方向。"
+    },
+    {
+      "id": "J-RL-06",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer, RL Scaling Science",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5264619008",
+      "signal": "设计/运行/解释大规模 RL 实验；研究模型规模、算力与任务时程扩展；构建长时程基准；将验证发现转为生产训练配方。",
+      "specific": "实证 RL 与大规模型训练能力；前沿实验。"
+    },
+    {
+      "id": "J-RL-07",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff+ Research Engineer, RL Data",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5509744008",
+      "signal": "设计实验改进模型处理复杂、开放、模糊工作的能力；开发新的训练/评估方法；分析结果并决定方向。",
+      "specific": "Staff+；小团队、优先级随研究变化。"
+    },
+    {
+      "id": "J-RL-08",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff Software Engineer, Environments Infrastructure",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5367436008",
+      "signal": "设计被广泛使用的环境框架/API/抽象与平台底层；嵌入研究团队；把生产 RL run 保持健康、可维护、可观测与可排障；处理静默失败。",
+      "specific": "框架/API 设计品味；有状态分布式系统经验加分。"
+    },
+    {
+      "id": "J-RL-09",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff Research Engineer, Multi-Agent Scaling",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5442680008",
+      "signal": "研究大规模 Agent 团队在 Agent 数、算力预算与任务长度扩展时的性能/成本/协调；构建运行与测量平台及评估。",
+      "specific": "研究与工程边界；多 Agent 团队。"
+    },
+    {
+      "id": "J-RL-10",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer, Code RL",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5254364008",
+      "signal": "设计编码任务与 RL 环境，构建衡量好代码的奖励/验证器，运行前沿训练实验并诊断能力增益；覆盖 agentic coding 与长时程自治。",
+      "specific": "Python/async 与系统调试；RL/RLHF/后训练经验；代码沙箱、eval harness、验证器、程序分析为加分。"
+    },
+    {
+      "id": "J-RL-11",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer, Cybersecurity RL",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5459191008",
+      "signal": "设计与实现 RL 环境、进行实验与评估、把工作交付到生产训练；提升安全编码与漏洞修复等防御能力。",
+      "specific": "网络安全领域专长 + RL 训练兴趣。"
+    },
+    {
+      "id": "J-RL-12",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Research Engineer/Research Scientist, RL/Reasoning",
+      "url": "https://jobs.ashbyhq.com/openai/7e198d81-34e0-48b6-b64e-a501a75f9d53",
+      "signal": "推进 RL 推理范式；重视有原则的方法、受控小实验、可信结论与快速迭代；能深入大型 ML 代码库调试与改进。",
+      "specific": "SF 混合办公；RL 研究背景。"
+    },
+    {
+      "id": "J-RL-13",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Research Engineer/Research Scientist – Post Training",
+      "url": "https://jobs.ashbyhq.com/openai/4acc3515-887f-4bc9-8c2a-00f36ae480c3",
+      "signal": "定义模型能力、构建训练信号并运行实验；覆盖 RL、奖励信号、评分器、环境、评估、数据混合与训练 pipeline，从早期实验到部署。",
+      "specific": "研究/产品交叉；跨数据、评估与工程。"
+    },
+    {
+      "id": "J-RL-14",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Agent Post-Training, Computer Use Research",
+      "url": "https://jobs.ashbyhq.com/openai/34c2ed3f-840f-4a68-9a00-0a0606660abf",
+      "signal": "训练模型操作计算机（浏览器/桌面、工具与应用、复杂工作流、长时程任务）；构建数据、环境、grader、训练方法与反馈闭环。",
+      "specific": "研究—产品交叉；强调测量与上线可靠性。"
+    },
+    {
+      "id": "J-RL-15",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Research Engineer/Research Scientist – Post Training, Consumer Agents",
+      "url": "https://jobs.ashbyhq.com/openai/c33a5bc3-208f-4691-9c6d-8c672ea82fc8",
+      "signal": "构建异质模拟环境与 RL 环境（多工具/多站点、按天工作流）；揭示聚合分数掩盖的失败与错误激励。",
+      "specific": "Consumer Agents；研究+系统构建；评估保真度。"
+    },
+    {
+      "id": "J-RL-16",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Member of Technical Staff, Integration/RL Team (Research Engineer)",
+      "url": "https://jobs.ashbyhq.com/cohere/e9ef9420-88e5-403b-82e8-1c36fa010d4d",
+      "signal": "开发并扩展 LLM 后训练的 ML 算法与基础设施，聚焦大规模分布式 RL；提升代码库、工具、算法与训练周期速度；与基础设施/效率/服务及科学团队协作。",
+      "specific": "全球远程友好（UTC−6 到 UTC+1）；研究+生产代码。"
+    },
+    {
+      "id": "J-RL-17",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Member of Technical Staff – Post-Training (Reinforcement Learning & Generalization)",
+      "url": "https://jobs.ashbyhq.com/cohere/8a73f59d-41b7-42ed-8cc8-99afa0a2ba5f",
+      "signal": "设计、运行与分析大规模 RLHF/RLVR 实验；研究 OOD 泛化（奖励设计、环境/任务多样性、课程、正则化）；构建 held-out 评估防 reward hacking 与基准过拟合；诊断不稳定、奖励过优化和能力回退。",
+      "specific": "欧洲；与数据基础设施/评估/预训练团队协作。"
+    },
+    {
+      "id": "J-RL-18",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Member of Technical Staff – RL Environments",
+      "url": "https://jobs.ashbyhq.com/cohere/dc523c5b-9477-46c4-a122-4f3b2b8f4b67",
+      "signal": "构建 RL 环境（任务、数据、工具、验证器）；让 Agent 在环境中训练与评估；跨建模与产品识别差距；与外部供应商构建专家环境并保证质量。",
+      "specific": "企业 Agentic 能力；London。"
+    },
+    {
+      "id": "J-RL-19",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Member of Technical Staff – Agentic Environments",
+      "url": "https://jobs.ashbyhq.com/cohere/8878b0d0-7d88-4ee9-bc17-b0dd237e39a0",
+      "signal": "把 RL 环境做成可扩展的生产系统；用前沿模型做实验；连接研究概念与真实环境实现。",
+      "specific": "Senior；生产环境与系统工程经验。"
+    },
+    {
+      "id": "J-RL-20",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research, RL Scaling",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/0871bc29-7ca0-4906-a674-7b32527617ab",
+      "signal": "RL 配方与基础设施协同设计；推进异步 RL 算法；优化 rollout 生成与训练集成；量化推理约束（batching、KV cache、MoE serving、speculative decoding）；覆盖算法到并行计划与 run 健康。",
+      "specific": "推荐推理系统、低精度数值与量化知识；高训练算力、长时程 RL。"
+    },
+    {
+      "id": "J-RL-21",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research, Tinker, RL Systems",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/3d5af57e-a67d-40be-9a81-166474d2f460",
+      "signal": "建设 Tinker 的 RL 训练系统（数值、内核等）；跨栈协同设计 RL 算法与训练系统；调试真实 RL run、优化后训练 pipeline。",
+      "specific": "Tinker 平台；开放科学与外部合作。"
+    },
+    {
+      "id": "J-RL-22",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research Engineer, Infrastructure, RL Infra / Systems",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/c09f086c-b34b-4d34-b1fb-e5672c666dd8",
+      "signal": "设计/构建/优化大规模 RL 与后训练基础设施；提升分布式 RL 可靠性与吞吐；建设监控/可观测/可复现工具；构建评估与基准基础设施。",
+      "specific": "研究基础设施；长期开放岗位。"
+    },
+    {
+      "id": "J-RL-23",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research Software Engineer, Post Training",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/4d51cb65-5e5b-42d2-8c28-7073b8574e4b",
+      "signal": "嵌入研究团队建设 RL 训练系统、沙箱、数据管线与 agent scaffolding；端到端负责大规模/间歇性故障调试。",
+      "specific": "SF；$350,000–$500,000；Python 与系统工程。"
+    },
+    {
+      "id": "J-RL-24",
+      "grade": "A",
+      "org": "Mercor",
+      "role": "Research Engineer – Environments, Data and Post-Training",
+      "url": "https://jobs.ashbyhq.com/mercor/97b8c17e-e438-4b61-bab1-9ae18e2c3f34",
+      "signal": "参与后训练与 RLVR、合成数据、大规模评估；塑造奖励、运行后训练实验；构建 rubric 与 evaluator、数据集与增强管线。",
+      "specific": "SF；现场 5 天；工程+应用研究。"
+    },
+    {
+      "id": "J-RL-25",
+      "grade": "A",
+      "org": "Mercor",
+      "role": "Member of Technical Staff, Deeptune Environments",
+      "url": "https://jobs.ashbyhq.com/mercor/a24b4495-e8b8-475c-9946-7b7a35403bc2",
+      "signal": "构建高保真仿真环境底座、Agent API/工具接口、评分层、人类示范到训练环境的管线与大规模编排/沙箱；与研究者的 RL 侧协作。",
+      "specific": "平台/工具链；需理解后训练/评估/奖励建模。"
+    },
+    {
+      "id": "J-RL-26",
+      "grade": "A",
+      "org": "Mercor",
+      "role": "Research Engineer, Real Environments",
+      "url": "https://jobs.ashbyhq.com/mercor/44cf5f07-342d-4f64-9062-3617beb88b31",
+      "signal": "把企业数据转成高保真 RL 环境（用于能力评估与训练）；推进 world-building、verifier engineering 与评估自动化。",
+      "specific": "真实工作场景；企业合作。"
+    },
+    {
+      "id": "J-RL-27",
+      "grade": "A",
+      "org": "Scale AI",
+      "role": "Staff Software Engineer, RL Environments",
+      "url": "https://job-boards.greenhouse.io/scaleai/jobs/4729820005",
+      "signal": "拥有 RL 环境平台：沙箱执行、环境打包/版本、rollout 编排、轨迹捕获、验证器框架；规模化构建数千环境、百万级 rollout；grader 必须在 Agent 对抗优化下保持正确。",
+      "specific": "8+ 年分布式系统与系统设计；Python 与第二技术栈。"
+    },
+    {
+      "id": "J-RL-28",
+      "grade": "A",
+      "org": "Tencent 腾讯",
+      "role": "微信-WeLM 强化学习系统研发工程师（RL Infra）",
+      "url": "https://careers.tencent.com/detail.html?postId=2121540742668267520",
+      "signal": "建设 RL 系统完整链路（推理采样、环境交互、奖励评估、模型训练）；优化训练/推理引擎协同、异步 rollout、权重同步、资源调度、长序列；建设沙箱/状态/故障恢复/轨迹采集与环境；一致性、可观测与自动评测。",
+      "specific": "深圳/上海；微信 WeLM；要求 RL 系统与工程能力。"
+    },
+    {
+      "id": "J-RL-29",
+      "grade": "A",
+      "org": "Tencent 腾讯",
+      "role": "混元多模态强化学习（RL）算法研究员",
+      "url": "https://careers.tencent.com/detail.html?postId=2034532284522196992",
+      "signal": "多模态模型 RL 算法研究（扩散图像/视频、自回归 VLM、统一多模态）；设计 RL 框架与奖励建模、大规模训练稳定性、奖励作弊；探索下一代 RL 范式。",
+      "specific": "北京/上海；腾讯混元；多模态与生成方向。"
+    },
+    {
+      "id": "J-RL-30",
+      "grade": "A",
+      "org": "Tencent 腾讯",
+      "role": "腾讯云-MaaS 产品强化学习专家工程师",
+      "url": "https://careers.tencent.com/detail.html?postId=2097618245824724992",
+      "signal": "RLHF/RLAIF/DPO/GRPO/PPO 选型与迭代；可验证奖励（数学/代码）驱动 RL 与长思维链；RL 基础设施（大规模 rollout、异步训练、奖励模型服务化）；Agentic RL 与多智能体协作。",
+      "specific": "深圳；CSIG；平台/产品方向。"
+    }
+  ],
+  "careerDirections": [
+    {
+      "id": "posttrain",
+      "title": "转向后训练",
+      "next": [
+        "RLE-C03",
+        "RLE-C07",
+        "RLE-C11",
+        "RLE-C16",
+        "RLE-C21",
+        "RLE-C41"
+      ],
+      "adjacent": "大模型后训练工程师",
+      "evidence": "独立交付 SFT/偏好/RLHF/RLVR 的端到端配方、评估与发布证据，并能解释行为/安全取舍。",
+      "risk": "RL 工程师容易只会优化器与训练曲线，缺少数据配方、行为规范与发布评估；需补 SFT/偏好/行为安全与评估科学。",
+      "path": "posttraining"
+    },
+    {
+      "id": "ai-infra",
+      "title": "转向 RL/训练 Infra",
+      "next": [
+        "RLE-C27",
+        "RLE-C28",
+        "RLE-C30",
+        "RLE-C31",
+        "RLE-C33",
+        "RLE-C34"
+      ],
+      "adjacent": "AI Infra / RL 训练系统工程师",
+      "evidence": "设计并落地解耦/异步 RL 架构、吞吐/容量模型、故障恢复与数值一致性验证。",
+      "risk": "只懂框架 API 不懂算法语义与正确性不变量，容易为了吞吐破坏 on-policy/权重一致性与评估有效性。",
+      "path": "ai-infra"
+    },
+    {
+      "id": "inference",
+      "title": "转向推理系统",
+      "next": [
+        "RLE-C29",
+        "RLE-C31",
+        "RLE-C32"
+      ],
+      "adjacent": "推理优化工程师",
+      "evidence": "把 rollout 吞吐/尾延迟/KV/批处理/投机解码优化到可量化收益，并保持训练—推理一致性。",
+      "risk": "推理优化只看服务延迟，忽略 rollout 样本质量、长尾与训练分布偏移。",
+      "path": "inference"
+    },
+    {
+      "id": "agent-harness",
+      "title": "转向 Agent 应用/Harness",
+      "next": [
+        "RLE-C41",
+        "RLE-C42",
+        "RLE-C43",
+        "RLE-C45",
+        "RLE-C22"
+      ],
+      "adjacent": "Agent Harness / Agent 应用工程师",
+      "evidence": "交付可用的多轮 Agent 训练环境与工具契约，线上指标与离线评估一致。",
+      "risk": "训练环境与生产 Harness 脱节，导致训练成功率与上线差距；需补运行时/上下文/权限与线上实验。",
+      "path": "agent-harness"
+    },
+    {
+      "id": "safety-eval",
+      "title": "转向评估/安全与对齐",
+      "next": [
+        "RLE-C17",
+        "RLE-C35",
+        "RLE-C36",
+        "RLE-C37",
+        "RLE-C51",
+        "RLE-C53"
+      ],
+      "adjacent": "AI 评估与安全 / 对齐研究员",
+      "evidence": "建立独立可复现的评估/奖励审计/安全监控与发布门禁，并能对风险做条件化判断。",
+      "risk": "把训练侧指标当独立安全结论；安全/价值判断需要规范、红队与制度能力，不能只靠工程指标。",
+      "path": "eval-safety"
+    },
+    {
+      "id": "embodied-multimodal",
+      "title": "转向具身/多模态与生成式 RL",
+      "next": [
+        "RLE-C47",
+        "RLE-C48",
+        "RLE-C49",
+        "RLE-C13"
+      ],
+      "adjacent": "具身智能 / 多模态算法工程师",
+      "evidence": "在控制/机器人或扩散/视频生成任务上做出可复现 RL 微调与 sim-to-real/多样性评估。",
+      "risk": "直接套用 LLM RL 的奖励/超参/预训练假设；需补连续控制/生成模型、数据与安全/成本约束。",
+      "path": "embodied"
+    }
+  ]
+}

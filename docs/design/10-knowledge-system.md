@@ -141,13 +141,13 @@
     core.rl.foundations 强化学习基础 · 4 单元  ← fnd.math.probability
     core.rl.policy-gradient 策略梯度与 Actor-Critic · 4 单元  ← core.rl.foundations、fnd.math.calculus
     core.rl.algorithms 经典深度 RL 算法 · 4 单元  ← core.rl.policy-gradient、fnd.dl.neural
-    core.rl.offline 离线 RL 与模仿学习 · 4 单元  ← core.rl.foundations、core.rl.policy-gradient
+    core.rl.offline 离线 RL 与模仿学习 · 5 单元  ← core.rl.foundations、core.rl.policy-gradient
     core.rl.llm-rl RLHF 的强化学习视角 · 4 单元  ← core.posttrain.rlhf、core.rl.policy-gradient、core.rl.foundations
     core.rl.rlvr 可验证奖励强化学习 · 4 单元  ← core.rl.llm-rl、core.posttrain.sft
     core.rl.policy-opt 策略优化算法家族 · 4 单元  ← core.rl.llm-rl、core.rl.policy-gradient
     core.rl.credit 信用分配、探索与多轮 RL · 4 单元  ← core.rl.policy-gradient、core.rl.llm-rl
-    core.rl.agentic Agentic RL 与环境 · 4 单元  ← core.rl.rlvr、core.rl.credit
-    core.rl.theory RL 理论、方差与稳定性 · 4 单元  ← core.rl.policy-gradient、core.rl.foundations、fnd.math.probability
+    core.rl.agentic Agentic RL 与环境 · 5 单元  ← core.rl.rlvr、core.rl.credit
+    core.rl.theory RL 理论、方差与稳定性 · 6 单元  ← core.rl.policy-gradient、core.rl.foundations、fnd.math.probability
   推理能力与 Test-Time Scaling  #reasoning
     core.reasoning.cot 思维链与提示式推理 · 4 单元  ← core.pretrain.objective、core.posttrain.sft
     core.reasoning.search 采样、搜索与自洽 · 4 单元  ← core.reasoning.cot、fnd.math.probability
@@ -163,7 +163,7 @@
     core.mm.vlm 视觉语言模型 · 4 单元  ← core.mm.vision、core.mm.alignment、core.arch.block
     core.mm.audio 语音与音频模型 · 4 单元  ← fnd.dl.architecture、core.arch.block
     core.mm.video 视频理解与生成 · 4 单元  ← core.mm.vision、core.mm.generation
-    core.mm.generation 扩散、流匹配与生成模型 · 4 单元  ← fnd.dl.generative、fnd.math.probability
+    core.mm.generation 扩散、流匹配与生成模型 · 5 单元  ← fnd.dl.generative、fnd.math.probability
     core.mm.unified 统一多模态与任意到任意 · 4 单元  ← core.mm.vlm、core.mm.generation、core.token.algorithms
     core.mm.embodied 具身智能与端侧模型 · 4 单元  ← core.mm.vlm、core.rl.offline、core.arch.efficient
     core.mm.eval 多模态评估、偏差与安全 · 4 单元  ← core.mm.vlm、ev.eval.benchmarks

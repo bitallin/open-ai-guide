@@ -1,0 +1,180 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import SourceList from '../../../components/SourceList.astro'
+import { profile, frontier, careerHref, sourceById, validateCareer, sections } from '../../../lib/careers-rl'
+import { url } from '../../../lib/knowledge'
+const report = validateCareer()
+const sourceName = (id: string) => sourceById.get(id)?.title ?? id
+const s = report.stats
+const keySources = [
+  'ppo-2017', 'trpo-2015', 'gae-2015', 'dqn-2013', 'ddpg-2015', 'td3-2018', 'sac-2018', 'gail-2016',
+  'cql-2020', 'iql-2021', 'cpo-2017', 'safe-exploration-2018', 'dr-ope-2015', 'psro-2017', 'alphazero-2017', 'muzero-2019',
+  'instructgpt-2022', 'summarize-rlhf-2020', 'constitutional-ai-2022', 'rlhf-survey-2023', 'rlhf-book-2024',
+  'dpo-2023', 'ipo-2023', 'kto-2024', 'deepseek-r1-2025', 'dapo-2025', 'gspo-2025', 'dr-grpo-2025',
+  'verl-2024', 'openrlhf', 'areal-2025', 'async-posttrain-2026', 'staleness-control-2026', 'transport-kl-2026',
+  'rewardbench-2024', 'rewardbench2-2025', 'rm-overopt-2022', 'reward-hacking-2022', 'monitor-reward-hacking-2026',
+  'processbench-2024', 'math-shepherd-2023', 'prm-survey-2025', 'judge-audit-2026',
+  'agentic-rl-survey-2025', 'search-r1-2025', 'swe-gym-2025', 'osworld-2024', 'agentrewardbench-2025',
+  'self-rewarding-2024', 'absolute-zero-2025', 'homogenization-2026', 'diversity-rlvr-2026',
+  'ddpo-2023', 'dpok-2023', 'human-feedback-diffusion-2023', 'diffusion-policy',
+  'ope-delayed-bandit-2026', 'anytime-ope-2022', 'errorbars-2024', 'dror-2018', 'efron-1979', 'benchleaking-2026',
+  'safety-midtraining-2026', 'weak-to-strong-2023', 'anti-scheming-training-2025', 'const-classifiers-2025',
+  'or-bench-2024', 'xstest-2023', 'harmbench-2024', 'tulu3-2024', 'qwen3-2025', 'arena-2024',
+].filter((id) => sourceById.has(id))
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/rl/'), pathLabel: '岗位路径卡 · rl' }
+---
+
+<Shell title="调研证据、覆盖与局限" description="强化学习工程师职业指南的 30 条官方岗位原文、行业通用能力与公司特定要求区分、趋势证据、覆盖统计和真实局限。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() },
+      { label: '岗位职业指南', href: url('careers/') },
+      { label: '强化学习工程师', href: careerHref() },
+      { label: '调研证据' },
+    ]} />
+    <CareerNav active="sources" {...nav} />
+    <CareerMeta section="sources" eyebrow="强化学习工程师 · 职业指南" updated={profile.updated} href={careerHref} title="调研证据、覆盖与局限" lead="岗位模型不是把几家招聘 JD 拼在一起。这里记录可直接打开的一手岗位证据、官方文档/规范、论文与预印本、通用能力与公司特定条件的区分，以及本指南仍存在的限制。" />
+
+    <section class="career-section">
+      <div class="section-head"><h2>证据等级与方法</h2><small>调研日期 2026-12-26；岗位样本来自 2026-12 可访问的企业官方招聘 ATS/页面与招聘接口</small></div>
+      <div class="career-three">
+        <div class="career-card"><h3>A 级</h3><p>企业官方招聘页/ATS/招聘接口可读到具体职责与条件。用于能力建模与边界判断。</p></div>
+        <div class="career-card"><h3>B 级</h3><p>官方目录/公告可见岗位名或方向，但动态页未读到稳定逐岗正文。用于检索线索，不推断层级/年限。</p></div>
+        <div class="career-card muted-card"><h3>不用于硬门槛</h3><p>第三方转载、搜索摘要、薪资传闻与单个公司年限不用于设置行业门槛。</p></div>
+      </div>
+      <p class="career-note">本次以企业官方 Greenhouse/Ashby ATS API、企业招聘页面与腾讯招聘接口直接抓取并逐条复核 {profile.evidence.length} 条 A 级岗位原文（Anthropic 11、OpenAI 4、Cohere 4、Thinking Machines 4、Mercor 3、Scale AI 1、Tencent 腾讯 3），并与 2024–2026 官方技术报告、预印本/论文交叉校验（入口见 <a href={url('resources/')}>研究资料库</a> 与 <code>docs/careers/rl-engineer/research-log.md</code>）。搜索摘要、第三方招聘聚合页与单一公司年限/薪酬/地点不外推为行业通用条件。</p>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>岗位样本</h2><small>同一职责可能叫 RL Engineering、RL Scaling、RL Systems/RL Infra、RL Data、Environments Infrastructure、RL Environments、Agentic Environments、Post-Training (RL/Generalization)、Code RL、Cybersecurity RL、Multi-Agent Scaling、RL/Reasoning 或 强化学习系统/算法/专家工程师；需按职责而非 title 判断</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>ID</th><th>组织 / 岗位</th><th>证据</th><th>可核验信号</th><th>特定条件（不外推）</th></tr></thead>
+          <tbody>
+            {profile.evidence.map((e) => (
+              <tr>
+                <th scope="row">{e.id}</th>
+                <td><a href={e.url} target="_blank" rel="noopener noreferrer">{e.org}<br/>{e.role}</a></td>
+                <td><span class="grade-badge">{e.grade}</span></td>
+                <td>{e.signal}</td>
+                <td><small>{e.specific}</small></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div class="career-two">
+        <div class="career-card">
+          <h3>行业通用能力</h3>
+          <ul class="career-compact">
+            <li>把任务写成 MDP/POMDP 或序列 bandit，定义回报、约束、KL 目标与评估指标，区分 token 级与序列级决策</li>
+            <li>设计规则/测试/ORM/PRM、生成式奖励与 LLM 裁判，做校准、对抗测试、reward hacking 审计与版本管理</li>
+            <li>建设可复现环境接口、沙箱/工具、任务生成与难度课程、领域随机化，以及 rollout 采样、轨迹 schema、筛选/回放与污染防护</li>
+            <li>实现并调优 PPO/TRPO、GRPO/GSPO/DAPO/Dr.GRPO、DPO/在线偏好优化、DQN 与离线 RL/OPE，控制方差、KL、熵、长度与裁剪</li>
+            <li>处理稀疏/长程/多轮信用分配、探索与过程奖励，诊断熵坍缩、长度漂移、全对/全错组与能力回退</li>
+            <li>训练器—rollout 分离、异步/滞后控制、部分 rollout 调度、并行/显存、推理引擎协同、低精度数值、容错与 run 可观测</li>
+            <li>泛化/OOD、pass@k/统计置信区间、污染/过拟合、预算匹配消融与归因、可复现实验台账与报告</li>
+            <li>多轮 Agentic RL、搜索/代码/计算机操作、多智能体/自博弈、持续学习、领域扩展（控制/生成/推荐）与安全约束/审计</li>
+          </ul>
+        </div>
+        <div class="career-card muted-card">
+          <h3>公司/岗位特定要求</h3>
+          <ul class="career-compact">
+            <li>语言/框架：Python、PyTorch、JAX/TPU、Ray、vLLM/SGLang、verl/AReaL/OpenRLHF、Megatron/FSDP、内部训练/rollout/环境平台</li>
+            <li>平台/产品：Anthropic/OpenAI/Cohere/Thinking Machines 内部 RL 训练与评估基础设施；Scale AI/Mercor 环境与数据平台；腾讯微信/混元/腾讯云 MaaS 业务场景</li>
+            <li>细分方向：RL Frontier/Scaling Science、RL Distributed Systems、RL Data、Environments Infrastructure、Code/Cybersecurity RL、Multi-Agent Scaling、Computer Use/Consumer Agents、多模态 RL、RL Infra</li>
+            <li>职级/年限（Senior/Staff、3+/5+/8+ 年、博士/管理经验）、地点/混合办公、on-call/发布轮值、签证与安全审查</li>
+            <li>经历偏好：RLHF/RLVR 研究、大规模分布式 RL、环境/沙箱、奖励/验证器、推理/代码/Agent 能力、开源模型复现或特定领域（数学/代码/控制/多模态）</li>
+            <li>薪酬、股权、招聘批次、团队规模与美国/欧洲/加拿大/中国招聘可得性</li>
+          </ul>
+          <p class="career-warn">这些条件影响投递匹配，但不应被写成所有人必须满足的“行业标准”。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>趋势证据如何进入指南</h2><small>每个前沿专题都绑定来源、开放问题与观察信号</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>前沿专题</th><th>状态</th><th>关键问题</th><th>主要来源</th></tr></thead>
+          <tbody>
+            {frontier.frontier.map((f) => (
+              <tr>
+                <th scope="row"><a href={careerHref('frontier') + '#' + f.id}>{f.title}</a></th>
+                <td>{f.statusLabel}</td>
+                <td>{f.question}</td>
+                <td><small>{f.evidence.map((e) => sourceName(e.source)).join('；')}</small></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>覆盖与验收统计</h2><small>由校验脚本自动计算</small></div>
+      <dl class="stat-band career-stat-band">
+        <div><dt>能力领域</dt><dd>{s.domains}</dd></div>
+        <div><dt>能力模块</dt><dd>{s.modules}</dd></div>
+        <div><dt>具体能力</dt><dd>{s.capabilities}</dd></div>
+        <div><dt>必学 / 重点</dt><dd>{s.must} / {s.focus}</dd></div>
+        <div><dt>进阶 / 选修</dt><dd>{s.advanced} / {s.elective}</dd></div>
+        <div><dt>主题 / 单元</dt><dd>{s.topics} / {s.units}</dd></div>
+        <div><dt>依赖边</dt><dd>{s.graphEdges}</dd></div>
+        <div><dt>面试题</dt><dd>{s.questions}</dd></div>
+        <div><dt>学习路线</dt><dd>{s.roadmaps}</dd></div>
+        <div><dt>前沿专题</dt><dd>{s.frontier}</dd></div>
+      </dl>
+      <div class="career-two">
+        <div class="career-card">
+          <h3>覆盖检查</h3>
+          <ul class="career-compact">
+            <li>{report.coverage.withTopics}/{s.capabilities} 项能力至少映射 2 个知识主题</li>
+            <li>{report.coverage.withObjective}/{s.capabilities} 项能力有可观察学习目标</li>
+            <li>{report.coverage.withCheck}/{s.capabilities} 项能力有检验任务</li>
+            <li>{report.coverage.withQuestion}/{s.capabilities} 项能力映射面试题</li>
+            <li>{report.coverage.withStage}/{s.capabilities} 项能力归入学习阶段</li>
+            <li>全部 {s.topics} 个关联主题状态为已发布</li>
+            <li>{s.pathAligned}/{s.topics} 个主题被 <code>rl</code> 岗位路径（含先修闭包）覆盖</li>
+            <li>岗位新增 5 个知识单元（约束 MDP 与安全探索、RL 扩展律与算力分配、环境规模化、离线策略评估 OPE、生成式模型 RL 微调）已通过 core 理论严格检查与内容审计 0 issues</li>
+          </ul>
+        </div>
+        <div class="career-card">
+          <h3>质量门禁</h3>
+          <ul class="career-compact">
+            <li>能力依赖无环且不违反阶段顺序</li>
+            <li>所有主题、来源、题号、阶段引用可解析</li>
+            <li>36 题覆盖 6 类，每类 6 题；每题有结构化答案、要点、追问、陷阱与来源（含 6 个推导公式）</li>
+            <li>能力—知识—目标—检验—面试题五向映射完整</li>
+            <li>构建后检查所有内部链接、锚点、h1 与页面渲染</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>关键来源</h2><small>完整 1,500+ 条来源见研究资料库</small></div>
+      <SourceList ids={keySources} />
+      <p class="career-note">另有 {s.sources} 个能力/面试/前沿直接引用的来源，其中 {s.recentSources} 个为 2024 年及以后。研究资料库包含全站来源、作者/机构与核验日期。</p>
+    </section>
+
+    <section class="career-section career-callout">
+      <div class="section-head"><h2>真实局限与残余缺口</h2><small>不隐藏不确定性</small></div>
+      <ol class="career-numbered">
+        <li><span>01</span><p><strong>样本代表性</strong>：{profile.evidence.length} 条岗位样本来自美国头部模型实验室与 AI 公司（Anthropic、OpenAI、Cohere、Thinking Machines、Mercor、Scale AI）及中国腾讯（微信 WeLM、混元、腾讯云 MaaS），缺其他中国模型实验室/应用公司、欧洲、日韩、印度、传统行业甲方、独角兽、公共部门与高校岗位逐岗样本；不用于推算薪资、录取率、学历或地域门槛。</p></li>
+        <li><span>02</span><p><strong>岗位命名漂移</strong>：“RL Engineer”含义宽泛，相关职责常嵌在 RL Engineering、RL Scaling、RL Systems/RL Infra、RL Data、Environments Infrastructure、RL Environments、Agentic Environments、Post-Training、Code RL、Cybersecurity RL、Multi-Agent Scaling、RL/Reasoning、多模态 RL 等 title 中；本指南按职责建模，投递时仍需逐条核对团队边界（有些岗位偏系统、数据/环境、评估或安全，而非全栈 RL 算法）。</p></li>
+        <li><span>03</span><p><strong>2026 证据时效</strong>：RLVR 泛化、Agentic RL 环境、异步/解耦系统、奖励/验证器审计、安全 RL 与 scaling 仍在快速演化；2025–2026 预印本与产品文档未经长期独立复现，指南以条件化表述与“观察信号”标注，需按季度复核。企业模型卡、安全政策与法规可能修订，以最新官方文本为准。</p></li>
+        <li><span>04</span><p><strong>能力/时长模型</strong>：L1–L4、周数与路线时长是教学规划，不是招聘承诺；个体进度取决于基础、投入、团队反馈与是否真正做过可复现 RL 配方、奖励/验证器审计、环境与系统调试、评估设计与事故复盘。</p></li>
+        <li><span>05</span><p><strong>未覆盖的广度</strong>：本指南聚焦 LLM/Agent 与通用 RL 的能力分析与专业判断；GPU 内核/网络/存储系统内核、CUDA/Triton 优化、推理服务运维、产品交互设计、法律/伦理决策只在边界与协作中涉及；连续控制/机器人、博弈/世界模型、推荐定价与生成式 RL 作为领域扩展，不设为所有 RL 工程师的统一深度；底层数学证明（收敛率、样本复杂度）只要求能用于判断，不要求成为理论研究者；工程实战、可运行代码与 Demo 不在本次范围。</p></li>
+        <li><span>06</span><p><strong>面试答案的性质</strong>：参考答案是结构化教学答案，不是唯一标准；真实面试会依据任务、奖励/验证器、环境、系统与业务约束调整，应优先展示自己的推导、证据、消融与取舍。</p></li>
+      </ol>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续探索 <a href={careerHref()}>岗位全景</a> <a href={careerHref('frontier')}>研究前沿</a> <a href={url('resources/')}>研究资料库</a> <a href={url('coverage/')}>全站覆盖</a>
+    </aside>
+  </div>
+</Shell>

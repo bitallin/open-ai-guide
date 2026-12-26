@@ -1,0 +1,150 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import CareerRlDomainGraph from '../../../components/CareerRlDomainGraph.astro'
+import { model, careerHref, capabilityById, topicTitle, validateCareer, profile, sections } from '../../../lib/careers-rl'
+import { url, topicHref, topic } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const edges = model.graph.edges
+const incoming = new Map<string, typeof edges>()
+const outgoing = new Map<string, typeof edges>()
+for (const e of edges) {
+  incoming.set(e.to, [...(incoming.get(e.to) ?? []), e])
+  outgoing.set(e.from, [...(outgoing.get(e.from) ?? []), e])
+}
+const cross = edges.filter((e) => capabilityById.get(e.from)?.domain.id !== capabilityById.get(e.to)?.domain.id)
+const closure = (id: string) => {
+  const seen = new Set<string>()
+  const out: string[] = []
+  const visit = (x: string) => {
+    for (const e of incoming.get(x) ?? []) if (!seen.has(e.from)) { seen.add(e.from); out.push(e.from); visit(e.from) }
+  }
+  visit(id)
+  return out
+}
+const anchorCaps = ['RLE-C07', 'RLE-C17', 'RLE-C27', 'RLE-C35', 'RLE-C41', 'RLE-C54']
+const anchorTopics = ['core.rl.foundations', 'core.rl.policy-gradient', 'core.rl.rlvr', 'core.rl.offline', 'core.rl.agentic', 'core.rl.policy-opt']
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/rl/'), pathLabel: '岗位路径卡 · rl' }
+---
+
+<Shell title="先修知识与能力依赖图" description="强化学习工程师的先修关系：能力依赖、跨领域连接、典型闭包、常见先修断层与补救顺序。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: '强化学习工程师', href: careerHref() }, { label: '先修图' },
+    ]} />
+    <CareerNav active="prerequisites" {...nav} />
+    <CareerMeta section="prerequisites" eyebrow="强化学习工程师 · 职业指南" updated={profile.updated} href={careerHref} title="先修图：能力如何相互解锁" lead={`共 ${s.capabilities} 项能力、${s.graphEdges} 条直接依赖，其中 ${s.graphHard} 条硬依赖。硬依赖表示缺少前项会导致后项学习或决策失真；软依赖表示有助理解、可以并行补。所有依赖无环，并满足学习阶段顺序。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>领域级主干</h2><small>九个领域不是并列课程，而是一条“形式化—算法族—奖励信用—环境数据—RL 系统—评估泛化—Agentic—领域扩展—安全治理”链，跨领域边贯穿目标/估计、奖励/验证器、轨迹数据、系统约束、评估证据与安全治理</small></div>
+      <CareerRlDomainGraph />
+      <div class="career-three">
+        <div class="career-card"><h3>硬依赖</h3><p>不先掌握前项，后项会退化为背结论。例如不懂 MDP/序列 bandit 与 KL 目标，就无法解释 GRPO/DPO 在优化什么；不懂策略梯度与重要性采样，就无法诊断方差、裁剪与异步滞后；不懂奖励/验证器与审计，就无法识别 reward hacking；不懂评估统计与 OOD 泛化，就无法判断收益是真实能力还是任务过拟合/污染。</p></div>
+        <div class="career-card"><h3>软依赖</h3><p>前项能显著提高理解质量，但可以在项目中并行补。例如先懂概率/信息论与优化，能更合理设计方差控制、KL 与预算实验；先懂 Transformer/LLM 生成与推理，能更早把 token 级目标、长度效应与生成式奖励连接起来；先懂控制/离线 RL，能迁移到机器人或工业决策。</p></div>
+        <div class="career-card"><h3>跨领域连接</h3><p>RL 的难点几乎都在边界：形式化决定奖励与环境接口，奖励/验证器决定策略学到的行为，环境与轨迹决定训练分布是否污染评估，异步系统与数值一致性决定在线策略优化的正确性，评估/消融决定能否把“分数涨”归因为“能力涨”。</p></div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>典型先修闭包</h2><small>想掌握一项能力，最少要先补哪些能力？</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>目标能力</th><th>传递先修（按依赖追踪）</th><th>为什么看这个闭包</th></tr></thead>
+          <tbody>
+            {anchorCaps.map((id) => {
+              const cl = closure(id)
+              const c = capabilityById.get(id)!
+              return (
+                <tr>
+                  <th scope="row"><a href={careerHref('competency') + '#cap-' + id}>{id.replace('RLE-', '')} {c.title}</a></th>
+                  <td><div class="chip-row">{cl.map((x) => <a href={careerHref('competency') + '#cap-' + x}>{x.replace('RLE-', '')}</a>)}</div></td>
+                  <td>共 {cl.length} 项前置；若缺其中关键项，先补再看目标能力，避免“会跑训练脚本却说不清目标、奖励、估计与系统约束”。</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>跨领域依赖</h2><small>{cross.length} 条连接形式化、算法族、奖励信用、环境数据、RL 系统、评估泛化、Agentic、领域扩展与安全治理</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>从</th><th>到</th><th>类型</th><th>为什么</th></tr></thead>
+          <tbody>
+            {cross.map((e) => {
+              const a = capabilityById.get(e.from)!, b = capabilityById.get(e.to)!
+              return (
+                <tr>
+                  <td><a href={careerHref('competency') + '#cap-' + a.id}>{a.id.replace('RLE-', '')} {a.title}</a><br/><small>{a.domain.short}</small></td>
+                  <td><a href={careerHref('competency') + '#cap-' + b.id}>{b.id.replace('RLE-', '')} {b.title}</a><br/><small>{b.domain.short}</small></td>
+                  <td><span class={`edge-type edge-${e.type}`}>{e.type === 'hard' ? '硬' : '软'}</span></td>
+                  <td>{e.why}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>能力依赖表</h2><small>每项能力的直接先修与解锁</small></div>
+      <div class="table-wrap">
+        <table class="career-table career-dep-table">
+          <thead><tr><th>能力</th><th>阶段</th><th>直接先修</th><th>解锁</th></tr></thead>
+          <tbody>
+            {model.domains.flatMap((d) => d.modules.flatMap((m) => m.capabilities)).map((c) => (
+              <tr id={'dep-' + c.id}>
+                <th scope="row"><a href={careerHref('competency') + '#cap-' + c.id}>{c.id.replace('RLE-', '')} {c.title}</a></th>
+                <td><a href={careerHref('outcomes') + '#' + capabilityById.get(c.id)?.stage?.id}>{capabilityById.get(c.id)?.stage?.id}</a></td>
+                <td><div class="chip-row">{(incoming.get(c.id) ?? []).map((e) => <a class={e.type === 'soft' ? 'soft-chip' : ''} href={'#dep-' + e.from}>{e.from.replace('RLE-', '')}</a>) || '—'}</div></td>
+                <td><div class="chip-row">{(outgoing.get(c.id) ?? []).map((e) => <a href={'#dep-' + e.to}>{e.to.replace('RLE-', '')}</a>) || '—'}</div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>常见先修断层与补救</h2><small>不是“零基础能不能学”，而是“缺哪一层会卡住”</small></div>
+      <div class="career-two">
+        <article class="career-card"><h3>断层 1：会调 PPO/GRPO 脚本，不懂 MDP 形式化、目标/约束与策略梯度估计基础</h3><p><strong>表现</strong>：直接换 loss 或超参，说不清状态/动作/回报/终止/KL、token 级与序列级目标的差异、基线/优势/重要性采样的偏差—方差；遇到方差大或训练不涨只会换种子。</p><p><strong>补救</strong>：补 RLE-C01–RLE-C05，手写 Bellman 方程、策略梯度定理、GAE 递推与重要性采样比值，画回报与优势方差分解。</p></article>
+        <article class="career-card"><h3>断层 2：会调用算法库，不懂 PPO/TRPO、KL/裁剪、组相对变体与离线 RL/OPE</h3><p><strong>表现</strong>：能跑 GRPO/DPO 复现，但说不清 KL 正则与参考策略、裁剪与损失归一化的影响、GSPO/DAPO/Dr.GRPO 改了什么、离线数据分布偏移为何导致价值高估与 OPE 失效。</p><p><strong>补救</strong>：补 RLE-C06–RLE-C14，推导 PPO/KL 目标与 DPO 闭式解、比较组相对估计量、做离线 RL 与 OPE 的小规模对照。</p></article>
+        <article class="career-card"><h3>断层 3：会写 reward/调裁判，不懂验证器正确性、reward hacking 与信用分配</h3><p><strong>表现</strong>：reward 涨了就认为策略变好；说不清规则/ORM/PRM/LLM 裁判的误判与偏差、测试覆盖漏洞、长度/格式捷径、稀疏与长程信用，以及生成式奖励如何被策略利用。</p><p><strong>补救</strong>：补 RLE-C15–RLE-C21，审计验证器测试集与对抗样例、画奖励—真实能力曲线、做裁判校准与偏好去偏、手算 GAE/回合级优势。</p></article>
+        <article class="career-card"><h3>断层 4：会跑环境/收集轨迹，不懂环境接口、沙箱、任务课程与数据污染</h3><p><strong>表现</strong>：环境不可复现或随机性失控，任务难度与训练目标不匹配；rollout 数据没有 schema/版本，训练集与评测集重叠，只保留成功轨迹导致多样性坍缩。</p><p><strong>补救</strong>：补 RLE-C22–RLE-C26，写状态/重置/终止/确定性契约，设计沙箱与任务生成课程，做轨迹筛选、回放、去重与污染审计。</p></article>
+        <article class="career-card"><h3>断层 5：会多卡起任务，不懂训练器—rollout 分离、异步滞后、并行/显存与数值一致性</h3><p><strong>表现</strong>：吞吐上不去或提速后质量下降；说不清权重同步、策略滞后与离策略修正、推理引擎与训练器 logprob 差异、低精度误差、长尾 rollout 调度、检查点与容错。</p><p><strong>补救</strong>：补 RLE-C27–RLE-C34，画同步/异步架构与数据流，估算 rollout/训练时间与显存/通信，测量 staleness、KL 与吞吐长尾，做数值一致性对照。</p></article>
+        <article class="career-card"><h3>断层 6：会看训练/榜单曲线，不懂泛化统计、归因、Agentic/安全与领域迁移边界</h3><p><strong>表现</strong>：只盯训练集或单一 benchmark；不做 seen/unseen、置信区间、污染检查、预算匹配消融；把训练环境成功率当线上能力；把多轮/多智能体/安全约束/控制场景的失败归因于“模型不行”。</p><p><strong>补救</strong>：补 RLE-C35–RLE-C54，设计 held-out/OOD 评估、统计功效与消融，诊断熵坍缩/多样性下降/能力回退，验证 Agent 环境与线上差异，补约束 RL、可扩展监督与训练审计；领域扩展按方向选修。</p></article>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>知识主题的直接先修示例</h2><small>能力图背后是真实主题依赖；完整图见知识地图</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>知识主题</th><th>直接先修主题</th><th>说明</th></tr></thead>
+          <tbody>
+            {anchorTopics.map((id) => (
+              <tr>
+                <th scope="row"><a href={topicHref(id)}>{topicTitle(id)}</a></th>
+                <td><div class="chip-row">{topic(id).requires.length ? topic(id).requires.map((r) => <a href={topicHref(r)}>{topicTitle(r)}</a>) : <span>无（入口主题）</span>}</div></td>
+                <td>{topic(id).requires.length ? '见能力模型' : '可直接进入'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="career-note">全部 {s.topics} 个岗位相关主题的完整先修、关联与知识单元见 <a href={url('learn/')}>全站知识地图</a>；数据校验脚本会检查主题引用存在、无环且阶段顺序正确。</p>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('roadmap')}>学习路线</a> <a href={careerHref('outcomes')}>学习成果</a> <a href={careerHref('matrix')}>能力矩阵</a>
+    </aside>
+  </div>
+</Shell>

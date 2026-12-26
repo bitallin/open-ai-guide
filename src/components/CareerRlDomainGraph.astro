@@ -1,0 +1,59 @@
+---
+const nodes = [
+  { id: 'rl-foundations', label: '形式化', x: 10 },
+  { id: 'policy-optimization', label: '算法族', x: 155 },
+  { id: 'reward-credit', label: '奖励信用', x: 300 },
+  { id: 'env-rollout-data', label: '环境数据', x: 445 },
+  { id: 'rl-systems-scaling', label: 'RL 系统', x: 590 },
+  { id: 'eval-generalization', label: '评估泛化', x: 735 },
+  { id: 'agentic-multi', label: 'Agentic', x: 880 },
+  { id: 'domain-extensions', label: '领域扩展', x: 1025 },
+  { id: 'safety-governance', label: '安全治理', x: 1170 },
+]
+const w = 115
+const center = (x: number) => x + w / 2
+const arcs: Array<[number, number, number]> = [
+  [67.5, 212.5, 248], [67.5, 357.5, 280], [67.5, 502.5, 302], [67.5, 1227.5, 326],
+  [212.5, 357.5, 252], [212.5, 502.5, 276], [212.5, 647.5, 300], [212.5, 1082.5, 322],
+  [357.5, 502.5, 268], [357.5, 647.5, 290], [357.5, 937.5, 306], [357.5, 1227.5, 326],
+  [502.5, 647.5, 274], [502.5, 937.5, 302], [502.5, 1082.5, 314], [502.5, 1227.5, 328],
+  [647.5, 792.5, 268], [647.5, 937.5, 286], [647.5, 1082.5, 304], [647.5, 1227.5, 318],
+  [792.5, 937.5, 284], [792.5, 1082.5, 300], [792.5, 1227.5, 314],
+  [937.5, 1082.5, 290], [937.5, 1227.5, 304],
+  [1082.5, 1227.5, 286],
+]
+---
+
+<figure class="career-graph">
+  <svg viewBox="0 0 1300 360" role="img" aria-labelledby="rl-graph-title rl-graph-desc">
+    <title id="rl-graph-title">强化学习工程师能力领域依赖图</title>
+    <desc id="rl-graph-desc">主干从数学基础与问题形式化依次流向策略优化算法族、奖励/验证器与信用分配、环境/Rollout 与 RL 数据、RL 训练系统与扩展、泛化评估与实验科学、Agentic 与多智能体、领域扩展、安全治理；虚线表示跨领域依赖：形式化到奖励、环境与安全，算法族到奖励、环境、系统、评估与领域扩展，奖励信用到评估、Agentic 与安全，环境数据到系统、评估、Agentic 与安全，RL 系统到评估，评估泛化到 Agentic 与安全，Agentic 到安全，领域扩展到安全。</desc>
+    <defs>
+      <marker id="rl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker>
+    </defs>
+    <g class="career-graph-edges" fill="none" stroke="currentColor" stroke-width="1.8" marker-end="url(#rl-arrow)">
+      {nodes.slice(0, -1).map((n, i) => (
+        <line x1={n.x + w} y1="104" x2={nodes[i + 1].x - 4} y2="104" />
+      ))}
+      {arcs.map(([x1, x2, y]) => (
+        <path d={`M${x1} 168 C${x1} ${y}, ${x2} ${y}, ${x2} 172`} stroke-dasharray="6 5" />
+      ))}
+    </g>
+    <g class="career-graph-nodes">
+      {nodes.map((n) => (
+        <g>
+          <rect x={n.x} y="72" width={w} height="64" rx="12" />
+          <text x={center(n.x)} y="97" text-anchor="middle" class="node-title">{n.label}</text>
+          <text x={center(n.x)} y="116" text-anchor="middle" class="node-id">{n.id}</text>
+        </g>
+      ))}
+    </g>
+    <g class="career-graph-legend">
+      <line x1="16" y1="344" x2="56" y2="344" stroke="currentColor" stroke-width="1.8" />
+      <text x="64" y="348">相邻领域主干</text>
+      <line x1="210" y1="344" x2="250" y2="344" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 5" />
+      <text x="258" y="348">跨领域依赖（部分主要路径，完整边见下表）</text>
+    </g>
+  </svg>
+  <figcaption>按学习阶段排列的领域主干与跨领域连接；箭头表示“先学左边，再到右边”。领域扩展包含控制/机器人、游戏搜索、生成式 RL 与工业决策，可与安全治理并行学习。</figcaption>
+</figure>

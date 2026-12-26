@@ -6,11 +6,11 @@
 
 | 入口 | 内容 |
 | --- | --- |
-| [知识地图](src/pages/learn/index.astro) | 六个领域 → 25 个方向 → 228 个知识主题 → 1,017 个知识单元，含先修、关联、来源与建设状态 |
+| [知识地图](src/pages/learn/index.astro) | 六个领域 → 25 个方向 → 228 个知识主题 → 1,022 个知识单元，含先修、关联、来源与建设状态 |
 | [技术演进](src/data/knowledge/storylines.json) | 每个方向一条九阶段演进主线：背景、理论、早期方法、瓶颈、突破、分化、主流、前沿与开放问题，保留并行路线 |
 | [岗位路径](src/data/knowledge/paths.json) | 17 条岗位学习路径：先修闭包、阶段必学与掌握标准、进阶、前沿、面试重点与分级标准 |
-| [岗位指南](src/pages/careers/index.astro) | 面向大模型预训练工程师、Agent 应用工程师、Agent Harness 工程师、Agent Infra 工程师、大模型数据工程师与大模型后训练工程师的六份完整职业指南：能力模型、知识树、演进、先修图、多条路线、能力矩阵、36 道面试题与研究前沿 |
-| [研究资料](src/data/knowledge/sources.json) | 1,580 条可追溯的课程、原始论文、综述、教材、技术报告、官方文档、法条与治理标准 |
+| [岗位指南](src/pages/careers/index.astro) | 面向大模型预训练工程师、Agent 应用工程师、Agent Harness 工程师、Agent Infra 工程师、大模型数据工程师、大模型后训练工程师与强化学习工程师的七份完整职业指南：能力模型、知识树、演进、先修图、多条路线、能力矩阵、36 道面试题与研究前沿 |
+| [研究资料](src/data/knowledge/sources.json) | 1,590 条可追溯的课程、原始论文、综述、教材、技术报告、官方文档、法条与治理标准 |
 | [工程实践](src/content/docs/practice/) | 从零训练小型 GPT、构建可恢复 Agent 两套 CPU 离线实验 |
 
 站点构建后从 `/learn/`、`/storylines/`、`/paths/`、`/careers/`、`/resources/`、`/coverage/` 进入。覆盖与缺口报告见 [coverage](src/pages/coverage.astro) 页面与 [docs/engineering/phase-4.md](docs/engineering/phase-4.md)。
@@ -53,6 +53,8 @@ npm run preview
 | [21 Agent Infra 职业指南](docs/design/21-agent-infra-career-guide.md) | Agent Infra 工程师指南的数据模型、页面结构、能力模型与验收方式 |
 | [22 大模型数据工程师职业指南](docs/design/22-data-engineer-career-guide.md) | 大模型数据工程师指南的数据模型、页面结构、能力模型、知识缺口补齐与验收方式 |
 | [23 大模型后训练工程师职业指南](docs/design/23-posttrain-career-guide.md) | 大模型后训练工程师指南的数据模型、页面结构、能力模型、知识缺口补齐与验收方式 |
+| [24 强化学习工程师职业指南](docs/design/24-rl-career-guide.md) | 强化学习工程师指南的数据模型、页面结构、能力模型、知识缺口补齐与验收方式 |
+| [强化学习工程师职业指南验收报告](docs/careers/rl-engineer/final-report.md) | 覆盖清单、验收证据、真实缺口、后续维护与维护规则 |
 | [大模型后训练工程师职业指南验收报告](docs/careers/posttrain-engineer/final-report.md) | 覆盖清单、验收证据、真实缺口、后续维护与 87 端口部署 |
 | [大模型数据工程师职业指南验收报告](docs/careers/data-engineer/final-report.md) | 覆盖清单、验收证据、真实缺口、后续维护与 87 端口部署 |
 | [Agent Infra 职业指南验收报告](docs/careers/agent-infra-engineer/final-report.md) | 覆盖清单、验收证据、真实缺口与后续维护 |

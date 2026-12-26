@@ -37,7 +37,7 @@
 
 ## 页面结构
 
-`/careers/` 当时为双指南入口（现为六指南入口，见 [20 号文档](20-agent-harness-career-guide.md)、[21 号文档](21-agent-infra-career-guide.md)、[22 号文档](22-data-engineer-career-guide.md) 与 [23 号文档](23-posttrain-career-guide.md)）；`/careers/agent-app-engineer/` 有 11 个章节页面：
+`/careers/` 当时为双指南入口（现为七指南入口，见 [20 号文档](20-agent-harness-career-guide.md)、[21 号文档](21-agent-infra-career-guide.md)、[22 号文档](22-data-engineer-career-guide.md)、[23 号文档](23-posttrain-career-guide.md) 与 [24 号文档](24-rl-career-guide.md)）；`/careers/agent-app-engineer/` 有 11 个章节页面：
 
 1. 岗位全景（`/`）
 2. 能力模型（`competency/`）

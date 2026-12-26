@@ -40,7 +40,7 @@
 
 ## 页面结构
 
-`/careers/` 当时为**四指南**入口（预训练、Agent 应用、Agent Harness、Agent Infra；现为六指南，新增见 [22 号文档](22-data-engineer-career-guide.md) 与 [23 号文档](23-posttrain-career-guide.md)）；`/careers/agent-infra-engineer/` 有 11 个章节页面：
+`/careers/` 当时为**四指南**入口（预训练、Agent 应用、Agent Harness、Agent Infra；现为七指南，新增见 [22 号文档](22-data-engineer-career-guide.md)、[23 号文档](23-posttrain-career-guide.md) 与 [24 号文档](24-rl-career-guide.md)）；`/careers/agent-infra-engineer/` 有 11 个章节页面：
 
 1. 岗位全景（`/`）
 2. 能力模型（`competency/`）

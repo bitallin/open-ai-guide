@@ -1,0 +1,2676 @@
+{
+  "updated": "2026-12-26",
+  "importanceDefinitions": {
+    "must": {
+      "title": "必学",
+      "definition": "所有强化学习工程师在独立工作前都应达到。缺失会直接导致目标错位、梯度/方差分析失真、奖励被 hack、训练不可复现、系统不稳定或评估结论不可信。"
+    },
+    "focus": {
+      "title": "重点",
+      "definition": "区分普通执行者与高级工程师的主战场。要求理解机制，并能在 L3 独立设计、权衡与复盘，例如组相对优化、异步 RL、泛化评估、环境规模化与多智能体训练。"
+    },
+    "advanced": {
+      "title": "进阶",
+      "definition": "面向高级/专家或特定方向（如博弈搜索、世界模型、生成式控制）。用于判断新方向是否值得试点，不要求初级全覆盖。"
+    },
+    "elective": {
+      "title": "选修",
+      "definition": "按团队方向选择：连续控制/机器人、推荐与定价、多模态生成或工业决策。用于形成个人差异化，不作为统一门槛。"
+    }
+  },
+  "levels": [
+    {
+      "id": "L1",
+      "name": "起步",
+      "alias": "初级 / 校招 / 转岗初期",
+      "scope": "在明确任务与评审下实现与验证单个 RL 组件：小规模 MDP/bandit 与 PPO/GRPO/DPO 复现、rollout 与数据统计、奖励/验证器测试、评估与日志分析；理解策略梯度、优势、KL、熵、比值与置信区间。",
+      "autonomy": "按任务与实验清单执行，能复现并报告；遇到训练发散、指标异常、权限越界或不确定时主动上报，不独立决定目标、奖励与发布。",
+      "deliverable": "可复现的小规模 RL 实验与消融、rollout/数据质量统计、奖励/验证器测试报告、训练曲线与失败分析。",
+      "evidence": "能手推 REINFORCE/GAE/PPO/GRPO 核心公式并解释变量；能在小环境复现 PPO 与 GRPO 风格训练，报告 KL、熵、长度、方差与置信区间。",
+      "boundary": "不独立承担生产 RL 运行配方、奖励规范、安全边界或发布决定。"
+    },
+    {
+      "id": "L2",
+      "name": "独立",
+      "alias": "独立工程师 / 模块 Owner",
+      "scope": "独立负责一个 RL 模块或训练阶段：策略优化配方与消融、奖励/验证器与信用分配、环境与 rollout、单机/多机 RL 训练任务、某一任务域的评估与泛化审计。",
+      "autonomy": "能独立提出假设、设计对照实验、修改训练/评估代码、解释曲线并做出阶段内取舍；能诊断常见不稳定、奖励作弊与数据泄漏；在跨团队目标上给建议。",
+      "deliverable": "可复现 RL 配方与配置、版本化奖励/验证器/环境、rollout 与数据管线、对照/消融报告、阶段检查点与上线建议。",
+      "evidence": "能交付一个通过评估与回归门禁的 RL 训练阶段；能解释增益来自算法、数据、奖励还是系统；能定位奖励过优化、熵坍缩、长度漂移与环境分布差异。",
+      "boundary": "在既定目标、预算与安全规范内工作；不单独定义价值冲突、奖励规范、安全风险接受与发布门槛。"
+    },
+    {
+      "id": "L3",
+      "name": "高级",
+      "alias": "高级工程师 / 技术负责人",
+      "scope": "设计端到端 RL 训练与评估体系：策略优化家族选择、奖励/验证器与防作弊体系、环境规模化、异步解耦训练系统、泛化与 scaling 实验、Agentic/多智能体训练；主导故障复盘与成本优化。",
+      "autonomy": "能在模糊问题中定义目标、拆解实验与预算，联动后训练、Infra、数据/环境、评估与安全团队；在不完整证据下做可回滚决策并安排试点。",
+      "deliverable": "跨阶段 RL 配方与实验计划、奖励/验证器/环境平台、异步 RL 架构与容量规划、评估矩阵与门禁、事故复盘与团队方法沉淀。",
+      "evidence": "能用消融证明算法/系统贡献、识别并修复 reward hack 或异步失稳、把新方法从原型推到生产并量化吞吐、稳定性、泛化与风险。",
+      "boundary": "对技术方案与证据负责；风险接受、价值裁决与合规结论仍需与安全/产品/法务共同签署。"
+    },
+    {
+      "id": "L4",
+      "name": "专家",
+      "alias": "资深专家 / 方向负责人",
+      "scope": "定义 RL 训练方法学、奖励与泛化标准、安全 RL 与扩展协议；在能力、稳定性、成本与风险间做长期取舍，推动 scaling 规律、可扩展监督、自博弈与持续学习等新范式。",
+      "autonomy": "在高度不确定与资源约束下设定研究方向、实验标准与投资优先级；能对组织/领域级问题给出可检验判断并组织验证。",
+      "deliverable": "组织级 RL 方法学与评估标准、跨团队技术战略、关键能力/安全能力的验证与落地、人才与团队能力建设。",
+      "evidence": "能给出被独立复现或生产采用的原则/方法/标准；能预测并解释新范式的边界、失败模式与治理要求。",
+      "boundary": "技术判断影响政策但不替代治理主体；需显式说明不确定性、价值冲突与长期风险。"
+    }
+  ],
+  "ratingScale": [
+    {
+      "value": 0,
+      "label": "不要求",
+      "meaning": "该级别无需具备，了解名词即可。"
+    },
+    {
+      "value": 1,
+      "label": "认知",
+      "meaning": "能解释是什么、为什么重要，能在提示下识别相关风险。"
+    },
+    {
+      "value": 2,
+      "label": "应用",
+      "meaning": "能独立在具体任务中正确使用，完成分析、实现或决策支持。"
+    },
+    {
+      "value": 3,
+      "label": "主导",
+      "meaning": "能设计方法、处理边界与冲突，对跨模块结果负责并指导他人。"
+    },
+    {
+      "value": 4,
+      "label": "引领",
+      "meaning": "能定义标准、判断长期方向，在组织或领域层面解决开放问题。"
+    }
+  ],
+  "domains": [
+    {
+      "id": "rl-foundations",
+      "title": "数学基础与问题形式化",
+      "short": "形式化",
+      "question": "如何把真实任务写成 MDP/POMDP 或序列 bandit，定义回报、约束与 KL 目标，并用策略梯度与离策略估计建立可分析的训练目标？",
+      "summary": "强化学习工程师的第一层能力不是记算法名，而是把任务、环境、目标、约束与数据分布写成可推导的对象。错误的形式化会直接导致奖励错位、方差失控或把系统问题误判为算法问题。本领域覆盖 MDP/POMDP、回报与风险、序列生成到 MDP/bandit 的映射、策略梯度定理、基线/优势、重要性采样与 GAE 的偏差—方差分解。",
+      "modules": [
+        {
+          "id": "mdp-objective",
+          "title": "MDP、回报与目标",
+          "question": "状态、动作、转移、奖励、折扣与观测如何定义？序列生成应建模为 token 级 MDP 还是整段 bandit？",
+          "capabilities": [
+            {
+              "id": "RLE-C01",
+              "title": "MDP/POMDP 与序列决策形式化",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.foundations",
+                "agt.found.decision",
+                "fnd.math.probability"
+              ],
+              "statement": "能把任务写成状态、动作、转移、奖励、折扣/终止与观测，区分 MDP 与 POMDP，并判断把任务近似为上下文 bandit、token 级 MDP 或单步决策会丢失什么。",
+              "objective": "为数学推理、代码生成、工具调用与连续控制各写一份形式化：状态/观测、动作粒度、转移由谁决定、奖励何时给出、折扣与终止条件、部分可观测来源，并说明近似代价。",
+              "check": "给定“多轮工具调用”和“整段答案打分”两个任务，写出 MDP 与 bandit 两种建模的状态、动作、奖励位置、轨迹长度与策略输入，并指出哪种估计器的方差更低、偏差来自哪里。",
+              "failure": "把 LLM 生成直接当单步 bandit 却讨论 token 级信用分配；忽略工具/环境状态使 MDP 状态不完整，或把终止/截断混淆导致回报计算错误。",
+              "questions": [
+                "F01"
+              ]
+            },
+            {
+              "id": "RLE-C02",
+              "title": "回报、折扣、风险与约束目标",
+              "importance": "must",
+              "rating": [
+                2,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "core.rl.foundations",
+                "core.rl.theory",
+                "agt.found.decision"
+              ],
+              "statement": "能定义有限/无限时程回报、折扣因子、平均奖励与截断处理，区分期望回报、风险敏感目标与带约束目标（如安全/成本预算），并解释它们对策略行为的影响。",
+              "objective": "为一个带预算与安全约束的 Agent 任务写出约束 MDP 目标（最大化回报 subject to 成本/违规约束），说明拉格朗日乘子、折扣、截断偏差与风险度量的取舍。",
+              "check": "给定每回合最大步数、超时截断、成本上限与安全违规惩罚，写出未折扣/折扣回报与约束形式，计算一个短轨迹的回报并指出 bootstrapping 在截断处何时有偏。",
+              "failure": "折扣因子随意设置导致短视或远期信号过弱；把超时截断当真实终止；把安全要求写成固定惩罚却不检查约束是否满足与可被绕过。",
+              "questions": [
+                "F01"
+              ]
+            },
+            {
+              "id": "RLE-C03",
+              "title": "生成过程映射为 MDP/序列 bandit 与 KL 正则目标",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.llm-rl",
+                "core.rl.policy-gradient",
+                "core.posttrain.rlhf"
+              ],
+              "statement": "能把自回归生成写成 token 级 MDP（状态为前缀、动作为下一 token）或整段 bandit，写出 KL 正则化目标、参考策略与奖励的位置，并解释两种建模对优势估计、信用分配与实现的影响。",
+              "objective": "为 RLHF/RLVR 写出带参考策略 KL 的目标，推导其闭式最优策略形式，并说明 token 级 KL 惩罚、序列级奖励、长度归一化与 bandit 近似之间的差异。",
+              "check": "写出 max E_{y~π}[r(x,y) − β KL(π(·|x)‖π_ref(·|x))] 的 token 展开与最优解；说明何时可以只用序列奖励、何时必须用 token 级 KL/优势，以及 β 改变时策略与数据分布如何变化。",
+              "failure": "把 KL 惩罚只加在终止处或漏掉参考策略；把整段奖励直接复制到所有 token 却忽略长度与因果；说不清 bandit 近似何时会低估探索/信用分配需求。",
+              "questions": [
+                "F01",
+                "P01",
+                "D02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pg-estimation",
+          "title": "策略梯度与离策略估计",
+          "question": "策略梯度定理成立的条件是什么？基线、优势、自举、重要性采样与 GAE 如何交换偏差、方差与样本效率？",
+          "capabilities": [
+            {
+              "id": "RLE-C04",
+              "title": "策略梯度定理、基线/优势与方差",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.rl.policy-gradient",
+                "core.rl.theory",
+                "fnd.math.information",
+                "fnd.math.probability"
+              ],
+              "statement": "能推导策略梯度定理与 REINFORCE 估计，解释基线为何不改变期望梯度却能降低方差，区分回报、Q、价值、优势与 GAE，并分析动作分布、轨迹长度与奖励尺度对梯度方差的影响。",
+              "objective": "手推 REINFORCE-with-baseline 与 actor-critic 梯度，推导最优基线（常数/状态相关）的方差最小化形式，并用方差分解解释为什么长序列与稀疏奖励需要优势估计。",
+              "check": "给定一个两动作 bandit 或小 MDP，计算带与不带基线的梯度方差，证明基线不改变期望；解释 log-prob 梯度、reward-to-go、优势与熵正则项各自的作用。",
+              "failure": "把“加 baseline 会改变梯度方向”当结论；把 critic 偏差与高方差混为一谈；在稀疏奖励下只用原始回报导致梯度几乎全零或方差爆炸。",
+              "questions": [
+                "F02",
+                "D01"
+              ]
+            },
+            {
+              "id": "RLE-C05",
+              "title": "离策略修正、重要性采样与 GAE 偏差—方差",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.policy-gradient",
+                "core.rl.theory",
+                "core.rl.offline",
+                "core.rl.llm-rl"
+              ],
+              "statement": "能推导重要性采样与离策略策略梯度的比值、方差随步长指数增长的原因，区分 on-policy 近似与真正的 off-policy 修正，解释 GAE 的 λ 如何控制偏差—方差、以及 token 级与序列级估计的差异。",
+              "objective": "指出 GAE(λ) 在 LLM RL 中裁剪/归一化与自举的细节，构造一个异步采样/旧策略数据场景，判断使用旧数据是否需要校正以及比值/裁剪/拒绝采样的取舍。",
+              "check": "手推重要性采样加权后的策略梯度、说明 ESS（有效样本量）和比值方差公式；给出 λ=0/1 的偏差—方差对比，并解释 GAE 在轨迹截断与终止时的处理。",
+              "failure": "把重要性采样当作“免费复用旧数据”；忽略 token 连乘方差导致长序列梯度爆炸；把 GAE 的 λ 当作算法超参而不理解它与自举步长的关系。",
+              "questions": [
+                "F03",
+                "P05"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "policy-optimization",
+      "title": "策略优化算法族",
+      "short": "算法族",
+      "question": "PPO、TRPO、GRPO、GSPO/DAPO、DPO 与 DQN/离线方法各自优化什么？它们在 LLM、控制与离线数据上何时有效、何时失效？",
+      "summary": "本领域覆盖在线策略优化（PPO/TRPO、信任域与 KL）、LLM 原生组相对优化（GRPO、GSPO、DAPO、Dr. GRPO）、偏好/离线优化（DPO 家族、离线 RL、OPE）以及经典值方法与连续控制。重点不是背更新式，而是能把损失函数与数据分布、方差、长度偏差和稳定性联系起来。",
+      "modules": [
+        {
+          "id": "online-policy-opt",
+          "title": "在线策略优化与信任域",
+          "question": "PPO/TRPO 的 clip 或 KL 约束如何限制分布漂移？熵、长度与损失归一化如何改变梯度？",
+          "capabilities": [
+            {
+              "id": "RLE-C06",
+              "title": "PPO/TRPO 目标、信任域与实现细节",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.rl.algorithms",
+                "core.rl.policy-opt",
+                "core.posttrain.rlhf",
+                "core.rl.theory"
+              ],
+              "statement": "能写出 PPO clip 目标、TRPO 信任域/性能差下界与 KL 惩罚的等价关系，解释 ratio、clip 范围、GAE、多 epoch 更新、mini-batch 与 value loss 的实现细节，并诊断裁剪比例、KL 与奖励曲线。",
+              "objective": "复现一个小规模 PPO（CartPole 或 bandit/LM bandit），说明 clip、GAE、advantage normalization、value clip 与 entropy bonus 各自影响；能解释 TRPO 为何更贵、PPO 为何成为默认。",
+              "check": "手推 PPO 梯度在 ratio 落在裁剪区间外时为零的条件；解释多 epoch 更新为什么会让样本变旧，给出 KL/裁剪比例/熵/长度四类监控指标与阈值判断。",
+              "failure": "只会调库把 PPO 当黑盒；把 clip 当作硬约束保证策略不变太远；忽略 value loss、advantage 归一化与多 epoch 造成的 on-policy 假设破坏。",
+              "questions": [
+                "F04",
+                "D03"
+              ]
+            },
+            {
+              "id": "RLE-C07",
+              "title": "KL 控制、裁剪与损失归一化设计空间",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.policy-opt",
+                "core.rl.theory",
+                "core.rl.rlvr",
+                "core.rl.llm-rl"
+              ],
+              "statement": "能比较 KL 惩罚、KL 裁剪、PPO clip、序列级比值与固定/自适应 KL 系数的偏差与稳定性；理解 token 级损失按序列长度平均/求和、全局 token 平均与按样本平均如何引入长度偏差。",
+              "objective": "为一个长链推理任务设计 KL 与损失归一化方案：选择 KL 估计器（k1/k2/k3）、β 取值与自适应策略、序列/ token 级平均方式，并说明对长度与熵的影响。",
+              "check": "写出至少三种聚合方式对同一 batch 的梯度权重，比较短/长回答的权重差异；解释为什么 DAPO 的 clip-higher/解耦裁剪与 Dr. GRPO 的长度/标准差修正会改变稳定性。",
+              "failure": "只把 KL 系数当“防跑偏旋钮”而不看估计器方差；按 token 平均导致长回答梯度占比过高；忽略序列级比值与 token 级比值的方差和梯度权重差异。",
+              "questions": [
+                "F04",
+                "D03",
+                "P03"
+              ]
+            },
+            {
+              "id": "RLE-C08",
+              "title": "熵、长度与探索正则的动力学",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.theory",
+                "core.rl.rlvr",
+                "core.reasoning.rl",
+                "core.rl.credit"
+              ],
+              "statement": "能解释熵坍缩、响应变短/变长、重复与多样性下降如何由奖励、KL、裁剪、温度、优势归一化和数据分布共同导致，并能区分“收敛正常”与“探索消失”的病理。",
+              "objective": "为一次 RLVR 训练设计熵/长度/多样性监控与干预顺序：数据难度与采样温度、熵正则/熵奖励、clip-higher、优势归一化、动态采样、课程与早停，并预测副作用。",
+              "check": "给定 reward、KL、entropy、length、pass@k 与重复率曲线，判断是长度偏置、熵坍缩还是奖励作弊；写出一个最小干预实验并说明它如何改变梯度方差或探索。",
+              "failure": "看到熵下降就一律加熵奖励；把“回答变长”只归因于长度奖励；不区分训练集奖励与 held-out pass@k/多样性的不同走向。",
+              "questions": [
+                "P03",
+                "S01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "llm-native-opt",
+          "title": "LLM 原生组相对与序列级优化",
+          "question": "GRPO 为什么能去掉 critic？GSPO/DAPO/Dr. GRPO 修正了什么？在线偏好优化与 DPO 如何选择？",
+          "capabilities": [
+            {
+              "id": "RLE-C09",
+              "title": "GRPO 组相对优势与无 critic 目标",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.rl.policy-opt",
+                "core.rl.rlvr",
+                "core.posttrain.rlhf",
+                "core.rl.llm-rl"
+              ],
+              "statement": "能推导 GRPO 的组内奖励标准化优势、无 critic 目标与 PPO 的差异，解释组大小、奖励同质性（全对/全错）、标准差为零、长度与 KL 项对梯度的影响，并知道何时需要 critic/价值估计。",
+              "objective": "在数学/代码可验证奖励任务上实现并分析 GRPO 风格目标：组采样、组内归一化、token 级损失、KL 处理与多轮更新，比较不同组大小与奖励形状的方差。",
+              "check": "手推 GRPO 优势与梯度；给定一组全对或全错的奖励说明梯度为何为零，计算组大小与奖励标准差对优势尺度的影响，并提出动态采样/过滤或数据混合方案。",
+              "failure": "把 GRPO 当“不需要任何 baseline/价值”的万能替换；忽略全对/全错组的零梯度与组大小方差；组内归一化后仍按 token 平均导致长度偏置。",
+              "questions": [
+                "P02",
+                "D04"
+              ]
+            },
+            {
+              "id": "RLE-C10",
+              "title": "GSPO、DAPO、Dr. GRPO 等序列级与去偏变体",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.policy-opt",
+                "core.rl.theory",
+                "core.rl.rlvr",
+                "core.reasoning.rl"
+              ],
+              "statement": "能比较 token 级与序列级重要性比值（GSPO）、解耦裁剪与 clip-higher（DAPO）、长度与标准差去偏（Dr. GRPO）、Flat-RLVR 等变体的动机、偏差/方差与适用条件，避免把预印本结论当定论。",
+              "objective": "为 MoE/长序列/多轮任务选择比值粒度与裁剪/归一化方案，写出消融设计：序列级 vs token 级、clip-higher、动态采样、长度归一化，并预注册成功与停止标准。",
+              "check": "解释 GSPO 序列几何平均比值为什么降低方差又引入长度相关梯度；说明 DAPO 的四个改动分别修复什么问题；判断一个“新变体收益”是否可能来自基线不公平或超参不同。",
+              "failure": "把 DAPO/GSPO/Dr. GRPO 的名字当知识点背，却说不出各自修正的偏差来源；把不同实现的超参、数据与基线混在一起比较；在 MoE 下忽略路由/数值对 token 级比值的影响。",
+              "questions": [
+                "P02",
+                "D04",
+                "FU01"
+              ]
+            },
+            {
+              "id": "RLE-C11",
+              "title": "在线偏好优化与迭代 DPO/自博弈变体",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "core.posttrain.dpo",
+                "core.rl.offline",
+                "core.posttrain.rlhf",
+                "core.rl.policy-opt"
+              ],
+              "statement": "能解释 DPO 的闭式推导与离线偏好假设，比较 IPO/KTO/ORPO/SimPO 与在线/迭代/自博弈变体的数据分布、正则与反馈来源，判断何时用 DPO 类离线方法、何时必须在线 RL。",
+              "objective": "为一个偏好对齐目标设计 DPO vs 在线 PPO/GRPO 的对照实验：数据来源、参考策略更新、偏好覆盖、KL 控制、长度偏差与评估指标，并说明何时迭代 DPO 会偏离真实目标。",
+              "check": "推导 DPO 损失并指出其假设（BT 偏好、参考策略支撑、离线数据）；解释在线/迭代 DPO 与 self-play 偏好如何改变数据分布，以及为什么离线 DPO 可能过度优化有限偏好集。",
+              "failure": "把 DPO 当作“更强的 RLHF”而不理解离线覆盖与参考策略固定问题；忽略偏好数据长度/位置偏差；用离线胜率代替独立评估就宣称对齐成功。",
+              "questions": [
+                "P01",
+                "D02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "value-offline-control",
+          "title": "值方法、连续控制与离线 RL",
+          "question": "DQN/双 Q/回放/目标网络解决什么？离线 RL 为何会高估？连续控制与业务决策如何做离线评估？",
+          "capabilities": [
+            {
+              "id": "RLE-C12",
+              "title": "DQN、双 Q、经验回放与目标网络",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "core.rl.algorithms",
+                "core.rl.foundations",
+                "core.rl.theory"
+              ],
+              "statement": "能解释 Q-learning 的 TD 目标、DQN 的经验回放与目标网络、双 Q/双决斗与过估计问题，说明 deadly triad 与值函数逼近的发散风险，并判断何时值方法比策略梯度更合适。",
+              "objective": "在小规模离散动作环境实现或分析 DQN：回放比例、目标网络更新、探索 ε、过估计与稳定性；比较 on-policy 策略梯度与 off-policy 值方法的样本效率与偏差。",
+              "check": "手推 DQN 的 TD 损失与目标网络梯度；构造一个 Q 值过估计的例子；解释为什么把离线数据直接喂给 DQN 会分布偏移，并说明与 LLM 值函数的区别。",
+              "failure": "把 Q 学习所有稳定性问题都归因于学习率；忽略回放数据分布、off-policy 偏差与过估计；在 LLM RL 中照搬 DQN 却不考虑动作空间与序列结构。",
+              "questions": [
+                "F06"
+              ]
+            },
+            {
+              "id": "RLE-C13",
+              "title": "连续控制：DDPG、TD3 与 SAC 与最大熵",
+              "importance": "elective",
+              "rating": [
+                1,
+                1,
+                2,
+                2
+              ],
+              "topics": [
+                "core.rl.algorithms",
+                "core.rl.credit",
+                "fnd.ml.optimization"
+              ],
+              "statement": "能比较确定性策略梯度（DDPG/TD3）与最大熵随机策略（SAC）的目标、稳定性技巧（目标策略平滑、延迟更新、双 critic、温度自适应）与样本效率，判断其在机器人/控制场景的适用边界。",
+              "objective": "为一个连续控制任务选择算法并写出目标函数与关键技巧；解释 SAC 的熵项与 RLHF 中熵正则的联系与差异；说明离线/在线微调的风险。",
+              "check": "写出 SAC 的 soft Q/V 目标与温度自动调节形式，解释 DDPG 为什么对超参敏感、TD3 的 clipped double Q 如何减少过估计；比较与 PPO 的样本效率。",
+              "failure": "把 DDPG/DDPG 类算法当通用默认；忽略动作尺度、奖励归一化与 replay 分布；说不清最大熵目标为何有助于探索与鲁棒性。",
+              "questions": [
+                "F06"
+              ]
+            },
+            {
+              "id": "RLE-C14",
+              "title": "离线 RL、分布偏移与离线策略评估（OPE）",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.offline",
+                "core.rl.theory",
+                "core.rl.algorithms",
+                "ev.res.experiment"
+              ],
+              "statement": "能解释离线 RL 的外推误差与分布偏移，比较 BC、BCQ、CQL、IQL、Decision Transformer 的约束方式，并用 IPS/DR/模型基估计做离线策略评估（OPE），说明 OPE 假设与置信区间。",
+              "objective": "为一个日志数据决策任务（推荐/定价/机器人）设计离线训练与 OPE 方案：行为策略、支持集/覆盖、保守程度、OPE 估计器与离线/在线门禁，避免高估未见动作。",
+              "check": "解释为什么在离线数据上最大化 Q 会高估 OOD 动作；比较 CQL 的保守惩罚与 BC 的支撑约束；写 IPS 与双重稳健估计器并说明其方差/偏差与行为策略重叠假设。",
+              "failure": "把离线 RL 当“无需仿真即可上线”的捷径；忽略行为策略覆盖与日志偏差；只报离线 Q 值或 OPE 点估计，不做置信区间与在线小流量验证。",
+              "questions": [
+                "F06",
+                "S06",
+                "FU02"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reward-credit",
+      "title": "奖励、验证器与信用分配",
+      "short": "奖励信用",
+      "question": "奖励与验证器如何设计、校准与防作弊？稀疏/长程/多轮任务中信用如何分配，探索如何保持？",
+      "summary": "强化学习的目标由奖励与验证器定义。LLM/Agent 场景的可验证奖励、过程奖励、偏好奖励与 LLM 裁判各有偏差与可被利用的漏洞；稀疏长程任务则需要过程奖励、回合级归因、探索与防退化。本领域覆盖奖励建模、验证器与裁判校准、奖励过优化与审计、稀疏信用分配、探索、过程奖励与多轮信用。",
+      "modules": [
+        {
+          "id": "reward-verifier",
+          "title": "奖励建模与验证器",
+          "question": "规则、单测、ORM/PRM、偏好模型与 LLM 裁判如何配合？如何审计奖励漏洞与过优化？",
+          "capabilities": [
+            {
+              "id": "RLE-C15",
+              "title": "规则/测试/ORM/PRM 与可验证奖励设计",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.rl.rlvr",
+                "core.reasoning.supervision",
+                "core.reasoning.verifier",
+                "core.reasoning.rl"
+              ],
+              "statement": "能设计可验证奖励（精确匹配、符号/数值验证、单元测试、执行器、形式化检查）与结果/过程监督（ORM/PRM），解释覆盖、误判、漏判、格式奖励与可被模型利用的捷径。",
+              "objective": "为数学、代码、工具调用与开放式任务各设计一套分层奖励：可验证主奖励、过程/步骤信号、格式/约束项与人工/裁判兜底，并写出验证器的测试集、误判率与版本管理。",
+              "check": "给定代码任务，写出隐藏测试、可见示例、执行沙箱与奖励函数的设计，指出模型可能如何 hack（硬编码、绕过测试、只满足格式）；给出误判率/覆盖率估计方法。",
+              "failure": "只写“用规则奖励”就说可验证；测试集与训练题重叠、可见测试被硬编码；把格式奖励占比过大导致内容质量下降；把 PRM 的步骤打分当真实正确率。",
+              "questions": [
+                "F05",
+                "S02",
+                "SD05"
+              ]
+            },
+            {
+              "id": "RLE-C16",
+              "title": "生成式奖励、rubric 与 LLM-as-a-Judge 校准",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "core.posttrain.reward",
+                "ev.eval.judge",
+                "core.reasoning.verifier",
+                "ev.eval.human"
+              ],
+              "statement": "能设计 rubric/生成式奖励与 LLM 裁判提示，识别位置、长度、自偏好、格式、风格与知识偏差，通过校准、随机化、多裁判与人工锚定估计裁判可靠性，并控制 reward hacking 风险。",
+              "objective": "为一个开放式任务设计 LLM judge/rubric 奖励：评分维度、锚点样例、位置交换、长度控制、裁判模型版本、人工抽检与与真实目标的相关性验证。",
+              "check": "给出一个会被裁判偏好利用的样例（如更长、更自信、更格式化的错误答案），说明如何用去偏与反例校准；计算裁判与人工一致性/Kappa 或相关系数并解释。",
+              "failure": "把 LLM judge 分数当金标准；不控制长度/位置/自偏好就让模型对着裁判优化；裁判版本升级后不重跑校准与历史对比。",
+              "questions": [
+                "F05",
+                "SD05"
+              ]
+            },
+            {
+              "id": "RLE-C17",
+              "title": "奖励过优化、reward hacking 与验证器审计",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.rl.theory",
+                "core.posttrain.reward",
+                "ev.safe.alignment",
+                "core.rl.rlvr"
+              ],
+              "statement": "能定义代理奖励与真实目标的失配，解释 Goodhart/奖励过优化、KL 预算与优化强度下的曲线，识别验证器/裁判/环境漏洞，并设计红队式奖励审计与防御。",
+              "objective": "为一个 RLVR/偏好训练设计奖励审计方案：held-out 真值、对抗探针、行为日志、奖励分解、人工抽检、早停/KL/集成、验证器版本与回滚，并写出发现后的修复路径。",
+              "check": "给定奖励上涨但人工评测下降，列出至少四种失配机制（验证器漏洞、格式/长度捷径、裁判偏差、数据泄漏）并给出区分实验与修复；解释 KL/早停/奖励集成为何只能缓解不能消除过优化。",
+              "failure": "把 reward 曲线当能力曲线；只在训练集验证器上看分数；发现 hack 后只调惩罚而不修复验证器与数据分布；忽略“多奖励冲突”导致的行为副产物。",
+              "questions": [
+                "F05",
+                "D05",
+                "S02",
+                "FU04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "credit-exploration",
+          "title": "信用分配、探索与长程任务",
+          "question": "稀疏长程奖励如何分摊到步骤/回合？探索何时消失？过程奖励与多轮信用如何避免被利用？",
+          "capabilities": [
+            {
+              "id": "RLE-C18",
+              "title": "稀疏奖励与长程信用分配",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.credit",
+                "core.rl.theory",
+                "core.reasoning.supervision",
+                "core.rl.agentic"
+              ],
+              "statement": "能分析稀疏/延迟奖励下方差与信用难以传播的原因，比较回报折扣、GAE、HER/重标注、过程奖励、回合级优势与课程式任务设计，并解释长时程下梯度信号衰减与样本效率。",
+              "objective": "为一个多步推理或长程 Agent 任务设计信用分配方案：过程信号何时可信、如何与结果奖励加权、如何避免过程奖励被刷、如何用 HER/子目标/分段回报缓解稀疏性。",
+              "check": "给定 50 步只成功一次的轨迹，计算蒙特卡洛回报与 GAE 的方差/偏差并说明为什么；设计一个分段/回合级奖励与一个过程奖励的对比实验和失败判据。",
+              "failure": "把最终结果奖励直接平均到所有步骤；用过程奖励替代真实结果且不测最终正确率；忽略长时程中的折扣衰减与截断偏差。",
+              "questions": [
+                "P04",
+                "S05"
+              ]
+            },
+            {
+              "id": "RLE-C19",
+              "title": "探索策略、内在动机与新颖性",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "core.rl.credit",
+                "core.rl.foundations",
+                "core.rl.algorithms",
+                "core.rl.rlvr"
+              ],
+              "statement": "能比较 ε-greedy、熵正则、随机网络蒸馏（RND）、计数/好奇心、噪声注入、温度与采样策略等探索机制，分析探索—利用取舍与在 LLM 中“多样性 vs 正确率”的对应。",
+              "objective": "为 RLVR 推理任务设计探索与多样性策略：温度/核采样、组大小、熵奖励/惩罚、新颖性过滤、数据难度课程与早停，并评估其对 pass@k、重复率与训练稳定性的影响。",
+              "check": "解释无探索时策略为何会锁定在低奖励模式；比较 RND/好奇心与熵正则在稀疏奖励下的作用；设计一个实验区分“探索不足”与“奖励信号太弱”。",
+              "failure": "把探索等同于提高温度（噪声不是探索策略）；看到多样性下降就盲目加熵导致正确率下降；在训练分布内多样但 OOD 全不泛化。",
+              "questions": [
+                "P04"
+              ]
+            },
+            {
+              "id": "RLE-C20",
+              "title": "多轮/回合级信用与过程奖励",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.credit",
+                "core.reasoning.supervision",
+                "core.rl.agentic",
+                "core.reasoning.rl"
+              ],
+              "statement": "能把多轮轨迹切分为回合/步骤，设计 turn-level 优势、过程奖励（PRM/步骤正确性/工具调用结果）与结果奖励的组合，解释步骤级标注成本、噪声、分布偏移与奖励聚合方式。",
+              "objective": "为一个多轮工具调用任务设计奖励聚合：每回合环境反馈、关键步骤正确性、工具参数合法性与最终结果；说明 step/turn/sequence 级优势如何计算及如何避免过程奖励被 exploit。",
+              "check": "给出一个第 3 步关键错误但最终猜对/第 5 步才成功的轨迹，比较结果奖励与过程奖励的梯度归因；设计 step-level PRM 的标注协议与一致性检查。",
+              "failure": "认为只给最终结果奖励就能在长对话中被学到；步骤奖励按 token 平均导致短步骤权重过高；不验证 PRM 校准就用其做优势估计。",
+              "questions": [
+                "P04",
+                "S05"
+              ]
+            },
+            {
+              "id": "RLE-C21",
+              "title": "偏好数据、Bradley–Terry 奖励模型与校准",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "core.posttrain.reward",
+                "core.rl.llm-rl",
+                "ev.eval.stats",
+                "core.posttrain.dpo"
+              ],
+              "statement": "能解释偏好数据采集与标注一致性、Bradley–Terry/Plackett–Luce 损失与奖励模型的校准/过优化，理解偏好数据偏差（长度、位置、标注者、模型自偏好）如何传入 RL 并设计去偏与验证。",
+              "objective": "为一个偏好奖励模型设计数据与评估：成对/多选标注协议、一致性、偏差审计、校准与 held-out 胜率，以及奖励模型作为 RL 信号的监控/集成/早停。",
+              "check": "写出 BT 损失与奖励差含义；解释奖励模型在训练分布外为何不可靠、如何用集成/惩罚/早停缓解；设计一个长度/位置偏差审计并计算置信区间。",
+              "failure": "把奖励模型输出当绝对质量；用与训练同源的偏好数据评估；忽略标注者一致性与奖励模型对长度/风格的捷径利用。",
+              "questions": [
+                "F05",
+                "P01"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "env-rollout-data",
+      "title": "环境、Rollout 与 RL 数据",
+      "short": "环境数据",
+      "question": "如何设计可复现、可验证、可规模化的环境与任务？rollout 怎样采样、存储、筛选与回放，才能支撑稳定训练而不污染评估？",
+      "summary": "RL 的“数据”由策略与环境交互产生。环境接口、沙箱、工具、任务难度、验证器与 rollout 编排共同决定策略能学到什么；轨迹数据又需要 schema、过滤、回放、混合与污染防护。本领域把环境工程、任务生成与 rollout 数据作为一等能力，而非训练的附属脚本。",
+      "modules": [
+        {
+          "id": "env-design",
+          "title": "环境设计与任务生成",
+          "question": "环境接口需要哪些不变量？沙箱与工具怎样提供安全、可验证的反馈？任务与难度如何规模化生成？",
+          "capabilities": [
+            {
+              "id": "RLE-C22",
+              "title": "环境接口、状态、重置与确定性",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.agentic",
+                "agt.found.world",
+                "sys.train.rl-infra",
+                "agt.harness.eval"
+              ],
+              "statement": "能定义环境的观测/动作/重置/终止接口，保证状态隔离、可复现、确定性或显式随机性、错误处理与超时语义，并解释接口设计如何影响并行采样、轨迹回放与训练稳定性。",
+              "objective": "为一个代码/网页/工具调用环境写接口契约：reset 返回、step 输入输出、终止/截断、随机种子、状态快照/恢复、超时/异常、并发隔离与日志字段，并说明不可违反的不变量。",
+              "check": "指出一个有状态环境中并发/重试导致的串状态 bug，并给出接口层面的修复（每 episode 隔离、幂等 reset、显式 seed、状态快照）；说明 nondeterminism 对复现和信用分配的影响。",
+              "failure": "把环境写成无状态函数却依赖全局变量；reset 不完整导致跨样本泄漏；忽略超时/截断语义使回报和终止混淆；日志缺字段无法复现失败轨迹。",
+              "questions": [
+                "SD02"
+              ]
+            },
+            {
+              "id": "RLE-C23",
+              "title": "沙箱、工具与可验证反馈环境",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.rl.agentic",
+                "core.reasoning.tools",
+                "ev.safe.agent",
+                "agt.harness.tools",
+                "core.reasoning.verifier"
+              ],
+              "statement": "能设计带沙箱执行、工具接口与验证器反馈的环境：权限/网络/文件系统隔离、执行超时与资源限制、工具 schema、可验证结果回传与防注入；区分可执行验证与文本裁判。",
+              "objective": "为一个代码生成或搜索任务构造安全环境：工具列表与参数校验、沙箱资源/权限、执行结果与错误反馈、验证器评分与隐藏测试、提示注入与数据外泄防护、失败轨迹审计。",
+              "check": "列出代码执行沙箱至少五类逃逸/滥用风险（网络、文件、进程、资源、注入）与对应控制；解释工具返回为什么应作为不可信观测进入上下文，以及如何避免环境泄露答案。",
+              "failure": "让模型在无隔离宿主上执行代码；工具输出直接拼进系统提示；把环境中的文件/数据库答案暴露给模型；沙箱失败当作模型失败计入奖励。",
+              "questions": [
+                "SD02",
+                "S03"
+              ]
+            },
+            {
+              "id": "RLE-C24",
+              "title": "任务生成、难度课程与领域随机化",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.agentic",
+                "core.rl.credit",
+                "agt.found.world",
+                "core.pretrain.mixture",
+                "ev.eval.dynamic"
+              ],
+              "statement": "能设计任务生成、难度分层、课程/自适应采样与领域随机化，平衡训练分布覆盖与难度信号，避免任务泄漏、分布单一和评测过拟合，并评估环境多样性对泛化的影响。",
+              "objective": "为一个数学/代码/工具任务族设计任务生成器与课程：难度参数、模板/语义变化、hold-out 任务族、难度估计与配额、动态调整策略及防泄漏规则。",
+              "check": "给定“训练集通过率 90% 但新题不涨”，判断是任务单一、难度过低、答案泄漏还是课程失衡；写一个难度/多样性采样方案与 held-out OOD 任务族定义。",
+              "failure": "用同一模板批量生成视为“丰富任务”；难度只按长度/表面特征分层导致伪难度；训练任务与评测任务同源或泄漏答案；课程只追高通过率而忽略探索。",
+              "questions": [
+                "SD02",
+                "FU03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "rollout-data",
+          "title": "Rollout 与轨迹数据",
+          "question": "rollout 的 on/off-policy 数据如何组织？轨迹如何筛选、回放与混合而不污染评估？",
+          "capabilities": [
+            {
+              "id": "RLE-C25",
+              "title": "Rollout 采样、on/off-policy 数据与轨迹 schema",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.rl.agentic",
+                "sys.train.rl-infra",
+                "core.rl.llm-rl",
+                "core.rl.theory"
+              ],
+              "statement": "能设计 rollout 批量、组采样、温度/采样策略、多轮截断与 token 级日志（logprob、版本、reward、mask、环境状态），区分 on-policy 数据与陈旧/异步数据，并定义可复现的轨迹 schema。",
+              "objective": "为一个 RLVR/Agent 训练写出 traj schema：prompt、策略版本、采样参数、token 级 logprob/KL、工具调用与观测、奖励分解、终止原因、长度/成本；说明哪些字段用于训练、审计与复现。",
+              "check": "给出一条多轮轨迹，标出可训练 token、mask（工具返回/系统/截断）、优势归属与策略版本；说明异步生成时为什么必须记录采样时的模型版本与 logprob。",
+              "failure": "丢失采样时 logprob 导致无法计算比值；把工具返回 token 计入策略损失；不记录策略版本/长度/终止原因，事后无法复现或诊断 off-policy。",
+              "questions": [
+                "SD01",
+                "SD03",
+                "S04"
+              ]
+            },
+            {
+              "id": "RLE-C26",
+              "title": "轨迹筛选、回放、数据混合与污染防护",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "core.rl.agentic",
+                "sys.train.data",
+                "ev.eval.dynamic",
+                "core.posttrain.sft",
+                "core.rl.rlvr"
+              ],
+              "statement": "能设计轨迹质量筛选（结果验证、步骤检查、奖励/长度/多样性过滤）、经验回放/缓存、数据混合与权重、防训练—评估泄漏与污染检查，并评估筛选取舍（质量 vs 覆盖、偏差 vs 利用）。",
+              "objective": "为一个包含成功/失败/混合轨迹的训练池设计筛选与回放：保留率、按难度/任务族分层、正负样本比例、陈旧数据比例、去重与 held-out 隔离、污染检测与版本快照。",
+              "check": "给定一个日志池，设计过滤器与统计：成功率、重复率、长度、来源/模型版本、泄漏检查；解释只保留成功轨迹为何会降低探索与泛化，以及失败/反思样本如何安全使用。",
+              "failure": "只按 reward 阈值过滤导致分布塌缩/多样性下降；训练集与评测集去重不彻底；回放陈旧策略数据却不做校正；数据混合未留版本快照无法复现。",
+              "questions": [
+                "S03",
+                "SD04",
+                "SD03"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rl-systems-scaling",
+      "title": "RL 训练系统与扩展",
+      "short": "RL 系统",
+      "question": "如何让 RL 在长时程、大规模下稳定运行？解耦/异步架构、并行、推理引擎、数值、容错与扩展律如何共同决定有效算力？",
+      "summary": "前沿 RL 是算法—系统协同工程：生成 rollout 往往主导成本，训练器与推理引擎分离、权重同步、异步滞后、长尾与故障会在训练曲线上留下看似算法问题的伪影。本领域覆盖分布式 RL 架构、异步/滞后、长尾调度、并行与显存、推理引擎协同与成本模型、低精度/数值稳定、容错可观测性与 RL scaling 实验。",
+      "modules": [
+        {
+          "id": "distributed-rl",
+          "title": "分布式 RL 架构与异步训练",
+          "question": "训练器与 rollout 如何解耦？权重如何同步？异步滞后如何影响学习与稳定性？",
+          "capabilities": [
+            {
+              "id": "RLE-C27",
+              "title": "训练器—rollout 分离与权重同步",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "sys.train.rl-infra",
+                "core.rl.agentic",
+                "sys.train.parallel",
+                "core.rl.llm-rl"
+              ],
+              "statement": "能解释 colocated 与 disaggregated RL 架构、rollout 推理引擎与训练器的资源分配、权重同步/版本切换/参数广播与 KV 缓存处理，分析同步频率、吞吐与样本新鲜度的权衡。",
+              "objective": "为一个 GRPO/Agent RL 任务设计训练器—rollout 分离架构：角色与资源、权重同步协议、版本号、暂停/恢复、长尾与重排（resharding），并写出吞吐与 staleness 预算。",
+              "check": "比较同步每步权重更新与 N 步一同步的吞吐/局域性；说明权重同步期间在途请求应如何处理；估算 70B 模型参数广播在给定网络下的时间。",
+              "failure": "把推理引擎当作无状态黑盒；权重切换时未处理在途请求导致旧权重/新权重混杂；忽略并行重排与 KV 缓存失效成本。",
+              "questions": [
+                "SD03",
+                "P05"
+              ]
+            },
+            {
+              "id": "RLE-C28",
+              "title": "异步 RL、策略滞后与离策略修正",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.rl-infra",
+                "core.rl.theory",
+                "core.rl.llm-rl",
+                "core.rl.policy-opt"
+              ],
+              "statement": "能分析异步生成—训练解耦带来的策略滞后（staleness）、版本混杂与 off-policy 偏差，比较同步/有限异步/完全异步的吞吐与偏差，理解 staleness-aware 加权、重要性修正、截断/滞后上限与训练稳定性监控。",
+              "objective": "为一个长时程 rollout 的 RL 训练选择异步策略：最大滞后步数、样本版本混合、优先级/过滤、ratio 裁剪与 KL 控制、日志与告警；预测吞吐提升与偏差风险。",
+              "check": "画出异步流水线（生成、奖励、入队、训练更新）并用版本号说明一个样本可能落后多少步；推导滞后样本比值的方差/偏差，说明何时应丢弃/降权旧样本。",
+              "failure": "把异步 RL 当“把 rollout 并行起来”的纯系统优化；不限制滞后/不记录版本；在 on-policy 假设的损失上直接喂陈旧样本；只测吞吐不测质量。",
+              "questions": [
+                "P05",
+                "S04",
+                "SD03"
+              ]
+            },
+            {
+              "id": "RLE-C29",
+              "title": "长尾生成、部分 rollout 与调度",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.rl-infra",
+                "sys.inf.batching",
+                "sys.inf.reasoning",
+                "sys.train.cluster"
+              ],
+              "statement": "能分析长尾/超长生成与高并发工具任务对 rollout 批次的拖尾影响，设计部分 rollout、分段继续、超时/早停、任务级与序列级调度、优先级与抢占，平衡 GPU 利用率与训练样本质量。",
+              "objective": "为一个长链推理/多轮 Agent RL 设计调度器：最大长度、超时、部分完成如何处理、重试与缓存、批次成形、长短序列混批与 GPU 气泡控制，并度量长尾对吞吐的影响。",
+              "check": "给定长度分布（P50=2k、P95=16k、P99=32k），估算固定 batch 等待与连续批处理的吞吐差；说明部分 rollout 参与训练时如何分配奖励/优势与 mask。",
+              "failure": "用平均长度估算 rollout 成本；超时直接丢弃造成成功轨迹选择偏差；部分轨迹参与训练却不处理奖励归属；只看 GPU 利用率而忽略样本新鲜度。",
+              "questions": [
+                "S04",
+                "SD03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "perf-numerics",
+          "title": "并行、显存、推理协同与数值",
+          "question": "并行/显存如何支撑大模型 RL？rollout 推理如何优化？低精度与训练—推理不一致会带来什么？",
+          "capabilities": [
+            {
+              "id": "RLE-C30",
+              "title": "并行策略、显存与通信优化",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.parallel",
+                "sys.train.memory",
+                "sys.train.communication",
+                "sys.train.moe",
+                "sys.hw.gpu"
+              ],
+              "statement": "能把 DP/FSDP、TP、PP、SP/CP、EP 与激活重算、offload、优化器状态、显存碎片匹配到 RL 训练负载，分析 rollout 与训练阶段资源切换、通信/重排开销及 MoE 路由对显存与稳定性的影响。",
+              "objective": "为一个 70B 级 RL 训练任务列资源预算：参数/梯度/优化器/激活/KV、并行切分、rollout 推理实例占比、重排与通信、显存峰值与 OOM 风险点。",
+              "check": "对给定模型规模/序列长度/批量/卡型估算训练与 rollout 的显存与吞吐瓶颈；解释 FSDP 全分片与 TP 在 rollout 时的矛盾，以及如何用训练/推理不同并行拓扑解决。",
+              "failure": "只套用预训练并行方案忽略 rollout 与训练拓扑不同；不做显存预算导致频繁 OOM/offload 抖动；忽略通信/重排和 MoE 负载不均。",
+              "questions": [
+                "FU01",
+                "SD03"
+              ]
+            },
+            {
+              "id": "RLE-C31",
+              "title": "推理引擎协同与 rollout 吞吐/成本建模",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.inf.engine",
+                "sys.inf.kv",
+                "sys.inf.spec",
+                "sys.train.efficiency",
+                "sys.inf.serving",
+                "sys.inf.reasoning"
+              ],
+              "statement": "能解释推理引擎的连续批处理、PagedAttention/KV 缓存、chunked prefill、前缀缓存、投机解码与分布式推理如何影响 rollout 吞吐/尾延迟；能建立 rollout 成本、GPU 小时与训练有效产出的量化模型。",
+              "objective": "为一个 RL 训练估算 rollout 成本与瓶颈（预填充/解码、KV 容量、批大小、并发、投机接受率、长度分布），提出至少三项优化并量化预期收益与对样本分布/新鲜度的影响。",
+              "check": "推导生成阶段显存/带宽受限时吞吐与批大小、KV 长度、模型大小、精度的关系；估算“rollout 占 80% 时间”时优化推理吞吐对端到端训练速度的影响。",
+              "failure": "只看 tokens/s 不看长尾与有效样本；忽略 KV 容量/前缀缓存/抢占对吞吐的影响；为了速度降低精度或截断却不检查分布偏移与质量。",
+              "questions": [
+                "P05",
+                "SD01",
+                "FU01"
+              ]
+            },
+            {
+              "id": "RLE-C32",
+              "title": "低精度、数值稳定与训练—推理一致性",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.hw.precision",
+                "sys.train.efficiency",
+                "ev.res.repro",
+                "core.rl.theory"
+              ],
+              "statement": "能分析 BF16/FP8/FP4、路由/归一化、KV 量化、采样截断与内核实现差异造成的训练—推理不一致（logprob 偏差），识别其对重要性比值、KL、梯度与复现的影响并设计校验。",
+              "objective": "为一个异步/低精度 RL 系统设计一致性校验：采样引擎与训练器 logprob 对齐、bitwise/统计容差、MoE 路由回放、确定性选项与漂移监控、故障回滚。",
+              "check": "解释为什么同一模型在推理引擎与训练前向的 logprob 会有差异，差异如何污染 ratio/KL；给出检查方法（同 token 重算、分布分位数、版本对比）与容差策略。",
+              "failure": "假设推理引擎与训练器数值等价；用低精度提升吞吐却忽略 ratio 偏移与稳定训练；出现尖峰只改学习率不做数值归因。",
+              "questions": [
+                "S04",
+                "FU01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reliability-scaling",
+          "title": "可靠性、可观测性与扩展律",
+          "question": "长跑 RL 怎样容错、可观测与复现？如何研究 RL 的扩展律与计算预算分配？",
+          "capabilities": [
+            {
+              "id": "RLE-C33",
+              "title": "容错、检查点、可观测性与 run 健康",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.cluster",
+                "sys.train.frameworks",
+                "ev.res.repro",
+                "sys.train.efficiency",
+                "sys.inf.reliability"
+              ],
+              "statement": "能设计长跑 RL 的故障模型、检查点/恢复、在途请求与权重一致性、自动重启/隔离、训练与环境健康指标（吞吐、滞后、失败率、KL/熵/长度、奖励分位数）与告警，快速区分算法失稳与系统故障。",
+              "objective": "为一个多日 RL 运行写 runbook：健康仪表盘、异常判定阈值、常见故障（节点/网络/权重同步/环境超时/数值尖峰）排查树、检查点与回滚策略、事故时间线模板。",
+              "check": "给定一个夜间吞吐下降且奖励尖峰的场景，列出至少三条系统/算法假设并用哪些指标/日志区分；说明检查点应保存哪些状态（模型、优化器、调度器、rollout 队列、数据游标、版本）才能续跑一致。",
+              "failure": "只监控 loss/reward 不看系统指标；检查点不包含调度/数据状态导致恢复后数据重复或泄漏；把一切异常归因于模型或硬件而不做分层定位。",
+              "questions": [
+                "S04",
+                "SD03"
+              ]
+            },
+            {
+              "id": "RLE-C34",
+              "title": "RL 扩展律、算力预算与 scaling 实验",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.theory",
+                "ev.res.scaling",
+                "core.pretrain.scaling",
+                "core.pretrain.optim",
+                "core.rl.rlvr"
+              ],
+              "statement": "能设计跨模型规模/任务时程/rollout 预算/token 预算的 RL scaling 实验，区分预训练 scaling 与 RL scaling（数据生成、采样、验证器与优化器状态），分析收益递减、计算最优分配与从代理任务外推的置信度。",
+              "objective": "为一个 RLVR 训练写出 scaling 计划：固定/变化因素、尺度点、预算匹配、指标（pass@1、pass@k、有效样本、单位算力收益）、先验/预注册与停止规则，并说明外推边界。",
+              "check": "给定三组规模实验结果，判断“大模型更适合 RL/长时程收益更高”是否被数据支持；解释 rollout 预算 × 模型大小 × 训练步数的计算分配如何影响结论。",
+              "failure": "用不同数据/超参/预算的 run 比较 scaling；只看最终分数忽略通过率与采样预算；把小规模 toy 结论直接外推到前沿规模。",
+              "questions": [
+                "FU03",
+                "SD01"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eval-generalization",
+      "title": "泛化、评估与实验科学",
+      "short": "评估泛化",
+      "question": "如何判断 RL 学到的是可迁移能力而非任务过拟合？如何用 held-out、统计、消融与污染审计得到可信结论？",
+      "summary": "RL 训练很容易在训练分布上给出漂亮曲线，却不迁移到新任务、削弱多样性或只是拟合验证器。本领域覆盖 held-out/OOD 泛化、pass@k/评估统计、污染与泄漏、消融/预算匹配归因、reward hacking/能力回退/多样性坍缩诊断，以及可复现性与报告规范。",
+      "modules": [
+        {
+          "id": "generalization-eval",
+          "title": "泛化与评估",
+          "question": "如何定义 seen/unseen 与能力迁移？如何用统计和抗污染设计可信评估？",
+          "capabilities": [
+            {
+              "id": "RLE-C35",
+              "title": "seen/unseen、OOD 泛化与能力迁移",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.reasoning.rl",
+                "core.reasoning.limits",
+                "ev.eval.dynamic",
+                "core.rl.rlvr",
+                "core.rl.theory"
+              ],
+              "statement": "能区分训练任务拟合、分布内插值与真正能力迁移，设计同源/近域/远域/新格式/新长度/新工具的 held-out 评估矩阵，解释“RL 是 elicitation 而非新能力”的争论与判定标准。",
+              "objective": "为一个 RLVR/Agent 训练定义 OOD 评估：任务族划分、难度分层、格式/语言/长度变化、工具集合变化、指标（pass@1、pass@k、maj@k）与判定“泛化”的预注册标准。",
+              "check": "给定训练集与若干候选测试集，判定哪些是 seen/近域/远域并说明风险；解释为什么仅换题目数字不算 OOD，为什么 pass@1 涨但 pass@k 降可能意味着多样性损失。",
+              "failure": "把同模板换数字当 OOD；只报 in-distribution 结果；把训练后在某 benchmark 提升一概称为“新能力”或“能力涌现”。",
+              "questions": [
+                "P06",
+                "S01"
+              ]
+            },
+            {
+              "id": "RLE-C36",
+              "title": "pass@k/maj@k、评估统计与置信区间",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.eval.stats",
+                "core.reasoning.search",
+                "ev.eval.theory",
+                "ev.eval.benchmarks",
+                "ev.res.stats"
+              ],
+              "statement": "能计算 pass@k 的无偏估计、maj@k、置信区间、配对检验与样本量/功效，理解多重比较、基准选择偏差与不同方差来源，设计能支撑结论的评估规模。",
+              "objective": "给定基线/实验模型与评测预算，计算所需题目数/采样数与统计检验方案；用配对 bootstrap/置换检验比较两模型，报告效应量、区间与多重比较校正。",
+              "check": "手推 pass@k 无偏估计 n 次采样 c 次正确时 1−C(n−c,k)/C(n,k)；给定 p=0.4、N=200 计算 95% CI 与检测 +5% 的样本量；说明为何同一题多次采样不能当独立样本。",
+              "failure": "把单次分数当精确值；忽略题目难度与配对结构用独立样本检验；只报 p<0.05 不报效应量与 CI；在多个基准中挑最好的一个汇报。",
+              "questions": [
+                "D06",
+                "FU06"
+              ]
+            },
+            {
+              "id": "RLE-C37",
+              "title": "评测污染、数据泄漏与任务过拟合",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "ev.eval.dynamic",
+                "ev.res.repro",
+                "core.rl.rlvr",
+                "ev.res.integrity",
+                "core.pretrain.dedup"
+              ],
+              "statement": "能识别训练/验证/评测泄漏（题目、答案、验证器测试、环境状态、时间切分）、基准污染与任务过拟合，设计去重、私有/动态/留出集、污染检测与对比基线的隔离协议。",
+              "objective": "为一次 RL 训练写出防泄漏清单：数据源与时间切分、题目/答案/测试去重、隐藏测试与验证器隔离、评测集不入训练的可验证措施、污染检测与复核流程。",
+              "check": "指出“训练任务来自公开 benchmark 且验证器使用同一测试集”为什么会高估；设计一个可执行的泄漏检查（n-gram/语义近似/答案检索/时间戳）并说明假阳性处理。",
+              "failure": "训练前不做与评测集的去重；把验证器测试集当训练奖励；公开数据时间切分与模型知识截止混淆；只检查精确重复忽略改写/翻译泄漏。",
+              "questions": [
+                "P06",
+                "S01",
+                "SD04",
+                "FU06"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "experiment-science",
+          "title": "实验、归因与失败诊断",
+          "question": "怎样做公平对照、消融与归因？如何诊断奖励作弊、能力回退和可复现性问题？",
+          "capabilities": [
+            {
+              "id": "RLE-C38",
+              "title": "消融、对照、预算匹配与归因",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.experiment",
+                "ev.res.stats",
+                "core.rl.theory",
+                "ev.res.method",
+                "core.rl.policy-opt"
+              ],
+              "statement": "能设计等算力/等数据/等采样预算的对照与逐因素消融，控制随机种子、数据、长度、采样温度、验证器版本与系统波动，区分主效应/交互与混杂，写出可证伪假设与预注册。",
+              "objective": "为“GSPO/DAPO 比 GRPO 更好”的说法设计实验：控制变量清单、预算匹配、消融表、随机化/重复、主要与次要指标、效应量、停止规则与失败判据。",
+              "check": "找出一个对比中至少五个混杂（数据、长度、采样数、KL、长度归一化、工程实现/数值）；给出匹配预算的消融设计并说明如何区分算法收益与调参收益。",
+              "failure": "把不同超参/数据/预算的 run 直接比较；只做单次运行/单种子；把改了一个因素的收益归因于整个方法；不做负结果与失败分析。",
+              "questions": [
+                "SD04",
+                "FU03"
+              ]
+            },
+            {
+              "id": "RLE-C39",
+              "title": "奖励作弊、能力回退与多样性坍缩诊断",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.rlvr",
+                "core.rl.theory",
+                "core.posttrain.eval",
+                "core.reasoning.limits",
+                "core.rl.credit"
+              ],
+              "statement": "能从奖励/长度/熵/KL/重复率/pass@k/通用能力/安全指标的联合变化诊断 reward hacking、长度偏置、熵坍缩、能力回退与多样性下降，提出分层假设与验证实验。",
+              "objective": "为一个“奖励涨、held-out 降、回答变长”的 run 写诊断树：检查验证器覆盖与泄漏、长度/格式奖励权重、KL/裁剪、数据难度分布、训练集通过率与 OOD 表现、通用与安全回归，并给出最小修复实验。",
+              "check": "列出至少四种会导致奖励升但真实能力降的机制及各自的判别信号；解释为什么多样性下降会先影响 pass@k 再影响 pass@1，如何测量输出分布多样性。",
+              "failure": "把所有退化都归为“奖励 hacking”而不做检验；只看 pass@1 不看 pass@k/重复率/长度；修复时同时改多个因素导致无法归因。",
+              "questions": [
+                "S01",
+                "S02",
+                "P06"
+              ]
+            },
+            {
+              "id": "RLE-C40",
+              "title": "可复现性、实验台账与报告规范",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.repro",
+                "ev.eval.stats",
+                "sys.train.efficiency",
+                "ev.res.artifact"
+              ],
+              "statement": "能记录版本化配置、模型/数据/验证器/环境版本、随机种子、代码提交、硬件与采样参数、日志与失败案例，写出可复现报告并管理实验台账、产物与权限，支持审计与回归。",
+              "objective": "为团队写一份 RL 实验报告模板与台账字段：假设、配置/版本、预算、指标与区间、失败/停止、消融、污染检查、环境/奖励哈希、产物链接与复现命令。",
+              "check": "给定一次无法复现的训练，列出必须补齐的台账项并解释哪一项最可能导致结果差异（种子、采样引擎版本、验证器版本、数据哈希、数值精度）；写出可复现的最小记录集。",
+              "failure": "只保存最终 checkpoint 不保存配置/数据/环境/验证器版本；用 mutable 全局数据源导致下次运行不同；报告只写正向结果，隐藏失败/负结果。",
+              "questions": [
+                "SD04",
+                "FU06",
+                "SD03"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agentic-multi",
+      "title": "Agentic、多智能体与持续学习",
+      "short": "Agentic",
+      "question": "如何训练能多轮使用工具、跨越长时程的 Agent？多智能体与自博弈如何扩展能力，又如何防止非平稳与共谋？持续学习怎样不遗忘？",
+      "summary": "Agentic RL 把单轮生成扩展为模型与环境的多轮交互：状态由行动与外部工具共同改变，奖励稀疏/延迟，动作空间包含文本与工具调用。多智能体与自博弈进一步把环境变成其他策略；持续学习则面对非平稳分布与遗忘。本领域覆盖多轮 Agent 训练、工具/搜索/代码/计算机操作 RL、长时程与记忆、多智能体/自博弈、规模扩展与持续学习。",
+      "modules": [
+        {
+          "id": "agentic-rl",
+          "title": "多轮与长时程 Agent RL",
+          "question": "多轮轨迹如何采样与训练？工具、搜索、代码与计算机操作任务如何设计奖励与信用？",
+          "capabilities": [
+            {
+              "id": "RLE-C41",
+              "title": "多轮 Agentic RL 环境、轨迹与训练循环",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.rl.agentic",
+                "core.rl.credit",
+                "agt.found.planning",
+                "agt.harness.eval"
+              ],
+              "statement": "能把多轮工具/环境交互写成回合制 POMDP，设计观测、动作（思考/工具调用/终止）、上下文截断、回合终止与奖励聚合，处理状态回放、工具返回 mask、轨迹拼接与多轮优势估计。",
+              "objective": "为一个搜索/编码/工作流 Agent 写出训练循环：每回合生成与工具执行、上下文管理、终止/预算、结果奖励与回合奖励、轨迹拼接与 loss mask、失败重试与数据记录。",
+              "check": "画出多轮 Agent RL 的一次 rollout 与训练样本（哪些 token 有 loss、工具观测如何 mask、奖励如何归属）；解释为什么一个最终成败奖励难以归因到哪一轮，以及回合级/过程奖励的取舍。",
+              "failure": "把多轮轨迹当单轮拼接导致工具输出参与策略损失；上下文截断丢失关键状态却不终止；只按最终成败训练长对话导致信用分配失效。",
+              "questions": [
+                "SD03",
+                "S05",
+                "P04"
+              ]
+            },
+            {
+              "id": "RLE-C42",
+              "title": "搜索、代码、计算机操作与工具使用 RL",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.reasoning.tools",
+                "core.reasoning.search",
+                "core.rl.agentic",
+                "app.rag.agentic",
+                "core.reasoning.verifier"
+              ],
+              "statement": "能比较搜索增强、代码执行、工具调用与计算机操作等任务族的动作空间、验证器、环境成本与失败模式，设计任务生成/工具覆盖/沙箱/多轮奖励与评估协议。",
+              "objective": "为代码生成或工具调用任务设计 RL 方案：任务与测试来源、可见/隐藏测试、执行沙箱、工具成本/超时、reward 设计（结果+过程+约束）、轨迹评估与上线风险。",
+              "check": "比较“搜索问答、代码修复、浏览器操作”三类任务的奖励延迟、验证器可靠性与环境成本，并说明为什么 same reward 设计不能直接迁移；列出每类至少三个 reward hack 途径。",
+              "failure": "把工具的返回当作模型输出训练；只按最终答案打分忽略工具调用成本/合法性；计算机操作任务不做状态复位与幂等导致评测污染。",
+              "questions": [
+                "SD01",
+                "SD05",
+                "S03"
+              ]
+            },
+            {
+              "id": "RLE-C43",
+              "title": "长时程、记忆与部分可观测",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.credit",
+                "agt.found.decision",
+                "agt.found.world",
+                "core.reasoning.rl",
+                "agt.found.limits"
+              ],
+              "statement": "能分析长时程任务中的信用分配、信念状态/部分可观测、记忆读写与上下文预算，设计长程奖励、回合级折扣、记忆评估、错误累积控制和探索方案，判断哪些能力来自策略 vs 记忆/工具。",
+              "objective": "为一个跨会话/长任务 Agent 设计记忆与训练协议：写/读记忆的奖励与责任、信息检索/压缩、上下文窗口管理、长程目标追踪、失败回滚、评估（是否用对记忆、是否产生错误信念）。",
+              "check": "给定一个 100 步任务，说明回报折扣/GAE/回合级奖励如何影响早期决策学习；列出记忆写入错误、检索污染与“记错”如何被奖励/评估发现。",
+              "failure": "把上下文长度当作记忆能力；在长任务中只对最终结果给奖励且无分段/课程；不测试错误记忆对后续决策的传播。",
+              "questions": [
+                "S05",
+                "FU03",
+                "P04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "multi-selfplay",
+          "title": "多智能体、自博弈与持续学习",
+          "question": "多智能体 RL 与自博弈如何工作？规模扩大后如何协调与评估？自训练闭环如何不退化？",
+          "capabilities": [
+            {
+              "id": "RLE-C44",
+              "title": "多智能体 RL、自博弈与种群训练",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.multi.learning",
+                "agt.multi.coordination",
+                "core.rl.algorithms",
+                "agt.multi.evolve"
+              ],
+              "statement": "能解释协作/竞争多智能体设定、CTDE/MAPPO、PSRO/league/population-based training、自博弈与对手建模，分析非平稳性、信用分配、策略共演化与“自我对弈过拟合”风险。",
+              "objective": "为一个博弈/代码评审/辩论/多 Agent 协作任务设计训练：角色与信息结构、对手/队友策略池、评估对手强度、防共谋/防策略退化机制、样本与算力预算。",
+              "check": "解释自博弈中“对手变强导致旧数据失效”的非平稳性；比较 CTDE 与独立 PPO 的信用分配；说明 league/population 如何保持多样性与防止过拟合单一对手。",
+              "failure": "把多 Agent 简单理解为多个独立单 Agent；在竞争自博弈中没有冻结对手/对手池导致评估失真；忽略共谋/串通或策略退化。",
+              "questions": [
+                "SD06",
+                "FU05"
+              ]
+            },
+            {
+              "id": "RLE-C45",
+              "title": "多 Agent 规模扩展、协调与评估",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.multi.learning",
+                "agt.multi.failure",
+                "agt.multi.eval",
+                "agt.multi.emergence",
+                "agt.multi.coordination"
+              ],
+              "statement": "能分析 Agent 数量、计算预算与任务时程扩大时的协调开销、通信/上下文成本、错误传播与 emergent behavior，设计多 Agent 评估（团队成功率、个体贡献、反事实/消融、共谋/风险检测）。",
+              "objective": "为一个多 Agent 团队任务设计扩展实验与评估：团队规模/角色/通信拓扑、预算匹配、协调失败与冗余度量、个体与联合贡献归因、风险（共谋/错误传播）检查。",
+              "check": "解释为什么更多 Agent 不必然更好（协调/通信成本、上下文分散、错误放大）；设计一个反事实移除/替换 Agent 的贡献评估与共谋探测。",
+              "failure": "只报团队总分不分角色/规模/成本；忽略通信和上下文窗口瓶颈；把多 Agent 的涌现行为直接当能力提升而不做归因与风险评估。",
+              "questions": [
+                "SD06",
+                "FU05"
+              ]
+            },
+            {
+              "id": "RLE-C46",
+              "title": "持续学习、自训练与经验闭环",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.multi.evolve",
+                "core.posttrain.eval",
+                "core.reasoning.rl",
+                "agt.found.reflection",
+                "core.rl.rlvr"
+              ],
+              "statement": "能区分自训练/拒绝采样/STaR/自博弈/持续 RL 闭环，分析模型自生成数据的选择偏差、错误放大、多样性坍缩、灾难性遗忘与安全漂移，设计回放、验证、门禁与版本策略。",
+              "objective": "为一个持续自改进的 Agent/模型设计闭环：经验收集与验证、成功/失败样本筛选、回放与新数据比例、每轮评估（旧任务/新任务/安全/多样性）、版本门禁与回滚。",
+              "check": "解释只用自生成正确答案训练为什么会收敛到更窄分布；设计一个“旧能力保持 + 新任务提升 + 安全不回退”的三重门禁与数据过滤方案。",
+              "failure": "把自我对练/自训练当作无条件正反馈；不保留旧数据/旧任务评估导致遗忘；不验证自生成答案导致错误固化；忽略安全行为漂移。",
+              "questions": [
+                "SD06",
+                "P06",
+                "FU03"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "domain-extensions",
+      "title": "领域扩展：控制、生成与工业决策",
+      "short": "领域扩展",
+      "question": "经典控制、游戏搜索、扩散/视频生成与推荐定价等非标准 LLM 场景，哪些 RL 原理可迁移、哪些必须重学？",
+      "summary": "强化学习工程师并不只服务 LLM。机器人/连续控制、游戏与搜索、扩散/视频生成、推荐/定价与工业决策各有不同的环境、奖励、样本成本与评估方式。本领域提供跨领域的迁移框架与关键差异，帮助工程师判断新方向是否值得试点。",
+      "modules": [
+        {
+          "id": "control-games",
+          "title": "控制、机器人与博弈搜索",
+          "question": "连续控制/机器人 sim-to-real 与博弈/搜索/世界模型的 RL 有何不同？",
+          "capabilities": [
+            {
+              "id": "RLE-C47",
+              "title": "连续控制、机器人学与 sim-to-real",
+              "importance": "elective",
+              "rating": [
+                1,
+                1,
+                2,
+                2
+              ],
+              "topics": [
+                "core.rl.algorithms",
+                "core.mm.embodied",
+                "core.rl.offline",
+                "core.rl.credit"
+              ],
+              "statement": "能解释机器人/连续控制中的样本效率、仿真到现实迁移（sim-to-real）、域随机化、状态/动作空间、离线数据与安全约束，选择 PPO/SAC/模仿学习/扩散策略并设计评估。",
+              "objective": "为一个机械臂/运动控制任务设计训练与迁移方案：仿真环境与随机化、奖励塑形、训练算法、真实数据微调、安全约束与 sim-to-real 评估指标。",
+              "check": "比较在线 PPO、SAC 与离线/模仿学习在样本成本、稳定性、利用离线数据上的取舍；说明域随机化为何能提升迁移也可能降低峰值性能。",
+              "failure": "把 LLM RL 的超参/结构直接套到控制；只在仿真中开环指标好看忽略真机安全；忽略动作频率/延迟/观测噪声导致迁移失败。",
+              "questions": [
+                "FU05"
+              ]
+            },
+            {
+              "id": "RLE-C48",
+              "title": "博弈、MCTS、基于模型与世界模型的 RL",
+              "importance": "advanced",
+              "rating": [
+                1,
+                2,
+                2,
+                3
+              ],
+              "topics": [
+                "agt.found.search",
+                "agt.found.world",
+                "core.rl.algorithms",
+                "agt.found.limits"
+              ],
+              "statement": "能解释 AlphaZero/MCTS 的自博弈+搜索范式、基于模型的规划/rollout 与世界模型误差累积、离线树搜索与学习价值函数的相互作用，以及其与 LLM 推理搜索/self-play 的联系。",
+              "objective": "为一个棋盘/规划/LLM 搜索场景设计搜索+学习方案：策略价值网络、PUCT/rollout、自博弈数据、探索噪声与评估，说明模型误差如何在长程规划中放大。",
+              "check": "解释 MCTS 的四个阶段与 PUCT 的作用；比较 model-free 与 model-based RL 的样本效率/偏差；说明为什么 AlphaZero 依赖完美模拟器与明确规则，而 LLM 世界模型更易出错。",
+              "failure": "把 MCTS 当作万能推理提升器；忽略世界模型误差与分布外状态；在 LLM 搜索中不做预算/终止/评估导致成本爆炸。",
+              "questions": [
+                "SD06",
+                "FU05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "generative-industry",
+          "title": "生成模型与工业决策",
+          "question": "如何用 RL 微调扩散/视频/多模态生成？推荐/定价/运营中的 bandit 与约束决策如何落地？",
+          "capabilities": [
+            {
+              "id": "RLE-C49",
+              "title": "扩散/视频/多模态生成模型的 RL 微调",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.generation",
+                "core.posttrain.dpo",
+                "core.mm.vlm",
+                "core.mm.video",
+                "core.rl.rlvr"
+              ],
+              "statement": "能解释扩散/流匹配模型作为去噪 MDP 的 RL 微调（奖励加权、DPO、GRPO/策略梯度）、奖励模型/人类偏好与可验证信号在图像/视频/多模态上的应用，以及时间步信用、样本成本、奖励 hack 与多样性评估。",
+              "objective": "为一个图像/视频生成任务设计 RL 微调方案：奖励来源（人类偏好/美学/对齐/可验证约束）、策略表示（去噪步/最终样本）、信用分配、KL/参考模型、评估（质量/多样性/安全）与成本。",
+              "check": "解释为什么把扩散生成写成多步去噪 MDP 后，朴素 token-level PPO 不适用；比较奖励加权回归、DPO 与在线策略梯度的数据需求与稳定性；列出至少三个生成 RL 的奖励 hack 风险。",
+              "failure": "把语言模型的 GRPO 公式机械搬到连续去噪过程；只用单一美学奖励导致模式坍缩/同质化；忽略生成模型评估的多样性与公平/安全。",
+              "questions": [
+                "FU05"
+              ]
+            },
+            {
+              "id": "RLE-C50",
+              "title": "推荐、定价、运营与约束决策的 bandit/RL",
+              "importance": "elective",
+              "rating": [
+                1,
+                2,
+                2,
+                3
+              ],
+              "topics": [
+                "core.rl.offline",
+                "core.rl.credit",
+                "ev.eval.stats",
+                "ev.res.experiment",
+                "core.rl.theory"
+              ],
+              "statement": "能把推荐/定价/运营问题写成上下文 bandit 或约束 MDP，设计探索（ε-greedy/Thompson/UCB）、日志数据的离策略评估与安全约束（预算/公平/库存），并规划离线到在线的灰度与实验。",
+              "objective": "为一个推荐/定价场景设计离线评估+在线 bandit 方案：日志与覆盖、OPE/置信区间、探索策略、约束/护栏、A/B 或切换实验、延迟反馈与长期指标。",
+              "check": "解释日志数据中“只记录被选动作”为什么使简单监督学习有偏；比较 IPS/DR 与在线 bandit 的适用条件；设计一个带约束的探索方案与失败回退。",
+              "failure": "直接在历史日志上训练策略就上线不做 OPE/小流量；忽略延迟/长期反馈与约束；用短期点击率代替长期价值。",
+              "questions": [
+                "FU02",
+                "S06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "safety-governance",
+      "title": "安全、对齐与治理",
+      "short": "安全治理",
+      "question": "如何在 RL 中处理奖励失配、安全探索与约束？可扩展监督、监控与训练审计如何落地？",
+      "summary": "RL 会主动寻找奖励与环境的漏洞，因此安全不能只在部署时加过滤。本领域覆盖奖励失配与规范博弈、安全探索与约束 MDP/风险敏感目标、可扩展监督与 AI Control、环境权限/数据许可/训练审计。目标是让工程师把安全要求转成可检验的约束、监控与退出条件。",
+      "modules": [
+        {
+          "id": "safe-rl",
+          "title": "奖励失配与安全 RL",
+          "question": "Reward hacking 的机制是什么？安全探索与约束 MDP 如何在训练中落地？",
+          "capabilities": [
+            {
+              "id": "RLE-C51",
+              "title": "奖励失配、Goodhart 与规范博弈",
+              "importance": "must",
+              "rating": [
+                2,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.theory",
+                "ev.safe.alignment",
+                "core.posttrain.theory",
+                "ev.safe.harm"
+              ],
+              "statement": "能区分外部对齐/内部对齐、代理奖励失配、规范博弈与 Goodhart 的不同层次，解释优化压力、KL 预算、多奖励冲突与模型能力如何放大失配，并设计规范/审计/评估应对。",
+              "objective": "为一个安全相关的 RL 任务写失配分析：真实目标、代理奖励、可被利用的漏洞、优化强度/早停、监控与评估、人工/制度兜底，并定义停止/回滚条件。",
+              "check": "用一个具体例子说明同一奖励在低优化强度下有效、在高优化强度下被 hack；区分“模型误解目标”与“规范本身错/不完整”；列出至少三项工程缓解与它们各自的局限。",
+              "failure": "把 reward hacking 当模型“故意使坏”而不分析目标/验证器结构；只在训练后过滤；相信更强模型会自动遵守意图；忽略规范冲突与价值判断不是纯技术问题。",
+              "questions": [
+                "S02",
+                "FU04",
+                "D05"
+              ]
+            },
+            {
+              "id": "RLE-C52",
+              "title": "安全探索、约束 MDP 与风险敏感目标",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.theory",
+                "agt.found.decision",
+                "ev.safe.alignment",
+                "core.rl.credit"
+              ],
+              "statement": "能写出约束 MDP/拉格朗日松弛/CPO 式约束优化、风险敏感目标（CVaR/方差惩罚）与安全探索（动作屏蔽/ shielding/受控探索）的形式，分析拉格朗日乘子、约束违背率与回报的权衡。",
+              "objective": "为一个带安全/成本约束的决策任务设计安全 RL：约束定义与阈值、拉格朗日/原始-对偶更新、探索限制与安全回退、评估违规率/尾部风险与约束满足证明。",
+              "check": "推导带约束目标的拉格朗日形式与乘子更新方向；解释“高平均回报但尾部风险大”的风险度量差异；说明动作屏蔽不是完整安全证明（状态/感知错误仍可导致违规）。",
+              "failure": "把约束违规写成大惩罚就认为安全；只看平均回报不看尾部/最坏情况；训练探索允许真实世界不可逆动作；忽略多约束冲突与阈值校准。",
+              "questions": [
+                "FU04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "oversight-audit",
+          "title": "监督、控制与训练审计",
+          "question": "可扩展监督/AI Control 如何与 RL 结合？环境权限与训练审计需要什么？",
+          "capabilities": [
+            {
+              "id": "RLE-C53",
+              "title": "可扩展监督、监控与 AI Control",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.safe.science",
+                "ev.safe.control",
+                "core.reasoning.verifier",
+                "ev.safe.capability"
+              ],
+              "statement": "能解释 debate、弱到强、递归分解、过程监督与 AI Control（不可信模型监控、重采样、审计、CoT 可监控性）的基本协议，分析其在 RL 训练/评估中的信号可靠性与被规避风险。",
+              "objective": "为一个高能力模型的 RL 训练设计监督与控制方案：可信监督信号、过程/结果验证、监控器与审计、红队/评估感知检测、人工升级、回滚与安全案例。",
+              "check": "比较 debate 与直接判分在监督强模型时的假设与成本；说明模型学会识别评估/监控后可能的行为（sandbagging/混淆），以及如何用隐藏评估与对照检测。",
+              "failure": "把 LLM 监控器当可靠安全保证；忽略监控器与策略共演化/被规避；不区分训练信号可靠性与部署控制；没有人工升级与回滚路径。",
+              "questions": [
+                "FU04"
+              ]
+            },
+            {
+              "id": "RLE-C54",
+              "title": "环境安全、权限、数据许可与 RL 训练审计",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "ev.safe.agent",
+                "ev.safe.governance",
+                "ev.safe.defense",
+                "ev.safe.attack",
+                "ev.safe.privacy"
+              ],
+              "statement": "能把安全与合规要求落到训练环境与数据：最小权限/网络与文件隔离、沙箱逃逸与提示注入防护、数据许可/隐私与删除、评估日志/模型卡/审计追踪、跨团队风险接受与事件响应。",
+              "objective": "为一次 Agent RL 训练写安全与合规清单：环境权限矩阵、敏感数据/外网访问、日志与脱敏、红队/滥用测试、许可与隐私审查、审计产物与事故响应。",
+              "check": "列出一个 RL 环境中可能导致数据外泄/越权/逃逸的至少五条路径与对应控制；说明哪些风险由工程控制解决、哪些必须由政策/法务/安全团队接受。",
+              "failure": "把沙箱当绝对安全；训练数据/日志含个人数据且不可删除；没有权限最小化与审计；工程团队独自决定风险接受。",
+              "questions": [
+                "SD02",
+                "FU04"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "graph": {
+    "edges": [
+      {
+        "from": "RLE-C01",
+        "to": "RLE-C02",
+        "type": "hard",
+        "why": "回报、折扣与约束目标必须建立在 MDP/POMDP 形式化之上"
+      },
+      {
+        "from": "RLE-C01",
+        "to": "RLE-C03",
+        "type": "hard",
+        "why": "序列生成建模为 MDP/bandit 前需先理解状态、动作与回报"
+      },
+      {
+        "from": "RLE-C01",
+        "to": "RLE-C04",
+        "type": "hard",
+        "why": "策略梯度定理依赖轨迹、转移与回报的定义"
+      },
+      {
+        "from": "RLE-C01",
+        "to": "RLE-C06",
+        "type": "soft",
+        "why": "PPO 的轨迹采样与优势估计以 MDP 形式化为前提"
+      },
+      {
+        "from": "RLE-C01",
+        "to": "RLE-C12",
+        "type": "soft",
+        "why": "值方法与 TD 目标依赖 MDP 与 Bellman 最优性"
+      },
+      {
+        "from": "RLE-C01",
+        "to": "RLE-C18",
+        "type": "soft",
+        "why": "稀疏奖励与长程信用需要状态-动作-回报的清晰定义"
+      },
+      {
+        "from": "RLE-C01",
+        "to": "RLE-C22",
+        "type": "soft",
+        "why": "环境接口设计需要状态、观测、转移与终止的语义"
+      },
+      {
+        "from": "RLE-C02",
+        "to": "RLE-C03",
+        "type": "soft",
+        "why": "KL 正则目标与风险/约束目标都是回报目标的变形"
+      },
+      {
+        "from": "RLE-C02",
+        "to": "RLE-C07",
+        "type": "soft",
+        "why": "KL 控制与约束目标共同决定策略漂移与资源边界"
+      },
+      {
+        "from": "RLE-C02",
+        "to": "RLE-C52",
+        "type": "hard",
+        "why": "约束 MDP 与风险敏感目标是回报/约束定义的直接延伸"
+      },
+      {
+        "from": "RLE-C03",
+        "to": "RLE-C09",
+        "type": "hard",
+        "why": "GRPO 是序列级目标在 token MDP/bandit 下的组相对估计"
+      },
+      {
+        "from": "RLE-C03",
+        "to": "RLE-C11",
+        "type": "soft",
+        "why": "DPO 的闭式推导来自同一 KL 正则目标"
+      },
+      {
+        "from": "RLE-C03",
+        "to": "RLE-C21",
+        "type": "soft",
+        "why": "偏好奖励模型服务于同一 KL 正则与策略优化目标"
+      },
+      {
+        "from": "RLE-C03",
+        "to": "RLE-C25",
+        "type": "soft",
+        "why": "轨迹 schema 与 on/off-policy 数据取决于 MDP/bandit 建模"
+      },
+      {
+        "from": "RLE-C03",
+        "to": "RLE-C41",
+        "type": "soft",
+        "why": "多轮 Agent RL 把生成过程扩展为回合制 POMDP"
+      },
+      {
+        "from": "RLE-C04",
+        "to": "RLE-C05",
+        "type": "hard",
+        "why": "离策略修正与 GAE 建立在策略梯度与优势估计之上"
+      },
+      {
+        "from": "RLE-C04",
+        "to": "RLE-C06",
+        "type": "hard",
+        "why": "PPO/Actor-Critic 的更新依赖策略梯度与优势函数"
+      },
+      {
+        "from": "RLE-C04",
+        "to": "RLE-C09",
+        "type": "hard",
+        "why": "GRPO 目标仍是策略梯度定理的组相对实现"
+      },
+      {
+        "from": "RLE-C04",
+        "to": "RLE-C12",
+        "type": "soft",
+        "why": "值方法与策略梯度是两种可比较的策略改进视角"
+      },
+      {
+        "from": "RLE-C04",
+        "to": "RLE-C18",
+        "type": "soft",
+        "why": "长程信用分配依赖对回报与优势方差的估计"
+      },
+      {
+        "from": "RLE-C05",
+        "to": "RLE-C07",
+        "type": "hard",
+        "why": "KL/裁剪与归一化需要理解离策略比值的偏差与方差"
+      },
+      {
+        "from": "RLE-C05",
+        "to": "RLE-C10",
+        "type": "soft",
+        "why": "GSPO/序列级比值是重要性采样比值的粒度选择"
+      },
+      {
+        "from": "RLE-C05",
+        "to": "RLE-C21",
+        "type": "soft",
+        "why": "偏好数据与奖励信号同样需要优势/校准的统计理解"
+      },
+      {
+        "from": "RLE-C05",
+        "to": "RLE-C28",
+        "type": "soft",
+        "why": "异步滞后与离策略修正共享同一比值/偏差分析"
+      },
+      {
+        "from": "RLE-C05",
+        "to": "RLE-C32",
+        "type": "soft",
+        "why": "数值不一致会改变重要性比值与 KL 估计"
+      },
+      {
+        "from": "RLE-C05",
+        "to": "RLE-C34",
+        "type": "soft",
+        "why": "RL scaling 需要估计器方差与样本效率的语言"
+      },
+      {
+        "from": "RLE-C06",
+        "to": "RLE-C07",
+        "type": "hard",
+        "why": "PPO/TRPO 的信任域与 KL/裁剪控制直接相连"
+      },
+      {
+        "from": "RLE-C06",
+        "to": "RLE-C08",
+        "type": "hard",
+        "why": "策略优化中的熵/长度动力学来自 PPO/GRPO 目标与实现"
+      },
+      {
+        "from": "RLE-C06",
+        "to": "RLE-C09",
+        "type": "hard",
+        "why": "GRPO 常作为 PPO 的简化替代，需理解二者差异"
+      },
+      {
+        "from": "RLE-C06",
+        "to": "RLE-C10",
+        "type": "soft",
+        "why": "GSPO/DAPO 等变体建立在 PPO/GRPO 的目标形式之上"
+      },
+      {
+        "from": "RLE-C06",
+        "to": "RLE-C19",
+        "type": "soft",
+        "why": "探索机制通过策略优化器与重要性比值实现"
+      },
+      {
+        "from": "RLE-C06",
+        "to": "RLE-C27",
+        "type": "soft",
+        "why": "在线策略优化需要 rollout 与训练器协同"
+      },
+      {
+        "from": "RLE-C06",
+        "to": "RLE-C28",
+        "type": "soft",
+        "why": "策略优化在异步/陈旧样本下的稳定性依赖滞后控制"
+      },
+      {
+        "from": "RLE-C06",
+        "to": "RLE-C34",
+        "type": "soft",
+        "why": "scaling 实验通常以 PPO/GRPO 为基线与配方"
+      },
+      {
+        "from": "RLE-C07",
+        "to": "RLE-C08",
+        "type": "hard",
+        "why": "KL/裁剪/归一化直接塑造熵、长度与探索动力学"
+      },
+      {
+        "from": "RLE-C07",
+        "to": "RLE-C10",
+        "type": "hard",
+        "why": "GSPO 的序列级比值与 DAPO 的裁剪都是 KL/裁剪设计空间的特例"
+      },
+      {
+        "from": "RLE-C07",
+        "to": "RLE-C17",
+        "type": "soft",
+        "why": "KL 约束与优化强度限制奖励过优化与 hacking"
+      },
+      {
+        "from": "RLE-C07",
+        "to": "RLE-C28",
+        "type": "hard",
+        "why": "异步 RL 的滞后样本需要比值/KL 层面的正确性控制"
+      },
+      {
+        "from": "RLE-C07",
+        "to": "RLE-C32",
+        "type": "soft",
+        "why": "低精度与内核差异会破坏比值与 KL 的一致性"
+      },
+      {
+        "from": "RLE-C08",
+        "to": "RLE-C10",
+        "type": "soft",
+        "why": "熵/长度正则与裁剪/归一化共同影响变体表现"
+      },
+      {
+        "from": "RLE-C08",
+        "to": "RLE-C39",
+        "type": "soft",
+        "why": "熵坍缩与长度漂移是诊断能力退化的关键信号"
+      },
+      {
+        "from": "RLE-C09",
+        "to": "RLE-C10",
+        "type": "hard",
+        "why": "组相对优势是 DAPO/GSPO 等变体共同的基础"
+      },
+      {
+        "from": "RLE-C09",
+        "to": "RLE-C11",
+        "type": "soft",
+        "why": "离线/在线偏好优化与组相对策略优化在数据分布上互补"
+      },
+      {
+        "from": "RLE-C09",
+        "to": "RLE-C15",
+        "type": "soft",
+        "why": "GRPO 的组采样依赖可验证奖励与验证器质量"
+      },
+      {
+        "from": "RLE-C09",
+        "to": "RLE-C20",
+        "type": "soft",
+        "why": "GRPO 的组内优势也用于多轮/回合级信用分配"
+      },
+      {
+        "from": "RLE-C09",
+        "to": "RLE-C41",
+        "type": "soft",
+        "why": "GRPO 是多轮 Agentic RL 的常用基础优化器"
+      },
+      {
+        "from": "RLE-C10",
+        "to": "RLE-C39",
+        "type": "soft",
+        "why": "序列级/去偏变体的收益需要在诊断指标上验证"
+      },
+      {
+        "from": "RLE-C11",
+        "to": "RLE-C14",
+        "type": "soft",
+        "why": "离线偏好优化与离线 RL 都面对固定数据分布与覆盖问题"
+      },
+      {
+        "from": "RLE-C11",
+        "to": "RLE-C21",
+        "type": "soft",
+        "why": "DPO 与奖励模型都从偏好数据学习，需共享数据/校准理解"
+      },
+      {
+        "from": "RLE-C11",
+        "to": "RLE-C46",
+        "type": "soft",
+        "why": "迭代/自博弈偏好优化与持续自训练闭环相关"
+      },
+      {
+        "from": "RLE-C12",
+        "to": "RLE-C13",
+        "type": "soft",
+        "why": "DQN 与连续控制 actor-critic 同属值函数/离策略方法族"
+      },
+      {
+        "from": "RLE-C12",
+        "to": "RLE-C14",
+        "type": "hard",
+        "why": "离线 RL 的保守值方法建立在 Q 学习与过估计问题之上"
+      },
+      {
+        "from": "RLE-C12",
+        "to": "RLE-C18",
+        "type": "hard",
+        "why": "稀疏奖励下的 TD/Q 学习需要信用分配与探索机制"
+      },
+      {
+        "from": "RLE-C12",
+        "to": "RLE-C19",
+        "type": "soft",
+        "why": "值方法依赖探索（ε-greedy/回放/噪声）收集有效数据"
+      },
+      {
+        "from": "RLE-C13",
+        "to": "RLE-C47",
+        "type": "soft",
+        "why": "连续控制算法是机器人/控制领域的基础工具"
+      },
+      {
+        "from": "RLE-C14",
+        "to": "RLE-C26",
+        "type": "soft",
+        "why": "离线数据与轨迹筛选/回放共享覆盖与偏差问题"
+      },
+      {
+        "from": "RLE-C14",
+        "to": "RLE-C35",
+        "type": "soft",
+        "why": "离线策略评估与 OOD 泛化都需要处理分布偏移"
+      },
+      {
+        "from": "RLE-C14",
+        "to": "RLE-C50",
+        "type": "soft",
+        "why": "推荐/定价的 bandit 与离线决策依赖 OPE 与约束"
+      },
+      {
+        "from": "RLE-C15",
+        "to": "RLE-C17",
+        "type": "hard",
+        "why": "验证器覆盖与误判直接决定奖励失配与 hacking 风险"
+      },
+      {
+        "from": "RLE-C15",
+        "to": "RLE-C18",
+        "type": "soft",
+        "why": "可验证/过程信号是稀疏长程信用分配的来源之一"
+      },
+      {
+        "from": "RLE-C15",
+        "to": "RLE-C20",
+        "type": "hard",
+        "why": "过程奖励与 PRM 是多轮/步骤级信用分配的核心信号"
+      },
+      {
+        "from": "RLE-C15",
+        "to": "RLE-C37",
+        "type": "soft",
+        "why": "验证器测试集与评测集的重叠会造成污染与泄漏"
+      },
+      {
+        "from": "RLE-C15",
+        "to": "RLE-C39",
+        "type": "hard",
+        "why": "奖励/验证器漏洞是能力退化与 hacking 的首要排查对象"
+      },
+      {
+        "from": "RLE-C15",
+        "to": "RLE-C41",
+        "type": "soft",
+        "why": "Agentic RL 的奖励通常由环境中的验证器/检查器给出"
+      },
+      {
+        "from": "RLE-C16",
+        "to": "RLE-C17",
+        "type": "hard",
+        "why": "生成式奖励与裁判偏差是奖励过优化的重要来源"
+      },
+      {
+        "from": "RLE-C16",
+        "to": "RLE-C20",
+        "type": "soft",
+        "why": " rubric/judge 可用于步骤级或回合级过程奖励"
+      },
+      {
+        "from": "RLE-C16",
+        "to": "RLE-C39",
+        "type": "soft",
+        "why": "裁判偏好会被策略利用并体现为行为退化"
+      },
+      {
+        "from": "RLE-C17",
+        "to": "RLE-C35",
+        "type": "soft",
+        "why": "奖励过优化会表现为训练分布内涨、OOD 不涨或下降"
+      },
+      {
+        "from": "RLE-C17",
+        "to": "RLE-C39",
+        "type": "hard",
+        "why": "reward hacking 的诊断与验证器审计是同一问题的两面"
+      },
+      {
+        "from": "RLE-C17",
+        "to": "RLE-C51",
+        "type": "hard",
+        "why": "奖励失配与规范博弈是 reward hacking 的理论层解释"
+      },
+      {
+        "from": "RLE-C18",
+        "to": "RLE-C20",
+        "type": "hard",
+        "why": "稀疏长程信用需要过程/回合级信号分解"
+      },
+      {
+        "from": "RLE-C18",
+        "to": "RLE-C41",
+        "type": "hard",
+        "why": "多轮 Agent 任务的核心难点就是长程稀疏信用分配"
+      },
+      {
+        "from": "RLE-C18",
+        "to": "RLE-C43",
+        "type": "hard",
+        "why": "长时程/部分可观测任务放大信用分配与回报方差问题"
+      },
+      {
+        "from": "RLE-C19",
+        "to": "RLE-C24",
+        "type": "soft",
+        "why": "任务难度/课程与探索策略共同决定可学习的信号"
+      },
+      {
+        "from": "RLE-C19",
+        "to": "RLE-C44",
+        "type": "soft",
+        "why": "自博弈/种群训练需要持续探索与多样性维持"
+      },
+      {
+        "from": "RLE-C20",
+        "to": "RLE-C41",
+        "type": "hard",
+        "why": "多轮训练需要在回合/步骤级聚合优势与奖励"
+      },
+      {
+        "from": "RLE-C20",
+        "to": "RLE-C43",
+        "type": "soft",
+        "why": "长时程任务需要分段/回合级信用与记忆"
+      },
+      {
+        "from": "RLE-C20",
+        "to": "RLE-C45",
+        "type": "soft",
+        "why": "多智能体场景的信用分配依赖回合/步骤归因"
+      },
+      {
+        "from": "RLE-C21",
+        "to": "RLE-C39",
+        "type": "soft",
+        "why": "偏好奖励模型的偏差会在 RL 中被策略放大"
+      },
+      {
+        "from": "RLE-C21",
+        "to": "RLE-C52",
+        "type": "soft",
+        "why": "偏好/奖励校准与安全约束共同影响策略行为边界"
+      },
+      {
+        "from": "RLE-C22",
+        "to": "RLE-C23",
+        "type": "hard",
+        "why": "环境接口的不变量是沙箱、工具与验证反馈的基础"
+      },
+      {
+        "from": "RLE-C22",
+        "to": "RLE-C24",
+        "type": "hard",
+        "why": "任务生成与课程必须遵循环境状态/重置/终止语义"
+      },
+      {
+        "from": "RLE-C22",
+        "to": "RLE-C25",
+        "type": "hard",
+        "why": "rollout 采样直接调用环境接口并记录状态与版本"
+      },
+      {
+        "from": "RLE-C22",
+        "to": "RLE-C27",
+        "type": "soft",
+        "why": "环境执行是训练器—rollout 解耦架构的一部分"
+      },
+      {
+        "from": "RLE-C22",
+        "to": "RLE-C33",
+        "type": "soft",
+        "why": "环境故障与超时是 RL run 可靠性的主要来源"
+      },
+      {
+        "from": "RLE-C22",
+        "to": "RLE-C41",
+        "type": "hard",
+        "why": "多轮 Agentic RL 以可复现的环境接口为第一前提"
+      },
+      {
+        "from": "RLE-C23",
+        "to": "RLE-C25",
+        "type": "hard",
+        "why": "沙箱与工具返回构成 rollout 轨迹中的环境观测"
+      },
+      {
+        "from": "RLE-C23",
+        "to": "RLE-C29",
+        "type": "soft",
+        "why": "工具/沙箱执行的长尾与并发是调度难点"
+      },
+      {
+        "from": "RLE-C23",
+        "to": "RLE-C42",
+        "type": "hard",
+        "why": "搜索/代码/计算机操作任务依赖沙箱与工具执行环境"
+      },
+      {
+        "from": "RLE-C23",
+        "to": "RLE-C54",
+        "type": "hard",
+        "why": "沙箱权限、隔离与注入防护是环境安全的核心控制"
+      },
+      {
+        "from": "RLE-C24",
+        "to": "RLE-C25",
+        "type": "soft",
+        "why": "任务生成决定 rollout 的任务分布与难度覆盖"
+      },
+      {
+        "from": "RLE-C24",
+        "to": "RLE-C35",
+        "type": "soft",
+        "why": "训练任务与 OOD 任务族的划分决定泛化评估的效度"
+      },
+      {
+        "from": "RLE-C24",
+        "to": "RLE-C42",
+        "type": "soft",
+        "why": "工具/搜索/代码任务需要可规模化的任务生成与验证"
+      },
+      {
+        "from": "RLE-C25",
+        "to": "RLE-C26",
+        "type": "hard",
+        "why": "轨迹筛选/回放建立在完整 rollout schema 与日志之上"
+      },
+      {
+        "from": "RLE-C25",
+        "to": "RLE-C27",
+        "type": "hard",
+        "why": "rollout 数据进入训练器需要版本化与权重同步的接口"
+      },
+      {
+        "from": "RLE-C25",
+        "to": "RLE-C29",
+        "type": "soft",
+        "why": "部分/长尾 rollout 影响样本完整性与调度"
+      },
+      {
+        "from": "RLE-C25",
+        "to": "RLE-C38",
+        "type": "soft",
+        "why": "消融与归因需要比较不同 rollout 数据/配置"
+      },
+      {
+        "from": "RLE-C25",
+        "to": "RLE-C41",
+        "type": "hard",
+        "why": "多轮 Agent 轨迹的采样、拼接与版本记录是训练基础"
+      },
+      {
+        "from": "RLE-C26",
+        "to": "RLE-C35",
+        "type": "hard",
+        "why": "轨迹筛选与数据混合直接决定训练分布与泛化边界"
+      },
+      {
+        "from": "RLE-C26",
+        "to": "RLE-C37",
+        "type": "hard",
+        "why": "训练—评测隔离与去重是防污染的基本要求"
+      },
+      {
+        "from": "RLE-C26",
+        "to": "RLE-C39",
+        "type": "soft",
+        "why": "只保留成功轨迹会造成分布塌缩与多样性下降"
+      },
+      {
+        "from": "RLE-C26",
+        "to": "RLE-C46",
+        "type": "soft",
+        "why": "自训练/持续学习闭环依赖经验回放与筛选机制"
+      },
+      {
+        "from": "RLE-C27",
+        "to": "RLE-C28",
+        "type": "hard",
+        "why": "训练器—rollout 解耦必然引入同步/异步与策略滞后问题"
+      },
+      {
+        "from": "RLE-C27",
+        "to": "RLE-C29",
+        "type": "hard",
+        "why": "解耦架构需要处理长尾生成与部分 rollout 的调度"
+      },
+      {
+        "from": "RLE-C27",
+        "to": "RLE-C30",
+        "type": "soft",
+        "why": "训练与推理拓扑不同需要并行策略与重排支持"
+      },
+      {
+        "from": "RLE-C27",
+        "to": "RLE-C33",
+        "type": "hard",
+        "why": "权重同步/在途请求/恢复属于 run 可靠性的核心"
+      },
+      {
+        "from": "RLE-C27",
+        "to": "RLE-C34",
+        "type": "soft",
+        "why": "解耦架构的吞吐与扩展性影响 scaling 实验设计"
+      },
+      {
+        "from": "RLE-C28",
+        "to": "RLE-C29",
+        "type": "soft",
+        "why": "异步生成的长尾与滞后共同决定调度与样本新鲜度"
+      },
+      {
+        "from": "RLE-C28",
+        "to": "RLE-C31",
+        "type": "soft",
+        "why": "异步吞吐取决于推理引擎的批处理与 KV/缓存管理"
+      },
+      {
+        "from": "RLE-C28",
+        "to": "RLE-C32",
+        "type": "soft",
+        "why": "陈旧样本与低精度/数值差异会叠加造成比值偏移"
+      },
+      {
+        "from": "RLE-C28",
+        "to": "RLE-C33",
+        "type": "soft",
+        "why": "异步队列与版本状态是故障恢复/一致性的一部分"
+      },
+      {
+        "from": "RLE-C28",
+        "to": "RLE-C34",
+        "type": "hard",
+        "why": "异步 RL 的吞吐—滞后权衡是 scaling 的核心变量"
+      },
+      {
+        "from": "RLE-C29",
+        "to": "RLE-C31",
+        "type": "hard",
+        "why": "长尾/部分 rollout 调度直接依赖推理引擎与批处理策略"
+      },
+      {
+        "from": "RLE-C29",
+        "to": "RLE-C33",
+        "type": "soft",
+        "why": "长尾任务超时/重试会影响 run 稳定性与恢复"
+      },
+      {
+        "from": "RLE-C30",
+        "to": "RLE-C31",
+        "type": "hard",
+        "why": "训练并行与推理引擎共享显存/通信/吞吐约束"
+      },
+      {
+        "from": "RLE-C30",
+        "to": "RLE-C32",
+        "type": "hard",
+        "why": "并行切分与内核实现影响低精度数值与一致性"
+      },
+      {
+        "from": "RLE-C30",
+        "to": "RLE-C33",
+        "type": "soft",
+        "why": "节点/通信故障是分布式 RL 可靠性的核心挑战"
+      },
+      {
+        "from": "RLE-C30",
+        "to": "RLE-C34",
+        "type": "soft",
+        "why": "并行效率与资源利用决定 scaling 的成本结论"
+      },
+      {
+        "from": "RLE-C31",
+        "to": "RLE-C32",
+        "type": "soft",
+        "why": "推理引擎的量化/内核/采样实现影响训练—推理一致性"
+      },
+      {
+        "from": "RLE-C31",
+        "to": "RLE-C34",
+        "type": "hard",
+        "why": "rollout 吞吐与成本是 RL scaling 的主要预算项"
+      },
+      {
+        "from": "RLE-C32",
+        "to": "RLE-C33",
+        "type": "soft",
+        "why": "数值尖峰/不一致会表现为 run 异常并触发回滚"
+      },
+      {
+        "from": "RLE-C32",
+        "to": "RLE-C40",
+        "type": "soft",
+        "why": "数值/内核/版本记录是可复现性的关键内容"
+      },
+      {
+        "from": "RLE-C33",
+        "to": "RLE-C34",
+        "type": "soft",
+        "why": "健康运行与故障率影响可解释的 scaling 实验"
+      },
+      {
+        "from": "RLE-C33",
+        "to": "RLE-C40",
+        "type": "hard",
+        "why": "检查点、日志与版本台账是复现与审计的基础"
+      },
+      {
+        "from": "RLE-C34",
+        "to": "RLE-C38",
+        "type": "soft",
+        "why": "scaling 实验需要匹配预算的对照与消融设计"
+      },
+      {
+        "from": "RLE-C35",
+        "to": "RLE-C37",
+        "type": "soft",
+        "why": "OOD 评估与污染检查共同决定泛化结论的可信度"
+      },
+      {
+        "from": "RLE-C35",
+        "to": "RLE-C38",
+        "type": "hard",
+        "why": "泛化评估需要预注册、对照和预算匹配"
+      },
+      {
+        "from": "RLE-C35",
+        "to": "RLE-C46",
+        "type": "soft",
+        "why": "持续学习/自训练的评估核心是旧能力保持与新任务迁移"
+      },
+      {
+        "from": "RLE-C36",
+        "to": "RLE-C37",
+        "type": "soft",
+        "why": "样本量与统计设计影响污染/差异结论的显著性"
+      },
+      {
+        "from": "RLE-C36",
+        "to": "RLE-C38",
+        "type": "hard",
+        "why": "统计功效与配对结构是公平实验的前提"
+      },
+      {
+        "from": "RLE-C36",
+        "to": "RLE-C40",
+        "type": "soft",
+        "why": "统计报告规范是可复现报告的一部分"
+      },
+      {
+        "from": "RLE-C37",
+        "to": "RLE-C38",
+        "type": "hard",
+        "why": "污染/泄漏会完全推翻消融与对比结论"
+      },
+      {
+        "from": "RLE-C37",
+        "to": "RLE-C39",
+        "type": "soft",
+        "why": "任务过拟合与 reward hacking 的诊断共享 held-out 审计"
+      },
+      {
+        "from": "RLE-C38",
+        "to": "RLE-C39",
+        "type": "soft",
+        "why": "消融与归因帮助定位退化来自数据、奖励还是算法"
+      },
+      {
+        "from": "RLE-C38",
+        "to": "RLE-C40",
+        "type": "soft",
+        "why": "预注册与分析计划是可复现报告的一部分"
+      },
+      {
+        "from": "RLE-C39",
+        "to": "RLE-C40",
+        "type": "soft",
+        "why": "失败诊断需要完整的日志、版本与实验记录"
+      },
+      {
+        "from": "RLE-C39",
+        "to": "RLE-C46",
+        "type": "soft",
+        "why": "多样性坍缩与自训练闭环退化直接相关"
+      },
+      {
+        "from": "RLE-C39",
+        "to": "RLE-C51",
+        "type": "soft",
+        "why": "reward hacking 诊断连接奖励失配与规范分析"
+      },
+      {
+        "from": "RLE-C40",
+        "to": "RLE-C54",
+        "type": "soft",
+        "why": "实验台账/版本/审计产物支撑安全与合规审计"
+      },
+      {
+        "from": "RLE-C41",
+        "to": "RLE-C42",
+        "type": "soft",
+        "why": "工具/搜索/代码任务是多轮 Agent RL 的具体环境族"
+      },
+      {
+        "from": "RLE-C41",
+        "to": "RLE-C43",
+        "type": "hard",
+        "why": "多轮交互扩展为长时程与部分可观测问题"
+      },
+      {
+        "from": "RLE-C41",
+        "to": "RLE-C44",
+        "type": "soft",
+        "why": "多轮 Agent 训练可扩展到多智能体/自博弈"
+      },
+      {
+        "from": "RLE-C41",
+        "to": "RLE-C45",
+        "type": "soft",
+        "why": "多 Agent 训练依赖多轮轨迹与回合级信用"
+      },
+      {
+        "from": "RLE-C41",
+        "to": "RLE-C46",
+        "type": "soft",
+        "why": "Agent 经验闭环把多轮轨迹转化为持续学习数据"
+      },
+      {
+        "from": "RLE-C42",
+        "to": "RLE-C43",
+        "type": "soft",
+        "why": "代码/搜索/计算机操作任务往往需要长时程与记忆"
+      },
+      {
+        "from": "RLE-C42",
+        "to": "RLE-C45",
+        "type": "soft",
+        "why": "工具使用场景可扩展为多 Agent 协作"
+      },
+      {
+        "from": "RLE-C43",
+        "to": "RLE-C44",
+        "type": "soft",
+        "why": "长时程决策可与自博弈/对抗环境结合"
+      },
+      {
+        "from": "RLE-C43",
+        "to": "RLE-C45",
+        "type": "hard",
+        "why": "多 Agent 任务天然具有部分可观测与长程信用问题"
+      },
+      {
+        "from": "RLE-C43",
+        "to": "RLE-C46",
+        "type": "soft",
+        "why": "长时程任务需要持续学习与跨任务经验积累"
+      },
+      {
+        "from": "RLE-C44",
+        "to": "RLE-C45",
+        "type": "hard",
+        "why": "自博弈/种群训练是多智能体扩展的一种方式"
+      },
+      {
+        "from": "RLE-C44",
+        "to": "RLE-C53",
+        "type": "soft",
+        "why": "多智能体/自博弈带来共谋、欺骗与监督难题"
+      },
+      {
+        "from": "RLE-C45",
+        "to": "RLE-C46",
+        "type": "soft",
+        "why": "多 Agent 经验与协作策略需要持续学习与迁移"
+      },
+      {
+        "from": "RLE-C45",
+        "to": "RLE-C53",
+        "type": "soft",
+        "why": "多 Agent 评估与监控需要防共谋/失控协议"
+      },
+      {
+        "from": "RLE-C46",
+        "to": "RLE-C53",
+        "type": "soft",
+        "why": "持续自改进模型需要更强的监督/控制与回滚"
+      },
+      {
+        "from": "RLE-C47",
+        "to": "RLE-C48",
+        "type": "soft",
+        "why": "连续控制与基于模型的规划/搜索可结合"
+      },
+      {
+        "from": "RLE-C48",
+        "to": "RLE-C49",
+        "type": "soft",
+        "why": "搜索/世界模型与生成模型的 RL 微调共享规划/奖励思想"
+      },
+      {
+        "from": "RLE-C49",
+        "to": "RLE-C53",
+        "type": "soft",
+        "why": "生成模型的高能力输出需要监控与安全评估"
+      },
+      {
+        "from": "RLE-C50",
+        "to": "RLE-C52",
+        "type": "soft",
+        "why": "推荐/定价中的约束决策与安全 RL 共享约束优化工具"
+      },
+      {
+        "from": "RLE-C51",
+        "to": "RLE-C52",
+        "type": "hard",
+        "why": "奖励失配分析是设计安全探索与约束目标的前提"
+      },
+      {
+        "from": "RLE-C51",
+        "to": "RLE-C53",
+        "type": "hard",
+        "why": "奖励失配与规范博弈需要可扩展监督和控制协议"
+      },
+      {
+        "from": "RLE-C51",
+        "to": "RLE-C54",
+        "type": "soft",
+        "why": "规范/审计失败需要环境安全与治理流程兜底"
+      },
+      {
+        "from": "RLE-C52",
+        "to": "RLE-C53",
+        "type": "soft",
+        "why": "安全约束与监督协议在部署控制中互补"
+      },
+      {
+        "from": "RLE-C52",
+        "to": "RLE-C54",
+        "type": "soft",
+        "why": "安全探索边界需要与环境权限/治理规则对齐"
+      },
+      {
+        "from": "RLE-C53",
+        "to": "RLE-C54",
+        "type": "hard",
+        "why": "监督/控制协议需配合环境权限、审计与治理落地"
+      }
+    ]
+  }
+}

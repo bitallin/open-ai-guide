@@ -1,0 +1,125 @@
+---
+import katex from 'katex'
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { interview, careerHref, sourceById, topicTitle, validateCareer, profile, sections } from '../../../lib/careers-rl'
+import { url, topicHref } from '../../../lib/knowledge'
+const report = validateCareer()
+const categories = interview.categories
+const catById = new Map(categories.map((c) => [c.id, c]))
+const renderFormula = (tex: string) => katex.renderToString(tex, { throwOnError: false, displayMode: true, strict: false, trust: false })
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/rl/'), pathLabel: '岗位路径卡 · rl' }
+---
+
+<Shell title="强化学习工程师面试体系" description="36 道强化学习工程师面试题：基础、原理、推导、场景分析、系统设计与深入追问，覆盖 MDP 与策略梯度、PPO/GRPO 与序列级变体、离线 RL 与 OPE、奖励/验证器与 reward hacking、信用分配与探索、环境/rollout 数据、异步 RL 系统、泛化/统计与实验归因、Agentic/多智能体、领域扩展与安全治理。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: '强化学习工程师', href: careerHref() }, { label: '面试体系' },
+    ]} />
+    <CareerNav active="interview" {...nav} />
+    <CareerMeta section="interview" eyebrow="强化学习工程师 · 职业指南" updated={profile.updated} href={careerHref} title="面试体系：六类题型，36 道深度问题" lead="面试不是背答案，而是展示你能否定义强化学习工程师与后训练/预训练/Infra/环境数据/评估安全/Agent Harness/领域业务的边界、解释 MDP/策略梯度/PPO/GRPO/DPO/离线 RL/信用分配/异步系统/泛化与安全机制、亲手推导策略梯度、GAE、KL 正则、DPO、GRPO 优势、奖励过优化、样本量与异步滞后、设计可复现且可审计的算法/环境/系统/评估流程，并在探索、稳定性、样本效率、算力成本、能力与安全间做证据化取舍。每题给出考察意图、结构化参考答案、关键点、追问与常见陷阱；先自己回答，再展开对照。" />
+
+    <section class="career-section">
+      <div class="section-head"><h2>题型结构与评分</h2><small>每类 6 题，覆盖从概念到系统判断</small></div>
+      <div class="career-cat-grid">
+        {categories.map((c) => (
+          <a class="career-cat-card" href={'#cat-' + c.id}>
+            <span>{c.id}</span>
+            <strong>{c.name}</strong>
+            <small>{c.english} · {interview.questions.filter((q) => q.category === c.id).length} 题 · {c.time}</small>
+            <p>{c.goal}</p>
+          </a>
+        ))}
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="面试评分表（可横向滚动）">
+        <table class="career-table">
+          <thead><tr><th>评分维度</th><th>权重</th><th>优秀表现</th><th>常见失分</th></tr></thead>
+          <tbody>
+            {interview.rubric.map((r) => (
+              <tr><th scope="row">{r.dimension}</th><td>{r.weight}</td><td>{r.excellent}</td><td>{r.fail}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div class="career-two">
+        <div class="career-card">
+          <h3>回答结构</h3>
+          <ol class="career-compact">{interview.answerStrategy.map((x) => <li>{x}</li>)}</ol>
+        </div>
+        <div class="career-card muted-card">
+          <h3>常见失误</h3>
+          <ul class="career-compact">{interview.commonMistakes.map((x) => <li>{x}</li>)}</ul>
+        </div>
+      </div>
+    </section>
+
+    {categories.map((c) => (
+      <section class="career-section career-interview-cat" id={'cat-' + c.id}>
+        <div class="career-cat-head">
+          <span>{c.id}</span>
+          <div>
+            <h2>{c.name} <small>{c.english}</small></h2>
+            <p>{c.goal}</p>
+          </div>
+        </div>
+        <div class="career-strategy"><strong>作答策略</strong> {c.strategy}</div>
+        {interview.questions.filter((q) => q.category === c.id).map((q, idx) => (
+          <article class="career-question" id={'q-' + q.id}>
+            <header class="career-q-head">
+              <div class="career-q-meta"><span class="career-id">{q.id}</span><span>{catById.get(q.category)?.name}</span><span>目标 {q.level}</span></div>
+              <h3>{q.title}</h3>
+            </header>
+            <p class="career-q-text">{q.question}</p>
+            <p class="career-q-intent"><strong>考察意图</strong> {q.intent}</p>
+            <details class="career-answer" open={c.id === 'F' && idx === 0}>
+              <summary>查看参考答案、追问与陷阱</summary>
+              <div class="career-answer-body">
+                {q.answer.map((p) => <p>{p}</p>)}
+                {q.formula && <div class="career-formula" set:html={renderFormula(q.formula)} />}
+                <div class="career-keypoints">
+                  <h4>回答必须覆盖</h4>
+                  <ul>{q.keyPoints.map((k) => <li>{k}</li>)}</ul>
+                </div>
+                <div class="career-followups">
+                  <h4>可能追问</h4>
+                  {q.followups.map((f) => (
+                    <div><p class="career-fq">问：{f.q}</p><p><strong>答：</strong>{f.a}</p></div>
+                  ))}
+                </div>
+                <div class="career-pitfalls-inline">
+                  <h4>常见陷阱</h4>
+                  <ul>{q.pitfalls.map((p) => <li>{p}</li>)}</ul>
+                </div>
+                <div class="chip-row" data-pagefind-ignore>
+                  {q.topics.map((t) => <a href={topicHref(t)}>{topicTitle(t)}</a>)}
+                </div>
+                {q.sources?.length > 0 && (
+                  <p class="career-q-sources"><strong>依据</strong> {q.sources.map((id, i) => (
+                    <span>{i > 0 && ' · '}<a href={url('resources/#source-' + id)}>{sourceById.get(id)?.title ?? id}</a></span>
+                  ))}</p>
+                )}
+              </div>
+            </details>
+          </article>
+        ))}
+      </section>
+    ))}
+
+    <section class="career-section career-callout">
+      <div class="section-head"><h2>模拟面试怎么练</h2><small>把答案变成能力</small></div>
+      <ol class="career-numbered">
+        <li><span>01</span><p><strong>限时口述</strong>：先不看答案，用 60 秒给结论+结构，再按追问补细节。先用“任务—约束—取舍”定义问题，再展开机制。</p></li>
+        <li><span>02</span><p><strong>写推导</strong>：D 类题必须手写公式、定义符号、做代入与边界检查；例如策略梯度定理与基线、GAE 递推与偏差—方差、KL 正则最优策略与 PPO 目标、DPO 闭式推导、GRPO 组优势与方差、重要性采样与序列级比值、奖励过优化曲线、样本量/置信区间、异步滞后与吞吐/成本估算，不能只“知道思路”。</p></li>
+        <li><span>03</span><p><strong>接受追问</strong>：让同伴问“如果奖励被验证器漏洞 hack / 熵坍缩或长度失控 / 全对全错组导致无梯度 / 异步样本过旧或数值不一致 / Agent 训练环境与线上工具分布不同 / OOD 泛化不涨 / 安全约束与探索冲突会怎样”。</p></li>
+        <li><span>04</span><p><strong>用项目证据回答</strong>：把答案与自己的形式化文档、奖励/验证器审计、训练配方与消融、系统容量/健康报告、评估报告或事故复盘对应；没有证据的结论要标明假设和验证计划。</p></li>
+      </ol>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('matrix')}>能力矩阵</a> <a href={careerHref('outcomes')}>学习成果</a> <a href={careerHref('frontier')}>研究前沿</a>
+    </aside>
+  </div>
+</Shell>

@@ -1,0 +1,122 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { model, careerHref, topicTitle, capabilityById, capabilityUnitCount, validateCareer, profile, sections } from '../../../lib/careers-rl'
+import { url, topicHref } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const importanceClass = (x: string) => 'imp-' + x
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/rl/'), pathLabel: '岗位路径卡 · rl' }
+---
+
+<Shell title="强化学习工程师能力模型" description={`强化学习工程师的 ${s.domains} 个能力领域、${s.modules} 个模块、${s.capabilities} 项能力与四级资历标准，逐项映射知识主题、学习目标与检验方式。`}>
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() },
+      { label: '岗位职业指南', href: url('careers/') },
+      { label: '强化学习工程师', href: careerHref() },
+      { label: '能力模型' },
+    ]} />
+    <CareerNav active="competency" {...nav} />
+    <CareerMeta section="competency" eyebrow="强化学习工程师 · 职业指南" updated={profile.updated} href={careerHref} title="岗位能力模型" lead={`把“会调 PPO/GRPO、会写 reward、会跑 rollout”拆成 ${s.domains} 个领域、${s.modules} 个模块、${s.capabilities} 项可观察能力。每项能力都写明为什么重要、要掌握到什么程度、对应哪些知识主题，以及用什么任务检验。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>四级资历标准</h2><small>看责任范围、自主性与证据，不看年限标签</small></div>
+      <p class="career-note">级别称谓因公司而异。这里用 L1–L4 表示从“受指导完成组件”到“定义方向与标准”的责任扩展；能力矩阵中的等级用 0–4 表示该能力在各层级的要求强度。企业里的 RL 岗位有策略优化研究、RL 系统/Infra、环境与数据工程、奖励/验证器工程、RL Scaling、评估与泛化科学、Agentic/多智能体 RL、领域 RL（控制/生成/推荐）与安全 RL 等形态；本模型聚焦“把任务写成决策与学习目标，设计奖励/验证器、环境与 rollout，实现并调优策略优化算法与系统，用受控实验证明泛化与真实收益”的强化学习工程师：区别于预训练算法、通用后训练配方、纯数据工程、纯 GPU 内核/平台运维、独立评估/安全研究、Agent Harness 应用与业务决策，也不把某个单一算法或框架 API 当核心能力。</p>
+      <div class="career-level-grid">
+        {model.levels.map((l) => (
+          <article class="career-level-card">
+            <div class="career-level-head"><span>{l.id}</span><h3>{l.name}</h3></div>
+            <p class="career-alias">{l.alias}</p>
+            <dl>
+              <div><dt>范围</dt><dd>{l.scope}</dd></div>
+              <div><dt>自主性</dt><dd>{l.autonomy}</dd></div>
+              <div><dt>交付</dt><dd>{l.deliverable}</dd></div>
+              <div><dt>证据</dt><dd>{l.evidence}</dd></div>
+              <div><dt>边界</dt><dd>{l.boundary}</dd></div>
+            </dl>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>能力领域总览</h2><small>每个领域回答一个核心问题</small></div>
+      <div class="career-domain-grid">
+        {model.domains.map((d, i) => (
+          <a href={'#domain-' + d.id} class="career-domain-card">
+            <span class="career-domain-num">{String(i + 1).padStart(2, '0')}</span>
+            <strong>{d.title}</strong>
+            <small>{d.modules.length} 模块 · {d.modules.reduce((n, m) => n + m.capabilities.length, 0)} 能力</small>
+            <p>{d.question}</p>
+          </a>
+        ))}
+      </div>
+      <div class="career-importance-legend">
+        {Object.entries(model.importanceDefinitions).map(([k, v]) => (
+          <div><span class={`imp-badge ${importanceClass(k)}`}>{v.title}</span><p>{v.definition}</p></div>
+        ))}
+      </div>
+    </section>
+
+    {model.domains.map((d, di) => (
+      <section class="career-section career-domain" id={'domain-' + d.id}>
+        <div class="career-domain-head">
+          <div>
+            <p class="eyebrow">能力领域 {String(di + 1).padStart(2, '0')}</p>
+            <h2>{d.title}</h2>
+          </div>
+          <span class="career-domain-count">{d.modules.reduce((n, m) => n + m.capabilities.length, 0)} 项能力</span>
+        </div>
+        <p class="lead">{d.question}</p>
+        <p>{d.summary}</p>
+
+        {d.modules.map((m) => (
+          <div class="career-module">
+            <div class="career-module-head">
+              <h3>{m.title}</h3>
+              <p>{m.question}</p>
+            </div>
+            <div class="career-cap-grid">
+              {m.capabilities.map((c) => (
+                <article class="career-cap-card" id={'cap-' + c.id}>
+                  <header>
+                    <div>
+                      <span class="career-id">{c.id}</span>
+                      <h4>{c.title}</h4>
+                    </div>
+                    <span class={`imp-badge ${importanceClass(c.importance)}`}>{model.importanceDefinitions[c.importance].title}</span>
+                  </header>
+                  <p class="career-cap-statement">{c.statement}</p>
+                  <dl class="career-cap-dl">
+                    <div><dt>目标</dt><dd>{c.objective}</dd></div>
+                    <div><dt>检验</dt><dd>{c.check}</dd></div>
+                    <div><dt>常见失败</dt><dd>{c.failure}</dd></div>
+                  </dl>
+                  <div class="career-cap-meta">
+                    <span><strong>阶段</strong> {capabilityById.get(c.id)?.stage?.id} {capabilityById.get(c.id)?.stage?.title}</span>
+                    <span><strong>知识规模</strong> {c.topics.length} 主题 / {capabilityUnitCount(c)} 单元（映射主题下全部单元）</span>
+                    <span><strong>建议等级</strong> {c.rating.map((v, i) => `L${i + 1}:${model.ratingScale[v].label}`).join(' · ')}</span>
+                  </div>
+                  <div class="chip-row" data-pagefind-ignore>
+                    {c.topics.map((t) => <a href={topicHref(t)}>{topicTitle(t)}</a>)}
+                  </div>
+                  <div class="chip-row career-q-links" data-pagefind-ignore>
+                    <span>面试题</span>
+                    {c.questions.map((q) => <a href={careerHref('interview') + '#q-' + q}>{q}</a>)}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        ))}
+      </section>
+    ))}
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('matrix')}>能力矩阵</a> <a href={careerHref('knowledge-tree')}>知识树</a> <a href={careerHref('prerequisites')}>先修图</a> <a href={careerHref('outcomes')}>学习成果</a>
+    </aside>
+  </div>
+</Shell>

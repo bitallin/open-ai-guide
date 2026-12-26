@@ -10,6 +10,7 @@ import { careerHref as harnessCareerHref, learning as harnessLearning, profile a
 import { careerHref as infraCareerHref, learning as infraLearning, profile as infraProfile, sections as infraCareerSections } from '../lib/careers-infra'
 import { careerHref as dataCareerHref, learning as dataLearning, profile as dataProfile, sections as dataCareerSections } from '../lib/careers-data'
 import { careerHref as posttrainCareerHref, learning as posttrainLearning, profile as posttrainProfile, sections as posttrainCareerSections } from '../lib/careers-posttrain'
+import { careerHref as rlCareerHref, learning as rlLearning, profile as rlProfile, sections as rlCareerSections } from '../lib/careers-rl'
 
 export async function GET() {
   const report = validateKnowledge()
@@ -98,6 +99,17 @@ export async function GET() {
         ? [section.title, '后训练 ' + section.short, posttrainProfile.title + ' ' + section.title]
         : ['大模型后训练工程师', 'LLM Post-Training Engineer', '后训练工程师', 'Post-Training Engineer', 'RLHF 工程师', 'RLVR 工程师', 'Model Behavior 工程师', '职业指南', ...posttrainProfile.responsibility.slice(0, 3)],
       stages: section.slug ? undefined : posttrainLearning.stages.map((s) => s.id),
+    })),
+    ...rlCareerSections.map((section) => ({
+      uid: section.slug ? 'career.rl.' + section.slug : 'career.rl',
+      title: section.slug ? rlProfile.title + ' · ' + section.title : rlProfile.title + ' · 职业指南',
+      href: rlCareerHref(section.slug),
+      kind: '职业指南',
+      summary: section.question,
+      aliases: section.slug
+        ? [section.title, 'RL ' + section.short, rlProfile.title + ' ' + section.title]
+        : ['强化学习工程师', 'RL 工程师', 'Reinforcement Learning Engineer', '强化学习算法工程师', 'RL 算法工程师', 'RL 系统工程师', 'RLVR 工程师', 'Agentic RL 工程师', '职业指南', ...rlProfile.responsibility.slice(0, 3)],
+      stages: section.slug ? undefined : rlLearning.stages.map((s) => s.id),
     })),
     ...docs.map(({ id, data: d }) => {
       if (!d.reviewed || !d.uid || !d.description) throw Error('Missing publication fields: ' + id)
