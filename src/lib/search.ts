@@ -80,6 +80,8 @@ async function search() {
             'path.agent-infra',
             'career.data',
             'path.data',
+            'career.posttrain',
+            'path.posttraining',
             'train.decoder',
             'agent.loop',
             'guide.start',

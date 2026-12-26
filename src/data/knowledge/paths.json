@@ -835,164 +835,231 @@
       ],
       "icon": "SlidersHorizontal",
       "tone": "violet",
-      "summary": "后训练工程师负责把基座模型塑造成遵循指令、符合偏好且行为可控的助手：构建指令与偏好数据、训练奖励模型、实施 SFT/DPO/RLHF、控制安全行为并防止能力回退。核心栈覆盖偏好优化算法、评测与人评校准、推理强化学习；与预训练共享训练系统，与评估团队共建回归门禁，与推理团队对齐发布模型口径。",
-      "responsibility": "负责后训练数据、训练配方、偏好优化与奖励建模、安全行为微调和回归评估；交付可发布的对齐模型、后训练数据卡与能力回退报告；与产品和安全团队协商模型行为规范，向评估团队提供待测检查点。",
-      "entry": "能在单张 GPU 上对 0.5B–1B 模型完成 LoRA SFT 与一个 DPO 变体的对比实验，报告 pairwise win rate、基准分数与训练显存；能写出 DPO 损失并解释它如何绕过显式奖励模型。",
+      "summary": "后训练工程师负责把基座模型塑造成遵循指令、符合偏好、能推理并可靠使用工具、行为可控且可发布的助手与 Agent：设计指令/偏好/过程/轨迹数据与奖励/验证器/环境，实施 SFT/DPO/RLHF/GRPO/RLVR/Agentic RL 与安全对齐，并以评估/统计/发布门禁证明改动有效、无回退、安全且成本可控。",
+      "responsibility": "负责行为规范与后训练配方、SFT/偏好/奖励/RLVR/Agentic RL/安全对齐、评估与回归门禁；交付可复现的检查点、配方卡、评估/安全报告与模型卡证据；与预训练、数据、评估安全、Infra 和产品协作。",
+      "entry": "能在单卡/小规模模型上完成 LoRA SFT 与一个偏好/RLVR 对照实验并报告评估/置信区间与训练动力学；能写出 DPO 损失并解释 KL/奖励失配与验证器风险。",
       "stages": [
         {
-          "key": "sft",
-          "title": "指令微调与参数高效训练",
+          "key": "sft-eval",
+          "title": "后训练契约、SFT 与评估基础",
           "topics": [
-            "fnd.dl.training",
-            "fnd.dl.pytorch",
-            "fnd.ml.optimization",
             "core.posttrain.sft",
-            "core.posttrain.peft"
+            "core.posttrain.peft",
+            "core.posttrain.eval",
+            "core.reasoning.cot",
+            "fnd.ml.statistics",
+            "ev.eval.theory",
+            "ev.eval.benchmarks",
+            "ev.eval.stats",
+            "ev.res.experiment",
+            "ev.res.repro",
+            "ev.res.artifact"
           ],
-          "outcome": "能构建高质量指令数据并完成 SFT 与 LoRA/QLoRA 训练，诊断过拟合、灾难性遗忘与模板泄漏。",
+          "outcome": "能写后训练契约与基座诊断，完成 SFT/PEFT 实验，并建立包含统计、回归、可复现与去污染意识的基本评估。",
           "criteria": [
-            "能清洗指令数据中的重复、模板化与答案泄漏，并设计去重与难度分层。",
-            "能实现 LoRA 并解释 rank、alpha、目标模块选择对显存与效果的影响。",
-            "能检测 SFT 后的格式遵循率与能力回退，比较全参与 LoRA 的差异。",
-            "能定位 loss mask、padding、对话模板不一致导致的训练异常。"
+            "能写 SFT 条件损失/response mask/模板与 EOS 契约，定位模板/掩码/packing bug。",
+            "能构造并过滤人工/模板/合成指令数据，比较 LoRA/QLoRA 与全参的显存/效果/回退。",
+            "能设计含基线、配对/分层、置信区间、污染与回归检查的评估计划。",
+            "能区分后训练与预训练/数据/评估/Infra/产品边界并写出停止与回滚条件。"
           ]
         },
         {
-          "key": "preference",
-          "title": "偏好数据、奖励建模与偏好优化",
+          "key": "preference-reward",
+          "title": "偏好数据、奖励建模与 RL 基础",
           "topics": [
             "core.posttrain.reward",
+            "core.rl.foundations",
+            "core.rl.policy-gradient",
+            "core.rl.algorithms",
+            "core.rl.offline",
+            "core.rl.theory",
+            "ev.eval.human",
+            "ev.eval.judge",
+            "ev.eval.dynamic",
+            "ev.res.stats",
+            "ev.res.integrity",
+            "ev.res.ethics",
+            "fnd.ml.causal"
+          ],
+          "outcome": "能设计/审计偏好数据、训练与校准奖励模型，理解 DP/策略梯度/离线和奖励过优化，并搭建可复现的训练-评估统计基础。",
+          "criteria": [
+            "能写偏好协议与 κ/位置/长度/选择偏差审计，设计去偏与抽检。",
+            "能写 Bradley–Terry 损失并完成分层/校准/偏差评估。",
+            "能推导策略梯度/优势与离线偏好概念，解释奖励失配与过优化。",
+            "能用统计/功效/复现与科研诚信原则设计评测与实验。"
+          ]
+        },
+        {
+          "key": "rlhf-dpo",
+          "title": "RLHF、DPO 与策略优化稳定性",
+          "topics": [
             "core.posttrain.rlhf",
             "core.posttrain.dpo",
-            "ev.eval.human",
-            "fnd.ml.statistics"
-          ],
-          "outcome": "能设计偏好标注方案、训练奖励模型并实现 RLHF 与 DPO 配方，评估奖励过优化与标注噪声的影响。",
-          "criteria": [
-            "能编写标注指南并测量标注者间一致性，处理平局与位置偏差。",
-            "能推导 Bradley-Terry 奖励模型与 DPO/IPO 目标的差异，解释 β 与参考策略的作用。",
-            "能实现一个最小 RLHF 流程，监控 KL、reward 与长度偏置。",
-            "能用 held-out 偏好对比较奖励模型与生成结果，识别奖励劫持。"
-          ]
-        },
-        {
-          "key": "alignment-behavior",
-          "title": "对齐规范、行为控制与安全后训练",
-          "topics": [
             "core.posttrain.theory",
-            "core.posttrain.behavior",
-            "core.posttrain.eval",
-            "ev.safe.alignment",
-            "ev.safe.harm",
-            "ev.eval.judge",
-            "ev.safe.capability"
+            "core.rl.llm-rl",
+            "core.rl.policy-opt",
+            "core.rl.rlvr",
+            "core.rl.credit",
+            "ev.safe.alignment"
           ],
-          "outcome": "能把行为规范转化为训练数据与拒答边界，评估安全性与有用性的权衡，并产出模型行为评估报告。",
+          "outcome": "能推导并实施 RLHF/PPO、GRPO 与 DPO 家族，监控 KL/熵/长度/裁剪/奖励，诊断过优化与训练不稳定。",
           "criteria": [
-            "能把一份行为准则拆成可训练的安全、拒答与风格样本，并标注冲突与优先级。",
-            "能量化有帮助性与无害性的 trade-off，设计红队与回归测试集。",
-            "能用 LLM-as-judge 与人工抽检校准安全评估，报告一致性指标。",
-            "能识别过度拒答、谄媚与提示泄漏等后训练副作用。"
+            "能推导 DPO 损失并解释 β/参考策略；写 PPO 裁剪与组相对优势。",
+            "能设计 RLHF/PEFT/DPO/GRPO 对照并监控训练动力学。",
+            "能识别 reward hacking、长度/熵/归一化偏差与安全/有用性权衡。",
+            "能写出停止/回滚与奖励/数据/算法修复方案。"
           ]
         },
         {
-          "key": "reasoning-rl",
-          "title": "推理能力强化与验证器",
+          "key": "reasoning-agentic",
+          "title": "推理 RL、RLVR 与 Agentic RL 基础",
           "topics": [
-            "core.reasoning.cot",
+            "core.reasoning.search",
             "core.reasoning.supervision",
             "core.reasoning.rl",
-            "core.rl.rlvr",
-            "core.rl.foundations"
+            "core.reasoning.verifier",
+            "core.reasoning.tools",
+            "core.rl.agentic",
+            "agt.harness.loop",
+            "agt.harness.tools",
+            "agt.harness.verification",
+            "ev.eval.agent"
           ],
-          "outcome": "能用可验证奖励对推理任务做强化学习，构建过程或结果监督信号，并在推理基准上度量增益与泛化。",
+          "outcome": "能设计推理冷启动、RLVR 验证器与 Agentic SFT/环境，审计验证器漏洞与长时程轨迹，构建基本 Agentic RL 实验。",
           "criteria": [
-            "能构造可验证奖励的数学或代码任务与防作弊校验器。",
-            "能实现 GRPO 或 PPO 风格训练并监控回答长度、熵与格式正确率。",
-            "能比较结果监督与过程监督的样本效率，识别伪奖励与奖励漏洞。",
-            "能在域外推理基准上检验泛化，而非只报告训练分布内成绩。"
+            "能设计 CoT 冷启动/拒绝采样/过程监督与验证器审计。",
+            "能写 RL 环境、工具/验证器契约并做防作弊与轨迹评估。",
+            "能区分 seen/unseen/OOD 泛化、长度/熵/多样性并设计泛化评估。",
+            "能按步骤失败/恢复率诊断长时程 Agent 并设计信用分配。"
+          ]
+        },
+        {
+          "key": "agentic-safety",
+          "title": "Agent 能力、安全对齐与发布",
+          "topics": [
+            "agt.harness.context",
+            "agt.harness.coding",
+            "agt.infra.runtime",
+            "agt.found.memory",
+            "agt.found.planning",
+            "app.product.memory",
+            "app.product.eval",
+            "ev.eval.generation",
+            "ev.res.scaling",
+            "core.posttrain.behavior",
+            "ev.safe.attack",
+            "ev.safe.defense",
+            "ev.eval.safety"
+          ],
+          "outcome": "能把 Agent 记忆/个性化/线上反馈接入训练与评估，设计安全数据、红队、防卫与发布门禁，量化有用性—无害性权衡。",
+          "criteria": [
+            "能设计 Agent Coding/工具环境与上下文、记忆/个性化评估。",
+            "能设计安全数据/拒答边界/对抗训练与红队审计。",
+            "能测 ASR、过度拒答、能力回归并做权衡/发布建议。",
+            "能设计线上 A/B、数据飞轮与回滚门禁。"
+          ]
+        },
+        {
+          "key": "production-systems",
+          "title": "生产后训练、评估与训练系统",
+          "topics": [
+            "sys.train.parallel",
+            "sys.train.memory",
+            "sys.train.efficiency",
+            "sys.train.data",
+            "sys.train.rl-infra",
+            "sys.inf.engine",
+            "sys.inf.reasoning",
+            "sys.hw.precision"
+          ],
+          "outcome": "能设计可复现的数据/配置/评测 manifest、异步 rollout 与分布式训练/成本模型，完成发布级评估与生产化交付。",
+          "criteria": [
+            "能设计后训练数据 schema/版本与可复现 manifest。",
+            "能画异步 RL 系统的 rollout/权重同步/滞后/容错与数值一致性。",
+            "能估算显存、并行、rollout 与 GPU-hours 成本并定位瓶颈。",
+            "能把评估、发布门禁、监控与回滚串成生产闭环。"
           ]
         }
       ],
       "advanced": [
         {
-          "title": "训练稳定性与基础设施",
+          "title": "Mid-training、合成与数据配方",
           "topics": [
-            "sys.train.memory",
-            "sys.train.parallel",
-            "core.pretrain.optim",
-            "core.token.embedding"
+            "core.pretrain.midtrain",
+            "core.pretrain.synthetic",
+            "core.pretrain.mixture",
+            "core.pretrain.dedup"
           ],
-          "outcome": "能在多卡上开展后训练，处理显存、rollout 与优化器状态瓶颈，稳定长时对齐训练。"
+          "outcome": "能判断哪些能力应在 mid-training/数据配比解决，设计合成数据与配比消融，并把前后训练阶段的数据/评估衔接。"
         },
         {
-          "title": "评估与数据飞轮",
-          "topics": [
-            "ev.eval.generation",
-            "ev.eval.benchmarks",
-            "ev.eval.dynamic",
-            "ev.res.experiment"
-          ],
-          "outcome": "能搭建后训练评测矩阵与线上反馈回流机制，用统计显著证据驱动数据迭代。"
-        },
-        {
-          "title": "多模态与领域后训练",
+          "title": "多模态、语音与领域后训练",
           "topics": [
             "core.mm.vlm",
             "core.mm.alignment",
             "core.mm.eval",
             "core.mm.audio"
           ],
-          "outcome": "能把偏好优化与指令微调扩展到图文和语音模型，评估跨模态能力保持与安全。"
+          "outcome": "能把 SFT/偏好/RLVR 迁移到视觉语言、语音与领域模型，评估跨模态数据、能力保持、校准与安全。"
+        },
+        {
+          "title": "Agent 专项与安全治理",
+          "topics": [
+            "agt.harness.computer",
+            "ev.safe.harm",
+            "ev.safe.governance"
+          ],
+          "outcome": "能设计计算机使用 Agent 的环境/评估，理解风险分类、治理/法规与发布责任边界。"
         }
       ],
       "frontier": [
         {
-          "title": "可扩展监督与对齐",
+          "title": "可扩展监督、AI Control 与失配监测",
           "topics": [
             "ev.safe.science",
-            "core.reasoning.limits"
+            "ev.safe.control",
+            "ev.safe.capability"
           ],
           "questions": [
-            "当模型能力超过人类标注者时，弱监督如何稳定提升强模型，哪些任务上会失效？",
-            "过程监督与结果监督在长链条任务上的样本效率边界是什么？",
-            "推理链是否真实反映决策依据，如何检测不忠实但答案正确的推理链？"
+            "当模型能力接近或超过监督者时，弱监督/辩论/递归分解在哪些任务上仍有效？",
+            "如何评估/保持模型推理与工具轨迹的可监控性？模型能否学会混淆但保持性能？",
+            "AI Control 的审计、重采样与监控协议在真实 Agent/长期运行下的成本与残余风险如何度量？"
           ]
         },
         {
-          "title": "推理后训练前沿",
+          "title": "测试时扩展、推理边界与模型行为",
           "topics": [
             "core.reasoning.tts",
-            "core.reasoning.verifier",
-            "core.rl.theory"
+            "core.reasoning.limits"
           ],
           "questions": [
-            "RLVR 带来的推理增益有多少来自策略优化、多少来自训练数据记忆？",
-            "长回答长度增长与推理能力提升是否解耦，如何设置长度惩罚？",
-            "自验证器如何避免与生成器共享盲点，验证器能否持续提升推理上限？"
+            "推理链是否真正反映决策依据？如何检测不忠实但答案正确的推理？",
+            "pass@k 与 maj@k 的覆盖/典型性背离如何指导训练与验证器设计？",
+            "测试时算力的边际收益何时转为负？如何与训练长度/验证器质量协同优化？"
           ]
         }
       ],
       "interview": [
         {
-          "question": "DPO 的目标函数如何从 KL 正则化的 RLHF 目标推导出来？它为什么不需要显式奖励模型，又有什么局限？",
-          "focus": "DPO 推导与局限",
+          "question": "从 KL 正则 RLHF 推导 DPO；它的假设、β 与局限是什么？",
+          "focus": "DPO 推导与边界",
           "topics": [
             "core.posttrain.dpo",
             "core.posttrain.rlhf"
           ]
         },
         {
-          "question": "奖励模型出现 reward hacking 时有哪些症状？KL 系数、长度惩罚与数据清洗分别怎么缓解？",
-          "focus": "奖励过优化",
+          "question": "奖励上升但人工偏好下降：如何解释/监控 reward hacking 并缓解？",
+          "focus": "奖励失配与过优化",
           "topics": [
             "core.posttrain.reward",
-            "core.posttrain.rlhf"
+            "core.rl.theory",
+            "core.rl.rlvr"
           ]
         },
         {
-          "question": "SFT 后模型出现灾难性遗忘，你会用哪些评测定位？如何设计数据混合与正则化？",
-          "focus": "能力回退",
+          "question": "SFT 后格式变好但通用能力回退：如何诊断与修复？",
+          "focus": "能力回退与灾难性遗忘",
           "topics": [
             "core.posttrain.sft",
             "core.posttrain.eval",
@@ -1000,102 +1067,203 @@
           ]
         },
         {
-          "question": "如何设计偏好标注指南？当标注者间一致性很低时你会如何改进？",
-          "focus": "偏好数据质量",
+          "question": "偏好数据与裁判有哪些偏差？如何测量/校准/缓解？",
+          "focus": "偏好与裁判偏差",
           "topics": [
+            "core.posttrain.reward",
             "ev.eval.human",
-            "core.posttrain.reward"
-          ]
-        },
-        {
-          "question": "GRPO 与 PPO 在 LLM 推理训练中的差异是什么？为什么 GRPO 不需要 critic，什么情况下会失效？",
-          "focus": "策略优化算法",
-          "topics": [
-            "core.reasoning.rl",
-            "core.rl.rlvr",
-            "core.rl.foundations"
-          ]
-        },
-        {
-          "question": "如何区分模型推理能力提升来自 RL 还是 CoT 数据蒸馏？设计一个对照实验。",
-          "focus": "因果归因实验",
-          "topics": [
-            "core.reasoning.cot",
-            "core.reasoning.supervision",
-            "ev.res.experiment"
-          ]
-        },
-        {
-          "question": "安全后训练后有用性下降，你如何度量权衡并设置发布门禁？",
-          "focus": "安全与有用性权衡",
-          "topics": [
-            "core.posttrain.behavior",
-            "ev.safe.harm",
             "ev.eval.judge"
           ]
         },
         {
-          "question": "如何判断一次后训练的数据改动是真实提升而非评测噪声？给出你的统计与重复实验方案。",
-          "focus": "实验统计与显著",
+          "question": "PPO、GRPO、GSPO、DAPO 的差异与稳定性问题是什么？",
+          "focus": "策略优化谱系",
           "topics": [
-            "fnd.ml.statistics",
-            "ev.eval.benchmarks",
-            "ev.eval.stats"
+            "core.rl.policy-opt",
+            "core.rl.llm-rl",
+            "core.rl.policy-gradient"
+          ]
+        },
+        {
+          "question": "RLVR 如何证明是真泛化而不是泄漏/长度/验证器漏洞？",
+          "focus": "可验证奖励与泛化",
+          "topics": [
+            "core.rl.rlvr",
+            "core.reasoning.rl",
+            "core.reasoning.verifier",
+            "ev.eval.dynamic"
+          ]
+        },
+        {
+          "question": "如何设计 Agentic RL 环境、验证器与长时程信用分配？",
+          "focus": "Agentic RL 环境与信用",
+          "topics": [
+            "core.rl.agentic",
+            "core.rl.credit",
+            "agt.harness.verification"
+          ]
+        },
+        {
+          "question": "安全对齐让 ASR 下降但假拒答/回归上升，如何权衡与发布？",
+          "focus": "安全—有用性权衡",
+          "topics": [
+            "core.posttrain.behavior",
+            "ev.eval.safety",
+            "ev.safe.defense"
+          ]
+        },
+        {
+          "question": "如何用统计/置信区间/配对/多重比较判断评测差异是否真实？",
+          "focus": "评估统计与污染",
+          "topics": [
+            "ev.eval.stats",
+            "ev.eval.dynamic",
+            "ev.res.stats"
+          ]
+        },
+        {
+          "question": "偏好优化后模型变啰嗦/谄媚/格式堆砌：如何定位与修复？",
+          "focus": "偏好优化副作用",
+          "topics": [
+            "core.posttrain.dpo",
+            "core.posttrain.behavior",
+            "ev.eval.judge"
+          ]
+        },
+        {
+          "question": "如何审计 RLVR 验证器并设计防作弊/隐藏测试？",
+          "focus": "验证器审计",
+          "topics": [
+            "core.rl.rlvr",
+            "core.reasoning.supervision",
+            "core.reasoning.verifier"
+          ]
+        },
+        {
+          "question": "教师蒸馏/合成数据的上限、偏差与许可风险是什么？",
+          "focus": "蒸馏与合成数据",
+          "topics": [
+            "core.posttrain.peft",
+            "core.pretrain.synthetic",
+            "ev.res.ethics"
+          ]
+        },
+        {
+          "question": "异步/解耦 RL 的权重同步、滞后、数值一致性与成本如何设计？",
+          "focus": "异步 RL 系统",
+          "topics": [
+            "sys.train.rl-infra",
+            "sys.inf.engine",
+            "core.rl.policy-opt"
+          ]
+        },
+        {
+          "question": "发布门禁/模型卡/系统卡应包含哪些后训练证据与回滚条件？",
+          "focus": "发布门禁与治理",
+          "topics": [
+            "ev.safe.defense",
+            "ev.res.artifact",
+            "core.posttrain.eval"
+          ]
+        },
+        {
+          "question": "能力不足时应回退 mid-training 还是继续后训练改进？",
+          "focus": "Mid-training 与后训练分工",
+          "topics": [
+            "core.pretrain.midtrain",
+            "core.posttrain.sft",
+            "core.reasoning.rl"
+          ]
+        },
+        {
+          "question": "如何把文本后训练配方迁移到多模态/领域模型并评估？",
+          "focus": "多模态与领域迁移",
+          "topics": [
+            "core.mm.vlm",
+            "core.mm.eval",
+            "core.posttrain.sft"
           ]
         }
       ],
       "mastery": [
         {
           "level": "入门",
-          "standard": "能完成 LoRA SFT 流程并报告格式遵循率、验证 loss 与基线对比，能解释 DPO 损失。"
+          "standard": "能完成 LoRA SFT + 小规模 DPO/RLVR 实验与评估报告，解释 loss mask、BT 损失、DPO 推导与 KL/长度监控。"
         },
         {
           "level": "独立",
-          "standard": "能独立交付一个小规模对齐模型：含偏好数据、奖励模型或 DPO 训练、评测报告与安全回归结果。"
+          "standard": "能独立交付一个后训练阶段：含数据/奖励/验证器或环境、可复现 run、对照/消融、评估/回归/安全报告与门禁建议。"
         },
         {
           "level": "进阶",
-          "standard": "能设计组合式后训练配方（SFT+偏好优化+RLVR），诊断奖励劫持与能力回退，并用消融证明每个阶段贡献。"
+          "standard": "能设计 SFT→偏好→RLVR/Agentic RL 的组合配方，诊断 reward hack/稳定性/泛化问题，设计 RL 环境/验证器与评估矩阵，并用统计证据证明每个阶段贡献。"
         },
         {
           "level": "专家",
-          "standard": "能主导对齐全流程与发布标准：在能力、安全与成本间做取舍，建立可扩展监督与长期行为监控机制。"
+          "standard": "能主导后训练方法/评估/安全标准：在高能力/长期运行/多模态与成本约束下做取舍，建设可扩展监督、持续后训练与组织级发布治理。"
         }
       ],
       "practice": [],
       "sources": [
-        "instructgpt-2022",
-        "dpo-2023",
+        "posttrain-survey-2025",
+        "tulu3-2024",
         "deepseek-r1-2025",
-        "tulu3-2024"
+        "dpo-2023",
+        "instructgpt-2022",
+        "qwen3-2025",
+        "verl-2024",
+        "judge-audit-2026",
+        "agentic-rl-survey-2025"
       ],
       "prerequisites": [
+        "agt.found.concepts",
+        "agt.found.llm",
+        "agt.found.reasoning",
+        "app.product.architecture",
+        "app.prompt.basics",
+        "app.prompt.context",
+        "app.prompt.structured",
+        "app.prompt.workflow",
+        "app.rag.arch",
+        "app.rag.dense",
+        "app.rag.eval",
+        "app.rag.index",
+        "app.rag.ir",
         "core.arch.attention",
         "core.arch.block",
-        "core.mm.alignment",
-        "core.mm.eval",
-        "core.mm.vision",
-        "core.mm.vlm",
         "core.pretrain.objective",
+        "core.pretrain.scaling",
         "core.pretrain.sources",
-        "core.rl.llm-rl",
-        "core.rl.policy-gradient",
-        "core.rl.policy-opt",
+        "core.reasoning.limits",
         "core.token.algorithms",
-        "ev.eval.benchmarks",
-        "ev.eval.theory",
+        "ev.res.literature",
+        "ev.res.method",
         "fnd.dl.architecture",
         "fnd.dl.neural",
+        "fnd.dl.training",
+        "fnd.eng.algorithms",
+        "fnd.eng.networks",
+        "fnd.eng.os",
+        "fnd.eng.python",
         "fnd.math.calculus",
+        "fnd.math.discrete",
         "fnd.math.information",
         "fnd.math.linear",
         "fnd.math.probability",
         "fnd.ml.learning",
+        "fnd.ml.optimization",
         "fnd.ml.representation",
         "fnd.nlp.linguistics",
         "fnd.nlp.lm",
         "fnd.nlp.seq2seq",
-        "fnd.nlp.words"
+        "fnd.nlp.words",
+        "sys.hw.accelerators",
+        "sys.hw.gpu",
+        "sys.hw.measure",
+        "sys.inf.batching",
+        "sys.inf.distributed",
+        "sys.inf.kv",
+        "sys.inf.serving"
       ]
     },
     {

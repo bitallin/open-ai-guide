@@ -9,6 +9,7 @@ import { careerHref as agentCareerHref, learning as agentLearning, profile as ag
 import { careerHref as harnessCareerHref, learning as harnessLearning, profile as harnessProfile, sections as harnessCareerSections } from '../lib/careers-harness'
 import { careerHref as infraCareerHref, learning as infraLearning, profile as infraProfile, sections as infraCareerSections } from '../lib/careers-infra'
 import { careerHref as dataCareerHref, learning as dataLearning, profile as dataProfile, sections as dataCareerSections } from '../lib/careers-data'
+import { careerHref as posttrainCareerHref, learning as posttrainLearning, profile as posttrainProfile, sections as posttrainCareerSections } from '../lib/careers-posttrain'
 
 export async function GET() {
   const report = validateKnowledge()
@@ -86,6 +87,17 @@ export async function GET() {
         ? [section.title, '数据 ' + section.short, dataProfile.title + ' ' + section.title]
         : ['大模型数据工程师', 'LLM Data Engineer', '数据工程师', '预训练数据工程师', '数据标注与质量工程师', '人类数据工程师', '职业指南', ...dataProfile.responsibility.slice(0, 3)],
       stages: section.slug ? undefined : dataLearning.stages.map((s) => s.id),
+    })),
+    ...posttrainCareerSections.map((section) => ({
+      uid: section.slug ? 'career.posttrain.' + section.slug : 'career.posttrain',
+      title: section.slug ? posttrainProfile.title + ' · ' + section.title : posttrainProfile.title + ' · 职业指南',
+      href: posttrainCareerHref(section.slug),
+      kind: '职业指南',
+      summary: section.question,
+      aliases: section.slug
+        ? [section.title, '后训练 ' + section.short, posttrainProfile.title + ' ' + section.title]
+        : ['大模型后训练工程师', 'LLM Post-Training Engineer', '后训练工程师', 'Post-Training Engineer', 'RLHF 工程师', 'RLVR 工程师', 'Model Behavior 工程师', '职业指南', ...posttrainProfile.responsibility.slice(0, 3)],
+      stages: section.slug ? undefined : posttrainLearning.stages.map((s) => s.id),
     })),
     ...docs.map(({ id, data: d }) => {
       if (!d.reviewed || !d.uid || !d.description) throw Error('Missing publication fields: ' + id)

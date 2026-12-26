@@ -1,0 +1,175 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { learning, careerHref, capabilityById, profile, sections } from '../../../lib/careers-posttrain'
+import { url } from '../../../lib/knowledge'
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/posttraining/'), pathLabel: '岗位路径卡 · posttraining' }
+---
+
+<Shell title="大模型后训练工程师学习路线与起点诊断" description="面向零基础学习者、预训练/ML 算法工程师、数据工程/人类数据/标注运营、RL/推理/训练系统工程师、评估/安全/对齐研究员的五条大模型后训练工程师学习路线，含 8 阶段门禁、15 题诊断与避坑。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: '大模型后训练工程师', href: careerHref() }, { label: '学习路线' },
+    ]} />
+    <CareerNav active="roadmap" {...nav} />
+    <CareerMeta section="roadmap" eyebrow="大模型后训练工程师 · 职业指南" updated={profile.updated} href={careerHref} title="学习路线：从你的基础出发" lead="不同基础不需要重复走同一条长路。先用起点诊断找到入口，再选择与你背景匹配的路线；每条路线都给出八阶段重点、可跳过条件、门禁产出与常见坑。默认前提是具备 Python 基础、概率统计/微积分/线性代数直觉，理解 Transformer 与语言模型训练、基础强化学习（MDP/策略梯度/PPO 思想）与评估常识，能读写训练配置与实验记录；若没有，先补这些基础再进入 SFT、偏好与 RL 配方。" />
+
+    <section class="career-section">
+      <div class="section-head"><h2>起点诊断</h2><small>15 题，按“能否不查资料当场写出/讲清”判断</small></div>
+      <p class="career-note">{learning.diagnostic.intro}</p>
+      <div class="career-diagnostic">
+        {learning.diagnostic.tiers.map((tier) => (
+          <details class="career-diag-tier" open={tier.id === 'A'}>
+            <summary><span>{tier.id}</span><strong>{tier.title}</strong><small>{tier.rule}</small></summary>
+            <ol>
+              {tier.items.map((item) => (
+                <li>
+                  <p><strong>{item.id}.</strong> {item.question}</p>
+                  <p class="career-pass"><strong>通过标准</strong> {item.pass}</p>
+                  <div class="chip-row" data-pagefind-ignore>
+                    {item.capabilities.map((id) => <a href={careerHref('competency') + '#cap-' + id}>{id.replace('PTC-', '')} {capabilityById.get(id)?.title}</a>)}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </details>
+        ))}
+      </div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>诊断结果</th><th>建议入口</th><th>说明</th></tr></thead>
+          <tbody>
+            {learning.diagnostic.routing.map((r) => (
+              <tr><th scope="row">{r.if}</th><td><strong>{r.start}</strong></td><td>{r.note}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>五条学习路线</h2><small>时间按每周投入估算，是规划参考不是承诺</small></div>
+      <div class="career-route-grid">
+        {learning.roadmaps.map((r, i) => (
+          <article class="career-route-card" id={r.id}>
+            <div class="career-route-head">
+              <span>{String(i + 1).padStart(2, '0')}</span>
+              <div><h3>{r.title}</h3><p class="career-alias">{r.audience}</p></div>
+            </div>
+            <dl class="career-route-meta">
+              <div><dt>周期</dt><dd>{r.duration} · 每周 {r.hoursPerWeek}</dd></div>
+              <div><dt>目标</dt><dd>{r.goal}</dd></div>
+              <div><dt>适配岗位</dt><dd>{r.roleTarget}</dd></div>
+              <div><dt>入口</dt><dd>{r.entryTest}</dd></div>
+            </dl>
+            <div class="career-fit">
+              {r.fitSignals.map((x) => <span>{x}</span>)}
+            </div>
+            <div class="table-wrap">
+              <table class="career-table career-route-table">
+                <thead><tr><th>阶段</th><th>周数</th><th>重点</th><th>跳过条件 / 门禁</th></tr></thead>
+                <tbody>
+                  {r.stages.map((st) => (
+                    <tr>
+                      <th scope="row"><a href={careerHref('outcomes') + '#' + st.stage}>{st.stage}</a></th>
+                      <td>{st.weeks}</td>
+                      <td>{st.emphasis}</td>
+                      <td><small><strong>跳过</strong> {st.skipIf}<br/><strong>门禁</strong> {st.gate}</small></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div class="career-pitfalls">
+              <strong>常见坑</strong>
+              <ul>{r.pitfalls.map((p) => <li>{p}</li>)}</ul>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>路线对照：阶段如何压缩</h2><small>“加速”表示用诊断+既有经验压缩，不是跳过能力证据</small></div>
+      <div class="table-wrap">
+        <table class="career-table career-compare-table">
+          <thead>
+            <tr><th>阶段</th>{learning.roadmaps.map((r) => <th>{r.title.split('：')[0]}</th>)}</tr>
+          </thead>
+          <tbody>
+            {learning.stages.map((s) => (
+              <tr>
+                <th scope="row"><a href={careerHref('outcomes') + '#' + s.id}>{s.id} · {s.title}</a></th>
+                {learning.roadmaps.map((r) => {
+                  const x = r.stages.find((st) => st.stage === s.id)
+                  return <td>{x ? <><strong>{x.weeks}</strong><br/><small>{x.skipIf.slice(0, 26)}…</small></> : '—'}</td>
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>八个学习阶段</h2><small>路线可以调整投入，但这八段能力覆盖不可缺</small></div>
+      <ol class="career-stage-list">
+        {learning.stages.map((s) => (
+          <li>
+            <div class="career-stage-head"><span>{s.id}</span><div><h3>{s.title}</h3><small>{s.duration}</small></div></div>
+            <p>{s.why}</p>
+            <p class="career-gate"><strong>阶段门禁</strong> {s.gate.join('；')}</p>
+            <div class="chip-row" data-pagefind-ignore>
+              {s.capabilities.map((id) => <a href={careerHref('competency') + '#cap-' + id}>{id.replace('PTC-', '')} {capabilityById.get(id)?.title}</a>)}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>综合问题解决剧本</h2><small>把多项能力组合起来解决真实 SFT/偏好/RL/安全/系统故障与发布决策问题</small></div>
+      <div class="career-route-grid">
+        {learning.playbooks.map((pb) => (
+          <article class="career-route-card" id={pb.id}>
+            <div class="career-route-head">
+              <span>{pb.id.replace('PB', '')}</span>
+              <div><h3>{pb.title}</h3><p class="career-alias">{pb.situation}</p></div>
+            </div>
+            <p class="career-gate"><strong>核心问题</strong> {pb.question}</p>
+            <ol class="career-playbook-steps">
+              {pb.steps.map((st) => (
+                <li>
+                  <p>{st.action}</p>
+                  <p class="career-output"><strong>产出</strong> {st.output}</p>
+                  <div class="chip-row" data-pagefind-ignore>
+                    {st.capabilities.map((id) => <a href={careerHref('competency') + '#cap-' + id}>{id.replace('PTC-', '')} {capabilityById.get(id)?.title}</a>)}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <p class="career-mission"><strong>判断原则</strong> {pb.decision}</p>
+            <div class="career-pitfalls">
+              <strong>反模式</strong>
+              <ul>{pb.antiPatterns.map((x) => <li>{x}</li>)}</ul>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="career-section career-callout">
+      <div class="section-head"><h2>学习原则</h2><small>如何安排每周时间</small></div>
+      <ol class="career-numbered">
+        {learning.principles.map((p, i) => <li><span>{String(i + 1).padStart(2, '0')}</span><p>{p}</p></li>)}
+      </ol>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('outcomes')}>学习成果与门禁</a> <a href={careerHref('matrix')}>能力矩阵</a> <a href={careerHref('interview')}>面试体系</a>
+    </aside>
+  </div>
+</Shell>

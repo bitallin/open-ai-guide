@@ -7,8 +7,8 @@
 - 领域总览：已完成
 - 方向导论：7 / 7
 - 主题导论：61 / 61
-- 知识单元正文：253 / 253
-- 正文字符数（非空白）：4,138,489
+- 知识单元正文：255 / 255
+- 正文字符数（非空白）：4,159,533
 - 报告问题数：0
 
 ## 分方向覆盖
@@ -18,7 +18,7 @@
 | Transformer 与模型架构（core.arch） | 8/8 | 34/34 | 34 |
 | Tokenization 与表示学习（core.token） | 5/5 | 21/21 | 21 |
 | 预训练与数据（core.pretrain） | 13/13 | 57/57 | 57 |
-| 后训练与对齐（core.posttrain） | 8/8 | 33/33 | 33 |
+| 后训练与对齐（core.posttrain） | 8/8 | 35/35 | 35 |
 | 强化学习与大模型强化学习（core.rl） | 10/10 | 40/40 | 40 |
 | 推理能力与 Test-Time Scaling（core.reasoning） | 8/8 | 32/32 | 32 |
 | 多模态与生成模型（core.mm） | 9/9 | 36/36 | 36 |
@@ -388,7 +388,7 @@
 
 ### 行为控制与安全后训练（core.posttrain.behavior）
 
-- 主题导论：完成（5121 字符）
+- 主题导论：完成（5803 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -396,10 +396,11 @@
 | 过度拒答与安全—有用性边界（core.posttrain.behavior.overrefusal） | complete | 15694 | 8091 |  |
 | 越狱机制与对抗韧性（core.posttrain.behavior.jailbreak） | complete | 19114 | 10765 |  |
 | 推理式安全与可控干预（core.posttrain.behavior.control） | complete | 19973 | 11263 |  |
+| 角色、谄媚与行为副作用（core.posttrain.behavior.persona） | complete | 9398 | 4950 |  |
 
 ### 后训练评估与能力回退（core.posttrain.eval）
 
-- 主题导论：完成（4922 字符）
+- 主题导论：完成（5551 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -407,6 +408,7 @@
 | 能力回退、对齐税与灾难性遗忘（core.posttrain.eval.regression） | complete | 15603 | 7755 |  |
 | 人评、LLM-as-a-Judge 与基准（core.posttrain.eval.methods） | complete | 11918 | 5765 |  |
 | 后训练实验协议与配方消融（core.posttrain.eval.protocol） | complete | 11576 | 4848 |  |
+| 可塑性—稳定性权衡与持续后训练（core.posttrain.eval.continual） | complete | 10335 | 4848 |  |
 
 ### 强化学习基础（core.rl.foundations）
 

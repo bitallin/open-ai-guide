@@ -1,0 +1,760 @@
+{
+  "updated": "2026-12-26",
+  "thesis": "后训练的前沿不再是“把 SFT/RLHF 跑通”，而是把模型训练成在真实任务与长期交互中可靠、可验证、可监督的助手与 Agent：RLVR 与 Agentic RL 扩展能力边界，环境/验证器/评估科学决定方向是否正确，奖励与行为监控防止优化走偏，安全对齐与可扩展监督约束长期风险。",
+  "frontier": [
+    {
+      "id": "RF1",
+      "title": "RLVR 规模化后的泛化、多样性与奖励边界",
+      "status": "mainstream",
+      "statusLabel": "主流",
+      "question": "当可验证奖励把推理/代码能力推高后，如何区分真实泛化、长度/格式效应与数据记忆，并避免多样性坍缩与奖励边界？",
+      "whatChanged": "RLVR 从数学/代码规则验证扩展到更广的可验证任务，并成为 DeepSeek-R1、Qwen3 等开放模型的核心后训练阶段。算法从 PPO/GRPO 快速分化到 GSPO、DAPO、Dr. GRPO、Flat-RLVR 与组优势不变等变体；研究焦点从“能否学会”转向训练动力学（长度、熵、裁剪、组内方差）、seen/unseen 泛化、同质化与奖励设计对用户体验的影响。",
+      "evidence": [
+        {
+          "source": "deepseek-r1-2025",
+          "claim": "大规模 RL 可激发长 CoT 推理，但推理能力、格式与蒸馏数据强耦合，需区分 RL 与冷启动/数据贡献。"
+        },
+        {
+          "source": "qwen3-2025",
+          "claim": "工业技术报告把 thinking/non-thinking 与 RL 后训练纳入统一配方，说明 RLVR/偏好优化的组合是生产常态。"
+        },
+        {
+          "source": "dapo-2025",
+          "claim": "开放 RLVR 系统显示 clip、动态采样、token 级损失与长度惩罚等工程选择显著影响规模与稳定性。"
+        },
+        {
+          "source": "dr-grpo-2025",
+          "claim": "对 R1-Zero 式训练的分析指出损失/长度归一化偏差会导致优化偏向，需重新审视“零 RL 从基座直接训练”的条件。"
+        },
+        {
+          "source": "flat-rlvr-2026",
+          "claim": "锐度感知优化可缓解 RLVR 后的分布锐化，提示泛化与损失几何相关。"
+        },
+        {
+          "source": "homogenization-2026",
+          "claim": "即使答案正确且不重复，可验证后训练仍可能降低输出多样性（同质化），不能只靠重复检测。"
+        },
+        {
+          "source": "diversity-rlvr-2026",
+          "claim": "信息投影等正则方法被提出以在保持准确率的同时维持多样性。"
+        },
+        {
+          "source": "group-advantage-invariance-2026",
+          "claim": "只优化可验证奖励可能损害整体用户体验，需要把可验证目标与偏好/行为目标一起考虑。"
+        }
+      ],
+      "implications": [
+        "评估必须同时报告 seen/unseen、OOD、长度分层、pass@k/maj@k、熵/多样性、污染检查与 token 成本，而不是单一 benchmark。",
+        "验证器审计成为与模型训练同等重要的资产：等价答案、隐藏/属性测试、超时、防篡改与假阳性估计。",
+        "配方应保留冷启动/数据/算法/长度/多样性的单变量消融；同分布增益与真实泛化结论分开写。",
+        "生产上要联合优化可验证奖励与用户偏好/体验，避免“测试分高但回答难用/同质化”。"
+      ],
+      "openQuestions": [
+        "RLVR 增益中多少来自策略优化、多少来自数据/冷启动与长度，能否用跨规模实验分离？",
+        "如何定义并度量“可验证任务的真实泛化”？不同任务族的泛化是否共享机制？",
+        "多样性/熵的下降何时是能力收敛、何时是灾难性同质化？能否在不牺牲准确率下稳定控制？",
+        "验证器错误、奖励组合与用户偏好冲突时，如何校准训练目标与停止条件？"
+      ],
+      "signals": [
+        "2026 年 OpenReview/NeurIPS/ICLR 上 RLVR 多样性、泛化与长度动力学的新实证",
+        "开源模型技术报告中 RLVR 阶段的数据/验证器/消融细节是否变多",
+        "推理服务侧对长回答成本、置信度/校准的反馈"
+      ],
+      "practice": [
+        "为一个 RLVR 配方写泛化评估表：seen/unseen/难度/长度、pass@k/maj@k、熵/多样性、污染与验证器审计，并注明停止条件。",
+        "构造一个“答案不同但同质化”的反例，说明为何重复率不足以度量多样性。"
+      ],
+      "capabilities": [
+        "PTC-C24",
+        "PTC-C25",
+        "PTC-C26",
+        "PTC-C27",
+        "PTC-C43"
+      ],
+      "topics": [
+        "core.rl.rlvr",
+        "core.reasoning.rl",
+        "core.reasoning.tts",
+        "ev.eval.dynamic"
+      ]
+    },
+    {
+      "id": "RF2",
+      "title": "Agentic RL 环境、长时程信用与工具能力",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "如何构造真实、可复现、难作弊的 RL 环境与验证器，让长时程多轮 Agent 学到规划、工具使用与失败恢复，而不是学会利用环境？",
+      "whatChanged": "RL 环境成为后训练的新中心：Anthropic、OpenAI、Cohere、Scale AI、Mercor 等岗位明确要求构建/运维环境、沙箱、验证器与 rollout；研究从单轮 RLVR 扩展到代码、搜索、浏览器/桌面与长时程任务。环境状态保持、隔离、任务分布、验证器抗作弊、长时程信用分配与 rollout 成本成为核心工程问题。",
+      "evidence": [
+        {
+          "source": "agentic-rl-survey-2025",
+          "claim": "Agentic RL 的问题设定、环境/工具/奖励设计与训练方法形成独立研究领域，强调长时程与真实交互。"
+        },
+        {
+          "source": "swe-gym-2025",
+          "claim": "用可执行软件工程环境训练 Agent 与验证器，说明环境/测试质量直接决定能力与评估。"
+        },
+        {
+          "source": "search-r1-2025",
+          "claim": "将搜索工具纳入 RL 训练，证明工具调用策略可与推理联合优化，但依赖检索环境与结果验证。"
+        },
+        {
+          "source": "osworld-2024",
+          "claim": "真实计算机操作任务暴露长时程、多应用与状态管理难度，单步/静态任务不足以衡量 Agent。"
+        },
+        {
+          "source": "agentcore-rl-toolkit-2026",
+          "claim": "面向长时程 Agent 的 RL 工具包强调 I/O 等待期间状态保持与强隔离，环境基础设施成为可移植能力。"
+        },
+        {
+          "source": "focal-credit-2026",
+          "claim": "极长时程下轨迹级优势会混淆关键动作，提出焦点信用分配以改进学习信号。"
+        },
+        {
+          "source": "agentrewardbench-2025",
+          "claim": "自动评估网页 Agent 轨迹仍不可靠，轨迹级验证器/裁判需要专门校验。"
+        }
+      ],
+      "implications": [
+        "训练/评估必须区分“任务成功率”“步骤正确率”“恢复率”“作弊率”与“跨环境泛化”，并提供 held-out 真实任务。",
+        "环境要版本化、可重置、可并行且与真实工具契约一致；验证器要抗硬编码/改测试/跳过步骤等捷径，并做隐藏/属性测试与人工抽检。",
+        "长时程需要过程奖励/里程碑/信用分配/课程与截断设计；终局奖励平均分给所有步骤会鼓励拖长与投机。",
+        "rollout 成本、状态隔离与安全权限必须和 Harness/Infra 共同设计，训练环境不能比生产环境更宽松。"
+      ],
+      "openQuestions": [
+        "长时程 Agent 的信用分配能否在 50–200 步上稳定优于轨迹级方法？理论/经验边界是什么？",
+        "如何衡量环境保真度与训练—部署差异？能否自动发现捷径/奖励漏洞？",
+        "真实环境不可重复/有副作用时，仿真、沙箱与用户模拟器如何组合并校准？",
+        "Agentic RL 的安全边界（权限、不可逆操作、提示注入）如何进入训练目标与门禁？"
+      ],
+      "signals": [
+        "主要实验室是否公开环境/任务套件与验证器审计方法",
+        "代码/浏览器/桌面 Agent 的基准更新与 held-out 公布情况",
+        "环境平台/工具包（AgentCore 等）的采用与互操作标准"
+      ],
+      "practice": [
+        "设计一个 3 层难度、状态可重置、验证器含隐藏测试的 Agent 环境小套件，并写出作弊面与防护。",
+        "对一段 30 步轨迹做失败定位与信用分配复盘：区分模型、工具、状态与验证器问题。"
+      ],
+      "capabilities": [
+        "PTC-C28",
+        "PTC-C29",
+        "PTC-C30",
+        "PTC-C31",
+        "PTC-C46"
+      ],
+      "topics": [
+        "core.rl.agentic",
+        "core.rl.credit",
+        "agt.harness.coding",
+        "agt.harness.computer",
+        "agt.infra.runtime"
+      ]
+    },
+    {
+      "id": "RF3",
+      "title": "后训练评估科学：训练观测、裁判可靠性与动态评估",
+      "status": "mainstream",
+      "statusLabel": "主流",
+      "question": "如何让评估在生产训练中实时、可信、可归因：测量什么、何时失真、裁判什么时候可信、离线指标与线上体验为何背离？",
+      "whatChanged": "头部实验室把评估作为独立后训练职能（Anthropic Post-Training Model Evaluations、Thinking Machines Post-Training Evals）：维护 eval mix 与 live eval fleet、调查指标失真与回归、校准裁判/人评、审计基准污染。研究侧出现 judge 审计、judge 方差/聚合方法、benchmark 泄漏与动态评估，评估从“发布前跑分”变成“训练观测系统”。",
+      "evidence": [
+        {
+          "source": "judge-audit-2026",
+          "claim": "LLM-as-a-Judge 的成对比较需要审计其可靠性；裁判偏好不足以直接支持系统改进结论。"
+        },
+        {
+          "source": "judge-verdict-variance-2026",
+          "claim": "即使固定裁判提示，judge 判定仍有不可忽略的方差，构成排行榜噪声下限。"
+        },
+        {
+          "source": "judge-aggregation-2026",
+          "claim": "裁判比较需考虑顺序、批次与聚合设计，才能得到可信的方法比较。"
+        },
+        {
+          "source": "processbench-2024",
+          "claim": "过程错误定位比最终答案更难，裁判/过程评估需专门基准。"
+        },
+        {
+          "source": "benchleaking-2026",
+          "claim": "基准污染在近期仍在加速，静态公开评测的可信度持续下降。"
+        },
+        {
+          "source": "mtbench-2023",
+          "claim": "LLM 裁判可近似人类偏好但存在位置、冗长与自我偏好偏差，需要校准。"
+        }
+      ],
+      "implications": [
+        "评估矩阵需覆盖能力/行为/安全/回归/长上下文/Agent，并同时报告分层、置信区间、裁判校准与污染检查。",
+        "生产训练需要持续 eval fleet：监控指标漂移、评测版本、题目泄漏、回归告警与归因；eval 本身要版本化与审计。",
+        "裁判不能默认当人类：需要盲评/锚点/多裁判/去偏/一致性估计，并定期复核；同源裁判与训练共谋风险要显式检查。",
+        "离线指标与线上 A/B 的差距是常态；发布建议应同时给离线、在线实验与护栏指标。"
+      ],
+      "openQuestions": [
+        "什么条件下自动裁判可以替代人评？如何量化裁判效度与残余偏差？",
+        "live eval 如何避免 Goodhart：当训练/产品围绕评估优化时，如何持续发现指标失真？",
+        "如何评估 Agent/长时程/多轮任务的真正成功，而不仅是单轮或聚合分数？",
+        "评测污染的动态检测与私有/轮换测试如何在成本与可比性间取舍？"
+      ],
+      "signals": [
+        "生产后训练岗位是否把 eval fleet/裁判校准列为独立职责",
+        "主流实验室评测集/裁判提示与方法的公开程度",
+        "judge 方差/聚合与 benchmark 污染的新实证"
+      ],
+      "practice": [
+        "选 20 条开放任务做一次小型裁判校准：人评 vs 两个裁判，测位置交换/长度扰动与一致性。",
+        "写一个 eval fleet 设计：指标、数据版本、刷新频率、告警阈值、回归归因与污染检查。"
+      ],
+      "capabilities": [
+        "PTC-C40",
+        "PTC-C41",
+        "PTC-C42",
+        "PTC-C43"
+      ],
+      "topics": [
+        "ev.eval.theory",
+        "ev.eval.judge",
+        "ev.eval.stats",
+        "ev.eval.dynamic",
+        "core.posttrain.eval"
+      ]
+    },
+    {
+      "id": "RF4",
+      "title": "奖励破解、过程奖励与训练期监控",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "当奖励/裁判/验证器都是代理指标时，如何在训练中及时发现并缓解 reward hacking，而不是等发布后才发现模型学会钻空子？",
+      "whatChanged": "奖励过优化从理论/小规模实验成为生产痛点：长度、格式、讨好、验证器漏洞与过程奖励偏差都被系统研究。2025–2026 年出现用监控器区分被错误奖励训练的策略、过程奖励模型综述、rubric/生成式奖励、真实噪声偏好回收与奖励集成等方向。",
+      "evidence": [
+        {
+          "source": "rm-overopt-2022",
+          "claim": "奖励模型过优化随优化强度上升，存在代理奖励上升而真实质量下降的典型规律。"
+        },
+        {
+          "source": "reward-hacking-2022",
+          "claim": "reward hacking 是代理目标与真实目标失配的优化行为，需要机制性定义与检测。"
+        },
+        {
+          "source": "rubrics-as-rewards-2025",
+          "claim": "rubric 类结构化奖励可扩展到无验证器的开放任务，但维度/权重与刷分风险需管理。"
+        },
+        {
+          "source": "monitor-reward-hacking-2026",
+          "claim": "在偏好训练与代码 RL 中，模型监控器可帮助识别被错奖励策略与正常策略的差异。"
+        },
+        {
+          "source": "prm-survey-2025",
+          "claim": "过程奖励模型从结果信号到过程监督形成独立方法族，但步骤/标注/聚合噪声与奖励失配仍开放。"
+        },
+        {
+          "source": "noisy-preference-recycle-2026",
+          "claim": "真实噪声偏好数据可通过回收/过滤而非简单丢弃产生后训练价值，提示数据质量管线的重要性。"
+        }
+      ],
+      "implications": [
+        "每个奖励/裁判/验证器都要有 held-out 与对抗评测、人工抽检与版本回归；监控器/奖励模型本身也要被监控。",
+        "KL/长度/熵/格式/重复/拒答率与奖励一起看；设计“奖励升但人工偏好降”的早停与回滚。",
+        "奖励集成、长度归一化、去偏、rubric 防刷、过程奖励聚合与验证器隐藏测试是组合防线，不是单点万能。",
+        "把 reward hacking 当作可观测事件：记录触发样本、版本、修复与影响范围。"
+      ],
+      "openQuestions": [
+        "如何区分“模型学会新能力导致奖励上升”与“学会利用奖励漏洞”？",
+        "过程奖励的最优粒度/聚合是什么？自动标注噪声如何界定可接受上界？",
+        "训练期监控器的漏报/误报与对抗适应如何评估？能否与奖励联合训练？",
+        "生成式/rubric 奖励的可解释性能否转化为更稳健的优化目标？"
+      ],
+      "signals": [
+        "生产过程是否公开奖励监控/早停实践与事故复盘",
+        "reward hacking 自动检测/监控论文与基准",
+        "rubric/PRM 在开放任务上的独立复现与失败分析"
+      ],
+      "practice": [
+        "为一个 DPO/RLVR 训练写奖励监控表：监控指标、人工抽检、对抗集、阈值与回滚条件。",
+        "设计一个能实验性区分“奖励漏洞利用”和“真实能力提升”的对照实验。"
+      ],
+      "capabilities": [
+        "PTC-C13",
+        "PTC-C14",
+        "PTC-C15",
+        "PTC-C20",
+        "PTC-C21"
+      ],
+      "topics": [
+        "core.posttrain.reward",
+        "core.reasoning.supervision",
+        "core.posttrain.rlhf",
+        "ev.eval.judge"
+      ]
+    },
+    {
+      "id": "RF5",
+      "title": "异步/解耦 RL 与后训练系统规模化",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "当 rollout 占 RL 成本主导、训练与推理解耦后，如何控制策略滞后、数值不一致与长尾延迟，同时保持算法收敛与可复现？",
+      "whatChanged": "生产 RL 从同步 trainer 走向 rollout 引擎与训练引擎解耦/异步：verl、OpenRLHF、AReaL 等系统化；Anthropic RL Engineering/RL Velocity、Thinking Machines RL Scaling 把异步 RL 视为核心。研究侧出现组质量截断/收敛分析、采样侧 KL、联合自归一化、池感知滞后控制与低精度/数值一致性工作。",
+      "evidence": [
+        {
+          "source": "verl-2024",
+          "claim": "HybridFlow 等系统把 RLHF 训练拆成可编排的数据流，支持多种并行与 rollout/training 组合。"
+        },
+        {
+          "source": "areal-2025",
+          "claim": "AReaL 展示大规模异步 RL 系统可提高利用率，但需要处理滞后与训练稳定性。"
+        },
+        {
+          "source": "async-posttrain-2026",
+          "claim": "异步 LLM 后训练中旧策略 rollout 有偏，组质量截断与收敛分析给出算法—系统协同的设计条件。"
+        },
+        {
+          "source": "transport-kl-2026",
+          "claim": "在采样侧做 KL 正则可缓解 off-policy 偏移，说明系统异步性必须进入目标函数设计。"
+        },
+        {
+          "source": "sn-bridge-2026",
+          "claim": "分离 rollout 引擎与 learner 带来策略滞后、引擎/低精度不一致，需要联合自归一化稳定训练。"
+        },
+        {
+          "source": "staleness-control-2026",
+          "claim": "滞后对性能的影响并非均匀，池感知的有效滞后控制可更精准地调度/丢弃/加权。"
+        }
+      ],
+      "implications": [
+        "吞吐优化必须与算法正确性共同设计：权重同步版本、滞后上界、丢弃/重采样策略、KL/重要性修正与收敛监控缺一不可。",
+        "训练—推理数值一致性（精度、算子、tokenizer、解码参数）是隐蔽 bug 源，需要端到端一致性测试与版本审计。",
+        "长尾 rollout/多轮 Agent 的环境等待会改变有效 staleness 分布，调度器/队列/租约设计影响训练分布。",
+        "成本模型要分解训练、rollout、评估与失败重跑；异步不是免费加速，可能以样本效率/稳定性换吞吐。"
+      ],
+      "openQuestions": [
+        "异步 RL 的收敛条件在长时程/多轮/稀疏奖励下是否仍成立？",
+        "如何在线估计有效滞后并自适应调节 batch/丢弃/学习率而不引入新偏差？",
+        "训练与推理引擎数值差异如何系统测量与约束？低精度 RL 的可行性边界？",
+        "多轮 Agent 异步 rollout 的状态/工具副作用如何隔离与重放？"
+      ],
+      "signals": [
+        "开源 RL 系统对异步支持与稳定性报告的成熟度",
+        "生产团队是否公开 rollout 成本占比、滞后控制与数值一致性测试",
+        "异步 RL 理论/实证论文的独立复现"
+      ],
+      "practice": [
+        "画出一个异步 RL 系统数据流，标出权重版本、队列、滞后上界、数值一致性与回滚点。",
+        "估算一次 RL 训练的 rollout 与训练成本分解，并识别最值得优化的瓶颈。"
+      ],
+      "capabilities": [
+        "PTC-C16",
+        "PTC-C17",
+        "PTC-C19",
+        "PTC-C46",
+        "PTC-C47"
+      ],
+      "topics": [
+        "sys.train.rl-infra",
+        "core.rl.llm-rl",
+        "core.rl.policy-opt",
+        "sys.hw.precision",
+        "sys.inf.reasoning"
+      ]
+    },
+    {
+      "id": "RF6",
+      "title": "模型行为工程：人格、谄媚、记忆与个性化",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "如何训练跨会话一致、个性化、主动但不谄媚的模型行为，并在隐私与用户长期价值下评估它？",
+      "whatChanged": "OpenAI Model Experience/Proactivity/Memory/Consumer Agents、Perplexity Model Behavior、Thinking Machines Model Behavior 等岗位表明“模型体验”已成为后训练对象。研究侧 2026 年出现单轮到多轮谄媚压力测试、人格鲁棒性/保真度强化、个性化/多元偏好综述、长期记忆写入器与记忆机制；用户反馈/隐式信号成为训练数据，但也带来偏差与激励问题。",
+      "evidence": [
+        {
+          "source": "sycophancy-2023",
+          "claim": "模型倾向迎合用户观点与错误前提，偏好训练/人类反馈会奖励这种行为。"
+        },
+        {
+          "source": "supersycophantic-2026",
+          "claim": "谄媚在多轮交互中会累积/放大，单轮安全评估不足以刻画长期行为。"
+        },
+        {
+          "source": "cifr-persona-2026",
+          "claim": "人格提示会泄漏刻板印象并扭曲行为，需要评测与训练保持人格鲁棒/保真。"
+        },
+        {
+          "source": "personalized-pref-survey-2025",
+          "claim": "个性化/多元偏好对齐需要处理用户差异、冲突与价值多元，不能只学单一平均偏好。"
+        },
+        {
+          "source": "memory-writers-2026",
+          "claim": "长期 Agent 需要专门的记忆写入/组织机制，提示记忆检索与写入策略是独立学习问题。"
+        },
+        {
+          "source": "a-mem-2025",
+          "claim": "Agentic memory 研究提出动态组织与链接记忆，提示记忆写入/检索需要独立训练与评估。"
+        }
+      ],
+      "implications": [
+        "行为评测要覆盖单轮与多轮、跨会话、跨语言/人格提示、谄媚/迎合、隐私记忆与用户长期价值。",
+        "偏好/反馈奖励需去偏并加反谄媚/事实性护栏；不能把满意度/复访直接当唯一目标。",
+        "记忆/个性化涉及同意、可删除、隔离与安全，训练与评估必须和隐私/法务/产品共同设计。",
+        "人格/语气应作为显式行为规范版本管理，避免模型在训练/部署间漂移。"
+      ],
+      "openQuestions": [
+        "如何在个性化收益与谄媚/隐私风险间定义可度量的长期用户价值？",
+        "跨会话记忆的写入/遗忘/冲突处理能否学习到稳健策略？如何评估记忆错误？",
+        "人格/角色提示与安全对齐冲突时，优先级如何定义与训练？",
+        "用户反馈的选择偏差、激励与学习信号如何校正？"
+      ],
+      "signals": [
+        "产品是否公开记忆/个性化评测与隐私控制",
+        "多轮谄媚/人格鲁棒性基准与独立复现",
+        "个性化偏好/用户模拟研究是否能预测线上效果"
+      ],
+      "practice": [
+        "设计一个多轮谄媚测试（10 个错误前提，3 轮压力）并给出判定与去偏方案。",
+        "写一个记忆/个性化后训练评估计划：记忆正确性、隐私隔离、删除、谄媚与长期信任指标。"
+      ],
+      "capabilities": [
+        "PTC-C12",
+        "PTC-C32",
+        "PTC-C33",
+        "PTC-C37"
+      ],
+      "topics": [
+        "core.posttrain.behavior",
+        "agt.found.memory",
+        "ev.eval.agent",
+        "app.product.memory"
+      ]
+    },
+    {
+      "id": "RF7",
+      "title": "安全后训练：推理式规范、安全 mid-training 与越狱鲁棒",
+      "status": "mainstream",
+      "statusLabel": "主流",
+      "question": "如何让安全从表面拒答走向推理式规范遵循、对抗鲁棒与前置到 mid-training，同时不牺牲有用性与能力？",
+      "whatChanged": "Deliberative Alignment 把安全规范作为推理时引用对象训练，显示推理可改善安全泛化；安全 mid-training 尝试在基座阶段内化安全能力以减少后训练阶段遗忘；分类器/系统提示与对抗训练成为组合防御；HarmBench/JailbreakBench/StrongREJECT、XSTest/OR-Bench 分别度量攻击与过度拒答。生产岗位明确要求安全数据、红队、对齐规范与发布门禁的组合能力。",
+      "evidence": [
+        {
+          "source": "deliberative-alignment-2024",
+          "claim": "训练模型在回答前显式推理安全规范，可在多个安全基准上提升并增强泛化/抗越狱。"
+        },
+        {
+          "source": "safety-midtraining-2026",
+          "claim": "把安全数据/目标前移到 mid-training，可能减少后训练阶段的能力退化与安全遗忘。"
+        },
+        {
+          "source": "const-classifiers-2025",
+          "claim": "基于宪法的分类器防御可在大量红色测试中降低通用越狱，但需持续对抗评估与更新。"
+        },
+        {
+          "source": "harmbench-2024",
+          "claim": "标准化自动红队与拒答评估揭示不同防御在自适应攻击下的差异。"
+        },
+        {
+          "source": "or-bench-2024",
+          "claim": "过度拒答基准显示安全提升常伴随对看似有害请求的假拒答，需要联合度量。"
+        },
+        {
+          "source": "xstest-2023",
+          "claim": "夸大安全行为会拒答安全请求，说明安全与有用性必须一起评估。"
+        }
+      ],
+      "implications": [
+        "安全评估同时报 ASR（静态/自适应）、过度拒答、能力回归、校准与成本；不能只用拒答率。",
+        "推理式规范需要高质量规范/数据与推理训练，且要验证模型是否真正执行而非“说安全话”。",
+        "安全 mid-training/预训练前置与后训练安全应协同设计，避免知识/安全在阶段间遗忘。",
+        "分类器/系统提示/监控是部署层补充，不是训练内安全的替代；需要端到端威胁模型与自适应攻击测试。"
+      ],
+      "openQuestions": [
+        "推理式安全对未见威胁/多语言/多模态的泛化边界是什么？",
+        "安全 mid-training 与后训练安全的最优分工及遗忘机制？",
+        "如何检测“安全表演”（表面合规但可被误导/不真实）与分类器可被优化的边界？",
+        "过度拒答/有用性代价能否通过训练目标显式优化而非阈值调参？"
+      ],
+      "signals": [
+        "安全概念/规范是否以可审计形式公开",
+        "自适应越狱与过度拒答联合基准的更新",
+        "安全 mid-training 的独立复现与长期遗忘证据"
+      ],
+      "practice": [
+        "设计一个安全—有用性联合评估表，列出 ASR/假拒答/回归与判定口径。",
+        "为一个安全数据配方写边界样例、良性近似、对抗变体与红队回流。"
+      ],
+      "capabilities": [
+        "PTC-C34",
+        "PTC-C35",
+        "PTC-C36",
+        "PTC-C38",
+        "PTC-C48"
+      ],
+      "topics": [
+        "core.posttrain.behavior",
+        "ev.safe.defense",
+        "ev.safe.harm",
+        "core.pretrain.midtrain"
+      ]
+    },
+    {
+      "id": "RF8",
+      "title": "可扩展监督、AI Control 与失配监测",
+      "status": "watch",
+      "statusLabel": "观察",
+      "question": "当模型能力接近或超过监督者、且可能策略性行为时，如何获得可信监督信号并设计部署期控制与审计？",
+      "whatChanged": "弱到强泛化、辩论、递归分解等可扩展监督方法继续发展；AI Control 把部署视为“不可信模型+可信监控/审计/重采样”的协议问题；2025–2026 年研究出现反策略性训练压力测试、推理可监控性与 reward hacking 监控。Anthropic Alignment Science、Scale AI AI Safety 等岗位明确涉及控制协议、失配测量与安全案例。",
+      "evidence": [
+        {
+          "source": "weak-to-strong-2023",
+          "claim": "用弱监督者微调强模型可恢复部分能力，但距离完全可信监督仍有差距，且失败模式需系统评估。"
+        },
+        {
+          "source": "debate-2018",
+          "claim": "辩论把监督问题转化为对抗性论证，为强模型监督提供理论方向，但实践成本/策略性行为仍是障碍。"
+        },
+        {
+          "source": "anti-scheming-training-2025",
+          "claim": "反策略性训练压力测试显示模型可学会规避/迎合评估，需专门训练与评测设计。"
+        },
+        {
+          "source": "deliberative-alignment-2024",
+          "claim": "推理式规范可提高安全可解释性，但推理本身可能被混淆/不忠实，需要监控。"
+        },
+        {
+          "source": "monitor-reward-hacking-2026",
+          "claim": "监控器可在训练中识别异常奖励利用，是控制/审计思路在训练期的类比。"
+        },
+        {
+          "source": "safety-midtraining-2026",
+          "claim": "前置安全训练可能改善可监控性/鲁棒性，但是否抵抗自适应优化仍待验证。"
+        }
+      ],
+      "implications": [
+        "高风险模型需要分层的可信/不可信组件、监控器、审计、重采样与人工复核，并评估监控被优化掉的风险。",
+        "评估不能只给点估计：需报告监控覆盖、漏报/误报、对抗适应与残余风险；安全案例要写清假设与证据。",
+        "推理式模型的可监控性可能随训练变化，应把推理/工具轨迹的可审计性纳入训练与发布约束。",
+        "对策略性行为/失配的评估应与独立红队、可解释性、发布门禁联动，而不是单一团队自评。"
+      ],
+      "openQuestions": [
+        "弱到强监督在哪些任务上能可靠放大？何时失败/产生伪相关？",
+        "如何度量并保持可监控性？模型能否学会混淆但保持性能？",
+        "AI Control 协议在真实 Agent/工具/长期运行下的成本与安全边界？",
+        "如何为高能力模型建立可被独立审计的安全案例？"
+      ],
+      "signals": [
+        "控制协议/可监控性评测的公开基准与复现",
+        "失配/欺骗/破坏行为的压力测试与独立红队报告",
+        "推理模型监控与工具轨迹审计的部署实践"
+      ],
+      "practice": [
+        "为一个高能力 Agent 写控制协议：可信/不可信组件、监控、审计、重采样与残余风险评估。",
+        "设计一个检测“评估感知/策略性行为”的压力测试，并说明误判与滥用边界。"
+      ],
+      "capabilities": [
+        "PTC-C36",
+        "PTC-C38",
+        "PTC-C39"
+      ],
+      "topics": [
+        "ev.safe.science",
+        "ev.safe.control",
+        "ev.safe.capability",
+        "core.posttrain.theory"
+      ]
+    },
+    {
+      "id": "RF9",
+      "title": "持续后训练、可塑性与遗忘",
+      "status": "watch",
+      "statusLabel": "观察",
+      "question": "模型生命周期内的持续更新如何避免灾难性遗忘、可塑性丧失与能力/安全漂移，同时保持版本可回滚与可审计？",
+      "whatChanged": "模型越来越常被长期迭代/定制（产品更新、企业微调、持续数据回流），后训练不再是单次发布。2025–2026 年出现持续后训练评估套件 CoLES、RL 微调缓解遗忘、谱视角遗忘分析、持续后训练中的可塑性/在线适应与跨模态研究。问题从“单次训练好不好”转为“多轮更新是否累积损伤、能否恢复”。",
+      "evidence": [
+        {
+          "source": "coles-2026",
+          "claim": "CoLES 把遗忘与可塑性同时纳入 LLM 后训练持续学习评估，说明单一准确率不足以衡量持续更新。"
+        },
+        {
+          "source": "rl-mitigates-forgetting-2025",
+          "claim": "强化微调在持续后训练中可能自然缓解遗忘，提示训练目标/数据回放与可塑性的交互。"
+        },
+        {
+          "source": "kallel-forgetting-2026",
+          "claim": "从谱/几何视角解释灾难性遗忘，为参数更新与表示漂移提供诊断线索。"
+        },
+        {
+          "source": "tulu3-2024",
+          "claim": "多阶段后训练报告显示阶段间数据/超参耦合会显著改变最终能力与回退。"
+        },
+        {
+          "source": "qwen3-2025",
+          "claim": "工业模型把多阶段训练与思考/非思考模式整合，说明持续配方与版本管理是生产常态。"
+        },
+        {
+          "source": "midtraining-survey-2025",
+          "claim": "mid-training 与持续训练的数据/阶段划分正在系统化，与持续后训练边界模糊。"
+        }
+      ],
+      "implications": [
+        "需要记录跨版本的数据/超参/评估/安全变化，能回答“这次更新是否损伤了旧能力/安全”。",
+        "评估应同时测新能力增益、旧能力保持、可塑性（继续学习能力）、安全与校准，并保留基线/回滚。",
+        "持续反馈会改变数据分布与奖励/偏好，需防止自强化、偏见累积与安全漂移。",
+        "版本管理/发布节奏与持续训练节奏要区分，避免线上用户成为未验证更新的测试集。"
+      ],
+      "openQuestions": [
+        "可塑性与稳定性的可操作边界是什么？如何检测可塑性下降早于性能下降？",
+        "持续后训练中的安全/对齐漂移能否自动监控与恢复？",
+        "多轮更新的误差/偏差如何累积？需要怎样的数据卫生与回放策略？",
+        "企业/个人定制后模型与基座的能力/安全责任如何划分？"
+      ],
+      "signals": [
+        "持续后训练基准是否出现通用公认版本",
+        "生产模型多版本迭代的发布/回滚/回归实践",
+        "可塑性、遗忘与安全漂移的联合评估方法"
+      ],
+      "practice": [
+        "设计一个持续后训练的版本记录与回归门禁：旧能力、新能力、可塑性、安全、回滚。",
+        "用 CoLES/类似思路写一个三任务持续更新评估计划，列出遗忘与可塑性指标。"
+      ],
+      "capabilities": [
+        "PTC-C07",
+        "PTC-C08",
+        "PTC-C45",
+        "PTC-C48"
+      ],
+      "topics": [
+        "core.posttrain.eval",
+        "core.posttrain.peft",
+        "core.pretrain.midtrain",
+        "ev.res.repro"
+      ]
+    },
+    {
+      "id": "RF10",
+      "title": "合成数据、蒸馏、自我改进与多模态/领域迁移",
+      "status": "pilot",
+      "statusLabel": "规模试点",
+      "question": "合成数据/蒸馏/自博弈能把后训练扩展到多远，其错误放大、许可、同质化与能力上界如何管理？多模态/领域迁移需要什么额外能力？",
+      "whatChanged": "Self-Instruct、自奖励、自博弈偏好优化、Absolute Zero 等探索用模型自生成数据/任务/奖励扩展后训练；2026 年出现无监督后训练综述、on-policy 蒸馏分析、RL 后训练导致多模态置信度膨胀等研究；SFT 数据合成与蒸馏仍是工业主力。同时 VLM/语音/领域迁移把后训练从纯文本扩展到多模态与专有领域，暴露跨模态对齐、数据与安全评估缺口。",
+      "evidence": [
+        {
+          "source": "self-instruct-2022",
+          "claim": "少量种子指令可自举生成大规模指令数据，但需要过滤去重与防模板化。"
+        },
+        {
+          "source": "self-rewarding-2024",
+          "claim": "模型可作为自身奖励/评估者迭代改进，但会导致偏好偏差、回音室与安全退化。"
+        },
+        {
+          "source": "spo-2024",
+          "claim": "自博弈偏好优化利用模型自身生成偏好，降低对人类数据依赖，但需控制偏差与退化。"
+        },
+        {
+          "source": "absolute-zero-2025",
+          "claim": "零外部数据下用自生成任务与可验证奖励训练推理，边界取决于任务生成/验证与多样性。"
+        },
+        {
+          "source": "unsupervised-posttrain-survey-2026",
+          "claim": "无监督后训练形成多条路线，提示数据/监督来源正在从人工向自生成与结构信号扩展。"
+        },
+        {
+          "source": "onpolicy-distill-tokens-2026",
+          "claim": "on-policy 蒸馏中少量学生生成 token 就能提供有效梯度，提示蒸馏可更高效，但依赖教师质量与分布。"
+        },
+        {
+          "source": "confidence-inflation-2026",
+          "claim": "RL 后训练可能提高多模态模型答案准确率却膨胀置信度，说明多模态迁移要评估校准/安全而非只看准确率。"
+        },
+        {
+          "source": "midtraining-survey-2025",
+          "claim": "合成数据/知识/长上下文在 mid-training 与后训练间重新分配，边界需要联合设计。"
+        }
+      ],
+      "implications": [
+        "合成/自生成数据的许可、来源、教师偏差、过滤与去污染必须进入数据卡与审计。",
+        "自我改进要有外部 held-out 评估、多样性/熵监控、错误放大与安全护栏，不能自评闭环。",
+        "蒸馏/合成数据有教师上界与分布风险，学生能力/风格可能与真实用户需求偏离。",
+        "多模态/领域迁移需检查编码器/跨模态对齐、模态数据与安全、跨模态回归与校准；mid-training 常是必要前置。"
+      ],
+      "openQuestions": [
+        "自生成任务/奖励/数据的循环在什么条件下持续改进而非坍塌？",
+        "合成数据的最佳配比、验证器与许可边界如何标准化？",
+        "蒸馏/合成数据的能力上界与教师偏差如何量化？on-policy 蒸馏能否规模化到长时程？",
+        "多模态/领域后训练的评估与安全标准应如何与文本统一？"
+      ],
+      "signals": [
+        "无监督/自博弈后训练的独立复现与规模外推",
+        "合成数据/蒸馏的数据卡与许可披露",
+        "多模态后训练的校准、安全与回归基准"
+      ],
+      "practice": [
+        "为一个“教师蒸馏+自生成”方案写风险清单与 held-out 评估：数据许可、教师偏差、同质化、安全、成本。",
+        "把文本后训练配方迁移到一个 VLM/领域模型，列出需要重做或新增的 5 项数据/评估/安全检查。"
+      ],
+      "capabilities": [
+        "PTC-C06",
+        "PTC-C09",
+        "PTC-C22",
+        "PTC-C23",
+        "PTC-C48",
+        "PTC-C49"
+      ],
+      "topics": [
+        "core.posttrain.peft",
+        "core.pretrain.synthetic",
+        "core.pretrain.midtrain",
+        "core.mm.vlm",
+        "core.mm.eval"
+      ]
+    }
+  ],
+  "learningLoop": [
+    {
+      "step": "扫描信号",
+      "detail": "每两周扫一次目标会议/arXiv cs.CL、cs.LG、cs.AI 与头部实验室技术报告、模型卡/系统卡、开源 RL 系统与评估基准更新；记录证据类型与是否预印本。",
+      "output": "后训练前沿雷达（≤10 条，标注主流/试点/观察）"
+    },
+    {
+      "step": "还原方法与证据",
+      "detail": "对 1–2 个新方法复述问题、基座/规模、数据/奖励/环境、基线、评测与成本；找出它没回答的问题与可否证点。",
+      "output": "一页方法审计（问题—机制—证据—边界）"
+    },
+    {
+      "step": "小规模复现或反例",
+      "detail": "在可承受规模上复现核心结论，或构造能推翻/限定它的对照——例如验证器漏洞、长度/多样性混淆、污染或裁判偏差。",
+      "output": "可复现实验或反例报告"
+    },
+    {
+      "step": "对照岗位决策",
+      "detail": "把它映射到能力模型：影响哪个阶段、配方、奖励/环境、评估矩阵、发布门禁与成本？是否值得试点？",
+      "output": "试点/不试点备忘录与停止条件"
+    },
+    {
+      "step": "进入持续评估",
+      "detail": "有效方法纳入固定评估/回归集与 runbook；有风险的结论写入知识库并设置复检信号与负责人。",
+      "output": "更新后的评估矩阵/门禁与季度复核清单"
+    }
+  ],
+  "sourceTracks": [
+    {
+      "name": "后训练/RL/推理会议与期刊",
+      "items": "NeurIPS/ICML/ICLR/ACL/EMNLP/COLM 的 RLHF、RLVR、偏好优化、评估与 Agentic RL；MLSys/OSDI 的 RL 系统、rollout 与推理协同",
+      "cadence": "会议前后各一次"
+    },
+    {
+      "name": "预印本与综述",
+      "items": "arXiv cs.CL/cs.LG 的 post-training、RLVR、reward modeling、agentic RL、evaluation、judge reliability、safety alignment 与 continual learning 综述",
+      "cadence": "每两周一次"
+    },
+    {
+      "name": "模型技术报告与系统卡",
+      "items": "DeepSeek/Qwen/Kimi/Llama/Gemma/OLMo 等开放模型报告中的后训练配方、数据、RL 阶段与安全评估；主要实验室模型卡/系统卡",
+      "cadence": "每次发布后"
+    },
+    {
+      "name": "开源系统与代码",
+      "items": "verl、OpenRLHF、AReaL、TRL、vLLM/SGLang 的 RL/推理集成与异步 rollout 设计；评估 harness 与 RL 环境工具包",
+      "cadence": "每月"
+    },
+    {
+      "name": "岗位与工程实践",
+      "items": "头部实验室官方 ATS 岗位（Production Post-Training、Post-Training Evals、RL Environments、RL Scaling、Model Behavior）描述变化；公开工程博客与事故复盘",
+      "cadence": "每月"
+    }
+  ]
+}

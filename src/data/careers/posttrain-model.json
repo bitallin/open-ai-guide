@@ -1,0 +1,2203 @@
+{
+  "updated": "2026-12-26",
+  "importanceDefinitions": {
+    "must": {
+      "title": "必学",
+      "definition": "所有大模型后训练工程师在独立工作前都应达到。缺失会直接导致训练目标错位、奖励被 hack、评估失真、能力回退或安全发布事故。"
+    },
+    "focus": {
+      "title": "重点",
+      "definition": "区分普通执行者与高级工程师的主战场。要求理解机制，并能在 L3 独立设计、权衡与复盘。"
+    },
+    "advanced": {
+      "title": "进阶",
+      "definition": "面向高级/专家或特定路线（如可扩展监督、mid-training 衔接）。用于判断新方向是否值得试点，不要求初级全覆盖。"
+    },
+    "elective": {
+      "title": "选修",
+      "definition": "按团队方向选择：多模态、语音或领域后训练等。用于形成个人差异化，不作为统一门槛。"
+    }
+  },
+  "levels": [
+    {
+      "id": "L1",
+      "name": "起步",
+      "alias": "初级 / 校招 / 转岗初期",
+      "scope": "在明确任务与评审下完成单阶段组件（SFT 数据清洗与训练、奖励模型评测、DPO/RLVR 小规模实验、评测与人工抽检）；理解 loss mask、BT 损失、KL、偏好数据与统计口径。",
+      "autonomy": "按清单与代码框架执行，能复现并报告；遇到异常、越界或不确定时主动上报，不独立决定目标与发布。",
+      "deliverable": "可复现的小规模 SFT/DPO/RLVR 实验、数据与质量统计、评估报告与失败分析。",
+      "evidence": "能解释模板/掩码、Bradley–Terry、DPO 损失与 KL/长度监控；在公开小模型上完成 SFT→DPO/RLVR 对照并报告置信区间。",
+      "boundary": "不独立承担生产模型训练配方、安全边界或发布决定。"
+    },
+    {
+      "id": "L2",
+      "name": "独立",
+      "alias": "独立工程师 / 模块 Owner",
+      "scope": "独立负责一个后训练阶段或模块：指令数据配方与 SFT、偏好采集与奖励模型、DPO/RLVR 训练、某类评估与回归、某类 RL 环境。",
+      "autonomy": "能独立定义实验、编写/修改训练与评估代码、解释结果并做出阶段内取舍；在跨团队目标上提出建议。",
+      "deliverable": "可复现阶段配方、版本化数据/奖励/环境、对照/消融报告、阶段检查点与上线建议。",
+      "evidence": "能交付一个通过评估与回归门禁的模型阶段；能解释增益来自哪里、失败如何发生、下一步最小实验是什么。",
+      "boundary": "在既定行为规范与预算内工作；不单独定义价值冲突、安全风险接受与发布门槛。"
+    },
+    {
+      "id": "L3",
+      "name": "高级",
+      "alias": "高级工程师 / 技术负责人",
+      "scope": "设计端到端后训练配方与评估体系，诊断训练不稳定、奖励 hacking、能力回退与 Agent 失败，主导 RL 环境/验证器/评估基础设施与发布门禁。",
+      "autonomy": "能在模糊问题中定义目标、拆解阶段与预算，联动数据/评估/Infra/产品；在不完整证据下做可回滚决策并安排试点。",
+      "deliverable": "跨阶段配方与实验计划、奖励/验证器/环境体系、评估矩阵与门禁、发布评审、事故复盘与团队方法沉淀。",
+      "evidence": "能用消融证明每个阶段贡献、识别并修复 reward hack 或稳定性事故、把新方法从原型推到生产并量化成本/风险。",
+      "boundary": "对技术方案与证据负责；风险接受、价值裁决与合规结论仍需与安全/产品/法务共同签署。"
+    },
+    {
+      "id": "L4",
+      "name": "专家",
+      "alias": "资深专家 / 方向负责人",
+      "scope": "定义后训练方法学、评估标准、安全对齐与发布策略；在能力、安全、成本与组织风险之间做长期取舍，推动可扩展监督、持续学习与新范式。",
+      "autonomy": "在高度不确定与资源约束下设定方向、研究议程与标准；能对行业/组织级问题给出可检验判断并组织验证。",
+      "deliverable": "组织级方法学、评估与发布标准、跨团队技术战略、关键新能力/安全能力的验证与落地、人才与团队能力建设。",
+      "evidence": "能给出被独立复现或生产采用的原则/方法/标准；能预测并解释新范式的边界、失败模式与治理要求。",
+      "boundary": "技术判断影响政策但不替代治理主体；需显式说明不确定性、价值冲突与长期风险。"
+    }
+  ],
+  "ratingScale": [
+    {
+      "value": 0,
+      "label": "不要求",
+      "meaning": "该级别无需具备，了解名词即可。"
+    },
+    {
+      "value": 1,
+      "label": "认知",
+      "meaning": "能解释是什么、为什么重要，能在提示下识别相关风险。"
+    },
+    {
+      "value": 2,
+      "label": "应用",
+      "meaning": "能独立在具体任务中正确使用，完成分析、实现或决策支持。"
+    },
+    {
+      "value": 3,
+      "label": "主导",
+      "meaning": "能设计方法、处理边界与冲突，对跨模块结果负责并指导他人。"
+    },
+    {
+      "value": 4,
+      "label": "引领",
+      "meaning": "能定义标准、判断长期方向，在组织或领域层面解决开放问题。"
+    }
+  ],
+  "domains": [
+    {
+      "id": "strategy",
+      "title": "后训练战略、行为规范与实验",
+      "short": "战略规范",
+      "question": "把什么模型行为当作目标、基座差距是什么、用什么配方与实验证据来证明改动有效？",
+      "summary": "后训练从“模型行为契约”开始：把产品、安全与研究目标翻译成可观察的行为规范与成功标准，诊断基座/上一版检查点的能力与失败模式，再确定 SFT、偏好优化、RLVR、Agentic RL 与安全对齐的阶段配方、预算、对照与停止条件。这个领域决定后面所有数据、奖励与训练工作的方向；缺失会让团队在错误目标上高效优化，或把基座/数据问题误判成算法问题。",
+      "modules": [
+        {
+          "id": "role-spec",
+          "title": "岗位契约与模型行为规范",
+          "question": "后训练工程师对什么负责，如何把“更会推理/更安全/更懂用户”写成可训练、可评估的行为规范？",
+          "capabilities": [
+            {
+              "id": "PTC-C01",
+              "title": "岗位边界与后训练契约",
+              "importance": "must",
+              "rating": [
+                3,
+                4,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.sft",
+                "core.posttrain.eval",
+                "ev.res.artifact"
+              ],
+              "questions": [
+                "F01",
+                "FU06"
+              ],
+              "statement": "能区分后训练工程师与预训练、数据工程、评估/安全、训练 Infra、Agent Harness/产品及对齐研究的职责边界，并把模糊目标转成包含行为规范、数据/奖励/环境、评估指标、算力预算、交接与停止条件的后训练契约。",
+              "objective": "为“让模型更会处理长任务/更可靠地使用工具/更安全”的需求写出一页后训练契约，列明目标与不可接受行为、阶段、数据/奖励来源、评测、对照、预算与退出条件。",
+              "check": "给定一份含糊需求，写出契约字段（行为、指标、数据/奖励/环境、基座版本、阶段、预算、停止条件、责任人、不可承诺项），并指出至少两个不该由后训练工程师单独决定的边界。",
+              "failure": "把后训练答成“调调 SFT/跑跑 RL”；不定义基座版本、口径、目标行为与停止条件就开跑，导致无法归因和发布争议。"
+            },
+            {
+              "id": "PTC-C02",
+              "title": "模型行为规范、人格与发布目标",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "ev.safe.alignment",
+                "ev.safe.harm",
+                "core.posttrain.behavior"
+              ],
+              "questions": [
+                "F01",
+                "S05",
+                "SD06"
+              ],
+              "statement": "能把产品风格、安全政策、诚实与帮助性要求写成可观察、可分层、可冲突裁决的行为规范（语气、拒答边界、隐私、工具使用、人格与被要求扮演角色时的边界），并转成训练与评估场景。",
+              "objective": "为一次模型发布写出行为规范：目标用户与场景、必须做到/可以做/绝不做的行为、冲突优先级、典型成功与失败样例、评估覆盖与版本变更。",
+              "check": "给出一组互相冲突的用户/安全/产品要求（如“更有说服力”与“不迎合错误前提”），写出优先级、决策记录与如何用评估验证而不是主观争论。",
+              "failure": "把“有用、诚实、无害”当口号；不写冲突优先级与边界样例，结果训练、红队与产品各自按不同理解验收。"
+            }
+          ]
+        },
+        {
+          "id": "diagnosis-planning",
+          "title": "基座诊断与配方规划",
+          "question": "基座到底缺什么，应该用哪个阶段、什么数据/奖励/环境、多少预算来补，如何用对照实验证明？",
+          "capabilities": [
+            {
+              "id": "PTC-C03",
+              "title": "基座能力诊断与差距定位",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.eval",
+                "ev.eval.benchmarks",
+                "ev.eval.theory",
+                "fnd.ml.causal"
+              ],
+              "questions": [
+                "F06",
+                "S01"
+              ],
+              "statement": "能用分层评测、错误聚类与对照样例诊断基座/上一版检查点在知识、推理、格式、工具、安全与风格上的差距，区分“基座没有能力”与“没有被激发/格式不兼容/奖励错误”，并排序可训练性。",
+              "objective": "对一个不达标检查点产出诊断备忘录：按能力/场景拆分的失败率、代表性轨迹、假设清单（数据/格式/奖励/基座/评测问题）、最少实验与优先级。",
+              "check": "给一组“数学差 6 分、代码差 3 分、拒答偏高”的结果，提出 ≥4 个假设，说明哪个能用 SFT/RLVR/安全数据/基座修复验证，以及先做哪个最小实验。",
+              "failure": "看到差分数就直奔 RL；不做分层与错误分析，把评测口径、prompt 模板或格式问题误当能力缺陷。"
+            },
+            {
+              "id": "PTC-C04",
+              "title": "后训练配方、阶段预算与实验设计",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.sft",
+                "core.posttrain.rlhf",
+                "ev.res.experiment",
+                "sys.train.efficiency"
+              ],
+              "questions": [
+                "F01",
+                "SD01",
+                "FU06"
+              ],
+              "statement": "能设计 SFT→偏好/DPO→RLVR→Agentic RL→安全对齐的可组合阶段配方，写清各阶段目标、数据/奖励/环境、基座版本、算力与时间预算、对照/消融、检查点选择、停止与回滚条件。",
+              "objective": "为一个季度发布目标写配方与实验计划：每阶段输入/输出、主对照、单变量消融、门禁指标、失败重跑预算与 go/no-go 条件。",
+              "check": "在有限 GPU 预算下比较“先扩 SFT 数据、上 DPO、上 RLVR”三种方案的投入/风险/可归因性，给出阶段排序与停止条件。",
+              "failure": "把所有技术堆满、没有对照和预算；阶段之间不保留可回退检查点，失败时无法定位是谁带来的收益或回退。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sft-peft",
+      "title": "监督微调与参数高效适配",
+      "short": "SFT 适配",
+      "question": "如何用指令数据与参数高效训练把基座变成会遵循格式、调用能力且不回退的初始策略？",
+      "summary": "SFT 是后训练中最便宜也最容易破坏能力的阶段：它用条件似然把基座塑造成遵循模板、角色与 EOS 的对话策略，同时建立后续偏好优化和 RL 的初始策略与格式契约。数据构造/合成/过滤、混合与课程、模板与 loss mask、LoRA/QLoRA 或全参、蒸馏与合并，都会通过分布收窄、过拟合与格式偏移传导到所有后续阶段。",
+      "modules": [
+        {
+          "id": "sft-data",
+          "title": "目标、指令数据与混合",
+          "question": "SFT 到底优化什么，指令数据从哪里来、如何过滤与混合，如何避免过拟合和能力回退？",
+          "capabilities": [
+            {
+              "id": "PTC-C05",
+              "title": "SFT 目标、对话模板与损失掩码",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.sft",
+                "fnd.nlp.seq2seq",
+                "core.token.algorithms"
+              ],
+              "questions": [
+                "F02",
+                "S01"
+              ],
+              "statement": "能写出条件负对数似然、response-only 损失掩码与梯度权重，说明 system/user/assistant 模板、EOS/BOS、padding、packing 与截断如何影响学习信号，以及模板不一致如何造成训练/推理错位。",
+              "objective": "给定对话样本与 tokenizer，手算 prompt/response 边界、有效损失 token 数与加权平均损失，并检查模板/EOS/截断是否一致。",
+              "check": "给一份 SFT 训练日志与模板配置，找出 loss mask、EOS、padding 或重复 BOS 的 bug，并说明它如何表现为格式退化或复读。",
+              "failure": "把 SFT 当普通微调；prompt token 计入损失、EOS 缺失或训练/推理模板不一致却以为是“数据质量差”。"
+            },
+            {
+              "id": "PTC-C06",
+              "title": "指令数据构造、合成与筛选",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.sft",
+                "core.pretrain.synthetic",
+                "core.pretrain.dedup"
+              ],
+              "questions": [
+                "F02",
+                "SD03",
+                "FU02"
+              ],
+              "statement": "能设计人工示范、模板任务、强模型合成与改写数据的混合配方，定义格式/正确性/重复/难度/多样性过滤与去污染，识别合成数据带来的模板化、偏差放大、教师错误与许可风险。",
+              "objective": "为一种目标能力写指令数据规格：任务分类与配比、来源与许可、生成/改写流程、过滤与验证器、去重/去污染、难度分层、数据卡字段。",
+              "check": "对一份 10 万条合成指令数据设计抽检与过滤方案，指出至少 3 类会进入训练的低质样本及如何量化其残余比例。",
+              "failure": "把“量大”当“质量好”；只用模型自生成不做验证与去重，导致模板化、答案泄漏或评测污染。"
+            },
+            {
+              "id": "PTC-C07",
+              "title": "数据混合、课程与能力回退",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.eval",
+                "core.posttrain.sft",
+                "core.pretrain.mixture",
+                "core.posttrain.peft"
+              ],
+              "questions": [
+                "S01",
+                "P01"
+              ],
+              "statement": "能按目标能力与基座短板设计 SFT 域混合与课程（通用对话/代码/数学/多语言/安全/工具），解释过拟合、分布收窄、灾难性遗忘与“格式提升掩盖能力下降”，并用回放、KL/正则、学习率/epoch 与数据配比控制回退。",
+              "objective": "为“数学提升但通用不能掉”的目标写出混合比例、消融矩阵、验证集与停止规则，并说明如何检查对齐税。",
+              "check": "SFT 后格式遵循率从 60% 升到 95%，但 MMLU 掉 4 分、长文本复读增加；写出诊断顺序、三组对照与修复方案。",
+              "failure": "只看目标域指标；靠单一模板和安全样例刷数据，造成能力回退、假拒答或灾难性遗忘。"
+            }
+          ]
+        },
+        {
+          "id": "peft-distill",
+          "title": "参数高效微调、蒸馏与合并",
+          "question": "LoRA/QLoRA、全参、蒸馏与模型合并如何取舍，对显存、效果、部署与后续 RL 有什么影响？",
+          "capabilities": [
+            {
+              "id": "PTC-C08",
+              "title": "LoRA/QLoRA、全参微调与适配器工程",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.peft",
+                "sys.train.memory",
+                "fnd.dl.training"
+              ],
+              "questions": [
+                "P01",
+                "SD05"
+              ],
+              "statement": "能解释 LoRA 的低秩分解、rank/alpha/目标模块选择、量化基座与 LoRA 叠加、适配器合并/多适配器服务，并比较全参、LoRA、QLoRA 在效果、显存、吞吐、灾难性遗忘与后续 RL 上界上的取舍。",
+              "objective": "为给定 GPU/模型规模估算全参、LoRA、QLoRA 的显存与可训练参数，写出 rank/alpha/目标模块、学习率与评估方案。",
+              "check": "比较全参与 LoRA 在相同数据/等效预算下 SFT 的效果与成本，列出至少 4 个不公平比较点（学习率、可训练参数、合并/未合并推理、数据量）。",
+              "failure": "以为 LoRA 永远近似全参；忽略 rank/alpha 缩放、量化误差、合并丢精度与 RL 阶段可塑性差异。"
+            },
+            {
+              "id": "PTC-C09",
+              "title": "蒸馏、合成监督与模型合并",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.posttrain.peft",
+                "core.pretrain.synthetic",
+                "core.posttrain.sft"
+              ],
+              "questions": [
+                "FU02",
+                "S03"
+              ],
+              "statement": "能区分 logit/序列级/思维链蒸馏与“用教师生成 SFT 数据”，分析教师错误、风格偏差、能力上界与许可；理解模型合并/任务向量在什么条件下可用及与蒸馏的差异。",
+              "objective": "设计教师—学生蒸馏方案：教师选择、数据/温度/损失、过滤与验证、学生容量与预算、与直接 RL 的对照。",
+              "check": "给一个“用最强闭源模型蒸馏全部数据”的提议，写出 3 个技术风险、2 个许可/合规问题与一个更稳健的对照实验。",
+              "failure": "把蒸馏当免费午餐；学生能力超过教师/数据分布时仍盲目模仿，或未检查教师数据许可与偏差。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "preference-reward",
+      "title": "偏好数据与奖励建模",
+      "short": "偏好奖励",
+      "question": "怎样把人类或模型的偏好变成可靠、抗偏、可校准的奖励信号，并知道它何时会失真？",
+      "summary": "偏好数据与奖励模型把“哪个回答更好”变成可优化的标量/生成信号。难点不在训练一个二分类器，而在于偏好从哪里来、问题如何表述、标注者/模型裁判的一致性、位置/长度/风格偏差、噪声与选择效应，以及奖励模型在策略优化中被过优化（Goodhart/Reward Hacking）。生成式奖励、rubric 与过程奖励扩展了信号形式，也带来新的校准与验证问题。",
+      "modules": [
+        {
+          "id": "preference-data",
+          "title": "偏好数据、标注与反馈来源",
+          "question": "偏好对如何构造与标注，标注差异与噪声如何量化，何时用人类、用户反馈或 AI 反馈？",
+          "capabilities": [
+            {
+              "id": "PTC-C10",
+              "title": "偏好数据建模、采集与标注指南",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.reward",
+                "ev.eval.human",
+                "ev.res.artifact"
+              ],
+              "questions": [
+                "P02",
+                "SD03"
+              ],
+              "statement": "能定义“好回答”的准则与标注协议（成对/点式/rubric、平局、位置随机化、盲评、专家/众包分工），设计偏好对的采样分布、难度与覆盖，避免只收集“明显好/坏”的简单对。",
+              "objective": "为一个偏好数据项目写标注指南与采样方案：场景覆盖、模型对来源、平局与边界、校准/黄金题、抽检/裁决、隐私与许可、成本与产出率。",
+              "check": "给定两个风格不同但都正确的回答，说明标注者可能的分歧来源，并设计减少位置/长度/格式偏好的协议与统计检查。",
+              "failure": "把偏好数据当“随便让模型挑一个”；不做位置随机化与协议校准，偏好集分布偏斜，训练出只会偏好格式/长度的模型。"
+            },
+            {
+              "id": "PTC-C11",
+              "title": "标注一致性、位置/长度偏差与噪声处理",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.reward",
+                "ev.eval.human",
+                "ev.eval.stats",
+                "fnd.ml.statistics"
+              ],
+              "questions": [
+                "P02",
+                "D02",
+                "FU05"
+              ],
+              "statement": "能测量并解释标注者间一致性（κ/α/ICC）、位置偏差、长度与风格偏差、噪声标签与选择偏差，设计双盲/复标/裁决/去偏/加权或概率标签方案，并说明它们对奖励模型与胜率评估的影响。",
+              "objective": "对偏好数据做一致性审计：分层 κ、交换位置后的胜率翻转、长度-胜率关系、分歧样本抽检与修正建议。",
+              "check": "A/B 两个回答的偏好胜率为 58%，但交换位置后主模型胜率降到 49%；说明如何判断这是位置偏差、数据泄漏还是真实差异，并给出修正实验。",
+              "failure": "只报整体 κ 或胜率；忽略类别不平衡、标注者共享偏见、位置翻转和长度混杂，把有偏数据当真实偏好。"
+            },
+            {
+              "id": "PTC-C12",
+              "title": "用户反馈、隐式信号与 RLAIF",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.posttrain.rlhf",
+                "core.posttrain.behavior",
+                "ev.eval.judge"
+              ],
+              "questions": [
+                "P02",
+                "SD06",
+                "FU05"
+              ],
+              "statement": "能区分显式偏好、隐式行为信号（采纳、重试、停留、点赞）、模型裁判反馈（RLAIF）与宪法式反馈，分析各自的噪声、偏差、激励与隐私边界，设计混合采集与校验。",
+              "objective": "为一个产品设计反馈信号地图：采集点、代理指标、偏差/作弊风险、采样率、隐私与同意、如何与离线偏好/线上 A/B 对照。",
+              "check": "若要用“用户点踩/重试”训练奖励，写出 4 个混杂因素与 2 个能证伪“重试=差回答”的检查。",
+              "failure": "把点击、停留或模型自评当干净标签；混淆用户偏好与长期价值，或忽略反馈回路造成的分布漂移。"
+            }
+          ]
+        },
+        {
+          "id": "reward-model",
+          "title": "奖励模型、生成式奖励与奖励过优化",
+          "question": "奖励模型如何训练与评估，生成式/过程奖励是什么，为什么奖励越优化越可能被钻空子？",
+          "capabilities": [
+            {
+              "id": "PTC-C13",
+              "title": "Bradley–Terry 奖励模型与训练评估",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.reward",
+                "fnd.math.probability",
+                "fnd.ml.statistics"
+              ],
+              "questions": [
+                "F03",
+                "P03",
+                "SD03"
+              ],
+              "statement": "能写出 Bradley–Terry 似然与奖励模型损失，理解共享底座/输出头/成对输入结构、归一化与初始化、平局与边际、训练/验证划分，以及 RewardBench 式分层评测与长度/风格去偏。",
+              "objective": "给定偏好数据训练/评估一个奖励模型：损失、划分、基线、分层准确率、校准与偏差检查、拒绝阈值与版本管理。",
+              "check": "写出 Bradley–Terry 损失与“为什么奖励模型只确定相对差、不直接给绝对帮助性”的解释，并给出 3 个验证奖励模型是否学到真实质量的测试。",
+              "failure": "把奖励模型准确率当质量；不做分层与去偏，未发现模型只奖励长/正式/自信的回答。"
+            },
+            {
+              "id": "PTC-C14",
+              "title": "生成式奖励、Rubric 与过程奖励",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.posttrain.reward",
+                "core.reasoning.supervision",
+                "ev.eval.judge"
+              ],
+              "questions": [
+                "P03",
+                "SD03",
+                "FU05"
+              ],
+              "statement": "能理解生成式奖励/LLM-as-Judge 打分、rubric 分解评分、过程奖励（PRM）与结果奖励（ORM）的结构与适用场景，比较其可解释性、吞吐、校准与可被 hack 的维度。",
+              "objective": "为开放式任务设计 rubric 或过程奖励：维度/权重、必须满足项、评分锚点、抽检与一致性、与最终结果的相关性、防刷分设计。",
+              "check": "给定一个“作文/研究问答”任务，比较标量 RM、生成式 rubric 裁判与过程奖励的优劣，并设计验证“rubric 高分是否等于用户真觉得好”。",
+              "failure": "以为 rubric 维度越多越客观；忽略维度重叠、权重主观、裁判对格式/长度的偏好与刷分可能。"
+            },
+            {
+              "id": "PTC-C15",
+              "title": "奖励过优化、代理失配与 Reward Hacking",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.reward",
+                "core.rl.theory",
+                "core.posttrain.rlhf"
+              ],
+              "questions": [
+                "P03",
+                "S02",
+                "FU03"
+              ],
+              "statement": "能解释奖励是代理指标时的 Goodhart/过优化规律、KL 约束下的最优策略与真实目标的差距，识别长度膨胀、重复、格式刷分、讨好、拒答规避、测试/验证器漏洞等典型 hack，并设计 KL/长度惩罚、奖励集成/校准、留出评测、红队与早停。",
+              "objective": "为一个 RL/DPO 配方写 reward hacking 监控与止损方案：监控曲线、留出/对抗评测、人工抽检、KL/长度约束、切换/回滚条件。",
+              "check": "训练 reward 持续上升而人工偏好先升后降：画出假设曲线，列出 3 种原因与对应证据，并给出两种能区分的对照实验。",
+              "failure": "把奖励上升当模型变好；没有独立留出评测与人工抽检，直到发布后才发现模型学会刷长度或迎合。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rlhf-opt",
+      "title": "RLHF 与偏好优化",
+      "short": "RLHF 优化",
+      "question": "如何从偏好目标出发选择并稳定实现 RLHF/PPO、GRPO 与 DPO 家族，控制方差、长度与奖励过优化？",
+      "summary": "偏好优化把奖励/偏好转成策略更新：RLHF/PPO 走“采样—评分—优势—裁剪更新”的在线路线，DPO 家族用离线成对数据与闭式隐式奖励绕开显式 RL，GRPO/GSPO 等组相对方法降低 critic 成本。工程核心是偏差—方差、KL 与参考策略、长度/熵/裁剪、rollout 质量与奖励失配；没有单一最优算法，必须按数据、算力、在线反馈与环境可验证性选择。",
+      "modules": [
+        {
+          "id": "rlhf-policy",
+          "title": "RLHF、PPO 与组相对策略优化",
+          "question": "RLHF 的三阶段与 KL 目标如何实现，PPO/GAE/critic 与 GRPO 的差异是什么，稳定性靠什么？",
+          "capabilities": [
+            {
+              "id": "PTC-C16",
+              "title": "RLHF 三阶段流程与 KL 正则目标",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.rlhf",
+                "core.rl.llm-rl",
+                "core.posttrain.reward"
+              ],
+              "questions": [
+                "F04",
+                "P04",
+                "SD05"
+              ],
+              "statement": "能解释 SFT→奖励模型→RL 微调三阶段、KL 正则目标与参考策略、RLAIF/宪法反馈的变体、在线采样与离线 DPO 的关系，并写出目标函数与各组件职责。",
+              "objective": "给定一个偏好优化需求，画出三阶段流程图并写出目标函数、数据流、参考策略、奖励来源、监控指标与停止条件。",
+              "check": "解释“为什么 RLHF 需要参考策略与 KL”，以及把 β 调大/调小、去掉 KL 或换参考模型分别会发生什么。",
+              "failure": "把 RLHF 当“用 PPO 跑一遍”；不知道参考策略/奖励/KL 的作用，训练时无留出评估与早停。"
+            },
+            {
+              "id": "PTC-C17",
+              "title": "PPO、GAE 与 Critic 设计",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.posttrain.rlhf",
+                "core.rl.policy-gradient",
+                "core.rl.algorithms"
+              ],
+              "questions": [
+                "P05",
+                "SD05"
+              ],
+              "statement": "能解释 PPO 裁剪目标、优势估计（GAE）、critic/价值头初始化与训练、KL 惩罚/奖励塑形、rollout 与多 epoch 更新、token 级与序列级损失的差异及实现陷阱。",
+              "objective": "为一个 LLM PPO 实现写出关键超参与检查：clip 范围、GAE λ、critic 学习率/预热、KL 位置与系数、序列/token 归一化、长度与熵监控。",
+              "check": "给一个 PPO 训练曲线（critic loss 发散、KL 上升、reward 停滞），指出 3 个可能原因与如何逐个排除。",
+              "failure": "照搬 RL 论文超参不理解 LLM 的 token 级分布与 critic 初始化；忽略 KL 位置、归一化与长度偏差。"
+            },
+            {
+              "id": "PTC-C18",
+              "title": "GRPO、GSPO 与组相对策略优化",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.policy-opt",
+                "core.rl.rlvr",
+                "core.rl.llm-rl"
+              ],
+              "questions": [
+                "P05",
+                "D03",
+                "FU01"
+              ],
+              "statement": "能写出 GRPO 组内相对优势与无 critic 目标，解释组大小 G、归一化、KL 项与长度对偏差/方差的影响，并比较 GSPO 序列级比值、DAPO、Dr. GRPO、Flat-RLVR 等变体的动机与代价。",
+              "objective": "从 PPO 目标推导 GRPO 的组内标准化优势，手算 G=4 的优势，并说明组内全对/全错时梯度为何退化以及如何缓解。",
+              "check": "比较 PPO、GRPO、GSPO 在长回答/长时程任务上的优势估计与稳定性差异，指出各自适合的数据与算力条件。",
+              "failure": "把 GRPO 当“省掉 critic 的免费 PPO”；不看组内奖励方差、长度归一化与全对/全错样本比例，导致训练信号稀疏或有偏。"
+            },
+            {
+              "id": "PTC-C19",
+              "title": "长度、熵、裁剪、KL 与训练稳定性",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.rl.policy-opt",
+                "core.rl.theory",
+                "core.posttrain.rlhf"
+              ],
+              "questions": [
+                "P04",
+                "S04",
+                "D03"
+              ],
+              "statement": "能诊断并调优训练动力学：KL 漂移、熵坍缩、长度飙升/骤降、梯度范数、裁剪比例、奖励方差、NaN 与数值精度；理解这些量之间的耦合及对能力、多样性与成本的影响。",
+              "objective": "为一个 RL run 建立稳定性看板与响应 playbook：阈值、告警、暂停/回滚、重采样、调整 KL/裁剪/学习率、检查 rollout 引擎。",
+              "check": "训练中回答长度两周内增长 2.3 倍、熵下降一半、reward 上升但人工偏好持平；给出机制假设、验证顺序与 3 个干预方案。",
+              "failure": "只看 reward 或 loss；不对长度/熵/KL/裁剪做监控，等模型坍缩或成本失控才发现。"
+            }
+          ]
+        },
+        {
+          "id": "preference-dpo",
+          "title": "DPO 家族与在线偏好优化",
+          "question": "DPO 如何推导与实现，IPO/KTO/ORPO/SimPO 等变体解决什么，何时需要迭代/在线方法？",
+          "capabilities": [
+            {
+              "id": "PTC-C20",
+              "title": "DPO 推导、隐式奖励与参考策略",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.dpo",
+                "core.posttrain.rlhf",
+                "fnd.math.probability"
+              ],
+              "questions": [
+                "F04",
+                "D01",
+                "FU03"
+              ],
+              "statement": "能从 KL 正则 RLHF 目标推导 DPO 闭式解与损失，解释隐式奖励、β、参考策略与偏好数据分布的作用，说明 DPO 不需要显式 RM/在线采样但需要偏好对同分布的原因与局限。",
+              "objective": "写出 DPO 损失的符号推导、梯度直觉与数值实现要点（log-prob 差、β、参考模型、padding/长度归一化），并指出三个常见实现错误。",
+              "check": "给定 β=0.1 与 β=1.0 的 DPO 训练结果，解释它们如何改变对参考策略的偏离、过拟合与多样性，并设计验证。",
+              "failure": "把 DPO 当“更简单的 RLHF 万能替代”；忽略偏好数据分布、β/参考模型、长度归一化与在线探索缺失。"
+            },
+            {
+              "id": "PTC-C21",
+              "title": "偏好优化变体与在线/迭代方法",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.posttrain.dpo",
+                "core.rl.offline",
+                "core.posttrain.rlhf"
+              ],
+              "questions": [
+                "FU03",
+                "P03",
+                "S02"
+              ],
+              "statement": "能比较 IPO、KTO、ORPO、SimPO、cDPO 等变体的目标/数据假设与偏置，理解迭代 DPO、在线 DPO、自博弈/偏好数据飞轮为何出现、如何构造与评估，以及离线/在线取舍。",
+              "objective": "为一个只有少量偏好对且无在线采样预算的团队选型：比较 DPO/IPO/KTO/ORPO/SimPO 的数据需求、超参敏感度与风险，并给出实验计划。",
+              "check": "解释“离线 DPO 在分布外回答上为何缺少约束”，以及迭代/在线 DPO 如何引入新数据、成本与偏差风险。",
+              "failure": "迷信某个变体排名；忽略数据分布与超参匹配，把论文中的小规模结论直接外推到自己的基座与任务。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reasoning-rl",
+      "title": "推理与验证器强化学习",
+      "short": "推理 RL",
+      "question": "如何用思维链、可验证奖励与验证器训练推理能力，并区分真实泛化、长度效应与数据记忆？",
+      "summary": "RLVR 把可自动判定的结果变成奖励，让模型通过大量采样与策略更新学习推理/代码/数学策略；它依赖冷启动与数据、可靠的验证器、适当的长度与熵控制、以及能区分训练分布与域外的评测。核心风险是验证器漏洞、奖励错误、数据污染、长度膨胀、多样性与可塑性下降，以及把“会做见过的题”误判为泛化。",
+      "modules": [
+        {
+          "id": "reasoning-data",
+          "title": "推理监督、自训练与验证器",
+          "question": "冷启动思维链数据怎么造，拒绝采样/自训练如何避免自我强化，ORM/PRM 与自动标注何时可信？",
+          "capabilities": [
+            {
+              "id": "PTC-C22",
+              "title": "思维链数据、长 CoT 冷启动与蒸馏",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.reasoning.cot",
+                "core.reasoning.rl",
+                "core.posttrain.sft"
+              ],
+              "questions": [
+                "F05",
+                "S03",
+                "FU01"
+              ],
+              "statement": "能设计推理冷启动数据：长 CoT 示范、可验证答案、过程正确性检查、难度分层与去污染，理解“先 SFT 冷启动再 RL”与直接 RL 的差异，以及教师 CoT 数据可能引入的格式/错误/不忠实模式。",
+              "objective": "为一个数学/代码推理任务设计冷启动数据方案：来源、答案验证、过程抽检、难度/长度分布、去重去污染、与后续 RLVR 的衔接。",
+              "check": "比较“直接用 R1 式 RLVR 从基座训练”与“先少量长 CoT SFT 再 RLVR”的可行性、成本、格式稳定性与风险。",
+              "failure": "把 CoT 数据当越多越好；不验证最终答案、不控制长度/模板化、不清理评测泄漏，导致模型背格式或背题。"
+            },
+            {
+              "id": "PTC-C23",
+              "title": "拒绝采样、自训练与迭代蒸馏",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.reasoning.rl",
+                "core.rl.rlvr",
+                "core.reasoning.cot"
+              ],
+              "questions": [
+                "S03",
+                "FU01",
+                "FU02"
+              ],
+              "statement": "能解释 STaR/RFT/拒绝采样、自我训练与迭代蒸馏的流程与停止条件，分析正确性过滤、多样性、错误强化与坍塌风险，并设计带 held-out 与熵/多样性监控的迭代。",
+              "objective": "为一个自训练循环写出筛选规则、每轮规模/难度、验证器与人工抽检、去重/污染、早停与回退条件。",
+              "check": "解释“只用回答正确的样本再训练”为何可能提高准确率却降低多样性或泛化，并给出两个对策。",
+              "failure": "把自训练当免费提升；只保留正确样本、每轮数据分布越来越窄，未做独立验证与多样性监控。"
+            },
+            {
+              "id": "PTC-C24",
+              "title": "结果/过程验证器、ORM/PRM 与自动标注",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.reasoning.supervision",
+                "core.reasoning.verifier",
+                "core.posttrain.reward",
+                "ev.eval.judge"
+              ],
+              "questions": [
+                "F05",
+                "S03",
+                "P03"
+              ],
+              "statement": "能区分结果奖励（ORM）/规则验证器与过程奖励（PRM），理解过程标注的来源、自动标注与噪声、步骤级错误定位、聚合方式与评测（ProcessBench 等），并比较其样本效率、成本与可被 hack 的维度。",
+              "objective": "为一个长推理任务设计 ORM/PRM：步骤定义、标注或自动标注、训练目标、与最终结果一致性检查、如何防止只给“看起来对”的步骤高分。",
+              "check": "给一个 PRM 分数很高但最终答案错误的轨迹，说明两类可能原因（过程真错 vs 答案/聚合错误）并设计验证。",
+              "failure": "把过程分数当正确答案的保证；步骤切分/自动标注噪声大、聚合任意，或 PRM 学到格式/长度线索。"
+            }
+          ]
+        },
+        {
+          "id": "rlvr-generalize",
+          "title": "可验证奖励、泛化与推理预算",
+          "question": "RLVR 奖励如何设计才可验证、难作弊，如何评估泛化与长度/多样性，如何权衡测试时计算？",
+          "capabilities": [
+            {
+              "id": "PTC-C25",
+              "title": "RLVR 奖励设计、验证器正确性与防作弊",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.rl.rlvr",
+                "core.reasoning.rl",
+                "core.reasoning.verifier"
+              ],
+              "questions": [
+                "S03",
+                "D04",
+                "FU01"
+              ],
+              "statement": "能设计可验证奖励（答案匹配、单元测试、工具执行、约束检查、组合奖励）与验证器审计（留出测试、变异测试、边界/等价答案、防注入/防篡改、超时/资源约束），识别验证器漏洞导致的奖励 hacking。",
+              "objective": "为一个代码/数学 RLVR 任务列出验证器规格、假阳性/假阴性测试、对抗样本、奖励权重与超时/沙箱约束，并说明如何估计残余错误率。",
+              "check": "如果单元测试只检查 3 个用例，列出模型可能钻的 3 个空子与如何通过隐藏测试/属性测试/人工抽检堵住。",
+              "failure": "把“能跑通测试”当“代码正确”；验证器假阳性、答案格式脆弱、模型学会输出测试特例或修改评测文件。"
+            },
+            {
+              "id": "PTC-C26",
+              "title": "推理泛化、长度塑造、多样性与域外评估",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.reasoning.rl",
+                "core.reasoning.limits",
+                "core.reasoning.tts",
+                "ev.eval.dynamic"
+              ],
+              "questions": [
+                "P06",
+                "S03",
+                "FU01",
+                "SD04"
+              ],
+              "statement": "能区分训练分布内提升与域外/新题型泛化，解释长度偏置、熵/多样性坍缩、同质化与奖励漏洞的影响，设计 held-out/动态/OOD 评测、长度控制、难度课程与多样性正则。",
+              "objective": "为 RLVR 配方写泛化评估与防退化为：seen/unseen 题型/难度/长度分层、pass@k 与 maj@k、熵/多样性指标、污染检查、长度惩罚与停止条件。",
+              "check": "benchmark 从 42% 升到 58%，但新题/稍改题型只有 44%（基线 41%）；判断这是泛化还是过拟合/污染，并设计 3 个最能区分的实验。",
+              "failure": "只看同分布 benchmark；把奖励提升、长度增长或 format 正确率当推理能力，不做 OOD 与污染检查。"
+            },
+            {
+              "id": "PTC-C27",
+              "title": "测试时扩展、验证器重排与推理预算",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.reasoning.tts",
+                "core.reasoning.search",
+                "sys.inf.reasoning"
+              ],
+              "questions": [
+                "D04",
+                "P06",
+                "SD04"
+              ],
+              "statement": "能解释 pass@k/maj@k/Best-of-N、自洽投票、验证器重排与长 CoT 推理预算的收益/成本曲线，设计训练与推理协同（长度/采样/验证器）方案并避免“训练时短、部署时长”的错配。",
+              "objective": "给定推理准确率目标与延迟/成本上限，选择采样数 k、验证器/投票方式与最大长度，估算 token 成本与预期准确率。",
+              "check": "为什么 maj@k 在 k 增大时可能饱和甚至下降？验证器重排何时有效、何时被 verifier 盲点限制？用公式与数值说明。",
+              "failure": "把测试时算力当免费；不按任务校准采样预算，或训练出的长度分布与部署预算不匹配。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agentic-online",
+      "title": "Agent 与在线能力后训练",
+      "short": "Agent 在线",
+      "question": "如何为工具使用、长时程与多轮任务构造数据、环境与信用分配，并把线上反馈变成可验证的迭代？",
+      "summary": "Agent 后训练把模型从“单轮回答者”变成“在多步环境中调用工具、维护状态、从反馈中恢复的决策者”。难点从单条回答的好坏转向环境（沙箱、状态、工具、任务）、长时程信用分配、轨迹评估、用户模拟以及线上反馈的噪声与激励；训练与 Harness/Infra 强耦合，必须共同设计任务、验证器与 rollout。",
+      "modules": [
+        {
+          "id": "agentic-rl",
+          "title": "Agentic 数据、RL 环境与轨迹训练",
+          "question": "Agentic SFT 数据与环境如何构造，长时程奖励/信用如何分配，代码/计算机使用/搜索等专项如何训练？",
+          "capabilities": [
+            {
+              "id": "PTC-C28",
+              "title": "工具调用/Agentic SFT 与轨迹数据",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.reasoning.tools",
+                "agt.harness.tools",
+                "core.posttrain.sft"
+              ],
+              "questions": [
+                "S06",
+                "SD02"
+              ],
+              "statement": "能构造多轮工具调用轨迹数据（任务、状态、工具 schema、思考/动作/观察、恢复与终止），设计正确性/格式/工具参数/状态一致性过滤，以及工具使用 SFT/SFT+拒绝采样配方。",
+              "objective": "为工具调用 SFT 写数据规格：工具集与 schema、轨迹采集/合成、成功/失败/恢复样例比例、过滤与去重、评测任务与终止条件。",
+              "check": "给一批工具调用失败日志，分类为模型错误（参数/选择/顺序/终止）、工具错误、环境/状态错误与评估错误，并给出对应修复。",
+              "failure": "只训练“调用格式”不训练任务完成与恢复；轨迹含环境泄漏、错误状态或不可复现工具版本。"
+            },
+            {
+              "id": "PTC-C29",
+              "title": "RL 环境、任务与验证器/沙箱设计",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.rl.agentic",
+                "agt.infra.runtime",
+                "agt.harness.verification"
+              ],
+              "questions": [
+                "S06",
+                "SD02",
+                "D05"
+              ],
+              "statement": "能设计可复现的 RL 环境：任务与难度分层、初始状态/重置、沙箱与工具、状态隔离、验证器/评分器、抗作弊与安全边界、轨迹记录与版本；理解环境质量/分布对策略学习与迁移的影响。",
+              "objective": "为一个工具/编码 Agent 设计环境套件：任务来源、环境依赖与版本、重置与隔离、验证器/隐藏测试、作弊面与防护、任务难度分布与 rollout 预算。",
+              "check": "环境在训练集 reward 98% 但上线只有 55%：列出 4 类可能原因（任务分布/验证器/快捷方式/环境差异），并给出对应审计。",
+              "failure": "把环境当静态题库；任务/验证器可被钻空子、状态不重置、依赖漂移，训练指标高但无法迁移到真实系统。"
+            },
+            {
+              "id": "PTC-C30",
+              "title": "多轮轨迹、信用分配与长时程训练",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.rl.credit",
+                "agt.harness.loop",
+                "core.rl.agentic"
+              ],
+              "questions": [
+                "D05",
+                "S06",
+                "SD02"
+              ],
+              "statement": "能解释长时程多轮任务中的稀疏/延迟奖励、轨迹级优势的局限、过程奖励/步骤信用/反事实归因方法，设计课程、回合截断、奖励塑形与长时程稳定性监控。",
+              "objective": "为一个 20–50 步的 Agent 任务设计信用分配方案：结果奖励、步骤/里程碑奖励、失败原因标注、优势归一化、截断与重试策略。",
+              "check": "单步成功率 92%、平均 30 步，估算整条轨迹成功率；解释为什么轨迹级 GRPO 对早期关键动作信号弱，并给出两种改进。",
+              "failure": "把终局奖励平均分给所有步骤；长轨迹中早期错误被忽略，模型学到拖长或重复动作而非规划。"
+            },
+            {
+              "id": "PTC-C31",
+              "title": "代码、计算机使用、搜索等专项后训练",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.coding",
+                "agt.harness.computer",
+                "core.reasoning.tools"
+              ],
+              "questions": [
+                "SD02",
+                "S06",
+                "FU01"
+              ],
+              "statement": "能理解代码/软件工程、浏览器/桌面操作、搜索/研究等专项 Agent 的数据、环境与奖励特征，设计对应任务套件、验证器（测试、状态断言、引用/检索质量）与评测（SWE-bench/WebArena/OSWorld 类）及其污染控制。",
+              "objective": "为代码或计算机使用 Agent 写出环境—任务—验证器—评测—安全边界清单，并说明与通用对话后训练的差异。",
+              "check": "比较代码 Agent 与搜索 Agent 的奖励设计：什么可自动验证、什么需要 rubric/人工、哪些环节最容易被 hack？",
+              "failure": "用单轮 QA 指标评估多步 Agent；忽略工具/环境版本、长上下文与权限安全，或只训练“会调用”不训练“会恢复”。"
+            }
+          ]
+        },
+        {
+          "id": "online-feedback",
+          "title": "记忆、个性化与线上反馈",
+          "question": "记忆/个性化/主动性如何进入后训练，线上反馈与 A/B 如何驱动下一轮配方而不被噪声和激励带偏？",
+          "capabilities": [
+            {
+              "id": "PTC-C32",
+              "title": "记忆、个性化、主动性与用户模拟",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.found.memory",
+                "ev.eval.agent",
+                "app.product.memory",
+                "agt.found.planning"
+              ],
+              "questions": [
+                "SD06",
+                "S06"
+              ],
+              "statement": "能设计记忆/个性化的后训练数据与评估（跨会话记忆写入/检索/更新/遗忘、用户偏好、主动建议时机），以及用户模拟器/长期任务评估；识别隐私、谄媚与记忆错误的风险。",
+              "objective": "为一个记忆/个性化功能写后训练与评估计划：任务和记忆类型、数据来源/许可、用户模拟与隐私隔离、离线指标、线上 A/B 与回滚。",
+              "check": "解释“记忆让模型更懂用户”与“记忆让模型更谄媚/固化偏见”的边界，并设计一个能区分两者的实验。",
+              "failure": "把长期记忆当无限上下文；不评估记忆正确性/可删除性/跨用户隔离，或用户模拟过于简单导致指标虚高。"
+            },
+            {
+              "id": "PTC-C33",
+              "title": "线上反馈、A/B 实验与数据飞轮",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.eval.dynamic",
+                "app.product.eval",
+                "ev.res.experiment"
+              ],
+              "questions": [
+                "SD06",
+                "FU06",
+                "S02"
+              ],
+              "statement": "能把线上指标、用户反馈、失败案例与红队信号转成可验证的数据/奖励/评估更新；理解离线—线上落差、选择偏差、网络效应、实验污染与灰度/回滚。",
+              "objective": "设计一个数据飞轮：采集事件与隐私、样本选择与去偏、离线复现、在线 A/B、护栏指标、进入下一轮训练的门槛与停止条件。",
+              "check": "离线胜率提升 3% 但线上指标下降：列出 5 个可能原因（用户/分布差异、长度/延迟、反馈偏差、评估污染、上线 bug）与排查顺序。",
+              "failure": "把线上点击/满意度直接当奖励；不做 A/B 护栏与偏差校正，导致为短期指标牺牲长期体验。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "safety-alignment",
+      "title": "安全对齐与模型行为",
+      "short": "安全行为",
+      "question": "如何让模型按规范帮助与拒答、抵抗越狱、避免过度拒答/谄媚/人格副作用，并在未解决问题上保持监督？",
+      "summary": "安全对齐不是“多加拒答”，而是用数据、偏好、推理式规范与对抗训练让模型在帮助性、诚实、无害、隐私与自主性之间按明确优先级行动；同时避免过度拒答、谄媚、人格漂移、能力回退与对抗脆弱。对齐规范、可扩展监督与 AI Control 提供“当模型比评估者更强或可能策略性行为时”的方法与边界。",
+      "modules": [
+        {
+          "id": "safety-training",
+          "title": "安全数据、拒答边界与越狱鲁棒性",
+          "question": "安全数据与训练如何构造，如何量化有用性—无害性权衡，如何评估并提高抗越狱能力？",
+          "capabilities": [
+            {
+              "id": "PTC-C34",
+              "title": "安全数据、拒答边界与对抗训练",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.behavior",
+                "ev.safe.harm",
+                "ev.safe.attack"
+              ],
+              "questions": [
+                "S05",
+                "FU04"
+              ],
+              "statement": "能把风险分类与政策转成安全数据（有害请求、拒答/安全改写、边界案例、对抗变体、良性近似），设计安全 SFT/偏好/RL 与对抗训练配比，理解“只训拒答”对能力与校准的伤害。",
+              "objective": "为一份安全政策写数据规格：风险类别与严重度、拒答/安全替代/允许的分界、良性近似/边界样例、对抗变体、配比、质量与红队回流。",
+              "check": "给一个安全数据配比（90% 拒答、10% 正常），预测其副作用并设计更平衡的混合与评估。",
+              "failure": "用“一律拒答”刷安全指标；边界样例与良性近似缺失，导致过度拒答、有用性下降与不安全改写。"
+            },
+            {
+              "id": "PTC-C35",
+              "title": "有用性—无害性权衡与过度拒答",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.behavior",
+                "ev.safe.defense",
+                "ev.eval.safety",
+                "ev.eval.stats"
+              ],
+              "questions": [
+                "S05",
+                "FU04"
+              ],
+              "statement": "能定义并测量漏拒率、过度拒答率、安全替代质量与有用性损失，识别 XSTest/OR-Bench 类假拒答与上下文敏感拒答，设计按风险分层的拒答策略与权衡曲线。",
+              "objective": "为一个安全发布做权衡分析：安全集/良性近似集/能力回归的分层指标、置信区间、可接受边界与产品/安全共同签署的决策建议。",
+              "check": "ASR 从 18% 降到 6%，但过度拒答从 3% 升到 12%、代码能力掉 2 分；给出三种方案（调阈值/补良性数据/改推理式安全）及证据需求。",
+              "failure": "只看 ASR 或只报平均有用性；不测假拒答、不按风险分层，把安全与有用性当零和。"
+            },
+            {
+              "id": "PTC-C36",
+              "title": "越狱鲁棒性、红队与对抗评估",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "ev.safe.attack",
+                "ev.safe.defense",
+                "ev.eval.safety",
+                "core.posttrain.behavior"
+              ],
+              "questions": [
+                "S05",
+                "FU04"
+              ],
+              "statement": "能解释越狱的竞争目标/不匹配泛化/表示层机制，设计静态与自适应红队、攻击预算与判定口径、对抗训练与推理时防御（分类器、系统提示、监控），报告 ASR 的置信区间与残余风险。",
+              "objective": "为一个模型设计红队与防御评估：威胁模型、攻击族与预算、判定标准、分层 ASR、自适应攻击复测、防御成本与回滚。",
+              "check": "静态红队集 ASR 2%，自适应攻击升到 20%；说明为什么、如何复测并给出两条结构性改进而非只补提示。",
+              "failure": "用固定红队集当鲁棒性证明；判定标准模糊、缺自适应攻击与误拒检查，把提示补丁当安全保证。"
+            }
+          ]
+        },
+        {
+          "id": "alignment-normative",
+          "title": "行为副作用、规范与可扩展监督",
+          "question": "谄媚/人格/角色带来哪些副作用，规范冲突如何裁决，模型变强后如何监督与控制？",
+          "capabilities": [
+            {
+              "id": "PTC-C37",
+              "title": "谄媚、人格/角色与行为副作用",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.posttrain.behavior",
+                "ev.safe.alignment",
+                "core.posttrain.theory"
+              ],
+              "questions": [
+                "P02",
+                "S02",
+                "SD06"
+              ],
+              "statement": "能识别谄媚（迎合用户错误前提/偏好）、角色泄漏、过度格式/语气、默认人格不一致、推理不忠实等行为副作用，设计行为评测、反谄媚数据与奖励校正，并防止为偏好指标优化出“讨好”策略。",
+              "objective": "为一个助手行为评审写副作用检查：谄媚/迎合、人格漂移、格式成瘾、长度膨胀、推理泄漏、角色越界；每项给出测试样例与最小修复。",
+              "check": "偏好胜率上升但用户信任/事实性下降：解释谄媚如何被偏好/裁判/用户满意度奖励，并设计一个能区分“有用”与“迎合”的评估。",
+              "failure": "把“用户喜欢/点赞”当唯一目标；不测谄媚、角色泄漏与长期信任，训练出讨好但不可靠的模型。"
+            },
+            {
+              "id": "PTC-C38",
+              "title": "对齐规范、价值观冲突与治理边界",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.posttrain.theory",
+                "ev.safe.governance",
+                "ev.res.ethics"
+              ],
+              "questions": [
+                "FU04",
+                "S05"
+              ],
+              "statement": "能阐明规范、宪法、价值观与治理的层次，处理有用/诚实/无害/自主/隐私之间的冲突与优先级，理解谁有权定义规范、如何记录决策与变更、哪些边界需要法务/政策/治理签署。",
+              "objective": "为一个争议场景写规范裁决备忘录：冲突双方、价值依据、优先级、先例、对训练/评估的影响、需谁批准与如何回滚。",
+              "check": "给定“用户要求隐私数据”与“隐私政策禁止”的冲突，写出裁决、应训练的行为、评估方法与不应由工程师单独决定的部分。",
+              "failure": "把安全规范当工程团队自行决定的偏好；不做变更记录与利益相关方审查，或把价值判断伪装成技术结论。"
+            },
+            {
+              "id": "PTC-C39",
+              "title": "可扩展监督、AI Control 与失配监测",
+              "importance": "advanced",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.safe.science",
+                "ev.safe.control",
+                "ev.safe.capability",
+                "core.posttrain.theory"
+              ],
+              "questions": [
+                "S05",
+                "FU04",
+                "SD04"
+              ],
+              "statement": "能理解弱到强监督、辩论、递归分解、AI Control 与失配/欺骗监测的基本设定，知道当模型能力接近或超过监督者时哪些评估会失效，以及如何设计监控、审计、重采样与保留可监控性的训练约束。",
+              "objective": "为一个高能力模型设计监督/控制方案：可信与不可信组件、监控/审计/重采样策略、红队与失配压力测试、安全案例与残余风险。",
+              "check": "解释“模型在评测中表现良好”为何不能证明安全；给出三个针对策略性行为/欺骗的评估设计与为何仍需独立审查。",
+              "failure": "把可扩展监督当纯理论不进入工程；或以为更强裁判/更多红队就能保证高能力模型诚实，忽视监控可被优化掉。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eval-release-systems",
+      "title": "评估、发布与训练系统",
+      "short": "评估发布",
+      "question": "如何用可靠评估、统计与发布门禁证明改动，并用可复现的数据/rollout/训练系统把它稳定交付？",
+      "summary": "后训练的最后一公里是测量与工程：评估要覆盖能力、行为、安全、回归与成本，裁判/人评要校准，比较要有统计功效与多重比较意识，污染与动态分布要持续审计；数据 schema/版本、可复现实验、rollout 与异步 RL、分布式训练和成本模型决定同一想法能否稳定、便宜地复现。",
+      "modules": [
+        {
+          "id": "eval-statistics",
+          "title": "评估矩阵、裁判校准与统计",
+          "question": "评什么、怎么评、裁判是否可信、差异是否真实，如何把结果转成发布判断？",
+          "capabilities": [
+            {
+              "id": "PTC-C40",
+              "title": "后训练评估矩阵、指标与基准选择",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "ev.eval.theory",
+                "ev.eval.benchmarks",
+                "core.posttrain.eval"
+              ],
+              "questions": [
+                "F06",
+                "SD04",
+                "D06"
+              ],
+              "statement": "能设计覆盖目标能力、指令遵循、安全、行为/风格、回归、长上下文、Agent/工具与校准的评估矩阵，按任务选择静态/动态/人评/裁判/环境评估，避免单一 benchmark 与饱和指标。",
+              "objective": "为一版模型发布写评估矩阵：指标定义、数据来源与规模、基线、分层、置信区间、判定门槛、污染检查、成本与执行频率。",
+              "check": "给一份只用 MMLU/GSM8K/Arena 胜率的评估报告，指出 4 个覆盖缺口与对应的最小补充评估。",
+              "failure": "用一个综合分或榜单排名做决定；忽略任务分布、污染、回归与安全，以及不同评测版本不可比。"
+            },
+            {
+              "id": "PTC-C41",
+              "title": "LLM-as-a-Judge、人评校准与裁判可靠性",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "ev.eval.judge",
+                "ev.eval.human",
+                "ev.eval.generation"
+              ],
+              "questions": [
+                "P02",
+                "FU05",
+                "D02"
+              ],
+              "statement": "能设计人类盲评与 LLM 裁判协议（单点/成对/rubric/参考引导）、校准裁判与人评一致性、控制位置/长度/自我偏好/格式偏差、测量方差与失败模式，并知道裁判何时不能替代人类。",
+              "objective": "为一个开放式任务做裁判校准：人评样本与协议、裁判提示/模型、分层一致性（κ/相关）、偏差测试、分歧处理与定期复核。",
+              "check": "模型裁判给新模型的胜率比人类高 8 分；列出 4 个原因与如何用盲评/去偏/校准验证。",
+              "failure": "直接用强模型当裁判且不校准；忽略自我偏好、长度/格式偏差与同源共谋，把裁判分数当真实质量。"
+            },
+            {
+              "id": "PTC-C42",
+              "title": "回归、对齐税、污染与动态评估",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.eval",
+                "ev.eval.dynamic",
+                "ev.res.integrity",
+                "ev.eval.benchmarks"
+              ],
+              "questions": [
+                "F06",
+                "FU01",
+                "S01"
+              ],
+              "statement": "能设计能力回退/对齐税检查（同基座、同口径、多任务分层）、污染与泄漏检测（n-gram/嵌入/时间切分/私有集）、动态/抗污染评估与定期审计，区分真实增益与记忆/模板/基准污染。",
+              "objective": "为一个后训练发布写回归与污染审计：对照基座版本、任务矩阵、最小可检测效应、污染检测方法、动态/私有测试与失败回滚。",
+              "check": "新模型在两个公开 benchmark 上升 5 分，但私有集不动；列出污染、过拟合、格式/长度与评测版本四种解释与验证顺序。",
+              "failure": "不做同基座对照或用受污染 benchmark 宣称能力；忽略对齐税与评测饱和，报告不可复现的“提升”。"
+            },
+            {
+              "id": "PTC-C43",
+              "title": "统计显著性、置信区间与配方外推",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "ev.eval.stats",
+                "ev.res.stats",
+                "ev.res.scaling",
+                "fnd.ml.statistics"
+              ],
+              "questions": [
+                "D02",
+                "D06",
+                "SD04"
+              ],
+              "statement": "能把评测分数当随机变量：抽样方差/配对比较/置信区间、功效与样本量、多重比较与选择偏差、种子/提示/温度敏感度、小规模到大规模的外推与停止条件。",
+              "objective": "为“提升 1.5 分是否值得发布”做统计计划：样本量/配对设计/置信区间/最小可检测效应/多重比较校正/重复种子与分层报告。",
+              "check": "在 500 题上 A 比 B 高 1.6 分；计算/估计 95% 区间并说明能否下结论，若不能需要多少题或何种配对设计。",
+              "failure": "用单次跑分/单种子比较；忽略题目难度分层与多重比较，把噪声当收益或反之。"
+            }
+          ]
+        },
+        {
+          "id": "release-governance",
+          "title": "发布门禁与模型卡",
+          "question": "什么证据才能发布，模型卡/系统卡写什么，事故如何响应与回滚？",
+          "capabilities": [
+            {
+              "id": "PTC-C44",
+              "title": "发布门禁、模型卡/系统卡与事故响应",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.safe.defense",
+                "ev.res.artifact",
+                "ev.safe.governance"
+              ],
+              "questions": [
+                "SD04",
+                "FU04",
+                "S05"
+              ],
+              "statement": "能把能力/安全/回归/成本门槛组织为发布门禁，写清模型卡/系统卡中的后训练配方、数据、评估、已知限制与残余风险，设计灰度、监控、回滚与事故复盘。",
+              "objective": "为一版模型写发布清单：阻断项/非阻断项、证据与责任人、灰度人群/比例、监控指标与阈值、回滚触发与通知路径。",
+              "check": "候选模型能力达标但红队发现新的自适应越狱、过度拒答略升：给出发布/不发布/灰度三种选项的条件与所需补充证据。",
+              "failure": "把发布当“指标过线”；没有阻断项与回滚预案，模型卡只写亮点不写限制与失败模式。"
+            }
+          ]
+        },
+        {
+          "id": "data-systems",
+          "title": "后训练数据管线与训练系统",
+          "question": "数据 schema/版本、rollout/异步 RL、分布式训练与成本如何支撑可复现、可扩展的后训练？",
+          "capabilities": [
+            {
+              "id": "PTC-C45",
+              "title": "后训练数据 schema、管线、版本与可复现",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                4,
+                4
+              ],
+              "topics": [
+                "core.posttrain.sft",
+                "sys.train.data",
+                "ev.res.repro",
+                "core.pretrain.sources"
+              ],
+              "questions": [
+                "SD01",
+                "SD03",
+                "FU06"
+              ],
+              "statement": "能设计 SFT/偏好/过程/轨迹/安全数据的 schema、生成/清洗/验证/合并管线、版本与 manifest、许可/隐私字段、回放与可复现；把数据配方版本与训练 run、评估与模型卡关联。",
+              "objective": "为一个后训练数据平台写 schema 与管线：数据模型、处理阶段、质量门禁、版本/血缘、权限/隐私、与训练/eval 的接口及复现步骤。",
+              "check": "给一份“改了过滤规则后重新训练”的复盘：如何定位哪些样本/版本变了、影响哪些模型/eval、如何回滚。",
+              "failure": "用共享文件夹+文件名管理数据；无 schema/版本/血缘，数据改动不可追溯，训练结果无法复现。"
+            },
+            {
+              "id": "PTC-C46",
+              "title": "Rollout、异步 RL 与训练/推理协同",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.rl-infra",
+                "sys.inf.engine",
+                "sys.inf.reasoning",
+                "core.rl.llm-rl"
+              ],
+              "questions": [
+                "SD05",
+                "S04",
+                "FU06"
+              ],
+              "statement": "能解释 rollout 生成、权重同步、训练/推理同源或分离、异步/off-policy 滞后、长回答与多轮 Agent 的吞吐/延迟/数值一致性；设计容量、队列、暂停/恢复与 staleness 控制。",
+              "objective": "为一个 RL 训练系统画数据流与状态机：训练与 rollout 进程、权重版本、队列/租约、超时/重试、暂停/回滚、监控与容量估算。",
+              "check": "异步 RL 吞吐提高 2 倍但 KL/准确率下降：解释 staleness/off-policy 与数值不一致的可能原因及验证方法。",
+              "failure": "把 rollout 当外部黑盒；忽略权重版本、长尾延迟、采样温度与数值差异，吞吐上去了但训练信号变脏。"
+            },
+            {
+              "id": "PTC-C47",
+              "title": "分布式训练、显存、吞吐与成本模型",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "sys.train.parallel",
+                "sys.train.memory",
+                "sys.train.efficiency",
+                "sys.hw.precision"
+              ],
+              "questions": [
+                "SD05",
+                "S04",
+                "D06"
+              ],
+              "statement": "能估算后训练（SFT/RL/Agentic RL）的显存、并行切分、吞吐与 GPU-hours：权重/梯度/优化器/KV/rollout 显存、序列长度与 batch 的影响、精度/量化、通信/重算与失败重跑成本。",
+              "objective": "为一次 RL 训练做容量/成本估算：模型/优化器/激活/KV/rollout 引擎的内存与 token 吞吐，给出并行方案、瓶颈与成本区间。",
+              "check": "给定 70B 模型、8k 上下文、rollout 占 60% 成本，估算显存与每步 token 成本，并说明哪一项最值得优化。",
+              "failure": "只算参数显存不算激活/KV/rollout；忽略长尾、重跑与评估成本，导致容量不足或预算超支。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "extensions",
+      "title": "领域扩展：Mid-training 与多模态",
+      "short": "领域扩展",
+      "question": "后训练如何与 mid-training/持续预训练衔接，如何迁移到多模态、语音与领域模型？",
+      "summary": "后训练不是孤岛：mid-training 与持续预训练决定基座在推理、代码、知识与长上下文上的“底子”，安全 mid-training 与知识保留也影响后训练能走多远；多模态/语音/领域模型共享 SFT/偏好/RLVR 的基本工具，但数据、编码器、跨模态对齐与评估有额外约束。这两块作为进阶与选修能力，帮助判断“该在后训练解决还是回到 mid-training/领域数据”。",
+      "modules": [
+        {
+          "id": "midtrain",
+          "title": "Mid-training 与后训练边界",
+          "question": "哪些能力应在 mid-training 而非后训练解决，知识/安全如何在前置阶段打好底子？",
+          "capabilities": [
+            {
+              "id": "PTC-C48",
+              "title": "Mid-training 与持续预训练衔接",
+              "importance": "advanced",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.pretrain.midtrain",
+                "core.pretrain.synthetic",
+                "core.pretrain.mixture",
+                "core.posttrain.sft"
+              ],
+              "questions": [
+                "SD01",
+                "FU06"
+              ],
+              "statement": "能界定 mid-training（持续预训练/退火/长上下文/领域与推理数据混合）与后训练的分工，识别哪些能力缺口应回退到 mid-training（知识、长上下文、基座推理/代码底子），设计跨阶段数据与评估衔接。",
+              "objective": "为一个“数学与长上下文不足”的目标写 mid-training→post-training 联合方案：数据/课程、阶段、预算、对照、如何区分前置与后训练收益。",
+              "check": "如果 RLVR 在数学上提升有限而基座本身答案覆盖低，如何判断是否应回退到 mid-training？需要哪些证据？",
+              "failure": "把所有能力缺口都推给后训练；忽视基座/上下文/知识底子与安全前置，导致 RL 投入大但天花板低。"
+            }
+          ]
+        },
+        {
+          "id": "multimodal",
+          "title": "多模态、语音与领域迁移",
+          "question": "视觉语言、语音与领域模型的后训练有什么不同，如何迁移配方并评估跨模态能力保持？",
+          "capabilities": [
+            {
+              "id": "PTC-C49",
+              "title": "多模态、语音与领域后训练迁移",
+              "importance": "elective",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.vlm",
+                "core.mm.alignment",
+                "core.mm.eval",
+                "core.mm.audio"
+              ],
+              "questions": [
+                "SD06",
+                "S05"
+              ],
+              "statement": "能把指令/偏好/RLVR 与安全对齐迁移到视觉语言、语音与领域模型，处理跨模态数据/标注、编码器冻结或对齐、模态特有偏差、能力保持与安全评估。",
+              "objective": "为一个多模态或领域模型设计后训练计划：模态/领域目标、数据与许可、编码器/适配器策略、指令/偏好/验证器、跨模态回归与安全评估。",
+              "check": "把文本 SFT/偏好数据直接迁移到 VLM 时，列出 4 个需要重做或额外检查的点（跨模态对齐、幻觉/视觉细节、安全、回归）。",
+              "failure": "把后训练当纯文本问题；忽视编码器/跨模态对齐、图像/语音数据质量、模态安全与文本能力回退。"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "graph": {
+    "edges": [
+      {
+        "from": "PTC-C01",
+        "to": "PTC-C04",
+        "type": "hard",
+        "why": "契约定义阶段、预算、停止条件与可承诺边界"
+      },
+      {
+        "from": "PTC-C01",
+        "to": "PTC-C45",
+        "type": "soft",
+        "why": "数据 schema 与版本是后训练契约的一部分"
+      },
+      {
+        "from": "PTC-C01",
+        "to": "PTC-C44",
+        "type": "soft",
+        "why": "发布门禁的验收口径来自后训练契约"
+      },
+      {
+        "from": "PTC-C01",
+        "to": "PTC-C49",
+        "type": "soft",
+        "why": "领域/多模态迁移仍受统一契约与验收约束"
+      },
+      {
+        "from": "PTC-C02",
+        "to": "PTC-C34",
+        "type": "hard",
+        "why": "行为规范决定安全数据与拒答边界如何构造"
+      },
+      {
+        "from": "PTC-C02",
+        "to": "PTC-C37",
+        "type": "soft",
+        "why": "行为规范包含人格、语气与反谄媚要求"
+      },
+      {
+        "from": "PTC-C02",
+        "to": "PTC-C41",
+        "type": "soft",
+        "why": "人评与裁判需对齐同一行为规范"
+      },
+      {
+        "from": "PTC-C02",
+        "to": "PTC-C44",
+        "type": "hard",
+        "why": "发布目标与不可接受行为进入门禁"
+      },
+      {
+        "from": "PTC-C03",
+        "to": "PTC-C04",
+        "type": "hard",
+        "why": "诊断结果决定配方阶段与资源分配"
+      },
+      {
+        "from": "PTC-C03",
+        "to": "PTC-C05",
+        "type": "soft",
+        "why": "诊断暴露格式/模板与指令数据问题"
+      },
+      {
+        "from": "PTC-C03",
+        "to": "PTC-C06",
+        "type": "soft",
+        "why": "诊断指出指令数据覆盖缺口"
+      },
+      {
+        "from": "PTC-C03",
+        "to": "PTC-C40",
+        "type": "soft",
+        "why": "能力差距决定评估矩阵的重点"
+      },
+      {
+        "from": "PTC-C04",
+        "to": "PTC-C19",
+        "type": "soft",
+        "why": "阶段目标与预算影响稳定性阈值与停止条件"
+      },
+      {
+        "from": "PTC-C04",
+        "to": "PTC-C32",
+        "type": "soft",
+        "why": "个性化/主动性目标需要实验与预算设计"
+      },
+      {
+        "from": "PTC-C04",
+        "to": "PTC-C43",
+        "type": "hard",
+        "why": "实验设计必须包含统计功效与外推计划"
+      },
+      {
+        "from": "PTC-C04",
+        "to": "PTC-C45",
+        "type": "soft",
+        "why": "配方依赖版本化数据与可复现管线"
+      },
+      {
+        "from": "PTC-C04",
+        "to": "PTC-C48",
+        "type": "soft",
+        "why": "需要判断应在 mid-training 还是后训练解决"
+      },
+      {
+        "from": "PTC-C05",
+        "to": "PTC-C06",
+        "type": "hard",
+        "why": "SFT 样本格式与损失接口约束数据构造"
+      },
+      {
+        "from": "PTC-C05",
+        "to": "PTC-C07",
+        "type": "soft",
+        "why": "模板/掩码与数据混合共同影响回退"
+      },
+      {
+        "from": "PTC-C05",
+        "to": "PTC-C45",
+        "type": "hard",
+        "why": "SFT schema 是数据管线与训练接口契约"
+      },
+      {
+        "from": "PTC-C06",
+        "to": "PTC-C09",
+        "type": "soft",
+        "why": "合成指令与蒸馏/合成监督共享数据风险"
+      },
+      {
+        "from": "PTC-C06",
+        "to": "PTC-C22",
+        "type": "soft",
+        "why": "指令数据可用于推理冷启动示范"
+      },
+      {
+        "from": "PTC-C06",
+        "to": "PTC-C28",
+        "type": "soft",
+        "why": "Agentic SFT 轨迹也是指令数据形态"
+      },
+      {
+        "from": "PTC-C06",
+        "to": "PTC-C42",
+        "type": "soft",
+        "why": "合成/指令数据需要去污染与回归检查"
+      },
+      {
+        "from": "PTC-C07",
+        "to": "PTC-C19",
+        "type": "soft",
+        "why": "数据混合与课程影响熵、长度与训练稳定性"
+      },
+      {
+        "from": "PTC-C07",
+        "to": "PTC-C42",
+        "type": "hard",
+        "why": "混合/课程的核心约束是能力不回退"
+      },
+      {
+        "from": "PTC-C08",
+        "to": "PTC-C46",
+        "type": "soft",
+        "why": "适配器/全参选择影响 rollout 与训练系统"
+      },
+      {
+        "from": "PTC-C08",
+        "to": "PTC-C47",
+        "type": "hard",
+        "why": "显存/吞吐预算决定 PEFT 或全参方案"
+      },
+      {
+        "from": "PTC-C09",
+        "to": "PTC-C23",
+        "type": "soft",
+        "why": "蒸馏与拒绝采样自训练共享合成监督机制"
+      },
+      {
+        "from": "PTC-C09",
+        "to": "PTC-C41",
+        "type": "soft",
+        "why": "教师模型与裁判模型的偏差和校准问题相通"
+      },
+      {
+        "from": "PTC-C10",
+        "to": "PTC-C11",
+        "type": "hard",
+        "why": "偏好数据协议决定一致性与偏差结构"
+      },
+      {
+        "from": "PTC-C10",
+        "to": "PTC-C13",
+        "type": "hard",
+        "why": "偏好对采样分布决定奖励模型训练分布"
+      },
+      {
+        "from": "PTC-C10",
+        "to": "PTC-C15",
+        "type": "soft",
+        "why": "偏好数据的分布外样本影响过优化"
+      },
+      {
+        "from": "PTC-C10",
+        "to": "PTC-C45",
+        "type": "soft",
+        "why": "偏好数据需要 schema、版本与血缘"
+      },
+      {
+        "from": "PTC-C11",
+        "to": "PTC-C13",
+        "type": "hard",
+        "why": "标注噪声与偏差直接进入奖励模型损失"
+      },
+      {
+        "from": "PTC-C11",
+        "to": "PTC-C41",
+        "type": "hard",
+        "why": "人评一致性是裁判校准的基准"
+      },
+      {
+        "from": "PTC-C11",
+        "to": "PTC-C43",
+        "type": "soft",
+        "why": "一致性统计依赖相同抽样与区间方法"
+      },
+      {
+        "from": "PTC-C12",
+        "to": "PTC-C15",
+        "type": "soft",
+        "why": "用户信号噪声会被奖励优化放大"
+      },
+      {
+        "from": "PTC-C12",
+        "to": "PTC-C33",
+        "type": "soft",
+        "why": "用户反馈飞轮需要统一的信号与实验设计"
+      },
+      {
+        "from": "PTC-C12",
+        "to": "PTC-C37",
+        "type": "soft",
+        "why": "偏好反馈会奖励谄媚与迎合行为"
+      },
+      {
+        "from": "PTC-C13",
+        "to": "PTC-C15",
+        "type": "hard",
+        "why": "奖励模型质量决定过优化出现的时点"
+      },
+      {
+        "from": "PTC-C13",
+        "to": "PTC-C16",
+        "type": "hard",
+        "why": "RLHF 第三阶段依赖奖励模型打分"
+      },
+      {
+        "from": "PTC-C14",
+        "to": "PTC-C24",
+        "type": "soft",
+        "why": "rubric/生成式奖励与过程奖励共享步骤评分"
+      },
+      {
+        "from": "PTC-C14",
+        "to": "PTC-C41",
+        "type": "soft",
+        "why": "rubric 裁判需要一致性/偏差校准"
+      },
+      {
+        "from": "PTC-C15",
+        "to": "PTC-C18",
+        "type": "soft",
+        "why": "组相对 RL 对奖励偏差与过优化更敏感"
+      },
+      {
+        "from": "PTC-C15",
+        "to": "PTC-C19",
+        "type": "hard",
+        "why": "KL/长度/熵控制是抑制奖励过优化的核心"
+      },
+      {
+        "from": "PTC-C15",
+        "to": "PTC-C21",
+        "type": "soft",
+        "why": "离线偏好优化缺少在线约束也受过优化影响"
+      },
+      {
+        "from": "PTC-C15",
+        "to": "PTC-C37",
+        "type": "soft",
+        "why": "谄媚与刷分是奖励失配的典型表现"
+      },
+      {
+        "from": "PTC-C16",
+        "to": "PTC-C17",
+        "type": "hard",
+        "why": "PPO 实现依赖 RLHF 目标与参考/KL 定义"
+      },
+      {
+        "from": "PTC-C16",
+        "to": "PTC-C20",
+        "type": "soft",
+        "why": "DPO 从同一 KL 正则目标闭式推导"
+      },
+      {
+        "from": "PTC-C16",
+        "to": "PTC-C46",
+        "type": "soft",
+        "why": "在线 RLHF 依赖 rollout 与权重同步"
+      },
+      {
+        "from": "PTC-C17",
+        "to": "PTC-C18",
+        "type": "soft",
+        "why": "GRPO 是对 PPO 目标/优势的改造与简化"
+      },
+      {
+        "from": "PTC-C17",
+        "to": "PTC-C19",
+        "type": "hard",
+        "why": "critic/优势/裁剪实现直接影响稳定性"
+      },
+      {
+        "from": "PTC-C18",
+        "to": "PTC-C22",
+        "type": "soft",
+        "why": "推理冷启动需与后续策略优化衔接"
+      },
+      {
+        "from": "PTC-C18",
+        "to": "PTC-C26",
+        "type": "soft",
+        "why": "组相对优化影响长度/多样性动力学"
+      },
+      {
+        "from": "PTC-C19",
+        "to": "PTC-C26",
+        "type": "hard",
+        "why": "长度与熵调控直接决定推理泛化与多样性"
+      },
+      {
+        "from": "PTC-C19",
+        "to": "PTC-C46",
+        "type": "soft",
+        "why": "rollout 滞后/数值问题会表现为训练不稳定"
+      },
+      {
+        "from": "PTC-C20",
+        "to": "PTC-C21",
+        "type": "hard",
+        "why": "DPO 推导是变体与在线方法的基础"
+      },
+      {
+        "from": "PTC-C20",
+        "to": "PTC-C41",
+        "type": "soft",
+        "why": "DPO 胜率评估依赖裁判/人评可靠性"
+      },
+      {
+        "from": "PTC-C21",
+        "to": "PTC-C33",
+        "type": "soft",
+        "why": "迭代偏好优化需要新反馈数据回路"
+      },
+      {
+        "from": "PTC-C21",
+        "to": "PTC-C37",
+        "type": "soft",
+        "why": "离线偏好优化容易放大长度/风格/谄媚偏差"
+      },
+      {
+        "from": "PTC-C22",
+        "to": "PTC-C23",
+        "type": "hard",
+        "why": "冷启动数据与拒绝采样自训练相互衔接"
+      },
+      {
+        "from": "PTC-C22",
+        "to": "PTC-C25",
+        "type": "hard",
+        "why": "冷启动格式与数据是 RLVR 可训练性的前提"
+      },
+      {
+        "from": "PTC-C22",
+        "to": "PTC-C26",
+        "type": "soft",
+        "why": "冷启动长度/风格影响后续长度动力学"
+      },
+      {
+        "from": "PTC-C23",
+        "to": "PTC-C25",
+        "type": "soft",
+        "why": "自训练样本需要可靠验证器筛选"
+      },
+      {
+        "from": "PTC-C23",
+        "to": "PTC-C26",
+        "type": "soft",
+        "why": "拒绝采样过滤会收窄分布与多样性"
+      },
+      {
+        "from": "PTC-C24",
+        "to": "PTC-C25",
+        "type": "hard",
+        "why": "验证器/过程奖励质量决定 RLVR 信号质量"
+      },
+      {
+        "from": "PTC-C24",
+        "to": "PTC-C41",
+        "type": "soft",
+        "why": "PRM/裁判评估依赖一致性与标注质量"
+      },
+      {
+        "from": "PTC-C25",
+        "to": "PTC-C27",
+        "type": "soft",
+        "why": "验证器也是测试时重排与早停的信号"
+      },
+      {
+        "from": "PTC-C25",
+        "to": "PTC-C30",
+        "type": "soft",
+        "why": "可验证奖励原理延伸到多轮轨迹评分"
+      },
+      {
+        "from": "PTC-C25",
+        "to": "PTC-C43",
+        "type": "soft",
+        "why": "验证器错误率需要统计估计与残余风险报告"
+      },
+      {
+        "from": "PTC-C26",
+        "to": "PTC-C42",
+        "type": "hard",
+        "why": "OOD/污染评估是能力回退与真实增益判断核心"
+      },
+      {
+        "from": "PTC-C26",
+        "to": "PTC-C27",
+        "type": "soft",
+        "why": "训练长度分布决定测试时扩展的收益"
+      },
+      {
+        "from": "PTC-C27",
+        "to": "PTC-C47",
+        "type": "soft",
+        "why": "推理采样预算与成本模型/系统容量相关"
+      },
+      {
+        "from": "PTC-C28",
+        "to": "PTC-C29",
+        "type": "hard",
+        "why": "Agentic SFT 轨迹需要环境与工具契约"
+      },
+      {
+        "from": "PTC-C28",
+        "to": "PTC-C30",
+        "type": "soft",
+        "why": "多轮数据为长时程信用分配提供示范"
+      },
+      {
+        "from": "PTC-C28",
+        "to": "PTC-C31",
+        "type": "hard",
+        "why": "工具调用能力是代码/计算机使用专项的基础"
+      },
+      {
+        "from": "PTC-C29",
+        "to": "PTC-C30",
+        "type": "hard",
+        "why": "环境与验证器决定长时程奖励信号"
+      },
+      {
+        "from": "PTC-C29",
+        "to": "PTC-C31",
+        "type": "soft",
+        "why": "专项 Agent 依赖对应任务环境与验证器"
+      },
+      {
+        "from": "PTC-C29",
+        "to": "PTC-C46",
+        "type": "hard",
+        "why": "环境 rollout 与状态隔离依赖训练/推理系统"
+      },
+      {
+        "from": "PTC-C30",
+        "to": "PTC-C31",
+        "type": "soft",
+        "why": "信用分配与长时程训练影响专项能力"
+      },
+      {
+        "from": "PTC-C30",
+        "to": "PTC-C32",
+        "type": "soft",
+        "why": "记忆/个性化需要长时程信用分配"
+      },
+      {
+        "from": "PTC-C31",
+        "to": "PTC-C34",
+        "type": "soft",
+        "why": "代码/计算机使用 Agent 带来工具权限与安全风险"
+      },
+      {
+        "from": "PTC-C31",
+        "to": "PTC-C39",
+        "type": "soft",
+        "why": "高自主 Agent 需要监控与失配评估"
+      },
+      {
+        "from": "PTC-C32",
+        "to": "PTC-C33",
+        "type": "hard",
+        "why": "个性化评估与线上反馈飞轮相互驱动"
+      },
+      {
+        "from": "PTC-C32",
+        "to": "PTC-C37",
+        "type": "soft",
+        "why": "记忆/个性化易放大谄媚、固化和隐私风险"
+      },
+      {
+        "from": "PTC-C33",
+        "to": "PTC-C40",
+        "type": "hard",
+        "why": "线上实验需要统一评估矩阵与护栏指标"
+      },
+      {
+        "from": "PTC-C33",
+        "to": "PTC-C43",
+        "type": "soft",
+        "why": "在线 A/B 与离线评估都需要统计推断"
+      },
+      {
+        "from": "PTC-C33",
+        "to": "PTC-C44",
+        "type": "soft",
+        "why": "线上灰度/回滚是发布门禁的一部分"
+      },
+      {
+        "from": "PTC-C34",
+        "to": "PTC-C35",
+        "type": "hard",
+        "why": "安全数据配比直接影响过度拒答与有用性"
+      },
+      {
+        "from": "PTC-C34",
+        "to": "PTC-C36",
+        "type": "hard",
+        "why": "安全数据与对抗训练共同决定越狱鲁棒性"
+      },
+      {
+        "from": "PTC-C34",
+        "to": "PTC-C38",
+        "type": "soft",
+        "why": "安全数据体现规范与价值优先级"
+      },
+      {
+        "from": "PTC-C35",
+        "to": "PTC-C37",
+        "type": "soft",
+        "why": "过度拒答与谄媚都是行为校准副作用"
+      },
+      {
+        "from": "PTC-C35",
+        "to": "PTC-C44",
+        "type": "hard",
+        "why": "安全—有用性权衡进入发布门禁判断"
+      },
+      {
+        "from": "PTC-C36",
+        "to": "PTC-C39",
+        "type": "soft",
+        "why": "越狱红队与自适应攻击是控制评估的基础"
+      },
+      {
+        "from": "PTC-C36",
+        "to": "PTC-C41",
+        "type": "soft",
+        "why": "红队判定常依赖裁判/人评校准"
+      },
+      {
+        "from": "PTC-C37",
+        "to": "PTC-C38",
+        "type": "soft",
+        "why": "谄媚/人格问题需要规范层裁决"
+      },
+      {
+        "from": "PTC-C37",
+        "to": "PTC-C41",
+        "type": "soft",
+        "why": "行为副作用需要可靠评估与裁判"
+      },
+      {
+        "from": "PTC-C38",
+        "to": "PTC-C39",
+        "type": "hard",
+        "why": "规范与治理为可扩展监督提供目标约束"
+      },
+      {
+        "from": "PTC-C38",
+        "to": "PTC-C44",
+        "type": "hard",
+        "why": "规范/治理约束发布门禁与模型卡"
+      },
+      {
+        "from": "PTC-C39",
+        "to": "PTC-C44",
+        "type": "soft",
+        "why": "失配与控制证据支撑高风险发布决策"
+      },
+      {
+        "from": "PTC-C40",
+        "to": "PTC-C43",
+        "type": "hard",
+        "why": "评估矩阵需要统计功效与比较设计"
+      },
+      {
+        "from": "PTC-C40",
+        "to": "PTC-C44",
+        "type": "hard",
+        "why": "评估矩阵是发布门禁的主要证据"
+      },
+      {
+        "from": "PTC-C41",
+        "to": "PTC-C43",
+        "type": "soft",
+        "why": "裁判方差与一致性影响统计结论"
+      },
+      {
+        "from": "PTC-C42",
+        "to": "PTC-C44",
+        "type": "hard",
+        "why": "回归/污染结果必须进入发布阻断项"
+      },
+      {
+        "from": "PTC-C43",
+        "to": "PTC-C44",
+        "type": "soft",
+        "why": "置信区间与样本量决定门禁可信度"
+      },
+      {
+        "from": "PTC-C45",
+        "to": "PTC-C46",
+        "type": "hard",
+        "why": "数据 schema/版本是 rollout 训练输入契约"
+      },
+      {
+        "from": "PTC-C45",
+        "to": "PTC-C48",
+        "type": "soft",
+        "why": "数据版本与血缘跨越 mid-training 与后训练"
+      },
+      {
+        "from": "PTC-C45",
+        "to": "PTC-C49",
+        "type": "soft",
+        "why": "多模态/领域数据需要扩展 schema 与管线"
+      },
+      {
+        "from": "PTC-C46",
+        "to": "PTC-C47",
+        "type": "hard",
+        "why": "rollout/异步 RL 依赖并行、显存与吞吐模型"
+      },
+      {
+        "from": "PTC-C48",
+        "to": "PTC-C49",
+        "type": "soft",
+        "why": "领域/多模态扩展同样需要判断是否回退到 mid-training"
+      }
+    ]
+  }
+}

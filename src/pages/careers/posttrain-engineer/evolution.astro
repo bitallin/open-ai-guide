@@ -1,0 +1,97 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import SourceList from '../../../components/SourceList.astro'
+import { evolution, careerHref, topicTitle, profile, sections } from '../../../lib/careers-posttrain'
+import { url, topicHref } from '../../../lib/knowledge'
+const allSources = [...new Set([...evolution.eras.flatMap((e) => e.sources), ...evolution.threads.flatMap((t) => t.sources)])]
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/posttraining/'), pathLabel: '岗位路径卡 · posttraining' }
+---
+
+<Shell title="大模型后训练工程师技术演进" description="大模型后训练工程师技术主线：从偏好学习与指令微调前夜，到三阶段 RLHF/宪法 AI/DPO、开源配方与偏好优化家族、RLVR/推理模型与 Agentic RL，再到生产后训练、评估科学与模型行为工程，以及持续后训练、可扩展监督与领域扩展。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: '大模型后训练工程师', href: careerHref() }, { label: '技术演进' },
+    ]} />
+    <CareerNav active="evolution" {...nav} />
+    <CareerMeta section="evolution" eyebrow="大模型后训练工程师 · 职业指南" updated={profile.updated} href={careerHref} title="技术演进：从规则清洗到可验证的数据供应链" lead={evolution.premise} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>六阶段主线</h2><small>每一阶段解决旧瓶颈，也把瓶颈推向行为工程、奖励/验证器可靠性、评估科学、系统规模、持续学习与安全治理</small></div>
+      <ol class="career-evolution">
+        {evolution.eras.map((e, i) => (
+          <li id={e.id}>
+            <div class="career-era-rail"><span>{String(i + 1).padStart(2, '0')}</span><small>{e.period}</small></div>
+            <article class="career-era-body">
+              <h2>{e.title}</h2>
+              <p class="career-era-q">核心问题：{e.question}</p>
+              <div class="career-era-grid">
+                <div><h3>驱动力</h3><p>{e.driver}</p></div>
+                <div><h3>关键转变</h3><p>{e.shift}</p></div>
+                <div><h3>对岗位的要求</h3><p>{e.roleImplication}</p></div>
+              </div>
+              <div class="chip-row" data-pagefind-ignore>
+                {e.topics.map((t) => <a href={topicHref(t)}>{topicTitle(t)}</a>)}
+              </div>
+              <div class="chip-row" data-pagefind-ignore>
+                {e.capabilities.map((id) => <a href={careerHref('competency') + '#cap-' + id}>{id.replace('PTC-', '')}</a>)}
+              </div>
+            </article>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>四条仍在并行的路线</h2><small>演进不是单线替代，而是按数据类型、模型阶段、成本约束与合规要求选择</small></div>
+      <div class="career-two">
+        {evolution.threads.map((t) => (
+          <article class="career-card">
+            <h3>{t.title}</h3>
+            <p>{t.summary}</p>
+            <p class="career-signal"><strong>证据</strong> {t.evidence}</p>
+            <div class="chip-row" data-pagefind-ignore>
+              {t.topics.map((id) => <a href={topicHref(id)}>{topicTitle(id)}</a>)}
+            </div>
+            <div class="chip-row" data-pagefind-ignore>
+              {t.capabilities.map((id) => <a href={careerHref('competency') + '#cap-' + id}>{id.replace('PTC-', '')}</a>)}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>怎样读技术演进</h2><small>避免把“新框架/新协议”误当“更适合生产”</small></div>
+      <ol class="career-numbered">
+        {evolution.readingMethod.map((m, i) => <li><span>{String(i + 1).padStart(2, '0')}</span><p>{m}</p></li>)}
+      </ol>
+      <div class="career-callout">
+        <h3>延伸阅读：站内演进主线</h3>
+        <p>本页给岗位视角的压缩主线；每个知识方向还有完整叙事与并行路线，适合追问“瓶颈—突破—分化—主流—前沿”。</p>
+        <div class="chip-row">
+          <a href={url('storylines/core/posttrain/')}>后训练与对齐</a>
+          <a href={url('storylines/core/rl/')}>强化学习与可验证奖励</a>
+          <a href={url('storylines/core/reasoning/')}>推理与 Test-Time Scaling</a>
+          <a href={url('storylines/eval/eval/')}>评估方法</a>
+          <a href={url('storylines/core/pretrain/')}>预训练与数据</a>
+          <a href={url('storylines/systems/train/')}>训练系统与数据管线</a>
+          <a href={url('storylines/core/mm/')}>多模态数据与模型</a>
+          <a href={url('storylines/eval/safe/')}>安全与对齐</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>本页证据来源</h2><small>完整来源与核验日期见研究资料库</small></div>
+      <SourceList ids={allSources} />
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('frontier')}>研究前沿</a> <a href={careerHref('prerequisites')}>先修图</a> <a href={careerHref('matrix')}>能力矩阵</a>
+    </aside>
+  </div>
+</Shell>

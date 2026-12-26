@@ -2422,7 +2422,11 @@
             "openrlhf",
             "verl-repo",
             "areal-2025",
-            "agent-lightning-2025"
+            "agent-lightning-2025",
+            "async-posttrain-2026",
+            "transport-kl-2026",
+            "staleness-control-2026",
+            "sn-bridge-2026"
           ],
           "units": [
             {
@@ -2825,6 +2829,29 @@
                 "dclm-2024",
                 "eu-ai-act-art53",
                 "california-ab-2013"
+              ]
+            },
+            {
+              "id": "sys.train.data.posttrain",
+              "title": "后训练数据管线：Schema、版本、合成与回放",
+              "summary": "面向 SFT、偏好、过程奖励、RLVR、Agent 轨迹与安全数据的管线：统一 schema 与元数据、模型生成/评分与质量门禁、纯度/单位成本估计、版本/血缘/训练—评估隔离、混合回放与删除传播。",
+              "keypoints": [
+                "SFT/偏好/过程/RLVR/轨迹/安全/反馈数据共享 envelope（ID/来源/许可/同意/版本/哈希/血缘）与类型化 payload",
+                "通过率与单位合格成本：后期低通过率被前期成本放大，应先用便宜过滤/验证再上模型评分与人工抽检",
+                "模型评分/验证器噪声下接受纯度由 p、假阳/假阴决定；合成/评分筛选会放大长度/格式/同源偏差与版本漂移",
+                "需在每个版本做去重/去污染、训练—评估隔离与权限强制，并保留 holder/私有/动态集",
+                "manifest 定义混合/回放/采样/模板/tokenizer；回放降低遗忘但带来旧偏差/过时/许可/隐私与 token 挤占成本",
+                "Agent 轨迹与在线反馈需记录环境/工具/状态/评分版本并支持重放/审计/删除与回滚"
+              ],
+              "sources": [
+                "tulu3-2024",
+                "deepseek-r1-2025",
+                "noisy-preference-recycle-2026",
+                "onpolicy-distill-tokens-2026",
+                "agentcore-rl-toolkit-2026",
+                "agentic-rl-survey-2025",
+                "verl-2024",
+                "dpo-2023"
               ]
             }
           ],

@@ -4,7 +4,7 @@
 
 ## 目标
 
-岗位路径（`paths.json`）回答“学哪些主题”；职业指南回答“为什么学、按什么顺序学、学到什么程度、如何证明会用、不同知识如何共同解决专业问题”。本设计在预训练、Agent 应用、Agent Harness 与 Agent Infra 四份指南之后，新增面向「大模型数据工程师」的第五份完整指南，继续复用 `src/lib/career-core.ts` 数据契约，并把 `data` 路径升级为覆盖全部职业主题的 6 个核心阶段路径。
+岗位路径（`paths.json`）回答“学哪些主题”；职业指南回答“为什么学、按什么顺序学、学到什么程度、如何证明会用、不同知识如何共同解决专业问题”。本设计在预训练、Agent 应用、Agent Harness 与 Agent Infra 四份指南之后，新增面向「大模型数据工程师」的第五份完整指南（后续第六份后训练指南见 [23 号文档](23-posttrain-career-guide.md)），继续复用 `src/lib/career-core.ts` 数据契约，并把 `data` 路径升级为覆盖全部职业主题的 6 个核心阶段路径。
 
 ## 边界
 
@@ -40,7 +40,7 @@
 
 ## 页面结构
 
-`/careers/` 现为**五指南**入口（预训练、Agent 应用、Agent Harness、Agent Infra、大模型数据工程）；`/careers/data-engineer/` 有 11 个章节页面：
+`/careers/` 当时为**五指南**入口（预训练、Agent 应用、Agent Harness、Agent Infra、大模型数据工程；现为六指南，新增后训练指南见 [23 号文档](23-posttrain-career-guide.md)）；`/careers/data-engineer/` 有 11 个章节页面：
 
 1. 岗位全景（`/`）
 2. 能力模型（`competency/`）

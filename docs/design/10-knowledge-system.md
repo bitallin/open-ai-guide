@@ -135,8 +135,8 @@
     core.posttrain.dpo 直接偏好优化 · 4 单元  ← core.posttrain.rlhf、fnd.math.probability
     core.posttrain.peft 参数高效微调与蒸馏 · 4 单元  ← core.posttrain.sft、fnd.dl.neural
     core.posttrain.theory 对齐理论与规范 · 4 单元  ← core.posttrain.rlhf、fnd.ml.learning
-    core.posttrain.behavior 行为控制与安全后训练 · 4 单元  ← core.posttrain.rlhf、core.posttrain.dpo
-    core.posttrain.eval 后训练评估与能力回退 · 4 单元  ← core.posttrain.sft、fnd.ml.statistics
+    core.posttrain.behavior 行为控制与安全后训练 · 5 单元  ← core.posttrain.rlhf、core.posttrain.dpo
+    core.posttrain.eval 后训练评估与能力回退 · 5 单元  ← core.posttrain.sft、fnd.ml.statistics
   强化学习与大模型强化学习  #rl
     core.rl.foundations 强化学习基础 · 4 单元  ← fnd.math.probability
     core.rl.policy-gradient 策略梯度与 Actor-Critic · 4 单元  ← core.rl.foundations、fnd.math.calculus
@@ -188,7 +188,7 @@
     sys.train.cluster 集群调度、容错与检查点 · 5 单元  ← sys.train.frameworks、fnd.eng.os
     sys.train.rl-infra RL 训练系统与 Rollout · 5 单元  ← sys.train.parallel、sys.inf.engine
     sys.train.efficiency 吞吐、MFU 与成本 · 5 单元  ← sys.train.parallel、sys.hw.measure
-    sys.train.data 数据预处理与加载系统 · 5 单元  ← fnd.eng.os、fnd.dl.training
+    sys.train.data 数据预处理与加载系统 · 6 单元  ← fnd.eng.os、fnd.dl.training
   大模型推理系统  #inf
     sys.inf.kv KV Cache 与自回归解码 · 4 单元  ← core.arch.attention、sys.hw.gpu
     sys.inf.kvcache KV Cache 压缩、分层与生命周期 · 3 单元  ← sys.inf.kv

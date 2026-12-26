@@ -1,0 +1,58 @@
+---
+const nodes = [
+  { id: 'strategy', label: '战略规范', x: 10 },
+  { id: 'sft-peft', label: 'SFT 适配', x: 155 },
+  { id: 'preference-reward', label: '偏好奖励', x: 300 },
+  { id: 'rlhf-opt', label: 'RLHF 优化', x: 445 },
+  { id: 'reasoning-rl', label: '推理 RL', x: 590 },
+  { id: 'agentic-online', label: 'Agent 在线', x: 735 },
+  { id: 'safety-alignment', label: '安全行为', x: 880 },
+  { id: 'eval-release-systems', label: '评估发布', x: 1025 },
+  { id: 'extensions', label: '领域扩展', x: 1170 },
+]
+const w = 115
+const center = (x: number) => x + w / 2
+const arcs: Array<[number, number, number]> = [
+  [67.5, 212.5, 250], [67.5, 502.5, 285], [67.5, 937.5, 308], [67.5, 1082.5, 326],
+  [212.5, 647.5, 276], [212.5, 1082.5, 318],
+  [357.5, 502.5, 252], [357.5, 937.5, 300], [357.5, 1082.5, 322],
+  [502.5, 647.5, 266], [502.5, 937.5, 292], [502.5, 1082.5, 312],
+  [647.5, 792.5, 274], [647.5, 1082.5, 306],
+  [792.5, 937.5, 284], [792.5, 1082.5, 300],
+  [937.5, 1082.5, 288],
+]
+---
+
+<figure class="career-graph">
+  <svg viewBox="0 0 1300 360" role="img" aria-labelledby="posttrain-graph-title posttrain-graph-desc">
+    <title id="posttrain-graph-title">大模型后训练工程师能力领域依赖图</title>
+    <desc id="posttrain-graph-desc">主干从后训练战略与行为规范依次流向监督微调与参数高效适配、偏好数据与奖励建模、RLHF 与偏好优化、推理与验证器强化学习、Agent 与在线能力后训练、安全对齐与模型行为、评估发布与训练系统、领域扩展；虚线表示跨领域依赖：战略规范到 SFT、RLHF、安全与评估发布，SFT 到推理 RL 与评估发布，偏好奖励到 RLHF、安全与评估发布，RLHF 到推理 RL、安全与评估发布，推理 RL 到 Agent 在线与评估发布，Agent 在线到安全与评估发布，安全行为到评估发布。</desc>
+    <defs>
+      <marker id="posttrain-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker>
+    </defs>
+    <g class="career-graph-edges" fill="none" stroke="currentColor" stroke-width="1.8" marker-end="url(#posttrain-arrow)">
+      {nodes.slice(0, -1).map((n, i) => (
+        <line x1={n.x + w} y1="104" x2={nodes[i + 1].x - 4} y2="104" />
+      ))}
+      {arcs.map(([x1, x2, y]) => (
+        <path d={`M${x1} 168 C${x1} ${y}, ${x2} ${y}, ${x2} 172`} stroke-dasharray="6 5" />
+      ))}
+    </g>
+    <g class="career-graph-nodes">
+      {nodes.map((n) => (
+        <g>
+          <rect x={n.x} y="72" width={w} height="64" rx="12" />
+          <text x={center(n.x)} y="97" text-anchor="middle" class="node-title">{n.label}</text>
+          <text x={center(n.x)} y="116" text-anchor="middle" class="node-id">{n.id}</text>
+        </g>
+      ))}
+    </g>
+    <g class="career-graph-legend">
+      <line x1="16" y1="344" x2="56" y2="344" stroke="currentColor" stroke-width="1.8" />
+      <text x="64" y="348">相邻领域主干</text>
+      <line x1="210" y1="344" x2="250" y2="344" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 5" />
+      <text x="258" y="348">跨领域依赖（部分主要路径，完整边见下表）</text>
+    </g>
+  </svg>
+  <figcaption>按学习阶段排列的主干与跨领域连接；箭头表示“先学左边，再到右边”。</figcaption>
+</figure>

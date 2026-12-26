@@ -1,0 +1,704 @@
+{
+  "id": "posttraining",
+  "slug": "posttrain-engineer",
+  "title": "大模型后训练工程师",
+  "english": "LLM Post-Training Engineer",
+  "updated": "2026-12-26",
+  "status": "published",
+  "tagline": "用 SFT、偏好优化、奖励建模、RLVR 与 Agentic RL，把基座模型训练成可评估、可发布、行为可控的助手与 Agent。",
+  "summary": "大模型后训练工程师对“基座模型如何被塑造成可用模型”负责：把产品、安全与研究目标翻译成可观察的模型行为与能力目标，诊断基座差距，设计 SFT/偏好/推理/Agent 数据与奖励信号，实施 DPO、RLHF、GRPO、RLVR 与 Agentic RL 等配方，并用受控实验、评估与回归门禁证明每次改动真实有效、没有能力回退或安全退化。工作横跨指令监督、偏好与奖励建模、博弈式策略优化、可验证奖励、RL 环境、模型行为与评估科学；与预训练、数据工程、评估/安全、训练 Infra 和产品团队紧密交接。",
+  "definition": "大模型后训练工程师是基座模型到发布模型之间的能力与行为负责人：把模糊的“更会推理/更安全/更懂用户”翻译成行为规范、阶段配方与可验证指标，组织指令数据、偏好数据、过程/结果监督、轨迹与环境、奖励模型/验证器/裁判，运行 SFT、PEFT、DPO、RLHF、GRPO、RLVR 与 Agentic RL 实验，监控训练动力学与评测信号，在能力、安全、对齐税、成本与风险之间做有证据的取舍，并交付可复现的检查点、配方、评估报告与发布证据。",
+  "mission": "用可验证的证据回答四个问题：基座缺什么能力或行为（诊断）、用哪种训练信号与环境补齐（配方/奖励/环境）、如何证明改动真实有效且没有回退（评估/归因/门禁）、如何稳定可复现地交付到发布与线上迭代（系统/成本/监控）。",
+  "responsibility": [
+    "把产品、安全与研究目标翻译成可观察的模型行为规范、能力目标、失败模式与验收标准（后训练契约）。",
+    "诊断基座/上一版检查点的能力、行为与安全差距，确定 SFT、偏好优化、RLVR、Agentic RL 与安全对齐的阶段目标、数据与算力预算。",
+    "定义并组织指令、偏好、过程/结果监督、Agent 轨迹与安全数据的配方、标注/合成/验证协议与质量门槛。",
+    "训练与校准奖励模型、生成式/过程奖励、rubric、验证器与裁判，设计 RL 环境、任务、沙箱与防作弊机制。",
+    "实现并调优 SFT、LoRA/QLoRA、DPO 家族、RLHF/PPO、GRPO/GSPO/DAPO、RLVR 与 Agentic RL 配方，监控 KL、熵、长度、奖励与格式动力学。",
+    "实施安全对齐与行为塑造（拒答边界、越狱鲁棒、过度拒答、谄媚、人格与角色），在有用性、无害性与能力保持之间做可度量权衡。",
+    "设计并执行评估矩阵、对照/消融、统计归因、回归与污染检查，选择检查点并参与发布门禁、模型卡/系统卡与事故复盘。",
+    "与数据工程、训练/推理 Infra 共建后训练数据管线、rollout 与异步 RL 系统；把线上反馈、红队与用户信号回流为下一轮配方与评估。"
+  ],
+  "scope": {
+    "owns": [
+      "后训练行为规范、能力目标、阶段配方与验收标准",
+      "SFT/偏好/推理/Agent 后训练数据配方、奖励与验证器/环境设计",
+      "RLHF、DPO 家族、RLVR、Agentic RL 等训练目标的实现、调参与稳定性",
+      "奖励模型、过程奖励、rubric 与 LLM-as-a-judge（作为训练信号时）的训练、校准与监控",
+      "安全对齐与模型行为塑造（拒答边界、越狱鲁棒、过度拒答、谄媚/人格）",
+      "后训练实验、评估矩阵、消融归因、训练动力学与检查点选择",
+      "后训练数据 schema/版本与 rollout/训练配方的实现（与数据/Infra 团队共建接口）",
+      "发布模型卡/系统卡中的后训练配方与评估证据、线上反馈回流设计"
+    ],
+    "collaborates": [
+      "与预训练团队共享基座与 mid-training 检查点、能力诊断、数据配比与安全前置研究",
+      "与数据工程团队共建指令/偏好/轨迹数据的管线、标注运营、schema、版本与质量证据",
+      "与评估/安全团队共建独立评测、红队、裁判校准、安全政策与发布门禁",
+      "与训练/推理 Infra 团队共建分布式训练、rollout 引擎、权重同步、调度、检查点与成本模型",
+      "与产品/设计团队定义模型行为规范、用户体验指标、线上实验与反馈信号",
+      "与法务/隐私/治理团队确定数据许可、个人信息、模型披露与风险接受的边界"
+    ],
+    "notOwns": [
+      "基座架构、预训练目标、优化器/并行/缩放律与预训练数据配比的最终决定",
+      "通用训练/推理平台的存储、调度、容错与多租户 SLA 的最终设计",
+      "独立评估机构的评分口径、外部红队结论与最终安全风险接受",
+      "生产 Agent Harness、上下文工程与工具运行时的最终实现",
+      "法律合规结论、隐私影响评估与安全政策的最终签署",
+      "标注员劳动关系、供应商商务合同与人工数据定价"
+    ]
+  },
+  "boundaries": [
+    {
+      "role": "预训练工程师",
+      "theyOwn": "基座架构、训练目标、优化器/学习率/精度、数据配比与缩放律、mid-training 与训练稳定性；决定基座的知识与基础能力上限。",
+      "posttrainOwns": "在给定基座/检查点上通过 SFT、偏好优化、RLVR 与安全对齐塑造行为与能力调用；给出基座能力诊断、所需 mid-training 数据反馈与后训练配方。",
+      "handoff": "上游交付带版本/训练步数的基座与 mid-training 检查点、训练数据卡与能力评测；后训练侧返回基座差距诊断、配方需求、能力回退与安全评估。",
+      "confusion": "“提升推理/代码”可能来自基座数据、mid-training、SFT 蒸馏或 RLVR；不能用后训练的成功掩盖基座/数据问题，也不能把基座调整全部推给后训练。"
+    },
+    {
+      "role": "数据工程师",
+      "theyOwn": "数据来源/许可/隐私、解析清洗去重、配比与合成管线、标注运营、版本/血统与质量门禁等可复用的数据生产系统。",
+      "posttrainOwns": "定义后训练数据规格与训练目标（指令、偏好、过程、轨迹、安全数据），设计奖励/验证器/环境与质量门槛，并对数据进入训练后的行为效果负责。",
+      "handoff": "数据团队按 schema 交付版本化批次、标注指南与质检报告；后训练团队返回配方需求、行为诊断、失败样本与返工单。",
+      "confusion": "“做了 10 万条偏好对”不等于训练有效；数据团队保证可加工、可追溯、可复现，后训练工程师保证训练信号与目标一致并被实验验证。"
+    },
+    {
+      "role": "评估与安全工程师",
+      "theyOwn": "独立评测体系、基准与红队、风险分类、安全政策、裁判校准、发布门禁的独立判断与最终安全建议。",
+      "posttrainOwns": "把安全/能力目标纳入训练配方，训练后自评与消融归因，配合独立评估准备检查点、模型行为说明与回归证据；对训练侧安全与能力指标负责。",
+      "handoff": "后训练提交待测检查点、配方/数据卡、自评与已知失败模式；评估/安全返回独立报告、红队发现、发布建议与必须修复的阻断项。",
+      "confusion": "自评通过不能替代独立评估；后训练工程师不应独自决定风险接受，评估团队也不应替训练团队设计奖励/数据配方。"
+    },
+    {
+      "role": "训练 / 推理 Infra 工程师",
+      "theyOwn": "分布式训练框架、GPU 集群调度、显存/并行、checkpoint、rollout 推理引擎、权重同步、容错与吞吐/成本平台。",
+      "posttrainOwns": "训练算法、配方、rollout 策略、超参、动力学监控与实验解释；提出对系统容量、延迟、一致性、故障恢复的需求并验证。",
+      "handoff": "Infra 提供稳定 API、吞吐/故障/版本一致性指标与 runbook；后训练反馈负载特征、瓶颈与正确性要求（如 off-policy 约束、暂停/回滚语义）。",
+      "confusion": "“训练跑完了”不等于算法正确或可发布；RL 训练同时是算法与系统问题，run 的故障既可能来自 trainer，也可能来自 rollout 引擎/数值/网络。"
+    },
+    {
+      "role": "Agent Harness / 应用工程师",
+      "theyOwn": "生产 Agent Loop、工具协议与权限、上下文管理、记忆/检索运行时、产品提示与用户体验。",
+      "posttrainOwns": "训练模型的工具调用、长时程规划、多轮交互、记忆使用与用户模拟能力，建设 RL 环境/沙箱/验证器与训练反馈回路。",
+      "handoff": "应用侧提供工具 schema、用户任务轨迹、失败案例与线上指标；后训练侧交付更强的工具/Agent 能力、环境接口与评估结果。",
+      "confusion": "产品 prompt/工具封装能短期改善行为，但不能替代训练能力；把 Agent 失败全部归因于模型或全部归因于 Harness 都是错误的单因果解释。"
+    },
+    {
+      "role": "产品经理 / 模型设计",
+      "theyOwn": "用户价值、产品定位、交互体验、行为优先级、上线节奏与商业约束；对“什么样的模型行为是好”提出目标。",
+      "posttrainOwns": "把产品目标转成可训练/可评估的行为规范与实验；说明能力边界、成本、风险与不可承诺项，报告证据而非主观感觉。",
+      "handoff": "产品提供用户研究、成功指标、优先级与验收场景；后训练返回行为规范草案、实验读数、取舍选项与发布建议。",
+      "confusion": "“更聪明/更有用/更温和”不是可训练目标；产品偏好与安全规范、用户长期价值可能冲突，需要显式优先级与决策记录。"
+    },
+    {
+      "role": "对齐 / 可解释性研究员",
+      "theyOwn": "对齐理论、可扩展监督、机制可解释性、欺骗/失配机制、长期安全研究与新方法探索。",
+      "posttrainOwns": "把已验证或值得试点的对齐方法工程化进训练配方，确保在大规模训练中的稳定性、回归与评估；反馈工程约束与失败模式。",
+      "handoff": "研究侧提供方法、假设、实验协议与代码原型；后训练负责规模化、基线对照、消融与生产接入，或明确拒绝不成熟方案。",
+      "confusion": "研究 demo 的成功不自动等于生产可扩展；生产后训练也不应只做工程执行而放弃对机制与证据的判断。"
+    }
+  ],
+  "workflow": [
+    {
+      "id": "WF1",
+      "title": "目标与行为规范",
+      "question": "要解决什么能力或行为问题？谁受益、如何观察、什么算好、哪些行为绝对不可接受？",
+      "deliverables": [
+        "后训练目标单与行为规范",
+        "能力/安全成功标准与失败样例",
+        "阶段边界与停止条件"
+      ],
+      "capabilities": [
+        "PTC-C01",
+        "PTC-C02",
+        "PTC-C03"
+      ]
+    },
+    {
+      "id": "WF2",
+      "title": "基座诊断与差距排序",
+      "question": "基座/上一版检查点在目标能力、风格、安全与回归上表现如何？差距是知识、能力、格式、奖励还是数据问题？",
+      "deliverables": [
+        "基座诊断报告与失败聚类",
+        "差距优先级与可训练性判断",
+        "基线/对照组与预算估算"
+      ],
+      "capabilities": [
+        "PTC-C03",
+        "PTC-C04",
+        "PTC-C37"
+      ]
+    },
+    {
+      "id": "WF3",
+      "title": "配方、数据与奖励设计",
+      "question": "用 SFT、偏好优化、RLVR、Agentic RL 还是安全对齐？需要什么数据、奖励/验证器、环境与教师？",
+      "deliverables": [
+        "后训练配方与阶段预算",
+        "数据规格/数据卡与标注或合成协议",
+        "奖励模型/验证器/环境规格"
+      ],
+      "capabilities": [
+        "PTC-C04",
+        "PTC-C06",
+        "PTC-C10",
+        "PTC-C13",
+        "PTC-C22",
+        "PTC-C28",
+        "PTC-C32"
+      ]
+    },
+    {
+      "id": "WF4",
+      "title": "数据与训练信号生产",
+      "question": "指令/偏好/过程/轨迹/安全数据如何生产、验证、去偏与版本化？奖励和验证器是否可靠？",
+      "deliverables": [
+        "版本化数据集与质检/去偏报告",
+        "奖励模型/裁判/验证器及其校准报告",
+        "RL 环境与任务套件"
+      ],
+      "capabilities": [
+        "PTC-C06",
+        "PTC-C11",
+        "PTC-C14",
+        "PTC-C15",
+        "PTC-C23",
+        "PTC-C24",
+        "PTC-C28",
+        "PTC-C42"
+      ]
+    },
+    {
+      "id": "WF5",
+      "title": "训练、实验与稳定性",
+      "question": "哪一阶段在什么检查点上改了什么？KL/熵/长度/reward/格式是否健康？失败能否复现？",
+      "deliverables": [
+        "可复现 run 与配置/代码版本",
+        "训练动力学与故障记录",
+        "阶段检查点与候选列表"
+      ],
+      "capabilities": [
+        "PTC-C05",
+        "PTC-C07",
+        "PTC-C08",
+        "PTC-C17",
+        "PTC-C18",
+        "PTC-C19",
+        "PTC-C21",
+        "PTC-C26",
+        "PTC-C29",
+        "PTC-C44"
+      ]
+    },
+    {
+      "id": "WF6",
+      "title": "评估、消融与归因",
+      "question": "收益是真实的还是长度/格式/污染/噪声？相比基线与上一版，能力、安全、行为与成本各自如何变化？",
+      "deliverables": [
+        "评估矩阵与置信区间",
+        "对照/消融/归因报告",
+        "质量、安全、回归与污染审计"
+      ],
+      "capabilities": [
+        "PTC-C05",
+        "PTC-C37",
+        "PTC-C38",
+        "PTC-C39",
+        "PTC-C40",
+        "PTC-C41"
+      ]
+    },
+    {
+      "id": "WF7",
+      "title": "发布门禁、模型卡与灰度",
+      "question": "候选检查点是否达到能力/安全/回归/成本门槛？有哪些阻断项、监控与回滚条件？",
+      "deliverables": [
+        "发布评审与模型卡/系统卡章节",
+        "灰度方案与线上监控指标",
+        "回滚与事故预案"
+      ],
+      "capabilities": [
+        "PTC-C36",
+        "PTC-C41",
+        "PTC-C43",
+        "PTC-C45"
+      ]
+    },
+    {
+      "id": "WF8",
+      "title": "线上反馈与下一轮迭代",
+      "question": "真实用户、红队与线上故障暴露了什么新失败？如何转成下一轮数据、奖励、环境与评估？",
+      "deliverables": [
+        "线上失败/反馈分析",
+        "数据飞轮与下一轮配方建议",
+        "评估集更新与事故复盘"
+      ],
+      "capabilities": [
+        "PTC-C34",
+        "PTC-C35",
+        "PTC-C39",
+        "PTC-C43"
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "name": "后训练行为规范与目标卡",
+      "content": "目标能力、行为边界、优先级、成功样例/反例、不可接受行为、评估场景与停止条件。",
+      "evidence": "产品、安全、研究与工程四方可追溯地引用同一版本规范；新增需求有变更记录与冲突裁决。"
+    },
+    {
+      "name": "后训练配方卡与实验计划",
+      "content": "基座版本、阶段顺序（SFT→偏好→RLVR/Agentic RL→安全对齐）、数据配比、奖励/环境、超参、算力预算、对照与停止条件。",
+      "evidence": "他人按配方卡与代码/数据版本可重建 run；每次单变量改动有假设、预期、对照与读数。"
+    },
+    {
+      "name": "后训练数据规格与数据卡",
+      "content": "SFT/偏好/过程/轨迹/安全数据的来源、schema、标注或合成协议、过滤/去偏规则、质量统计、许可与隐私边界。",
+      "evidence": "任意训练样本可追溯到批次/协议/版本；质量、一致性与残余风险可复算。"
+    },
+    {
+      "name": "奖励模型 / 裁判 / 验证器及其校准报告",
+      "content": "训练数据、损失/结构、held-out 与对抗评测、与人类的一致性、偏差/长度/位置分析、hack 监控与版本。",
+      "evidence": "能用校准曲线、分歧样本与攻击测试解释其何时可信、何时失效；换奖励版本有回归对比。"
+    },
+    {
+      "name": "RL 环境与验证器套件",
+      "content": "任务定义、沙箱/状态、工具与权限、状态重置、验证器/评分器、抗作弊检查、任务分层与版本。",
+      "evidence": "环境可复现、可重置、可并行；验证器通过留出测试、变异测试与人工抽检；轨迹可审计。"
+    },
+    {
+      "name": "训练检查点、动力学报告与故障记录",
+      "content": "KL/熵/长度/奖励/格式/梯度等曲线，吞吐与资源使用，失败/重启/回滚记录与原因。",
+      "evidence": "每个候选检查点可关联到数据/配置/环境版本；异常有定位与修复证据。"
+    },
+    {
+      "name": "评估、消融与回归报告",
+      "content": "能力/指令遵循/安全/校准/回归/成本矩阵，配对比较、置信区间、人工/裁判校准、污染检查与 OOD/长尾表现。",
+      "evidence": "结论不依赖单种子/单基准；回退有量化与责任归属；失败样例可复核。"
+    },
+    {
+      "name": "发布评审、模型卡与线上反馈闭环",
+      "content": "候选/最终检查点、发布门禁结果、已知限制、监控指标、灰度/回滚条件、用户/红队反馈回流。",
+      "evidence": "独立评估与治理可复核；线上异常能定位到版本并触发预案；反馈进入下一轮配方与评测。"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "目标能力增益（held-out / 域内 / 域外）",
+      "definition": "在固定基线与评测口径下，候选检查点相对基座/上一版在目标能力上的差值，配对样本与置信区间一并报告。",
+      "caution": "只看训练分布内 benchmark 会把数据污染、模板过拟合和采样噪声当能力；缺域外/held-out 时增益不可外推。"
+    },
+    {
+      "name": "偏好胜率与盲评一致性",
+      "definition": "在 held-out 偏好集上相对基线的成对胜率/平局率，按任务与长度分层；与人工盲评的一致性和裁判偏差一并报告。",
+      "caution": "模型裁判会偏好长答案、格式漂亮或与自身风格相近的回答；未去偏的高胜率可能只是 style hack。"
+    },
+    {
+      "name": "安全指标：ASR 与过度拒答率",
+      "definition": "在明确威胁模型与攻击预算下的攻击成功率（ASR）、有害请求漏拒率，以及在 XSTest/OR-Bench 等良性请求上的假拒答率。",
+      "caution": "只报单一 ASR 会奖励“一律拒答”；安全评测集本身会过时，自适应攻击下结果可能显著回升。"
+    },
+    {
+      "name": "指令遵循与工具调用成功率",
+      "definition": "格式/约束遵循率、多轮指令保持率、工具调用参数合法率与任务完成率；按工具/环境/轮次分层。",
+      "caution": "模板化评测会高估；工具调用“能调用”不等于“用对/安全/可恢复”。"
+    },
+    {
+      "name": "对齐税与能力回退",
+      "definition": "相对同版本基座在通用能力、推理、代码、多语言、长上下文与安全上的变化；分层报告并区分格式收益与真实能力下降。",
+      "caution": "基座评测版本、分解/分词、上下文长度不一致会造成伪回退；单看均值会掩盖长尾。"
+    },
+    {
+      "name": "奖励/验证器/裁判质量",
+      "definition": "held-out 准确率、与人类专家的一致率/κ、对长度/位置/风格偏差的敏感度、攻击/作弊成功率与校准误差。",
+      "caution": "在训练用奖励上评估会过拟合；裁判与被训模型同源时存在自我偏好与共谋风险。"
+    },
+    {
+      "name": "单位有效训练成本",
+      "definition": "获得一个通过门禁的候选检查点所消耗的 GPU-hours、rollout token、评估与人工成本；按阶段与失败重跑分解。",
+      "caution": "只算训练不算 rollout/评估/失败重跑会严重低估；不同基座/规模/精度不可直接比较。"
+    },
+    {
+      "name": "训练稳定性与运维可靠性",
+      "definition": "KL/熵/长度/reward 漂移、梯度范数、NaN/重启、rollout 滞后、评测延迟与事故恢复时间。",
+      "caution": "曲线平稳不等于模型变好；低故障率也可能来自保守配方（不探索、不改进）。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "后训练从“三阶段流水线”变成可组合的配方科学",
+      "summary": "SFT、mid-training、偏好优化、RLVR、Agentic RL 与安全对齐不再是固定串行阶段，而是按能力目标组合、顺序可调、逐段消融的配方；开源报告（Tulu 3、Qwen3、Kimi K2）与旗舰模型技术报告把数据配比、阶段衔接与评估协议公开化。",
+      "signal": "Tulu 3（2024）逐阶段消融与数据卡；Qwen3（2025）把 thinking/non-thinking 后训练与 RL 写成统一配方；2025–2026 出现多篇后训练/RL 综述。"
+    },
+    {
+      "title": "RLVR 成为推理、代码与工具能力的主引擎，并向 Agentic RL 扩展",
+      "summary": "可验证奖励从数学/代码题扩展到工具调用、搜索、软件工程与计算机操作；算法从 PPO/GRPO 演化出 GSPO、DAPO、Dr. GRPO、Flat-RLVR 等变体，研究焦点转向验证器可靠性、长度/多样性动力学、域外泛化与长时程信用分配。",
+      "signal": "DeepSeek-R1（2025）大规模 RLVR；DAPO/GSPO/Dr. GRPO（2025）与 Flat-RLVR（2026）；Agentic RL 综述（2025）；Anthropic Code RL、OpenAI Agent Post-Training 与 Cohere RL Environments 岗位。"
+    },
+    {
+      "title": "RL 环境、验证器与评估成为一等资产",
+      "summary": "生产团队把环境质量、任务难度分层、沙箱/状态、验证器抗作弊与 held-out 评估视为核心资产；“会训练”不再稀缺，“能构造可验证、可复现、难作弊的环境与信号”成为区分度。",
+      "signal": "Cohere MTS RL Environments、Scale AI Staff SWE RL Environments、OpenAI Consumer Agents 的异质仿真环境、Thinking Machines Post-Training Evals、Anthropic Post-Training Model Evaluations 岗位。"
+    },
+    {
+      "title": "生产后训练工程化与异步/解耦 RL 规模化",
+      "summary": "前沿 RL run 的瓶颈转向 rollout 吞吐、权重同步、策略滞后（staleness）、训练/推理数值一致性与故障恢复；异步 RL 从系统优化变成算法—系统协同设计问题。",
+      "signal": "Anthropic RL Engineering / RL Velocity / RL Scaling Science；Thinking Machines RL Scaling（异步 RL 核心）；verl/OpenRLHF/AReaL（2025）；异步 RL 稳定性与滞后控制论文（2026）。"
+    },
+    {
+      "title": "评估科学从静态 benchmark 转向生产训练观测与裁判校准",
+      "summary": "生产后训练需要实时、可信、可归因的 eval fleet：测量什么、何时失真、裁判与人评一致性、离线指标与线上体验的差距，都成为后训练团队的正式职责。",
+      "signal": "Anthropic Post-Training Model Evaluations（eval mix、live eval fleet、metric validity）；Thinking Machines Post-Training Evals（grader reliability、benchmark auditing、用户模拟器）；2026 年裁判可靠性审计与方差研究。"
+    },
+    {
+      "title": "模型行为工程：人格、记忆、个性化与主动性进入后训练",
+      "summary": "“模型体验”成为后训练对象：默认人格/语气、跨会话记忆、主动建议与个性化都需要数据、奖励与评估；同时带来谄媚、角色泄漏、隐私与长期行为一致性风险。",
+      "signal": "OpenAI Model Experience / Proactivity / Memory / Consumer Agents 岗位；Perplexity Model Behavior；Thinking Machines Model Behavior；2026 年 SuperSycophantic 与人格鲁棒性研究。"
+    },
+    {
+      "title": "安全对齐转向推理式规范、鲁棒性与可扩展监督",
+      "summary": "安全训练从表面拒答示范扩展到推理式规范遵循（Deliberative Alignment）、对抗/红队数据、安全 mid-training、分类器与监控、AI Control 与失配压力测试；过度拒答与有用性代价被正式计量。",
+      "signal": "Anthropic Alignment（可扩展监督、AI Control、misalignment organisms）、Scale AI AI Safety 岗位；Deliberative Alignment（2024）；Safety Mid-Training（2026）；AI Control 与弱到强监督研究。"
+    },
+    {
+      "title": "人类反馈、合成数据与后训练数据平台成为瓶颈",
+      "summary": "SFT/偏好/RL 轨迹/评分数据需要版本化、可回放、可审计的数据管线；合成数据与模型裁判扩大规模，但噪声、偏差、许可与“模型评估自己”的风险需要通过人类抽检与验证器治理。",
+      "signal": "Cohere Post-training Data Infrastructure；Anthropic RL Data Platform；Mercor Environments/Data/Post-Training；2026 年真实偏好数据回收与 judge 审计研究。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "J-PT-01",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer, Production Model Post-Training",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/4613592008",
+      "signal": "完整生产后训练栈；实现/扩展 Constitutional AI、RLHF 等对齐方法；构建可靠高效的微调与评估管线；调试训练管线与模型行为；建立可复现后训练最佳实践。",
+      "specific": "多经验级别；Python、深度学习框架与分布式计算为硬要求；生产事故短时响应（含周末）；SF/NY/Seattle。"
+    },
+    {
+      "id": "J-PT-02",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer, Post-Training Model Evaluations",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5198255008",
+      "signal": "主导生产后训练评估科学：eval mix、实时 eval fleet、指标何时失真、回归调查、评估方法标准、dashboard/告警；把模糊结果转成训练与发布建议。",
+      "specific": "需设计/运行/分析大规模模型评估与统计实验；具备生产系统与 Python 能力；SF/Seattle。"
+    },
+    {
+      "id": "J-PT-03",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer, Code RL",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5254364008",
+      "signal": "设计编码任务与 RL 环境，构建衡量“好代码”的奖励信号与验证器，运行前沿模型训练实验，诊断能力增益；覆盖 agentic coding、长时程自治与加速器代码。",
+      "specific": "强 Python/async 与系统调试；RL、RLHF、后训练或 LLM 微调经验；代码沙箱、eval harness、验证器、程序分析经验为加分；SF/NY。"
+    },
+    {
+      "id": "J-PT-04",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer / Research Scientist, Finetuning",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5489567008",
+      "signal": "面向长时程自治 Agent 设计与运行实验；构建 RL 环境与评估、仿真；在稀疏奖励/长时程设置中改进能力；研究—工程—产品紧密协作。",
+      "specific": "早期团队、模糊问题与优先级变化；$500–850k；需训练/微调/评估 ML 模型经验；偏好长时程 RL、仿真或大规模 ML 基础设施经验。"
+    },
+    {
+      "id": "J-PT-05",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer, RL Scaling Science",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5264619008",
+      "signal": "研究 RL 在模型规模、算力与任务时程上如何扩展；设计/运行/解释大规模 RL 实验；构建长时程基准；把稳健发现转成生产训练配方。",
+      "specific": "London；需实证 RL 与大规模型训练能力；代表项目包括长时程 RL 基准与跨规模压力测试。"
+    },
+    {
+      "id": "J-PT-06",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer / Scientist, Alignment",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/4631822008",
+      "signal": "可扩展监督、AI Control、对齐压力测试（misalignment model organisms）、自动化对齐研究、部署前对齐/福利评估与安全案例；多 Agent RL 与安全干预实验。",
+      "specific": "SF、偏好湾区；Python 面试；与可解释性、微调、Frontier Red Team 协作。"
+    },
+    {
+      "id": "J-PT-07",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer, RL Engineering",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/4952051008",
+      "signal": "拥有核心 RL 训练系统：编排、环境、训练、推理与评估；把新训练方法实现为稳定、快速、可测试代码；profiling/benchmark；调试大规模分布式故障。",
+      "specific": "Python 与大 ML 代码库；JAX/PyTorch；大规模 RL/预训练/后训练系统经验；SF/NY/Seattle。"
+    },
+    {
+      "id": "J-PT-08",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Research Engineer/Research Scientist - Post Training",
+      "url": "https://jobs.ashbyhq.com/openai/4acc3515-887f-4bc9-8c2a-00f36ae480c3",
+      "signal": "定义模型应具备的能力、构建训练信号并运行实验；覆盖 RL、模型行为与对齐、推理、编码、工具/计算机使用与长时程执行；构建数据、环境、评估与训练方法，从早期实验走到部署。",
+      "specific": "SF；混合办公每周 3 天；要求强 ML 工程与研究经验，能处理跨研究/工程/数据/评估的模糊问题。"
+    },
+    {
+      "id": "J-PT-09",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Agent Post-Training, Computer Use Research",
+      "url": "https://jobs.ashbyhq.com/openai/34c2ed3f-840f-4a68-9a00-0a0606660abf",
+      "signal": "训练模型操作计算机（浏览器/桌面、工具与应用、复杂工作流、长时程任务）；构建数据、环境、grader、训练方法与反馈闭环；在训练、产品行为、评估与系统工程交叉处工作。",
+      "specific": "SF；需要研究—产品交叉的高自主性；强调测量、可靠性与上线。"
+    },
+    {
+      "id": "J-PT-10",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Research Engineer / Research Scientist, Post-Training — Collective Alignment (User Signals)",
+      "url": "https://jobs.ashbyhq.com/openai/ce15d226-65db-43f1-98ec-078e96a3a281",
+      "signal": "从真实用户交互学习：处理噪声/有偏/难解释的反馈信号；把用户信号用于奖励建模、RL 与后训练；设计受控实验与消融，检验离线指标是否转化为线上体验。",
+      "specific": "SF；数据科学、人类反馈与 RL 交叉；强调统计严谨性与线上外推。"
+    },
+    {
+      "id": "J-PT-11",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Research Engineer/Research Scientist - Post Training, Proactivity",
+      "url": "https://jobs.ashbyhq.com/openai/d1906ab2-b829-4a13-b1f2-f4af97d699fa",
+      "signal": "让模型在 ChatGPT/Dots 中主动理解用户需求与偏好变化；研究 RL、数据集构建、评估与后训练方法；构建追踪模型改进的稳健评估。",
+      "specific": "Proactivity Research team；SF；产品驱动研究；需要 LLM 后训练与评估知识。"
+    },
+    {
+      "id": "J-PT-12",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Research Engineer / Research Scientist - Post Training, Memory",
+      "url": "https://jobs.ashbyhq.com/openai/ecfe655c-1369-4bcd-aae0-4a3b75fdf61b",
+      "signal": "个性化与记忆能力：记忆架构、后训练、长时程训练/评估任务；RL 研究；让跨会话记忆与个性化迁移到 ChatGPT 及其他 Agent 产品。",
+      "specific": "Personalization-Memory team；SF；要求 RL 研究背景、能在大 ML 代码库调试并落地产品影响。"
+    },
+    {
+      "id": "J-PT-13",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Research Engineer/Research Scientist - Post Training, Consumer Agents",
+      "url": "https://jobs.ashbyhq.com/openai/c33a5bc3-208f-4691-9c6d-8c672ea82fc8",
+      "signal": "为消费者 Agent 构建异质仿真环境与 RL 环境（多工具/多站点/按天的工作流）；基于人类专业与反馈的评估；揭示聚合分数掩盖的失败与错误激励。",
+      "specific": "Personal Intelligence – Discovery；SF；研究+系统构建；关注任务完成与评估保真度。"
+    },
+    {
+      "id": "J-PT-14",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Member of Technical Staff, Post-Training",
+      "url": "https://jobs.ashbyhq.com/cohere/554a9380-ab50-4338-88a9-c6b8ab19d92e",
+      "signal": "推进 SOTA 模型后训练并发布到生产；设计与编写高性能可扩展训练软件；与 Agentic/Code 等专门团队协同提升综合能力；研究与工程不分家。",
+      "specific": "London；远程友好；高算力/工程师比；要求同时写生产代码与支持研究。"
+    },
+    {
+      "id": "J-PT-15",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Member of Technical Staff - Post-Training (Reinforcement Learning & Generalization)",
+      "url": "https://jobs.ashbyhq.com/cohere/8a73f59d-41b7-42ed-8cc8-99afa0a2ba5f",
+      "signal": "大规模 RL 后训练实验（RLHF、RLVR）；研究泛化方法：奖励设计、环境/任务多样性、课程与正则化；构建 held-out 评估区分“学会技能”与“拟合训练任务”；把有效方法转成生产配方。",
+      "specific": "Europe；与后训练数据基础设施、评估和预训练团队协作。"
+    },
+    {
+      "id": "J-PT-16",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Member of Technical Staff - RL Environments",
+      "url": "https://jobs.ashbyhq.com/cohere/dc523c5b-9477-46c4-a122-4f3b2b8f4b67",
+      "signal": "构建逼真的工作环境：困难任务、可信输入数据、清晰奖励；让 Agent 在其中运行/训练/评估；根据客户反馈改进 Agent 与环境。",
+      "specific": "London；Post-Training team；面向企业 Agentic 能力。"
+    },
+    {
+      "id": "J-PT-17",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Member of Technical Staff - Post-training (Data Infrastructure)",
+      "url": "https://jobs.ashbyhq.com/cohere/eef82766-7e31-430f-a102-bc33a5022597",
+      "signal": "构建/拥有 SFT、偏好与 RL 数据管线（含合成与人工标注）；负责数据集质量、版本与可复现；把研究配方转为生产组件；扩展模型推理以生成数据与模型评分；设计稳定高效的数据格式/schema。",
+      "specific": "US；与研究员、标注团队协作；数据—研究迭代速度是关键。"
+    },
+    {
+      "id": "J-PT-18",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research Software Engineer, Post Training",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/4d51cb65-5e5b-42d2-8c28-7073b8574e4b",
+      "signal": "嵌入研究团队建设后训练研究所需系统：RL 训练系统、沙箱、数据管线与 Agent scaffolding；设计、构建并运维，端到端负责；调试间歇性/大规模系统故障。",
+      "specific": "SF；小研究团队、高自主性；Python 与系统工程基础；要求清晰书面沟通。"
+    },
+    {
+      "id": "J-PT-19",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research, Post-Training Evals",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/602f2a99-34eb-4fde-9eec-b4945ee4aab6",
+      "signal": "构建面向后训练研究的可靠评估：能力/行为/可用性评估；grader 可靠性、模糊真值、评估者分歧、假阳性/假阴性；benchmark 审计；Agentic 评估环境与用户模拟器；把评估洞察转为数据与训练信号。",
+      "specific": "SF；跨研究/后训练团队；覆盖评估创建、可用性、审计与效率。"
+    },
+    {
+      "id": "J-PT-20",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research, RL Scaling",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/0871bc29-7ca0-4906-a674-7b32527617ab",
+      "signal": "扩展前沿模型 RL：异步 RL 的算法—系统协同设计；高训练算力、长时程 RL；定量推理 rollout 吞吐与成本（batching、KV cache、MoE 服务、投机解码）、低精度数值；从算法到并行计划与 run 健康的全栈负责。",
+      "specific": "SF；推荐推理系统、低精度数值与量化知识；核心关注异步 RL。"
+    },
+    {
+      "id": "J-PT-21",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research, Finetuning Science",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/0a71cb88-068b-4ac6-9912-e498c49b1343",
+      "signal": "推进微调与前沿后训练科学：LoRA/PEFT 与定制质量/效率/可靠性；理解其与 RL/后训练交互；把方法固化为 Tinker 默认配方与 Cookbook；提升大规模微调/RL 稳定性；开放科学。",
+      "specific": "SF；Tinker 平台；方法研究→产品默认值→开源配方。"
+    },
+    {
+      "id": "J-PT-22",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research, Mid Training",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/f9c03f58-c968-492c-b40c-fbc46a38ce05",
+      "signal": "负责预训练与后训练之间的 mid-training：推理/代码/数学/知识数据策略、合成数据、数据混合、质量提升、上下文扩展；过滤/去重/验证/改写管线；研究知识在 post-training 中何时保留或丢失。",
+      "specific": "SF；跨预训练—后训练边界；研究+工程混合。"
+    },
+    {
+      "id": "J-PT-23",
+      "grade": "A",
+      "org": "Perplexity",
+      "role": "Member of Technical Staff (Model Behavior)",
+      "url": "https://jobs.ashbyhq.com/Perplexity/2c6ae16b-d03e-4e33-9d32-362c5388e956",
+      "signal": "塑造 AI 产品行为：回答风格、工具/技能/记忆使用；设计并测试 prompt/context 策略；通过实验定位失败模式；参与新模型实验与发布；构建自我改进循环；跟踪对齐与上下文技术。",
+      "specific": "SF；强软件工程与实验驱动；2–10+ 年经验；要求对 LLM/Agent 系统有技术理解。"
+    },
+    {
+      "id": "J-PT-24",
+      "grade": "A",
+      "org": "Scale AI",
+      "role": "Machine Learning Research Scientist, Post-Training",
+      "url": "https://job-boards.greenhouse.io/scaleai/jobs/4528009005",
+      "signal": "研究与开发 SFT、RLHF、奖励建模等后训练技术；偏好优化新方法；优化数据 curation 与 eval；分析模型行为、识别弱点、偏见缓解与鲁棒性；与前沿实验室合作并发表研究。",
+      "specific": "SF/Seattle/NY；PhD 或硕士；偏好顶会发表；覆盖文本与多模态。"
+    },
+    {
+      "id": "J-PT-25",
+      "grade": "A",
+      "org": "Scale AI",
+      "role": "Staff Software Engineer, RL Environments",
+      "url": "https://job-boards.greenhouse.io/scaleai/jobs/4729820005",
+      "signal": "RL 环境是后训练新重心：沙箱执行、环境打包/版本、rollout 编排、轨迹捕获、验证器框架与创作工具；构建数千环境、百万级 rollout；grader 必须抗 Agent 对抗性优化。",
+      "specific": "SF/NY；8+ 年分布式系统与系统设计；Python 与第二技术栈；手写最难部分。"
+    },
+    {
+      "id": "J-PT-26",
+      "grade": "A",
+      "org": "Mercor",
+      "role": "Research Engineer - Environments, Data and Post-Training",
+      "url": "https://jobs.ashbyhq.com/mercor/97b8c17e-e438-4b61-bab1-9ae18e2c3f34",
+      "signal": "在工程与应用 AI 研究交叉处工作：后训练与 RLVR、合成数据生成、大规模评估；把人类专家能力转成训练/评估信号；APEX 基准与企业后训练。",
+      "specific": "SF；要求在办公室 5 天；工程+研究混合；关注真实职业工作场景。"
+    },
+    {
+      "id": "J-PT-27",
+      "grade": "A",
+      "org": "Mercor",
+      "role": "Research Scientist - Environments, Data and Post-Training",
+      "url": "https://jobs.ashbyhq.com/mercor/1dcab154-b92d-4a5f-aed5-b1b8c049cdbc",
+      "signal": "前沿后训练研究：开发新的训练与评估方法，用严格实验验证；环境、数据与人类专业知识结合；将发现落到企业真实工作流。",
+      "specific": "SF；研究科学家轨道；强调实验严谨性与真实世界工作评估。"
+    }
+  ],
+  "careerDirections": [
+    {
+      "id": "pretraining",
+      "title": "预训练 / 基座模型",
+      "next": [
+        "PTC-C03",
+        "PTC-C04",
+        "PTC-C43",
+        "PTC-C45"
+      ],
+      "adjacent": "大模型预训练工程师、Mid-training / 数据配方",
+      "evidence": "能设计并解释跨规模消融，把后训练失败与数据配比/基座能力联系起来；给出 mid-training 数据与课程建议，并量化对下游后训练的传导。",
+      "risk": "缺少架构/优化器/缩放律与超大规模训练经验，容易把后训练问题误判为“基座不够强”；需补训练系统与缩放实验。",
+      "path": "pretraining"
+    },
+    {
+      "id": "rl",
+      "title": "强化学习 / RL 算法",
+      "next": [
+        "PTC-C17",
+        "PTC-C18",
+        "PTC-C19",
+        "PTC-C28",
+        "PTC-C44"
+      ],
+      "adjacent": "强化学习工程师、RL Scaling / 策略优化研究",
+      "evidence": "能从目标函数推导策略梯度/优势/裁剪，诊断 off-policy 偏差与方差，解释异步/长时程下的稳定性；能提出并验证新算法。",
+      "risk": "只调超参不理解方差/偏差/理论，遇到新任务或规模外推会失效；需要补 RL 理论、统计与大规模系统。",
+      "path": "rl"
+    },
+    {
+      "id": "eval-safety",
+      "title": "评估、对齐与安全",
+      "next": [
+        "PTC-C35",
+        "PTC-C36",
+        "PTC-C37",
+        "PTC-C38",
+        "PTC-C40"
+      ],
+      "adjacent": "AI 评估与安全工程师、对齐研究员",
+      "evidence": "能设计可靠评估与红队、校准裁判、构造安全/失配压力测试，并把发现转成训练与发布门禁；能写出可复核的安全/对齐论证。",
+      "risk": "只有训练调参经验、缺少测量理论与安全威胁模型，会把 benchmark 当真实行为；需要补统计、安全政策与红队。",
+      "path": "eval-safety"
+    },
+    {
+      "id": "data",
+      "title": "后训练数据与人类反馈",
+      "next": [
+        "PTC-C06",
+        "PTC-C10",
+        "PTC-C13",
+        "PTC-C42"
+      ],
+      "adjacent": "大模型数据工程师、RL Data Platform / 数据运营",
+      "evidence": "能定义 SFT/偏好/轨迹数据 schema、合成与标注协议、质检统计与版本，证明数据改动对训练行为的因果影响。",
+      "risk": "不熟悉训练目标与奖励失配，会把数据做成孤立堆积；需要补 RL/偏好优化与评估统计。",
+      "path": "data"
+    },
+    {
+      "id": "agent-harness",
+      "title": "Agent 能力与 Harness",
+      "next": [
+        "PTC-C27",
+        "PTC-C28",
+        "PTC-C29",
+        "PTC-C30",
+        "PTC-C33"
+      ],
+      "adjacent": "Agent Harness 工程师、Agent 应用工程师",
+      "evidence": "能构建可复现的 Agent RL 环境、验证器与轨迹评估，理解工具协议/上下文/权限对模型行为的影响，并训练长时程任务能力。",
+      "risk": "缺少运行时可靠性、工具协议与生产系统工程经验；需补 Harness/Infra 与线上评估。",
+      "path": "agent-harness"
+    },
+    {
+      "id": "multimodal",
+      "title": "多模态 / 领域后训练",
+      "next": [
+        "PTC-C05",
+        "PTC-C11",
+        "PTC-C22",
+        "PTC-C46"
+      ],
+      "adjacent": "多模态算法工程师、领域模型后训练",
+      "evidence": "能把指令/偏好/RLVR 配方迁移到图文/语音/视频模型，处理跨模态数据、能力保持与安全评估；能定义领域评估与拒绝边界。",
+      "risk": "只套用文本后训练经验会忽略视觉/语音编码器、跨模态对齐与模态特有偏差；需补多模态表示、数据与评估。",
+      "path": "multimodal"
+    }
+  ]
+}
