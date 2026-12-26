@@ -2824,234 +2824,388 @@
       ],
       "icon": "Bot",
       "tone": "violet",
-      "summary": "Agent 应用工程师负责把 Agent 能力落成可用的产品功能：理解 Agent 范式、规划与记忆、工具调用、多步任务与 RAG 集成、评估与交付。重点在任务拆解、体验设计、失败兜底与成本控制；相比 Harness 工程师更关注业务场景与产品闭环，相比 Agent Infra 更关注应用逻辑而非调度隔离。",
-      "responsibility": "负责 Agent 场景选型、提示与工具定义、规划与记忆策略、多步任务编排、评估与产品体验；交付可用 Agent 功能、任务成功率报告与运营监控；与后端、数据与安全团队协作集成。",
-      "entry": "能用函数调用实现一个可调用 2 个工具、带重试与失败提示的问答代理，构造 20 条评测任务报告成功率与平均步数；能解释 ReAct 与 plan-and-execute 的差异。",
+      "summary": "Agent 应用工程师负责把 Agent 能力落成可用的产品功能：任务建模与场景选择、提示与上下文工程、规划/记忆/工具调用、RAG 与证据链、评估与质量门禁、安全权限、成本体验与灰度交付。重点在业务任务闭环、失败兜底与专业判断；相比 Harness 工程师更关注业务场景与产品交付，相比 Agent Infra 更关注应用逻辑、证据与评估，而非沙箱调度平台。",
+      "responsibility": "负责 Agent 场景选择与任务建模、提示/上下文与工具契约设计、规划与记忆策略、RAG/证据链、任务级评测与发布门禁、权限安全与可靠性；交付可用 Agent 功能、评估/成本/轨迹报告与运行手册；与产品、模型、检索、平台、安全团队协作。",
+      "entry": "能判断一个任务是否适合 Agent，并用函数调用实现 3 个左右工具、带错误处理/幂等提示与上下文预算的代理；构造 20–30 条任务级评测集，报告终态成功率、平均步数、每成功成本与失败类型；能解释 ReAct、Plan-and-Execute 与工作流的差异，以及为什么需要权限与人工审批。",
       "stages": [
         {
-          "key": "paradigm",
-          "title": "Agent 概念与基础范式",
+          "key": "foundations",
+          "title": "任务建模、Agent 范式与提示基础",
           "topics": [
             "agt.found.concepts",
             "agt.found.llm",
-            "agt.found.reasoning",
+            "core.posttrain.sft",
+            "core.reasoning.cot",
+            "app.prompt.basics",
             "app.prompt.structured",
-            "app.prompt.workflow"
+            "app.prompt.workflow",
+            "ev.eval.theory"
           ],
-          "outcome": "能比较 ReAct、plan-and-execute、reflection 等范式，选择适合任务的 Agent 结构。",
+          "outcome": "能判断单次调用、RAG、工作流与自主 Agent 的适用边界，写出含终态断言的任务模型与验收契约，并理解 Agent 范式与提示/结构化输出基础。",
           "criteria": [
-            "能画出 Agent 的感知、推理、行动循环并解释终止条件。",
-            "能实现 ReAct 风格的工具调用，处理解析错误与无效动作。",
-            "能比较单次调用、固定工作流与自主 Agent 的成功率、延迟与成本。",
-            "能为任务定义工具 schema 与结构化中间状态。"
+            "能解释 Agent、工作流与单次调用的区别，并写出任务模型卡（目标、动作、终态、失败代价、预算）。",
+            "能比较 ReAct、Plan-and-Execute 与工作流的状态、成本与失败模式，选择合适模式并设退出条件。",
+            "能设计工具/结构化输出契约，说明参数校验、错误返回与幂等考虑。",
+            "能为任务定义可验证的成功标准与初步评估口径（终态、通过率、成本）。"
           ]
         },
         {
-          "key": "plan-memory-tools",
-          "title": "规划、记忆与工具调用",
+          "key": "reasoning-context",
+          "title": "推理、规划、记忆与上下文工程",
           "topics": [
+            "agt.found.reasoning",
             "agt.found.planning",
             "agt.found.memory",
             "agt.found.reflection",
-            "agt.harness.tools",
-            "agt.harness.loop"
-          ],
-          "outcome": "能实现任务分解、记忆读写、反思修正与工具调用循环，控制上下文与循环次数。",
-          "criteria": [
-            "能实现任务分解与依赖排序，处理子任务失败的回退。",
-            "能设计短期与长期记忆的读写、摘要与淘汰策略。",
-            "能实现带最大步数、超时与错误分类的 Agent 循环。",
-            "能比较反思提示与自我修正对成功率的影响，识别过度反思。"
-          ]
-        },
-        {
-          "key": "multi-step",
-          "title": "多步任务、RAG 与决策",
-          "topics": [
-            "agt.found.search",
-            "agt.found.decision",
             "agt.found.limits",
-            "app.rag.agentic",
-            "agt.harness.patterns"
+            "agt.found.decision",
+            "agt.found.search",
+            "agt.found.world",
+            "core.reasoning.limits",
+            "core.reasoning.tts",
+            "app.prompt.context",
+            "app.prompt.optimization",
+            "agt.harness.loop",
+            "agt.harness.context",
+            "agt.harness.recovery",
+            "core.reasoning.verifier"
           ],
-          "outcome": "能处理多跳检索、搜索与不确定性决策，理解 Agent 的失败模式并设计兜底。",
+          "outcome": "能为多步 Agent 设计规划/重规划、终止条件、记忆分层与上下文预算，理解错误累积、循环、上下文退化与反思边界，并用预算与验证控制可靠性。",
           "criteria": [
-            "能实现 Agentic RAG 的查询改写、检索与证据整合。",
-            "能在不确定时触发澄清、拒答或人工升级。",
-            "能分析循环、上下文爆炸、工具误用等失败模式。",
-            "能选择路由、编排、评估优化等设计模式并说明取舍。"
+            "能画出 Agent loop 状态机，并定义进展指标、重规划触发、步数/token/时间预算与循环检测。",
+            "能设计记忆 schema（来源/时间/置信度/权限）与写入、召回、冲突、遗忘、删除流程。",
+            "能做 32K 上下文预算表与压缩/卸载/缓存方案，并解释位置效应与信息损失验证。",
+            "能用链式成功率与重试期望手算可靠性，说明何时需要外部验证、人工升级或停止。"
           ]
         },
         {
-          "key": "product-eval",
-          "title": "评估、交付与产品化",
+          "key": "tools-protocols",
+          "title": "工具调用、模式编排与协议",
           "topics": [
-            "agt.harness.eval",
-            "ev.eval.agent",
-            "app.product.architecture",
-            "app.product.memory",
-            "app.product.eval"
+            "agt.harness.tools",
+            "agt.harness.patterns",
+            "agt.harness.permissions",
+            "agt.harness.protocols",
+            "core.reasoning.tools",
+            "app.product.api"
           ],
-          "outcome": "能构建任务级评测与上线监控，完成 Agent 功能的需求拆解与交付。",
+          "outcome": "能设计可校验、幂等、可观测的工具契约与错误处理，理解 MCP/函数调用协议与编排模式，有副作用调用具备重试/退避/对账/权限边界。",
           "criteria": [
-            "能构造覆盖正常、边界与对抗案例的任务评测集，报告成功率与成本。",
-            "能定义轨迹级可观测指标，定位失败步骤。",
-            "能设计会话状态、用户记忆与权限边界。",
-            "能制定灰度、回滚与人工接管方案。"
+            "能写出 3 个以上强类型工具契约与错误分类表（参数/权限/限流/瞬时/永久/部分成功）。",
+            "能为有副作用工具设计幂等键、超时未知结果处理、退避/熔断与补偿/人工升级。",
+            "能说明 MCP/函数调用/协议接入的授权、来源信任、版本与故障风险，并做框架/自研选型。",
+            "能评估工具集合的权限矩阵与审批分级，防止过度权限与注入滥用。"
+          ]
+        },
+        {
+          "key": "retrieval-evidence",
+          "title": "知识检索、索引与证据链",
+          "topics": [
+            "app.rag.ir",
+            "app.rag.dense",
+            "app.rag.index",
+            "app.rag.ann",
+            "app.rag.hybrid",
+            "app.rag.rerank",
+            "app.rag.arch",
+            "app.rag.grounded",
+            "app.rag.structured",
+            "app.rag.multimodal",
+            "app.rag.agentic",
+            "app.rag.eval",
+            "app.rag.production",
+            "ev.eval.generation",
+            "ev.eval.rag"
+          ],
+          "outcome": "能设计 RAG/Agentic RAG 链路、索引生命周期与权限过滤，使用检索与生成分层指标定位召回/排序/忠实性问题，并实现引用、冲突处理与拒答。",
+          "criteria": [
+            "能为企业文档画出解析/分块/索引/查询/召回/重排/生成/引用链路，标注权限过滤与失败回退。",
+            "能设计增量更新、删除传播、版本化与多租户 ACL 隔离，并估算存储/延迟成本。",
+            "能手算 Recall@k、MRR、nDCG 并区分检索缺失、排序不佳与生成不忠实。",
+            "能设计证据核验/引用/冲突/拒答与 Agentic 检索的预算、证据账本与停止条件。"
+          ]
+        },
+        {
+          "key": "evaluation-safety",
+          "title": "评估、安全、权限与可靠运行",
+          "topics": [
+            "ev.eval.agent",
+            "ev.eval.human",
+            "ev.eval.judge",
+            "ev.eval.safety",
+            "ev.eval.stats",
+            "ev.safe.attack",
+            "ev.safe.agent",
+            "ev.safe.defense",
+            "app.prompt.injection",
+            "agt.harness.eval",
+            "app.product.architecture",
+            "ev.eval.dynamic"
+          ],
+          "outcome": "能定义任务级评估集、终态判定、裁判校准与统计区间，使用轨迹定位错误，并落实间接注入防御、最小权限、审批审计、持久化恢复与事故响应。",
+          "criteria": [
+            "能设计覆盖正常/长尾/高风险/对抗的评测集与终态断言，报告 pass^k、方差、置信区间与每成功成本。",
+            "能校准 LLM 裁判/人工抽检并设计离线回归与发布门禁，区分真实提升与噪声。",
+            "能做提示注入威胁建模、权限矩阵、审批规则与红队回归，不依赖单一提示防御。",
+            "能画出有副作用任务的持久化/幂等/恢复状态机，写事故排查假设树与降级/回滚手册。"
+          ]
+        },
+        {
+          "key": "delivery-judgment",
+          "title": "交付、方案权衡、实验与技术判断",
+          "topics": [
+            "app.product.eval",
+            "app.product.memory",
+            "app.product.safety",
+            "app.product.delivery",
+            "ev.res.method",
+            "ev.res.experiment",
+            "ev.res.repro",
+            "ev.res.literature"
+          ],
+          "outcome": "能在质量/成本/延迟/安全约束下比较提示、RAG、微调、Agent 与多 Agent 方案，设计流式/异步/确认体验、灰度回滚与技术备忘录。",
+          "criteria": [
+            "能完成四方案对比（强模型+提示、RAG、LoRA 微调、Agent 工具）与 2 周可证伪试点。",
+            "能设计 20–60 秒任务的交互时序（流式进度、异步通知、取消、确认、转人工）与成本预算。",
+            "能写上线方案：提示/配置/代码版本化、测试/评测门禁、灰度、回滚、值班与文档。",
+            "能按“问题—主张—证据—基线—成本—试点—退出条件”写技术备忘录，并给出复核信号。"
           ]
         }
       ],
       "advanced": [
         {
-          "title": "多 Agent 协作应用",
+          "title": "多 Agent、Coding、Computer-Use 与 Deep Research 前沿应用",
           "topics": [
-            "agt.multi.protocols",
             "agt.multi.topology",
+            "agt.multi.protocols",
+            "agt.multi.coordination",
+            "agt.multi.failure",
             "agt.multi.frameworks",
-            "agt.multi.coordination"
-          ],
-          "outcome": "能选择合适的多 Agent 拓扑与框架，控制通信开销与冲突。"
-        },
-        {
-          "title": "Coding 与 Computer Use 应用",
-          "topics": [
             "agt.harness.coding",
             "agt.harness.computer",
-            "agt.harness.context",
-            "core.reasoning.tools"
-          ],
-          "outcome": "能把代码执行与浏览器操作接入应用，设计验证与权限护栏。"
-        },
-        {
-          "title": "产品安全与交付",
-          "topics": [
-            "app.product.safety",
-            "app.product.delivery",
-            "app.prompt.injection",
-            "ev.safe.attack"
-          ],
-          "outcome": "能在产品需求、体验与安全之间做取舍，设计注入防护与上线流程。"
-        },
-        {
-          "title": "深度研究与实时交互 Agent",
-          "topics": [
             "agt.harness.research",
             "agt.harness.realtime"
           ],
-          "outcome": "能设计检索—阅读—综合的深度研究循环与引用核验，并理解流式语音 Agent 的轮次、打断与延迟预算。"
+          "outcome": "能判断多 Agent 协作、Coding/Computer-Use/Deep Research 与实时交互模式的适用边界、协调/错误传播成本与评估方式，做最小对照试点而非追新。"
+        },
+        {
+          "title": "平台、推理系统与网络基础",
+          "topics": [
+            "agt.infra.tools",
+            "agt.infra.security",
+            "agt.infra.deployment",
+            "agt.infra.observability",
+            "sys.inf.batching",
+            "sys.inf.serving",
+            "sys.inf.reliability",
+            "fnd.eng.networks",
+            "fnd.eng.python"
+          ],
+          "outcome": "能理解工具注册/权限网关、租户安全、部署运维与推理服务指标/批处理/可靠性，把应用 SLO、成本与安全需求对接平台团队。"
+        },
+        {
+          "title": "模型适配、安全治理与隐私",
+          "topics": [
+            "core.posttrain.peft",
+            "ev.safe.governance",
+            "ev.safe.control",
+            "ev.safe.privacy"
+          ],
+          "outcome": "能比较提示/RAG/微调/路由方案，理解隐私合规与治理要求，并把安全控制与原语落到应用架构与审计中。"
         }
       ],
       "frontier": [
         {
-          "title": "自我改进 Agent",
+          "title": "自我改进、多 Agent 学习与评估",
           "topics": [
             "agt.multi.learning",
             "agt.multi.evolve",
-            "agt.multi.eval"
+            "agt.multi.eval",
+            "agt.multi.emergence"
           ],
           "questions": [
-            "Agent 能从线上轨迹自动改进提示或工具策略吗，如何防止性能回退？",
-            "多 Agent 自我进化如何评测，哪些指标能区分真实能力与评测过拟合？",
-            "经验迁移到新任务时，什么条件下会负迁移？"
+            "Agent 如何从线上轨迹改进提示/工具策略，如何防止性能回退与评测过拟合？",
+            "多 Agent 学习/自我进化的收益与风险如何度量，何时会负迁移或放大错误？",
+            "涌现行为与社会模拟的评估与安全边界是什么？"
           ]
         },
         {
-          "title": "长程任务的验证与环境反馈",
+          "title": "长程执行、验证与沙箱运行时",
           "topics": [
-            "agt.found.world",
-            "core.reasoning.verifier",
-            "core.reasoning.limits"
+            "agt.harness.subagent",
+            "agt.harness.verification",
+            "agt.infra.runtime",
+            "agt.infra.persistence"
           ],
           "questions": [
-            "长任务中模型自我验证的可靠性如何度量，何时需要外部执行器？",
-            "真实环境反馈稀疏时，Agent 如何学习可用策略？",
-            "Agent 如何区分环境随机性与自身策略错误？"
+            "长任务中模型自我验证何时可靠，何时必须依赖外部测试/验证器与人工监督？",
+            "子代理委派如何避免上下文割裂、活锁与责任真空？",
+            "沙箱/持久化运行时的隔离、启动开销与故障恢复如何影响应用设计？"
           ]
         }
       ],
       "interview": [
         {
-          "question": "ReAct、plan-and-execute 与 reflection 分别适合什么任务？你会如何选型？",
-          "focus": "范式对比",
+          "question": "为什么这个任务不该直接用自主 Agent？如何判断单次调用、工作流与 Agent 的边界？",
+          "focus": "任务建模与适用性",
+          "topics": [
+            "agt.found.concepts",
+            "agt.found.llm",
+            "app.prompt.workflow"
+          ]
+        },
+        {
+          "question": "ReAct、Plan-and-Execute 与确定性工作流的状态与信息流差异是什么？各在何时失效？",
+          "focus": "范式与编排机制",
           "topics": [
             "agt.found.reasoning",
             "agt.found.planning",
-            "agt.found.reflection"
+            "agt.harness.patterns"
           ]
         },
         {
-          "question": "工具调用失败时，Agent 应该如何区分参数错误、环境错误与模型错误？",
-          "focus": "工具循环",
+          "question": "32K 上下文窗口如何为带 3 个工具的 Agent 做 token 预算？压缩后怎么验证没丢关键状态？",
+          "focus": "上下文工程",
+          "topics": [
+            "app.prompt.context",
+            "agt.harness.context",
+            "agt.found.limits"
+          ]
+        },
+        {
+          "question": "长期记忆该记什么、何时召回、如何处理冲突/遗忘与跨用户隔离？",
+          "focus": "记忆设计与治理",
+          "topics": [
+            "agt.found.memory",
+            "app.product.memory",
+            "app.rag.production"
+          ]
+        },
+        {
+          "question": "工具调用失败如何分类？为什么超时后不能直接重试有副作用的写操作？",
+          "focus": "工具错误与幂等",
           "topics": [
             "agt.harness.tools",
-            "agt.harness.loop"
+            "agt.harness.recovery",
+            "app.product.api"
           ]
         },
         {
-          "question": "如何防止 Agent 在循环中耗尽预算？设计步数、token 与时间三类约束。",
-          "focus": "预算与终止",
+          "question": "MCP 解决了什么互操作问题，又引入哪些安全/故障/版本风险？",
+          "focus": "协议与工具生态",
           "topics": [
-            "agt.found.limits",
-            "agt.harness.loop"
+            "agt.harness.protocols",
+            "agt.multi.protocols",
+            "agt.infra.security"
           ]
         },
         {
-          "question": "Agentic RAG 何时优于一次性检索？如何避免查询循环？",
-          "focus": "RAG 与 Agent",
+          "question": "RAG 回答错误时，如何区分检索缺失、排序不佳与生成不忠实？",
+          "focus": "RAG 分层归因",
           "topics": [
-            "app.rag.agentic",
-            "agt.found.search"
+            "app.rag.arch",
+            "app.rag.grounded",
+            "app.rag.eval"
           ]
         },
         {
-          "question": "如何评估一个 Agent 的任务完成度？只看最终答案会漏掉什么？",
-          "focus": "Agent 评估",
+          "question": "手算 Recall@3、MRR、nDCG@3，并说明为什么只看准确率不够。",
+          "focus": "检索指标与评估",
+          "topics": [
+            "app.rag.ir",
+            "app.rag.rerank",
+            "ev.eval.rag"
+          ]
+        },
+        {
+          "question": "如何评估多步 Agent？为什么只看平均成功率或 pass@1 不够？",
+          "focus": "任务级评估与可靠性",
           "topics": [
             "ev.eval.agent",
+            "agt.harness.eval",
+            "ev.eval.stats"
+          ]
+        },
+        {
+          "question": "LLM-as-Judge 有哪些偏差？如何校准，哪些场景不能替代终态测试/人评？",
+          "focus": "裁判偏差与校准",
+          "topics": [
+            "ev.eval.judge",
+            "ev.eval.human",
+            "ev.eval.stats"
+          ]
+        },
+        {
+          "question": "检索文档含恶意指令，只靠系统提示为什么不够？如何做纵深层防御？",
+          "focus": "间接提示注入",
+          "topics": [
+            "app.prompt.injection",
+            "ev.safe.agent",
+            "agt.harness.permissions"
+          ]
+        },
+        {
+          "question": "如何设计有副作用 Agent 的权限矩阵、审批、幂等、恢复与审计？",
+          "focus": "最小权限与可靠性",
+          "topics": [
+            "agt.harness.permissions",
+            "agt.harness.recovery",
+            "ev.safe.agent"
+          ]
+        },
+        {
+          "question": "100 条评测从 60% 到 66%，成本+15%，能否全量上线？如何设计灰度与门禁？",
+          "focus": "统计不确定性与发布",
+          "topics": [
+            "ev.eval.stats",
+            "app.product.eval",
             "agt.harness.eval"
           ]
         },
         {
-          "question": "多 Agent 拆分解决什么问题，又会引入哪些成本和错误传播？",
-          "focus": "多 Agent",
+          "question": "流量涨 10 倍预算只涨 2 倍，如何优化成本/延迟且不牺牲质量与安全？",
+          "focus": "成本/延迟/容量权衡",
           "topics": [
-            "agt.multi.topology",
-            "agt.multi.coordination"
+            "app.product.architecture",
+            "app.product.api",
+            "sys.inf.serving"
           ]
         },
         {
-          "question": "Agent 记忆应该存什么、何时召回、如何遗忘？",
-          "focus": "记忆设计",
+          "question": "为什么通常不建议直接上多 Agent/最火框架？自研与托管如何选？",
+          "focus": "技术选型与判断",
           "topics": [
-            "agt.found.memory",
-            "app.product.memory"
+            "agt.harness.patterns",
+            "agt.multi.failure",
+            "agt.multi.frameworks"
           ]
         },
         {
-          "question": "生产 Agent 如何设计人工接管与失败兜底？",
-          "focus": "产品化",
+          "question": "如何评估一篇新 Agent 论文/框架是否值得投入？技术备忘录怎么写？",
+          "focus": "证据评估与持续学习",
           "topics": [
-            "app.product.delivery",
-            "agt.found.decision"
+            "ev.res.method",
+            "ev.res.repro",
+            "ev.eval.theory"
           ]
         }
       ],
       "mastery": [
         {
-          "level": "入门",
-          "standard": "能实现带工具调用与循环控制的简单 Agent，构造任务集并报告成功率。"
+          "level": "入门（L1）",
+          "standard": "能判断任务适用性并实现带 2–5 个工具、错误处理与基础上下文预算的 Agent 原型，构造任务集并报告成功率/平均步数/成本。"
         },
         {
-          "level": "独立",
-          "standard": "能独立交付一个 Agent 功能：规划、记忆、评估、监控与失败兜底完整。"
+          "level": "独立（L2）",
+          "standard": "能独立交付一个业务 Agent 模块：工具/RAG 集成、任务级评测、安全与权限、灰度上线与故障复盘完整，能用数据定位问题。"
         },
         {
-          "level": "进阶",
-          "standard": "能设计多步与多 Agent 方案，通过轨迹分析定位失败并优化成本与成功率。"
+          "level": "进阶（L3）",
+          "standard": "能主导跨模块 Agent 产品线的架构、评估/安全/成本体系，设计受控消融与试点，处理生产事故并带教。"
         },
         {
-          "level": "专家",
-          "standard": "能定义 Agent 产品路线与评估标准，在自主性、安全与体验间做系统取舍。"
+          "level": "专家（L4）",
+          "standard": "能定义组织级 Agent 应用架构、评估与治理标准，判断模型/协议/框架路线与平台自建/采购，在不确定下设退出条件。"
         }
       ],
       "practice": [
@@ -3062,28 +3216,38 @@
         "react-2022",
         "reflexion-2023",
         "swe-bench-2023",
-        "gaia-2023"
+        "gaia-2023",
+        "anthropic-agents-2024",
+        "anthropic-context",
+        "mcp-spec",
+        "taubench-2024",
+        "hal-2025",
+        "trail-2025"
       ],
       "prerequisites": [
         "agt.harness.verification",
-        "app.prompt.basics",
-        "app.prompt.context",
-        "app.rag.arch",
-        "app.rag.dense",
-        "app.rag.eval",
-        "app.rag.index",
-        "app.rag.ir",
         "core.arch.attention",
         "core.arch.block",
-        "core.posttrain.sft",
+        "core.mm.alignment",
+        "core.mm.vision",
+        "core.mm.vlm",
+        "core.posttrain.behavior",
+        "core.posttrain.dpo",
+        "core.posttrain.reward",
+        "core.posttrain.rlhf",
+        "core.posttrain.theory",
         "core.pretrain.objective",
         "core.pretrain.sources",
-        "core.reasoning.cot",
         "core.reasoning.search",
+        "core.reasoning.supervision",
+        "core.rl.foundations",
         "core.token.algorithms",
-        "ev.eval.theory",
+        "ev.eval.benchmarks",
+        "ev.safe.alignment",
+        "fnd.dl.architecture",
         "fnd.dl.neural",
         "fnd.eng.algorithms",
+        "fnd.eng.python",
         "fnd.math.calculus",
         "fnd.math.discrete",
         "fnd.math.information",

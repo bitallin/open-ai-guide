@@ -18,9 +18,9 @@ status: published
 3. 分解单次查询的 token、检索、重排与索引成本，评估查询/答案/前缀/知识 KV 缓存与路由的收益、失效条件和 p95 延迟影响。
 4. 识别语料投毒、成员推断、图投毒与提示缓存侧信道，建立来源认证、最小权限、审计与红队治理流程。
 
-## 知识树：四个单元的分工
+## 知识树：五个单元的分工
 
-四个单元按“先划清可见边界，再保证内容新鲜，再压低成本延迟，最后防御对抗与泄露”推进；它们共享同一份块级元数据、版本号与审计日志，但各自回答不同问题：
+五个单元按“先划清可见边界，再保证内容新鲜，再压低成本延迟，再防御对抗与泄露，最后形成线上反馈与失败归因闭环”推进；它们共享同一份块级元数据、版本号与审计日志，但各自回答不同问题：
 
 | 顺序 | 知识单元 | 核心问题 | 主要产出 | 不负责的内容 |
 | --- | --- | --- | --- | --- |
@@ -28,10 +28,11 @@ status: published
 | 2 | [增量索引、更新与删除传播](unit:app.rag.production.lifecycle) | 语料变更如何只重算受影响块并彻底删除？ | 内容哈希、增量成本、删除级联、版本化原子切换、墓碑与重建阈值 | 不展开解析器实现与图社区算法细节 |
 | 3 | [缓存、成本与延迟优化](unit:app.rag.production.cost) | 每次查询的成本与尾延迟来自哪里？缓存何时值回票价？ | 成本分解、分层缓存、提示缓存盈亏、RAGCache/CacheBlend、路由与 p95、预算告警 | 不展开 KV 布局、分页与内核实现 |
 | 4 | [投毒、隐私与安全治理](unit:app.rag.production.security) | 哪些 RAG 特有攻击面会破坏完整性或泄露成员？ | PoisonedRAG、RAG 成员推断（IA）、GraphRAG 投毒、CacheProbe、OWASP 映射与入库/红队流程 | 不重复提示注入防御机制与通用基础设施隔离 |
+| 5 | [RAG 线上反馈闭环与失败归因](unit:app.rag.production.feedback) | 线上查询/反馈/人审如何归因、排序、转回归并验证改进？ | 日志与反馈 schema、分层采样与 Wilson 区间、失败分类、优先级、回归集刷新与隐私/投毒治理 | 不重复检索/生成指标定义与通用可观测平台实现 |
 
 <figure class="theory-figure">
 <svg viewBox="0 0 760 190" role="img" aria-labelledby="prod-map-title prod-map-desc" xmlns="http://www.w3.org/2000/svg">
-<title id="prod-map-title">生产化与治理四个单元的结构</title>
+<title id="prod-map-title">生产化与治理五个单元的结构</title>
 <desc id="prod-map-desc">从左到右依次为权限与多租户、增量索引与删除传播、缓存成本与延迟、投毒隐私与安全治理；底部共享层包含块级元数据、内容哈希与索引版本、权限版本和检索引用审计日志。</desc>
 <defs><marker id="prod-map-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#586779"/></marker></defs>
 <g font-family="sans-serif" font-size="12" fill="#152234">
@@ -51,7 +52,7 @@ status: published
 <path d="M182 91 H200"/><path d="M368 91 H386"/><path d="M554 91 H572"/>
 </g>
 </svg>
-<figcaption>图 1：四个单元分别约束可见范围、内容生命周期、成本延迟与对抗安全，并通过共享元数据与审计日志形成闭环。</figcaption>
+<figcaption>图 1：前四个单元约束可见范围、内容生命周期、成本延迟与对抗安全；第五单元把线上反馈与失败归因接入共享元数据与审计日志形成闭环。</figcaption>
 </figure>
 
 ## 在技术演进主线中的位置
@@ -86,5 +87,6 @@ Naive RAG 默认语料静态、单租户、无缓存，优化重点是“切分�
 2. [增量索引、更新与删除传播](unit:app.rag.production.lifecycle)：复算全量/文档级/块级增量成本、墓碑重建阈值与版本混合概率，写出删除级联与原子切换。
 3. [缓存、成本与延迟优化](unit:app.rag.production.cost)：复算单查询成本、提示缓存 TTL 盈亏、语义缓存阈值与路由/ p95，建立预算告警。
 4. [投毒、隐私与安全治理](unit:app.rag.production.security)：复算投毒成功概率、成员推断优势、图放大与缓存时序探测，写出入库与红队流程。
+5. [RAG 线上反馈闭环与失败归因](unit:app.rag.production.feedback)：用 Wilson 区间手算采样误差，设计失败分类、优先级、回归验证与隐私治理闭环。
 
 检查方式：给定语料规模、租户数、更新率、QPS、SLO 与预算，能否在十分钟内画出过滤、版本、缓存与审计链路并估算关键指标？能否解释“过滤后答案变差”“更新后新旧答案并存”“缓存越用越贵”“一条上传文档影响全局回答”等现象？完成标准是能独立复算各单元手算示例，并说清每个结论的前提与失效边界。

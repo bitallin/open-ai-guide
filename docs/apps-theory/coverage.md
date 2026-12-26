@@ -1,14 +1,14 @@
 # 「LLM 应用与知识增强」知识覆盖矩阵
 
-> 由 `node scripts/theory-report.mjs --write-coverage` 于 2026-12-25 生成。状态以 handbook 内容文件与结构检查为准；独立审读与构建验收见 docs/apps-theory/qa-log.md。
+> 由 `node scripts/theory-report.mjs --write-coverage` 于 2026-12-26 生成。状态以 handbook 内容文件与结构检查为准；独立审读与构建验收见 docs/apps-theory/qa-log.md。
 
 ## 总览
 
 - 领域总览：已完成
 - 方向导论：3 / 3
 - 主题导论：26 / 26
-- 知识单元正文：110 / 110
-- 正文字符数（非空白）：1,666,503
+- 知识单元正文：113 / 113
+- 正文字符数（非空白）：1,688,653
 - 报告问题数：0
 
 ## 分方向覆盖
@@ -16,8 +16,8 @@
 | 方向 | 主题完成 | 单元完成 | 单元总数 |
 | --- | ---: | ---: | ---: |
 | Prompt Engineering 与 Context Engineering（app.prompt） | 7/7 | 30/30 | 30 |
-| 信息检索与 RAG（app.rag） | 13/13 | 55/55 | 55 |
-| LLM 应用架构与产品工程（app.product） | 6/6 | 25/25 | 25 |
+| 信息检索与 RAG（app.rag） | 13/13 | 56/56 | 56 |
+| LLM 应用架构与产品工程（app.product） | 6/6 | 27/27 | 27 |
 
 ## 逐主题与单元
 
@@ -237,7 +237,7 @@
 
 ### 生产化与治理（app.rag.production）
 
-- 主题导论：完成（6753 字符）
+- 主题导论：完成（7026 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -245,10 +245,11 @@
 | 增量索引、更新与删除传播（app.rag.production.lifecycle） | complete | 15394 | 7852 |  |
 | 缓存、成本与延迟优化（app.rag.production.cost） | complete | 17752 | 8625 |  |
 | 投毒、隐私与安全治理（app.rag.production.security） | complete | 18281 | 10236 |  |
+| RAG 线上反馈闭环与失败归因（app.rag.production.feedback） | complete | 6233 | 3032 |  |
 
 ### 模型 API、流式与成本（app.product.api）
 
-- 主题导论：完成（5776 字符）
+- 主题导论：完成（6111 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -256,10 +257,11 @@
 | 流式输出与增量协议（app.product.api.streaming） | complete | 11734 | 5306 |  |
 | 限流、重试与错误处理（app.product.api.resilience） | complete | 11513 | 5173 |  |
 | Token 计费、批处理与缓存（app.product.api.cost） | complete | 11979 | 5060 |  |
+| Agent 任务事件流、取消与异步恢复（app.product.api.agent-events） | complete | 7071 | 3008 |  |
 
 ### 应用架构与路由（app.product.architecture）
 
-- 主题导论：完成（5764 字符）
+- 主题导论：完成（6239 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -267,6 +269,7 @@
 | 模型与提示路由（app.product.architecture.routing） | complete | 11043 | 4818 |  |
 | 缓存、语义缓存与复用（app.product.architecture.cache） | complete | 15368 | 6653 |  |
 | 回退、降级与成本护栏（app.product.architecture.fallback） | complete | 16457 | 7580 |  |
+| Agent 应用运行时架构：任务状态、工具网关与审批（app.product.architecture.agent-runtime） | complete | 7763 | 3561 |  |
 
 ### 记忆与用户状态（app.product.memory）
 

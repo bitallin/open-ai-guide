@@ -1,0 +1,357 @@
+{
+  "updated": "2026-12-26",
+  "premise": "Agent 应用技术演进的主线，是把“让模型多走几步”从提示技巧，逐步变成任务建模、上下文工程、工具协议、评估科学、安全治理与成本约束共同作用的系统工程。每一阶段解决旧瓶颈，也把瓶颈推向下一层；旧路线并未消失，而是在可控性、成本与风险不同的任务上继续存在。",
+  "eras": [
+    {
+      "id": "E1",
+      "period": "2019–2022",
+      "title": "提示链、检索增强与早期工具调用",
+      "question": "如何让语言模型跳出单次生成，通过外部知识、工具与多步提示完成更复杂的任务？",
+      "driver": "预训练模型具备上下文学习与指令能力，但知识时效、算术/精确操作与单次生成上限明显；业务需要更可靠的事实与可组合流程。",
+      "shift": "从单次 prompt 到 prompt chains、few-shot/CoT；RAG 把检索作为外部记忆引入生成；Toolformer/ReAct 等探索让模型生成调用或交替推理与行动。",
+      "roleImplication": "应用工程师开始需要理解提示分层、检索链路与工具接口，但主流仍是可控的管线与规则流程，而非自主 Agent。",
+      "capabilities": [
+        "AA-C01",
+        "AA-C03",
+        "AA-C06",
+        "AA-C17"
+      ],
+      "topics": [
+        "app.prompt.basics",
+        "app.prompt.reasoning",
+        "app.prompt.workflow",
+        "app.rag.arch",
+        "agt.harness.tools"
+      ],
+      "sources": [
+        "gpt3-2020",
+        "react-2022",
+        "toolformer-2023"
+      ]
+    },
+    {
+      "id": "E2",
+      "period": "2022–2023",
+      "title": "ReAct、RAG 与函数调用范式确立",
+      "question": "模型能否交替推理与行动、按需检索并调用函数，在动态环境中完成多步任务？",
+      "driver": "LLM 推理与指令跟随提升；知识截止与幻觉问题突出；API 生态希望模型直接产生结构化调用。",
+      "shift": "ReAct、自问自答、Self-RAG、Reflexion、Generative Agents 等把推理—行动—观察—反思循环系统化；函数调用/结构化输出成为模型 API 的一等能力；向量数据库与 RAG 成为企业落地入口。",
+      "roleImplication": "岗位开始区分提示工程与应用工程：需要设计工具 schema、检索与上下文、失败提示，并建立最基础的结果评估。",
+      "capabilities": [
+        "AA-C06",
+        "AA-C07",
+        "AA-C09",
+        "AA-C11",
+        "AA-C17",
+        "AA-C20"
+      ],
+      "topics": [
+        "agt.found.llm",
+        "agt.found.reasoning",
+        "agt.found.planning",
+        "agt.found.memory",
+        "agt.harness.tools",
+        "app.prompt.structured",
+        "app.rag.arch",
+        "app.rag.grounded"
+      ],
+      "sources": [
+        "react-2022",
+        "self-rag-2023",
+        "generative-agents",
+        "reflexion-2023",
+        "lost-middle-2023"
+      ]
+    },
+    {
+      "id": "E3",
+      "period": "2023–2024",
+      "title": "Agent 框架、记忆与评测起步",
+      "question": "如何把 ReAct/规划/记忆/多 Agent 变成可复用的工程抽象，并开始测量它们到底能完成什么任务？",
+      "driver": "开源框架（LangChain/LangGraph/AutoGen/CrewAI 等）降低多步编排门槛；编码与网页任务出现真实环境；Agent 演示与生产预期脱节，需要基准与可靠性度量。",
+      "shift": "Agent 框架与多 Agent 编排流行；SWE-bench、WebArena、GAIA、AgentBench、τ-bench 等把评估从问答推向任务终态；记忆、反思与工具学习进入研究主流；同时“多 Agent/自治循环”在真实任务中暴露成本与稳定性问题。",
+      "roleImplication": "应用工程师需要从“搭出 demo”转向“定义任务与成功标准、建立评测集、治理工具权限与失败恢复”；框架只是实现手段，不是能力证明。",
+      "capabilities": [
+        "AA-C03",
+        "AA-C08",
+        "AA-C11",
+        "AA-C12",
+        "AA-C22",
+        "AA-C24",
+        "AA-C28"
+      ],
+      "topics": [
+        "agt.harness.patterns",
+        "agt.harness.loop",
+        "agt.found.memory",
+        "agt.found.limits",
+        "ev.eval.agent",
+        "ev.eval.theory",
+        "agt.harness.recovery",
+        "agt.harness.permissions"
+      ],
+      "sources": [
+        "autogen-paper",
+        "swe-bench-2023",
+        "webarena-2023",
+        "taubench-2024",
+        "agentbench",
+        "agents-matter-2024"
+      ]
+    },
+    {
+      "id": "E4",
+      "period": "2024–2025",
+      "title": "Harness、上下文工程与工具协议",
+      "question": "如何让 Agent 在真实工具、长任务与外部生态中稳定工作，而不是只会演示？",
+      "driver": "生产落地暴露错误累积、上下文膨胀、工具误用、副作用与评估失真；模型 API 支持结构化工具调用/视觉/浏览器；企业需要可接入、可审计的工具生态。",
+      "shift": "工程实践把 workflow 与 autonomous agent 分清，提出最小模式、上下文预算/压缩/工件、有效工具设计；MCP 规范化为工具/资源/提示接入协议；Computer-Use、Coding Agent、Contextual Retrieval 与上下文退化证据共同成熟；LLM 裁判偏差与统计误差棒进入评估实践。",
+      "roleImplication": "应用工程师的核心从写提示转向设计任务—上下文—工具—评估闭环：做 token/成本预算、工具契约与错误语义、检索/证据链、两类评估（终态+过程）与权限/恢复边界。",
+      "capabilities": [
+        "AA-C01",
+        "AA-C03",
+        "AA-C09",
+        "AA-C10",
+        "AA-C13",
+        "AA-C17",
+        "AA-C20",
+        "AA-C23",
+        "AA-C24",
+        "AA-C29"
+      ],
+      "topics": [
+        "agt.harness.patterns",
+        "agt.harness.context",
+        "app.prompt.context",
+        "agt.harness.protocols",
+        "app.prompt.injection",
+        "ev.eval.judge",
+        "ev.eval.stats",
+        "agt.harness.eval"
+      ],
+      "sources": [
+        "anthropic-agents-2024",
+        "anthropic-context",
+        "mcp-spec",
+        "claude-computer-use-docs",
+        "openai-cua",
+        "chroma-context-rot",
+        "llm-judge-survey-2024",
+        "errorbars-2024"
+      ]
+    },
+    {
+      "id": "E5",
+      "period": "2025–2026",
+      "title": "长任务、托管运行时与评估科学",
+      "question": "Agent 能否跨越数小时/多窗口持续工作，并由可信评估证明其可靠性、成本与安全？",
+      "driver": "模型能力与工具协议继续提升；企业要求 Agent 进入真实业务流程（研究、编码、客服、办公自动化）；长任务需要持久化/恢复/权限/多租户原语，评估需要重复测量、轨迹诊断与成本控制。",
+      "shift": "出现 Agent SDK、托管 Agent 平台、长期运行 harness、Agent Skills 与子代理；A2A v1.0 等代理互操作规范推进；评估走向任务时域、pass^k、轨迹错误定位、自动轨迹裁判、每成功成本与去污染持续基准；记忆/Agentic RAG 走向生产约束与评测。",
+      "roleImplication": "应用工程师要能消费/评估托管运行时而非全部自建，明确状态、恢复、审批、租户与观测语义；会用轨迹与统计做上线决策，并设计人机协作与成本护栏。",
+      "capabilities": [
+        "AA-C07",
+        "AA-C08",
+        "AA-C13",
+        "AA-C21",
+        "AA-C22",
+        "AA-C24",
+        "AA-C25",
+        "AA-C30",
+        "AA-C31",
+        "AA-C34"
+      ],
+      "topics": [
+        "agt.harness.loop",
+        "agt.harness.recovery",
+        "agt.harness.protocols",
+        "agt.multi.protocols",
+        "app.rag.agentic",
+        "ev.eval.agent",
+        "agt.harness.eval",
+        "ev.eval.dynamic",
+        "app.product.delivery"
+      ],
+      "sources": [
+        "anthropic-agent-sdk",
+        "anthropic-long-harness",
+        "anthropic-skills-blog",
+        "a2a-spec",
+        "hal-2025",
+        "trail-2025",
+        "metr-horizon-2025",
+        "deepresearch-bench-2025",
+        "agentrewardbench-2025"
+      ]
+    },
+    {
+      "id": "E6",
+      "period": "2026",
+      "title": "多目标系统化：可靠性、安全与成本",
+      "question": "在模型/协议/框架快速演化下，如何用可复现证据决定采用哪种 Agent 模式，并把安全与成本纳入同一目标函数？",
+      "driver": "多 Agent、Computer-Use、Coding/Deep Research 与托管平台快速扩散；生产故障与安全事件暴露工具权限、协议故障、长任务活锁与评估噪音；企业关注 ROI 与治理。",
+      "shift": "评估审计揭示 harness 优势可能 model-specific、榜单缺少配对与预算口径；MCP 故障注入与过度权限工具选择成为可测问题；设计级注入防御、轨迹/在线评估、持续去污染基准与人机协作模式进入工程主流；“先简后繁、按任务选择”的原则被多份失败研究强化。",
+      "roleImplication": "高级应用工程师要能在质量/可靠性/延迟/成本/安全之间做可解释取舍，能把新范式转化为可证伪的小试点，并建立团队可复用的任务模型、评测与治理资产。",
+      "capabilities": [
+        "AA-C25",
+        "AA-C26",
+        "AA-C27",
+        "AA-C29",
+        "AA-C32",
+        "AA-C33",
+        "AA-C35",
+        "AA-C36"
+      ],
+      "topics": [
+        "ev.eval.agent",
+        "ev.eval.safety",
+        "agt.harness.permissions",
+        "agt.multi.failure",
+        "agt.multi.topology",
+        "app.product.architecture",
+        "app.product.delivery",
+        "ev.safe.agent"
+      ],
+      "sources": [
+        "harness-leaderboard-audit-2026",
+        "mcp-faults-2026",
+        "toolpriv-2026",
+        "livelock-2026",
+        "why-multi-fail",
+        "cognition-multiagents",
+        "camel-2025",
+        "swe-rebench-2025"
+      ]
+    }
+  ],
+  "threads": [
+    {
+      "id": "T1",
+      "title": "工作流 vs 自主 Agent：控制与灵活性的张力",
+      "summary": "工作流以预定义路径换取可控、可测与可恢复；自主 Agent 以动态决策应对开放环境，但带来成本、循环与验证难题。主流实践不是二选一，而是把 Agent 封装进可控状态机/工作流节点，按任务不确定性逐段放开自主性；多 Agent 只有在可并行、可独立验证时才可能胜出。",
+      "evidence": "Anthropic《Building effective agents》强调先用简单 workflow/单 Agent；Cognition《Don't Build Multi-Agents》批评上下文割裂；MAST 实证多 Agent 失败类型；2026 年活锁研究揭示委派导致的新失败模式。",
+      "capabilities": [
+        "AA-C01",
+        "AA-C03",
+        "AA-C07",
+        "AA-C14",
+        "AA-C35"
+      ],
+      "topics": [
+        "app.prompt.workflow",
+        "agt.harness.patterns",
+        "agt.harness.loop",
+        "agt.multi.failure",
+        "agt.multi.topology"
+      ],
+      "sources": [
+        "anthropic-agents-2024",
+        "ms-patterns",
+        "cognition-multiagents",
+        "why-multi-fail",
+        "livelock-2026"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "RAG vs 长上下文 vs 记忆：外部知识的三条路线",
+      "summary": "长上下文适合少量、需完整推理的材料但受位置效应、成本和有效利用率限制；RAG 提供可更新、可权限过滤、可引用的证据，但需要检索/索引/评估工程；记忆负责跨会话状态与偏好，需写入/冲突/遗忘/隐私治理。三者按任务动态组合，Agentic RAG 与证据账本把选择权部分交给模型，但必须设停止与预算。",
+      "evidence": "Lost in the Middle（2023）与 Context Rot（2025）证明长上下文有效利用不足；RAG vs Long-Context 混合研究表明难度依赖检索质量；Contextual Retrieval（2024）与 Agentic RAG 综述（2025）推动工程化；A-MEM/Mem0/MemoryAgentBench（2025）推动记忆评测。",
+      "capabilities": [
+        "AA-C08",
+        "AA-C09",
+        "AA-C17",
+        "AA-C20",
+        "AA-C21"
+      ],
+      "topics": [
+        "app.prompt.context",
+        "app.rag.arch",
+        "app.rag.grounded",
+        "app.rag.agentic",
+        "agt.found.memory",
+        "app.rag.production"
+      ],
+      "sources": [
+        "lost-middle-2023",
+        "chroma-context-rot",
+        "rag-longcontext-2024",
+        "anthropic-contextual-retrieval",
+        "agentic-rag-survey-2025",
+        "a-mem-2025",
+        "mem0-2025",
+        "memoryagentbench-2025"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "框架/协议生态 vs 自研/托管运行时",
+      "summary": "框架与协议降低集成门槛，但每个抽象都会带来锁定、可观测性、版本兼容与安全问题。自研最小循环便于控制和调试，托管 Agent 平台提供会话/沙箱/恢复/权限原语，MCP/A2A 连接外部生态。决策应基于状态复杂度、合规、团队能力与退出成本，而不是“流行度”。",
+      "evidence": "LangGraph/OpenAI Agents SDK 文档展示状态图、handoffs、guardrails 与 tracing；MCP 2025-11-25 规范与 A2A v1.0（2026）推进互操作；Claude Agent SDK 与 Managed Agents 岗位证据显示托管运行时进入生产；MCP 故障注入研究（2026）提示协议层可靠性不能假设。",
+      "capabilities": [
+        "AA-C11",
+        "AA-C13",
+        "AA-C14",
+        "AA-C15",
+        "AA-C30"
+      ],
+      "topics": [
+        "agt.harness.tools",
+        "agt.harness.protocols",
+        "agt.multi.protocols",
+        "agt.multi.frameworks",
+        "agt.harness.recovery",
+        "app.product.architecture"
+      ],
+      "sources": [
+        "langgraph-docs",
+        "openai-agents-sdk",
+        "mcp-spec",
+        "a2a-spec",
+        "anthropic-agent-sdk",
+        "mcp-faults-2026",
+        "agent-interop-survey-2025"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "评估与安全：从单轮分数到轨迹、可靠性与治理",
+      "summary": "早期评估看单轮回答质量或简单基准分数；Agent 评估必须看任务终态、多次尝试稳定性、轨迹过程、每成功成本与预算。安全也从内容过滤扩展到数据/指令隔离、最小权限、审批、沙箱与审计；评估本身要处理裁判偏差、统计不确定性与污染。",
+      "evidence": "τ-bench/WebArena/SWE-bench 把评估推向环境与终态；AI Agents That Matter（2024）与 Error Bars（2024）强调成本与统计；HAL（2025）、TRAIL（2025）、AgentRewardBench（2025）推进统一评测与轨迹诊断；AgentDojo（2024）、CaMeL（2025）、ToolPriv（2026）推动注入与权限评估。",
+      "capabilities": [
+        "AA-C22",
+        "AA-C23",
+        "AA-C24",
+        "AA-C25",
+        "AA-C26",
+        "AA-C27",
+        "AA-C29"
+      ],
+      "topics": [
+        "ev.eval.agent",
+        "ev.eval.judge",
+        "ev.eval.stats",
+        "agt.harness.eval",
+        "ev.safe.agent",
+        "app.prompt.injection",
+        "ev.safe.defense"
+      ],
+      "sources": [
+        "taubench-2024",
+        "agents-matter-2024",
+        "errorbars-2024",
+        "hal-2025",
+        "trail-2025",
+        "agentrewardbench-2025",
+        "agentdojo-2024",
+        "camel-2025",
+        "toolpriv-2026"
+      ]
+    }
+  ],
+  "readingMethod": [
+    "先问旧瓶颈是什么：是任务不可验证、上下文不足、工具契约/可靠性、检索证据、评估噪音、安全边界还是单位成本？新技术是否真的改变了约束？",
+    "再看证据：区分同行评议、预印本、技术报告、厂商博客与官方文档；核对任务分布、基线、规模、预算、判定器、统计口径与失败样例。",
+    "把方法放回端到端链路：它提升的是单步指标还是任务成功率、每成功成本、延迟或安全性？是否引入新的运维/权限/锁定风险？",
+    "最后写成可证伪假设：在什么任务与预算下相对基线应出现什么变化，若出现什么结果就停止；用小规模对照/试点验证再扩大。"
+  ]
+}

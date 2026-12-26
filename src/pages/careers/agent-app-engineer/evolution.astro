@@ -1,0 +1,95 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import SourceList from '../../../components/SourceList.astro'
+import { evolution, careerHref, topicTitle, profile, sections } from '../../../lib/careers-agent'
+import { url, topicHref } from '../../../lib/knowledge'
+const allSources = [...new Set([...evolution.eras.flatMap((e) => e.sources), ...evolution.threads.flatMap((t) => t.sources)])]
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/agent-app/'), pathLabel: '岗位路径卡 · agent-app' }
+---
+
+<Shell title="Agent 应用技术演进" description="Agent 应用技术主线：从提示链与 RAG，到 ReAct/function calling、记忆与评估、Harness 与上下文工程、托管运行时，再到多目标可靠性与安全。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: 'Agent 应用工程师', href: careerHref() }, { label: '技术演进' },
+    ]} />
+    <CareerNav active="evolution" {...nav} />
+    <CareerMeta section="evolution" eyebrow="Agent 应用工程师 · 职业指南" updated={profile.updated} href={careerHref} title="技术演进：从提示链到可治理的 Agent 运行时" lead={evolution.premise} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>六阶段主线</h2><small>每一阶段解决旧瓶颈，也把瓶颈推向评估、权限与成本</small></div>
+      <ol class="career-evolution">
+        {evolution.eras.map((e, i) => (
+          <li id={e.id}>
+            <div class="career-era-rail"><span>{String(i + 1).padStart(2, '0')}</span><small>{e.period}</small></div>
+            <article class="career-era-body">
+              <h2>{e.title}</h2>
+              <p class="career-era-q">核心问题：{e.question}</p>
+              <div class="career-era-grid">
+                <div><h3>驱动力</h3><p>{e.driver}</p></div>
+                <div><h3>关键转变</h3><p>{e.shift}</p></div>
+                <div><h3>对岗位的要求</h3><p>{e.roleImplication}</p></div>
+              </div>
+              <div class="chip-row" data-pagefind-ignore>
+                {e.topics.map((t) => <a href={topicHref(t)}>{topicTitle(t)}</a>)}
+              </div>
+              <div class="chip-row" data-pagefind-ignore>
+                {e.capabilities.map((id) => <a href={careerHref('competency') + '#cap-' + id}>{id.replace('AA-', '')}</a>)}
+              </div>
+            </article>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>四条仍在并行的路线</h2><small>演进不是单线替代，而是按任务风险、交互形态与团队能力选择</small></div>
+      <div class="career-two">
+        {evolution.threads.map((t) => (
+          <article class="career-card">
+            <h3>{t.title}</h3>
+            <p>{t.summary}</p>
+            <p class="career-signal"><strong>证据</strong> {t.evidence}</p>
+            <div class="chip-row" data-pagefind-ignore>
+              {t.topics.map((id) => <a href={topicHref(id)}>{topicTitle(id)}</a>)}
+            </div>
+            <div class="chip-row" data-pagefind-ignore>
+              {t.capabilities.map((id) => <a href={careerHref('competency') + '#cap-' + id}>{id.replace('AA-', '')}</a>)}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>怎样读技术演进</h2><small>避免把“新框架/新协议”误当“更适合生产”</small></div>
+      <ol class="career-numbered">
+        {evolution.readingMethod.map((m, i) => <li><span>{String(i + 1).padStart(2, '0')}</span><p>{m}</p></li>)}
+      </ol>
+      <div class="career-callout">
+        <h3>延伸阅读：站内演进主线</h3>
+        <p>本页给岗位视角的压缩主线；每个知识方向还有完整叙事与并行路线，适合追问“瓶颈—突破—分化—主流—前沿”。</p>
+        <div class="chip-row">
+          <a href={url('storylines/agents/found/')}>Agent 基础与范式</a>
+          <a href={url('storylines/agents/harness/')}>Agent Harness 与工具</a>
+          <a href={url('storylines/apps/rag/')}>RAG 与检索</a>
+          <a href={url('storylines/apps/product/')}>AI 产品与交付</a>
+          <a href={url('storylines/eval/eval/')}>评估方法</a>
+          <a href={url('storylines/eval/safe/')}>安全与对齐</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>本页证据来源</h2><small>完整来源与核验日期见研究资料库</small></div>
+      <SourceList ids={allSources} />
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('frontier')}>研究前沿</a> <a href={careerHref('prerequisites')}>先修图</a> <a href={careerHref('matrix')}>能力矩阵</a>
+    </aside>
+  </div>
+</Shell>

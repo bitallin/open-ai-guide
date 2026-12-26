@@ -2,76 +2,119 @@
 import Shell from '../../components/Shell.astro'
 import Breadcrumbs from '../../components/Breadcrumbs.astro'
 import { careerHref, profile, validateCareer } from '../../lib/careers'
+import { careerHref as agentHref, profile as agentProfile, validateCareer as validateAgent } from '../../lib/careers-agent'
 import { url } from '../../lib/knowledge'
 const report = validateCareer()
 const s = report.stats
+const agentReport = validateAgent()
+const as = agentReport.stats
+const guides = [
+  {
+    href: careerHref(), updated: profile.updated, title: profile.title, english: profile.english,
+    tagline: profile.tagline, summary: profile.summary, stats: s,
+    features: [
+      ['岗位全景', '定位、职责边界、工作流、交付物、指标与趋势。'],
+      ['能力模型', `${s.domains} 个领域 → ${s.modules} 个模块 → ${s.capabilities} 项能力 → 可验证目标。`],
+      ['知识树', '必学、重点、进阶、选修，以及每项能力的知识支撑。'],
+      ['技术演进', '六阶段主线、四条并行路线与演进的阅读方法。'],
+      ['先修图', '能力依赖、跨领域联系、常见断层与补救顺序。'],
+      ['学习路线', '五种不同基础入口、阶段门禁与起点诊断。'],
+      ['能力矩阵', `${s.capabilities} 项能力在 L1–L4 的掌握要求、检验与典型问题。`],
+      ['学习成果', '每阶段能解释、推导、分析、比较与判断什么。'],
+      ['面试体系', `${s.questions} 道六类题、参考答案、追问、陷阱与评分表。`],
+      ['研究前沿', `${s.frontier} 个前沿专题、证据、开放问题与持续学习回路。`],
+      ['调研证据', '岗位原文、趋势证据、覆盖统计与真实局限。'],
+    ],
+    use: ['研究型、系统型或数据型预训练岗位共享底座，但深度不同', '从第一页盲目顺序读', '报告、决策备忘录和可复现实验'],
+    path: url('paths/pretraining/'),
+  },
+  {
+    href: agentHref(), updated: agentProfile.updated, title: agentProfile.title, english: agentProfile.english,
+    tagline: agentProfile.tagline, summary: agentProfile.summary, stats: as,
+    features: [
+      ['岗位全景', '任务定义、职责边界、八环节工作流、交付物、指标与趋势。'],
+      ['能力模型', `${as.domains} 个领域 → ${as.modules} 个模块 → ${as.capabilities} 项能力 → 可验证目标。`],
+      ['知识树', '必学、重点、进阶、选修，以及每项能力的知识支撑。'],
+      ['技术演进', '从提示链到可治理运行时的六阶段主线与四条并行路线。'],
+      ['先修图', 'Agent 能力依赖、跨领域联系、常见断层与补救顺序。'],
+      ['学习路线', '五种不同基础入口、阶段门禁与 11 题起点诊断。'],
+      ['能力矩阵', `${as.capabilities} 项能力在 L1–L4 的掌握要求、检验与典型问题。`],
+      ['学习成果', '每阶段能解释、推导、分析、比较与判断什么。'],
+      ['面试体系', `${as.questions} 道六类题、参考答案、追问、陷阱与评分表。`],
+      ['研究前沿', `${as.frontier} 个前沿专题、证据、开放问题与持续学习回路。`],
+      ['调研证据', '岗位原文、趋势证据、覆盖统计与真实局限。'],
+    ],
+    use: ['应用交付型、方案/现场型（FDE）或平台/Harness 型 Agent 岗位，三者共享底座但侧重不同', '只收藏框架教程', '评估报告、工具契约、事故复盘与上线决策'],
+    path: url('paths/agent-app/'),
+  },
+]
 ---
 
-<Shell title="岗位职业指南" description="面向大模型预训练工程师的完整职业指南：岗位全景、能力模型、知识树、先修图、学习路线、能力矩阵、学习成果、面试体系与研究前沿。">
+<Shell title="岗位职业指南" description="面向大模型预训练工程师与 Agent 应用工程师的完整职业指南：岗位全景、能力模型、知识树、先修图、学习路线、能力矩阵、学习成果、面试体系与研究前沿。">
   <div class="wrap hub-section career-index">
     <Breadcrumbs items={[{ label: '首页', href: url() }, { label: '岗位职业指南' }]} />
     <header class="career-page-head">
       <p class="eyebrow">职业指南 · 2026-12</p>
       <h1>从知识到岗位：把全站知识组织成可执行的能力路径</h1>
       <p class="lead">
-        岗位路径回答“学哪些主题”；职业指南进一步回答“为什么学、学到什么程度、按什么顺序学、如何证明自己会用，以及不同知识如何共同解决真实预训练问题”。每份指南都复用全站唯一知识主题，不复制教材正文。
+        岗位路径回答“学哪些主题”；职业指南进一步回答“为什么学、学到什么程度、按什么顺序学、如何证明自己会用，以及不同知识如何共同解决真实工作问题”。每份指南都复用全站唯一知识主题，不复制教材正文。
       </p>
     </header>
 
-    <article class="career-role-card">
-      <div class="career-role-main">
-        <p class="career-kicker">已完成 · 更新 {profile.updated}</p>
-        <h2><a href={careerHref()}>{profile.title}</a></h2>
-        <p class="career-en">{profile.english}</p>
-        <p class="lead">{profile.tagline}</p>
-        <p>{profile.summary}</p>
-        <div class="actions">
-          <a class="button primary" href={careerHref()}>从岗位全景开始</a>
-          <a class="button" href={careerHref('competency')}>查看能力模型</a>
-          <a class="button" href={careerHref('roadmap')}>选择学习路线</a>
+    {guides.map((g) => (
+      <article class="career-role-card">
+        <div class="career-role-main">
+          <p class="career-kicker">已完成 · 更新 {g.updated}</p>
+          <h2><a href={g.href}>{g.title}</a></h2>
+          <p class="career-en">{g.english}</p>
+          <p class="lead">{g.tagline}</p>
+          <p>{g.summary}</p>
+          <div class="actions">
+            <a class="button primary" href={g.href}>从岗位全景开始</a>
+            <a class="button" href={g.href + 'competency/'}>查看能力模型</a>
+            <a class="button" href={g.href + 'roadmap/'}>选择学习路线</a>
+            <a class="button" href={g.path}>岗位路径卡</a>
+          </div>
         </div>
-      </div>
-      <dl class="career-mini-stats">
-        <div><dt>能力领域</dt><dd>{s.domains}</dd></div>
-        <div><dt>能力模块</dt><dd>{s.modules}</dd></div>
-        <div><dt>具体能力</dt><dd>{s.capabilities}</dd></div>
-        <div><dt>关联知识主题</dt><dd>{s.topics}</dd></div>
-        <div><dt>知识单元</dt><dd>{s.units}</dd></div>
-        <div><dt>面试题</dt><dd>{s.questions}</dd></div>
-        <div><dt>学习路线</dt><dd>{s.roadmaps}</dd></div>
-        <div><dt>前沿专题</dt><dd>{s.frontier}</dd></div>
-      </dl>
-    </article>
+        <dl class="career-mini-stats">
+          <div><dt>能力领域</dt><dd>{g.stats.domains}</dd></div>
+          <div><dt>能力模块</dt><dd>{g.stats.modules}</dd></div>
+          <div><dt>具体能力</dt><dd>{g.stats.capabilities}</dd></div>
+          <div><dt>关联知识主题</dt><dd>{g.stats.topics}</dd></div>
+          <div><dt>知识单元</dt><dd>{g.stats.units}</dd></div>
+          <div><dt>面试题</dt><dd>{g.stats.questions}</dd></div>
+          <div><dt>学习路线</dt><dd>{g.stats.roadmaps}</dd></div>
+          <div><dt>前沿专题</dt><dd>{g.stats.frontier}</dd></div>
+        </dl>
+      </article>
+    ))}
 
     <section class="career-section">
-      <div class="section-head"><h2>这份指南包含什么</h2><small>11 个章节，按决策问题组织</small></div>
-      <div class="career-feature-grid">
-        <a href={careerHref()}><strong>岗位全景</strong><span>定位、职责边界、工作流、交付物、指标与趋势。</span></a>
-        <a href={careerHref('competency')}><strong>能力模型</strong><span>7 个领域 → 21 个模块 → 35 项能力 → 可验证目标。</span></a>
-        <a href={careerHref('knowledge-tree')}><strong>知识树</strong><span>必学、重点、进阶、选修，以及每项能力的知识支撑。</span></a>
-        <a href={careerHref('evolution')}><strong>技术演进</strong><span>六阶段主线、四条并行路线与演进的阅读方法。</span></a>
-        <a href={careerHref('prerequisites')}><strong>先修图</strong><span>能力依赖、跨领域联系、常见断层与补救顺序。</span></a>
-        <a href={careerHref('roadmap')}><strong>学习路线</strong><span>五种不同基础入口、阶段门禁与起点诊断。</span></a>
-        <a href={careerHref('matrix')}><strong>能力矩阵</strong><span>35 项能力在 L1–L4 的掌握要求、检验与典型问题。</span></a>
-        <a href={careerHref('outcomes')}><strong>学习成果</strong><span>每阶段能解释、推导、分析、比较与判断什么。</span></a>
-        <a href={careerHref('interview')}><strong>面试体系</strong><span>36 道六类题、参考答案、追问、陷阱与评分表。</span></a>
-        <a href={careerHref('frontier')}><strong>研究前沿</strong><span>10 个前沿专题、证据、开放问题与持续学习回路。</span></a>
-        <a href={careerHref('sources')}><strong>调研证据</strong><span>岗位原文、趋势证据、覆盖统计与真实局限。</span></a>
-      </div>
+      <div class="section-head"><h2>每份指南包含什么</h2><small>11 个章节，按决策问题组织</small></div>
+      {guides.map((g, gi) => (
+        <div class="career-guide-features">
+          <h3>{g.title} — 章节入口</h3>
+          <div class="career-feature-grid">
+            {g.features.map(([title, desc], i) => (
+              <a href={g.href + (['', 'competency', 'knowledge-tree', 'evolution', 'prerequisites', 'roadmap', 'matrix', 'outcomes', 'interview', 'frontier', 'sources'][i] ? ['', 'competency', 'knowledge-tree', 'evolution', 'prerequisites', 'roadmap', 'matrix', 'outcomes', 'interview', 'frontier', 'sources'][i] + '/' : '')}><strong>{title}</strong><span>{desc}</span></a>
+            ))}
+          </div>
+        </div>
+      ))}
     </section>
 
     <section class="career-section career-callout">
       <h2>如何使用</h2>
       <div class="career-three">
-        <div><span>01</span><h3>先定位</h3><p>读岗位全景与边界，判断你面对的是研究型、系统型还是数据型预训练岗位；三者共享底座，但深度不同。</p></div>
+        <div><span>01</span><h3>先定位</h3><p>读岗位全景与边界，判断你面对的是研究型、系统型、应用交付型还是方案型岗位；它们共享底座，但深度与产出不同。</p></div>
         <div><span>02</span><h3>再做诊断</h3><p>用学习路线页的起点诊断确定入口，选择与你背景最接近的路线；不要从第一页盲目顺序读。</p></div>
-        <div><span>03</span><h3>用产出验收</h3><p>每个阶段都有“能解释/推导/分析/比较/判断”的成果与门禁；以报告、决策备忘录和可复现实验证明掌握。</p></div>
+        <div><span>03</span><h3>用产出验收</h3><p>每个阶段都有“能解释/推导/分析/比较/判断”的成果与门禁；以评估报告、设计决策、事故复盘和可复现分析证明掌握。</p></div>
       </div>
-      <p class="career-note">其他岗位的职业指南尚未建设；当前 <a href={url('paths/')}>17 条岗位路径</a> 仍可作为学习主题与先修闭包的入口。</p>
+      <p class="career-note">当前已完成预训练与 Agent 应用两份指南；其他岗位的职业指南尚未建设，<a href={url('paths/')}>全部岗位路径</a> 仍可作为学习主题与先修闭包的入口。</p>
     </section>
 
     <aside class="ref-links" data-pagefind-ignore>
-      继续探索 <a href={url('paths/pretraining/')}>预训练岗位路径卡</a> <a href={url('learn/core/pretrain/')}>预训练与数据知识分支</a> <a href={url('storylines/core/pretrain/')}>预训练技术演进</a>
+      继续探索 <a href={url('paths/pretraining/')}>预训练岗位路径卡</a> <a href={url('paths/agent-app/')}>Agent 应用岗位路径卡</a> <a href={url('learn/agents/')}>Agent 智能体知识分支</a> <a href={url('storylines/agents/harness/')}>Agent Harness 技术演进</a>
     </aside>
   </div>
 </Shell>

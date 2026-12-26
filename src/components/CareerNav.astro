@@ -1,18 +1,32 @@
 ---
-import { careerHref, profile, sections } from '../lib/careers'
-import { url } from '../lib/knowledge.ts'
-interface Props { active: string }
-const { active } = Astro.props
+import { careerHref, profile, sections, type Section } from '../lib/careers'
+import { url } from '../lib/knowledge'
+interface Props {
+  active: string
+  title?: string
+  href?: (section?: string) => string
+  items?: Section[]
+  pathHref?: string
+  pathLabel?: string
+}
+const {
+  active,
+  title = profile.title,
+  href = careerHref,
+  items = sections,
+  pathHref = url('paths/pretraining/'),
+  pathLabel = '岗位路径卡',
+} = Astro.props
 ---
 
 <div class="career-topline" data-pagefind-ignore>
-  <a href={careerHref()}>{profile.title}</a>
+  <a href={href()}>{title}</a>
   <span>·</span>
   <span>职业指南</span>
-  <a class="career-topline-link" href={url('paths/pretraining/')}>岗位路径卡</a>
+  <a class="career-topline-link" href={pathHref}>{pathLabel}</a>
 </div>
 <nav class="career-nav" aria-label="职业指南章节" data-pagefind-ignore>
-  {sections.map((s) => (
-    <a href={careerHref(s.slug)} aria-current={active === s.slug ? 'page' : undefined}>{s.short}</a>
+  {items.map((s) => (
+    <a href={href(s.slug)} aria-current={active === s.slug ? 'page' : undefined}>{s.short}</a>
   ))}
 </nav>

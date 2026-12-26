@@ -1,0 +1,536 @@
+{
+  "id": "agent-app",
+  "slug": "agent-app-engineer",
+  "title": "Agent 应用工程师",
+  "english": "Agent Application Engineer",
+  "updated": "2026-12-26",
+  "status": "published",
+  "tagline": "把模型能力组织成可靠、可评估、可治理的 Agent 产品，在真实业务任务上持续交付结果。",
+  "summary": "Agent 应用工程师对“把 Agent 能力落成可用的产品功能，并在真实业务任务上稳定产生价值”负责。工作横跨任务建模、提示与上下文工程、工具调用与系统集成、规划/记忆/检索、评估与质量门禁、安全权限、可观测运维、成本延迟权衡与灰度迭代。它不是单纯“会调 LangChain”或“会写提示词”，而是产品、模型、工具、数据与安全边界交汇处的应用工程岗位。",
+  "definition": "Agent 应用工程师是业务场景与 Agent 能力之间的架构与交付负责人：把用户目标翻译为任务模型、工具契约、上下文策略、评估集与安全边界，选择单次调用、确定性工作流或自主 Agent，组织模型、检索/记忆、工具与企业系统，在质量、成本、延迟与风险约束下交付可持续迭代的 Agent 应用。",
+  "mission": "用可验证的证据回答四个问题：哪些任务值得交给 Agent（任务与边界）、Agent 如何观察—思考—行动并保持可靠（上下文、工具、规划与验证）、如何证明它在任务分布上好用（评估与轨迹）、如何在真实生产环境安全且经济地运行（权限、恢复、观测与迭代）。",
+  "responsibility": [
+    "与产品/业务澄清任务分布、失败代价与验收标准，判断何时使用单次调用、RAG、确定性工作流或自主 Agent，并定义终态成功与退出条件。",
+    "设计 Agent 的模式与编排：任务分解、规划/重规划、工具选择、反思与人工协作/审批点，明确状态、终止条件与降级路径。",
+    "设计提示、上下文预算、记忆与证据策略，管理工具定义、检索结果、历史与输出 token，控制位置效应、压缩损失与缓存成本。",
+    "定义工具/API 契约与集成方案：参数 schema、错误分类、幂等与重试、权限与审计、MCP 等协议接入与企业系统数据契约。",
+    "建立评测与质量门禁：任务集与终态判定、LLM 裁判校准与人工抽检、统计不确定性、轨迹错误定位、离线回归与在线 A/B。",
+    "落实安全、可靠与运维：间接提示注入防御、最小权限与审批、隐私合规、持久化与恢复、可观测性、成本/延迟预算、灰度与事故复盘。"
+  ],
+  "scope": {
+    "owns": [
+      "Agent 场景选择、任务建模与验收标准",
+      "Agent 交互模式、提示/上下文与工具契约设计",
+      "检索、记忆与工具在应用层的组合与证据策略",
+      "应用评测集、裁判/人评校准、轨迹诊断与发布门禁",
+      "权限/审批边界、注入防御与隐私治理的落地",
+      "应用架构、成本/延迟权衡、灰度发布与运行迭代"
+    ],
+    "collaborates": [
+      "与产品经理/业务方定义用户任务、失败代价与体验期待",
+      "与 Agent Harness 工程师对齐循环、状态机、上下文压缩、权限与恢复原语",
+      "与 Agent Infra 工程师对齐沙箱、调度、持久化、租户隔离与可观测平台",
+      "与 RAG/搜索工程师共建索引、混合检索、重排与检索评估",
+      "与模型/后训练算法团队反馈失败轨迹、构造评估数据与蒸馏/微调需求",
+      "与安全、法务、合规、下游业务系统团队对齐权限、审计与数据治理"
+    ],
+    "notOwns": [
+      "通用 Agent 运行时的底层沙箱、队列调度与多租户平台实现",
+      "基座模型预训练、后训练算法与推理引擎内核优化",
+      "检索模型训练、索引数据结构与搜索排序算法的底层研究",
+      "企业数据源系统本身的所有权与主数据治理责任",
+      "业务政策、合规判断与人工岗位职责的最终决定",
+      "只追求模型分数而忽略产品任务闭环的纯研究项目"
+    ]
+  },
+  "boundaries": [
+    {
+      "role": "LLM 应用工程师",
+      "theyOwn": "单轮/少轮 LLM 应用的提示、结构化输出、RAG 问答、工作流、质量门禁与产品交付，强调可控流程与端到端效果归因。",
+      "appOwns": "在共享的提示/上下文/RAG/评估底座上，进一步负责多步自主决策的 Agent：工具循环、规划与重规划、记忆与状态、轨迹评估、人机审批与长任务可靠性。",
+      "handoff": "共享提示/检索/评测规范与模型接入；应用侧把 Agent 需要的工具、状态与轨迹数据回流到共同平台。",
+      "confusion": "“LLM 应用”是更宽的父集：不是所有 LLM 应用都需要 Agent，也不是把工作流改叫 Agent 就自动获得自主性。"
+    },
+    {
+      "role": "Agent Harness 工程师",
+      "theyOwn": "单任务控制层：Agent loop 与状态机、工具协议、上下文压缩与工件、权限审批、持久化与恢复、验证器与可观测原语。",
+      "appOwns": "业务任务建模、场景与模式选择、领域工具/知识设计、提示与上下文策略、应用级评测、交互与产品体验、跨系统集成与效果迭代。",
+      "handoff": "应用输出需求：任务状态、线程边界、权限粒度、恢复语义、trace 字段与评估口径；Harness 提供稳定 API 与运行时保证。",
+      "confusion": "应用工程师不能把“任务是否值得做、成功如何定义、用户如何接管”推给 Harness；Harness 也不应替业务决定工具语义或评估目标。"
+    },
+    {
+      "role": "Agent Infra 工程师",
+      "theyOwn": "多租户运行平台：沙箱与执行环境、工作区与版本、队列/租约/配额、状态存储与事件日志、追踪审计、弹性扩缩容与供应链安全。",
+      "appOwns": "消费平台原语构建业务 Agent，定义租户/权限/审计需求、容量与成本预算，选择自研/托管/平台化方案并负责应用层降级。",
+      "handoff": "应用提交运行规格、资源配额、SLO、数据驻留与审计需求；基础设施返回隔离、可靠性与可观测能力。",
+      "confusion": "“工具调用失败”可能来自工具契约、模型、网络、沙箱或配额；应用工程师需要能通过证据定位，而不是把所有问题归咎于平台。"
+    },
+    {
+      "role": "RAG 与搜索算法工程师",
+      "theyOwn": "检索理论与模型：IR 指标、稀疏/稠密检索、分块、索引/ANN、混合检索、查询理解、重排与离线检索评估。",
+      "appOwns": "在应用中决定是否需要检索、何时检索、如何组织证据与引用、如何把检索与工具/记忆协同，并定义端到端任务质量与权限过滤要求。",
+      "handoff": "应用提供查询分布、失败样本、权限模型与端到端指标；检索团队交付召回/排序组件与组件级评估。",
+      "confusion": "召回率不等于任务成功率；Agentic 检索的循环与预算由应用侧控制，检索模型本身不能解决“何时该检索、何时该停止”。"
+    },
+    {
+      "role": "模型/后训练算法工程师",
+      "theyOwn": "基座预训练、SFT/偏好优化/RL、推理能力、模型蒸馏与能力评测；决定模型本身具备哪些能力与行为倾向。",
+      "appOwns": "选择与路由模型，设计提示/上下文/工具/Agent 脚手架，判断问题应通过提示、RAG、微调还是工作流解决，并把失败轨迹转化为评估与数据需求。",
+      "handoff": "应用提交带标注的失败轨迹、任务分布、评估差异与数据需求；模型团队返回新版本能力边界与回归报告。",
+      "confusion": "很多“模型不行”其实是上下文、工具或评估问题；反过来，提示/脚手架也无法凭空创造模型缺失的基础能力。"
+    },
+    {
+      "role": "方案交付/FDE 与产品经理",
+      "theyOwn": "FDE 负责客户需求发现、现场集成、部署推进与交付节奏；产品经理负责用户价值、优先级、范围与体验决策。",
+      "appOwns": "把业务需求翻译为可执行的任务模型、Agent 架构、工具/数据契约、评估与安全设计，并完成技术交付与迭代验证。",
+      "handoff": "产品/FDE 给出目标、约束、客户环境与验收优先级；应用工程师返回技术方案、风险、成本估算、试点结果与退出条件。",
+      "confusion": "应用工程师不是“需求搬运工”也不是“只写代码的供应商”：必须对方案可行性、失败边界与长期维护成本给出专业判断。"
+    }
+  ],
+  "workflow": [
+    {
+      "id": "WF1",
+      "title": "场景选择与需求建模",
+      "question": "这个业务问题适合单次调用、确定性工作流还是自主 Agent？成功与失败各是什么？",
+      "deliverables": [
+        "任务模型卡（目标、动作、环境、终态断言）",
+        "需求与验收契约",
+        "方案对比与退出条件"
+      ],
+      "capabilities": [
+        "AA-C01",
+        "AA-C02",
+        "AA-C03"
+      ]
+    },
+    {
+      "id": "WF2",
+      "title": "工具、知识与数据契约设计",
+      "question": "Agent 能操作哪些系统？工具 schema、权限、数据来源与证据要求如何定义？",
+      "deliverables": [
+        "工具契约与错误语义",
+        "知识/索引与数据契约",
+        "权限矩阵与数据分类"
+      ],
+      "capabilities": [
+        "AA-C11",
+        "AA-C13",
+        "AA-C15",
+        "AA-C17",
+        "AA-C18",
+        "AA-C08"
+      ]
+    },
+    {
+      "id": "WF3",
+      "title": "上下文、规划与编排实现",
+      "question": "每一步放入什么上下文？如何规划/重规划、调用工具、压缩历史与终止？",
+      "deliverables": [
+        "状态机/编排图",
+        "上下文与记忆预算表",
+        "提示/策略版本与异常路径"
+      ],
+      "capabilities": [
+        "AA-C06",
+        "AA-C07",
+        "AA-C08",
+        "AA-C09",
+        "AA-C14",
+        "AA-C12"
+      ]
+    },
+    {
+      "id": "WF4",
+      "title": "检索、证据与记忆融合",
+      "question": "何时检索？召回不足/证据冲突如何处理？如何引用、拒答并管理长期记忆？",
+      "deliverables": [
+        "RAG/Agentic 检索流程",
+        "证据与引用规范",
+        "索引更新与记忆治理方案"
+      ],
+      "capabilities": [
+        "AA-C17",
+        "AA-C18",
+        "AA-C19",
+        "AA-C20",
+        "AA-C21"
+      ]
+    },
+    {
+      "id": "WF5",
+      "title": "评测集、裁判与质量门禁",
+      "question": "如何定义任务成功并建立覆盖长尾/高风险的评测集？如何判定、统计与比较？",
+      "deliverables": [
+        "任务集与终态判定规则",
+        "裁判/人评校准报告",
+        "离线回归与门禁阈值"
+      ],
+      "capabilities": [
+        "AA-C22",
+        "AA-C23",
+        "AA-C24",
+        "AA-C26",
+        "AA-C36"
+      ]
+    },
+    {
+      "id": "WF6",
+      "title": "安全、权限与可靠性加固",
+      "question": "哪些输入不可信？哪些动作需要审批？失败如何幂等恢复与降级？",
+      "deliverables": [
+        "威胁模型与注入测试",
+        "审批/权限与审计记录",
+        "故障注入与恢复演练"
+      ],
+      "capabilities": [
+        "AA-C04",
+        "AA-C27",
+        "AA-C28",
+        "AA-C29",
+        "AA-C30",
+        "AA-C31"
+      ]
+    },
+    {
+      "id": "WF7",
+      "title": "灰度上线、观测与迭代",
+      "question": "如何分阶段放量？线上看哪些指标？何时暂停/回滚？反馈如何回流？",
+      "deliverables": [
+        "灰度与回滚计划",
+        "trace/指标看板与告警",
+        "事故复盘与迭代记录"
+      ],
+      "capabilities": [
+        "AA-C05",
+        "AA-C25",
+        "AA-C31",
+        "AA-C33",
+        "AA-C34"
+      ]
+    },
+    {
+      "id": "WF8",
+      "title": "模型/工具升级与前沿判断",
+      "question": "新模型、新协议、新 Agent 模式是否值得采用？如何用证据决定？",
+      "deliverables": [
+        "技术备忘录与试点计划",
+        "升级回归与退出条件",
+        "成本/收益与风险比较"
+      ],
+      "capabilities": [
+        "AA-C32",
+        "AA-C35",
+        "AA-C36",
+        "AA-C10"
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "name": "任务与验收契约",
+      "content": "用户角色、任务分布、终态成功断言、失败代价、质量/延迟/成本目标、人工升级与不在范围内事项。",
+      "evidence": "产品/业务签字的 1 页任务模型卡与至少 30 条分层任务样例。"
+    },
+    {
+      "name": "Agent 方案与架构说明",
+      "content": "模式选择（工作流/单 Agent/多 Agent）、状态与控制流、工具/数据契约、上下文与记忆策略、模型路由与降级。",
+      "evidence": "可评审的架构图、关键取舍与备选方案、风险清单。"
+    },
+    {
+      "name": "工具与权限矩阵",
+      "content": "工具 schema/描述、前置条件与副作用、错误分类、幂等键、最小权限、审批分级与审计字段。",
+      "evidence": "工具契约测试、权限审查记录、故障注入结果。"
+    },
+    {
+      "name": "评测集与评估报告",
+      "content": "任务集与终态判定器、切片与污染检查、裁判校准、人工一致性、置信区间、轨迹错误分布、每成功成本。",
+      "evidence": "可复跑评测报告与版本化数据集，含基线与回归对比。"
+    },
+    {
+      "name": "发布与运行手册",
+      "content": "灰度计划、护栏指标、告警阈值、回滚/降级/人工接管流程、值班与事故响应模板。",
+      "evidence": "影子/A-B 结果、回滚演练、事故复盘与 trace 链接。"
+    },
+    {
+      "name": "技术决策备忘录",
+      "content": "问题—主张—证据—基线—质量/成本/延迟估算—试点—退出条件。",
+      "evidence": "1 页决策文档与 2 周可证伪试点结果。"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "任务成功率",
+      "definition": "在明确终态断言下，任务最终状态满足目标的比例；同时报告 pass^k、分任务切片与最坏任务表现。",
+      "caution": "只看平均分会被简单任务掩盖长尾失败；只看单次结果会忽略稳定性；判定器本身的错误要抽检。"
+    },
+    {
+      "name": "每成功任务成本",
+      "definition": "（模型 token、工具/API、检索、沙箱与人工复核成本总和）÷ 成功任务数；含失败重试与返工。",
+      "caution": "只算单次调用 token 会低估真实成本；优化“单步便宜”可能增加步数，反而抬高总成本。"
+    },
+    {
+      "name": "延迟与完成时延",
+      "definition": "交互型看首响应/首字与 P50/P95 端到端；长任务看排队、里程碑进度与总完成时间。",
+      "caution": "平均延迟会隐藏尾部；流式输出早但不代表任务按时完成。"
+    },
+    {
+      "name": "人工接管/升级率",
+      "definition": "需要人工审批、纠正、重做或转人工的任务比例，以及接管后的成功率与耗时。",
+      "caution": "接管率过低可能是审批被绕过或风险未暴露；过高则自动化价值不足。"
+    },
+    {
+      "name": "评估覆盖与回归通过率",
+      "definition": "评测集对任务分布、长尾与高风险切片的覆盖度；每次变更在固定回归集与门禁上的通过率。",
+      "caution": "评测集与线上分布漂移；过拟合评测集、污染或只看离线分数会制造虚假信心。"
+    },
+    {
+      "name": "安全与异常指标",
+      "definition": "间接注入成功率、越权/误用尝试拦截率、敏感数据暴露、误拒率、循环/无进展步数与工具错误率。",
+      "caution": "单一安全过滤会抬高误拒；安全指标需与任务成功率并列观察。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "上下文工程成为独立核心学科",
+      "summary": "长上下文窗口并未自动带来有效利用；上下文预算分配、压缩/摘要、外部工件、缓存布局、位置效应与窗口交接成为长任务 Agent 的关键设计变量。",
+      "signal": "Anthropic 上下文工程工程博客（2025）、Context Rot 技术报告（2025）、Lost in the Middle（2023）及 2025–2026 上下文压缩/缓存研究。"
+    },
+    {
+      "title": "评估从单次准确率转向任务终态、可靠性与成本",
+      "summary": "主流评估从静态问答转向带环境与终态断言的 Agent 任务；同时报告 pass^k、方差、轨迹错误、每成功成本与预算归一化，避免“均分掩盖不稳定”和“便宜模型靠多步刷分”。",
+      "signal": "τ-bench/τ²-bench、GAIA、SWE-bench/OSWorld/WebArena、METR 时域、HAL、TRAIL、SWE-rebench、AI Agents That Matter（2024–2026）。"
+    },
+    {
+      "title": "工具协议与技能生态标准化",
+      "summary": "MCP、A2A、Agent Skills 与子代理把工具/资源/提示/技能从私有胶水变成协议与可版本化工件；协议安全、授权、能力协商与故障语义成为新工程问题。",
+      "signal": "MCP 规范 2025-11-25、A2A v1.0（2026）、Agent Skills（2025）、MCP 安全综述与故障评测（2025–2026）。"
+    },
+    {
+      "title": "Computer-Use、Coding 与 Deep Research 成为主要应用形态",
+      "summary": "浏览器/桌面操作、代码修改与多步研究 Agent 从演示进入真实工作流，但长程可靠性、引用可核验、环境复现与人工监督仍是门槛。",
+      "signal": "OpenAI CUA（2025）、OSWorld（2024）、SWE-bench Verified/SWE-Bench Pro、SWE-agent、DeepResearch Bench（2025–2026）。"
+    },
+    {
+      "title": "多 Agent 走向条件化采用而非默认答案",
+      "summary": "多 Agent 在可并行、可独立验证的检索/研究任务有收益，但上下文割裂、协调开销、错误传播与活锁会抵消收益；主流建议是先简后繁、先工作流后自治。",
+      "signal": "Cognition《Don't Build Multi-Agents》（2025）、Why Do Multi-Agent LLM Systems Fail?（NeurIPS 2025）、Livelock in the Agent Harness（2026）。"
+    },
+    {
+      "title": "Agent 安全从提示词提醒转向系统设计",
+      "summary": "间接注入可经网页、邮件、文档、工具与协议进入；防御需要指令/数据隔离、最小权限、审批、沙箱、输出校验与审计的纵深体系。",
+      "signal": "AgentDojo（NeurIPS 2024）、InjecAgent（ACL 2024）、CaMeL（IEEE SaTML 2026）、ToolPriv（EMNLP 2026）、MCP 安全综述（2026）。"
+    },
+    {
+      "title": "记忆、Agentic RAG 与反馈闭环生产化",
+      "summary": "记忆从对话历史向量化转向写入/整合/冲突/遗忘与评测；检索走向多步决策与证据账本，线上查询日志、用户反馈与回归集形成持续改进闭环。",
+      "signal": "A-MEM（NeurIPS 2025）、Mem0（ECAI 2025）、MemoryAgentBench（2025）、Agentic RAG 综述（2025）、RAGChecker/RAGTruth（2024）。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "J-AA-01",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Software Engineer, API Agents",
+      "url": "https://openai.com/careers/software-engineer-api-agents-san-francisco/",
+      "signal": "共享 Agent 框架与可复用组件覆盖上下文、computer use、记忆、工具执行、委派/子代理与多 Agent 编排；突出安全运行时、访问控制、监控、评估、可靠性与成本/延迟效率。",
+      "specific": "7+ 年后端/基础设施/平台经验、旧金山、Python/Go/Rust/TypeScript；属于该公司岗位条件。"
+    },
+    {
+      "id": "J-AA-02",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "AI Systems Engineer, Codex Agents",
+      "url": "https://openai.com/careers/ai-systems-engineer-codex-agents-san-francisco/",
+      "signal": "构建核心 Agent harness 与执行循环；评估/调试系统区分 harness、模型、运行时与产品失败；对提示、模型接口、上下文构造、工具策略做消融以改进 solve rate、可靠性、延迟与成本。",
+      "specific": "系统/基础设施经验、Rust/Python、旧金山/纽约/西雅图；属于平台/执行层岗位侧重。"
+    },
+    {
+      "id": "J-AA-03",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Forward Deployed Engineer (FDE) - NYC",
+      "url": "https://openai.com/careers/forward-deployed-engineer-%28fde%29-nyc-new-york-city/",
+      "signal": "从原型到稳定运营交付全栈系统；需求澄清、范围管理与代码交付；构建/部署 LLM 或生成式系统，把现场经验回流研究与产品。",
+      "specific": "5+ 年工程/技术部署经验含客户面、纽约、每周 3 天到岗、最多 50% 差旅。"
+    },
+    {
+      "id": "J-AA-04",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Applied AI Engineer, Commercial",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5483945008",
+      "signal": "作为企业客户技术顾问，把最难的 Agent 构建带到生产；使用 API、Agent SDK、Managed Agents、Claude Code 等；开发定制评估框架、可扩展架构、参考实现与工具资产。",
+      "specific": "商业团队、客户现场/结对、旧金山；客户面占比与团队分工属于该公司岗位形态。"
+    },
+    {
+      "id": "J-AA-05",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Applied AI Engineer, Enterprise",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5057647008",
+      "signal": "指导客户架构设计、评估框架与前沿 LLM 实现模式；主导工作坊/代码评审；从技术发现到部署并沉淀提示、评估、Agentic 与架构模式。",
+      "specific": "4+ 年技术岗位经验（FDE/产品/软件）、旧金山/纽约；年限属于该公司条件。"
+    },
+    {
+      "id": "J-AA-06",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Forward Deployed Engineer",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5302966008",
+      "signal": "嵌入客户构建生产 AI 应用；交付 MCP server、sub-agents 与 Agent Skills 等生产工件；固化部署模式并跟踪 LLM 能力与实现模式演进。",
+      "specific": "4+ 年客户面技术经验、约 25% 差旅、多城市；属于 FDE 交付形态。"
+    },
+    {
+      "id": "J-AA-07",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Staff+ Software Engineer, Claude Managed Agents",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5395767008",
+      "signal": "托管 Agent 平台：长时状态会话、断线恢复、持久事件存储、沙箱编排、流式、调度、多租户隔离；Harness 路由工具、管理上下文（缓存/压缩/记忆）、错误恢复并用评估证明收益。",
+      "specific": "Staff+ 平台/分布式系统岗位；用于明确应用工程师与 Harness/Infra 的相邻边界。"
+    },
+    {
+      "id": "J-AA-08",
+      "grade": "A",
+      "org": "Scale AI",
+      "role": "Frontier Agents Engineer (Applied AI)",
+      "url": "https://job-boards.greenhouse.io/scaleai/jobs/4720573005",
+      "signal": "设计与部署生产 Agent，组合 LLM、推理、检索、记忆、工具、结构化知识与传统 ML/企业软件；设计离线基准、在线 A/B、golden set、回归套件、LLM 裁判与人评；做受控消融并评估质量/延迟/可靠性/成本。",
+      "specific": "应用 AI 团队、旧金山、客户项目组合；具体客户与行业上下文不外推。"
+    },
+    {
+      "id": "J-AA-09",
+      "grade": "A",
+      "org": "Scale AI",
+      "role": "Frontier Agents Engineer (Forward Deployed Engineering)",
+      "url": "https://job-boards.greenhouse.io/scaleai/jobs/4694861005",
+      "signal": "企业现场架构、集成、部署与运营生产 AI 系统；建设 Agent 运行时/编排/上下文管线/执行服务/工具集成；强调可靠性、可观测、重试、回退、优雅降级与 human-in-the-loop。",
+      "specific": "FDE 团队、旧金山、企业环境与现场交付；安全/合规要求随客户变化。"
+    },
+    {
+      "id": "J-AA-10",
+      "grade": "A",
+      "org": "Databricks",
+      "role": "AI Engineer – Forward Deployed Engineering (AI FDE)",
+      "url": "https://databricks.com/company/careers/open-positions/job?gh_jid=8410762002",
+      "signal": "交付生产级 GenAI/LLM 应用，覆盖 RAG、多 Agent、Text2SQL、微调等；强调生产部署、评估与优化；作为客户技术顾问并影响产品路线。",
+      "specific": "明确要求有行业经验、不面向校招/实习；HuggingFace/LangChain/DSPy、AWS/Azure/GCP、Databricks 平台属于公司栈。"
+    },
+    {
+      "id": "J-AA-11",
+      "grade": "A",
+      "org": "Vercel",
+      "role": "Forward-Deployed Engineer",
+      "url": "https://job-boards.greenhouse.io/vercel/jobs/5778418004",
+      "signal": "为客户构建生产 AI Agent、MCP server 与 Agentic 工作流；使用 TypeScript/React/AI SDK，包含 sandbox/filesystem Agent 模式与 human-in-the-loop 流程。",
+      "specific": "6+ 年工程经验含 2+ 年客户面、伦敦/柏林混合办公、特定技术栈属于该公司岗位条件。"
+    },
+    {
+      "id": "J-AA-12",
+      "grade": "B",
+      "org": "Moonshot (Kimi)",
+      "role": "全球招募公告（方向级）",
+      "url": "https://www.kimi.com/news/kimi-global-hiring",
+      "signal": "公告提到探索下一代 Agent 产品形态、构建把模型转化为生产力的运行时、打造支撑 AI 产品的工程能力；明确不设固定学历/资历门槛。",
+      "specific": "公告未给出逐岗职责正文；只用于佐证方向与检索词，不推断技能栈或级别。"
+    }
+  ],
+  "careerDirections": [
+    {
+      "id": "D1",
+      "title": "执行层深度",
+      "next": [
+        "AA-C07",
+        "AA-C09",
+        "AA-C11",
+        "AA-C12",
+        "AA-C29",
+        "AA-C30"
+      ],
+      "adjacent": "Agent Harness 工程师",
+      "evidence": "能独立定义状态机/恢复语义、工具协议与权限契约，交付通过故障注入与长任务评估的 Harness 组件。",
+      "risk": "只关注框架集成而不理解状态、幂等、恢复与权限底层，会在生产故障中无法定位。",
+      "path": "agent-harness"
+    },
+    {
+      "id": "D2",
+      "title": "平台与基础设施",
+      "next": [
+        "AA-C12",
+        "AA-C15",
+        "AA-C29",
+        "AA-C30",
+        "AA-C31"
+      ],
+      "adjacent": "Agent Infra 工程师",
+      "evidence": "能处理多租户隔离、沙箱/调度、持久化与可观测平台需求，交付 SLO、容量与故障隔离方案。",
+      "risk": "缺少 Linux/分布式/安全基础只学 Agent API，难以承担隔离、租户公平与平台可靠性。",
+      "path": "agent-infra"
+    },
+    {
+      "id": "D3",
+      "title": "应用架构与产品化",
+      "next": [
+        "AA-C01",
+        "AA-C05",
+        "AA-C09",
+        "AA-C16",
+        "AA-C32",
+        "AA-C34"
+      ],
+      "adjacent": "LLM 应用工程师 / 产品工程师",
+      "evidence": "能负责非 Agent 的 LLM 应用链路、成本/体验/交付体系，并主导应用架构演进与跨团队接口。",
+      "risk": "把 Agent 当唯一方案，忽视更简单的 RAG/工作流/规则系统；产品与工程边界模糊。",
+      "path": "llm-app"
+    },
+    {
+      "id": "D4",
+      "title": "检索与知识工程",
+      "next": [
+        "AA-C17",
+        "AA-C18",
+        "AA-C19",
+        "AA-C20",
+        "AA-C21"
+      ],
+      "adjacent": "RAG 与搜索算法工程师",
+      "evidence": "能设计组件级检索实验、索引/重排方案与高质量证据链路，并交付检索质量与生成质量联合评估。",
+      "risk": "只调向量库参数不理解 IR 指标、分块、索引与评估方法，无法定位召回 vs 排序 vs 生成问题。",
+      "path": "rag-search"
+    },
+    {
+      "id": "D5",
+      "title": "模型能力与反馈数据",
+      "next": [
+        "AA-C06",
+        "AA-C10",
+        "AA-C22",
+        "AA-C23",
+        "AA-C35",
+        "AA-C36"
+      ],
+      "adjacent": "大模型后训练/算法工程师",
+      "evidence": "能把线上轨迹与失败样本转化为训练/评估数据，理解模型能力边界与微调 vs 提示/RAG/Agent 的取舍。",
+      "risk": "缺少数学/训练基础与对照实验能力，只把失败堆成数据而无法判断模型能力与脚手架问题。",
+      "path": "posttraining"
+    },
+    {
+      "id": "D6",
+      "title": "评估与安全治理",
+      "next": [
+        "AA-C22",
+        "AA-C23",
+        "AA-C24",
+        "AA-C25",
+        "AA-C26",
+        "AA-C27",
+        "AA-C28"
+      ],
+      "adjacent": "AI 评估与安全工程师",
+      "evidence": "能设计评估科学、红队与安全门禁，独立产出高可信度评测报告与风险治理方案。",
+      "risk": "只做检查表或依赖单一裁判模型，缺乏统计与攻击建模，难以发现基准污染与自适应攻击。",
+      "path": "eval-safety"
+    }
+  ]
+}

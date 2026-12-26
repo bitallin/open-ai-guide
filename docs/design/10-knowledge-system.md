@@ -226,10 +226,10 @@ LLM 应用与知识增强  /learn/apps/
     app.rag.multimodal 多模态与长文档 RAG · 4 单元  ← app.rag.index、core.mm.vlm
     app.rag.agentic Agentic RAG · 4 单元  ← app.prompt.workflow、app.rag.arch
     app.rag.eval 检索与 RAG 评估 · 4 单元  ← app.rag.arch
-    app.rag.production 生产化与治理 · 4 单元  ← app.rag.arch、app.rag.index
+    app.rag.production 生产化与治理 · 5 单元  ← app.rag.arch、app.rag.index
   LLM 应用架构与产品工程  #product
-    app.product.api 模型 API、流式与成本 · 4 单元  ← app.prompt.basics
-    app.product.architecture 应用架构与路由 · 4 单元  ← app.prompt.workflow、app.rag.arch
+    app.product.api 模型 API、流式与成本 · 5 单元  ← app.prompt.basics
+    app.product.architecture 应用架构与路由 · 5 单元  ← app.prompt.workflow、app.rag.arch
     app.product.memory 记忆与用户状态 · 4 单元  ← app.prompt.context、app.product.architecture
     app.product.eval 应用评估与质量门禁 · 4 单元  ← app.product.architecture、app.rag.eval
     app.product.safety 应用安全、隐私与合规 · 4 单元  ← app.prompt.injection、app.product.architecture

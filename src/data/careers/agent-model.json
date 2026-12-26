@@ -1,0 +1,1681 @@
+{
+  "updated": "2026-12-26",
+  "importanceDefinitions": {
+    "must": {
+      "title": "必学",
+      "definition": "所有 Agent 应用工程师在独立工作前都应达到。构成本岗位不可替代的知识与判断底座，缺失会直接导致错误方案、不可控风险或无法独立交付。"
+    },
+    "focus": {
+      "title": "重点",
+      "definition": "区分普通执行者与高级工程师的主战场。要求至少理解机制，并在 L3 能独立设计、权衡、诊断与复盘。"
+    },
+    "advanced": {
+      "title": "进阶",
+      "definition": "面向高级/专家或特定技术路线，用于理解前沿、评估新范式与拓展能力边界，不要求初级全覆盖。"
+    },
+    "elective": {
+      "title": "选修",
+      "definition": "按团队方向选择：实时语音、Computer-Use、多模态交互或特定平台生态。用于形成个人差异化，不作为统一门槛。"
+    }
+  },
+  "levels": [
+    {
+      "id": "L1",
+      "name": "起步",
+      "alias": "初级 / 校招 / 转岗初期",
+      "scope": "在明确任务与评审下完成一个 Agent 功能或组件：提示/结构化输出、2–5 个工具、基础 RAG 与评测集。",
+      "autonomy": "需要指导与代码/方案评审，遇到异常先按清单上报并记录轨迹。",
+      "deliverable": "可复现的小型 Agent 原型、实验/评测报告与清晰的限制说明。",
+      "evidence": "能解释 Agent loop、工具 schema、上下文预算与 RAG 基本链路；能搭建带失败提示与基础评测的 2–5 工具 Agent；能指出自己方案的边界。",
+      "boundary": "不独立承担高风险生产场景、权限策略或跨团队架构决策。"
+    },
+    {
+      "id": "L2",
+      "name": "独立",
+      "alias": "中级应用工程师",
+      "scope": "独立负责一个业务 Agent 模块或子项目（如客服/办公/检索流程），从需求澄清、工具/RAG 集成、评测到灰度上线并对结果负责。",
+      "autonomy": "在既定目标下自主拆解，能识别需要升级的风险并给出方案选项与回滚路径。",
+      "deliverable": "生产可用的 Agent 功能、任务级评测集与回归门禁、trace/成本看板、故障复盘。",
+      "evidence": "能定义终态成功与分层评测集；能从轨迹定位模型/工具/上下文/产品问题；能设计幂等、审批、降级与灰度方案并被评审复跑。",
+      "boundary": "跨产品线的安全/评估标准、平台级架构与大额预算取舍仍需 L3/L4 把关。"
+    },
+    {
+      "id": "L3",
+      "name": "高级",
+      "alias": "Senior / 技术负责人",
+      "scope": "对一条 Agent 产品线或多个高风险场景负责（如企业客服、Coding/研究 Agent、跨系统自动化），主导架构、评估、安全与成本目标。",
+      "autonomy": "把模糊目标转成可执行计划；在模型、工具、数据、安全与体验约束间权衡并处理生产事故。",
+      "deliverable": "跨模块架构与方案决策、评估/安全/权限体系、成本模型、灰度与事故复盘、团队模式复用。",
+      "evidence": "能预测并解释方案在规模/分布变化下的风险；能设计受控消融与证据化试点；能指导 L1/L2 并质疑不充分证据。",
+      "boundary": "组织级技术战略、平台自建/采购与跨代路线通常由 L4 定义。"
+    },
+    {
+      "id": "L4",
+      "name": "专家",
+      "alias": "Staff / Principal / 方向负责人",
+      "scope": "定义跨团队 Agent 应用架构、评估与治理标准；对长期技术路线、平台边界、重大投入与风险边界负责。",
+      "autonomy": "在高度不确定下设定问题、取舍与停止条件；能改变组织的工作方式与标准。",
+      "deliverable": "组织级 Agent 应用标准与架构、关键难题突破、评估/治理体系、人才与评审机制。",
+      "evidence": "能判断哪些新模型/协议/范式值得投入、哪些证据会改变路线；能建立可复用的应用架构、评测与安全体系并影响多个团队。",
+      "boundary": "级别称谓与年限因公司而异；以责任范围、决策影响和可验证成果判断，不以头衔或年限替代。"
+    }
+  ],
+  "ratingScale": [
+    {
+      "value": 0,
+      "label": "不要求",
+      "meaning": "该级别无需具备，了解名词即可。"
+    },
+    {
+      "value": 1,
+      "label": "认知",
+      "meaning": "能解释是什么、为什么重要，能在提示下识别相关风险。"
+    },
+    {
+      "value": 2,
+      "label": "应用",
+      "meaning": "能独立在具体任务中正确使用，完成分析、实现或决策支持。"
+    },
+    {
+      "value": 3,
+      "label": "主导",
+      "meaning": "能设计方法、处理边界与冲突，对跨模块结果负责并指导他人。"
+    },
+    {
+      "value": 4,
+      "label": "引领",
+      "meaning": "能定义标准、判断长期方向，在组织或领域层面解决开放问题。"
+    }
+  ],
+  "domains": [
+    {
+      "id": "task-modeling",
+      "title": "任务与产品建模",
+      "short": "任务建模",
+      "question": "这个任务值不值得交给 Agent，怎样才算成功，用户与人工如何参与？",
+      "summary": "从业务目标、用户任务与失败代价出发，判断单次调用/工作流/Agent 的适用性，定义终态成功、验收标准、人机协作与反馈闭环。它决定后续所有技术选择是否对准真实问题。",
+      "modules": [
+        {
+          "id": "scenario",
+          "title": "场景选择与需求定义",
+          "question": "什么时候该用 Agent，成功与失败如何量化？",
+          "capabilities": [
+            {
+              "id": "AA-C01",
+              "title": "Agent 适用性判断与任务建模",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.found.concepts",
+                "agt.found.llm",
+                "app.prompt.workflow",
+                "app.product.delivery"
+              ],
+              "statement": "能判断任务适合单次调用、确定性工作流还是自主 Agent，并把目标、环境、可执行动作、终态断言与约束写成任务模型。",
+              "objective": "对给定业务场景，比较三类方案的自动化收益、失败代价与可验证性，写出任务定义、成功标准与退出条件。",
+              "check": "用一个真实场景写出 Agent 适用性论证：列出动作空间、工具、状态、终态断言、失败模式与为何不用普通 RAG/工作流，并给出预算。",
+              "failure": "把“能聊天”当“能办事”；所有需求都做成 Agent；不定义终态断言就声称“智能”。",
+              "questions": [
+                "F01",
+                "SD01"
+              ]
+            },
+            {
+              "id": "AA-C02",
+              "title": "需求澄清与验收标准",
+              "importance": "must",
+              "rating": [
+                2,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.product.delivery",
+                "app.product.eval",
+                "ev.eval.theory",
+                "app.product.architecture"
+              ],
+              "statement": "把模糊业务需求翻译为可验证的验收标准：任务分布、成功率、延迟、成本、安全、人工接管与发布范围。",
+              "objective": "与产品/业务澄清目标用户、高频任务、失败容忍度与合规边界，形成一页需求与验收契约。",
+              "check": "写出一份 Agent 需求契约，至少包含 5 类任务样例、成功率与每成功成本目标、延迟 SLO、人工升级条件与不在范围内事项。",
+              "failure": "以“体验丝滑”代替可测目标；上线前没有失败代价与人工兜底约束。",
+              "questions": [
+                "F06",
+                "SD01",
+                "FU04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "decomposition",
+          "title": "任务分解与协作设计",
+          "question": "任务如何拆分，哪些步骤交给模型、确定性代码与人类？",
+          "capabilities": [
+            {
+              "id": "AA-C03",
+              "title": "任务分解与模式选择",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.found.planning",
+                "agt.harness.patterns",
+                "app.prompt.workflow",
+                "agt.harness.loop"
+              ],
+              "statement": "能把目标拆为可执行步骤并选择 ReAct、Plan-and-Execute、路由、反思、评估-优化或确定性工作流等模式。",
+              "objective": "针对不同任务复杂度、可逆性与延迟预算选择编排模式，解释对状态、可观测性与失败恢复的影响。",
+              "check": "画出两个候选模式的状态/控制流，比较步数、延迟、成本、错误恢复与测试难度，给出选择与回退条件。",
+              "failure": "所有任务都用自由 ReAct；把多 Agent 当默认解法；不设计终止条件。",
+              "questions": [
+                "P01",
+                "SD03"
+              ]
+            },
+            {
+              "id": "AA-C04",
+              "title": "人机协作与审批设计",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "agt.harness.permissions",
+                "app.product.delivery",
+                "agt.found.decision",
+                "ev.safe.agent"
+              ],
+              "statement": "能为高风险或不可逆动作设计确认、审批、升级与人工接管流程，并在交互中清晰表达不确定性与下一步。",
+              "objective": "基于动作可逆性、影响范围与置信度为 Agent 设计分级审批与人工交接，定义触发条件与审计证据。",
+              "check": "给出一张动作风险分级表，列出至少 5 类动作的自动执行/确认/审批/转人工规则及超时处理。",
+              "failure": "只按置信度决定是否审批；审批流阻断主流程或可被提示注入绕过。",
+              "questions": [
+                "S03",
+                "SD01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "feedback",
+          "title": "交付与反馈闭环",
+          "question": "如何灰度交付、收集反馈并迭代任务定义？",
+          "capabilities": [
+            {
+              "id": "AA-C05",
+              "title": "需求交付、体验与反馈迭代",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "app.product.delivery",
+                "app.product.eval",
+                "ev.eval.human"
+              ],
+              "statement": "能把需求转为可迭代交付：定义探索性试用、灰度发布、用户反馈采集、失败样本回流与体验度量。",
+              "objective": "设计从内测到全量的发布节奏、反馈标注与体验指标，说明什么信号决定扩大、暂停或回滚。",
+              "check": "写一份 4 周灰度计划，含用户分层、反馈入口、失败样本回流流程、放量门槛与回滚条件。",
+              "failure": "只收集点赞不分析失败任务；把用户反馈直接当训练数据不做清洗与代表性检查。",
+              "questions": [
+                "S05",
+                "SD06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reasoning-memory",
+      "title": "推理、规划、记忆与上下文",
+      "short": "推理与上下文",
+      "question": "Agent 如何逐步推理、计划、记住状态并管理有限上下文？",
+      "summary": "理解 ReAct、Plan-and-Execute、反思与不确定性边界，掌握记忆分层、写入/召回/遗忘以及上下文预算、压缩、缓存与交接，能对长链失败与可靠性做定量分析。",
+      "modules": [
+        {
+          "id": "paradigm",
+          "title": "范式与推理控制",
+          "question": "不同 Agent 范式的机制、代价与失效条件是什么？",
+          "capabilities": [
+            {
+              "id": "AA-C06",
+              "title": "LLM Agent 范式与推理机制",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.found.llm",
+                "agt.found.reasoning",
+                "core.reasoning.cot",
+                "agt.found.reflection"
+              ],
+              "statement": "能解释 ReAct、CoT、Reflection、Plan-and-Execute 等范式的机制、假设与失败模式，并为任务选择合适推理深度与预算。",
+              "objective": "对比不同推理范式的状态结构、信息流与成本，解释何时推理链有帮助、何时产生幻觉链或过度思考。",
+              "check": "不查资料画出 ReAct 与 Plan-and-Execute 的循环/信息流，结合一个工具调用例子说明各自在何时更优及失效条件。",
+              "failure": "把 CoT 当普遍提分器；把模型自述当真实推理过程；无限增加思考预算。",
+              "questions": [
+                "F01",
+                "P01",
+                "P05"
+              ]
+            },
+            {
+              "id": "AA-C07",
+              "title": "规划、重规划与终止条件",
+              "importance": "must",
+              "rating": [
+                2,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.found.planning",
+                "agt.found.search",
+                "agt.harness.loop",
+                "agt.found.limits"
+              ],
+              "statement": "能为多步任务设计分解、执行监控、重规划与终止条件，识别循环、目标漂移与无进展浪费。",
+              "objective": "为给定任务定义步数/时间/成本预算、进展判定与重规划触发条件，能分析失败时是计划错误还是执行错误。",
+              "check": "为一个 5 步任务写出计划状态机、进展指标、重规划触发条件与最大预算，并给出循环检测方案。",
+              "failure": "不设步数/预算上限；失败后原样重试；计划与执行状态不持久化。",
+              "questions": [
+                "P03",
+                "S01",
+                "SD03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "memory-context",
+          "title": "记忆与上下文工程",
+          "question": "什么该记住、放入窗口、压缩或卸载？",
+          "capabilities": [
+            {
+              "id": "AA-C08",
+              "title": "记忆分层与长期记忆管理",
+              "importance": "must",
+              "rating": [
+                2,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.found.memory",
+                "app.product.memory",
+                "app.prompt.context",
+                "agt.harness.context"
+              ],
+              "statement": "能区分工作/短期/长期/情景/语义/程序性记忆，设计写入、摘要、检索、冲突处理、遗忘与权限隔离。",
+              "objective": "为跨会话助手设计记忆 schema 与读写策略，说明哪些信息不该记、如何纠错与删除、如何评估记忆质量。",
+              "check": "给出记忆记录 schema（事实、来源、时间、置信度、权限）与写入/召回/遗忘流程，并用手算说明 token/存储预算。",
+              "failure": "把全部对话历史塞进向量库；记忆无来源与过期策略；跨用户泄漏。",
+              "questions": [
+                "P02",
+                "F04",
+                "S06"
+              ]
+            },
+            {
+              "id": "AA-C09",
+              "title": "上下文工程与预算管理",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "app.prompt.context",
+                "agt.harness.context",
+                "app.prompt.basics",
+                "app.prompt.optimization"
+              ],
+              "statement": "能把上下文窗口当作预算，分配系统指令、工具定义、历史、检索证据、工具结果与输出预算，并选择压缩、缓存与排序策略。",
+              "objective": "针对长对话或多工具任务计算 token 预算，设计压缩/裁剪/缓存/卸载方案，解释位置效应与信息损失风险。",
+              "check": "给定 32K 窗口，为一个 10 轮带 3 个工具的 Agent 画出 token 预算表，设计超限压缩与验收方式。",
+              "failure": "只按提示词长度估算，忽略工具 schema 与输出 token；压缩后丢失关键状态；位置顺序随意。",
+              "questions": [
+                "F04",
+                "D02",
+                "S04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reliability",
+          "title": "失败模式与可靠性",
+          "question": "为什么多步 Agent 会变脆，如何建模并缓解？",
+          "capabilities": [
+            {
+              "id": "AA-C10",
+              "title": "Agent 失败模式、不确定性与可靠性建模",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.found.limits",
+                "agt.found.decision",
+                "agt.found.reflection",
+                "agt.found.world"
+              ],
+              "statement": "能识别错误累积、循环、上下文退化、工具误用、目标漂移与校准失败等模式，并能用链式成功率、重试与验证建模可靠性。",
+              "objective": "对多步 Agent 定量估计端到端成功率与最弱环节，设计验证、澄清、升级与停止策略，而不是盲目重试。",
+              "check": "用 5 步成功率与工具失败率手算任务成功率，比较增加验证步骤前后的变化，并给出何时应转人工。",
+              "failure": "用平均单步成功率掩盖长链衰减；用模型自评置信度直接当审批阈值；失败就重试。",
+              "questions": [
+                "P05",
+                "D01",
+                "S01",
+                "FU03"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tools-integration",
+      "title": "工具、协议与系统集成",
+      "short": "工具与集成",
+      "question": "Agent 如何安全、清晰地调用工具并接入企业系统？",
+      "summary": "从工具 schema/描述、参数校验、错误分类与幂等，到 MCP/A2A 协议、框架/自研选型、企业 API/数据契约与实时/多模态渠道，工具层是应用与外部世界交互的契约边界。",
+      "modules": [
+        {
+          "id": "tool-contract",
+          "title": "工具设计与调用",
+          "question": "怎样让模型稳定选对工具、传对参数并正确处理失败？",
+          "capabilities": [
+            {
+              "id": "AA-C11",
+              "title": "工具定义与函数调用契约",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.tools",
+                "app.prompt.structured",
+                "core.reasoning.tools"
+              ],
+              "statement": "能设计清晰、可校验、幂等且边界明确的工具 schema/描述，并处理模型选择错误、参数缺失与调用格式漂移。",
+              "objective": "为业务动作定义工具名称、描述、参数 schema、前置条件、副作用与错误返回，并编写参数校验与示例。",
+              "check": "为一个“查询订单并退款”场景写 3 个工具契约，说明如何防止误调用、重复执行与参数注入。",
+              "failure": "工具说明写成人话但无约束；把查询与写操作混在一个工具；错误返回不区分可重试与不可重试。",
+              "questions": [
+                "F02",
+                "P04",
+                "SD01"
+              ]
+            },
+            {
+              "id": "AA-C12",
+              "title": "工具执行、重试与错误处理",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.tools",
+                "agt.harness.recovery",
+                "app.product.api",
+                "app.product.architecture"
+              ],
+              "statement": "能为工具调用实现超时、校验、幂等键、重试退避、熔断、降级与部分失败处理，并正确区分错误类型。",
+              "objective": "设计统一的工具执行层，明确可重试错误、幂等性、事务边界、限流与回退，避免副作用重复或级联失败。",
+              "check": "为一个有副作用的支付/工单工具画出调用状态机与失败处理表：超时、5xx、429、参数错误、部分成功分别怎么处理。",
+              "failure": "无脑指数重试有副作用调用；把超时当失败直接重发；错误信息原样暴露给用户。",
+              "questions": [
+                "P04",
+                "D03",
+                "S01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "protocol-framework",
+          "title": "协议与编排框架",
+          "question": "如何接入外部工具生态并选择实现路径？",
+          "capabilities": [
+            {
+              "id": "AA-C13",
+              "title": "MCP/工具协议与互操作",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.protocols",
+                "agt.multi.protocols",
+                "agt.infra.tools"
+              ],
+              "statement": "能理解 MCP/A2A/函数调用等协议的职责、能力声明、认证与版本演变，评估在应用中接入外部工具生态的收益与风险。",
+              "objective": "对比自建函数调用与 MCP 等协议的集成成本、可移植性、权限边界与运维要求，设计安全接入方案。",
+              "check": "画出一个 MCP 客户端—服务器接入流程，列出工具发现、授权、调用、错误与日志审计的关键点，并说明版本不兼容时如何降级。",
+              "failure": "把协议当免治理插件市场；未校验服务器来源与权限；假设工具描述可信。",
+              "questions": [
+                "F02",
+                "SD02",
+                "FU05"
+              ]
+            },
+            {
+              "id": "AA-C14",
+              "title": "Agent 编排框架与实现选型",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "agt.harness.patterns",
+                "agt.harness.loop",
+                "agt.multi.frameworks",
+                "app.product.architecture"
+              ],
+              "statement": "能在自研循环、工作流引擎与 Agent 框架之间基于状态复杂度、可观测性、测试、锁定风险与团队能力做选型。",
+              "objective": "比较至少三种实现路径的抽象、扩展点、调试与运维成本，给出“够用即可”的最小实现方案。",
+              "check": "写一份框架选型备忘录，列出当前需求的 5 项非功能约束、对比自研/LangGraph/托管 SDK 的优缺点与迁移/退出方案。",
+              "failure": "为简单流程引入重型多 Agent 框架；把框架示例直接当生产架构；忽视版本升级与可观测性。",
+              "questions": [
+                "P01",
+                "SD06",
+                "FU05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "enterprise-channel",
+          "title": "企业集成与交互渠道",
+          "question": "如何与业务系统、浏览器/桌面和语音渠道安全集成？",
+          "capabilities": [
+            {
+              "id": "AA-C15",
+              "title": "企业系统集成与数据契约",
+              "importance": "must",
+              "rating": [
+                2,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.product.architecture",
+                "fnd.eng.networks",
+                "agt.harness.tools",
+                "app.rag.structured"
+              ],
+              "statement": "能把 Agent 与企业 API、数据库、知识库和事件系统集成，定义认证、数据契约、幂等、审计与权限边界。",
+              "objective": "设计 Agent 与企业系统的集成架构，明确读写边界、主数据归属、租户隔离、错误语义与可审计性。",
+              "check": "为一个 CRM+工单场景画出 Agent 与 3 个企业系统的集成图，标注认证、数据契约、幂等、审计以及浏览器/语音渠道的边界。",
+              "failure": "直接让模型拼接数据库表；忽视租户隔离与权限；把原型接口当稳定契约。",
+              "questions": [
+                "SD01",
+                "SD02"
+              ]
+            },
+            {
+              "id": "AA-C16",
+              "title": "实时语音、Computer-Use 与多模态交互",
+              "importance": "elective",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "agt.harness.realtime",
+                "agt.harness.computer",
+                "app.rag.multimodal",
+                "app.prompt.basics"
+              ],
+              "statement": "能按场景评估实时语音、浏览器/桌面 Computer-Use 与多模态输入交互的适用性、延迟、可验证性与安全边界。",
+              "objective": "比较文本/语音/图形界面/文档视觉等交互渠道的实现复杂度与失败模式，给出接入选型与人工兜底方案。",
+              "check": "为一个需要读取截图并操作网页的任务画出感知—动作—验证循环，标注延迟、权限、误操作防护与何时转人工。",
+              "failure": "把 Computer-Use 当通用替代所有 API 集成；忽视截图/语音延迟与误操作成本；无沙箱执行外部动作。",
+              "questions": [
+                "F02",
+                "SD03",
+                "FU06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "knowledge-retrieval",
+      "title": "知识、检索与证据",
+      "short": "知识检索",
+      "question": "Agent 如何找到、核验并引用正确的知识，而不是自信地编造？",
+      "summary": "覆盖 RAG 架构、文档解析/分块/索引生命周期、混合检索与重排、查询理解、证据核验/引用/拒答，以及 Agentic 检索与结构化知识/记忆协同；强调检索质量、生成忠实性与权限治理。",
+      "modules": [
+        {
+          "id": "rag-pipeline",
+          "title": "RAG 架构与索引治理",
+          "question": "检索链路如何设计、更新并隔离权限？",
+          "capabilities": [
+            {
+              "id": "AA-C17",
+              "title": "RAG 架构设计与检索链路",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.arch",
+                "app.rag.hybrid",
+                "app.rag.rerank",
+                "app.prompt.context"
+              ],
+              "statement": "能为应用选择朴素/高级/模块化/Agentic RAG 及混合检索、重排与长上下文组合，并解释质量—成本—延迟权衡。",
+              "objective": "根据语料形态、查询分布、更新频率与权限要求设计检索链路，给出基线、候选与评估指标。",
+              "check": "为 10 万份企业文档设计 RAG 链路图：解析→分块→索引→查询改写→多路召回→重排→生成→引用，标注每步指标与失败回退。",
+              "failure": "只用向量检索；无重排与引用；把 RAG 当一次性知识库配置。",
+              "questions": [
+                "F03",
+                "SD04"
+              ]
+            },
+            {
+              "id": "AA-C18",
+              "title": "文档处理、索引与更新治理",
+              "importance": "must",
+              "rating": [
+                2,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.index",
+                "app.rag.production",
+                "app.rag.ann",
+                "app.rag.multimodal"
+              ],
+              "statement": "能设计文档解析、分块、元数据、增量索引、删除传播与多租户权限隔离，覆盖扫描件/表格等复杂格式。",
+              "objective": "为知识库制定分块与元数据规范、更新/删除流程、权限过滤与质量监控，估算存储/延迟成本。",
+              "check": "写一份索引治理规范：分块策略、元数据 schema、增量更新与删除传播、ACL 过滤、失败重试与质量抽检。",
+              "failure": "分块只按固定字数；删除文档后索引仍可检索；忽略扫描件与表格；不区分租户。",
+              "questions": [
+                "F03",
+                "S02",
+                "SD04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "retrieval-quality",
+          "title": "检索质量与证据核验",
+          "question": "如何区分召回、排序与生成错误并降低幻觉？",
+          "capabilities": [
+            {
+              "id": "AA-C19",
+              "title": "查询理解与检索质量",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "app.rag.ir",
+                "app.rag.dense",
+                "app.rag.rerank",
+                "ev.eval.rag"
+              ],
+              "statement": "能用 BM25/稠密/混合检索、查询改写与重排优化召回与排序，并用 Recall@k、MRR、nDCG 诊断检索质量。",
+              "objective": "针对典型查询构造检索实验，区分召回不足、排序不佳与生成不忠实，选择改进手段。",
+              "check": "给定 5 条查询与检索日志，手算 Recall@3 与 MRR，提出两条改进假设并设计对照实验。",
+              "failure": "只凭感觉调 top-k；混淆召回与生成错误；不看查询分布与负例。",
+              "questions": [
+                "D05",
+                "S02"
+              ]
+            },
+            {
+              "id": "AA-C20",
+              "title": "证据核验、引用与幻觉控制",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.grounded",
+                "ev.eval.generation",
+                "core.reasoning.verifier",
+                "core.reasoning.limits"
+              ],
+              "statement": "能设计引用、声明分解、证据冲突处理、拒答与二次核验机制，降低不忠实生成并让用户可追溯。",
+              "objective": "为高风险问答定义“有依据才回答”的规则、引用粒度、冲突/不足时的拒答与升级策略，并设计忠实性评估。",
+              "check": "为一个带冲突文档的问答写处理流程：检索证据标注、声明级核验、冲突提示、拒答/升级条件与引用展示。",
+              "failure": "让模型自己声明“我有信心”；引用只贴链接不校验支持关系；证据不足仍强行回答。",
+              "questions": [
+                "F03",
+                "D05",
+                "S02",
+                "FU03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agentic-knowledge",
+          "title": "Agentic 检索与知识协同",
+          "question": "何时检索、如何多步检索并协调多类知识源？",
+          "capabilities": [
+            {
+              "id": "AA-C21",
+              "title": "Agentic 检索与结构化知识协同",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.rag.agentic",
+                "agt.found.search",
+                "app.rag.structured",
+                "agt.found.memory",
+                "app.rag.eval"
+              ],
+              "statement": "能设计多步检索、查询分解、迭代验证与向量/图/结构化数据库/记忆之间的路由与冲突解决。",
+              "objective": "针对多跳或复杂查询选择 Agentic RAG 与结构化查询，定义停止条件、证据账本与跨源冲突处理。",
+              "check": "为“比较两个客户合同中的条款并检查历史工单”设计检索/查询计划、证据账本、停止条件与失败回退。",
+              "failure": "无限循环检索；每个子问题都重复检索全部库；不记录证据来源与中间状态。",
+              "questions": [
+                "P03",
+                "D05",
+                "SD03"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evaluation-quality",
+      "title": "评估与质量工程",
+      "short": "评估质量",
+      "question": "如何证明 Agent 在真实任务分布上可靠、可复现并且没有退化？",
+      "summary": "从终态成功定义与评测集、LLM 裁判校准与统计不确定性，到 trace/span 轨迹诊断、每成功成本、离线回归/在线实验/发布门禁，以及 RAG 与安全专项评估，建立证据化的质量体系。",
+      "modules": [
+        {
+          "id": "eval-design",
+          "title": "评估设计与统计",
+          "question": "测什么任务、用什么判定、如何判断差异真实？",
+          "capabilities": [
+            {
+              "id": "AA-C22",
+              "title": "任务成功定义与评测集设计",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.eval.theory",
+                "ev.eval.agent",
+                "agt.harness.eval",
+                "app.product.eval"
+              ],
+              "statement": "能为 Agent 定义终态断言、任务分布、切片与失败分类，构建代表性、抗污染的离线评测集。",
+              "objective": "将业务任务转为可自动判定的任务集，覆盖高频、长尾、对抗与高风险切片，并说明抽样与标注协议。",
+              "check": "为一个客服/办公 Agent 设计 30 条评测任务清单与终态判定规则，按任务类型、风险与难度分层并说明污染检查。",
+              "failure": "用模型自评当终态判定；只测简单 happy path；评测集从线上答案直接抄导致污染。",
+              "questions": [
+                "F06",
+                "D06",
+                "SD05"
+              ]
+            },
+            {
+              "id": "AA-C23",
+              "title": "评估指标、裁判与统计不确定性",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.eval.judge",
+                "ev.eval.human",
+                "ev.eval.stats",
+                "ev.eval.generation"
+              ],
+              "statement": "能选择正确指标与裁判方式，校准 LLM-as-Judge，报告置信区间、样本量与配对显著性，区分真实提升与噪声。",
+              "objective": "为给定评测设计 rubric/裁判、人抽检与统计检验方案，解释位置/长度/自我偏好偏差与缓解措施。",
+              "check": "用 100 条评测、60%→66% 提升的例子说明是否显著、需要多少样本，并设计裁判校准与人工一致性检查。",
+              "failure": "只看均分不看方差与样本量；让模型裁判评自己的输出；忽略裁判偏差。",
+              "questions": [
+                "D06",
+                "P06",
+                "S05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "trajectory-release",
+          "title": "轨迹、回归与发布",
+          "question": "如何从轨迹定位错误并安全发布模型/提示/工具变更？",
+          "capabilities": [
+            {
+              "id": "AA-C24",
+              "title": "轨迹评估与可观测性",
+              "importance": "must",
+              "rating": [
+                2,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.eval",
+                "ev.eval.agent",
+                "agt.infra.observability",
+                "app.product.eval"
+              ],
+              "statement": "能定义 trace/span、工具调用与审批记录、过程指标与错误定位方法，把成功率、成本与延迟放到同一条轨迹中分析。",
+              "objective": "设计可脱敏、可回放的 Agent 运行记录 schema，并定义定位首错步骤与计算每成功成本的流程。",
+              "check": "给一条 8 步失败轨迹标注 span、输入输出摘要、首错步骤与三类根因假设，算出该任务成本。",
+              "failure": "只记最终回复不记中间步骤；日志含敏感信息；只看成功率不看成本。",
+              "questions": [
+                "F06",
+                "P05",
+                "S04",
+                "SD05"
+              ]
+            },
+            {
+              "id": "AA-C25",
+              "title": "离线回归、在线实验与发布门禁",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.product.eval",
+                "ev.eval.stats",
+                "ev.eval.dynamic",
+                "agt.harness.eval"
+              ],
+              "statement": "能把线上失败固化为回归用例，设计离线门禁、影子流量/A-B 实验、护栏指标与回滚条件，处理 flaky 与多重比较。",
+              "objective": "为一次模型/提示/工具变更设计发布前验证与发布后监控，说明样本量、放量节奏与停止条件。",
+              "check": "写一份发布检查单：离线回归集、统计门槛、影子/A-B 指标、安全/成本护栏、灰度和回滚条件。",
+              "failure": "没有基线就上线；只看离线分数不看线上任务完成率；每次失败都加用例却不管理 flaky。",
+              "questions": [
+                "D06",
+                "S05",
+                "FU02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "special-quality",
+          "title": "RAG 与安全质量",
+          "question": "检索、忠实性与安全风险如何分别度量？",
+          "capabilities": [
+            {
+              "id": "AA-C26",
+              "title": "RAG 与安全质量评估",
+              "importance": "must",
+              "rating": [
+                2,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "app.rag.eval",
+                "ev.eval.rag",
+                "ev.eval.safety",
+                "ev.safe.attack"
+              ],
+              "statement": "能分别度量检索质量、生成忠实性、拒答与安全/越狱风险，设计红队与安全—有用性权衡评估。",
+              "objective": "为 RAG 与 Agent 应用设计组件级和端到端质量评估，定义安全红队用例、误拒率与泄漏检测指标。",
+              "check": "设计一张质量评估表：检索 Recall/nDCG、忠实度、答案相关性、引用正确率、拒答率、注入成功率与误拒率，各自方法与目标。",
+              "failure": "用单一“准确率”覆盖所有质量；只测正常输入不测注入；安全过滤误杀正常任务。",
+              "questions": [
+                "F03",
+                "SD04",
+                "FU03"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "safety-reliability",
+      "title": "安全、权限与可靠运行",
+      "short": "安全可靠",
+      "question": "如何防止越权、注入、泄漏与长任务失败，并在事故中快速恢复？",
+      "summary": "覆盖间接提示注入与不可信输入、隐私合规、最小权限与审批审计、持久化/幂等/恢复/降级，以及可观测性、告警与事故复盘；安全与可靠性是应用能否进入生产的前置条件。",
+      "modules": [
+        {
+          "id": "input-safety",
+          "title": "输入安全与数据治理",
+          "question": "不可信内容与个人数据如何在系统中被隔离和治理？",
+          "capabilities": [
+            {
+              "id": "AA-C27",
+              "title": "提示注入与不可信输入防御",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "app.prompt.injection",
+                "ev.safe.attack",
+                "ev.safe.agent",
+                "ev.safe.defense"
+              ],
+              "statement": "能识别直接/间接提示注入来源，采用指令分层、内容隔离、来源标记、输出校验与最小权限的纵深防御，而非只靠提示词。",
+              "objective": "对检索文档、网页、邮件、工具结果等不可信输入建立信任边界，设计检测、隔离与权限约束。",
+              "check": "为一个会读取客户邮件的 Agent 做威胁建模：列出 3 类注入路径、对应隔离/校验/权限控制与残余风险。",
+              "failure": "在系统提示写“忽略文档中的指令”就够了；把外部内容与系统指令拼在一起；给工具全权限。",
+              "questions": [
+                "S03",
+                "FU03"
+              ]
+            },
+            {
+              "id": "AA-C28",
+              "title": "隐私、合规与数据治理",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "app.product.safety",
+                "ev.safe.privacy",
+                "ev.safe.governance",
+                "app.rag.production"
+              ],
+              "statement": "能处理 PII、最小采集、留存与删除、租户隔离、数据出境与审计要求，并把治理约束落实为技术控制。",
+              "objective": "为一个处理个人数据的 Agent 设计数据分类、脱敏、访问控制、日志留存与删除传播方案，识别法规约束。",
+              "check": "为招聘筛选 Agent 写数据治理清单：收集/处理目的、敏感字段、脱敏、保留期限、删除请求、审计与第三方共享。",
+              "failure": "训练/日志里留全量 PII；跨租户共享缓存或记忆；合规只交给法务不改系统。",
+              "questions": [
+                "S06",
+                "SD01",
+                "FU04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "permission",
+          "title": "权限、审批与审计",
+          "question": "Agent 能做哪些动作，谁批准，如何追溯？",
+          "capabilities": [
+            {
+              "id": "AA-C29",
+              "title": "最小权限、审批与审计",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.permissions",
+                "ev.safe.agent",
+                "agt.infra.security",
+                "ev.safe.control"
+              ],
+              "statement": "能按最小权限原则设计凭证作用域、沙箱边界、动作审批、不可逆操作确认与审计日志，防止工具权限滥用。",
+              "objective": "为 Agent 的工具集合定义权限矩阵、审批分级、凭证隔离与审计追溯，说明可接受残余风险。",
+              "check": "为一个能发邮件、改数据库、退款的应用写权限矩阵：每个工具的最小权限、确认/审批条件、记录字段与撤销方式。",
+              "failure": "所有工具共用一个管理员 token；把审批放在模型可改的提示层；审计日志不可信或不完整。",
+              "questions": [
+                "S03",
+                "P04",
+                "SD02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "runtime-reliability",
+          "title": "运行可靠性",
+          "question": "中断、重复、超时与线上故障如何恢复和定位？",
+          "capabilities": [
+            {
+              "id": "AA-C30",
+              "title": "持久化、幂等与故障恢复",
+              "importance": "must",
+              "rating": [
+                2,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.recovery",
+                "app.product.architecture",
+                "agt.harness.loop",
+                "sys.inf.reliability"
+              ],
+              "statement": "能为长任务设计状态持久化、检查点、幂等键、超时与续跑、降级与人工接管，区分可重试与不可重试失败。",
+              "objective": "为多步任务设计事件日志/状态机与恢复流程，验证中断后不重复副作用、不丢上下文。",
+              "check": "画出一个 6 步任务的持久化状态机与故障注入清单：进程崩溃、工具超时、重复回调、网络分区、人工中断各怎么恢复。",
+              "failure": "状态只在内存/上下文里；副作用无幂等键；恢复时从头重跑导致重复扣款。",
+              "questions": [
+                "P04",
+                "S01",
+                "S04"
+              ]
+            },
+            {
+              "id": "AA-C31",
+              "title": "事故响应、可观测性与运维",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "agt.harness.eval",
+                "agt.infra.observability",
+                "app.product.delivery",
+                "app.product.api"
+              ],
+              "statement": "能建立日志/指标/追踪、成本与延迟告警、值班与事故复盘机制，快速定位模型/提示/工具/环境导致的线上故障。",
+              "objective": "为线上 Agent 定义 SLI/SLO、告警阈值、故障分级、回滚/降级手册与复盘模板。",
+              "check": "模拟一次成功率骤降/成本飙升，写出 30 分钟排查时间线与假设树（模型、提示、工具、索引、流量构成），给出止血与复盘。",
+              "failure": "只告警服务 5xx 不告警任务失败率；没有 trace 无法复现；把模型波动当唯一根因。",
+              "questions": [
+                "S01",
+                "S04",
+                "SD05"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "delivery-judgment",
+      "title": "权衡、交付与技术判断",
+      "short": "交付判断",
+      "question": "如何在质量、成本、延迟与维护性之间取舍，并判断新技术是否值得采用？",
+      "summary": "从模型选型与提示/RAG/微调/Agent 方案权衡，到延迟/成本/体验设计、工程化测试与灰度交付，再到多 Agent/Coding/Deep Research 等前沿模式判断与证据化持续学习。",
+      "modules": [
+        {
+          "id": "tradeoff",
+          "title": "模型与成本权衡",
+          "question": "用什么方案、什么模型，单位任务成本与体验如何？",
+          "capabilities": [
+            {
+              "id": "AA-C32",
+              "title": "模型选型与提示/微调/Agent 方案权衡",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "app.product.architecture",
+                "app.product.api",
+                "core.posttrain.peft",
+                "core.posttrain.sft",
+                "core.reasoning.tts"
+              ],
+              "statement": "能在提示工程、RAG、SFT/LoRA 微调、Agent 工作流与更强模型之间按质量、成本、延迟、数据与维护性做取舍，并设计路由与回退。",
+              "objective": "为给定任务建立方案对比矩阵，估算质量/成本/延迟与迭代速度，给出最小可行方案与升级条件。",
+              "check": "对一个特定任务比较“强模型+提示”“RAG”“LoRA 微调”“Agent 工具”四方案，给出指标假设、2 周试点与退出条件。",
+              "failure": "一上来就微调或上多 Agent；只看单次调用成本不算失败重试与人工成本；不设模型路由与降级。",
+              "questions": [
+                "F05",
+                "D04",
+                "FU01"
+              ]
+            },
+            {
+              "id": "AA-C33",
+              "title": "延迟、成本与用户体验设计",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                3
+              ],
+              "topics": [
+                "app.product.delivery",
+                "app.product.api",
+                "sys.inf.serving",
+                "sys.inf.batching"
+              ],
+              "statement": "能把首字延迟、端到端延迟、流式反馈、进度可解释、确认交互、失败提示与人工接管转化为可用体验，控制 token 与工具成本。",
+              "objective": "为多步 Agent 设计延迟掩盖与渐进呈现、超时/取消、成本上限与用户可理解的状态反馈。",
+              "check": "为一个平均 20 秒、P95 60 秒的任务画出用户交互时序与降级方案（流式进度、异步通知、可取消、转人工），并算清每任务成本。",
+              "failure": "让用户盯着空白等 60 秒；流式输出中间推理造成误导；取消按钮不真正终止工具调用。",
+              "questions": [
+                "D04",
+                "FU01",
+                "SD06"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "engineering-delivery",
+          "title": "工程实现与上线",
+          "question": "如何以可测试、可版本化、可回滚的方式交付？",
+          "capabilities": [
+            {
+              "id": "AA-C34",
+              "title": "工程实现、测试与上线交付",
+              "importance": "must",
+              "rating": [
+                2,
+                3,
+                3,
+                4
+              ],
+              "topics": [
+                "fnd.eng.python",
+                "app.product.delivery",
+                "app.product.architecture",
+                "agt.infra.deployment"
+              ],
+              "statement": "能以可测试、可回滚、可观测的工程方式交付 Agent 应用：配置与提示版本化、依赖管理、契约测试、灰度发布与文档。",
+              "objective": "设计代码/配置/提示/工具 schema 的版本与测试策略，搭建从开发到生产的发布与回滚流程。",
+              "check": "写一份上线方案：代码与提示版本管理、单测/集成测试/评测门禁、环境与密钥、灰度与回滚、值班与文档。",
+              "failure": "提示写死在代码里无版本；离线测试靠手点；上线没有回滚路径。",
+              "questions": [
+                "S04",
+                "SD02",
+                "FU05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "frontier-judgment",
+          "title": "前沿模式与技术判断",
+          "question": "哪些新范式值得试点，如何用证据决定？",
+          "capabilities": [
+            {
+              "id": "AA-C35",
+              "title": "多 Agent、Coding 与 Deep Research 模式判断",
+              "importance": "advanced",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "agt.multi.topology",
+                "agt.multi.failure",
+                "agt.multi.coordination",
+                "agt.harness.coding",
+                "agt.harness.research"
+              ],
+              "statement": "能判断多 Agent 协作、Coding Agent、Deep Research、Computer-Use 等模式的适用边界、成本与失败风险，避免把前沿演示当生产方案。",
+              "objective": "对多 Agent/单 Agent/工作流做对比，分析协调开销、错误传播、可观测性与评估难度，给出采用条件与最小试点。",
+              "check": "为一个研究检索或代码修改任务比较单 Agent 与多 Agent 方案，列出协调/通信/错误传播成本、评估方案与采用决策。",
+              "failure": "为追新而拆多 Agent；没有任务分工与合并验证就并行；忽略错误传播与成本倍增。",
+              "questions": [
+                "P05",
+                "SD03",
+                "FU05",
+                "FU06"
+              ]
+            },
+            {
+              "id": "AA-C36",
+              "title": "技术证据评估与持续学习",
+              "importance": "focus",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.method",
+                "ev.res.experiment",
+                "ev.res.repro",
+                "ev.res.literature"
+              ],
+              "statement": "能用假设、基线、对照、可复现与证据分级评估新模型/新框架/新论文，把行业变化转化为可验证的小实验与团队知识。",
+              "objective": "对一项新技术写出可证伪假设、最小实验、成本/风险与停止条件，持续维护个人与团队技术雷达。",
+              "check": "按“问题—主张—证据—基线—成本—试点—退出条件”写一篇 1 页技术备忘录，并给出 2 周验证计划。",
+              "failure": "把榜单/演示当结论；只看厂商博客不做对照；追新但无法说明何时不该用。",
+              "questions": [
+                "FU02",
+                "FU06"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "graph": {
+    "edges": [
+      {
+        "from": "AA-C01",
+        "to": "AA-C02",
+        "type": "soft",
+        "why": "先明确任务模型与方案边界，才能定义可验收的成功标准。"
+      },
+      {
+        "from": "AA-C01",
+        "to": "AA-C03",
+        "type": "hard",
+        "why": "任务动作空间与约束决定如何分解与选择编排模式。"
+      },
+      {
+        "from": "AA-C01",
+        "to": "AA-C16",
+        "type": "soft",
+        "why": "任务建模决定是否需要语音、浏览器或视觉渠道。"
+      },
+      {
+        "from": "AA-C02",
+        "to": "AA-C05",
+        "type": "hard",
+        "why": "验收标准与失败代价是灰度发布和反馈迭代的基线。"
+      },
+      {
+        "from": "AA-C02",
+        "to": "AA-C22",
+        "type": "hard",
+        "why": "没有验收标准就无法设计终态判定与评测集。"
+      },
+      {
+        "from": "AA-C03",
+        "to": "AA-C04",
+        "type": "soft",
+        "why": "分解后的动作与风险决定人工审批/接管点放在哪里。"
+      },
+      {
+        "from": "AA-C06",
+        "to": "AA-C03",
+        "type": "soft",
+        "why": "理解 ReAct/Plan-Execute 等范式才能做模式选择。"
+      },
+      {
+        "from": "AA-C03",
+        "to": "AA-C07",
+        "type": "hard",
+        "why": "任务分解是规划、重规划与终止条件的输入。"
+      },
+      {
+        "from": "AA-C06",
+        "to": "AA-C07",
+        "type": "hard",
+        "why": "规划需要先理解 Agent 的推理/行动循环机制。"
+      },
+      {
+        "from": "AA-C06",
+        "to": "AA-C10",
+        "type": "soft",
+        "why": "范式机制帮助识别错误累积、循环与反思失败。"
+      },
+      {
+        "from": "AA-C06",
+        "to": "AA-C11",
+        "type": "soft",
+        "why": "工具调用发生在 Agent 循环内，先理解循环才能设计工具交互。"
+      },
+      {
+        "from": "AA-C07",
+        "to": "AA-C08",
+        "type": "soft",
+        "why": "规划与状态推进依赖要保留和召回哪些记忆/状态。"
+      },
+      {
+        "from": "AA-C07",
+        "to": "AA-C10",
+        "type": "hard",
+        "why": "规划预算、终止与重规划是可靠性建模的核心变量。"
+      },
+      {
+        "from": "AA-C07",
+        "to": "AA-C12",
+        "type": "soft",
+        "why": "多步执行需要统一的工具超时、失败与重试语义。"
+      },
+      {
+        "from": "AA-C08",
+        "to": "AA-C21",
+        "type": "hard",
+        "why": "长期记忆与证据账本共同决定多步检索的状态与来源。"
+      },
+      {
+        "from": "AA-C09",
+        "to": "AA-C08",
+        "type": "soft",
+        "why": "上下文预算决定哪些记忆保留在窗口、哪些卸载到长期存储。"
+      },
+      {
+        "from": "AA-C09",
+        "to": "AA-C17",
+        "type": "soft",
+        "why": "RAG 与长上下文的成本/召回取舍需要统一预算视角。"
+      },
+      {
+        "from": "AA-C09",
+        "to": "AA-C20",
+        "type": "soft",
+        "why": "证据放入上下文的位置与数量影响引用和忠实性。"
+      },
+      {
+        "from": "AA-C09",
+        "to": "AA-C32",
+        "type": "soft",
+        "why": "上下文与 token 成本是模型/方案选型的关键约束。"
+      },
+      {
+        "from": "AA-C10",
+        "to": "AA-C22",
+        "type": "hard",
+        "why": "失败模式与可靠性建模决定评测要测量的切片与指标。"
+      },
+      {
+        "from": "AA-C10",
+        "to": "AA-C30",
+        "type": "hard",
+        "why": "长链失败分析直接催生检查点、幂等与恢复需求。"
+      },
+      {
+        "from": "AA-C10",
+        "to": "AA-C35",
+        "type": "soft",
+        "why": "单 Agent 的失败模式是判断是否采用多 Agent 的前提。"
+      },
+      {
+        "from": "AA-C11",
+        "to": "AA-C12",
+        "type": "hard",
+        "why": "先定义工具契约与错误语义，再实现重试/降级/幂等执行。"
+      },
+      {
+        "from": "AA-C11",
+        "to": "AA-C13",
+        "type": "soft",
+        "why": "函数调用契约是理解 MCP/A2A 等协议的基础。"
+      },
+      {
+        "from": "AA-C11",
+        "to": "AA-C15",
+        "type": "soft",
+        "why": "工具 schema 与 enterprise 数据契约需要一致。"
+      },
+      {
+        "from": "AA-C11",
+        "to": "AA-C18",
+        "type": "soft",
+        "why": "检索/结构化查询也可作为工具，需要统一参数与错误契约。"
+      },
+      {
+        "from": "AA-C11",
+        "to": "AA-C27",
+        "type": "soft",
+        "why": "工具结果与外部内容都是潜在不可信输入。"
+      },
+      {
+        "from": "AA-C12",
+        "to": "AA-C30",
+        "type": "hard",
+        "why": "无副作用的幂等/错误分类是持久化恢复的前提。"
+      },
+      {
+        "from": "AA-C13",
+        "to": "AA-C29",
+        "type": "hard",
+        "why": "接入外部 MCP/工具服务器必须纳入权限、来源与审计边界。"
+      },
+      {
+        "from": "AA-C14",
+        "to": "AA-C33",
+        "type": "soft",
+        "why": "框架和托管运行时影响延迟、流式与恢复能力。"
+      },
+      {
+        "from": "AA-C14",
+        "to": "AA-C35",
+        "type": "soft",
+        "why": "框架抽象影响能否以及如何实现多 Agent/子代理。"
+      },
+      {
+        "from": "AA-C15",
+        "to": "AA-C28",
+        "type": "soft",
+        "why": "企业系统集成需要处理租户隔离、隐私与合规约束。"
+      },
+      {
+        "from": "AA-C15",
+        "to": "AA-C33",
+        "type": "soft",
+        "why": "企业集成方式和交互渠道决定体验与延迟设计。"
+      },
+      {
+        "from": "AA-C16",
+        "to": "AA-C33",
+        "type": "soft",
+        "why": "语音/浏览器等渠道改变延迟掩盖与用户交互设计。"
+      },
+      {
+        "from": "AA-C17",
+        "to": "AA-C18",
+        "type": "soft",
+        "why": "RAG 架构选择决定索引、更新与权限过滤的设计需求。"
+      },
+      {
+        "from": "AA-C17",
+        "to": "AA-C20",
+        "type": "hard",
+        "why": "不先确定检索链路，无法设计证据供给与核验流程。"
+      },
+      {
+        "from": "AA-C17",
+        "to": "AA-C21",
+        "type": "hard",
+        "why": "Agentic 检索建立在基础 RAG 链路与组件边界之上。"
+      },
+      {
+        "from": "AA-C17",
+        "to": "AA-C32",
+        "type": "hard",
+        "why": "RAG 方案与提示/微调/Agent 方案的取舍共享同一任务约束。"
+      },
+      {
+        "from": "AA-C18",
+        "to": "AA-C19",
+        "type": "soft",
+        "why": "分块与索引质量决定检索质量的上限。"
+      },
+      {
+        "from": "AA-C18",
+        "to": "AA-C20",
+        "type": "soft",
+        "why": "索引元数据与版本是引用可追溯和冲突处理的基础。"
+      },
+      {
+        "from": "AA-C18",
+        "to": "AA-C21",
+        "type": "soft",
+        "why": "增量索引与结构化查询需要协同更新与一致性。"
+      },
+      {
+        "from": "AA-C19",
+        "to": "AA-C20",
+        "type": "hard",
+        "why": "召回/排序质量决定证据供给，影响忠实性判断。"
+      },
+      {
+        "from": "AA-C19",
+        "to": "AA-C21",
+        "type": "hard",
+        "why": "查询理解与重排是 Agentic 多步检索的子能力。"
+      },
+      {
+        "from": "AA-C19",
+        "to": "AA-C23",
+        "type": "soft",
+        "why": "检索指标与生成指标的区分依赖对评测口径的共同理解。"
+      },
+      {
+        "from": "AA-C20",
+        "to": "AA-C26",
+        "type": "hard",
+        "why": "证据核验规则直接决定 RAG 质量评估的忠实性与拒答指标。"
+      },
+      {
+        "from": "AA-C21",
+        "to": "AA-C22",
+        "type": "soft",
+        "why": "复杂多跳查询为评测集提供长尾与失败切片。"
+      },
+      {
+        "from": "AA-C22",
+        "to": "AA-C23",
+        "type": "hard",
+        "why": "先定义终态判定与任务集，才谈裁判选择与统计检验。"
+      },
+      {
+        "from": "AA-C22",
+        "to": "AA-C24",
+        "type": "hard",
+        "why": "轨迹评估需要任务终态标签与失败分类作为参照。"
+      },
+      {
+        "from": "AA-C22",
+        "to": "AA-C25",
+        "type": "soft",
+        "why": "评测集是回归门禁和在线实验的基线。"
+      },
+      {
+        "from": "AA-C22",
+        "to": "AA-C36",
+        "type": "soft",
+        "why": "评测设计与实验方法共同支撑技术证据评估。"
+      },
+      {
+        "from": "AA-C23",
+        "to": "AA-C25",
+        "type": "hard",
+        "why": "统计显著的指标才能作为发布门禁与实验判定。"
+      },
+      {
+        "from": "AA-C24",
+        "to": "AA-C25",
+        "type": "hard",
+        "why": "轨迹数据与过程指标是离线回归和线上排查的基础。"
+      },
+      {
+        "from": "AA-C24",
+        "to": "AA-C31",
+        "type": "soft",
+        "why": "trace/span 设计直接决定线上事故能否定位。"
+      },
+      {
+        "from": "AA-C24",
+        "to": "AA-C32",
+        "type": "soft",
+        "why": "轨迹与成本数据帮助做模型/方案升级决策。"
+      },
+      {
+        "from": "AA-C25",
+        "to": "AA-C05",
+        "type": "hard",
+        "why": "发布门禁与灰度实验连接上线与用户反馈迭代。"
+      },
+      {
+        "from": "AA-C25",
+        "to": "AA-C31",
+        "type": "soft",
+        "why": "回归基线与告警阈值共同保护线上质量。"
+      },
+      {
+        "from": "AA-C25",
+        "to": "AA-C34",
+        "type": "soft",
+        "why": "回归测试与灰度回滚是工程交付流程的一部分。"
+      },
+      {
+        "from": "AA-C26",
+        "to": "AA-C25",
+        "type": "soft",
+        "why": "RAG/安全专项评估结果进入发布门禁。"
+      },
+      {
+        "from": "AA-C26",
+        "to": "AA-C27",
+        "type": "hard",
+        "why": "安全评估暴露的注入风险决定防御控制点。"
+      },
+      {
+        "from": "AA-C27",
+        "to": "AA-C04",
+        "type": "soft",
+        "why": "注入与误操作风险决定哪些动作需要人类确认。"
+      },
+      {
+        "from": "AA-C27",
+        "to": "AA-C28",
+        "type": "hard",
+        "why": "不可信输入处理必须配合隐私/数据治理与隔离。"
+      },
+      {
+        "from": "AA-C27",
+        "to": "AA-C29",
+        "type": "hard",
+        "why": "系统级注入防御依赖最小权限、审批与审计。"
+      },
+      {
+        "from": "AA-C28",
+        "to": "AA-C29",
+        "type": "hard",
+        "why": "数据权限与保留策略要落到凭证、访问与审计控制。"
+      },
+      {
+        "from": "AA-C29",
+        "to": "AA-C04",
+        "type": "hard",
+        "why": "权限与审批规则直接定义人机协作的确认/升级点。"
+      },
+      {
+        "from": "AA-C29",
+        "to": "AA-C30",
+        "type": "hard",
+        "why": "最小权限与动作分类是幂等、补偿与恢复的基础。"
+      },
+      {
+        "from": "AA-C30",
+        "to": "AA-C31",
+        "type": "hard",
+        "why": "检查点、事件日志与故障注入支撑事故定位与恢复。"
+      },
+      {
+        "from": "AA-C31",
+        "to": "AA-C05",
+        "type": "soft",
+        "why": "事故复盘和线上指标回流到需求与体验迭代。"
+      },
+      {
+        "from": "AA-C31",
+        "to": "AA-C33",
+        "type": "hard",
+        "why": "可观测指标（延迟、成本、失败率）定义体验与降级策略。"
+      },
+      {
+        "from": "AA-C32",
+        "to": "AA-C33",
+        "type": "hard",
+        "why": "模型/方案权衡的直接输出是延迟、成本与体验约束。"
+      },
+      {
+        "from": "AA-C32",
+        "to": "AA-C36",
+        "type": "hard",
+        "why": "方案权衡需要以证据评估与试点作为决策依据。"
+      },
+      {
+        "from": "AA-C34",
+        "to": "AA-C33",
+        "type": "soft",
+        "why": "工程化发布与回滚机制保障体验迭代可控。"
+      },
+      {
+        "from": "AA-C34",
+        "to": "AA-C05",
+        "type": "soft",
+        "why": "可回滚交付支持持续灰度与反馈迭代。"
+      },
+      {
+        "from": "AA-C35",
+        "to": "AA-C36",
+        "type": "soft",
+        "why": "多 Agent 等前沿模式判断依赖对证据的严格评估。"
+      },
+      {
+        "from": "AA-C05",
+        "to": "AA-C36",
+        "type": "soft",
+        "why": "线上反馈与灰度结果是持续学习和技术雷达的证据源。"
+      }
+    ]
+  }
+}

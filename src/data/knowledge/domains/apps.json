@@ -2624,6 +2624,28 @@
                 "graphrag-under-fire-2025",
                 "cacheprobe-2026"
               ]
+            },
+            {
+              "id": "app.rag.production.feedback",
+              "title": "RAG 线上反馈闭环与失败归因",
+              "summary": "把查询日志、显式/隐式反馈、自动核验/裁判与人审组织为可归因的 RAG 改进闭环：分层采样、失败分类、Wilson 区间、优先级排序、回归集刷新与隐私/投毒治理。",
+              "keypoints": [
+                "反馈闭环记录 query/检索/证据/生成/引用/版本/成本，失败归因覆盖查询、索引/权限、召回、重排、上下文与生成。",
+                "显式反馈稀疏且有选择偏差，未反馈不等于成功；用分层抽样、强信号全量/高比例抽样与人审/校准裁判估计。",
+                "小样本用 Wilson 区间；优先级按任务量、严重度、置信度与修复成本排序，安全/合规事故单列。",
+                "确认失败转回归条目并去重/去污染；修复后用保留集与线上 A/B 验证，防过拟合、投毒与隐私泄漏。"
+              ],
+              "sources": [
+                "ragchecker-2024",
+                "ragtruth-2024",
+                "ragas-docs",
+                "ares-2023",
+                "anthropic-contextual-retrieval",
+                "agentic-rag-survey-2025",
+                "rag-best-practices-2024",
+                "langfuse-docs",
+                "poisonedrag-2024"
+              ]
             }
           ],
           "outcomes": [
@@ -2801,6 +2823,28 @@
                 "prompt-cache-2023",
                 "auditing-prompt-caching-2025"
               ]
+            },
+            {
+              "id": "app.product.api.agent-events",
+              "title": "Agent 任务事件流、取消与异步恢复",
+              "summary": "为长时 Agent 任务设计任务/运行标识、事件信封与类型、游标续传与幂等消费、SSE/WebSocket/Webhook/轮询取舍、取消传播、审批事件、背压与异步恢复。",
+              "keypoints": [
+                "区分模型 token 流与任务事件流：后者需有序、持久、可审计、可按游标重放。",
+                "事件信封含 event_id、task/run_id、seq、type、schema_version、causation 与脱敏 payload。",
+                "取消是协作式状态机：传播到模型/工具、处理未知副作用与对账，并记录终态/升级事件。",
+                "按活跃任务数、事件量、保留期与轮询/连接/Webhook 成本建模并设背压与限流。"
+              ],
+              "sources": [
+                "openai-streaming-docs",
+                "anthropic-streaming-docs",
+                "langgraph-interrupts",
+                "langgraph-persistence",
+                "openai-agents-sdk",
+                "anthropic-agent-sdk",
+                "anthropic-long-harness",
+                "otel-genai-repo",
+                "langfuse-docs"
+              ]
             }
           ],
           "outcomes": [
@@ -2924,6 +2968,29 @@
               "sources": [
                 "frugalgpt-2023",
                 "anthropic-rate-limits"
+              ]
+            },
+            {
+              "id": "app.product.architecture.agent-runtime",
+              "title": "Agent 应用运行时架构：任务状态、工具网关与审批",
+              "summary": "把多步长时 Agent 任务建模为可持久化的状态机/事件日志，设计任务编排、工具网关、最小权限与审批、幂等恢复、多租户审计，并与 Harness/Infra 平台划清职责。",
+              "keypoints": [
+                "任务运行时的组件：编排器、上下文/记忆装配、模型网关、工具网关、审批策略服务、事件日志/检查点与观测成本账本。",
+                "状态、预算、权限、审批与终态断言由确定性编排器/网关执行，不能只写在模型提示里。",
+                "有副作用工具必须有稳定幂等键、未知结果查询/对账、有限重试/退避/熔断与补偿/人工升级。",
+                "用 Little 定律、期望尝试与每成功成本手算并发、审批吞吐与优化优先级。"
+              ],
+              "sources": [
+                "langgraph-docs",
+                "langgraph-persistence",
+                "langgraph-interrupts",
+                "openai-agents-sdk",
+                "anthropic-agent-sdk",
+                "anthropic-long-harness",
+                "otel-genai-repo",
+                "langfuse-docs",
+                "livelock-2026",
+                "mcp-faults-2026"
               ]
             }
           ],

@@ -5,6 +5,7 @@ import {
 } from '../lib/catalog'
 import { validateGraph } from '../lib/graph.mjs'
 import { careerHref, learning, profile, sections as careerSections } from '../lib/careers'
+import { careerHref as agentCareerHref, learning as agentLearning, profile as agentProfile, sections as agentCareerSections } from '../lib/careers-agent'
 
 export async function GET() {
   const report = validateKnowledge()
@@ -40,6 +41,15 @@ export async function GET() {
       summary: section.question,
       aliases: section.slug ? [section.title, '预训练 ' + section.short] : ['预训练工程师', 'Pretraining Engineer', '职业指南', ...profile.responsibility.slice(0, 3)],
       stages: section.slug ? undefined : learning.stages.map((s) => s.id),
+    })),
+    ...agentCareerSections.map((section) => ({
+      uid: section.slug ? 'career.agent-app.' + section.slug : 'career.agent-app',
+      title: section.slug ? agentProfile.title + ' · ' + section.title : agentProfile.title + ' · 职业指南',
+      href: agentCareerHref(section.slug),
+      kind: '职业指南',
+      summary: section.question,
+      aliases: section.slug ? [section.title, 'Agent ' + section.short] : ['Agent 应用工程师', 'Agent Application Engineer', '智能体应用工程师', '职业指南', ...agentProfile.responsibility.slice(0, 3)],
+      stages: section.slug ? undefined : agentLearning.stages.map((s) => s.id),
     })),
     ...docs.map(({ id, data: d }) => {
       if (!d.reviewed || !d.uid || !d.description) throw Error('Missing publication fields: ' + id)
