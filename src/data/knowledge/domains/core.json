@@ -7617,7 +7617,14 @@
           "sources": [
             "vit-2020",
             "qwen2vl-2024",
-            "registers-2023"
+            "registers-2023",
+            "llava-prumerge-2024",
+            "visionzip-2024",
+            "matryoshka-mm-2024",
+            "qwen25vl-2025",
+            "internvl3-2025",
+            "token-pruning-hallucination-2026",
+            "vllm-epd-blog"
           ],
           "units": [
             {
@@ -7676,6 +7683,28 @@
               "sources": [
                 "qwen2vl-2024",
                 "internvl-2023"
+              ]
+            },
+            {
+              "id": "core.mm.vision.compress",
+              "title": "视觉 token 压缩与多模态推理效率",
+              "summary": "视觉 token 随分辨率、帧数与切块膨胀，成为多模态推理的主要成本。压缩路线包括重采样/查询式连接器、注意力或多样性驱动的 token 裁剪与合并、嵌套式可变预算表示、动态分辨率与窗口注意力，以及编码器解耦与缓存；压缩会损失 OCR、小目标与细粒度定位，并可能放大幻觉，需要按任务与预算评估。",
+              "keypoints": [
+                "重采样/查询式连接器（Q-Former、Resampler）把视觉 token 压到固定数量，但引入信息瓶颈，细节与 OCR 易受损",
+                "训练无关的 token 裁剪/合并按注意力、相似度或多样性保留子集，可省 prefill 与 KV，但相关性准则会自我确认并放大幻觉",
+                "Matryoshka 式嵌套表示让同一编码器支持多个 token 预算，便于按任务动态分配；动态分辨率/切块按需增加 token",
+                "编码器解耦（EPD）、encoder 输出缓存与窗口注意力把视觉编码与 LLM prefill/decode 解耦，提升吞吐但增加调度与一致性复杂度",
+                "压缩收益必须按任务分层评估（OCR、计数、小目标、长视频），同时报告 token 数、延迟、显存与质量/幻觉变化"
+              ],
+              "sources": [
+                "llava-prumerge-2024",
+                "visionzip-2024",
+                "matryoshka-mm-2024",
+                "qwen25vl-2025",
+                "internvl3-2025",
+                "token-pruning-hallucination-2026",
+                "qwen2vl-2024",
+                "vllm-epd-blog"
               ]
             }
           ],
@@ -7873,7 +7902,26 @@
           "sources": [
             "llava-2023",
             "qwen2vl-2024",
-            "gpt4o-2024"
+            "gpt4o-2024",
+            "finevision-2025",
+            "datacomp-vlm-2026",
+            "data-foundations-mm-2026",
+            "cambrian-2024",
+            "llava-onevision-2024",
+            "molmo-2024",
+            "adaptive-mm-data-2026",
+            "llava15-2023",
+            "qwen3-vl-2025",
+            "gemini25-2025",
+            "seed15-vl-2025",
+            "kimi-vl-2025",
+            "internvl35-2025",
+            "r1-onevision-2025",
+            "vlm-r1-2025",
+            "deepeyes-2025",
+            "mm-eureka-2025",
+            "visual-rft-2025",
+            "vision-r1-2025"
           ],
           "units": [
             {
@@ -7934,6 +7982,28 @@
               "sources": [
                 "mllm-survey-2023",
                 "gpt4v-2023"
+              ]
+            },
+            {
+              "id": "core.mm.vlm.data",
+              "title": "多模态数据配方与训练阶段：图文对、交错语料、合成描述与配比",
+              "summary": "VLM 能力由数据配方决定：图文对/交错语料/指令数据的来源与过滤、合成 caption 与 re-caption、数据配比与课程、以及按优化状态自适应的数据选择。LLaVA-OneVision、Cambrian-1、Molmo/PixMo、FineVision 与 DataComp-VLM 展示了开放数据与合成描述的规模化路径；数据质量、去重、污染与许可审计与规模同样重要。",
+              "keypoints": [
+                "预训练数据从噪声 alt-text 图文对走向交错图文语料、合成 caption 与高质量人工标注（PixMo）的混合",
+                "指令微调数据覆盖对话、OCR、定位、图表、视频与推理；任务配比与数据来源决定感知/推理短板",
+                "合成 caption/re-caption 可提升规模与描述质量，但会引入模型偏差、风格同质化与幻觉，需要真实数据锚定与过滤",
+                "数据选择从静态离线打分走向优化感知/自适应选择：同一数据在不同训练阶段价值不同",
+                "数据配方报告需包含来源、许可、去重、污染检查、配比消融与 held-out 泛化，而非只报数据量"
+              ],
+              "sources": [
+                "finevision-2025",
+                "datacomp-vlm-2026",
+                "data-foundations-mm-2026",
+                "cambrian-2024",
+                "llava-onevision-2024",
+                "molmo-2024",
+                "adaptive-mm-data-2026",
+                "llava15-2023"
               ]
             }
           ],
@@ -8002,7 +8072,11 @@
           "sources": [
             "whisper-2022",
             "valle-2023",
-            "moshi-2024"
+            "moshi-2024",
+            "qwen3-omni-2025",
+            "cosyvoice3-2025",
+            "seed-tts-2024",
+            "kimi-audio-2025"
           ],
           "units": [
             {
@@ -8129,7 +8203,21 @@
           "sources": [
             "vdm-2022",
             "sora-2024",
-            "vbench-2023"
+            "vbench-2023",
+            "wan-2025",
+            "hunyuanvideo-2024",
+            "seedance-2025",
+            "seedance15-2025",
+            "seedance2-2026",
+            "evermem-2026",
+            "best-streaming-video-2026",
+            "cogvideox-2024",
+            "genie-2024",
+            "cosmos-2025",
+            "vjepa2-2025",
+            "dreamer4-2025",
+            "video-mme-2024",
+            "video-mme-v2-2026"
           ],
           "units": [
             {
@@ -8190,6 +8278,33 @@
               "sources": [
                 "vbench-2023",
                 "sora-2024"
+              ]
+            },
+            {
+              "id": "core.mm.video.world",
+              "title": "长视频生成、可控性与世界模型：时空一致性、记忆与交互式模拟",
+              "summary": "视频生成从短视频扩散走向长视频、原生音视频联合、可控生成与交互式世界模型。Wan、HunyuanVideo、Seedance 1.0/1.5/2.0 展示了时空 VAE、DiT、音视频联合与数据/训练配方；长视频依赖世界状态记忆（EverMem、BeST）、检索与压缩；Genie、Cosmos、V-JEPA 2、Dreamer 4 把视频生成推向可交互、可行动的世界模拟。",
+              "keypoints": [
+                "视频生成核心是时空压缩（3D VAE）、时空注意力/因子化、文本/图像/音频条件与长时序一致性",
+                "长视频需要持久世界状态：记忆模块、检索增强、状态压缩与流式/因果生成，而非只扩大上下文",
+                "原生音视频联合生成（Seedance 1.5 pro）与可控生成（轨迹、相机、姿态、参考主体）成为产品化关键",
+                "世界模型把视频生成变成可交互模拟：动作条件、状态演化、物理一致性与实时交互（Genie、Cosmos、V-JEPA 2、Dreamer 4）",
+                "评估需覆盖画质、运动、主体/物理一致性、音画同步、可控性与长时程漂移，自动指标与人类偏好仍有差距"
+              ],
+              "sources": [
+                "wan-2025",
+                "hunyuanvideo-2024",
+                "seedance-2025",
+                "seedance15-2025",
+                "seedance2-2026",
+                "evermem-2026",
+                "best-streaming-video-2026",
+                "sora-2024",
+                "cogvideox-2024",
+                "genie-2024",
+                "cosmos-2025",
+                "vjepa2-2025",
+                "dreamer4-2025"
               ]
             }
           ],
@@ -8261,7 +8376,9 @@
             "flowmatching-2022",
             "ddpo-2023",
             "dpok-2023",
-            "human-feedback-diffusion-2023"
+            "human-feedback-diffusion-2023",
+            "flow-grpo-2025",
+            "dance-grpo-2025"
           ],
           "units": [
             {
@@ -8410,7 +8527,25 @@
           "sources": [
             "chameleon-2024",
             "emu3-2024",
-            "janus-2024"
+            "janus-2024",
+            "vision-r1-2025",
+            "mm-eureka-2025",
+            "visual-rft-2025",
+            "flow-grpo-2025",
+            "dance-grpo-2025",
+            "deepeyes-2025",
+            "blind-rl-2026",
+            "module-specific-rl-2026",
+            "ddpo-2023",
+            "dpok-2023",
+            "dpo-2023",
+            "deepseek-r1-2025",
+            "rlvr-invisible-leash-2025",
+            "spurious-rewards-2025",
+            "confidence-inflation-2026",
+            "bagel-2025",
+            "janus-pro-2025",
+            "qwen3-omni-2025"
           ],
           "units": [
             {
@@ -8471,6 +8606,35 @@
               "sources": [
                 "chameleon-2024",
                 "lmr-survey-2025"
+              ]
+            },
+            {
+              "id": "core.mm.unified.rl",
+              "title": "统一多模态模型的强化学习：理解 RLVR、生成偏好优化与统一奖励",
+              "summary": "多模态强化学习把 RLVR/GRPO 从文本扩展到视觉推理与生成：Vision-R1、MM-Eureka、Visual-RFT、VLM-R1 用可验证奖励训练视觉推理；DeepEyes 激励图像操作；Flow-GRPO、DanceGRPO 把在线 GRPO 用于流匹配/扩散生成；2026 年研究开始质疑多模态 RLVR 是否真正依赖视觉 grounding（Blind RL）以及奖励应作用于哪个模块。",
+              "keypoints": [
+                "视觉推理 RLVR 用答案/格式/定位等可验证奖励与 GRPO 类组相对优化，需处理视觉 token 长、奖励稀疏与语言先验捷径",
+                "Blind RL 等诊断显示部分多模态 RLVR 收益可在不看图时获得，必须做视觉必要性/反事实对照与 grounding 评估",
+                "生成模型 RL 把去噪/流采样写成多步决策，Flow-GRPO/DanceGRPO 用组相对优势与 KL 控制优化视觉生成奖励",
+                "奖励设计需覆盖正确性、格式、定位、视觉依赖与安全；模块级策略优化提示应区分视觉编码器/连接器/LLM 的信用",
+                "多模态 RL 的评估要同时看 pass@1/pass@k、视觉必要性、幻觉、多样性、置信度校准与成本，防止奖励 hack 与置信度膨胀"
+              ],
+              "sources": [
+                "vision-r1-2025",
+                "mm-eureka-2025",
+                "visual-rft-2025",
+                "flow-grpo-2025",
+                "dance-grpo-2025",
+                "deepeyes-2025",
+                "blind-rl-2026",
+                "module-specific-rl-2026",
+                "ddpo-2023",
+                "dpok-2023",
+                "dpo-2023",
+                "deepseek-r1-2025",
+                "rlvr-invisible-leash-2025",
+                "spurious-rewards-2025",
+                "confidence-inflation-2026"
               ]
             }
           ],
@@ -8541,7 +8705,10 @@
           "sources": [
             "rt2-2023",
             "openvla",
-            "pi0-2024"
+            "pi0-2024",
+            "gemini-robotics15-2025",
+            "gr00t-n1-2025",
+            "pi05-2025"
           ],
           "units": [
             {
@@ -8671,7 +8838,13 @@
             "mmbench-2023",
             "mmmu-2023",
             "mmsafetybench-2023",
-            "confidence-inflation-2026"
+            "confidence-inflation-2026",
+            "mathvista-2023",
+            "ocrbench-2023",
+            "video-mme-2024",
+            "video-mme-v2-2026",
+            "mmstar-2024",
+            "geneval-2023"
           ],
           "units": [
             {

@@ -86,6 +86,8 @@ async function search() {
             'path.rl',
             'career.researcher',
             'path.researcher',
+            'career.multimodal',
+            'path.multimodal',
             'train.decoder',
             'agent.loop',
             'guide.start',

@@ -2215,155 +2215,337 @@
       ],
       "icon": "Eye",
       "tone": "pink",
-      "summary": "多模态算法工程师负责把视觉、语音、视频与文本统一进可训练模型：视觉编码与跨模态对齐、VLM 指令微调、扩散与流匹配生成、语音与视频理解、统一任意到任意模型，以及多模态评估与端侧部署。核心栈包括对比学习、Transformer 多模态融合、生成模型与对齐训练；与数据团队协作清洗图文语料，与推理团队协作优化多模态服务。",
-      "responsibility": "负责视觉与语音编码器、连接器与多模态训练配方、生成模型微调、评测基准与安全评估；交付多模态检查点、评测报告与数据需求；与数据工程师定义图文视频数据规范，与推理团队优化延迟与显存。",
-      "entry": "能在冻结视觉编码器加小规模 LLM 上实现一个 LLaVA 式投影训练，完成图像问答微调并在 held-out 集上报告准确率；能解释 CLIP 对比损失与 sigmoid 对比损失的差异。",
+      "summary": "多模态算法工程师负责把视觉、语音、视频与文本统一进可训练、可评估、可部署的模型：视觉/音频编码与跨模态对齐、多模态数据配方与预训练、VLM 指令微调与视觉推理 RL、扩散/流匹配/自回归生成、视频/音频与统一任意到任意模型、多模态评估与安全、以及 token 压缩与推理效率。核心栈包括对比学习、Transformer 多模态融合、生成模型、RLVR/GRPO 与多模态评测；与数据团队协作清洗图文音视频语料，与推理团队协作优化多模态服务，与安全团队协作红队与护栏。",
+      "responsibility": "负责视觉/音频编码器、连接器与多模态训练配方、VLM 指令微调与视觉推理 RL、生成模型微调与可控生成、评测基准与安全评估；交付多模态检查点、数据卡、评测报告与安全审计；与数据工程师定义图文音视频数据规范，与推理团队优化 token 预算、延迟与显存，与安全/产品团队定义发布门禁。",
+      "entry": "能在冻结视觉编码器加小规模 LLM 上完成 LLaVA 式投影对齐与视觉指令微调，在 held-out 集上报告 VQA/OCR/幻觉指标与置信区间；能解释 CLIP 对比损失与 SigLIP sigmoid 损失的差异，并手算视觉 token 的 KV/注意力成本。",
       "stages": [
         {
-          "key": "vision-alignment",
-          "title": "视觉表示与跨模态对齐",
+          "key": "foundations",
+          "title": "数学、信号与深度学习基础",
           "topics": [
+            "fnd.math.linear",
+            "fnd.math.calculus",
+            "fnd.math.probability",
+            "fnd.math.information",
+            "fnd.math.discrete",
+            "fnd.ml.learning",
+            "fnd.ml.optimization",
+            "fnd.ml.representation",
+            "fnd.ml.statistics",
+            "fnd.ml.shift",
             "fnd.dl.neural",
             "fnd.dl.architecture",
-            "fnd.ml.representation",
+            "fnd.dl.generative",
+            "fnd.dl.training",
+            "fnd.dl.diffusion",
+            "fnd.nlp.lm",
+            "fnd.nlp.seq2seq",
+            "fnd.nlp.words",
+            "fnd.nlp.linguistics",
+            "fnd.eng.python",
+            "fnd.eng.algorithms",
+            "fnd.eng.os",
+            "fnd.eng.networks",
+            "fnd.eng.hpc",
+            "core.arch.attention",
+            "core.arch.block",
+            "core.arch.position",
+            "core.token.algorithms",
+            "core.token.embedding",
+            "core.token.repr",
+            "core.arch.efficient",
+            "core.arch.moe",
+            "core.arch.families"
+          ],
+          "outcome": "能用概率、优化、信号与 Transformer 基础解释多模态模型的表示、训练与成本，并为编码器、对齐与生成学习建立统一语言。",
+          "criteria": [
+            "能推导注意力/FFN 复杂度、ViT patch 化与视觉 token 成本，并做数量级手算。",
+            "能解释对比损失、扩散/流匹配目标与 KL/信息论量之间的关系。",
+            "能说明图像/视频/音频信号的采样、压缩、帧率与分辨率如何影响模型输入。",
+            "能区分泛化、分布偏移与鲁棒性问题，并为多模态实验选择正确的统计工具。"
+          ]
+        },
+        {
+          "key": "modality-alignment",
+          "title": "模态表征、跨模态对齐与多模态预训练",
+          "topics": [
             "core.mm.vision",
             "core.mm.alignment",
-            "core.token.embedding"
-          ],
-          "outcome": "能选择视觉主干与训练目标，实现对比对齐与线性探针，理解归一化与分辨率对表征的影响。",
-          "criteria": [
-            "能实现 CLIP 式对比损失，分析温度系数、batch 内负样本与全局池化的作用。",
-            "能比较 ViT、卷积主干与混合结构的计算量和归纳偏置，并解释 patch size 的影响。",
-            "能用线性探针与检索指标评估视觉表征的语义质量。",
-            "能定位视觉 token 数量、分辨率与 LLM 上下文预算之间的权衡。"
-          ]
-        },
-        {
-          "key": "vlm",
-          "title": "视觉语言模型与指令微调",
-          "topics": [
-            "core.arch.attention",
-            "core.arch.position",
-            "core.mm.vlm",
+            "core.pretrain.objective",
+            "core.pretrain.sources",
+            "core.pretrain.quality",
+            "core.pretrain.dedup",
+            "core.pretrain.mixture",
+            "core.pretrain.scaling",
+            "core.pretrain.optim",
+            "core.pretrain.batch",
+            "core.pretrain.synthetic",
+            "core.pretrain.midtrain",
+            "core.pretrain.eval",
+            "core.pretrain.frontier",
             "core.posttrain.sft",
             "core.posttrain.peft",
-            "fnd.nlp.seq2seq"
+            "core.posttrain.eval"
           ],
-          "outcome": "能实现多模态连接器与指令微调流程，设计视觉 token 压缩与位置编码方案，评估能力保持。",
+          "outcome": "能选择视觉/音频编码器与对齐目标，设计多模态预训练数据配方与训练阶段，并解释模态鸿沟、分辨率与 token 预算的权衡。",
           "criteria": [
-            "能实现投影层或 Q-Former/MLP 连接器，并比较多阶段训练（对齐、预训练、指令微调）的差异。",
-            "能分析视觉 token 数量对上下文长度、显存与延迟的影响，设计池化或重采样策略。",
-            "能构建图文指令数据并微调 LoRA，测量 OCR、计数与空间推理等能力。",
-            "能识别语言能力回退与视觉幻觉，设计对照评测。"
+            "能比较 ViT/CNN/混合主干、动态分辨率与寄存器 token 的归纳偏置、成本与失效模式。",
+            "能推导 CLIP/SigLIP 对比损失与温度/batch 的作用，解释对比对齐的组合性局限。",
+            "能设计图文/交错/合成数据的过滤、去重、配比与课程，并写数据卡。",
+            "能分析多模态预训练目标、Scaling 与训练稳定性，定位 loss spike 与模态失衡。"
           ]
         },
         {
-          "key": "generation",
-          "title": "语音、视频与生成",
+          "key": "vlm-understanding",
+          "title": "视觉语言模型、多模态理解与后训练",
           "topics": [
-            "fnd.dl.generative",
-            "core.mm.audio",
-            "core.mm.video",
+            "core.mm.vlm",
+            "core.posttrain.reward",
+            "core.posttrain.rlhf",
+            "core.posttrain.dpo",
+            "core.posttrain.behavior",
+            "core.posttrain.theory",
+            "core.rl.foundations",
+            "core.rl.policy-gradient",
+            "core.rl.llm-rl",
+            "core.rl.rlvr",
+            "core.rl.policy-opt",
+            "core.rl.credit",
+            "core.rl.theory",
+            "core.rl.offline",
+            "core.rl.algorithms",
+            "core.reasoning.cot",
+            "core.reasoning.search",
+            "core.reasoning.supervision",
+            "core.reasoning.verifier",
+            "core.reasoning.tts",
+            "core.reasoning.rl",
+            "core.reasoning.limits",
+            "core.reasoning.tools",
+            "agt.found.concepts",
+            "agt.found.llm",
+            "agt.harness.loop",
+            "agt.harness.tools"
+          ],
+          "outcome": "能设计 VLM 架构与训练配方，处理高分辨率/文档/视频/空间理解，并用 SFT/RLVR/GRPO 提升视觉推理与 grounding。",
+          "criteria": [
+            "能比较 MLP/Q-Former/交叉注意力连接器与冻结/解冻策略，设计多阶段训练。",
+            "能设计 OCR/文档/图表/视频/空间理解的数据与评估，诊断幻觉与语言先验。",
+            "能推导 DPO/RLHF/GRPO/RLVR 目标，设计视觉推理奖励与 Blind RL 诊断。",
+            "能评估多模态推理的 pass@1/pass@k、视觉必要性、幻觉与校准。"
+          ]
+        },
+        {
+          "key": "generation-unified",
+          "title": "生成模型、视频音频生成与统一多模态",
+          "topics": [
             "core.mm.generation",
-            "core.mm.unified"
+            "core.mm.video",
+            "core.mm.audio",
+            "core.mm.unified",
+            "core.arch.diffusion",
+            "core.arch.theory",
+            "core.token.vocab",
+            "core.token.eval",
+            "core.pretrain.reports",
+            "core.rl.agentic"
           ],
-          "outcome": "能理解扩散、流匹配与音频视频建模，比较理解与生成的统一路线，并实现一个条件生成基线。",
+          "outcome": "能推导扩散/流匹配/自回归生成目标，设计条件控制、视频/音频生成与统一任意到任意模型，并评估生成质量与一致性。",
           "criteria": [
-            "能实现 DDPM 或 flow matching 的训练与采样，解释噪声调度和条件注入。",
-            "能比较自回归、扩散与流匹配在图像和视频生成上的质量、延迟与可控性。",
-            "能说明语音编码、帧级时序建模与流式识别合成的关键约束。",
-            "能分析统一任意到任意模型在模态冲突、tokenizer 共享与训练成本上的挑战。"
+            "能推导 DDPM/流匹配/CFG/少步蒸馏目标，比较 U-Net/DiT/MMDiT 与 AR/混合路线。",
+            "能设计可控生成、视频长时程/世界模型与音视频联合生成方案，并评估一致性/同步。",
+            "能比较离散/解耦/混合/模块化统一路线，分析模态冲突与 tokenizer 共享。",
+            "能设计生成模型 RL/偏好微调（DDPO/DPOK/Flow-GRPO/DanceGRPO）与奖励审计。"
           ]
         },
         {
-          "key": "eval-deploy",
-          "title": "多模态评估、具身与端侧部署",
+          "key": "eval-safety",
+          "title": "多模态评估、安全与治理",
           "topics": [
-            "core.mm.embodied",
-            "core.mm.eval",
-            "ev.eval.generation",
+            "ev.eval.theory",
             "ev.eval.benchmarks",
-            "sys.inf.quant",
-            "sys.inf.edge"
+            "ev.eval.stats",
+            "ev.eval.human",
+            "ev.eval.judge",
+            "ev.eval.generation",
+            "ev.eval.dynamic",
+            "ev.eval.context",
+            "ev.eval.safety",
+            "core.mm.eval",
+            "ev.safe.attack",
+            "ev.safe.alignment",
+            "ev.safe.defense",
+            "ev.safe.multimodal",
+            "ev.safe.harm",
+            "ev.safe.privacy",
+            "ev.safe.governance",
+            "ev.safe.capability",
+            "ev.res.method",
+            "ev.res.experiment",
+            "ev.res.stats",
+            "ev.res.repro",
+            "ev.res.artifact",
+            "ev.res.literature",
+            "ev.res.scaling",
+            "ev.res.ethics",
+            "ev.res.integrity"
           ],
-          "outcome": "能设计多模态能力与安全评估，理解具身与端侧场景对模型、延迟和算力的约束。",
+          "outcome": "能设计多模态能力/生成/安全评估与统计口径，识别幻觉、偏差、越狱与视觉提示注入，并建立发布门禁与治理流程。",
           "criteria": [
-            "能构建覆盖感知、OCR、推理、幻觉与安全的评测集，并报告置信区间。",
-            "能分析图像与视频生成评估的多样性和人评一致性难题。",
-            "能比较云端与端侧多模态推理的量化、蒸馏与缓存策略。",
-            "能解释视觉语言行动模型的数据闭环与仿真到现实差距。"
+            "能设计覆盖感知、OCR、推理、幻觉、视频、生成的评测集，并报告置信区间与配对检验。",
+            "能审计基准污染、裁判偏差与人评一致性，区分能力缺陷与策略拒绝。",
+            "能写出视觉/音频/Agent 注入威胁模型，设计自适应红队与纵深防御。",
+            "能建立模型卡/数据卡、许可/隐私/溯源与发布门禁，处理安全与能力回退。"
           ]
         }
       ],
       "advanced": [
         {
-          "title": "多模态检索与长文档",
-          "topics": [
-            "app.rag.multimodal",
-            "app.rag.index",
-            "app.rag.dense",
-            "app.rag.arch"
-          ],
-          "outcome": "能构建跨模态检索与长视频、长文档索引，比较稠密、稀疏与多向量召回。"
-        },
-        {
           "title": "多模态训练与推理系统",
           "topics": [
+            "sys.hw.gpu",
+            "sys.hw.precision",
+            "sys.hw.measure",
+            "sys.hw.storage",
+            "sys.hw.accelerators",
             "sys.train.parallel",
             "sys.train.memory",
-            "sys.hw.gpu"
+            "sys.train.communication",
+            "sys.train.longctx",
+            "sys.train.efficiency",
+            "sys.train.data",
+            "sys.train.rl-infra",
+            "sys.inf.kv",
+            "sys.inf.kvcache",
+            "sys.inf.batching",
+            "sys.inf.engine",
+            "sys.inf.quant",
+            "sys.inf.spec",
+            "sys.inf.distributed",
+            "sys.inf.serving",
+            "sys.inf.edge",
+            "sys.inf.multimodal",
+            "sys.inf.reliability",
+            "sys.inf.reasoning"
           ],
-          "outcome": "能在多卡上训练多模态模型并优化推理，定位视觉预处理、显存与通信瓶颈。"
+          "outcome": "能在多卡上训练多模态模型并优化推理服务：定位视觉预处理、显存、通信、KV/encoder 缓存与 EPD 调度瓶颈，估算吞吐与成本。"
         },
         {
-          "title": "具身与世界模型基础",
+          "title": "多模态 Agent、计算机使用与实时交互",
           "topics": [
-            "agt.found.world",
-            "agt.found.decision",
+            "agt.found.reasoning",
             "agt.found.planning",
-            "agt.found.reflection"
+            "agt.found.decision",
+            "agt.found.memory",
+            "agt.found.reflection",
+            "agt.found.limits",
+            "agt.found.search",
+            "agt.harness.context",
+            "agt.harness.verification",
+            "agt.harness.computer",
+            "agt.harness.realtime",
+            "agt.harness.eval",
+            "agt.harness.permissions",
+            "app.prompt.injection"
           ],
-          "outcome": "能连接多模态感知与动作决策，理解世界模型、规划与自我修正的角色。"
+          "outcome": "能把多模态感知接入 Agent 循环、工具与浏览器/桌面环境，设计 GUI grounding、实时语音/全双工交互与长时程任务评估。"
+        },
+        {
+          "title": "多模态检索、文档与 RAG",
+          "topics": [
+            "app.rag.ir",
+            "app.rag.index",
+            "app.rag.dense",
+            "app.rag.ann",
+            "app.rag.hybrid",
+            "app.rag.rerank",
+            "app.rag.arch",
+            "app.rag.grounded",
+            "app.rag.eval",
+            "app.rag.multimodal",
+            "app.rag.structured",
+            "app.rag.agentic",
+            "app.rag.production"
+          ],
+          "outcome": "能构建跨模态检索、文档解析与视觉 RAG，比较稠密/稀疏/多向量召回、重排与引用核验。"
+        },
+        {
+          "title": "具身智能、世界模型与 3D",
+          "topics": [
+            "core.mm.embodied",
+            "agt.found.world",
+            "fnd.dl.gnn"
+          ],
+          "outcome": "能连接多模态感知与动作决策，理解 VLA、世界模型、3D/空间表示与仿真到现实差距。"
+        },
+        {
+          "title": "安全对齐、可解释性与产品治理",
+          "topics": [
+            "ev.safe.interp",
+            "ev.safe.mech",
+            "ev.safe.control",
+            "ev.safe.science",
+            "ev.safe.agent",
+            "app.product.safety",
+            "app.product.eval",
+            "app.product.api",
+            "app.product.architecture",
+            "app.product.memory"
+          ],
+          "outcome": "能把多模态安全对齐、可解释性、产品评估与治理接入发布流程，处理越狱、隐私、版权与内容溯源。"
         }
       ],
       "frontier": [
         {
-          "title": "多模态评测与安全",
+          "title": "多模态研究前沿与开放问题",
           "topics": [
-            "ev.eval.human",
-            "ev.eval.judge",
-            "ev.safe.harm"
+            "ev.res.automation",
+            "agt.harness.research",
+            "ev.eval.agent",
+            "ev.eval.rag",
+            "fnd.ml.causal",
+            "fnd.ml.bayes",
+            "fnd.dl.theory",
+            "fnd.math.highdim"
           ],
           "questions": [
-            "LLM-as-judge 能否稳定评价图像与视频生成质量，人与模型的偏好何时系统性分歧？",
-            "多模态模型对图文不一致或对抗扰动的脆弱性如何系统测量？",
-            "生成模型在深度伪造与版权模仿上的责任边界如何评估？"
+            "统一多模态模型能否在理解与生成上同时媲美专用模型，数据/算力/表示冲突的边界在哪里？",
+            "多模态 RLVR 的收益有多少来自视觉 grounding，如何用 Blind/反事实评估区分？",
+            "长视频与世界模型如何保持持久世界状态、物理一致性与实时交互？",
+            "多模态数据配方与合成数据的缩放律是否存在，如何做可外推的数据消融？"
           ]
         },
         {
-          "title": "实时交互与视觉推理",
+          "title": "多智能体、自进化与前沿扩展",
           "topics": [
-            "core.arch.efficient",
-            "core.reasoning.search",
-            "core.reasoning.tools"
+            "agt.multi.learning",
+            "agt.multi.eval",
+            "agt.multi.failure",
+            "agt.multi.evolve",
+            "agt.multi.emergence",
+            "agt.multi.protocols",
+            "agt.multi.topology",
+            "agt.multi.coordination"
           ],
           "questions": [
-            "流式视频理解的因果性问题：能否在不看未来帧的条件下保持推理能力？",
-            "多模态推理中搜索与工具调用何时优于单次前向？",
-            "长视频 token 压缩会损失哪些时序信息，如何定量评估？"
+            "多模态 Agent 如何在长时程任务中保持记忆、权限与安全？",
+            "自进化/多智能体能否发现新的多模态能力或评测盲点？",
+            "实时全双工语音与视觉交互的延迟、轮次与安全边界如何统一评估？",
+            "生成式世界模型如何避免奖励黑客与模拟器漏洞？"
           ]
         }
       ],
       "interview": [
         {
-          "question": "CLIP 的对比损失为什么用对称 softmax？batch 大小和温度如何影响负样本与表征？",
+          "question": "CLIP 的对称对比损失为什么用 softmax？batch 大小与温度如何影响负样本与表征？SigLIP 的 sigmoid 损失改进了什么？",
           "focus": "对比对齐",
           "topics": [
-            "core.mm.alignment"
+            "core.mm.alignment",
+            "core.mm.vision"
           ]
         },
         {
-          "question": "ViT 的 patch 数量和分辨率如何影响计算复杂度与性能？在多模态 LLM 中如何压缩视觉 token？",
+          "question": "ViT 的 patch 数、分辨率与动态切块如何影响 token 数与注意力成本？视觉 token 压缩有哪些路线与失效模式？",
           "focus": "视觉编码与 token 预算",
           "topics": [
             "core.mm.vision",
@@ -2371,8 +2553,8 @@
           ]
         },
         {
-          "question": "LLaVA 式两阶段训练分别冻结哪些模块？为什么先对齐再微调？",
-          "focus": "VLM 训练配方",
+          "question": "LLaVA 式多阶段训练分别冻结哪些模块？为什么先对齐再指令微调？数据配比如何影响 OCR/推理/幻觉？",
+          "focus": "VLM 训练配方与数据",
           "topics": [
             "core.mm.vlm",
             "core.posttrain.sft",
@@ -2380,22 +2562,23 @@
           ]
         },
         {
-          "question": "扩散模型与流匹配的区别是什么？条件注入和噪声调度如何影响生成质量？",
+          "question": "扩散模型与流匹配的区别是什么？CFG、噪声调度与少步蒸馏如何影响生成质量与多样性？",
           "focus": "生成模型",
           "topics": [
             "core.mm.generation",
-            "fnd.dl.generative"
+            "fnd.dl.diffusion"
           ]
         },
         {
-          "question": "视频理解相比图像多了哪些建模难题？时间下采样会损失什么？",
-          "focus": "视频建模",
+          "question": "视频理解相比图像多了哪些建模难题？长视频的帧采样、时空位置编码与 token 压缩如何取舍？",
+          "focus": "视频理解",
           "topics": [
-            "core.mm.video"
+            "core.mm.video",
+            "core.mm.vision"
           ]
         },
         {
-          "question": "如何评估模型是否出现视觉幻觉？设计一个能区分先验猜测与看图回答的对照集。",
+          "question": "如何评估模型是否出现视觉幻觉？设计一个能区分语言先验猜测与看图回答的对照集。",
           "focus": "幻觉评估",
           "topics": [
             "core.mm.eval",
@@ -2403,7 +2586,7 @@
           ]
         },
         {
-          "question": "语音模型如何做流式推理？编码器帧率、延迟与识别准确率如何取舍？",
+          "question": "语音模型如何做流式/全双工推理？编码器帧率、延迟、轮次控制与识别准确率如何取舍？",
           "focus": "语音系统",
           "topics": [
             "core.mm.audio",
@@ -2411,29 +2594,99 @@
           ]
         },
         {
-          "question": "统一任意到任意模型相比独立模态模型有哪些训练与推理挑战？",
+          "question": "统一任意到任意模型相比独立模态模型有哪些训练与推理挑战？离散/解耦/混合路线如何比较？",
           "focus": "统一多模态",
           "topics": [
             "core.mm.unified"
+          ]
+        },
+        {
+          "question": "视觉推理 RLVR 的奖励如何设计？为什么 RL 后准确率涨了仍可能没有视觉 grounding？如何诊断 Blind RL？",
+          "focus": "多模态 RL",
+          "topics": [
+            "core.mm.unified",
+            "core.rl.rlvr",
+            "core.reasoning.rl"
+          ]
+        },
+        {
+          "question": "生成模型的 RL 微调（DDPO/DPOK/Flow-GRPO/DanceGRPO）如何做信用分配与防奖励 hack？",
+          "focus": "生成 RL",
+          "topics": [
+            "core.mm.generation",
+            "core.mm.unified"
+          ]
+        },
+        {
+          "question": "多模态数据配方如何设计？合成 caption、交错语料与人工标注的配比如何用消融证明？",
+          "focus": "多模态数据",
+          "topics": [
+            "core.mm.vlm",
+            "core.pretrain.mixture",
+            "core.pretrain.synthetic"
+          ]
+        },
+        {
+          "question": "视觉提示注入与 Agent 视觉定位劫持的威胁模型是什么？如何设计自适应红队与纵深防御？",
+          "focus": "多模态安全",
+          "topics": [
+            "ev.safe.multimodal",
+            "ev.safe.attack",
+            "agt.harness.computer"
+          ]
+        },
+        {
+          "question": "多模态模型的推理服务如何优化？EPD 分离、encoder 缓存、量化与 token 压缩的收益与代价是什么？",
+          "focus": "多模态推理系统",
+          "topics": [
+            "sys.inf.multimodal",
+            "sys.inf.kv",
+            "sys.inf.quant"
+          ]
+        },
+        {
+          "question": "VLA 模型如何把视觉语言知识迁移到动作？动作 token、扩散/流动作头与机器人数据如何设计？",
+          "focus": "具身与 VLA",
+          "topics": [
+            "core.mm.embodied",
+            "core.rl.offline"
+          ]
+        },
+        {
+          "question": "多模态 RAG 与文档理解如何做版面解析、视觉检索与引用核验？",
+          "focus": "多模态检索",
+          "topics": [
+            "app.rag.multimodal",
+            "app.rag.index",
+            "app.rag.grounded"
+          ]
+        },
+        {
+          "question": "如何为多模态模型建立评测体系与发布门禁？如何审计污染、裁判偏差与安全回归？",
+          "focus": "评估与治理",
+          "topics": [
+            "ev.eval.theory",
+            "ev.eval.stats",
+            "ev.safe.governance"
           ]
         }
       ],
       "mastery": [
         {
           "level": "入门",
-          "standard": "能在冻结视觉编码器上完成投影层对齐与小型指令微调，报告检索与 VQA 指标。"
+          "standard": "能在冻结视觉编码器上完成投影层对齐与小型视觉指令微调，在 held-out 集上报告 VQA/OCR/幻觉指标与置信区间；能解释 CLIP 对比损失与 SigLIP sigmoid 损失的差异。"
         },
         {
           "level": "独立",
-          "standard": "能独立完成一个 VLM 或生成模型微调项目，数据、训练、评测与失败分析齐全。"
+          "standard": "能独立完成一个 VLM 或生成模型微调项目：数据配方、训练、评测、失败分析与安全审计齐全；能定位 token 预算、幻觉、数据污染与训练不稳定问题。"
         },
         {
           "level": "进阶",
-          "standard": "能设计多模态架构或对齐目标消融，解释视觉 token、分辨率与生成质量的权衡，并优化训练与推理效率。"
+          "standard": "能设计多模态架构/对齐目标/数据配比消融，解释视觉 token、分辨率、生成质量与推理成本的权衡，并优化训练与推理效率；能主导视觉推理 RL 或生成 RL 实验。"
         },
         {
           "level": "专家",
-          "standard": "能主导多模态模型路线：定义数据与评测体系，推动统一模型或具身应用落地并处理安全边界。"
+          "standard": "能主导多模态模型路线：定义数据与评测体系，推动统一模型、实时交互或具身应用落地，处理安全边界、许可与发布治理，并带教团队。"
         }
       ],
       "practice": [],
@@ -2441,37 +2694,21 @@
         "clip-2021",
         "llava-2023",
         "flamingo",
-        "dit-2022"
+        "dit-2022",
+        "qwen2vl-2024",
+        "siglip-2023",
+        "finevision-2025",
+        "datacomp-vlm-2026",
+        "qwen25omni-2025",
+        "qwen3-omni-2025",
+        "gemini25-2025",
+        "seedance15-2025",
+        "vision-r1-2025",
+        "flow-grpo-2025",
+        "image-hijacks-2023",
+        "vllm-epd-blog"
       ],
-      "prerequisites": [
-        "core.arch.block",
-        "core.arch.efficient",
-        "core.pretrain.objective",
-        "core.pretrain.sources",
-        "core.reasoning.cot",
-        "core.reasoning.limits",
-        "core.rl.foundations",
-        "core.rl.offline",
-        "core.rl.policy-gradient",
-        "core.token.algorithms",
-        "ev.eval.theory",
-        "fnd.eng.algorithms",
-        "fnd.eng.os",
-        "fnd.math.calculus",
-        "fnd.math.discrete",
-        "fnd.math.information",
-        "fnd.math.linear",
-        "fnd.math.probability",
-        "fnd.ml.learning",
-        "fnd.ml.optimization",
-        "fnd.ml.statistics",
-        "fnd.nlp.linguistics",
-        "fnd.nlp.lm",
-        "fnd.nlp.words",
-        "sys.hw.gpu",
-        "sys.hw.storage",
-        "sys.inf.kv"
-      ]
+      "prerequisites": []
     },
     {
       "id": "ai-infra",

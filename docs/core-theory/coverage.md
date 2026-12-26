@@ -7,8 +7,8 @@
 - 领域总览：已完成
 - 方向导论：7 / 7
 - 主题导论：61 / 61
-- 知识单元正文：264 / 264
-- 正文字符数（非空白）：4,256,853
+- 知识单元正文：268 / 268
+- 正文字符数（非空白）：4,291,891
 - 报告问题数：0
 
 ## 分方向覆盖
@@ -21,7 +21,7 @@
 | 后训练与对齐（core.posttrain） | 8/8 | 36/36 | 36 |
 | 强化学习与大模型强化学习（core.rl） | 10/10 | 45/45 | 45 |
 | 推理能力与 Test-Time Scaling（core.reasoning） | 8/8 | 33/33 | 33 |
-| 多模态与生成模型（core.mm） | 9/9 | 37/37 | 37 |
+| 多模态与生成模型（core.mm） | 9/9 | 41/41 | 41 |
 
 ## 逐主题与单元
 
@@ -525,7 +525,7 @@
 | LLM RL 的开放理论问题（core.rl.theory.open） | complete | 17866 | 8748 |  |
 | 约束 RL、安全探索与风险敏感目标（core.rl.theory.cmdp） | complete | 9937 | 4665 |  |
 | RL 扩展律与计算预算分配（core.rl.theory.scaling） | complete | 9962 | 4862 |  |
-| RL 泛化、多样性与能力边界（core.rl.theory.generalization） | complete | 13652 | 5746 |  |
+| RL 泛化、多样性与能力边界（core.rl.theory.generalization） | complete | 13655 | 5746 |  |
 
 ### 思维链与提示式推理（core.reasoning.cot）
 
@@ -581,7 +581,7 @@
 | pass@k、maj@k 与采样覆盖（core.reasoning.tts.passmaj） | complete | 16324 | 7998 |  |
 | 长思维链与 budget forcing（core.reasoning.tts.longcot） | complete | 12405 | 5875 |  |
 | 过度思考、效率与能力边界（core.reasoning.tts.overthink） | complete | 12322 | 7075 |  |
-| 测试时扩展律与计算最优分配（core.reasoning.tts.scaling） | complete | 10597 | 4854 |  |
+| 测试时扩展律与计算最优分配（core.reasoning.tts.scaling） | complete | 10597 | 4853 |  |
 
 ### 验证器与自我修正（core.reasoning.verifier）
 
@@ -618,7 +618,7 @@
 
 ### 视觉表征与编码（core.mm.vision）
 
-- 主题导论：完成（4121 字符）
+- 主题导论：完成（4382 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -626,6 +626,7 @@
 | 动态分辨率与任意纵横比（core.mm.vision.resolution） | complete | 21457 | 11685 |  |
 | 寄存器 token 与视觉伪影（core.mm.vision.registers） | complete | 18989 | 10311 |  |
 | 视觉 token 预算与编码器接口（core.mm.vision.tokens） | complete | 21580 | 11433 |  |
+| 视觉 token 压缩与多模态推理效率（core.mm.vision.compress） | complete | 9573 | 4218 |  |
 
 ### 对比学习与跨模态对齐（core.mm.alignment）
 
@@ -640,7 +641,7 @@
 
 ### 视觉语言模型（core.mm.vlm）
 
-- 主题导论：完成（4302 字符）
+- 主题导论：完成（4535 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -648,6 +649,7 @@
 | 视觉指令微调与开源基线（core.mm.vlm.instruct） | complete | 16133 | 8425 |  |
 | 高分辨率、原生多模态与任意输入（core.mm.vlm.frontier） | complete | 16894 | 7772 |  |
 | 数据配方、对齐与幻觉权衡（core.mm.vlm.challenges） | complete | 16877 | 8496 |  |
+| 多模态数据配方与训练阶段：图文对、交错语料、合成描述与配比（core.mm.vlm.data） | complete | 7926 | 4279 |  |
 
 ### 语音与音频模型（core.mm.audio）
 
@@ -662,7 +664,7 @@
 
 ### 视频理解与生成（core.mm.video）
 
-- 主题导论：完成（3983 字符）
+- 主题导论：完成（4226 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -670,6 +672,7 @@
 | 时空扩散与潜空间视频生成（core.mm.video.diffusion） | complete | 14932 | 6749 |  |
 | 自回归离散 token 与 Sora 路线（core.mm.video.ar） | complete | 19248 | 9208 |  |
 | 视频生成评估与一致性（core.mm.video.eval） | complete | 19022 | 10760 |  |
+| 长视频生成、可控性与世界模型：时空一致性、记忆与交互式模拟（core.mm.video.world） | complete | 8233 | 4327 |  |
 
 ### 扩散、流匹配与生成模型（core.mm.generation）
 
@@ -685,7 +688,7 @@
 
 ### 统一多模态与任意到任意（core.mm.unified）
 
-- 主题导论：完成（4033 字符）
+- 主题导论：完成（4289 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -693,6 +696,7 @@
 | 解耦编码与混合训练目标（core.mm.unified.hybrid） | complete | 13885 | 6898 |  |
 | 模块化任意到任意与原生全模态（core.mm.unified.anytoany） | complete | 8429 | 4591 |  |
 | 统一架构的权衡与评测难题（core.mm.unified.tensions） | complete | 8043 | 4530 |  |
+| 统一多模态模型的强化学习：理解 RLVR、生成偏好优化与统一奖励（core.mm.unified.rl） | complete | 8310 | 4161 |  |
 
 ### 具身智能与端侧模型（core.mm.embodied）
 

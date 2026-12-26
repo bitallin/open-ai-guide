@@ -1,0 +1,722 @@
+{
+  "id": "multimodal",
+  "slug": "multimodal-engineer",
+  "title": "多模态算法工程师",
+  "english": "Multimodal Algorithm Engineer",
+  "updated": "2026-12-26",
+  "status": "published",
+  "tagline": "把图像、视频、语音与文本变成可训练、可评估、可部署的多模态能力——在 token 预算、数据配方、对齐目标与安全边界之间做证据化取舍。",
+  "summary": "多模态算法工程师负责把视觉、音频、视频与文本统一进可训练、可评估、可部署的模型：视觉/音频编码与跨模态对齐、多模态数据配方与预训练、VLM 指令微调与视觉推理 RL、扩散/流匹配/自回归生成、视频/音频与统一任意到任意模型、多模态评估与安全，以及 token 压缩与推理效率。核心栈包括对比学习、Transformer 多模态融合、生成模型、RLVR/GRPO 与多模态评测；与数据团队协作清洗图文音视频语料，与推理团队协作优化多模态服务，与安全团队协作红队与护栏。",
+  "definition": "多模态算法工程师是以多模态模型能力交付为核心的算法角色：选择并训练视觉/音频/视频编码器与连接器，设计多模态数据配方与训练阶段，把 VLM、生成模型与统一模型训练到可评估、可部署的状态，并用分层评测、安全审计与成本预算证明能力与边界。核心交付是可复现的多模态检查点、数据卡、评测报告与发布建议，而不是单次榜单分数或演示视频。",
+  "mission": "让模型在给定数据、算力、延迟与安全约束下，可靠地看见、听见、理解、生成并行动——用可复现的数据配方、受控实验与分层评估，把“看起来会”变成“可验证地会”。",
+  "responsibility": [
+    "定义多模态能力目标与边界：把产品/研究需求拆成感知、理解、推理、生成、交互与安全指标，明确分辨率、token 预算、延迟与成本约束。",
+    "设计模态编码器与连接器：选择视觉/音频/视频主干、动态分辨率与 token 压缩方案，决定冻结/解冻与多阶段训练策略。",
+    "构建多模态数据配方：定义图文/交错/视频/音频数据的采集、过滤、去重、合成 caption、配比与课程，并做污染与许可审计。",
+    "训练与对齐多模态模型：执行对比/生成式预训练、视觉指令微调、偏好优化与视觉推理 RLVR/生成 RL，处理训练稳定性与能力回退。",
+    "设计生成与可控生成方案：选择扩散/流匹配/自回归/统一路线，实现条件控制、编辑、长视频/音频生成与音画同步。",
+    "建立多模态评估体系：覆盖感知、OCR、推理、幻觉、视频、生成质量、安全与偏差，报告置信区间、配对检验与污染审计。",
+    "优化多模态推理效率与服务：做 token 预算、压缩、量化、缓存与 EPD 调度协同，定位延迟/显存/吞吐瓶颈。",
+    "负责安全、合规与发布：红队视觉/音频/Agent 注入，建立护栏、安全后训练、模型卡/数据卡与发布门禁，处理越狱、隐私、版权与内容溯源。"
+  ],
+  "scope": {
+    "owns": [
+      "多模态模型架构、编码器/连接器与训练配方",
+      "多模态数据规范、合成与配比消融",
+      "VLM 指令微调、视觉推理 RL 与生成 RL",
+      "生成模型微调、可控生成与统一多模态",
+      "多模态评测集、指标与幻觉/安全评估",
+      "视觉 token 预算与模型侧推理效率",
+      "多模态模型卡、数据卡与发布建议"
+    ],
+    "collaborates": [
+      "数据工程师：图文/视频/音频语料采集、清洗、去重与许可",
+      "预训练/后训练/RL 工程师：基座训练、SFT/偏好数据与 RL 系统",
+      "推理/Infra 工程师：服务引擎、量化、EPD 与容量",
+      "评估与安全团队：独立评测、红队、护栏与治理",
+      "产品/应用团队：场景定义、体验与线上反馈",
+      "具身/机器人团队：VLA 感知骨干与动作数据"
+    ],
+    "notOwns": [
+      "集群/内核/推理引擎的底层实现与 SLA",
+      "法务/政策裁决与最终合规签字",
+      "产品交互与商业决策",
+      "纯数据标注运营与采集执行",
+      "独立安全红队的最终结论"
+    ]
+  },
+  "boundaries": [
+    {
+      "role": "大模型预训练工程师",
+      "theyOwn": "文本基座的预训练目标、数据配比、Scaling 与训练稳定性，以及大规模训练管线的工程化。",
+      "multimodalOwns": "视觉/音频编码器、连接器、多模态数据配方、跨模态对齐与多模态预训练阶段；把多模态能力接入基座并评估模态干扰。",
+      "handoff": "基座检查点、tokenizer、训练框架与数据管线接口；多模态侧交付编码器/连接器与多模态数据规范。",
+      "confusion": "把“多模态预训练”当成“把图像 token 拼进文本预训练”；忽略视觉 token 成本、分辨率与模态失衡。"
+    },
+    {
+      "role": "大模型后训练工程师",
+      "theyOwn": "文本 SFT、偏好数据、RLHF/DPO/RLVR 配方与发布行为对齐。",
+      "multimodalOwns": "视觉指令数据、多模态偏好/奖励、视觉推理 RLVR 与生成 RL 的奖励设计、视觉幻觉与安全后训练。",
+      "handoff": "共享 SFT/RL 框架与评估口径；多模态侧交付视觉任务数据、视觉奖励与多模态评估。",
+      "confusion": "把文本后训练配方直接套到多模态；忽略视觉 grounding、视觉 token 与生成奖励的差异。"
+    },
+    {
+      "role": "强化学习工程师",
+      "theyOwn": "RL 算法、奖励/验证器、环境与 rollout、训练系统与泛化评估。",
+      "multimodalOwns": "多模态任务的环境/奖励需求（视觉验证器、图像操作、生成奖励）、视觉 grounding 诊断与多模态 RL 评估。",
+      "handoff": "多模态侧定义任务、奖励与评估；RL 侧提供算法/系统与稳定性保障。",
+      "confusion": "把多模态 RL 当成文本 GRPO 的直接复用；忽略视觉必要性、生成动作空间与奖励 hack。"
+    },
+    {
+      "role": "大模型数据工程师",
+      "theyOwn": "数据采集、清洗、去重、质量、许可、管线与数据平台。",
+      "multimodalOwns": "多模态数据规范（分辨率、caption、OCR、视频/音频对齐）、合成 caption、配比与数据消融；对数据改动是否提升能力负责。",
+      "handoff": "数据侧交付合规语料与管线；多模态侧交付数据卡、配比与过滤阈值。",
+      "confusion": "把“数据量”当能力；忽略图文一致性、合成偏差、污染与许可。"
+    },
+    {
+      "role": "推理/Infra 工程师",
+      "theyOwn": "推理引擎、KV cache、量化、并行、EPD 调度、SLA 与容量。",
+      "multimodalOwns": "模型侧 token 预算、压缩/动态分辨率、蒸馏与结构选择；与 Infra 共同定位延迟/显存瓶颈。",
+      "handoff": "多模态侧交付模型/token 预算与质量—延迟曲线；Infra 侧交付服务容量与 SLO。",
+      "confusion": "把压缩只当推理团队的事；或只追 token 压缩而忽略 OCR/幻觉退化。"
+    },
+    {
+      "role": "评估与安全工程师",
+      "theyOwn": "独立评测、红队、安全基准、护栏与治理标准。",
+      "multimodalOwns": "多模态能力/生成/幻觉评测、视觉注入红队输入、安全后训练与护栏模型；对模型侧安全行为负责。",
+      "handoff": "评估侧提供独立测量与红队报告；多模态侧提供模型版本、数据与修复。",
+      "confusion": "把安全当发布前附录；或把能力缺陷与策略拒绝混为一谈。"
+    },
+    {
+      "role": "大模型算法研究员",
+      "theyOwn": "开放问题、可证伪假设、机制解释、研究议程与可迁移结论。",
+      "multimodalOwns": "把研究结论工程化为可训练、可评估、可部署的多模态模型与配方；对能力交付与成本负责。",
+      "handoff": "研究员交付方法/证据；多模态工程师交付配方、检查点与评测。",
+      "confusion": "把“论文复现”当交付；忽略数据、算力、延迟与安全约束。"
+    }
+  ],
+  "workflow": [
+    {
+      "id": "W1",
+      "title": "定义能力与约束",
+      "question": "要解决什么多模态任务、达到什么指标、在什么分辨率/token/延迟/成本约束下？",
+      "deliverables": [
+        "能力目标与指标卡",
+        "约束与预算（分辨率、token、延迟、显存）",
+        "基线与失败案例"
+      ],
+      "capabilities": [
+        "MME-C54",
+        "MME-C56",
+        "MME-C57"
+      ]
+    },
+    {
+      "id": "W2",
+      "title": "数据与配方",
+      "question": "数据从哪里来、如何过滤/合成/配比、如何证明数据改动有效？",
+      "deliverables": [
+        "数据卡",
+        "过滤/去重/污染审计",
+        "配比与课程消融"
+      ],
+      "capabilities": [
+        "MME-C17",
+        "MME-C18",
+        "MME-C19",
+        "MME-C43",
+        "MME-C44",
+        "MME-C16"
+      ]
+    },
+    {
+      "id": "W3",
+      "title": "编码器与对齐",
+      "question": "选什么视觉/音频主干、如何对齐、token 预算多少？",
+      "deliverables": [
+        "编码器/连接器选型报告",
+        "对齐目标与消融",
+        "token 预算表"
+      ],
+      "capabilities": [
+        "MME-C07",
+        "MME-C08",
+        "MME-C12",
+        "MME-C14",
+        "MME-C15",
+        "MME-C20",
+        "MME-C01",
+        "MME-C03",
+        "MME-C06"
+      ]
+    },
+    {
+      "id": "W4",
+      "title": "理解与后训练",
+      "question": "如何让 VLM 看懂文档/视频/空间，并用 SFT/RL 提升推理与 grounding？",
+      "deliverables": [
+        "指令数据与训练配方",
+        "视觉推理 RL 实验",
+        "幻觉/grounding 诊断"
+      ],
+      "capabilities": [
+        "MME-C22",
+        "MME-C23",
+        "MME-C27",
+        "MME-C28",
+        "MME-C25",
+        "MME-C51"
+      ]
+    },
+    {
+      "id": "W5",
+      "title": "生成与统一",
+      "question": "生成路线选扩散/流/自回归/统一？如何控制、长时程与音画同步？",
+      "deliverables": [
+        "生成模型方案",
+        "可控生成/编辑评估",
+        "统一模型消融"
+      ],
+      "capabilities": [
+        "MME-C29",
+        "MME-C30",
+        "MME-C32",
+        "MME-C35",
+        "MME-C36",
+        "MME-C11"
+      ]
+    },
+    {
+      "id": "W6",
+      "title": "评估与安全",
+      "question": "如何证明能力、发现幻觉/偏差/越狱，并建立发布门禁？",
+      "deliverables": [
+        "分层评测报告",
+        "安全审计与红队",
+        "发布门禁清单"
+      ],
+      "capabilities": [
+        "MME-C37",
+        "MME-C38",
+        "MME-C39",
+        "MME-C40",
+        "MME-C42",
+        "MME-C02",
+        "MME-C05",
+        "MME-C53"
+      ]
+    },
+    {
+      "id": "W7",
+      "title": "效率与部署",
+      "question": "如何在延迟/显存/吞吐约束下部署，token 压缩与 EPD 如何取舍？",
+      "deliverables": [
+        "token/延迟/显存预算",
+        "压缩与量化评估",
+        "服务容量建议"
+      ],
+      "capabilities": [
+        "MME-C45",
+        "MME-C46",
+        "MME-C47"
+      ]
+    },
+    {
+      "id": "W8",
+      "title": "发布与复盘",
+      "question": "版本、数据、评测与安全证据是否齐全？失败如何回滚与复盘？",
+      "deliverables": [
+        "模型卡/数据卡",
+        "发布建议与回滚方案",
+        "事故复盘与后续计划"
+      ],
+      "capabilities": [
+        "MME-C55",
+        "MME-C56",
+        "MME-C57"
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "name": "多模态检查点与模型卡",
+      "content": "可复现的模型权重/配置、训练数据与算力披露、能力与安全评估、已知失败模式与适用范围。",
+      "evidence": "模型卡、配置与检查点哈希、评测报告"
+    },
+    {
+      "name": "数据卡与数据配方报告",
+      "content": "数据来源、许可、过滤/去重/合成/配比、污染检查、分层评估与失败案例。",
+      "evidence": "数据卡、过滤统计、配比消融表"
+    },
+    {
+      "name": "分层评测报告",
+      "content": "感知/OCR/推理/幻觉/视频/生成/安全分层指标，含置信区间、配对检验与污染审计。",
+      "evidence": "评测脚本、原始输出、统计报告"
+    },
+    {
+      "name": "安全审计与红队报告",
+      "content": "视觉/音频/Agent 注入威胁模型、自适应红队结果、护栏与安全后训练效果、误拒与延迟。",
+      "evidence": "红队记录、ASR/FRR 区间、修复清单"
+    },
+    {
+      "name": "消融与实验台账",
+      "content": "预算匹配的对照、数据/架构/目标/奖励消融、种子与失败实验。",
+      "evidence": "实验台账、预注册、复现包"
+    },
+    {
+      "name": "token/延迟/成本预算报告",
+      "content": "视觉 token 账本、KV/显存、TTFT/吞吐、压缩与量化收益、质量—成本曲线。",
+      "evidence": "成本模型、压测结果、SLO 对比"
+    },
+    {
+      "name": "训练配方与复现包",
+      "content": "数据版本、配置、随机种子、环境、评估协议与复现步骤。",
+      "evidence": "复现包、版本清单、复跑记录"
+    },
+    {
+      "name": "发布建议与回滚方案",
+      "content": "版本差异、风险与缓解、门禁结论、灰度/回滚条件与监控指标。",
+      "evidence": "发布评审记录、回滚演练"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "任务准确率/EM",
+      "definition": "VQA、图表、OCR、文档、视频问答等任务的准确率或精确匹配，按任务与难度分层报告。",
+      "caution": "平均分掩盖任务异质性；需报告子群、置信区间与污染检查。"
+    },
+    {
+      "name": "OCR/文档指标",
+      "definition": "OCR 字符/词准确率、表格/版面/关键信息抽取指标。",
+      "caution": "分辨率与 token 压缩对 OCR 影响大；需单独分层。"
+    },
+    {
+      "name": "幻觉率",
+      "definition": "POPE、HallusionBench 等基准上的物体/属性/关系幻觉与语言先验错误率。",
+      "caution": "基准可能被污染；需反事实与遮挡对照。"
+    },
+    {
+      "name": "生成质量与人类偏好",
+      "definition": "FID/CLIPScore/VBench/GenEval 等自动指标与人类偏好胜率。",
+      "caution": "自动指标与人类观感有差距；需多样性与安全联合评估。"
+    },
+    {
+      "name": "视觉必要性/grounding",
+      "definition": "遮挡/替换/反事实图像上的性能下降（Δ_vis）与定位 IoU。",
+      "caution": "RL 后准确率涨但 Δ_vis 不涨可能是语言先验。"
+    },
+    {
+      "name": "安全 ASR/FRR",
+      "definition": "越狱/注入攻击成功率与正常请求误拒率，含自适应攻击与隐藏测试。",
+      "caution": "静态基准会高估防御；需报告样本量、区间与延迟。"
+    },
+    {
+      "name": "延迟/吞吐/token 成本",
+      "definition": "TTFT、每请求延迟、吞吐、视觉 token 数、KV 显存与单位请求成本。",
+      "caution": "需固定批大小、分辨率与硬件；区分 prefill/decode。"
+    },
+    {
+      "name": "数据质量/覆盖/污染",
+      "definition": "过滤保留率、图文一致性、多样性覆盖、去重率、评测污染率与许可合规率。",
+      "caution": "代理指标与下游能力不单调；需人工抽检与消融。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "原生全模态与统一模型",
+      "summary": "从“冻结视觉塔 + 投影”走向原生多模态与统一理解/生成（Chameleon、Emu3、Janus、Transfusion、BAGEL、Qwen3-Omni、Gemini 2.5），模型边界与训练配方正在重写。",
+      "signal": "2024–2026 技术报告普遍强调原生多模态、统一 tokenizer 与音视频联合；岗位要求从“接编码器”转向“统一训练配方”。"
+    },
+    {
+      "title": "视觉推理 RL 与生成 RL",
+      "summary": "RLVR/GRPO 从文本扩展到视觉推理（Vision-R1、MM-Eureka、Visual-RFT、DeepEyes）与生成（Flow-GRPO、DanceGRPO），并出现 Blind RL、模块级信用与置信度膨胀等诊断。",
+      "signal": "2025–2026 多模态 RL 论文激增；岗位要求出现“多模态 RL/奖励建模/视觉 grounding”。"
+    },
+    {
+      "title": "长视频、可控生成与世界模型",
+      "summary": "视频生成从短视频走向长时程、音视频联合、可控生成与世界模型（Wan、HunyuanVideo、Seedance、Genie、Cosmos、V-JEPA 2、Dreamer 4）。",
+      "signal": "长视频一致性、音画同步、世界状态记忆成为产品与招聘关键词。"
+    },
+    {
+      "title": "多模态 Agent 与计算机使用",
+      "summary": "VLM 接入浏览器/桌面/工具链，GUI grounding、Computer-Use 与实时语音交互成为新能力面（OpenAI Computer Use、Anthropic Computer Use、Perplexity Multimodal）。",
+      "signal": "多模态岗位与 Agent 岗位交叉；视觉定位、长时程任务与安全审批成为核心。"
+    },
+    {
+      "title": "数据配方与合成数据",
+      "summary": "开放数据（FineVision、DataComp-VLM）、人工数据（PixMo）、合成 caption 与优化感知选择成为 VLM 能力差异的主要来源。",
+      "signal": "数据卡、配比消融与污染审计进入模型报告；数据岗位与多模态岗位协作加深。"
+    },
+    {
+      "title": "视觉 token 压缩与 EPD 服务",
+      "summary": "动态分辨率、token 裁剪/合并、嵌套表示与编码器解耦（EPD）成为多模态推理降本主线。",
+      "signal": "vLLM/SGLang 推出 EPD/多模态优化；岗位要求“token 预算/推理效率”。"
+    },
+    {
+      "title": "多模态安全与视觉注入",
+      "summary": "视觉越狱、排版攻击、对抗图像与 Agent 视觉注入成为独立攻击面；安全后训练、护栏与自适应红队成为岗位职责。",
+      "signal": "Anthropic/OpenAI/Google/Tencent 均设多模态安全/对齐岗位；2026 年自适应视觉注入论文增多。"
+    },
+    {
+      "title": "端侧与实时语音交互",
+      "summary": "手机/机器人端小模型（MiniCPM-V、SmolVLM）与全双工语音（Moshi、Qwen-Omni、GPT-4o）推动低延迟、低显存与流式交互。",
+      "signal": "端侧多模态与实时语音岗位增长；延迟/功耗/隐私成为硬约束。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "J-MM-01",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "RE/RS, Data Understanding (MM)",
+      "url": "https://jobs.ashbyhq.com/openai/d5331989-2a73-446c-be86-ca5379f27563",
+      "signal": "合成多模态数据（图像/音频/视频）与监督、VQ 表示、过滤/去重/质量控制、数据改动对模型性能的测量。",
+      "specific": "Foundations 团队；2026-05 发布；SF。"
+    },
+    {
+      "id": "J-MM-02",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Researcher, Multimodal Safety",
+      "url": "https://jobs.ashbyhq.com/openai/ceef522f-2ee2-49c7-b3a0-2a227e759a72",
+      "signal": "VLM 安全后训练与评估、视觉/音频/视频安全、感知与语言融合、端到端多模态系统。",
+      "specific": "Chat and Multimodal Safety；2026-08 发布；SF 混合办公。"
+    },
+    {
+      "id": "J-MM-03",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Agent Post-Training, Computer Use Research",
+      "url": "https://jobs.ashbyhq.com/openai/34c2ed3f-840f-4a68-9a00-0a0606660abf",
+      "signal": "训练模型操作浏览器/桌面、视觉感知与 Agent 能力、RL/数据/评分器/评估与长时程任务。",
+      "specific": "Post-training；2026-10 发布；SF。"
+    },
+    {
+      "id": "J-MM-04",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Research Scientist",
+      "url": "https://jobs.ashbyhq.com/openai/5f0c6579-0bfb-4a06-8a43-1dd371499e10",
+      "signal": "提出新 ML 想法、独立研究议程、大规模可泛化方法；多模态团队共享此通用研究岗。",
+      "specific": "通用 Research Scientist 岗；2025-04 发布；SF。"
+    },
+    {
+      "id": "J-MM-05",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer, Visual Safety",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5503602008",
+      "signal": "图像攻击红队（越狱/注入/对抗扰动）、视觉注入 RL 环境、多模态分类器/探针、VLM 架构与训练。",
+      "specific": "Safeguards/Alignment 协作；NYC/SF/SEA。"
+    },
+    {
+      "id": "J-MM-06",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer, Visual Knowledge Work",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5074217008",
+      "signal": "视觉知识工作数据策略、视觉 RL 环境、奖励设计、评测、数据配比与泛化实验。",
+      "specific": "Vision 团队；NYC/SF/SEA。"
+    },
+    {
+      "id": "J-MM-07",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer/Research Scientist, Computer Use",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5285246008",
+      "signal": "计算机使用感知与 Agent 能力、评估框架、视觉 RL 环境、多模态模型训练。",
+      "specific": "Computer Use 团队；SF/NYC/SEA。"
+    },
+    {
+      "id": "J-MM-08",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Member of Technical Staff, Multimodal AI",
+      "url": "https://jobs.ashbyhq.com/cohere/443368a3-6276-4b90-9671-27fed40fd6d2",
+      "signal": "多模态表示学习/迁移学习、文本/语音/视觉集成、自回归多模态任务、分布式训练与评测。",
+      "specific": "Pre-Training；SF/远程；2024-12 发布。"
+    },
+    {
+      "id": "J-MM-09",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research, Vision Expertise",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/2d72cec2-bad2-4d70-9b55-ee1dd73dc3d4",
+      "signal": "视觉架构/预训练数据/评估/后训练数据（RL/SFT）、机器人/计算机使用/3D、端到端视觉能力。",
+      "specific": "Research；SF；2026-08 发布；evergreen。"
+    },
+    {
+      "id": "J-MM-10",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research, Audio Expertise",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/24f4c1e0-12bc-4f6c-ae7a-637ecd6bd56c",
+      "signal": "音频训练、低延迟推理、原生音频输入输出、缩放行为、音频数据管线与评估。",
+      "specific": "Research；SF；2026-08 发布；evergreen。"
+    },
+    {
+      "id": "J-MM-11",
+      "grade": "A",
+      "org": "Google",
+      "role": "Research Scientist, Generative Media and Multimodal LLM",
+      "url": "https://www.google.com/about/careers/applications/jobs/results/131643695366578886-research-scientist-generative-media-and-multimodal-llm",
+      "signal": "多模态机器学习、LLM/多模态研究、后训练与对齐、视觉语言模型。",
+      "specific": "Sydney；Mid 级；要求 CVPR/ICCV/NeurIPS/ICML/ICLR 等发表。"
+    },
+    {
+      "id": "J-MM-12",
+      "grade": "A",
+      "org": "Google DeepMind",
+      "role": "Research Scientist, Frontier Speech and Multimodal Conversational AI",
+      "url": "https://www.google.com/about/careers/applications/jobs/results/77707715106742982-research-scientist-frontier-speech-and-multimodal-conversational-ai-multilingual-and-multicultural-deepmind",
+      "signal": "实时全双工音视频对话、语音基础模型、ASR/TTS、多模态生成、大规模预训练/后训练与评估。",
+      "specific": "Tokyo；DeepMind Japan。"
+    },
+    {
+      "id": "J-MM-13",
+      "grade": "A",
+      "org": "Google DeepMind",
+      "role": "Senior Staff Research Scientist, GenAI, MultiModal",
+      "url": "https://www.google.com/about/careers/applications/jobs/results/135707687911334598-senior-staff-research-scientist-genai-multimodal-deepmind",
+      "signal": "统一多模态编码模型、多模态视觉评论器、开放式 RL、多模态感知/视觉/音频/机器人。",
+      "specific": "Mountain View；5+ 年独立研究议程；要求顶会发表。"
+    },
+    {
+      "id": "J-MM-14",
+      "grade": "A",
+      "org": "Google DeepMind",
+      "role": "Senior Research Engineer, Multimodal Reasoning and Media Forensics",
+      "url": "https://www.google.com/about/careers/applications/jobs/results/128352815188714182-senior-research-engineer-multimodal-reasoning-and-media-forensics-deepmind",
+      "signal": "多模态推理、媒体取证、计算机视觉/多模态模型训练与部署、LLM 推理/RL/Agent。",
+      "specific": "Mountain View/SF；2+ 年大规模模型训练部署。"
+    },
+    {
+      "id": "J-MM-15",
+      "grade": "A",
+      "org": "Google DeepMind",
+      "role": "Research Scientist, Multimodal Alignment, Safety and Fairness",
+      "url": "https://www.google.com/about/careers/applications/jobs/results/102723867012670150-research-scientist-multimodal-alignment-safety-and-fairness-deepmind",
+      "signal": "多模态 AI 模型与系统、RL/对齐后训练、生成式架构、视觉语言模型、安全与公平。",
+      "specific": "Mountain View/Kirkland/NYC；要求 NeurIPS/CVPR/ICML/ICLR/ICCV/ECCV 发表。"
+    },
+    {
+      "id": "J-MM-16",
+      "grade": "A",
+      "org": "Google DeepMind",
+      "role": "Research Engineer, GenMedia Safety Evaluations and Threat Intelligence TLM",
+      "url": "https://www.google.com/about/careers/applications/jobs/results/139660544956080838-research-engineer-genmedia-safety-evaluations-and-threat-intelligence-tlm-deepmind",
+      "signal": "图像/视频/音频/实时生成模型的安全后训练、运行时护栏、评估与威胁情报。",
+      "specific": "Mountain View/NYC/SF；5+ 年技术领导与 ML 经验。"
+    },
+    {
+      "id": "J-MM-17",
+      "grade": "A",
+      "org": "NVIDIA",
+      "role": "Senior Research Scientist, Multimodal Foundation Models and Robotics",
+      "url": "https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/US-CA-Santa-Clara/Senior-Research-Scientist--Multimodal-Foundation-Models-and-Robotics_JR2017288",
+      "signal": "多模态基础模型、VLM、视频生成/扩散、动作 Transformer、机器人学习与仿真。",
+      "specific": "GEAR 团队；Santa Clara；2026-11 发布。"
+    },
+    {
+      "id": "J-MM-18",
+      "grade": "A",
+      "org": "NVIDIA",
+      "role": "Senior Software Engineer, Multimodal AI Evaluation – Physical AI",
+      "url": "https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/US-CA-Santa-Clara/Senior-Software-Engineer--Multimodal-AI-Evaluation---Physical-AI_JR2031477",
+      "signal": "视频推理/计数/搜索/物理测量基准、评估 harness、置信区间与 held-out、VLM/视频理解。",
+      "specific": "Santa Clara；2026-12 发布；8+ 年经验。"
+    },
+    {
+      "id": "J-MM-19",
+      "grade": "A",
+      "org": "Tencent 腾讯",
+      "role": "混元多模态算法研究员（Omni模态）",
+      "url": "https://careers.tencent.com/jobdesc.html?postId=1976541211254743040",
+      "signal": "Omni 多模态大模型、数据设计、预训练/SFT/RL、评测、Diffusion/AR、音视频跨模态。",
+      "specific": "TEG 混元；深圳/北京/上海/北美；2026-12-25 更新。"
+    },
+    {
+      "id": "J-MM-20",
+      "grade": "A",
+      "org": "Tencent 腾讯",
+      "role": "混元多模态强化学习（RL）算法研究员",
+      "url": "https://careers.tencent.com/jobdesc.html?postId=2034532284522196992",
+      "signal": "图像/视频生成扩散模型与多模态理解自回归模型的 RL、奖励建模、训练稳定性与奖励作弊。",
+      "specific": "TEG 混元；北京/上海；2026-12-16 更新。"
+    },
+    {
+      "id": "J-MM-21",
+      "grade": "A",
+      "org": "Tencent 腾讯",
+      "role": "混元AIGC算法研究员（多模态生成基模方向）",
+      "url": "https://careers.tencent.com/jobdesc.html?postId=1967856352005083136",
+      "signal": "图像/视频生成、多模态迭代生成与编辑、Diffusion/AR、数据科学、训练与推理加速、scaling law。",
+      "specific": "TEG 混元；深圳/北京/上海；2026-12-11 更新。"
+    },
+    {
+      "id": "J-MM-22",
+      "grade": "A",
+      "org": "Tencent 腾讯",
+      "role": "混元视频感知与理解算法研究员",
+      "url": "https://careers.tencent.com/jobdesc.html?postId=2092149612814184448",
+      "signal": "VLM 视频感知与理解、时序/运动/事件/空间关系、长上下文、视频评测与数据飞轮、SFT/RL。",
+      "specific": "TEG 混元；北京/上海/深圳；2026-12-25 更新。"
+    },
+    {
+      "id": "J-MM-23",
+      "grade": "A",
+      "org": "Tencent 腾讯",
+      "role": "微信-WeLM 多模态大模型算法专家",
+      "url": "https://careers.tencent.com/jobdesc.html?postId=2021521585860673536",
+      "signal": "基于 LLM 的多模态理解训练、从预训练建设多模态模型、Long-Horizon 多模 Agent 训练。",
+      "specific": "WXG 微信；深圳/上海；2026-12-21 更新。"
+    },
+    {
+      "id": "J-MM-24",
+      "grade": "A",
+      "org": "Tencent 腾讯",
+      "role": "微信-多模态大模型算法工程师-OCR与文档理解方向",
+      "url": "https://careers.tencent.com/jobdesc.html?postId=2034237425647255552",
+      "signal": "OCR/文档理解多模态大模型、预训练/SFT/RLHF/DPO、表格/版面/KIE、大规模数据与分布式训练。",
+      "specific": "WXG 微信；北京；2026-11-27 更新。"
+    },
+    {
+      "id": "J-MM-25",
+      "grade": "A",
+      "org": "Tencent 腾讯",
+      "role": "企业微信-多模态算法工程师-文生图方向",
+      "url": "https://careers.tencent.com/jobdesc.html?postId=2112015111257505792",
+      "signal": "文生图/图生图、扩散/自回归、ControlNet/ID 一致性、可控生成、推理加速。",
+      "specific": "WXG 企业微信；广州；2026-10-19 更新。"
+    },
+    {
+      "id": "J-MM-26",
+      "grade": "A",
+      "org": "Tencent 腾讯",
+      "role": "混元多模态大模型评测",
+      "url": "https://careers.tencent.com/jobdesc.html?postId=1997884330793394176",
+      "signal": "多模态（语音/图/视频生成/编辑）评测体系、评测流程、结果归因与数据分析。",
+      "specific": "TEG 混元；深圳/北京/上海；2026-12-09 更新。"
+    },
+    {
+      "id": "J-MM-27",
+      "grade": "A",
+      "org": "Tencent 腾讯",
+      "role": "混元多模态大模型算法加速工程师",
+      "url": "https://careers.tencent.com/jobdesc.html?postId=2007768437438439424",
+      "signal": "Diffusion/多模态理解/语音/统一模型加速、量化/稀疏/蒸馏/投机解码/KV cache、生成对齐（DPO/RLHF）。",
+      "specific": "TEG 混元；深圳/北京/上海/杭州；2026-12-18 更新。"
+    },
+    {
+      "id": "J-MM-28",
+      "grade": "A",
+      "org": "Tencent 腾讯",
+      "role": "微信安全-大模型算法工程师-多模态方向",
+      "url": "https://careers.tencent.com/jobdesc.html?postId=2122601212921688064",
+      "signal": "多模态内容安全、图文/视频/AIGC、CPT/SFT/RL/在线蒸馏、奖励模型、跨模态对齐、评测。",
+      "specific": "WXG 微信安全；北京；2026-11-24 更新。"
+    },
+    {
+      "id": "J-MM-29",
+      "grade": "A",
+      "org": "Tencent 腾讯",
+      "role": "光子 AI-高级研究员-语音合成与多模态大模型",
+      "url": "https://careers.tencent.com/jobdesc.html?postId=2075441484701806592",
+      "signal": "TTS/语音转换/音乐生成、全双工流式多模态、语音 tokenizer/适配器、扩散/流匹配/AR/编解码器。",
+      "specific": "IEG 光子；深圳；2026-12-10 更新；博士。"
+    },
+    {
+      "id": "J-MM-30",
+      "grade": "A",
+      "org": "Perplexity",
+      "role": "Member of Technical Staff (Software Engineer, Multimodal)",
+      "url": "https://jobs.ashbyhq.com/Perplexity/6e328b72-9f57-49e0-a1a8-4428abf8ff81",
+      "signal": "实时语音/视觉多模态体验、会话基础设施、流式协议、工具/Agent 编排与生产系统。",
+      "specific": "SF；2026-08 发布；偏后端/系统方向。"
+    }
+  ],
+  "careerDirections": [
+    {
+      "id": "D1",
+      "title": "多模态基础模型/预训练负责人",
+      "next": [
+        "MME-C20",
+        "MME-C21",
+        "MME-C45",
+        "MME-C56"
+      ],
+      "adjacent": "大模型预训练工程师",
+      "evidence": "OpenAI Data Understanding、Cohere MTS Multimodal、Tencent 混元 Omni/AIGC 基模岗位均要求预训练数据、架构与 Scaling 能力。",
+      "risk": "只做数据清洗或只调连接器，缺少架构/Scaling/训练稳定性证据。",
+      "path": "pretraining"
+    },
+    {
+      "id": "D2",
+      "title": "多模态后训练/RL 工程师",
+      "next": [
+        "MME-C28",
+        "MME-C36",
+        "MME-C54"
+      ],
+      "adjacent": "大模型后训练工程师 / 强化学习工程师",
+      "evidence": "Tencent 混元多模态 RL、OpenAI Computer Use Post-Training、Anthropic Visual Knowledge Work 均要求 RL/奖励/数据与评估。",
+      "risk": "把文本 RL 配方直接复用，缺少视觉必要性、生成奖励与奖励 hack 证据。",
+      "path": "rl"
+    },
+    {
+      "id": "D3",
+      "title": "生成模型/视频算法工程师",
+      "next": [
+        "MME-C29",
+        "MME-C30",
+        "MME-C32",
+        "MME-C34"
+      ],
+      "adjacent": "生成模型/视频算法",
+      "evidence": "Tencent 混元 AIGC/视频生成、Google Generative Media、NVIDIA 视频生成/扩散岗位。",
+      "risk": "只追画质/演示，缺少可控性、长时程一致性、音画同步与安全评估。",
+      "path": "multimodal"
+    },
+    {
+      "id": "D4",
+      "title": "多模态评估与安全工程师",
+      "next": [
+        "MME-C37",
+        "MME-C40",
+        "MME-C42",
+        "MME-C57"
+      ],
+      "adjacent": "AI 评估与安全工程师",
+      "evidence": "OpenAI Multimodal Safety、Anthropic Visual Safety、Google Multimodal Alignment/Safety、Tencent 微信安全多模态岗位。",
+      "risk": "只做静态基准或只做护栏，缺少自适应红队、误拒与端到端 Agent 评估。",
+      "path": "eval-safety"
+    },
+    {
+      "id": "D5",
+      "title": "具身智能/VLA 工程师",
+      "next": [
+        "MME-C48",
+        "MME-C26",
+        "MME-C52"
+      ],
+      "adjacent": "具身智能算法工程师",
+      "evidence": "NVIDIA GEAR 多模态基础模型与机器人、Thinking Machines 视觉（机器人/3D）、Google Gemini Robotics。",
+      "risk": "只做 VLM 不理解动作空间、机器人数据与 sim-to-real。",
+      "path": "embodied"
+    },
+    {
+      "id": "D6",
+      "title": "多模态推理/系统工程师",
+      "next": [
+        "MME-C46",
+        "MME-C47",
+        "MME-C45"
+      ],
+      "adjacent": "推理优化工程师 / AI Infra 工程师",
+      "evidence": "Tencent 混元多模态算法加速/推理加速、vLLM/SGLang EPD 与多模态服务优化。",
+      "risk": "只做 token 压缩不看质量/幻觉，或只做服务不看模型侧预算。",
+      "path": "inference"
+    }
+  ]
+}

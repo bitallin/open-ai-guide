@@ -41,7 +41,7 @@
 
 ## 页面结构
 
-`/careers/` 现为**八指南**入口（预训练、Agent 应用、Agent Harness、Agent Infra、大模型数据工程、大模型后训练工程、强化学习工程、大模型算法研究员）；`/careers/researcher/` 有 11 个章节页面：
+`/careers/` 现为**九指南**入口（预训练、Agent 应用、Agent Harness、Agent Infra、大模型数据工程、大模型后训练工程、强化学习工程、大模型算法研究员、多模态算法工程师）；`/careers/researcher/` 有 11 个章节页面：
 
 1. 岗位全景（`/`）
 2. 能力模型（`competency/`）
@@ -57,13 +57,13 @@
 
 页面由 `src/lib/careers-researcher.ts` 的数据与校验函数驱动，复用 `Shell`、`Breadcrumbs`、`CareerNav`、`CareerMeta`、`createCareerGuide` 页面组件，使用专用 `CareerResearcherDomainGraph`。指南写入 `catalog.json`（概览 uid `career.researcher`，章节 `career.researcher.<slug>`）与搜索默认推荐；阶段门禁以 `data-stage="career.researcher"` 记录在本机，收藏 uid 为 `career.researcher`。
 
-`/paths/researcher/` 增加完整职业指南提示；`/careers/` hub、搜索默认推荐与 `paths/[slug].astro` 同步支持第八份指南。
+`/paths/researcher/` 增加完整职业指南提示；`/careers/` hub、搜索默认推荐与 `paths/[slug].astro` 同步支持第九份指南。
 
 ## 校验与测试
 
 - `scripts/career-researcher-report.mjs`（`npm run career:researcher:check`）复用 `career-core` 校验：字段完整、ID 唯一、主题/来源/题号/阶段引用有效、评级单调与分类规则、依赖无环且阶段顺序一致、5 条路线覆盖全部 8 阶段、每题答案/要点/追问/陷阱、前沿证据与开放问题、每项能力映射题号有效、110/110 职业主题被路径或先修闭包覆盖。
 - `scripts/career-researcher-coverage.mjs` 生成 `docs/careers/researcher/coverage.md`。
-- `tests/career-researcher.test.mjs` 验证数据、构建页面 h1、章节导航、7 个边界卡、8 步流程、能力卡 57、知识树 9、先修 SVG、题数 36、11 个公式、矩阵 57 行、6 个剧本、3 个诊断 tier、8 个成果、10 个前沿、6 个演进阶段、八指南入口与路径提示。
+- `tests/career-researcher.test.mjs` 验证数据、构建页面 h1、章节导航、7 个边界卡、8 步流程、能力卡 57、知识树 9、先修 SVG、题数 36、11 个公式、矩阵 57 行、6 个剧本、3 个诊断 tier、8 个成果、10 个前沿、6 个演进阶段、九指南入口与路径提示。
 - `tests/browser.mjs` 增加研究员指南桌面/320px 窄屏、收藏/进度持久化、公式、搜索、axe 可访问性检查；`/careers/` 卡片数断言更新为 8。
 - `tests/catalog.test.mjs` 的全局内部链接、锚点与搜索意图测试覆盖新页面与 `catalog.json` 条目。
 

@@ -1,0 +1,309 @@
+{
+  "updated": "2026-12-26",
+  "premise": "多模态算法的主线不是“把图像接进 LLM”，而是三层共同演化：可扩展的模态表征与 token 化、可验证的对齐/生成/RL 学习信号、以及可复现的数据—评估—安全流程。每一代突破都同时改写了“模型能看/听/生成什么”和“工程师需要会什么”。理解这条主线，才能在 2026 年的统一模型、视觉推理 RL、长视频/世界模型与多模态 Agent 热点中判断什么会留下。",
+  "eras": [
+    {
+      "id": "E1",
+      "period": "2012–2017",
+      "title": "视觉表示学习与序列建模前夜",
+      "question": "如何用端到端表示学习替代手工特征，并让序列模型处理可变长输入？",
+      "driver": "ImageNet/GPU/反向传播推动 CNN 表示学习；seq2seq 与注意力为跨模态序列建模奠基；VAE/GAN 开启生成建模。",
+      "shift": "研究语言从“特征工程”转向“表示学习—目标—优化—误差分析”；视觉与语言仍是分离的流水线，跨模态对齐尚未成为独立问题。",
+      "roleImplication": "工程师需要扎实的视觉/序列建模与实验对照能力；会做消融与误差分析比堆模型更重要。",
+      "capabilities": [
+        "MME-C01",
+        "MME-C04",
+        "MME-C07"
+      ],
+      "topics": [
+        "fnd.dl.neural",
+        "fnd.dl.architecture",
+        "fnd.nlp.seq2seq",
+        "core.arch.attention"
+      ],
+      "sources": [
+        "he-2016-resnet",
+        "vaswani-2017"
+      ]
+    },
+    {
+      "id": "E2",
+      "period": "2018–2021",
+      "title": "多模态预训练与对比对齐",
+      "question": "能否用大规模图文对与 Transformer 学到可迁移的跨模态表示？",
+      "driver": "ViT 把 Transformer 带入视觉；CLIP/ALIGN 用对比学习建立共享嵌入；DDPM/LDM 把扩散生成推向高保真；Whisper 把弱监督语音识别规模化。",
+      "shift": "从“任务专用模型”转向“预训练 + 零样本/少样本迁移”；对比对齐成为 VLM 的默认起点，扩散成为图像生成主流。",
+      "roleImplication": "工程师需要理解对比损失、温度/batch、ViT 与扩散目标；数据规模与噪声结构成为核心变量。",
+      "capabilities": [
+        "MME-C07",
+        "MME-C14",
+        "MME-C29"
+      ],
+      "topics": [
+        "core.mm.vision",
+        "core.mm.alignment",
+        "core.mm.generation",
+        "core.mm.audio"
+      ],
+      "sources": [
+        "vit-2020",
+        "clip-2021",
+        "align-2021",
+        "ddpm-2020",
+        "ldm-2021",
+        "whisper-2022"
+      ]
+    },
+    {
+      "id": "E3",
+      "period": "2022–2023",
+      "title": "生成式多模态与 VLM 开源化",
+      "question": "如何把视觉接入 LLM 做指令跟随，并把扩散/流匹配扩展到视频与音频？",
+      "driver": "Flamingo/BLIP-2/LLaVA 建立 VLM 架构与视觉指令微调范式；DiT/流匹配/Rectified Flow 推动生成架构；Sora 把视频生成推向时空 patch 扩散；GPT-4V/Qwen-VL 展示高分辨率与定位。",
+      "shift": "VLM 从“对比检索”走向“生成式指令跟随”；生成模型从 U-Net 走向 Transformer 与流匹配；多模态评估从单一准确率走向幻觉/定位/生成质量。",
+      "roleImplication": "工程师需要掌握连接器/冻结策略、视觉指令数据、扩散/流匹配目标与多模态评测；数据配方与 token 成本开始成为岗位关键词。",
+      "capabilities": [
+        "MME-C12",
+        "MME-C22",
+        "MME-C23",
+        "MME-C29",
+        "MME-C32"
+      ],
+      "topics": [
+        "core.mm.vlm",
+        "core.mm.generation",
+        "core.mm.video",
+        "core.mm.eval"
+      ],
+      "sources": [
+        "flamingo",
+        "blip2-2023",
+        "llava-2023",
+        "dit-2022",
+        "flowmatching-2022",
+        "sora-2024",
+        "gpt4o-2024",
+        "qwen2vl-2024"
+      ]
+    },
+    {
+      "id": "E4",
+      "period": "2024–2025",
+      "title": "原生多模态、统一模型与视频/语音生成",
+      "question": "能否用一个模型统一理解与生成，并把视频/语音做到产品级？",
+      "driver": "GPT-4o/Gemini 1.5/2.5 走向原生多模态与长上下文；Chameleon/Emu3/Janus/Transfusion/BAGEL 探索统一理解与生成；Qwen2-VL/2.5-VL/Omni、Moshi、Seed-TTS/CosyVoice 3 推动视频/语音；Wan/HunyuanVideo/Seedance 把视频生成推到产品级。",
+      "shift": "从“冻结编码器+投影”走向原生多模态与统一 tokenizer/混合目标；视频/音频从独立模型走向联合生成与实时交互；开放数据（FineVision、DataComp-VLM）与人工数据（PixMo）推动数据配方科学化。",
+      "roleImplication": "工程师需要理解统一模型的表示冲突、视频时空压缩/长时程、音视频联合与实时语音；数据配方、token 压缩与评估成为核心能力。",
+      "capabilities": [
+        "MME-C18",
+        "MME-C32",
+        "MME-C33",
+        "MME-C35"
+      ],
+      "topics": [
+        "core.mm.unified",
+        "core.mm.video",
+        "core.mm.audio",
+        "core.mm.vlm"
+      ],
+      "sources": [
+        "gpt4o-2024",
+        "gemini15-2024",
+        "chameleon-2024",
+        "emu3-2024",
+        "janus-2024",
+        "transfusion-2024",
+        "qwen25omni-2025",
+        "moshi-2024",
+        "wan-2025",
+        "seedance-2025",
+        "finevision-2025"
+      ]
+    },
+    {
+      "id": "E5",
+      "period": "2025–2026",
+      "title": "多模态 RL、视觉推理与 Agent 化",
+      "question": "如何用可验证奖励与在线 RL 提升视觉推理/生成，并把 VLM 接入真实工具与计算机？",
+      "driver": "Vision-R1/MM-Eureka/Visual-RFT/VLM-R1 把 RLVR 引入视觉推理；DeepEyes 激励图像操作；Flow-GRPO/DanceGRPO 把 GRPO 用于生成；Qwen3-VL/Omni、Gemini 2.5、Seedance 1.5/2.0 推进统一与音视频；Computer-Use/Web Agent 把视觉接入动作。",
+      "shift": "从“监督微调”走向“可验证奖励 RL + 工具/环境”；从“看懂”走向“边看边想、边想边做”；2026 年出现 Blind RL、模块级信用、置信度膨胀等诊断，评估从准确率走向视觉必要性/校准/安全。",
+      "roleImplication": "工程师需要掌握视觉推理 RLVR、生成 RL、奖励设计、Blind/反事实诊断、Agent 视觉定位与安全；能判断“涨点是否来自视觉 grounding”。",
+      "capabilities": [
+        "MME-C27",
+        "MME-C28",
+        "MME-C36",
+        "MME-C50"
+      ],
+      "topics": [
+        "core.mm.unified",
+        "core.rl.rlvr",
+        "core.rl.policy-opt",
+        "agt.harness.computer",
+        "ev.safe.multimodal"
+      ],
+      "sources": [
+        "vision-r1-2025",
+        "mm-eureka-2025",
+        "visual-rft-2025",
+        "deepeyes-2025",
+        "flow-grpo-2025",
+        "dance-grpo-2025",
+        "qwen3-vl-2025",
+        "qwen3-omni-2025",
+        "gemini25-2025",
+        "blind-rl-2026"
+      ]
+    },
+    {
+      "id": "E6",
+      "period": "2026–",
+      "title": "统一、实时、具身与治理",
+      "question": "统一模型能否同时做好理解/生成/实时交互，世界模型与 VLA 能否落地，安全治理如何跟上？",
+      "driver": "长视频世界状态记忆（EverMem、BeST）、原生音视频联合（Seedance 1.5 pro/2.0）、世界模型（Genie、Cosmos、V-JEPA 2、Dreamer 4）、VLA（π0.5、GR00T N1、Gemini Robotics 1.5）、自适应视觉注入与 Agent 防御（Repeat-After-Me、Web Agent defenses）。",
+      "shift": "竞争焦点从“单模型能力”转向“系统能力”：长时程一致性、实时交互、Agent 工具链、数据/评测/安全治理；统一模型、世界模型与具身成为下一阶段的主战场。",
+      "roleImplication": "高级/专家工程师需要能做跨模块取舍：统一 vs 专用、云端 vs 端侧、生成 vs 检索、能力 vs 安全；能定义评测与发布门禁并带教团队。",
+      "capabilities": [
+        "MME-C34",
+        "MME-C40",
+        "MME-C48",
+        "MME-C56"
+      ],
+      "topics": [
+        "core.mm.video",
+        "core.mm.embodied",
+        "ev.safe.multimodal",
+        "ev.res.automation"
+      ],
+      "sources": [
+        "seedance15-2025",
+        "seedance2-2026",
+        "evermem-2026",
+        "best-streaming-video-2026",
+        "gemini-robotics15-2025",
+        "gr00t-n1-2025",
+        "pi05-2025",
+        "repeat-after-me-2026",
+        "web-agent-visual-injection-2026"
+      ]
+    }
+  ],
+  "threads": [
+    {
+      "id": "T1",
+      "title": "表征与对齐路线：CNN/ViT → 对比对齐 → 生成式/原生多模态",
+      "summary": "从卷积/Transformer 视觉主干，到 CLIP/SigLIP 对比对齐，再到生成式对齐与原生多模态；主线是表示的可迁移性、组合性与 token 成本。",
+      "evidence": "ViT、CLIP/ALIGN/SigLIP、LLaVA/Qwen-VL、Chameleon/Emu3/Janus/Transfusion/BAGEL、Qwen3-VL/Omni 与 Gemini 2.5。",
+      "capabilities": [
+        "MME-C07",
+        "MME-C14",
+        "MME-C15",
+        "MME-C35"
+      ],
+      "topics": [
+        "core.mm.vision",
+        "core.mm.alignment",
+        "core.mm.vlm",
+        "core.mm.unified"
+      ],
+      "sources": [
+        "vit-2020",
+        "clip-2021",
+        "siglip-2023",
+        "llava-2023",
+        "chameleon-2024",
+        "bagel-2025",
+        "qwen3-vl-2025"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "生成路线：GAN/VAE → 扩散/流匹配 → 视频/音视频联合 → 世界模型",
+      "summary": "从生成建模基础到 DDPM/LDM/DiT/流匹配，再到视频长时程、音视频联合与世界模型；主线是质量、可控性、时序一致性与采样成本。",
+      "evidence": "DDPM/LDM/DiT/流匹配/SD3、Sora/CogVideoX/Wan/HunyuanVideo/Seedance、Genie/Cosmos/V-JEPA 2/Dreamer 4。",
+      "capabilities": [
+        "MME-C29",
+        "MME-C30",
+        "MME-C32",
+        "MME-C34"
+      ],
+      "topics": [
+        "core.mm.generation",
+        "core.mm.video",
+        "core.mm.audio",
+        "agt.found.world"
+      ],
+      "sources": [
+        "ddpm-2020",
+        "dit-2022",
+        "flowmatching-2022",
+        "sd3-2024",
+        "sora-2024",
+        "wan-2025",
+        "seedance15-2025",
+        "cosmos-2025",
+        "vjepa2-2025"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "理解与推理路线：VQA → VLM 指令微调 → 视觉推理 RL/Agent",
+      "summary": "从任务专用 VQA 到 VLM 指令微调，再到视觉推理 RLVR、图像操作与 Computer-Use Agent；主线是视觉 grounding、推理忠实性与长时程执行。",
+      "evidence": "LLaVA/LLaVA-OneVision、Qwen2.5-VL/InternVL3、Vision-R1/MM-Eureka/DeepEyes、Computer-Use/Web Agent。",
+      "capabilities": [
+        "MME-C23",
+        "MME-C27",
+        "MME-C28",
+        "MME-C50"
+      ],
+      "topics": [
+        "core.mm.vlm",
+        "core.rl.rlvr",
+        "core.reasoning.tools",
+        "agt.harness.computer"
+      ],
+      "sources": [
+        "llava-2023",
+        "llava-onevision-2024",
+        "qwen25vl-2025",
+        "vision-r1-2025",
+        "deepeyes-2025",
+        "blind-rl-2026"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "数据、评估与安全路线：标注数据 → 开放/合成数据 → 分层评估/红队/治理",
+      "summary": "从人工标注与学术数据，到开放/合成数据与自适应选择，再到分层评估、污染审计、自适应红队与发布治理；主线是可信度与可复现性。",
+      "evidence": "FineVision/DataComp-VLM/PixMo/Data Foundations、MMMU-Pro/MMStar/Video-MME-v2/GenEval 2、FigStep/MM-SafetyBench/Image Hijacks/Repeat-After-Me。",
+      "capabilities": [
+        "MME-C17",
+        "MME-C18",
+        "MME-C37",
+        "MME-C40",
+        "MME-C42"
+      ],
+      "topics": [
+        "core.mm.vlm",
+        "core.mm.eval",
+        "ev.safe.multimodal",
+        "ev.eval.stats"
+      ],
+      "sources": [
+        "finevision-2025",
+        "datacomp-vlm-2026",
+        "molmo-2024",
+        "mmmu-pro-2024",
+        "video-mme-v2-2026",
+        "figstep-2024",
+        "image-hijacks-2023",
+        "repeat-after-me-2026"
+      ]
+    }
+  ],
+  "readingMethod": [
+    "先分清“表征/token 化—对齐/预训练—理解/后训练—生成/统一—评估/安全—系统/成本”六层，再判断一篇工作改变了哪一层、是否同时改了多层；跨层声称需要跨层证据。",
+    "对每篇论文/技术报告固定记录：问题与假设、基线、数据、模型规模、分辨率/token 预算、算力、指标与统计、消融、复现/开源情况；把预印本宣称、同行评议结论与产品演示分开。",
+    "区分“现象、机制、方法、工程配方”四种贡献：现象需要可复现测量，机制需要因果/反事实干预，方法需要预算匹配对照，配方需要跨规模/跨任务稳健性。",
+    "把每项工作放回两条时间线：它解决了什么旧瓶颈、又把瓶颈推到哪里（数据、token 成本、评估、安全、系统）；不要只收集“新模型名”。"
+  ]
+}

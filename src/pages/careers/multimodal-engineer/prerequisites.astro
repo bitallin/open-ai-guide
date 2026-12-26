@@ -1,0 +1,150 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import CareerMultimodalDomainGraph from '../../../components/CareerMultimodalDomainGraph.astro'
+import { model, careerHref, capabilityById, topicTitle, validateCareer, profile, sections } from '../../../lib/careers-multimodal'
+import { url, topicHref, topic } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const edges = model.graph.edges
+const incoming = new Map<string, typeof edges>()
+const outgoing = new Map<string, typeof edges>()
+for (const e of edges) {
+  incoming.set(e.to, [...(incoming.get(e.to) ?? []), e])
+  outgoing.set(e.from, [...(outgoing.get(e.from) ?? []), e])
+}
+const cross = edges.filter((e) => capabilityById.get(e.from)?.domain.id !== capabilityById.get(e.to)?.domain.id)
+const closure = (id: string) => {
+  const seen = new Set<string>()
+  const out: string[] = []
+  const visit = (x: string) => {
+    for (const e of incoming.get(x) ?? []) if (!seen.has(e.from)) { seen.add(e.from); out.push(e.from); visit(e.from) }
+  }
+  visit(id)
+  return out
+}
+const anchorCaps = ['MME-C09', 'MME-C14', 'MME-C22', 'MME-C29', 'MME-C37', 'MME-C47']
+const anchorTopics = ['core.mm.vision', 'core.mm.alignment', 'core.mm.vlm', 'core.mm.generation', 'core.mm.eval', 'sys.inf.multimodal']
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/multimodal/'), pathLabel: '岗位路径卡 · multimodal' }
+---
+
+<Shell title="先修知识与能力依赖图" description="多模态算法工程师的先修关系：能力依赖、跨领域连接、典型闭包、常见先修断层与补救顺序。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: '多模态算法工程师', href: careerHref() }, { label: '先修图' },
+    ]} />
+    <CareerNav active="prerequisites" {...nav} />
+    <CareerMeta section="prerequisites" eyebrow="多模态算法工程师 · 职业指南" updated={profile.updated} href={careerHref} title="先修图：能力如何相互解锁" lead={`共 ${s.capabilities} 项能力、${s.graphEdges} 条直接依赖，其中 ${s.graphHard} 条硬依赖。硬依赖表示缺少前项会导致后项学习或决策失真；软依赖表示有助理解、可以并行补。所有依赖无环，并满足学习阶段顺序。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>领域级主干</h2><small>九个领域不是并列课程，而是一条“数学与信号—模态编码器—对齐与预训练—VLM 理解—生成与统一—评估与安全—数据与系统—具身与扩展—工程判断”链，跨领域边贯穿表示与对齐、数据与训练、理解与生成、评估与安全、系统与成本判断</small></div>
+      <CareerMultimodalDomainGraph />
+      <div class="career-three">
+        <div class="career-card"><h3>硬依赖</h3><p>不先掌握前项，后项会退化为背结论。例如不懂线性代数/概率/信息论，就无法理解注意力、对比损失、扩散目标与评估置信区间；不懂 ViT/分辨率/位置编码，就无法解释动态切块、视觉 token 成本与 OCR 失败；不懂对比/生成目标与数据配方，就无法判断对齐、SFT 与 RL 的收益边界；不懂评估统计与安全，就无法判断“分数上涨”是能力、污染、裁判偏差还是注入攻击。</p></div>
+        <div class="career-card"><h3>软依赖</h3><p>前项能显著提高理解质量，但可以在项目中并行补。例如先懂信号处理/扩散，能更合理设计视频与音频生成；先懂 Transformer/预训练目标，能更早把视觉 token 成本、长上下文与推理 RL 连接起来；先懂经典 RL/因果，能迁移到视觉推理 RL、生成 RL、Agent 与具身。</p></div>
+        <div class="career-card"><h3>跨领域连接</h3><p>多模态的难点几乎都在边界：数据配方与评估统计决定结论是否可信，编码器/分辨率/压缩决定理解与生成的上限，RL 与奖励设计决定后训练是否真正依赖视觉，系统/成本约束决定高分辨率与长视频是否可行，安全/治理决定注入与越权风险是否可接受。</p></div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>典型先修闭包</h2><small>想掌握一项能力，最少要先补哪些能力？</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>目标能力</th><th>传递先修（按依赖追踪）</th><th>为什么看这个闭包</th></tr></thead>
+          <tbody>
+            {anchorCaps.map((id) => {
+              const cl = closure(id)
+              const c = capabilityById.get(id)!
+              return (
+                <tr>
+                  <th scope="row"><a href={careerHref('competency') + '#cap-' + id}>{id.replace('MME-', '')} {c.title}</a></th>
+                  <td><div class="chip-row">{cl.map((x) => <a href={careerHref('competency') + '#cap-' + x}>{x.replace('MME-', '')}</a>)}</div></td>
+                  <td>共 {cl.length} 项前置；若缺其中关键项，先补再看目标能力，避免“会跑实验却说不清假设、统计、机制与评估边界”。</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>跨领域依赖</h2><small>{cross.length} 条连接数学与信号、模态编码器、对齐预训练、VLM 理解、生成统一、评估安全、数据系统、具身扩展与工程判断</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>从</th><th>到</th><th>类型</th><th>为什么</th></tr></thead>
+          <tbody>
+            {cross.map((e) => {
+              const a = capabilityById.get(e.from)!, b = capabilityById.get(e.to)!
+              return (
+                <tr>
+                  <td><a href={careerHref('competency') + '#cap-' + a.id}>{a.id.replace('MME-', '')} {a.title}</a><br/><small>{a.domain.short}</small></td>
+                  <td><a href={careerHref('competency') + '#cap-' + b.id}>{b.id.replace('MME-', '')} {b.title}</a><br/><small>{b.domain.short}</small></td>
+                  <td><span class={`edge-type edge-${e.type}`}>{e.type === 'hard' ? '硬' : '软'}</span></td>
+                  <td>{e.why}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>能力依赖表</h2><small>每项能力的直接先修与解锁</small></div>
+      <div class="table-wrap">
+        <table class="career-table career-dep-table">
+          <thead><tr><th>能力</th><th>阶段</th><th>直接先修</th><th>解锁</th></tr></thead>
+          <tbody>
+            {model.domains.flatMap((d) => d.modules.flatMap((m) => m.capabilities)).map((c) => (
+              <tr id={'dep-' + c.id}>
+                <th scope="row"><a href={careerHref('competency') + '#cap-' + c.id}>{c.id.replace('MME-', '')} {c.title}</a></th>
+                <td><a href={careerHref('outcomes') + '#' + capabilityById.get(c.id)?.stage?.id}>{capabilityById.get(c.id)?.stage?.id}</a></td>
+                <td><div class="chip-row">{(incoming.get(c.id) ?? []).map((e) => <a class={e.type === 'soft' ? 'soft-chip' : ''} href={'#dep-' + e.from}>{e.from.replace('MME-', '')}</a>) || '—'}</div></td>
+                <td><div class="chip-row">{(outgoing.get(c.id) ?? []).map((e) => <a href={'#dep-' + e.to}>{e.to.replace('MME-', '')}</a>) || '—'}</div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>常见先修断层与补救</h2><small>不是“零基础能不能学”，而是“缺哪一层会卡住”</small></div>
+      <div class="career-two">
+        <article class="career-card"><h3>断层 1：会跑 VLM/扩散脚本，不懂数学、信号与统计推断</h3><p><strong>表现</strong>：会改配置、看曲线，但说不清注意力/对比损失/扩散目标的数学、置信区间与配对检验；把单次榜单结果当结论，分不清随机波动、种子方差与真实效应。</p><p><strong>补救</strong>：补 MME-C01–MME-C06，手推 softmax/InfoNCE 梯度、DDPM 简化损失、CFG 与置信区间，并用小规模数值验证。</p></article>
+        <article class="career-card"><h3>断层 2：会复现 CLIP/LLaVA，不懂编码器、分辨率、位置编码与 token 成本</h3><p><strong>表现</strong>：能跑开源脚本，但解释不了 ViT/动态切块/M-RoPE、视觉 token 数、KV/注意力 FLOPs 与压缩的信息瓶颈；OCR 差只会换更大模型。</p><p><strong>补救</strong>：补 MME-C07–MME-C13，手算 1344×1344 的 token/KV/FLOPs，做分辨率/切块/压缩的预算匹配消融。</p></article>
+        <article class="career-card"><h3>断层 3：会做对齐/预训练，不懂对比目标、数据配方、Scaling 与模态失衡</h3><p><strong>表现</strong>：能跑图文对训练，但说不清 CLIP/SigLIP 的组合性局限、合成 caption 风险、配比/课程与模态失衡；把 loss 下降当能力提升。</p><p><strong>补救</strong>：补 MME-C14–MME-C21，推导 InfoNCE 梯度与温度作用，设计数据配比/合成数据消融并做分层评估。</p></article>
+        <article class="career-card"><h3>断层 4：会做 VLM SFT，不懂连接器、冻结、OCR/视频与视觉推理 RL</h3><p><strong>表现</strong>：能跑指令微调，但解释不了 MLP/Q-Former/交叉注意力的信息瓶颈、冻结/解冻策略、动态分辨率与 Blind RL；只看 VQA 平均分。</p><p><strong>补救</strong>：补 MME-C22–MME-C28，做连接器/分辨率/冻结消融，设计遮挡/反事实/Blind 评估与视觉依赖奖励。</p></article>
+        <article class="career-card"><h3>断层 5：会调扩散/视频模型，不懂生成目标、可控性、统一模型与生成 RL</h3><p><strong>表现</strong>：能跑文生图/视频，但说不清 DDPM/流匹配/CFG、时空一致性、统一模型表示冲突与奖励 hack；只看代理奖励。</p><p><strong>补救</strong>：补 MME-C29–MME-C36，手算扩散/流匹配/CFG，设计可控生成与生成 RL 的 KL/多样性/人评评估。</p></article>
+        <article class="career-card"><h3>断层 6：会看榜单，不懂评估统计、幻觉/安全、数据系统与工程判断</h3><p><strong>表现</strong>：只看单一 benchmark 均值；忽略构念效度、污染/泄漏、LLM 裁判偏差、视觉注入与 Agent 越权；不考虑 token/延迟/显存成本与许可隐私。</p><p><strong>补救</strong>：补 MME-C37–MME-C57，完成一份评估审计（构念、污染、视觉必要性、统计、安全）与一份推理服务容量估算。</p></article>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>知识主题的直接先修示例</h2><small>能力图背后是真实主题依赖；完整图见知识地图</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>知识主题</th><th>直接先修主题</th><th>说明</th></tr></thead>
+          <tbody>
+            {anchorTopics.map((id) => (
+              <tr>
+                <th scope="row"><a href={topicHref(id)}>{topicTitle(id)}</a></th>
+                <td><div class="chip-row">{topic(id).requires.length ? topic(id).requires.map((r) => <a href={topicHref(r)}>{topicTitle(r)}</a>) : <span>无（入口主题）</span>}</div></td>
+                <td>{topic(id).requires.length ? '见能力模型' : '可直接进入'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="career-note">全部 {s.topics} 个岗位相关主题的完整先修、关联与知识单元见 <a href={url('learn/')}>全站知识地图</a>；数据校验脚本会检查主题引用存在、无环且阶段顺序正确。</p>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('roadmap')}>学习路线</a> <a href={careerHref('outcomes')}>学习成果</a> <a href={careerHref('matrix')}>能力矩阵</a>
+    </aside>
+  </div>
+</Shell>

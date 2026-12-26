@@ -1,0 +1,659 @@
+{
+  "updated": "2026-12-26",
+  "thesis": "前沿不是“新模型名列表”，而是一组可被检验的判断：哪一层发生了变化、证据等级是什么、对数据/训练/评估/成本/安全意味着什么。本页把 2025–2026 的关键变化组织为 10 个专题，并给出证据、开放问题、观察信号与可上手练习；状态分为主流已验证、试点/快速演化与早期观察。",
+  "frontier": [
+    {
+      "id": "F1",
+      "title": "原生全模态与统一理解/生成",
+      "status": "mainstream",
+      "statusLabel": "主流已验证",
+      "question": "统一模型能否在理解与生成上同时媲美专用模型，数据/算力/表示冲突的边界在哪里？",
+      "whatChanged": "2024–2026 年从“冻结视觉塔+投影”走向原生多模态与统一 tokenizer/混合目标：Chameleon/Emu3 的离散早期融合、Janus 的解耦编码、Transfusion 的 AR+扩散混合、BAGEL 的统一预训练、Qwen3-Omni 与 Gemini 2.5 的全模态/长上下文。统一不再只是架构问题，而是数据、损失与评估的系统问题。",
+      "evidence": [
+        {
+          "source": "chameleon-2024",
+          "claim": "混合模态早期融合与统一 token 词表可行，但训练稳定性与模态竞争是主要挑战。"
+        },
+        {
+          "source": "transfusion-2024",
+          "claim": "文本用下一 token 预测、图像用扩散损失可在同一 Transformer 中统一。"
+        },
+        {
+          "source": "bagel-2025",
+          "claim": "统一多模态预训练在理解与生成上出现涌现能力，但数据/规模门槛高。"
+        },
+        {
+          "source": "qwen3-omni-2025",
+          "claim": "全模态理解与流式生成可在统一模型中实现，实时性成为新约束。"
+        },
+        {
+          "source": "gemini25-2025",
+          "claim": "原生多模态、长上下文与推理/Agent 能力结合，推动统一模型进入产品。"
+        }
+      ],
+      "implications": [
+        "工程师需要同时理解理解与生成的目标/损失/数据，不能只做单侧。",
+        "统一模型的评估必须联合测理解、生成、跨模态一致性与成本，避免单模态指标误导。",
+        "数据配比、tokenizer 共享与表示冲突是统一模型的核心工程变量。"
+      ],
+      "openQuestions": [
+        "共享多少参数/表示才能既统一又不互相干扰？",
+        "离散 token 与连续扩散能否在同一目标下稳定训练？",
+        "如何评估“任意到任意”的组合泛化而不只测单模态？"
+      ],
+      "signals": [
+        "技术报告开始披露统一模型的联合训练数据与损失权重。",
+        "出现统一模型的联合基准（理解+生成+跨模态一致性）。",
+        "开源统一模型在理解/生成上接近专用模型。"
+      ],
+      "practice": [
+        "选 Chameleon/Janus/Transfusion/BAGEL 中两篇，写一页对比：tokenizer、损失、数据、参数量、评估与失败模式。",
+        "设计一个“理解 vs 生成”联合评估表，列出至少 6 个维度与 2 个反例。"
+      ],
+      "capabilities": [
+        "MME-C31",
+        "MME-C35",
+        "MME-C13"
+      ],
+      "topics": [
+        "core.mm.unified",
+        "core.mm.vlm",
+        "core.mm.generation"
+      ]
+    },
+    {
+      "id": "F2",
+      "title": "视觉推理 RL 与生成 RL",
+      "status": "mainstream",
+      "statusLabel": "主流已验证",
+      "question": "RLVR/GRPO 能否真正提升视觉 grounding 与生成质量，如何防止 Blind RL 与奖励 hack？",
+      "whatChanged": "2025 年 Vision-R1/MM-Eureka/Visual-RFT/VLM-R1 把 RLVR 引入视觉推理，DeepEyes 激励图像操作；Flow-GRPO/DanceGRPO 把在线 GRPO 用于流匹配/扩散生成。2026 年 Blind RL、模块级策略优化与置信度膨胀等诊断开始质疑“涨点是否来自视觉”与“奖励是否作用在正确模块”。",
+      "evidence": [
+        {
+          "source": "vision-r1-2025",
+          "claim": "可验证奖励 RL 可提升多模态推理，但需要冷启动/数据与稳定训练。"
+        },
+        {
+          "source": "mm-eureka-2025",
+          "claim": "规则奖励 RL 在多模态推理上可扩展，但依赖数据质量与奖励设计。"
+        },
+        {
+          "source": "flow-grpo-2025",
+          "claim": "流匹配模型可做在线 GRPO，奖励优化与多样性/KL 需要权衡。"
+        },
+        {
+          "source": "dance-grpo-2025",
+          "claim": "GRPO 可统一用于扩散/流视觉生成，但奖励 hack 与模式坍缩是主要风险。"
+        },
+        {
+          "source": "blind-rl-2026",
+          "claim": "部分多模态 RLVR 收益可在不看图时获得，视觉 grounding 需要专门诊断。"
+        },
+        {
+          "source": "module-specific-rl-2026",
+          "claim": "奖励可能作用在错误模块，模块级策略优化可改变训练动态。"
+        }
+      ],
+      "implications": [
+        "多模态 RL 的评估必须包含 Blind/遮挡/反事实与 Δ_vis，而不只是准确率。",
+        "奖励设计要覆盖视觉必要性、格式、定位与安全；生成 RL 要监控多样性/人评/奖励 hack。",
+        "组相对方法要处理全对/全错组、难度分布与模块级信用。"
+      ],
+      "openQuestions": [
+        "如何设计奖励使多模态 RL 必须依赖视觉证据？",
+        "组相对方法在视觉任务上的最优组大小、难度采样与奖励塑形是什么？",
+        "生成 RL 如何同时优化质量、指令遵循、多样性与安全？"
+      ],
+      "signals": [
+        "论文开始报告 Blind/遮挡/反事实评估与视觉依赖度。",
+        "出现模块级/分阶段 RL 与奖励审计工具。",
+        "生成 RL 的多样性/安全评估成为标准表格。"
+      ],
+      "practice": [
+        "设计一个视觉推理 RLVR 实验：奖励、组采样、难度分层、Blind/遮挡评估与停止规则。",
+        "复算 GRPO 组内优势，并构造一个全对/全错组说明无梯度问题。"
+      ],
+      "capabilities": [
+        "MME-C28",
+        "MME-C36",
+        "MME-C54"
+      ],
+      "topics": [
+        "core.mm.unified",
+        "core.rl.rlvr",
+        "core.rl.policy-opt",
+        "core.reasoning.rl"
+      ]
+    },
+    {
+      "id": "F3",
+      "title": "长视频、音视频联合与世界模型",
+      "status": "pilot",
+      "statusLabel": "试点/快速演化",
+      "question": "长视频如何保持世界状态与一致性，音视频联合如何同步，世界模型能否真正交互？",
+      "whatChanged": "Wan/HunyuanVideo/Seedance 1.0/1.5/2.0 把视频生成推到产品级，Seedance 1.5 pro 做原生音视频联合；EverMem/BeST 用在线世界状态与状态记忆解决长时程遗忘；Genie/Cosmos/V-JEPA 2/Dreamer 4 把视频生成推向可交互世界模型。",
+      "evidence": [
+        {
+          "source": "wan-2025",
+          "claim": "开放大规模视频生成模型在画质/运动/效率上推进产品级。"
+        },
+        {
+          "source": "seedance15-2025",
+          "claim": "原生音视频联合生成可改善同步与联合建模。"
+        },
+        {
+          "source": "evermem-2026",
+          "claim": "长视频需要在线更新/演化的世界状态，而非只扩上下文。"
+        },
+        {
+          "source": "best-streaming-video-2026",
+          "claim": "流式/交互视频生成需要超出窗口的状态记忆。"
+        },
+        {
+          "source": "cosmos-2025",
+          "claim": "世界基础模型可服务物理 AI 的仿真与合成数据。"
+        },
+        {
+          "source": "vjepa2-2025",
+          "claim": "自监督视频预测可用于理解、预测与规划。"
+        }
+      ],
+      "implications": [
+        "长视频方案要同时考虑状态记忆、检索、流式因果与评估。",
+        "音视频联合与级联路线各有代价，需按产品需求选择。",
+        "世界模型需要动作条件、因果、持久性与下游任务验证，不能只看生成视频。"
+      ],
+      "openQuestions": [
+        "如何在不无限增长记忆的前提下保持长视频的持久世界状态？",
+        "世界模型能否学到可迁移的物理规律，如何验证？",
+        "原生音视频联合与级联路线的最优边界在哪里？"
+      ],
+      "signals": [
+        "长视频一致性/音画同步成为模型报告的标准指标。",
+        "世界模型开始报告下游规划/迁移结果而非只报视频质量。",
+        "出现长视频状态记忆/检索的专用模块与基准。"
+      ],
+      "practice": [
+        "计算 60 秒 720p 视频的 token/记忆预算，并比较全历史 KV、状态记忆、检索与流式方案。",
+        "为一段长视频设计分层评估：5s/15s/60s 的主体/场景/运动/物理一致性。"
+      ],
+      "capabilities": [
+        "MME-C32",
+        "MME-C34",
+        "MME-C39"
+      ],
+      "topics": [
+        "core.mm.video",
+        "core.mm.generation",
+        "agt.found.world"
+      ]
+    },
+    {
+      "id": "F4",
+      "title": "多模态 Agent 与计算机使用",
+      "status": "mainstream",
+      "statusLabel": "主流已验证",
+      "question": "VLM 如何可靠地操作浏览器/桌面/工具，并在长时程任务中保持安全与可恢复？",
+      "whatChanged": "OpenAI Computer Use Post-Training、Anthropic Computer Use、Perplexity Multimodal 等岗位把视觉感知接入 Agent 循环；GUI grounding、截图/DOM 对齐、工具调用、长时程执行与视觉注入防御成为核心问题。",
+      "evidence": [
+        {
+          "source": "osworld-2024",
+          "claim": "真实计算机环境中的开放任务评估暴露了多模态 Agent 的长时程与可靠性差距。"
+        },
+        {
+          "source": "visualwebarena-2024",
+          "claim": "视觉网页任务需要视觉 grounding 与多步决策。"
+        },
+        {
+          "source": "adversarial-web-agent-2026",
+          "claim": "对抗图像可劫持 Web Agent 的视觉定位与浏览器执行。"
+        },
+        {
+          "source": "web-agent-visual-injection-2026",
+          "claim": "Web Agent 防御需要针对自适应视觉提示注入评估。"
+        }
+      ],
+      "implications": [
+        "多模态工程师需要理解 Agent 循环、工具/权限与长时程评估。",
+        "GUI grounding 与截图/DOM 交叉验证是可靠性关键。",
+        "视觉注入防御必须进入 Agent 设计与发布门禁。"
+      ],
+      "openQuestions": [
+        "如何评估长时程 Agent 的成功率、恢复与安全性？",
+        "视觉 grounding 如何与 DOM/可访问性树/工具状态交叉验证？",
+        "Agent 的权限、审批与审计如何设计？"
+      ],
+      "signals": [
+        "Computer-Use 基准从短任务走向长时程/真实软件。",
+        "Agent 安全评估开始包含视觉注入与越权动作率。",
+        "多模态岗位与 Agent 岗位的交叉招聘增多。"
+      ],
+      "practice": [
+        "为一个浏览器 Agent 设计 GUI grounding、工具/权限、长时程评估与视觉注入防御方案。",
+        "写一个长时程任务的失败分析：感知、规划、执行、恢复各列 2 个失败模式。"
+      ],
+      "capabilities": [
+        "MME-C50",
+        "MME-C40",
+        "MME-C27"
+      ],
+      "topics": [
+        "agt.harness.computer",
+        "agt.harness.tools",
+        "ev.safe.multimodal"
+      ]
+    },
+    {
+      "id": "F5",
+      "title": "多模态数据配方、合成数据与自适应选择",
+      "status": "mainstream",
+      "statusLabel": "主流已验证",
+      "question": "数据配方与合成数据的缩放律是什么，如何避免偏差/污染/许可风险？",
+      "whatChanged": "FineVision/DataComp-VLM 推动开放数据与过滤基准；Molmo/PixMo 证明高质量人工数据可少胜多；LLaVA-OneVision/Cambrian-1 系统化数据配方；2026 年 Data Foundations 与优化感知自适应选择把数据构造与选择推向科学化。",
+      "evidence": [
+        {
+          "source": "finevision-2025",
+          "claim": "开放数据与合成 caption 可支撑强 VLM，但配方与过滤是关键。"
+        },
+        {
+          "source": "datacomp-vlm-2026",
+          "claim": "数据过滤/选择方法可系统比较，开放数据基准推动可复现研究。"
+        },
+        {
+          "source": "molmo-2024",
+          "claim": "高质量人工标注数据可在部分能力上媲美更大规模网络数据。"
+        },
+        {
+          "source": "data-foundations-mm-2026",
+          "claim": "预训练与 mid-training 的文本/视觉数据构造需要系统分类与审计。"
+        },
+        {
+          "source": "adaptive-mm-data-2026",
+          "claim": "数据价值随训练动态变化，优化感知的自适应选择可提升效率。"
+        }
+      ],
+      "implications": [
+        "数据配方需要预算匹配消融、分层评估、污染与许可审计。",
+        "合成数据是放大器而非替代品，需要真实数据锚定与多合成器混合。",
+        "自适应选择要防止对验证集过拟合与多样性坍缩。"
+      ],
+      "openQuestions": [
+        "是否存在可预测的多模态数据配方缩放律？",
+        "合成数据与真实数据的最优比例如何随模型规模与任务变化？",
+        "如何度量并优化多模态数据的多样性？"
+      ],
+      "signals": [
+        "模型报告开始披露数据配比、合成比例与过滤方法。",
+        "出现开放数据配方/数据卡与污染审计工具。",
+        "自适应数据选择从研究走向训练管线。"
+      ],
+      "practice": [
+        "设计一个合成 caption 比例消融（预算匹配、分层评估、多种子、污染/许可）。",
+        "为一个 VLM 写数据卡：来源、许可、过滤、去重、合成、配比、污染检查与失败案例。"
+      ],
+      "capabilities": [
+        "MME-C17",
+        "MME-C18",
+        "MME-C19"
+      ],
+      "topics": [
+        "core.mm.vlm",
+        "core.pretrain.mixture",
+        "core.pretrain.synthetic"
+      ]
+    },
+    {
+      "id": "F6",
+      "title": "视觉 token 压缩与 EPD 服务",
+      "status": "pilot",
+      "statusLabel": "试点/快速演化",
+      "question": "如何在延迟/显存约束下压缩视觉 token，并把 encoder/prefill/decode 解耦服务？",
+      "whatChanged": "动态分辨率（Qwen2.5-VL）、token 裁剪/合并（PruMerge/VisionZip）、嵌套表示（Matryoshka）、窗口注意力与编码器解耦（vLLM EPD、SGLang EPD）成为多模态推理降本主线；2026 年研究开始关注压缩导致幻觉与相关性陷阱。",
+      "evidence": [
+        {
+          "source": "qwen25vl-2025",
+          "claim": "动态分辨率与窗口注意力让原生分辨率 VLM 在成本可控下提升细节。"
+        },
+        {
+          "source": "visionzip-2024",
+          "claim": "视觉 token 存在大量冗余，保留少量显著 token 可维持通用 VQA。"
+        },
+        {
+          "source": "llava-prumerge-2024",
+          "claim": "自适应 token 裁剪可降低多模态推理成本。"
+        },
+        {
+          "source": "token-pruning-hallucination-2026",
+          "claim": "相关性驱动的 token 裁剪会自我确认并放大幻觉。"
+        },
+        {
+          "source": "vllm-epd-blog",
+          "claim": "encoder 解耦与缓存可提升多模态服务吞吐与隔离。"
+        }
+      ],
+      "implications": [
+        "压缩必须按任务分层评估（OCR/定位/幻觉/长视频），不能只看平均分。",
+        "系统级 EPD/缓存与模型级压缩正交，可叠加但需端到端 SLO 测算。",
+        "压缩准则要保留覆盖度/多样性，避免相关性陷阱。"
+      ],
+      "openQuestions": [
+        "是否存在任务无关的“信息充分”压缩下界？",
+        "压缩如何影响校准、幻觉与安全行为？",
+        "EPD/缓存的最优资源配比如何随请求分布变化？"
+      ],
+      "signals": [
+        "服务引擎把 EPD/多模态缓存作为一等特性。",
+        "论文开始报告压缩后的幻觉/校准与分层结果。",
+        "出现 token 预算感知的训练/推理联合优化。"
+      ],
+      "practice": [
+        "手算 1344×1344 图像压缩 4× 前后的 KV/注意力成本，并设计分层评估。",
+        "为一个多模态 API 设计 EPD/缓存/压缩/量化方案与 SLO。"
+      ],
+      "capabilities": [
+        "MME-C09",
+        "MME-C46",
+        "MME-C47"
+      ],
+      "topics": [
+        "core.mm.vision",
+        "sys.inf.multimodal",
+        "sys.inf.kvcache"
+      ]
+    },
+    {
+      "id": "F7",
+      "title": "多模态安全、视觉提示注入与自适应红队",
+      "status": "pilot",
+      "statusLabel": "试点/快速演化",
+      "question": "视觉/音频/Agent 注入如何系统测量与防御，静态基准为何不够？",
+      "whatChanged": "FigStep/MM-SafetyBench 证明视觉通道是独立攻击面；Image Hijacks 展示对抗图像运行时控制；2026 年 Repeat-After-Me 展示黑盒自适应视觉注入，Web Agent 防御评测与对抗图像劫持把威胁推到 Agent 工具链；Render-Before-Reading 提出渲染隔离防御。",
+      "evidence": [
+        {
+          "source": "figstep-2024",
+          "claim": "排版文字可显著提高 VLM 越狱成功率。"
+        },
+        {
+          "source": "mmsafetybench-2023",
+          "claim": "图文组合攻击需要专门的多模态安全基准。"
+        },
+        {
+          "source": "image-hijacks-2023",
+          "claim": "对抗图像可在运行时控制生成模型。"
+        },
+        {
+          "source": "repeat-after-me-2026",
+          "claim": "黑盒自适应视觉提示注入可针对防御迭代优化。"
+        },
+        {
+          "source": "render-before-reading-2026",
+          "claim": "视觉渲染隔离可作为提示注入防御。"
+        }
+      ],
+      "implications": [
+        "安全评估需要自适应红队、隐藏测试、ASR/FRR/任务成功率与延迟。",
+        "防御是纵深：输入净化/渲染隔离、OCR 门控、护栏、安全 RL、权限审批与审计。",
+        "Agent 的视觉定位与浏览器执行需要端到端安全评估。"
+      ],
+      "openQuestions": [
+        "如何让模型区分“图像中的内容”与“图像中的指令”？",
+        "自适应攻击下防御鲁棒性如何量化与比较？",
+        "安全后训练如何避免过度拒绝与能力回退？"
+      ],
+      "signals": [
+        "多模态安全岗位与红队需求增长。",
+        "出现自适应视觉注入基准与 Agent 防御评测。",
+        "安全后训练/RL 环境成为多模态模型发布的一部分。"
+      ],
+      "practice": [
+        "写一个视觉注入威胁模型与自适应红队评估设计（ASR/FRR/任务成功率/延迟）。",
+        "为浏览器 Agent 设计纵深防御：输入/模型/系统层各 2 项措施与代价。"
+      ],
+      "capabilities": [
+        "MME-C40",
+        "MME-C41",
+        "MME-C57"
+      ],
+      "topics": [
+        "ev.safe.multimodal",
+        "ev.safe.attack",
+        "agt.harness.computer"
+      ]
+    },
+    {
+      "id": "F8",
+      "title": "实时语音与全双工交互",
+      "status": "pilot",
+      "statusLabel": "试点/快速演化",
+      "question": "如何实现低延迟、可打断、自然的全双工语音对话，并评估轮次/时延/安全？",
+      "whatChanged": "Moshi 用双流建模实现全双工；Qwen2.5-Omni/Qwen3-Omni 把文本/图像/音频/视频统一并支持流式输出；Seed-TTS/CosyVoice 3/Kimi-Audio 推进语音生成与音频理解；Gemini Live/GPT-4o 把实时语音带入产品。",
+      "evidence": [
+        {
+          "source": "moshi-2024",
+          "claim": "双流语音-文本建模可实现全双工对话与低延迟。"
+        },
+        {
+          "source": "qwen25omni-2025",
+          "claim": "全模态模型支持流式语音输出与实时交互。"
+        },
+        {
+          "source": "qwen3-omni-2025",
+          "claim": "全模态理解与生成进一步统一，实时性成为关键指标。"
+        },
+        {
+          "source": "cosyvoice3-2025",
+          "claim": "大规模语音生成与后训练提升自然度与可控性。"
+        },
+        {
+          "source": "kimi-audio-2025",
+          "claim": "音频理解与生成可在统一模型中完成。"
+        }
+      ],
+      "implications": [
+        "实时语音需要帧率/延迟/轮次/打断的联合设计。",
+        "评估要覆盖首包延迟、打断延迟、误打断、自然度与安全。",
+        "语音克隆与合成带来欺诈/身份冒用风险，需要水印/检测/授权。"
+      ],
+      "openQuestions": [
+        "全双工模型如何平衡听说同时进行时的理解与生成质量？",
+        "端到端语音模型与级联 ASR/TTS 的最优边界在哪里？",
+        "实时语音的安全/隐私/滥用如何治理？"
+      ],
+      "signals": [
+        "实时语音 API 与全双工模型成为产品标配。",
+        "出现首包延迟/打断延迟/误打断的标准评估。",
+        "语音水印/克隆检测进入发布要求。"
+      ],
+      "practice": [
+        "为一个实时语音助手设计帧率、延迟预算、轮次/打断与评估指标。",
+        "比较级联 ASR→LLM→TTS 与端到端语音模型在延迟/质量/可控性上的差异。"
+      ],
+      "capabilities": [
+        "MME-C33",
+        "MME-C49",
+        "MME-C10"
+      ],
+      "topics": [
+        "core.mm.audio",
+        "agt.harness.realtime",
+        "sys.inf.serving"
+      ]
+    },
+    {
+      "id": "F9",
+      "title": "具身 VLA 与空间智能",
+      "status": "watch",
+      "statusLabel": "早期观察",
+      "question": "VLA 能否把视觉语言知识迁移到开放世界动作，3D/空间智能如何融入多模态模型？",
+      "whatChanged": "RT-2/OpenVLA/π0/π0.5/GR00T N1/Gemini Robotics 1.5 把 VLM 扩展为 VLA；V-JEPA 2 用自监督视频预测做规划；3D/多视角与空间推理成为 VLM 的新能力面。",
+      "evidence": [
+        {
+          "source": "rt2-2023",
+          "claim": "VLM 知识可迁移到机器人动作 token。"
+        },
+        {
+          "source": "openvla",
+          "claim": "开源 VLA 基线推动可复现研究。"
+        },
+        {
+          "source": "pi0-2024",
+          "claim": "流匹配动作头可实现高频灵巧操作。"
+        },
+        {
+          "source": "pi05-2025",
+          "claim": "开放世界泛化需要数据、动作表示与训练配方共同进步。"
+        },
+        {
+          "source": "gemini-robotics15-2025",
+          "claim": "具身推理、思考与动作迁移成为 VLA 新方向。"
+        },
+        {
+          "source": "gr00t-n1-2025",
+          "claim": "人形机器人通用基础模型需要跨形态数据与仿真。"
+        }
+      ],
+      "implications": [
+        "多模态工程师需要理解动作空间、机器人数据与 sim-to-real。",
+        "VLA 评估要覆盖任务成功率、泛化、安全与实时性。",
+        "3D/空间理解需要专门的数据与评估，不能只用 2D VQA。"
+      ],
+      "openQuestions": [
+        "VLA 的离散动作 token、扩散/流动作头与模仿/RL 路线如何取舍？",
+        "如何缩小仿真到现实的差距？",
+        "3D/空间智能如何与语言/视频模型统一？"
+      ],
+      "signals": [
+        "VLA 开源模型与基准快速增长。",
+        "机器人数据/仿真平台与多模态模型团队合作加深。",
+        "空间推理/3D 基准进入 VLM 评估。"
+      ],
+      "practice": [
+        "为一个桌面操作任务设计 VLA 方案：视觉骨干、动作表示、数据、评估与 sim-to-real。",
+        "设计一个空间推理评估集，区分 2D 模式匹配与真实 3D 理解。"
+      ],
+      "capabilities": [
+        "MME-C48",
+        "MME-C52",
+        "MME-C26"
+      ],
+      "topics": [
+        "core.mm.embodied",
+        "agt.found.world",
+        "fnd.dl.gnn"
+      ]
+    },
+    {
+      "id": "F10",
+      "title": "多模态评估元科学：构念、污染、裁判与长时程",
+      "status": "watch",
+      "statusLabel": "早期观察",
+      "question": "如何让多模态评测真正测量能力，而不是污染、捷径或裁判偏差？",
+      "whatChanged": "MMMU-Pro/MMStar/Video-MME-v2/GenEval 2/OCRBench v2 等基准开始审计污染、视觉必要性与基准漂移；2026 年出现置信度膨胀、裁判审计与动态评估研究；长时程/Agent 评估仍缺标准。",
+      "evidence": [
+        {
+          "source": "mmmu-pro-2024",
+          "claim": "更严格的视觉输入与防污染设计揭示原基准的高估。"
+        },
+        {
+          "source": "mmstar-2024",
+          "claim": "视觉必要性与数据泄漏审计对 VLM 评估至关重要。"
+        },
+        {
+          "source": "video-mme-v2-2026",
+          "claim": "视频理解基准需要覆盖更长时程与更复杂任务。"
+        },
+        {
+          "source": "geneval-2023",
+          "claim": "GenEval 以对象级组合评估文生图对齐，但单一基准易饱和，需要持续校准与扩展。"
+        },
+        {
+          "source": "confidence-inflation-2026",
+          "claim": "RL 后训练可能导致置信度膨胀，需要校准评估。"
+        }
+      ],
+      "implications": [
+        "评测要报告构念、污染检查、视觉必要性、置信区间与版本。",
+        "自动指标/裁判需要与人类偏好校准，避免单一分数。",
+        "长时程/Agent 评估需要任务级成功率、恢复与安全指标。"
+      ],
+      "openQuestions": [
+        "如何建立抗污染、可复现、跨文化/跨分辨率的多模态评估？",
+        "LLM 裁判能否稳定评价图像/视频生成质量？",
+        "长时程/Agent 任务的成功率如何统计与归因？"
+      ],
+      "signals": [
+        "新基准开始附带污染审计与视觉必要性检查。",
+        "模型报告开始报告置信区间与配对检验。",
+        "动态/隐藏测试成为评估标配。"
+      ],
+      "practice": [
+        "审计一个多模态基准：构念、捷径、污染、视觉必要性与统计口径。",
+        "设计一个隐藏测试/反事实评估集，检验模型是否真正看图。"
+      ],
+      "capabilities": [
+        "MME-C37",
+        "MME-C38",
+        "MME-C42"
+      ],
+      "topics": [
+        "core.mm.eval",
+        "ev.eval.dynamic",
+        "ev.eval.stats"
+      ]
+    }
+  ],
+  "learningLoop": [
+    {
+      "step": "扫描与过滤",
+      "detail": "每两周扫 arXiv（cs.CV/cs.CL/cs.LG/cs.SD）、OpenReview、实验室技术报告与招聘方向；按“改变哪一层（表征/对齐/理解/生成/评估/系统）”做一页摘要与证据等级。",
+      "output": "前沿条目卡（问题、方法、证据、与我的方向关系）"
+    },
+    {
+      "step": "复现与验证",
+      "detail": "选 1 篇与当前项目相关的工作，复现最小实验或关键消融；记录数据/配置/种子/评估与失败点。",
+      "output": "复现记录与差异分析"
+    },
+    {
+      "step": "对照与判断",
+      "detail": "把新方法与现有基线做预算匹配对照；检查数据/算力/token/评估口径；写出“何时采用/何时不采用”的判断。",
+      "output": "技术判断备忘录"
+    },
+    {
+      "step": "沉淀与分享",
+      "detail": "把结论写成内部 wiki/评审文档/技术分享；更新团队的数据卡、评测协议与选型清单。",
+      "output": "可复用文档与评审记录"
+    },
+    {
+      "step": "季度复核",
+      "detail": "每季度复核前沿专题、来源与岗位证据；删除过时结论，标注预印本/同行评议/产品演示的证据等级。",
+      "output": "季度前沿更新与来源审计"
+    }
+  ],
+  "sourceTracks": [
+    {
+      "name": "论文与综述",
+      "items": "arXiv（cs.CV/cs.CL/cs.LG/cs.SD）、OpenReview、NeurIPS/ICML/ICLR/CVPR/ICCV/ECCV/ACL/EMNLP/SIGGRAPH；顶会最佳论文与领域综述。",
+      "cadence": "每周"
+    },
+    {
+      "name": "技术报告与模型卡",
+      "items": "OpenAI/Google DeepMind/Anthropic/Meta/Qwen/ByteDance/Tencent/NVIDIA 等模型技术报告、系统卡与模型卡；Hugging Face 开放模型与数据卡。",
+      "cadence": "每两周"
+    },
+    {
+      "name": "数据与基准",
+      "items": "FineVision/DataComp-VLM/PixMo 等开放数据；MMMU-Pro/MMStar/Video-MME-v2/GenEval 2/OCRBench v2 等基准；Papers with Code/HELM 类排行榜。",
+      "cadence": "每月"
+    },
+    {
+      "name": "系统与工程",
+      "items": "vLLM/SGLang/TensorRT-LLM 文档与博客（EPD、多模态缓存、量化）；PyTorch/Triton/FlashAttention 更新。",
+      "cadence": "每月"
+    },
+    {
+      "name": "安全与治理",
+      "items": "多模态安全/红队论文（FigStep、MM-SafetyBench、Image Hijacks、自适应注入）；模型卡/系统卡安全章节；监管与标准动态。",
+      "cadence": "每月"
+    }
+  ]
+}

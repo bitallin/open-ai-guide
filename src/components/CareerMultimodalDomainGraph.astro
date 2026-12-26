@@ -1,0 +1,58 @@
+---
+const nodes = [
+  { id: 'foundations', label: '数学与信号', x: 10 },
+  { id: 'modality-encoders', label: '模态编码器', x: 155 },
+  { id: 'alignment-pretraining', label: '对齐与预训练', x: 300 },
+  { id: 'vlm-understanding', label: 'VLM 理解', x: 445 },
+  { id: 'generation-unified', label: '生成与统一', x: 590 },
+  { id: 'eval-safety', label: '评估与安全', x: 735 },
+  { id: 'data-systems', label: '数据与系统', x: 880 },
+  { id: 'embodied-extensions', label: '具身与扩展', x: 1025 },
+  { id: 'engineering-judgment', label: '工程判断', x: 1170 },
+]
+const w = 115
+const center = (x: number) => x + w / 2
+const arcs: Array<[number, number, number]> = [
+  [67.5, 357.5, 246], [67.5, 647.5, 300], [67.5, 792.5, 330], [67.5, 937.5, 344], [67.5, 1227.5, 352],
+  [212.5, 647.5, 260], [212.5, 937.5, 320], [212.5, 1082.5, 336],
+  [357.5, 792.5, 270], [357.5, 937.5, 300], [357.5, 1227.5, 344],
+  [502.5, 937.5, 280], [502.5, 1082.5, 310],
+  [647.5, 937.5, 270], [647.5, 1082.5, 300],
+  [792.5, 1082.5, 270], [792.5, 1227.5, 290],
+  [937.5, 1227.5, 270],
+]
+---
+
+<figure class="career-graph">
+  <svg viewBox="0 0 1300 360" role="img" aria-labelledby="mme-graph-title mme-graph-desc">
+    <title id="mme-graph-title">多模态算法工程师能力领域依赖图</title>
+    <desc id="mme-graph-desc">主干从数学与信号基础依次流向模态表征与编码器、跨模态对齐与多模态预训练、视觉语言模型与多模态理解、生成模型与统一多模态、多模态评估与安全、多模态数据与训练系统、具身/交互与领域扩展、工程判断与协作；虚线表示跨领域依赖：数学与信号到对齐预训练、生成统一、评估安全、数据系统与工程判断，模态编码器到生成统一、数据系统与具身扩展，对齐预训练到评估安全、数据系统与工程判断，VLM 理解到数据系统与具身扩展，生成统一到数据系统与具身扩展，评估安全到具身扩展与工程判断，数据系统到工程判断。</desc>
+    <defs>
+      <marker id="mme-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker>
+    </defs>
+    <g class="career-graph-edges" fill="none" stroke="currentColor" stroke-width="1.8" marker-end="url(#mme-arrow)">
+      {nodes.slice(0, -1).map((n, i) => (
+        <line x1={n.x + w} y1="104" x2={nodes[i + 1].x - 4} y2="104" />
+      ))}
+      {arcs.map(([x1, x2, y]) => (
+        <path d={`M${x1} 168 C${x1} ${y}, ${x2} ${y}, ${x2} 172`} stroke-dasharray="6 5" />
+      ))}
+    </g>
+    <g class="career-graph-nodes">
+      {nodes.map((n) => (
+        <g>
+          <rect x={n.x} y="72" width={w} height="64" rx="12" />
+          <text x={center(n.x)} y="97" text-anchor="middle" class="node-title">{n.label}</text>
+          <text x={center(n.x)} y="116" text-anchor="middle" class="node-id">{n.id}</text>
+        </g>
+      ))}
+    </g>
+    <g class="career-graph-legend">
+      <line x1="16" y1="344" x2="56" y2="344" stroke="currentColor" stroke-width="1.8" />
+      <text x="64" y="348">相邻领域主干</text>
+      <line x1="210" y1="344" x2="250" y2="344" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 5" />
+      <text x="258" y="348">跨领域依赖（部分主要路径，完整边见下表）</text>
+    </g>
+  </svg>
+  <figcaption>按学习阶段排列的领域主干与跨领域连接；箭头表示“先学左边，再到右边”。具身/交互与领域扩展、工程判断可与数据系统并行学习，但都需要前序领域作为判断基础。</figcaption>
+</figure>

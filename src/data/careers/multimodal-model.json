@@ -1,0 +1,2380 @@
+{
+  "updated": "2026-12-26",
+  "importanceDefinitions": {
+    "must": {
+      "title": "必学",
+      "definition": "岗位底线。缺了它，模型训练/评估/部署的结论不可信或无法与相邻团队交接；L2 起必须达到“能应用”（评级 ≥2）。"
+    },
+    "focus": {
+      "title": "重点",
+      "definition": "形成岗位区分度与独立负责模块能力的核心；L3 起必须达到“能应用”（评级 ≥2）。"
+    },
+    "advanced": {
+      "title": "进阶",
+      "definition": "面向高级/专家工程师的专门方向，建立在必学与重点之上；L4 必须达到能应用。"
+    },
+    "elective": {
+      "title": "选修",
+      "definition": "按团队方向与个人兴趣展开的领域扩展，用于拓宽视野与跨领域迁移；L4 必须达到能应用。"
+    }
+  },
+  "levels": [
+    {
+      "id": "L1",
+      "name": "入门工程师",
+      "alias": "Multimodal Engineer Intern / Junior",
+      "scope": "在明确任务与导师指导下完成数据清洗、评测实现、单模块微调或复现；对已有配方做核查而不是独立定义路线。",
+      "autonomy": "需要给定模型、数据、指标与预算；在评审下修改实验方案。",
+      "deliverable": "可复现的小规模微调/评测记录、数据卡草稿、失败案例分析。",
+      "evidence": "能解释 CLIP/扩散/VLM 基础机制；能复现一个开源 VLM 或生成模型的评测；能定位 token/分辨率/数据问题。",
+      "boundary": "不独立决定模型路线、不对外宣称能力/安全结论、不单独签署发布。"
+    },
+    {
+      "id": "L2",
+      "name": "独立工程师",
+      "alias": "Multimodal Engineer",
+      "scope": "独立负责一个多模态模块或项目：数据配方、编码器/连接器、指令微调、生成微调、评测与安全审计。",
+      "autonomy": "能在给定目标与约束下选择方案、设计消融、定位失败并交付检查点与报告。",
+      "deliverable": "可复现的模型/数据/评测报告、消融台账、模型卡与发布建议。",
+      "evidence": "能独立完成 VLM 或生成模型微调闭环；能诊断幻觉/OCR/长视频/训练不稳定；能设计分层评测与置信区间。",
+      "boundary": "跨团队路线与高风险发布需与负责人/安全/法务共同决策。"
+    },
+    {
+      "id": "L3",
+      "name": "高级工程师",
+      "alias": "Senior Multimodal Engineer",
+      "scope": "主导跨模块/跨团队的多模态项目：架构/数据/对齐/RL/生成/效率的系统取舍，带教初/中级工程师。",
+      "autonomy": "在不确定下定义子方向、设计预算匹配实验、处理跨团队冲突与安全取舍。",
+      "deliverable": "多模态模型路线与配方、评测体系、安全审计、技术决策备忘录与团队能力建设。",
+      "evidence": "能主导视觉推理 RL/生成 RL/统一模型/长视频/EPD 等复杂项目；能在争议中给出可检验框架与回滚条件。",
+      "boundary": "不替代法务/政策最终裁决；重大安全/合规风险必须上报。"
+    },
+    {
+      "id": "L4",
+      "name": "专家/负责人",
+      "alias": "Staff / Principal Multimodal Engineer",
+      "scope": "定义团队/领域的技术路线与标准：模型架构、数据与评测体系、安全治理与跨组织协作。",
+      "autonomy": "定义问题与标准、分配资源、对长期能力与风险负责。",
+      "deliverable": "领域路线图、标准/规范、平台化能力、对外技术报告与人才梯队。",
+      "evidence": "能推动统一多模态/世界模型/实时交互等方向落地并形成可复用标准；能处理前沿安全与治理争议。",
+      "boundary": "对组织战略与合规负最终责任的是业务/法务负责人；专家提供证据与建议。"
+    }
+  ],
+  "ratingScale": [
+    {
+      "value": 0,
+      "label": "未涉及",
+      "meaning": "不需要理解该能力，或仅需知道其存在。"
+    },
+    {
+      "value": 1,
+      "label": "能认知",
+      "meaning": "能解释概念、适用条件与边界，在协助下读懂相关材料。"
+    },
+    {
+      "value": 2,
+      "label": "能应用",
+      "meaning": "能在给定任务中独立使用该能力产出正确结果，并解释关键取舍。"
+    },
+    {
+      "value": 3,
+      "label": "能主导",
+      "meaning": "能在不确定下设计方法/实验、处理异常并带教他人，对结果负责。"
+    },
+    {
+      "value": 4,
+      "label": "能定义",
+      "meaning": "能定义标准、提出新框架或方法，影响团队与领域方向。"
+    }
+  ],
+  "domains": [
+    {
+      "id": "foundations",
+      "title": "数学、信号与优化基础",
+      "short": "数理基础",
+      "question": "怎样用概率、信息论、优化与信号处理的语言，把多模态模型的现象写成可分析、可验证的对象？",
+      "summary": "多模态工程师的第一个差别不在“会调模型”，而在能否把视觉/音频/视频输入、token 成本、对齐目标与训练稳定性翻译成数学对象：矩阵与高维几何、概率与统计推断、信息论、优化与泛化、以及图像/视频/音频信号基础。本领域为编码器、对齐、生成、评估与效率分析提供统一语言。",
+      "modules": [
+        {
+          "id": "foundations.math",
+          "title": "数学、统计与信息论工具",
+          "question": "高维、随机、有限样本下，哪些直觉会失效、哪些量可以计算？",
+          "capabilities": [
+            {
+              "id": "MME-C01",
+              "title": "线性代数、几何与高维表示",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "fnd.math.linear",
+                "fnd.math.highdim",
+                "fnd.math.calculus"
+              ],
+              "statement": "能用矩阵分解、谱范数、条件数与高维几何解释视觉/多模态表示、注意力与数值稳定性。",
+              "objective": "能推导 softmax 交叉熵梯度、谱范数界与高维集中现象，并用条件数与维度判断数值与泛化风险。",
+              "check": "给定一个注意力矩阵或视觉特征矩阵，写出其谱/秩性质，构造一个高维几何反例说明低维直觉为何失效，并给出可测指标。",
+              "failure": "把矩阵维度与条件数当实现细节；遇到表示塌缩、秩塌缩或数值爆炸时无法提出机制假设。",
+              "questions": [
+                "F02",
+                "D02"
+              ]
+            },
+            {
+              "id": "MME-C02",
+              "title": "概率统计、不确定性与评估推断",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "fnd.math.probability",
+                "fnd.ml.statistics",
+                "ev.eval.stats"
+              ],
+              "statement": "能用抽样分布、置信区间、假设检验与效应量判断多模态评测与实验结论是否可信。",
+              "objective": "能区分独立样本与配对样本，计算 95% 置信区间与 McNemar/配对 bootstrap，并解释多重比较与功效。",
+              "check": "给定同一批评测题目的多次采样，正确识别独立单位，计算 95% 置信区间并解释为什么把重复采样当独立样本会低估方差。",
+              "failure": "把单次榜单分数当能力；不报置信区间；把重复采样或同一题的多轮回答当独立样本。",
+              "questions": [
+                "F06",
+                "D06"
+              ]
+            },
+            {
+              "id": "MME-C03",
+              "title": "信息论、对比目标与生成目标",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "fnd.math.information",
+                "core.mm.alignment",
+                "fnd.dl.generative"
+              ],
+              "statement": "能用熵、KL、互信息与交叉熵解释对比损失、扩散/流匹配目标与生成评估指标。",
+              "objective": "能推导 InfoNCE 与 KL 正则目标的联系，解释温度、负样本与生成似然/ELBO 的含义与边界。",
+              "check": "写出 InfoNCE 与 KL 正则目标，说明温度与 batch 如何改变梯度；解释为什么生成模型的 ELBO 与感知质量不等价。",
+              "failure": "只会背公式；把困惑度/ELBO 直接当生成质量；不理解 KL 的不对称性与支持集问题。",
+              "questions": [
+                "F03",
+                "D01"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "foundations.optimization",
+          "title": "优化、泛化与信号基础",
+          "question": "训练为什么稳定或不稳定，模型为什么在分布外失效，图像/视频/音频信号如何进入网络？",
+          "capabilities": [
+            {
+              "id": "MME-C04",
+              "title": "优化、训练动力学与数值稳定",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "fnd.ml.optimization",
+                "fnd.dl.training",
+                "core.pretrain.optim"
+              ],
+              "statement": "能解释学习率、批大小、精度、归一化与优化器选择对多模态训练稳定性与收敛的影响。",
+              "objective": "能推导 Adam 偏差修正、临界批大小与混合精度数值问题，并设计 loss spike 的诊断与回滚方案。",
+              "check": "给定一次多模态训练 loss spike，列出数据/学习率/数值/架构/模态失衡五类假设，给出区分指标、最小干预与回滚方案。",
+              "failure": "把 loss spike 归因于“玄学”；不理解混合精度、梯度裁剪与学习率日程的交互。",
+              "questions": [
+                "F04",
+                "S04"
+              ]
+            },
+            {
+              "id": "MME-C05",
+              "title": "泛化、分布偏移与鲁棒性",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "fnd.ml.learning",
+                "fnd.ml.shift",
+                "fnd.ml.causal"
+              ],
+              "statement": "能区分协变量、标签、概念与子群偏移，解释多模态模型在 OOD、对抗与长尾数据上的失效。",
+              "objective": "能画出数据生成/评估的因果图，指出混杂与选择偏差，并设计 OOD/反事实评估。",
+              "check": "给定一个“新方法在分布内更好”的实验，画出因果图，指出至少三个混杂或偏移来源，并设计可区分它们的实验。",
+              "failure": "把分布内提升当泛化；忽略数据来源、分辨率与人群/语言偏移。",
+              "questions": [
+                "S05",
+                "P06"
+              ]
+            },
+            {
+              "id": "MME-C06",
+              "title": "图像、视频与音频信号基础",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "fnd.dl.architecture",
+                "fnd.dl.diffusion",
+                "fnd.eng.hpc"
+              ],
+              "statement": "能解释像素、色彩空间、分辨率、帧率、采样率、STFT/Mel、编解码与压缩对模型输入与成本的影响。",
+              "objective": "能计算图像/视频/音频的原始数据量、token 数与带宽，并解释重采样、压缩与量化带来的信息损失。",
+              "check": "给定一段 60 秒 1080p 视频与一段 16kHz 音频，估算原始数据量、抽帧/重采样后的 token 数与带宽，并说明会丢失哪些信息。",
+              "failure": "把分辨率/帧率/采样率当超参；不理解混叠、压缩伪影与时间对齐。",
+              "questions": [
+                "F02",
+                "D02"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "modality-encoders",
+      "title": "模态表征与编码器",
+      "short": "模态编码",
+      "question": "如何把图像、视频与音频变成可被语言模型使用、且成本可控的 token 表示？",
+      "summary": "多模态模型的感知上限由编码器与 token 化决定。本领域覆盖视觉主干与自监督表征、分辨率/位置编码/视觉 token 预算、视觉 token 压缩、语音/音频表征与神经编解码、视频时空表征、连接器与融合架构，以及模态鸿沟与共享/解耦编码的表示几何。",
+      "modules": [
+        {
+          "id": "encoders.vision",
+          "title": "视觉主干与 token 化",
+          "question": "选什么视觉主干、如何切块与压缩、token 预算如何分配？",
+          "capabilities": [
+            {
+              "id": "MME-C07",
+              "title": "视觉主干、归纳偏置与自监督表征",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.vision",
+                "core.arch.block",
+                "fnd.ml.representation"
+              ],
+              "statement": "能比较 ViT、CNN、混合主干与自监督方法（MAE/DINO/JEPA）的归纳偏置、数据需求与特征质量。",
+              "objective": "能推导 ViT patch 化与注意力复杂度，解释寄存器 token、特征层选择与线性探针/检索评估。",
+              "check": "给定一个视觉任务（小目标检测/文档 OCR/通用 VQA），选择主干与预训练方式，写出参数量、token 数与特征质量评估方案。",
+              "failure": "只会说“用 ViT”；不理解归纳偏置、特征层与预训练数据对下游的影响。",
+              "questions": [
+                "F01",
+                "P03"
+              ]
+            },
+            {
+              "id": "MME-C08",
+              "title": "分辨率、位置编码与视觉 token 预算",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.vision",
+                "core.arch.position",
+                "core.arch.efficient"
+              ],
+              "statement": "能解释动态分辨率、切块、2D/3D 位置编码与 token 预算对 OCR、定位、视频与成本的影响。",
+              "objective": "能计算不同分辨率/切块/帧数下的 token 数与 KV/注意力成本，并设计分辨率—token 预算方案。",
+              "check": "为一张 1344×1344 文档图与一段 60 秒视频分别写出 token 预算、位置编码与压缩方案，并手算 KV 显存与注意力 FLOPs。",
+              "failure": "忽略分辨率与 token 成本；把位置编码当实现细节；长视频直接堆帧导致上下文溢出。",
+              "questions": [
+                "F02",
+                "D02",
+                "P03"
+              ]
+            },
+            {
+              "id": "MME-C09",
+              "title": "视觉 token 压缩与多模态推理效率",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.vision",
+                "sys.inf.multimodal",
+                "sys.inf.kvcache"
+              ],
+              "statement": "能比较重采样、裁剪/合并、嵌套表示、动态分辨率与编码器解耦的收益、代价与失效模式。",
+              "objective": "能推导压缩率与信息损失的关系，解释相关性裁剪为何放大幻觉，并设计分层评估。",
+              "check": "给定一个 OCR 与通用 VQA 混合的服务，设计视觉 token 压缩方案并说明如何在延迟、显存与质量/幻觉之间取舍。",
+              "failure": "只看平均 VQA 不掉点；忽略 OCR/定位/幻觉退化；把压缩当纯推理问题。",
+              "questions": [
+                "P03",
+                "SD03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "encoders.audio-video",
+          "title": "音频与视频表征",
+          "question": "语音/音频与视频的时空信号如何表示、压缩与对齐？",
+          "capabilities": [
+            {
+              "id": "MME-C10",
+              "title": "语音/音频表征与神经编解码",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.audio",
+                "fnd.nlp.seq2seq",
+                "core.token.algorithms"
+              ],
+              "statement": "能解释 ASR 特征、语义/声学 token、神经音频编解码与流式/全双工语音的表示与延迟约束。",
+              "objective": "能比较 Whisper 式编码器-解码器、离散 codec LM 与音频语言模型的表示、帧率、延迟与生成质量。",
+              "check": "给定一个实时语音助手需求（延迟 < 500ms、可打断），选择音频表示、帧率、编码器与流式方案，并说明延迟/准确率取舍。",
+              "failure": "把音频当“文本的另一种输入”；忽略帧率、时延、轮次控制与声学 token 的信息损失。",
+              "questions": [
+                "F01",
+                "P02"
+              ]
+            },
+            {
+              "id": "MME-C11",
+              "title": "视频时空表征与时序建模",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.video",
+                "core.arch.attention",
+                "core.arch.efficient"
+              ],
+              "statement": "能解释视频抽帧、3D 卷积/时空注意力、时序位置编码与长视频记忆的机制与成本。",
+              "objective": "能计算视频 token 数、时空注意力复杂度与抽帧/压缩带来的信息损失，并设计长视频理解方案。",
+              "check": "给定一段 10 分钟课程视频的问答任务，设计抽帧、时空位置编码、token 压缩与长上下文方案，并说明会丢失哪些事件。",
+              "failure": "只均匀抽帧不看事件；忽略时序位置与长视频记忆；把视频当独立图像集合。",
+              "questions": [
+                "F02",
+                "P03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "encoders.fusion",
+          "title": "连接器与表示几何",
+          "question": "视觉/音频特征如何进入 LLM，模态之间如何对齐而不互相干扰？",
+          "capabilities": [
+            {
+              "id": "MME-C12",
+              "title": "连接器与多模态融合架构",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.vlm",
+                "core.arch.attention",
+                "core.arch.block"
+              ],
+              "statement": "能比较 MLP 投影、Q-Former/重采样、交叉注意力与早期融合的 token 成本、信息瓶颈与训练复杂度。",
+              "objective": "能推导连接器的参数量/计算量与信息瓶颈，解释冻结/解冻策略对对齐与遗忘的影响。",
+              "check": "为给定 VLM 任务选择连接器与冻结策略，画出数据流并计算 token 数、参数量与训练阶段。",
+              "failure": "只会说“把 CLIP 接到 LLM”；不理解重采样的信息瓶颈与交叉注意力的架构改动。",
+              "questions": [
+                "F01",
+                "P02",
+                "SD04",
+                "D05"
+              ]
+            },
+            {
+              "id": "MME-C13",
+              "title": "模态鸿沟、表示对齐与共享/解耦编码",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.alignment",
+                "core.mm.unified",
+                "core.token.repr"
+              ],
+              "statement": "能解释模态鸿沟、对齐/均匀性、共享与解耦视觉编码的表示冲突及其对理解/生成的影响。",
+              "objective": "能设计线性探针/检索/跨模态相似度实验诊断表示对齐，并比较共享/解耦编码的消融。",
+              "check": "给定一个统一模型“理解好但生成差”的现象，设计表示诊断与共享/解耦编码消融，区分表示冲突与数据/损失问题。",
+              "failure": "把模态鸿沟当玄学；忽略表示对齐与生成保真的冲突；不做探针/检索诊断。",
+              "questions": [
+                "P01",
+                "FU01"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alignment-pretraining",
+      "title": "跨模态对齐与多模态预训练",
+      "short": "对齐预训练",
+      "question": "如何用对比/生成式目标与数据配方，把不同模态对齐到可扩展的共享表示？",
+      "summary": "多模态预训练的核心是目标与数据：对比学习（CLIP/SigLIP）建立共享嵌入，生成式/描述式对齐补足组合与细粒度；数据配方决定覆盖、噪声与偏差；预训练目标、阶段与 Scaling 决定能力上限与成本。本领域覆盖对比/生成式对齐、数据采集过滤、合成描述与配比、数据归因与许可、预训练阶段与 Scaling/稳定性。",
+      "modules": [
+        {
+          "id": "alignment.contrastive",
+          "title": "对比与生成式对齐",
+          "question": "对比学习学到了什么、学不到什么，生成式对齐如何补足？",
+          "capabilities": [
+            {
+              "id": "MME-C14",
+              "title": "对比学习与 CLIP/SigLIP 目标",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.alignment",
+                "fnd.math.information",
+                "fnd.ml.representation"
+              ],
+              "statement": "能推导 InfoNCE/对称 softmax 与 sigmoid 对比损失，解释温度、batch、负样本与零样本分类。",
+              "objective": "能推导对比损失梯度，分析温度与 batch 大小对负样本/表征的影响，并比较 CLIP/ALIGN/SigLIP。",
+              "check": "手推 2×2 图文相似度矩阵的 InfoNCE 梯度，解释温度 τ 与 batch 大小如何改变正负样本权重，并比较 SigLIP 的差异。",
+              "failure": "把对比学习当“拉近正样本”；忽略负样本、温度、batch 与词袋偏差。",
+              "questions": [
+                "F03",
+                "D01"
+              ]
+            },
+            {
+              "id": "MME-C15",
+              "title": "生成式/描述式对齐与 captioning",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.alignment",
+                "core.mm.vlm",
+                "core.pretrain.objective"
+              ],
+              "statement": "能解释生成式/描述式对齐如何补足对比学习的组合、否定、计数与细粒度关系局限。",
+              "objective": "能比较对比、生成、匹配/描述与混合目标的监督信号、成本与失效模式。",
+              "check": "给定一个“CLIP 检索好但计数/否定差”的现象，设计生成式对齐或 caption 训练实验，并说明评估与成本。",
+              "failure": "认为对比对齐足够；忽略组合性/否定/计数的系统性失败；不做生成式对照。",
+              "questions": [
+                "P01",
+                "F03"
+              ]
+            },
+            {
+              "id": "MME-C16",
+              "title": "对齐数据的噪声、规模与组合性局限",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.alignment",
+                "core.pretrain.quality",
+                "core.mm.eval"
+              ],
+              "statement": "能分析 alt-text 噪声、规模效应、词袋偏差与数据过滤对对齐质量的影响。",
+              "objective": "能设计噪声/规模/过滤的消融，并用检索、零样本分类与组合性基准评估对齐质量。",
+              "check": "给定一个“数据翻倍但组合性不涨”的结果，列出噪声、词袋偏差、数据分布与目标四类假设并设计区分实验。",
+              "failure": "把数据规模当唯一变量；忽略噪声结构与组合性评估。",
+              "questions": [
+                "P01",
+                "P06"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "alignment.data",
+          "title": "多模态数据配方",
+          "question": "数据从哪里来、如何清洗/合成/配比，如何证明数据改动有效？",
+          "capabilities": [
+            {
+              "id": "MME-C17",
+              "title": "多模态数据采集、过滤与去重",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.vlm",
+                "core.pretrain.sources",
+                "core.pretrain.quality",
+                "core.pretrain.dedup"
+              ],
+              "statement": "能设计图文/视频/音频数据的采集、格式/一致性/质量/安全过滤与精确/近似/跨模态去重。",
+              "objective": "能解释每个过滤器的代理指标、保留率与误伤，并设计过滤消融与污染检查。",
+              "check": "为一个 VLM 预训练语料设计过滤/去重/污染检查流程，列出至少五个过滤器、各自指标与可能误伤的数据。",
+              "failure": "只追求数据量；忽略图文一致性、去重与污染；过滤器阈值拍脑袋。",
+              "questions": [
+                "P06",
+                "SD01"
+              ]
+            },
+            {
+              "id": "MME-C18",
+              "title": "合成描述、交错语料与数据配比",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.vlm",
+                "core.pretrain.synthetic",
+                "core.pretrain.mixture"
+              ],
+              "statement": "能设计合成 caption/re-caption、交错图文语料与指令数据的配比与课程，并解释收益与偏差。",
+              "objective": "能推导配比/课程对梯度与能力的影响，设计预算匹配的配比消融与数据卡。",
+              "check": "设计一个“合成 caption 比例从 30% 提到 50%”的预算匹配消融，说明评估分层、统计口径与决策规则。",
+              "failure": "认为合成数据一定更好；忽略合成器偏差、同质化与许可；不做预算匹配。",
+              "questions": [
+                "P06",
+                "SD01",
+                "FU02"
+              ]
+            },
+            {
+              "id": "MME-C19",
+              "title": "数据质量评估、数据归因与许可",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.vlm",
+                "core.pretrain.eval",
+                "ev.res.artifact",
+                "ev.safe.privacy"
+              ],
+              "statement": "能用数据卡、质量指标、影响/归因分析与许可审计评估数据改动的价值与风险。",
+              "objective": "能设计数据质量/多样性/污染指标与数据归因实验，写出可复现的数据卡。",
+              "check": "给定一个“新数据源提升 2 个点”的宣称，设计数据卡、污染检查、归因实验与许可审计，判断收益是否可信。",
+              "failure": "把数据来源当黑箱；忽略许可、隐私与污染；不做归因。",
+              "questions": [
+                "P06",
+                "FU06"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "alignment.pretraining",
+          "title": "多模态预训练与扩展",
+          "question": "预训练目标、阶段与 Scaling 如何决定多模态能力与成本？",
+          "capabilities": [
+            {
+              "id": "MME-C20",
+              "title": "多模态预训练目标与训练阶段",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.pretrain.objective",
+                "core.pretrain.midtrain",
+                "core.mm.vlm"
+              ],
+              "statement": "能比较对比、生成、匹配、下一 token 预测与混合目标，设计对齐→预训练→mid-training→指令微调阶段。",
+              "objective": "能解释各阶段的数据、冻结策略、目标与评估，设计多阶段训练配方与消融。",
+              "check": "为一个 VLM 设计四阶段训练配方（对齐/预训练/mid-training/SFT），写明每阶段数据、目标、冻结模块、评估与停止规则。",
+              "failure": "把多阶段训练当固定模板；不理解阶段目标与数据配比的耦合；忽略能力回退。",
+              "questions": [
+                "F01",
+                "SD04"
+              ]
+            },
+            {
+              "id": "MME-C21",
+              "title": "多模态 Scaling、训练稳定性与模态失衡",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.pretrain.scaling",
+                "core.pretrain.optim",
+                "core.pretrain.batch",
+                "core.mm.vlm"
+              ],
+              "statement": "能分析分辨率/ token 数/数据量/模型规模的缩放关系，诊断模态失衡、loss spike 与能力回退。",
+              "objective": "能设计小规模缩放实验与外推，解释多模态训练中的梯度冲突、数据配比与学习率日程。",
+              "check": "给定“放大模型后 OCR 提升但通用 VQA 下降”的现象，列出数据配比、分辨率、模态失衡、学习率与评估五类假设并设计实验。",
+              "failure": "只按文本 Scaling 外推；忽略视觉 token/分辨率与模态数据配比；不做稳定性监控。",
+              "questions": [
+                "S04",
+                "SD04"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vlm-understanding",
+      "title": "视觉语言模型与多模态理解",
+      "short": "VLM 理解",
+      "question": "如何让模型看懂图像、文档、视频与空间，并用后训练提升推理与 grounding？",
+      "summary": "VLM 把视觉编码器接到语言模型，并通过指令微调与 RL 后训练获得理解与推理能力。本领域覆盖 VLM 架构与冻结策略、视觉指令微调与多阶段训练、高分辨率/OCR/文档/图表、视频与长视频理解、空间/3D 理解、多模态思维链/视觉搜索/工具增强，以及视觉推理 RLVR 与 grounding 诊断。",
+      "modules": [
+        {
+          "id": "vlm.architecture",
+          "title": "VLM 架构与训练配方",
+          "question": "如何设计连接器、冻结策略与多阶段训练，使 VLM 既看得清又不忘语言能力？",
+          "capabilities": [
+            {
+              "id": "MME-C22",
+              "title": "VLM 架构、连接器与冻结策略",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.vlm",
+                "core.posttrain.sft",
+                "core.posttrain.peft"
+              ],
+              "statement": "能比较 Flamingo/BLIP-2/LLaVA/Qwen-VL 等架构的连接器、冻结策略与训练成本。",
+              "objective": "能设计 VLM 架构与冻结/解冻方案，解释视觉塔、连接器与 LLM 的容量/成本权衡。",
+              "check": "给定一个 7B LLM 与 300M 视觉塔，设计连接器、冻结策略与训练阶段，并计算可训练参数量与显存。",
+              "failure": "只会照搬 LLaVA 配方；不理解冻结策略对细粒度感知与语言能力的影响。",
+              "questions": [
+                "F01",
+                "P02",
+                "SD04"
+              ]
+            },
+            {
+              "id": "MME-C23",
+              "title": "视觉指令微调与多阶段训练",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.vlm",
+                "core.posttrain.sft",
+                "core.posttrain.eval"
+              ],
+              "statement": "能设计视觉指令数据格式、任务配比与多阶段训练，评估能力保持与语言回退。",
+              "objective": "能解释 LLaVA/LLaVA-1.5/LLaVA-OneVision 等配方，设计指令数据与 SFT 消融。",
+              "check": "为一个文档+图表+通用 VQA 的 VLM 设计指令数据配比与 SFT 方案，并说明如何检测语言能力回退与幻觉。",
+              "failure": "把指令微调当“多喂数据”；忽略任务配比、格式模板与能力回退。",
+              "questions": [
+                "F01",
+                "SD04",
+                "S04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "vlm.perception",
+          "title": "高分辨率、文档与视频理解",
+          "question": "如何让 VLM 看清小字、表格、长视频与空间关系？",
+          "capabilities": [
+            {
+              "id": "MME-C24",
+              "title": "高分辨率、OCR、文档与图表理解",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.vlm",
+                "core.mm.vision",
+                "core.mm.eval"
+              ],
+              "statement": "能设计高分辨率/动态切块/OCR/文档/图表的数据、模型与评估方案。",
+              "objective": "能分析分辨率、token 压缩、OCR 数据与位置编码对文档/图表能力的影响，并设计分层评估。",
+              "check": "给定一个“文档问答准确率低”的模型，列出分辨率、切块、token 压缩、OCR 数据、位置编码与评估六类假设并设计诊断实验。",
+              "failure": "把 OCR 当纯视觉问题；忽略分辨率/token 预算与文档版面；只用通用 VQA 评估。",
+              "questions": [
+                "S01",
+                "F05"
+              ]
+            },
+            {
+              "id": "MME-C25",
+              "title": "视频理解与长视频时序推理",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.video",
+                "core.mm.vlm",
+                "ev.eval.context"
+              ],
+              "statement": "能设计视频抽帧、时空位置编码、长视频记忆与事件级评估，处理时序/因果/多步推理。",
+              "objective": "能计算视频 token 成本，比较均匀抽帧、事件采样、压缩与长上下文方案，并设计长视频基准。",
+              "check": "为一段 30 分钟会议视频的问答设计抽帧/压缩/记忆方案，并说明如何评估事件召回、时序顺序与长程推理。",
+              "failure": "只均匀抽帧；忽略时序位置与事件；把长视频当长文本。",
+              "questions": [
+                "P03",
+                "S01"
+              ]
+            },
+            {
+              "id": "MME-C26",
+              "title": "空间、3D 与具身场景理解",
+              "importance": "elective",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "core.mm.embodied",
+                "core.mm.vlm",
+                "fnd.dl.gnn"
+              ],
+              "statement": "能解释空间关系、3D/多视角、深度/位姿与具身场景理解的数据与评估难点。",
+              "objective": "能比较 2D/3D 表示、多视角融合与空间推理基准，设计空间理解评估。",
+              "check": "给定一个“模型能描述图像但空间关系/计数差”的现象，设计空间/3D 数据与评估方案，并说明与 2D VQA 的差异。",
+              "failure": "把空间理解当 2D VQA；忽略视角、深度与 3D 数据；不做空间反事实评估。",
+              "questions": [
+                "P03",
+                "FU04"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "vlm.reasoning",
+          "title": "多模态推理与后训练",
+          "question": "如何让 VLM 进行多步视觉推理、调用工具，并用 RL 提升 grounding？",
+          "capabilities": [
+            {
+              "id": "MME-C27",
+              "title": "多模态思维链、视觉搜索与工具增强",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.reasoning.cot",
+                "core.reasoning.search",
+                "core.reasoning.tools",
+                "core.mm.vlm"
+              ],
+              "statement": "能设计多模态思维链、图像操作/搜索/工具调用与验证器，评估推理忠实性与成本。",
+              "objective": "能比较提示式 CoT、采样/搜索、图像操作与工具增强的收益与失效，设计推理评估。",
+              "check": "给定一个图表多步推理任务，设计 CoT/图像裁剪/工具调用方案，并说明如何检测推理不忠实与工具泄漏答案。",
+              "failure": "把文本 CoT 直接套到图像；忽略视觉证据与推理忠实性；不做工具泄漏检查。",
+              "questions": [
+                "P04",
+                "FU05"
+              ]
+            },
+            {
+              "id": "MME-C28",
+              "title": "VLM 的 RL 后训练与视觉 grounding",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.unified",
+                "core.rl.rlvr",
+                "core.rl.policy-opt",
+                "core.reasoning.rl"
+              ],
+              "statement": "能设计视觉推理 RLVR 的奖励、GRPO 训练与 Blind/反事实诊断，处理视觉 grounding 与奖励 hack。",
+              "objective": "能推导 GRPO/RLVR 目标，设计视觉必要性奖励与评估，比较离线/在线与模块级策略。",
+              "check": "设计一个视觉推理 RLVR 实验：奖励、组采样、难度分层、Blind/遮挡评估与停止规则；并解释如何判断收益来自视觉 grounding。",
+              "failure": "把文本 RLVR 直接复用；只看准确率不看视觉必要性；忽略全对/全错组与奖励 hack。",
+              "questions": [
+                "P04",
+                "D04",
+                "S02",
+                "SD06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "generation-unified",
+      "title": "生成模型与统一多模态",
+      "short": "生成统一",
+      "question": "如何生成图像、视频与音频，并把理解与生成统一到一个模型？",
+      "summary": "生成模型从扩散/流匹配走向 DiT、可控生成、视频/音频生成、世界模型与统一任意到任意。本领域覆盖 DDPM/LDM/DiT/流匹配、条件控制/编辑/个性化、自回归与混合生成、视频长时程与可控性、语音/音频生成与全双工、世界模型与交互式模拟、统一模型路线，以及生成模型的 RL/偏好微调。",
+      "modules": [
+        {
+          "id": "generation.image",
+          "title": "图像生成基础",
+          "question": "扩散/流匹配/自回归如何建模图像分布，如何控制与编辑？",
+          "capabilities": [
+            {
+              "id": "MME-C29",
+              "title": "扩散、流匹配与 DiT 目标",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.generation",
+                "fnd.dl.diffusion",
+                "core.arch.diffusion"
+              ],
+              "statement": "能推导 DDPM 前向/反向、简化噪声损失、LDM 潜空间扩散、DiT/MMDiT 与流匹配/Rectified Flow 目标。",
+              "objective": "能推导 DDPM 闭式前向与简化损失、CFG 公式与流匹配速度回归，并手算一步采样与成本。",
+              "check": "手推 DDPM 简化损失与 CFG 公式，计算潜空间压缩前后 token/显存，并比较扩散与流匹配的采样步数与误差。",
+              "failure": "只会说“用扩散”；不理解噪声日程、参数化、CFG 与流匹配的差异；不会手算成本。",
+              "questions": [
+                "F04",
+                "D03"
+              ]
+            },
+            {
+              "id": "MME-C30",
+              "title": "条件控制、编辑与个性化",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.generation",
+                "core.mm.vlm",
+                "core.posttrain.peft"
+              ],
+              "statement": "能设计文本/图像/深度/姿态/参考主体等条件注入与编辑/个性化方案，处理条件冲突。",
+              "objective": "能比较交叉注意力、ControlNet、通道拼接、token 拼接与 LoRA/ID 一致性的机制与代价。",
+              "check": "为一个“保持人物身份并改变背景”的编辑需求设计条件注入与训练方案，并说明如何评估 ID 一致性、编辑遵循与画质。",
+              "failure": "把可控生成当提示词工程；忽略条件冲突、ID 漂移与评估。",
+              "questions": [
+                "P05",
+                "SD05"
+              ]
+            },
+            {
+              "id": "MME-C31",
+              "title": "自回归、离散 token 与混合生成",
+              "importance": "elective",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "core.mm.unified",
+                "core.token.algorithms",
+                "core.arch.diffusion"
+              ],
+              "statement": "能比较 VQ/离散 token 自回归、扩散与 AR+扩散混合生成的表示、序列长度、质量与成本。",
+              "objective": "能解释视觉 tokenizer 的码本/压缩率/重建误差与自回归/混合目标的权衡。",
+              "check": "比较 Chameleon/Emu3/Janus/Transfusion 的 tokenizer、目标与成本，并设计一个控制参数量/数据的消融。",
+              "failure": "把图像 token 当文本 token；忽略码本、序列长度与重建误差；不做公平比较。",
+              "questions": [
+                "FU01",
+                "P05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "generation.video-audio",
+          "title": "视频、音频与世界模型",
+          "question": "如何生成连贯的长视频、自然的语音，并构建可交互的世界模型？",
+          "capabilities": [
+            {
+              "id": "MME-C32",
+              "title": "视频生成、长时程一致性与可控性",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.video",
+                "core.mm.generation",
+                "sys.inf.multimodal"
+              ],
+              "statement": "能设计时空 VAE、时空注意力、条件化与长视频记忆/检索/流式生成方案，评估一致性/可控性。",
+              "objective": "能计算视频 token/显存成本，分析漂移/遗忘机制，比较状态记忆、检索与流式生成。",
+              "check": "为 60 秒 720p 视频生成设计时空压缩、记忆/检索、可控条件与评估方案，并手算 token 与显存预算。",
+              "failure": "只追短视频画质；忽略长时程漂移、记忆与音画同步；不做长时程评估。",
+              "questions": [
+                "F04",
+                "SD05"
+              ]
+            },
+            {
+              "id": "MME-C33",
+              "title": "语音与音频生成、全双工交互",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.audio",
+                "core.mm.unified",
+                "agt.harness.realtime"
+              ],
+              "statement": "能设计 TTS/语音克隆/音频生成与流式全双工对话方案，处理时延、轮次与音画同步。",
+              "objective": "能比较 codec LM、扩散/流匹配 TTS 与端到端语音对话的表示、延迟与质量。",
+              "check": "为一个实时语音客服设计 ASR/TTS/全双工方案，说明帧率、延迟、打断与评估指标。",
+              "failure": "把语音生成当文本生成；忽略时延、轮次、声学 token 与安全滥用。",
+              "questions": [
+                "P02",
+                "SD05"
+              ]
+            },
+            {
+              "id": "MME-C34",
+              "title": "世界模型、交互式生成与 3D 模拟",
+              "importance": "advanced",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "core.mm.video",
+                "agt.found.world",
+                "core.mm.embodied"
+              ],
+              "statement": "能解释世界模型的动作条件、状态演化、物理一致性与实时交互要求，比较 Genie/Cosmos/V-JEPA/Dreamer 路线。",
+              "objective": "能设计世界模型的评估（动作遵循、持久性、物理、下游任务）并识别模拟器漏洞。",
+              "check": "一个团队宣称“视频模型是世界模拟器”，列出需要哪些证据（动作条件、因果、持久、物理、下游规划）并设计验证实验。",
+              "failure": "把视频生成当世界模型；忽略动作条件、因果与物理；不做下游验证。",
+              "questions": [
+                "FU04",
+                "SD05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "generation.unified",
+          "title": "统一模型与生成对齐",
+          "question": "如何统一理解与生成，并用 RL/偏好优化对齐生成？",
+          "capabilities": [
+            {
+              "id": "MME-C35",
+              "title": "统一任意到任意模型",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.unified",
+                "core.mm.vlm",
+                "core.mm.generation"
+              ],
+              "statement": "能比较离散 token 早期融合、解耦编码、AR+扩散混合与模块化任意到任意路线的能力、成本与冲突。",
+              "objective": "能分析模态干扰、tokenizer 共享、数据配比与训练成本，设计统一模型消融与联合评估。",
+              "check": "为一个“理解+生成+语音”的统一模型选择路线，写出参数共享、损失、数据配比、训练阶段与联合评估。",
+              "failure": "只罗列模型名；忽略模态冲突、数据配比与联合评估；不做公平比较。",
+              "questions": [
+                "FU01",
+                "SD04"
+              ]
+            },
+            {
+              "id": "MME-C36",
+              "title": "生成模型的 RL/偏好微调",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.generation",
+                "core.mm.unified",
+                "core.posttrain.dpo",
+                "core.rl.policy-opt"
+              ],
+              "statement": "能推导/比较奖励加权、扩散 DPO、DDPO/DPOK、Flow-GRPO/DanceGRPO 的目标、信用分配与奖励 hack。",
+              "objective": "能设计生成 RL 的奖励、KL/参考、采样预算、多样性与安全评估，并识别模式坍缩。",
+              "check": "设计一个文生图/视频 RL 微调实验：奖励组合、KL/早停、信用分配、多样性/安全评估与防 hack 方案。",
+              "failure": "把文本 GRPO 直接套到去噪；只看奖励分不看人评/多样性；忽略奖励 hack 与模式坍缩。",
+              "questions": [
+                "P05",
+                "S03",
+                "SD06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eval-safety",
+      "title": "多模态评估与安全",
+      "short": "评估安全",
+      "question": "如何证明多模态模型真实有效、可信、安全，并建立发布门禁？",
+      "summary": "多模态评估既要测能力（感知、OCR、推理、视频、生成），也要诊断失效（幻觉、语言先验、偏差、越狱、视觉注入）。本领域覆盖能力基准与构念效度、幻觉/定位/忠实性、生成质量与人类偏好、安全/越狱/视觉提示注入、偏差/隐私/溯源，以及评估统计、污染与可复现评测。",
+      "modules": [
+        {
+          "id": "eval.capability",
+          "title": "能力与生成评估",
+          "question": "测什么、怎么测、分数是否可信？",
+          "capabilities": [
+            {
+              "id": "MME-C37",
+              "title": "多模态能力基准与构念效度",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.eval",
+                "ev.eval.benchmarks",
+                "ev.eval.theory"
+              ],
+              "statement": "能设计覆盖感知/OCR/推理/视频/生成的评测集，审计构念效度、捷径与基准饱和。",
+              "objective": "能解释 MMBench/MMMU/MathVista/OCRBench/Video-MME 等基准的构念、污染风险与适用边界。",
+              "check": "给定一个“多模态推理基准”，写出构念定义、至少三个捷径/污染威胁，并设计区分真实推理与模式匹配的对照题。",
+              "failure": "把榜单分数当能力；忽略构念效度、捷径与污染；只报单一平均分。",
+              "questions": [
+                "F06",
+                "S05",
+                "SD02"
+              ]
+            },
+            {
+              "id": "MME-C38",
+              "title": "幻觉、定位与视觉忠实性评估",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.eval",
+                "ev.eval.generation",
+                "core.mm.vlm"
+              ],
+              "statement": "能设计物体/属性/关系幻觉、语言先验、定位与视觉忠实性评估，区分能力缺陷与策略拒绝。",
+              "objective": "能解释 POPE/HallusionBench 等基准的机制与局限，设计遮挡/反事实/成对问题对照。",
+              "check": "设计一个能区分“看图回答”与“语言先验猜测”的对照集，并说明如何统计幻觉率与置信区间。",
+              "failure": "只测平均准确率；把幻觉当随机错误；不做遮挡/反事实对照。",
+              "questions": [
+                "F05",
+                "S05"
+              ]
+            },
+            {
+              "id": "MME-C39",
+              "title": "生成质量、人类偏好与裁判校准",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.eval.generation",
+                "ev.eval.human",
+                "ev.eval.judge",
+                "core.mm.video"
+              ],
+              "statement": "能设计图像/视频/音频生成的自动指标、人类偏好与 LLM 裁判评估，审计位置/长度/自我偏好。",
+              "objective": "能解释 FID/CLIPScore/VBench/GenEval 的局限，设计人评协议、一致性度量与裁判去偏。",
+              "check": "给定一个“生成模型胜率 60%”的裁判结论，设计去偏（交换 A/B、控长度、盲化）、多裁判与人工抽检方案。",
+              "failure": "把自动指标当人类偏好；忽略裁判偏差、人评一致性与多样性。",
+              "questions": [
+                "F06",
+                "P05"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "eval.safety",
+          "title": "安全、偏差与治理",
+          "question": "如何发现越狱/注入/偏差/隐私风险，并建立治理与发布门禁？",
+          "capabilities": [
+            {
+              "id": "MME-C40",
+              "title": "多模态安全、越狱与视觉提示注入",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.safe.multimodal",
+                "ev.safe.attack",
+                "core.mm.eval"
+              ],
+              "statement": "能写出视觉/音频/Agent 注入威胁模型，设计自适应红队、护栏、安全后训练与纵深防御。",
+              "objective": "能解释排版攻击、图文隐喻、对抗图像、自适应黑盒注入与 Agent 视觉定位劫持的机制与防御代价。",
+              "check": "为一个浏览器 Agent 设计视觉注入防御与评估：威胁模型、自适应红队、ASR/FRR/任务成功率、纵深防御与人工审批。",
+              "failure": "把安全当发布前附录；只做静态基准；忽略误拒、延迟与 Agent 端到端动作。",
+              "questions": [
+                "S06",
+                "FU03",
+                "SD02"
+              ]
+            },
+            {
+              "id": "MME-C41",
+              "title": "偏差、公平、隐私与内容溯源",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.eval",
+                "ev.safe.privacy",
+                "ev.safe.governance"
+              ],
+              "statement": "能评估人口统计/文化/语言偏差、隐私记忆与深度伪造/版权/水印/溯源风险。",
+              "objective": "能设计分层偏差评估、隐私/记忆审计与内容溯源方案，并解释治理标准与责任边界。",
+              "check": "给定一个人脸/人物属性模型，设计偏差评估（分层错误率、交叉群体）、隐私与溯源方案，并指出必须上报的风险。",
+              "failure": "把偏差当数据问题；忽略交叉群体、隐私与深度伪造；不做溯源。",
+              "questions": [
+                "FU06",
+                "S06"
+              ]
+            },
+            {
+              "id": "MME-C42",
+              "title": "评估统计、污染与可复现评测",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.eval.stats",
+                "ev.eval.dynamic",
+                "ev.res.repro"
+              ],
+              "statement": "能正确报告置信区间、配对检验、多重比较、污染检测与可复现评测协议。",
+              "objective": "能计算样本量/功效、配对 McNemar/置换检验，设计污染检查与版本化评测。",
+              "check": "给定两个各 500 题的基准结果，计算 95% CI 与配对 McNemar，并说明“+0.8%”在统计与实务上是否重要。",
+              "failure": "不报置信区间；把重复采样当独立样本；忽略污染与版本差异。",
+              "questions": [
+                "F06",
+                "D06",
+                "SD02"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "data-systems",
+      "title": "多模态数据与训练系统",
+      "short": "数据系统",
+      "question": "如何构建可扩展的多模态数据管线、训练系统与推理服务？",
+      "summary": "多模态能力最终受数据管线、训练系统与推理效率约束。本领域覆盖多模态数据管线与质量过滤、合成数据与数据飞轮、分布式训练与显存、视觉 token 压缩与推理加速、以及多模态服务/EPD/端侧部署。",
+      "modules": [
+        {
+          "id": "systems.data",
+          "title": "数据工程与合成数据",
+          "question": "如何把原始图文/视频/音频变成可训练、可审计的数据？",
+          "capabilities": [
+            {
+              "id": "MME-C43",
+              "title": "多模态数据管线与质量过滤",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "core.mm.vlm",
+                "core.pretrain.quality",
+                "sys.train.data"
+              ],
+              "statement": "能设计多模态数据的解析、过滤、去重、质量打分、安全过滤与版本化管线。",
+              "objective": "能解释管线各阶段的吞吐/成本/失败模式，设计质量过滤与数据版本管理。",
+              "check": "为一个 1 亿图文对 + 100 万视频片段的数据管线设计阶段、吞吐估算、质量过滤与版本化方案。",
+              "failure": "把数据管线当脚本；忽略吞吐、失败重试、版本与审计。",
+              "questions": [
+                "SD01",
+                "P06"
+              ]
+            },
+            {
+              "id": "MME-C44",
+              "title": "合成数据与数据飞轮",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.pretrain.synthetic",
+                "core.mm.vlm",
+                "core.pretrain.mixture"
+              ],
+              "statement": "能设计合成 caption/指令/偏好数据与失败驱动的数据飞轮，控制偏差、同质化与污染。",
+              "objective": "能比较真实/合成/人工数据的成本与收益，设计合成数据的过滤、混合与审计。",
+              "check": "为一个 OCR/文档 VLM 设计失败驱动的数据飞轮：badcase 挖掘、合成/标注、过滤、配比与回归评估。",
+              "failure": "把合成数据当免费午餐；忽略偏差、同质化、许可与污染。",
+              "questions": [
+                "P06",
+                "FU02"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "systems.efficiency",
+          "title": "训练与推理效率",
+          "question": "如何在显存、延迟与成本约束下训练和部署多模态模型？",
+          "capabilities": [
+            {
+              "id": "MME-C45",
+              "title": "多模态分布式训练与显存",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.train.parallel",
+                "sys.train.memory",
+                "sys.train.efficiency",
+                "sys.train.longctx"
+              ],
+              "statement": "能解释并行策略、显存管理、变长序列打包、梯度检查点与多模态训练瓶颈。",
+              "objective": "能估算多模态训练的显存/吞吐/MFU，定位视觉预处理、变长序列与通信瓶颈。",
+              "check": "给定 8 卡训练一个 7B VLM（高分辨率+视频）的配置，估算显存与吞吐瓶颈，并给出并行/重计算/打包方案。",
+              "failure": "只算 FLOPs 不看显存/通信；忽略变长序列与视觉预处理瓶颈。",
+              "questions": [
+                "SD03",
+                "SD04"
+              ]
+            },
+            {
+              "id": "MME-C46",
+              "title": "视觉 token 压缩与推理加速",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.vision",
+                "sys.inf.multimodal",
+                "sys.inf.quant",
+                "sys.inf.spec"
+              ],
+              "statement": "能结合 token 压缩、量化、蒸馏、投机解码与缓存设计多模态推理加速方案。",
+              "objective": "能计算压缩/量化的质量—延迟—显存权衡，设计分层评估与回退。",
+              "check": "为一个多模态 API 设计推理加速方案：token 压缩、量化、缓存与批处理，并给出质量/延迟/显存评估。",
+              "failure": "只追加速不看质量/幻觉；忽略量化对视觉 token 的影响；不做分层评估。",
+              "questions": [
+                "P03",
+                "SD03"
+              ]
+            },
+            {
+              "id": "MME-C47",
+              "title": "多模态服务、EPD 与端侧部署",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "sys.inf.multimodal",
+                "sys.inf.serving",
+                "sys.inf.edge",
+                "sys.inf.kv"
+              ],
+              "statement": "能解释 EPD 分离、encoder 缓存、连续批处理、KV 管理与端侧量化的服务架构与 SLO。",
+              "objective": "能估算 TTFT/吞吐/显存/成本，设计云端与端侧的多模态服务方案。",
+              "check": "为一个“图像问答 + 视频理解”服务设计 EPD/缓存/批处理/端侧分流方案，并估算 TTFT、吞吐与成本。",
+              "failure": "把多模态服务当文本服务；忽略 encoder 计算、缓存与端侧约束。",
+              "questions": [
+                "SD03",
+                "P02"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "embodied-extensions",
+      "title": "具身、交互与领域扩展",
+      "short": "具身扩展",
+      "question": "如何把多模态感知扩展到动作、实时交互、Agent、检索与垂直领域？",
+      "summary": "多模态能力的边界不断外扩：VLA 与机器人、实时语音/全双工、计算机使用 Agent、多模态检索/文档 RAG、3D/空间智能与垂直领域。本领域覆盖这些扩展方向的机制、数据、评估与安全边界。",
+      "modules": [
+        {
+          "id": "extensions.embodied",
+          "title": "具身与实时交互",
+          "question": "如何把感知变成动作、把语音变成实时对话、把视觉接入 Agent？",
+          "capabilities": [
+            {
+              "id": "MME-C48",
+              "title": "VLA 与机器人多模态",
+              "importance": "advanced",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "core.mm.embodied",
+                "core.rl.offline",
+                "core.mm.vlm"
+              ],
+              "statement": "能解释 VLA 的动作 token/扩散/流动作头、机器人数据、跨形态泛化与 sim-to-real 差距。",
+              "objective": "能比较 RT-2/OpenVLA/π0/GR00T 等路线，设计动作表示、数据与评估。",
+              "check": "为一个桌面操作任务设计 VLA 方案：视觉骨干、动作表示、数据采集、评估与 sim-to-real 验证。",
+              "failure": "把 VLA 当 VLM 加动作头；忽略动作空间、机器人数据与安全。",
+              "questions": [
+                "FU04",
+                "SD05"
+              ]
+            },
+            {
+              "id": "MME-C49",
+              "title": "实时语音与全双工交互",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "core.mm.audio",
+                "agt.harness.realtime",
+                "sys.inf.serving"
+              ],
+              "statement": "能设计流式 ASR/TTS、全双工对话、轮次控制与低延迟交互，评估打断/时延/质量。",
+              "objective": "能计算音频帧率、延迟预算与并发成本，比较级联与端到端语音模型。",
+              "check": "为一个实时语音助手设计全双工方案：编码器帧率、轮次/打断、延迟预算、评估指标与安全边界。",
+              "failure": "把语音对话当文本对话；忽略时延、打断、轮次与音频安全。",
+              "questions": [
+                "P02",
+                "SD05"
+              ]
+            },
+            {
+              "id": "MME-C50",
+              "title": "多模态 Agent 与计算机使用",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "agt.harness.computer",
+                "agt.harness.tools",
+                "agt.found.planning",
+                "core.mm.vlm"
+              ],
+              "statement": "能设计 GUI grounding、工具调用、长时程任务与评估，处理视觉注入与权限边界。",
+              "objective": "能解释 Computer-Use 的感知—规划—执行循环、截图/DOM 对齐与失败恢复。",
+              "check": "为一个浏览器 Agent 设计 GUI grounding、工具/权限、长时程评估与视觉注入防御方案。",
+              "failure": "把 Agent 当 VLM 问答；忽略 GUI grounding、长时程、权限与注入。",
+              "questions": [
+                "FU05",
+                "S06"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "extensions.domain",
+          "title": "检索、3D 与垂直领域",
+          "question": "如何把多模态能力落到检索、3D 与行业场景？",
+          "capabilities": [
+            {
+              "id": "MME-C51",
+              "title": "多模态检索、文档与 RAG",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "app.rag.multimodal",
+                "app.rag.index",
+                "app.rag.grounded",
+                "app.rag.dense"
+              ],
+              "statement": "能设计版面解析、视觉检索、多向量召回、重排与引用核验的多模态 RAG。",
+              "objective": "能比较 OCR 文本检索、页面图像检索与混合检索的召回/成本，设计评估。",
+              "check": "为一个合同/财报问答系统设计解析、索引、检索、重排与引用核验方案，并说明如何评估召回与幻觉。",
+              "failure": "把多模态 RAG 当文本 RAG；忽略版面、表格、视觉检索与引用核验。",
+              "questions": [
+                "SD02",
+                "FU05"
+              ]
+            },
+            {
+              "id": "MME-C52",
+              "title": "3D、空间智能与多视角",
+              "importance": "advanced",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "fnd.dl.gnn",
+                "core.mm.embodied",
+                "core.mm.vlm"
+              ],
+              "statement": "能解释 3D 表示、多视角融合、空间推理与 3D 生成的数据与评估难点。",
+              "objective": "能比较点云/体素/NeRF/高斯泼溅等表示与多视角 VLM 的适用场景。",
+              "check": "为一个多视角空间问答任务选择 3D 表示与评估，并说明与 2D VLM 的差异。",
+              "failure": "把 3D 当多张 2D 图；忽略视角、几何与评估。",
+              "questions": [
+                "P03",
+                "FU04"
+              ]
+            },
+            {
+              "id": "MME-C53",
+              "title": "垂直领域多模态与内容安全",
+              "importance": "elective",
+              "rating": [
+                0,
+                0,
+                1,
+                2
+              ],
+              "topics": [
+                "core.mm.eval",
+                "ev.safe.multimodal",
+                "ev.safe.harm"
+              ],
+              "statement": "能分析医疗/遥感/工业/内容安全等垂直领域的多模态数据、评估、合规与安全边界。",
+              "objective": "能设计垂直领域的多模态数据、评测与安全方案，识别领域特有风险。",
+              "check": "为一个内容安全多模态模型设计数据、评测、红队与发布门禁，并说明与通用多模态评估的差异。",
+              "failure": "把通用基准当领域评估；忽略领域数据、合规与安全。",
+              "questions": [
+                "S06",
+                "FU06"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "engineering-judgment",
+      "title": "工程判断、协作与前沿",
+      "short": "工程判断",
+      "question": "如何设计可信实验、复现结果、做技术取舍并与跨团队协作治理？",
+      "summary": "多模态工程师的区分度最终体现在判断力：预算匹配的实验与消融、可复现与模型/数据卡、技术路线与成本权衡、跨团队边界与安全治理。本领域覆盖实验设计/归因、可复现/版本/模型卡、技术判断/路线选择与协作治理。",
+      "modules": [
+        {
+          "id": "judgment.experiment",
+          "title": "实验、复现与技术判断",
+          "question": "如何证明一个改动有效、可复现、值得投入？",
+          "capabilities": [
+            {
+              "id": "MME-C54",
+              "title": "多模态实验设计、消融与归因",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.experiment",
+                "ev.res.method",
+                "ev.res.stats"
+              ],
+              "statement": "能设计预算匹配的对照、数据/架构/目标/奖励消融与统计归因，避免混杂与事后挑指标。",
+              "objective": "能写出可证伪假设、预注册主指标、因子设计与效应量/置信区间，并做多种子验证。",
+              "check": "给定一篇“新方法提升 3 个点”的论文/报告，找出至少五个混杂并重设一个预算匹配的消融矩阵。",
+              "failure": "稻草人基线；只做单变量消融；单种子/事后挑指标；把相关当因果。",
+              "questions": [
+                "S05",
+                "SD01",
+                "FU02"
+              ]
+            },
+            {
+              "id": "MME-C55",
+              "title": "可复现性、版本与模型/数据卡",
+              "importance": "must",
+              "rating": [
+                1,
+                2,
+                3,
+                4
+              ],
+              "topics": [
+                "ev.res.repro",
+                "ev.res.artifact",
+                "ev.res.integrity"
+              ],
+              "statement": "能建立数据/模型/评测版本、随机种子、环境与复现包，写出模型卡/数据卡与局限。",
+              "objective": "能审计复现差异的来源（数据、配置、精度、内核、评估器），设计复现与发布清单。",
+              "check": "给定一个无法复现的多模态训练结果，列出配置、种子、数据哈希、环境/精度、评估器等十项检查并按可能性排序。",
+              "failure": "不记录数据/配置版本；不披露失败与局限；把复现当“再跑一次”。",
+              "questions": [
+                "SD01",
+                "FU06"
+              ]
+            },
+            {
+              "id": "MME-C56",
+              "title": "技术判断、路线选择与成本权衡",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.res.scaling",
+                "ev.res.literature",
+                "sys.train.efficiency"
+              ],
+              "statement": "能在开源/闭源、架构路线、数据/算力/延迟约束下做证据化取舍，判断技术宣称的边界。",
+              "objective": "能阅读技术报告/论文并评估证据等级、外推边界、成本与风险，写出决策备忘录。",
+              "check": "为一个多模态产品写技术选型备忘录：比较 2–3 条路线（如开源 VLM vs 自研、扩散 vs 自回归、云端 vs 端侧），给出证据、成本、风险与停止条件。",
+              "failure": "追新名词不做成本/证据评估；把单点演示当可扩展方案；忽略外推边界。",
+              "questions": [
+                "FU01",
+                "FU02",
+                "SD03"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "judgment.collaboration",
+          "title": "协作、治理与前沿跟踪",
+          "question": "如何与相邻团队交接、建立发布门禁并持续跟踪前沿？",
+          "capabilities": [
+            {
+              "id": "MME-C57",
+              "title": "跨团队边界协作与安全治理",
+              "importance": "focus",
+              "rating": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "topics": [
+                "ev.safe.governance",
+                "ev.res.ethics",
+                "ev.safe.defense"
+              ],
+              "statement": "能定义与预训练/后训练/RL/数据/Infra/评估安全/产品/法务的交接，建立发布门禁与风险上报。",
+              "objective": "能写出威胁模型、责任边界、发布清单与回滚条件，处理许可/隐私/双重用途/内容溯源。",
+              "check": "给定一个涉及用户图像、可能被用于深度伪造的多模态发布计划，列出许可/隐私/安全/溯源风险、缓解措施与必须上报的决策。",
+              "failure": "把安全/合规当附录；边界不清导致职责真空；不做发布门禁与回滚。",
+              "questions": [
+                "FU03",
+                "FU06",
+                "SD02"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "graph": {
+    "edges": [
+      {
+        "from": "MME-C01",
+        "to": "MME-C07",
+        "type": "hard",
+        "why": "谱/几何与矩阵分析是理解 ViT、注意力与表示塌缩的工具。"
+      },
+      {
+        "from": "MME-C01",
+        "to": "MME-C14",
+        "type": "soft",
+        "why": "对比损失的梯度与表示几何需要线性代数与高维直觉。"
+      },
+      {
+        "from": "MME-C01",
+        "to": "MME-C29",
+        "type": "soft",
+        "why": "扩散/流匹配的噪声日程与高斯分布需要概率与线性代数。"
+      },
+      {
+        "from": "MME-C02",
+        "to": "MME-C37",
+        "type": "hard",
+        "why": "没有统计推断就无法判断基准分数差异是否显著。"
+      },
+      {
+        "from": "MME-C02",
+        "to": "MME-C42",
+        "type": "hard",
+        "why": "置信区间、配对检验与功效是评估统计的核心。"
+      },
+      {
+        "from": "MME-C02",
+        "to": "MME-C54",
+        "type": "hard",
+        "why": "实验设计与归因依赖抽样、效应量与不确定性。"
+      },
+      {
+        "from": "MME-C03",
+        "to": "MME-C14",
+        "type": "hard",
+        "why": "InfoNCE 与 KL/互信息是理解对比目标的语言。"
+      },
+      {
+        "from": "MME-C03",
+        "to": "MME-C29",
+        "type": "hard",
+        "why": "扩散 ELBO、KL 正则与流匹配目标需要信息论/概率语言。"
+      },
+      {
+        "from": "MME-C03",
+        "to": "MME-C36",
+        "type": "soft",
+        "why": "生成 RL 的 KL 正则与奖励倾斜需要信息论直觉。"
+      },
+      {
+        "from": "MME-C04",
+        "to": "MME-C20",
+        "type": "hard",
+        "why": "多模态预训练稳定性依赖优化器、精度与学习率日程。"
+      },
+      {
+        "from": "MME-C04",
+        "to": "MME-C21",
+        "type": "hard",
+        "why": "模态失衡与 loss spike 的诊断需要训练动力学知识。"
+      },
+      {
+        "from": "MME-C04",
+        "to": "MME-C45",
+        "type": "soft",
+        "why": "分布式训练的显存/吞吐与优化配置相互影响。"
+      },
+      {
+        "from": "MME-C05",
+        "to": "MME-C16",
+        "type": "soft",
+        "why": "数据噪声、分布偏移与组合性失败需要泛化/OOD 视角。"
+      },
+      {
+        "from": "MME-C05",
+        "to": "MME-C38",
+        "type": "soft",
+        "why": "幻觉与语言先验可视为分布偏移/捷径问题。"
+      },
+      {
+        "from": "MME-C06",
+        "to": "MME-C08",
+        "type": "hard",
+        "why": "分辨率、帧率、采样率与 token 预算的计算依赖信号基础。"
+      },
+      {
+        "from": "MME-C06",
+        "to": "MME-C10",
+        "type": "hard",
+        "why": "音频帧率、STFT/Mel 与编解码是语音表征的基础。"
+      },
+      {
+        "from": "MME-C06",
+        "to": "MME-C11",
+        "type": "hard",
+        "why": "视频帧率、时空采样与压缩是视频表征的基础。"
+      },
+      {
+        "from": "MME-C06",
+        "to": "MME-C32",
+        "type": "soft",
+        "why": "视频生成的时空压缩与帧率/分辨率取舍需要信号直觉。"
+      },
+      {
+        "from": "MME-C07",
+        "to": "MME-C08",
+        "type": "hard",
+        "why": "主干与 patch 化决定分辨率/位置编码与 token 预算。"
+      },
+      {
+        "from": "MME-C07",
+        "to": "MME-C12",
+        "type": "hard",
+        "why": "视觉特征如何接入 LLM 取决于主干输出与连接器。"
+      },
+      {
+        "from": "MME-C07",
+        "to": "MME-C24",
+        "type": "soft",
+        "why": "OCR/文档理解依赖视觉主干的细粒度特征。"
+      },
+      {
+        "from": "MME-C08",
+        "to": "MME-C09",
+        "type": "hard",
+        "why": "token 预算与压缩是同一成本问题的两端。"
+      },
+      {
+        "from": "MME-C08",
+        "to": "MME-C24",
+        "type": "hard",
+        "why": "高分辨率/切块直接决定文档与 OCR 的感知上限。"
+      },
+      {
+        "from": "MME-C08",
+        "to": "MME-C46",
+        "type": "hard",
+        "why": "视觉 token 成本是推理加速的核心变量。"
+      },
+      {
+        "from": "MME-C09",
+        "to": "MME-C46",
+        "type": "hard",
+        "why": "token 压缩是推理加速的主要模型侧手段。"
+      },
+      {
+        "from": "MME-C09",
+        "to": "MME-C47",
+        "type": "soft",
+        "why": "压缩与 EPD/缓存共同决定服务成本。"
+      },
+      {
+        "from": "MME-C10",
+        "to": "MME-C33",
+        "type": "hard",
+        "why": "语音生成/全双工依赖音频表征与编解码。"
+      },
+      {
+        "from": "MME-C10",
+        "to": "MME-C49",
+        "type": "hard",
+        "why": "实时语音交互依赖流式音频表征与低延迟。"
+      },
+      {
+        "from": "MME-C11",
+        "to": "MME-C25",
+        "type": "hard",
+        "why": "视频理解依赖时空表征与抽帧/位置编码。"
+      },
+      {
+        "from": "MME-C11",
+        "to": "MME-C32",
+        "type": "hard",
+        "why": "视频生成依赖时空表征与压缩。"
+      },
+      {
+        "from": "MME-C12",
+        "to": "MME-C22",
+        "type": "hard",
+        "why": "VLM 架构的核心是连接器与冻结策略。"
+      },
+      {
+        "from": "MME-C12",
+        "to": "MME-C35",
+        "type": "soft",
+        "why": "统一模型的融合架构与连接器设计相关。"
+      },
+      {
+        "from": "MME-C13",
+        "to": "MME-C15",
+        "type": "soft",
+        "why": "模态鸿沟与表示对齐是生成式对齐的动机。"
+      },
+      {
+        "from": "MME-C13",
+        "to": "MME-C35",
+        "type": "hard",
+        "why": "共享/解耦编码是统一模型的核心权衡。"
+      },
+      {
+        "from": "MME-C14",
+        "to": "MME-C15",
+        "type": "hard",
+        "why": "对比对齐的局限引出生成式/描述式对齐。"
+      },
+      {
+        "from": "MME-C14",
+        "to": "MME-C16",
+        "type": "hard",
+        "why": "对比数据的噪声/规模/组合性决定对齐质量。"
+      },
+      {
+        "from": "MME-C14",
+        "to": "MME-C20",
+        "type": "soft",
+        "why": "对比目标是多模态预训练阶段的核心目标之一。"
+      },
+      {
+        "from": "MME-C15",
+        "to": "MME-C18",
+        "type": "soft",
+        "why": "生成式对齐依赖 caption/描述数据与合成。"
+      },
+      {
+        "from": "MME-C16",
+        "to": "MME-C17",
+        "type": "soft",
+        "why": "数据噪声与过滤是同一问题的两面。"
+      },
+      {
+        "from": "MME-C17",
+        "to": "MME-C18",
+        "type": "hard",
+        "why": "过滤/去重后的数据才进入配比与合成。"
+      },
+      {
+        "from": "MME-C17",
+        "to": "MME-C43",
+        "type": "hard",
+        "why": "数据管线是过滤/去重/质量控制的工程化。"
+      },
+      {
+        "from": "MME-C18",
+        "to": "MME-C19",
+        "type": "hard",
+        "why": "配比与合成需要质量评估、归因与许可审计。"
+      },
+      {
+        "from": "MME-C18",
+        "to": "MME-C44",
+        "type": "hard",
+        "why": "合成数据与数据飞轮是配比/合成的延伸。"
+      },
+      {
+        "from": "MME-C19",
+        "to": "MME-C55",
+        "type": "soft",
+        "why": "数据卡与版本是可复现性的一部分。"
+      },
+      {
+        "from": "MME-C20",
+        "to": "MME-C21",
+        "type": "hard",
+        "why": "预训练阶段与 Scaling/稳定性共同决定能力。"
+      },
+      {
+        "from": "MME-C20",
+        "to": "MME-C22",
+        "type": "soft",
+        "why": "预训练目标与 VLM 架构/冻结策略相互约束。"
+      },
+      {
+        "from": "MME-C21",
+        "to": "MME-C45",
+        "type": "soft",
+        "why": "Scaling 与训练系统/显存相互约束。"
+      },
+      {
+        "from": "MME-C22",
+        "to": "MME-C23",
+        "type": "hard",
+        "why": "架构/冻结策略决定指令微调方案。"
+      },
+      {
+        "from": "MME-C23",
+        "to": "MME-C24",
+        "type": "soft",
+        "why": "指令数据配比影响 OCR/文档能力。"
+      },
+      {
+        "from": "MME-C23",
+        "to": "MME-C27",
+        "type": "soft",
+        "why": "指令微调是推理/工具使用的基础。"
+      },
+      {
+        "from": "MME-C23",
+        "to": "MME-C28",
+        "type": "hard",
+        "why": "SFT 是 RL 后训练的前置阶段。"
+      },
+      {
+        "from": "MME-C24",
+        "to": "MME-C38",
+        "type": "hard",
+        "why": "OCR/文档能力评估与幻觉/忠实性评估相互关联。"
+      },
+      {
+        "from": "MME-C25",
+        "to": "MME-C32",
+        "type": "soft",
+        "why": "视频理解与视频生成共享时空表示与评估。"
+      },
+      {
+        "from": "MME-C25",
+        "to": "MME-C51",
+        "type": "soft",
+        "why": "长视频/文档检索与多模态 RAG 相关。"
+      },
+      {
+        "from": "MME-C26",
+        "to": "MME-C48",
+        "type": "soft",
+        "why": "空间/3D 理解是 VLA 与具身的基础。"
+      },
+      {
+        "from": "MME-C27",
+        "to": "MME-C28",
+        "type": "hard",
+        "why": "视觉推理/工具使用是 RL 后训练的任务来源。"
+      },
+      {
+        "from": "MME-C27",
+        "to": "MME-C50",
+        "type": "soft",
+        "why": "多模态推理/工具使用支撑 Agent 规划。"
+      },
+      {
+        "from": "MME-C28",
+        "to": "MME-C36",
+        "type": "soft",
+        "why": "视觉推理 RL 与生成 RL 共享 GRPO/KL 机制。"
+      },
+      {
+        "from": "MME-C28",
+        "to": "MME-C40",
+        "type": "soft",
+        "why": "RL 后训练需要安全奖励与红队评估。"
+      },
+      {
+        "from": "MME-C29",
+        "to": "MME-C30",
+        "type": "hard",
+        "why": "条件控制建立在扩散/流生成目标之上。"
+      },
+      {
+        "from": "MME-C29",
+        "to": "MME-C31",
+        "type": "hard",
+        "why": "自回归/混合生成与扩散目标需要比较。"
+      },
+      {
+        "from": "MME-C29",
+        "to": "MME-C32",
+        "type": "hard",
+        "why": "视频生成建立在扩散/流目标与时空压缩之上。"
+      },
+      {
+        "from": "MME-C30",
+        "to": "MME-C32",
+        "type": "soft",
+        "why": "可控生成的条件注入同样适用于视频。"
+      },
+      {
+        "from": "MME-C30",
+        "to": "MME-C36",
+        "type": "soft",
+        "why": "生成 RL 需要可控性与奖励设计。"
+      },
+      {
+        "from": "MME-C31",
+        "to": "MME-C35",
+        "type": "hard",
+        "why": "离散/混合生成是统一模型路线的一部分。"
+      },
+      {
+        "from": "MME-C32",
+        "to": "MME-C34",
+        "type": "hard",
+        "why": "长视频/世界模型建立在视频生成之上。"
+      },
+      {
+        "from": "MME-C32",
+        "to": "MME-C39",
+        "type": "hard",
+        "why": "视频生成评估需要生成质量/人类偏好方法。"
+      },
+      {
+        "from": "MME-C33",
+        "to": "MME-C49",
+        "type": "hard",
+        "why": "语音生成是全双工交互的基础。"
+      },
+      {
+        "from": "MME-C34",
+        "to": "MME-C48",
+        "type": "soft",
+        "why": "世界模型与 VLA/具身模拟相互关联。"
+      },
+      {
+        "from": "MME-C35",
+        "to": "MME-C36",
+        "type": "soft",
+        "why": "统一模型的生成侧需要 RL/偏好对齐。"
+      },
+      {
+        "from": "MME-C36",
+        "to": "MME-C39",
+        "type": "soft",
+        "why": "生成 RL 的评估依赖生成质量/人类偏好。"
+      },
+      {
+        "from": "MME-C37",
+        "to": "MME-C38",
+        "type": "hard",
+        "why": "能力基准与幻觉/忠实性评估共同构成理解评估。"
+      },
+      {
+        "from": "MME-C37",
+        "to": "MME-C42",
+        "type": "hard",
+        "why": "基准评估需要统计、污染与可复现协议。"
+      },
+      {
+        "from": "MME-C38",
+        "to": "MME-C40",
+        "type": "soft",
+        "why": "幻觉/语言先验与安全/越狱评估相互关联。"
+      },
+      {
+        "from": "MME-C39",
+        "to": "MME-C42",
+        "type": "soft",
+        "why": "生成评估需要统计与裁判校准。"
+      },
+      {
+        "from": "MME-C40",
+        "to": "MME-C41",
+        "type": "soft",
+        "why": "安全/越狱与偏差/隐私/溯源同属治理。"
+      },
+      {
+        "from": "MME-C40",
+        "to": "MME-C57",
+        "type": "hard",
+        "why": "安全评估是发布门禁与治理的一部分。"
+      },
+      {
+        "from": "MME-C41",
+        "to": "MME-C57",
+        "type": "hard",
+        "why": "偏差/隐私/溯源需要跨团队治理与上报。"
+      },
+      {
+        "from": "MME-C42",
+        "to": "MME-C54",
+        "type": "soft",
+        "why": "评估统计与实验统计共享方法。"
+      },
+      {
+        "from": "MME-C43",
+        "to": "MME-C44",
+        "type": "hard",
+        "why": "数据管线是合成数据/数据飞轮的基础。"
+      },
+      {
+        "from": "MME-C43",
+        "to": "MME-C45",
+        "type": "soft",
+        "why": "数据加载/预处理影响训练吞吐。"
+      },
+      {
+        "from": "MME-C44",
+        "to": "MME-C54",
+        "type": "soft",
+        "why": "合成数据需要预算匹配的消融与归因。"
+      },
+      {
+        "from": "MME-C45",
+        "to": "MME-C46",
+        "type": "soft",
+        "why": "训练与推理效率共享显存/并行/压缩知识。"
+      },
+      {
+        "from": "MME-C45",
+        "to": "MME-C47",
+        "type": "soft",
+        "why": "训练系统与服务系统共享并行/显存知识。"
+      },
+      {
+        "from": "MME-C46",
+        "to": "MME-C47",
+        "type": "hard",
+        "why": "token 压缩/量化是服务部署的一部分。"
+      },
+      {
+        "from": "MME-C47",
+        "to": "MME-C49",
+        "type": "soft",
+        "why": "实时语音服务依赖低延迟部署。"
+      },
+      {
+        "from": "MME-C48",
+        "to": "MME-C50",
+        "type": "soft",
+        "why": "VLA 与 Agent 共享感知—规划—执行循环。"
+      },
+      {
+        "from": "MME-C49",
+        "to": "MME-C50",
+        "type": "soft",
+        "why": "实时语音是 Agent 交互的一种形态。"
+      },
+      {
+        "from": "MME-C54",
+        "to": "MME-C55",
+        "type": "hard",
+        "why": "实验设计与可复现性共同保证结论可信。"
+      },
+      {
+        "from": "MME-C54",
+        "to": "MME-C56",
+        "type": "soft",
+        "why": "实验证据是技术判断的基础。"
+      },
+      {
+        "from": "MME-C55",
+        "to": "MME-C57",
+        "type": "soft",
+        "why": "模型卡/数据卡是发布治理的一部分。"
+      },
+      {
+        "from": "MME-C56",
+        "to": "MME-C57",
+        "type": "soft",
+        "why": "技术判断需要跨团队边界与风险意识。"
+      },
+      {
+        "from": "MME-C14",
+        "to": "MME-C37",
+        "type": "soft",
+        "why": "对比对齐的评估依赖检索/零样本基准。"
+      },
+      {
+        "from": "MME-C17",
+        "to": "MME-C42",
+        "type": "soft",
+        "why": "数据污染检查是评估统计的一部分。"
+      },
+      {
+        "from": "MME-C20",
+        "to": "MME-C54",
+        "type": "soft",
+        "why": "预训练配方需要预算匹配的消融。"
+      },
+      {
+        "from": "MME-C22",
+        "to": "MME-C46",
+        "type": "soft",
+        "why": "VLM 架构/token 预算影响推理效率。"
+      },
+      {
+        "from": "MME-C23",
+        "to": "MME-C38",
+        "type": "soft",
+        "why": "指令数据配比与质量直接影响幻觉与事实性表现。"
+      },
+      {
+        "from": "MME-C28",
+        "to": "MME-C42",
+        "type": "soft",
+        "why": "RL 评估需要统计与污染控制。"
+      },
+      {
+        "from": "MME-C29",
+        "to": "MME-C39",
+        "type": "soft",
+        "why": "生成模型评估依赖生成质量指标。"
+      },
+      {
+        "from": "MME-C32",
+        "to": "MME-C47",
+        "type": "soft",
+        "why": "视频生成服务依赖推理系统。"
+      },
+      {
+        "from": "MME-C35",
+        "to": "MME-C39",
+        "type": "soft",
+        "why": "统一理解/生成模型需要联合评估理解、生成与交错能力。"
+      },
+      {
+        "from": "MME-C36",
+        "to": "MME-C40",
+        "type": "soft",
+        "why": "生成 RL 需要安全奖励与红队。"
+      },
+      {
+        "from": "MME-C37",
+        "to": "MME-C40",
+        "type": "soft",
+        "why": "能力评估与安全评估共享评测基础设施。"
+      },
+      {
+        "from": "MME-C26",
+        "to": "MME-C52",
+        "type": "soft",
+        "why": "空间理解是 3D/空间智能的基础。"
+      },
+      {
+        "from": "MME-C41",
+        "to": "MME-C53",
+        "type": "soft",
+        "why": "偏差/治理是垂直领域内容安全的基础。"
+      },
+      {
+        "from": "MME-C40",
+        "to": "MME-C50",
+        "type": "soft",
+        "why": "安全/注入防御是 Agent 能力落地的基础。"
+      },
+      {
+        "from": "MME-C37",
+        "to": "MME-C51",
+        "type": "soft",
+        "why": "能力评估是 RAG 评估的基础。"
+      },
+      {
+        "from": "MME-C21",
+        "to": "MME-C56",
+        "type": "soft",
+        "why": "Scaling/外推是技术判断的基础。"
+      },
+      {
+        "from": "MME-C19",
+        "to": "MME-C43",
+        "type": "soft",
+        "why": "数据质量/归因是数据管线的基础。"
+      }
+    ]
+  }
+}

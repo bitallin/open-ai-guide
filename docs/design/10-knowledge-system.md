@@ -158,13 +158,13 @@
     core.reasoning.limits 推理边界与忠实性 · 4 单元  ← core.reasoning.cot
     core.reasoning.tools 程序执行与工具增强推理 · 4 单元  ← core.reasoning.cot、agt.harness.tools
   多模态与生成模型  #mm
-    core.mm.vision 视觉表征与编码 · 4 单元  ← core.arch.block、fnd.dl.architecture
+    core.mm.vision 视觉表征与编码 · 5 单元  ← core.arch.block、fnd.dl.architecture
     core.mm.alignment 对比学习与跨模态对齐 · 4 单元  ← fnd.ml.representation、fnd.dl.neural
-    core.mm.vlm 视觉语言模型 · 4 单元  ← core.mm.vision、core.mm.alignment、core.arch.block
+    core.mm.vlm 视觉语言模型 · 5 单元  ← core.mm.vision、core.mm.alignment、core.arch.block
     core.mm.audio 语音与音频模型 · 4 单元  ← fnd.dl.architecture、core.arch.block
-    core.mm.video 视频理解与生成 · 4 单元  ← core.mm.vision、core.mm.generation
+    core.mm.video 视频理解与生成 · 5 单元  ← core.mm.vision、core.mm.generation
     core.mm.generation 扩散、流匹配与生成模型 · 5 单元  ← fnd.dl.generative、fnd.math.probability
-    core.mm.unified 统一多模态与任意到任意 · 4 单元  ← core.mm.vlm、core.mm.generation、core.token.algorithms
+    core.mm.unified 统一多模态与任意到任意 · 5 单元  ← core.mm.vlm、core.mm.generation、core.token.algorithms
     core.mm.embodied 具身智能与端侧模型 · 4 单元  ← core.mm.vlm、core.rl.offline、core.arch.efficient
     core.mm.eval 多模态评估、偏差与安全 · 4 单元  ← core.mm.vlm、ev.eval.benchmarks
 
@@ -309,7 +309,7 @@ Agent 智能体  /learn/agents/
     ev.safe.science 对齐科学与可扩展监督 · 5 单元  ← ev.safe.alignment、core.posttrain.rlhf
     ev.safe.control AI Control：抗颠覆的部署协议 · 5 单元  ← ev.safe.attack、ev.safe.defense、core.posttrain.behavior
     ev.safe.capability 危险能力、评估感知与策略行为 · 4 单元  ← ev.safe.harm、ev.safe.alignment
-    ev.safe.multimodal 多模态安全：视觉、音频与跨模态攻击 · 4 单元  ← ev.safe.attack、ev.safe.defense、core.mm.vlm
+    ev.safe.multimodal 多模态安全：视觉、音频与跨模态攻击 · 5 单元  ← ev.safe.attack、ev.safe.defense、core.mm.vlm
   科学研究方法与实验理论  #res
     ev.res.method 研究问题、假设与可证伪性 · 5 单元  ← fnd.ml.statistics
     ev.res.experiment 对照实验、消融与混杂 · 5 单元  ← ev.res.method、fnd.ml.statistics

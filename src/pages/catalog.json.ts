@@ -12,6 +12,7 @@ import { careerHref as dataCareerHref, learning as dataLearning, profile as data
 import { careerHref as posttrainCareerHref, learning as posttrainLearning, profile as posttrainProfile, sections as posttrainCareerSections } from '../lib/careers-posttrain'
 import { careerHref as rlCareerHref, learning as rlLearning, profile as rlProfile, sections as rlCareerSections } from '../lib/careers-rl'
 import { careerHref as researcherCareerHref, learning as researcherLearning, profile as researcherProfile, sections as researcherCareerSections } from '../lib/careers-researcher'
+import { careerHref as multimodalCareerHref, learning as multimodalLearning, profile as multimodalProfile, sections as multimodalCareerSections } from '../lib/careers-multimodal'
 
 export async function GET() {
   const report = validateKnowledge()
@@ -122,6 +123,17 @@ export async function GET() {
         ? [section.title, '研究 ' + section.short, researcherProfile.title + ' ' + section.title]
         : ['大模型算法研究员', '算法研究员', 'LLM Research Scientist', 'Research Scientist', 'LLM Researcher', 'AI 研究员', '研究科学家', '职业指南', ...researcherProfile.responsibility.slice(0, 3)],
       stages: section.slug ? undefined : researcherLearning.stages.map((s) => s.id),
+    })),
+    ...multimodalCareerSections.map((section) => ({
+      uid: section.slug ? 'career.multimodal.' + section.slug : 'career.multimodal',
+      title: section.slug ? multimodalProfile.title + ' · ' + section.title : multimodalProfile.title + ' · 职业指南',
+      href: multimodalCareerHref(section.slug),
+      kind: '职业指南',
+      summary: section.question,
+      aliases: section.slug
+        ? [section.title, '多模态 ' + section.short, multimodalProfile.title + ' ' + section.title]
+        : ['多模态算法工程师', '多模态工程师', 'Multimodal Algorithm Engineer', 'Multimodal Engineer', 'VLM 工程师', '视觉语言模型工程师', '多模态算法研究员', '职业指南', ...multimodalProfile.responsibility.slice(0, 3)],
+      stages: section.slug ? undefined : multimodalLearning.stages.map((s) => s.id),
     })),
     ...docs.map(({ id, data: d }) => {
       if (!d.reviewed || !d.uid || !d.description) throw Error('Missing publication fields: ' + id)
