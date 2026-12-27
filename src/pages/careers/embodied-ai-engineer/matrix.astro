@@ -1,0 +1,80 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { model, careerHref, capabilityUnitCount, validateCareer, profile, sections } from '../../../lib/careers-embodied-ai'
+import { url } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/embodied/'), pathLabel: '岗位路径卡 · embodied' }
+---
+
+<Shell title="具身智能算法工程师能力矩阵" description={`具身智能算法工程师 ${s.capabilities} 项能力在 L1–L4 的掌握要求、检验方式、典型问题与知识主题映射。`}>
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: '具身智能算法工程师', href: careerHref() }, { label: '能力矩阵' },
+    ]} />
+    <CareerNav active="matrix" {...nav} />
+    <CareerMeta section="matrix" eyebrow="具身智能算法工程师 · 职业指南" updated={profile.updated} href={careerHref} title="能力矩阵：知识、标准与问题的一张表" lead={`${s.capabilities} 项能力 × 4 个资历层级。数字表示该层级对这项能力的要求强度；每行同时给出知识主题、检验任务与对应面试题，便于自评、带教和面试校准。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>读表方法</h2><small>先确定目标层级，再看差距与证据</small></div>
+      <div class="career-rating-legend">
+        {model.ratingScale.map((r) => (
+          <div class={`rating-legend-item r-${r.value}`}><span>{r.value}</span><strong>{r.label}</strong><p>{r.meaning}</p></div>
+        ))}
+      </div>
+      <p class="career-note">“建议等级”是教学建模，不是招聘硬门槛。目标岗位的层级不同：校招/转岗/实习通常看 L1–L2，独立负责子任务/评测 L2，高级工程师/项目负责人 L3，技术负责人/首席工程师 L4。判断时用“检验任务”要求的具体产出和证据，不用年限、论文数或 demo 视频替代；在 VLA/后训练、灵巧/触觉、全身控制、世界模型、端侧实时与安全案例等快速变化方向，L3/L4 更看独立系统判断、跨团队协作、诚实边界与真机/现场证据。</p>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>完整能力矩阵</h2><small>按领域分组；横向滚动查看全部列</small></div>
+      <div class="table-wrap">
+        <table class="career-table career-matrix">
+          <thead>
+            <tr>
+              <th>能力</th><th>分类</th><th>L1</th><th>L2</th><th>L3</th><th>L4</th><th>主题</th><th>检验任务</th><th>典型问题</th>
+            </tr>
+          </thead>
+          {model.domains.map((d) => (
+            <tbody>
+              <tr class="matrix-group"><th colspan="9">{d.title} · {d.modules.reduce((n, m) => n + m.capabilities.length, 0)} 项</th></tr>
+              {d.modules.flatMap((m) => m.capabilities).map((c) => (
+                <tr>
+                  <th scope="row"><span class="career-id">{c.id.replace('EAI-', '')}</span> <a href={careerHref('competency') + '#cap-' + c.id}>{c.title}</a></th>
+                  <td><span class={`imp-badge imp-${c.importance}`}>{model.importanceDefinitions[c.importance].title}</span></td>
+                  {c.rating.map((v) => (
+                    <td class={`matrix-cell r-${v}`}><span>{v}</span><small>{model.ratingScale[v].label}</small></td>
+                  ))}
+                  <td><strong>{c.topics.length}</strong><br/><small>{capabilityUnitCount(c)} 单元</small></td>
+                  <td><small>{c.check}</small></td>
+                  <td><div class="chip-row">{c.questions.map((q) => <a href={careerHref('interview') + '#q-' + q}>{q}</a>)}</div></td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>按目标层级自评</h2><small>把“我大概会”换成可检查的证据</small></div>
+      <div class="career-three">
+        <div class="career-card"><h3>L1 起步</h3><p><strong>看</strong>：任务/ODD、POMDP/动作空间、几何/标定、动力学/控制、BC/RL 与评估概念是否达到 2（应用），还是只停在 1（认知）？</p><p><strong>证据</strong>：能解释具身闭环/部分可观测/多峰动作、手眼与深度误差、摩擦/阻抗、PPO/SAC、仿真-真机 gap 与统计口径；能复现基线或诊断实验，保存配置/数据卡/失败分析与替代解释。</p><p><strong>优先补</strong>：EAI-C01–C13、C18–C19、C28–C32、C47–C51。</p></div>
+        <div class="career-card"><h3>L2 独立</h3><p><strong>看</strong>：必学达到 2，能否独立负责一个具身子任务/模块并完成“数据—训练—闭环—评测”证据闭环？</p><p><strong>证据</strong>：独立完成 ODD/指标、基线/留出、配对/消融、统计区间、延迟/尾延迟与失败分解；能定位标定/时序、多峰平均、接触/滑移、sim-to-real、数据泄漏、奖励黑客与安全过滤失效，并写出边界/负结果。</p><p><strong>优先补</strong>：EAI-C01–C20、C25–C34、C41–C51，并至少在一个方向形成完整技术报告/部署复盘/评测与数据资产。</p></div>
+        <div class="career-card"><h3>L3 高级</h3><p><strong>看</strong>：重点能力达到 2–3、必学达到 3–4，能否在不确定下定义具身系统/研究方向并带动跨团队交付？</p><p><strong>证据</strong>：主导 VLA/生成式动作、灵巧/全身控制、世界模型、Sim-to-Real/数据引擎、端侧运行时或现场评测/安全案例项目；能设计分层实验/留出/统计计划、跨本体/站点验证与故障注入；在性能—延迟—成本—安全冲突下明确残余风险、限制/回滚/升级条件并培养他人。</p><p><strong>优先补</strong>：EAI-C13–C24、C31–C40、C43–C53，并在已有能力上做跨领域架构、独立复评与安全案例。</p></div>
+      </div>
+      <div class="career-callout">
+        <h3>自评记录模板</h3>
+        <p>对每项目标能力写四行：目标等级；当前证据（链接到预注册/论文/技术报告/复现包/安全案例/评审记录）；差距原因；下一次可验证动作与截止时间。没有证据的“会”按 0 计，有证据的“做过”按能否独立复现与能否解释失败判断 2 或 3。</p>
+        <a class="button" href={careerHref('outcomes')}>对照阶段学习成果</a>
+      </div>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('outcomes')}>学习成果与门禁</a> <a href={careerHref('interview')}>面试体系</a> <a href={careerHref('roadmap')}>学习路线</a>
+    </aside>
+  </div>
+</Shell>

@@ -52,7 +52,7 @@
 
 ## 目录快照
 
-以下快照由 `npm run docs:sync` 从知识数据生成，用于评审 228 个主题的唯一归属与直接先修；站点页面与搜索不读取本快照。
+以下快照由 `npm run docs:sync` 从知识数据生成，用于评审 231 个主题的唯一归属与直接先修；站点页面与搜索不读取本快照。
 
 <!-- catalog:start -->
 
@@ -165,8 +165,10 @@
     core.mm.video 视频理解与生成 · 5 单元  ← core.mm.vision、core.mm.generation
     core.mm.generation 扩散、流匹配与生成模型 · 5 单元  ← fnd.dl.generative、fnd.math.probability
     core.mm.unified 统一多模态与任意到任意 · 5 单元  ← core.mm.vlm、core.mm.generation、core.token.algorithms
-    core.mm.embodied 具身智能与端侧模型 · 4 单元  ← core.mm.vlm、core.rl.offline、core.arch.efficient
+    core.mm.embodied 具身智能与端侧模型 · 7 单元  ← core.mm.vlm、core.rl.offline、core.arch.efficient
+    core.mm.robot 机器人物理控制、世界模型与安全 · 3 单元  ← core.mm.embodied、core.rl.theory
     core.mm.eval 多模态评估、偏差与安全 · 4 单元  ← core.mm.vlm、ev.eval.benchmarks
+    core.mm.3d 3D 视觉、几何重建与空间场景 · 3 单元  ← core.mm.vision、fnd.math.linear
 
 大模型系统与基础设施  /learn/systems/
   AI 计算与硬件基础  #hw
@@ -296,6 +298,7 @@ Agent 智能体  /learn/agents/
     ev.eval.safety 安全与红队评估 · 5 单元  ← ev.eval.theory、core.posttrain.behavior
     ev.eval.stats 统计显著性与不确定性 · 5 单元  ← fnd.ml.statistics
     ev.eval.context 长上下文评估 · 4 单元  ← ev.eval.benchmarks、ev.eval.stats
+    ev.eval.embodied 具身智能评测与安全评估 · 3 单元  ← ev.eval.theory、ev.eval.stats
   AI 安全、对齐与可解释性  #safe
     ev.safe.alignment 对齐问题与理论 · 5 单元  ← core.posttrain.rlhf、core.posttrain.theory
     ev.safe.harm 风险分类与危害 · 5 单元  ← core.mm.eval

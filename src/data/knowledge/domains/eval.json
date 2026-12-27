@@ -11,7 +11,7 @@
       "id": "ev.eval",
       "title": "模型与 Agent 评估",
       "question": "如何设计可信的测量，区分真实能力、基准过拟合与评测噪声？",
-      "summary": "覆盖评估测量学、静态与动态基准、人评与 LLM 裁判、生成与 RAG 质量、Agent 多轮任务评估、安全红队及统计显著性。核心张力在于：固定可复现的基准容易被训练数据污染和针对性优化，而频繁更新的动态评估又会削弱跨时间、跨模型的可比性。",
+      "summary": "覆盖评估测量学、静态与动态基准、人评与 LLM 裁判、生成与 RAG 质量、Agent 与具身任务评估、安全红队及统计显著性。核心张力在于：固定可复现的基准容易被训练数据污染和针对性优化，而频繁更新的动态评估又会削弱跨时间、跨模型的可比性；具身任务还要额外处理仿真—真机—现场的外推、低基率物理安全与长程闭环可靠性。",
       "topics": [
         {
           "id": "ev.eval.theory",
@@ -1931,6 +1931,125 @@
                 "gaia2-2026",
                 "streamingllm-2023",
                 "kv-cache-memory-wall-2026"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ev.eval.embodied",
+          "title": "具身智能评测与安全评估",
+          "summary": "针对机器人在仿真、真机与现场闭环中的表现，覆盖仿真基准/任务套件、真机与现场统计推断、安全关键场景/人机协作与安全案例；核心张力是基准可复现性与开放世界/长尾/人机交互外部效度的冲突。",
+          "aliases": [
+            "embodied evaluation",
+            "robot evaluation",
+            "具身评测",
+            "机器人评估",
+            "真机评估",
+            "sim-to-real evaluation",
+            "具身安全评估"
+          ],
+          "status": "published",
+          "requires": [
+            "ev.eval.theory",
+            "ev.eval.stats"
+          ],
+          "related": [
+            "core.mm.embodied",
+            "ev.eval.safety",
+            "ev.safe.agent"
+          ],
+          "sources": [
+            "libero-2023",
+            "calvin-2021",
+            "household-hazards-vla-2026",
+            "humanoid-self-evolution-2026"
+          ],
+          "units": [
+            {
+              "id": "ev.eval.embodied.sim",
+              "title": "具身仿真基准、任务套件与泛化评估",
+              "summary": "从任务分布、成功判据与统计功效出发，理解 LIBERO/CALVIN/RLBench/Meta-World/RoboMimic/ManiSkill 等基准的覆盖与局限，设计抗基准过拟合和泛化分层评估。",
+              "keypoints": [
+                "仿真分数只测特定任务分布/仿真器/判据/预算，不可直接外推真机或通用操作能力",
+                "成功率需报告置信区间、任务分层/聚类与失败类型；比较两策略需要足够独立 trial 与配对/功效设计",
+                "泛化应沿物体/场景/视角/指令/初始状态/形态/干扰分轴评估，并区分数据覆盖与先验泛化"
+              ],
+              "sources": [
+                "calvin-2021",
+                "libero-2023",
+                "maniskill3-2024",
+                "metaworld-2019",
+                "mia-vla-bench-2026",
+                "rlbench-2019",
+                "robomimic-2021"
+              ]
+            },
+            {
+              "id": "ev.eval.embodied.field",
+              "title": "真机与现场评估：成功率、可靠性与统计推断",
+              "summary": "定义自主/HIL/干预/恢复/MTBF/单位成功成本等口径，推导 Wilson 区间、配对 McNemar、聚类设计效应、序贯停止与评分者一致，设计可复现的真机/现场评估。",
+              "keypoints": [
+                "必须区分自主成功与人在环成功，报告干预率/恢复率/分母/重试/超时与系统版本",
+                "现场试验需预注册、配对/交叉/随机化、分层与聚类方差；提前停止需 α 消耗/安全停止规则",
+                "低基率安全事件与零事件不能证明零风险，需要暴露量/区间、监测灵敏度与持续监测"
+              ],
+              "sources": [
+                "pi05-2025",
+                "gemini-robotics15-2025",
+                "humanoid-self-evolution-2026"
+              ]
+            },
+            {
+              "id": "ev.eval.embodied.critical",
+              "title": "安全关键场景、人机协作与具身安全案例评测",
+              "summary": "从危害/风险矩阵、故障树最小割集、检测器 PPV/漏报、停止距离与场景覆盖，到故障注入/红队、人机协作与安全案例证据，建立系统级具身安全评测。",
+              "keypoints": [
+                "安全关键评测要按危害模式/场景风险覆盖，覆盖故障注入、遮挡/延迟、人机混合与长尾，不能只看总体通过率",
+                "低基率危险检测 PPV 低、误报/漏报/急停二次伤害与延迟须联合分析；多防线独立性与相关性重要",
+                "安全案例需要组件/仿真/受控真机/现场监测/独立审查证据链与残余风险，安全测试分数不等于认证"
+              ],
+              "sources": [
+                "household-hazards-vla-2026",
+                "silent-failures-physical-ai-2026",
+                "eu-ai-act-2024"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "仿真评估",
+              "standard": "能为具身策略设计抗过拟合的仿真任务/泛化套件与统计报告。"
+            },
+            {
+              "capability": "真机/现场评估",
+              "standard": "能定义自主/HIL/干预口径，设计分层/配对/序贯试验并用区间与聚类推断决策。"
+            },
+            {
+              "capability": "安全关键评估",
+              "standard": "能做危害/故障树/PPV/停止距离分析，设计故障注入/红队与安全案例证据。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "现场长期评估与人机协作安全",
+              "year": 2026,
+              "kind": "预印本/综述",
+              "summary": "部署后自我改进、家庭危险闭环与运行时授权研究把评估从单次基准推向持续监测、低基率事件、人机协作与安全案例。",
+              "sources": [
+                "household-hazards-vla-2026",
+                "silent-failures-physical-ai-2026",
+                "humanoid-self-evolution-2026"
+              ]
+            },
+            {
+              "title": "长程记忆与跨形态泛化评测",
+              "year": 2026,
+              "kind": "预印本/同行评议",
+              "summary": "MIA-VLA-Bench 把长程记忆单列，embodiment gap 研究提醒跨本体/基准分数不能直接外推；需要统一任务定义、留出场景与真机验证。",
+              "sources": [
+                "mia-vla-bench-2026",
+                "embodiment-gap-2026",
+                "libero-2023"
               ]
             }
           ]

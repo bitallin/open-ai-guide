@@ -1,0 +1,56 @@
+---
+const nodes = [
+  { id: 'D1', label: '基础与建模', x: 8 },
+  { id: 'D2', label: '感知与三维', x: 166 },
+  { id: 'D3', label: '数据与模仿', x: 324 },
+  { id: 'D4', label: 'RL 与控制', x: 482 },
+  { id: 'D5', label: 'VLA', x: 640 },
+  { id: 'D6', label: '世界与规划', x: 798 },
+  { id: 'D7', label: '仿真与部署', x: 956 },
+  { id: 'D8', label: '评测与安全', x: 1114 },
+]
+const w = 124
+const center = (x: number) => x + w / 2
+const arcs: Array<[number, number, number]> = [
+  [70, 388, 236], [70, 546, 268], [70, 704, 292], [70, 1020, 316], [70, 1176, 326],
+  [228, 388, 240], [228, 546, 264], [228, 704, 286], [228, 862, 300], [228, 1020, 320],
+  [386, 546, 244], [386, 704, 276], [386, 1020, 312],
+  [544, 704, 244], [544, 862, 270], [544, 1020, 300], [544, 1176, 318],
+  [702, 862, 248], [702, 1020, 282], [702, 1176, 304],
+  [860, 1020, 242], [860, 1176, 266],
+]
+---
+
+<figure class="career-graph">
+  <svg viewBox="0 0 1250 340" role="img" aria-labelledby="embodied-graph-title embodied-graph-desc">
+    <title id="embodied-graph-title">具身智能算法工程师能力领域依赖图</title>
+    <desc id="embodied-graph-desc">主干从基础与具身建模、感知与三维、数据与模仿、RL 与控制、VLA、世界与规划，到仿真与部署、评测与安全；虚线表示跨领域依赖，例如几何/标定支撑感知、数据与动作表示支撑 VLA、接触/控制支撑灵巧与全身、Sim-to-Real 支撑部署、评测与安全贯穿全部领域。</desc>
+    <defs>
+      <marker id="embodied-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker>
+    </defs>
+    <g class="career-graph-edges" fill="none" stroke="currentColor" stroke-width="1.8" marker-end="url(#embodied-arrow)">
+      {nodes.slice(0, -1).map((n, i) => (
+        <line x1={n.x + w} y1="104" x2={nodes[i + 1].x - 4} y2="104" />
+      ))}
+      {arcs.map(([x1, x2, y]) => (
+        <path d={`M${x1} 168 C${x1} ${y}, ${x2} ${y}, ${x2} 172`} stroke-dasharray="6 5" />
+      ))}
+    </g>
+    <g class="career-graph-nodes">
+      {nodes.map((n) => (
+        <g>
+          <rect x={n.x} y="78" width={w} height="58" rx="11" />
+          <text x={center(n.x)} y="101" text-anchor="middle" class="node-title">{n.label}</text>
+          <text x={center(n.x)} y="119" text-anchor="middle" class="node-id">{n.id}</text>
+        </g>
+      ))}
+    </g>
+    <g class="career-graph-legend">
+      <line x1="16" y1="318" x2="56" y2="318" stroke="currentColor" stroke-width="1.8" />
+      <text x="64" y="322">相邻领域主干</text>
+      <line x1="200" y1="318" x2="240" y2="318" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 5" />
+      <text x="248" y="322">跨领域依赖（主要路径，完整能力边见下表）</text>
+    </g>
+  </svg>
+  <figcaption>按学习阶段排列的领域主干；箭头表示“先掌握左侧领域，再进入右侧”。基础建模/感知/数据、RL/控制、VLA 与世界模型相互反馈，仿真/部署与评测/安全贯穿闭环；发布、现场评估与物理安全案例依赖所有前序证据。</figcaption>
+</figure>

@@ -1,0 +1,150 @@
+---
+import katex from 'katex'
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { interview, careerHref, sourceById, topicTitle, validateCareer, profile, sections } from '../../../lib/careers-embodied-ai'
+import { url, topicHref } from '../../../lib/knowledge'
+const report = validateCareer()
+const categories = interview.categories
+const catById = new Map(categories.map((c) => [c.id, c]))
+const renderFormula = (tex: string) => katex.renderToString(tex, { throwOnError: false, displayMode: true, strict: false, trust: false })
+const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const renderInline = (s: string) => {
+  let out = '', last = 0
+  for (const m of s.matchAll(/\$([^$]+)\$/g)) {
+    out += escHtml(s.slice(last, m.index))
+    out += '<span class="career-inline-math">' + katex.renderToString(m[1], { throwOnError: false, displayMode: false, strict: false, trust: false }) + '</span>'
+    last = m.index! + m[0].length
+  }
+  return out + escHtml(s.slice(last))
+}
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/embodied/'), pathLabel: '岗位路径卡 · embodied' }
+---
+
+<Shell title="具身智能算法工程师面试体系" description="36 道具身智能算法工程师面试题：基础、原理、推导、场景分析、系统设计与深入追问，覆盖任务/ODD 与闭环、3D 几何/标定、BC/多峰、RL/Sim-to-Real、VLA/生成式动作、灵巧/触觉、腿足/全身控制、世界模型/规划、跨形态数据、实时预算、仿真/真机/现场评估与物理安全。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: '具身智能算法工程师', href: careerHref() }, { label: '面试体系' },
+    ]} />
+    <CareerNav active="interview" {...nav} />
+    <CareerMeta section="interview" eyebrow="具身智能算法工程师 · 职业指南" updated={profile.updated} href={careerHref} title="面试体系：六类题型，36 道深度问题" lead="面试不是背答案，而是展示你能否把具身问题拆成任务/ODD 与闭环、感知/数据/策略、RL/控制/接触、VLA/世界模型、仿真/部署与评测/安全层次；解释 BC 分布偏移/多峰、扩散/ACT/流匹配与动作块、摩擦/阻抗/抓取、LIPM/捕获点/WBC、Sim-to-Real/域随机化、世界模型误差与实时安全边界；亲手推导动作块/观测年龄、流匹配目标、摩擦锥/夹持力/阻抗、捕获点、CBF/停止距离/低基率 PPV、rollout 误差与 MPPI 成本；设计数据引擎、VLA 后训练/部署、仿真平台、机载运行时、现场监测/安全案例与数据飞轮，并在成功率、泛化、延迟、成本、安全与责任之间做证据化取舍。每题给出考察意图、结构化参考答案、关键点、追问、陷阱与来源；先自己回答，再展开对照。" />
+
+    <section class="career-section">
+      <div class="section-head"><h2>题型结构与评分</h2><small>每类 6 题，覆盖从概念到系统判断</small></div>
+      <div class="career-cat-grid">
+        {categories.map((c) => (
+          <a class="career-cat-card" href={'#cat-' + c.id}>
+            <span>{c.id}</span>
+            <strong>{c.name}</strong>
+            <small>{c.english} · {interview.questions.filter((q) => q.category === c.id).length} 题 · {c.time}</small>
+            <p>{c.goal}</p>
+          </a>
+        ))}
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="面试评分表（可横向滚动）">
+        <table class="career-table">
+          <thead><tr><th>评分维度</th><th>权重</th><th>优秀表现</th><th>常见失分</th></tr></thead>
+          <tbody>
+            {interview.rubric.map((r) => (
+              <tr><th scope="row">{r.dimension}</th><td>{r.weight}</td><td>{r.excellent}</td><td>{r.fail}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div class="career-two">
+        <div class="career-card">
+          <h3>回答结构</h3>
+          <ol class="career-compact">{interview.answerStrategy.map((x) => <li>{x}</li>)}</ol>
+        </div>
+        <div class="career-card muted-card">
+          <h3>常见失误</h3>
+          <ul class="career-compact">{interview.commonMistakes.map((x) => <li>{x}</li>)}</ul>
+        </div>
+      </div>
+    </section>
+
+    {categories.map((c) => (
+      <section class="career-section career-interview-cat" id={'cat-' + c.id}>
+        <div class="career-cat-head">
+          <span>{c.id}</span>
+          <div>
+            <h2>{c.name} <small>{c.english}</small></h2>
+            <p>{c.goal}</p>
+          </div>
+        </div>
+        <div class="career-strategy"><strong>作答策略</strong> {c.strategy}</div>
+        {interview.questions.filter((q) => q.category === c.id).map((q, idx) => (
+          <article class="career-question" id={'q-' + q.id}>
+            <header class="career-q-head">
+              <div class="career-q-meta"><span class="career-id">{q.id}</span><span>{catById.get(q.category)?.name}</span><span>目标 {q.level}</span></div>
+              <h3>{q.title}</h3>
+            </header>
+            <p class="career-q-text" set:html={renderInline(q.question)} />
+            <p class="career-q-intent"><strong>考察意图</strong> <span set:html={renderInline(q.intent)} /></p>
+            <details class="career-answer" open={c.id === 'F' && idx === 0}>
+              <summary>查看参考答案、追问与陷阱</summary>
+              <div class="career-answer-body">
+                {q.answer.map((p) => <p set:html={renderInline(p)} />)}
+                {q.formula && <div class="career-formula" set:html={renderFormula(q.formula)} />}
+                <div class="career-keypoints">
+                  <h4>回答必须覆盖</h4>
+                  <ul>{q.keyPoints.map((k) => <li set:html={renderInline(k)} />)}</ul>
+                </div>
+                <div class="career-followups">
+                  <h4>可能追问</h4>
+                  {q.followups.map((f) => (
+                    <div><p class="career-fq" set:html={renderInline('问：' + f.q)} /><p><strong>答：</strong><span set:html={renderInline(f.a)} /></p></div>
+                  ))}
+                </div>
+                <div class="career-pitfalls-inline">
+                  <h4>常见陷阱</h4>
+                  <ul>{q.pitfalls.map((p) => <li set:html={renderInline(p)} />)}</ul>
+                </div>
+                <div class="chip-row" data-pagefind-ignore>
+                  {q.topics.map((t) => <a href={topicHref(t)}>{topicTitle(t)}</a>)}
+                </div>
+                {q.sources?.length > 0 && (
+                  <p class="career-q-sources"><strong>依据</strong> {q.sources.map((id, i) => (
+                    <span>{i > 0 && ' · '}<a href={url('resources/#source-' + id)}>{sourceById.get(id)?.title ?? id}</a></span>
+                  ))}</p>
+                )}
+              </div>
+            </details>
+          </article>
+        ))}
+      </section>
+    ))}
+
+    <section class="career-section career-callout">
+      <div class="section-head"><h2>模拟面试怎么练</h2><small>把答案变成能力</small></div>
+      <ol class="career-numbered">
+        <li><span>01</span><p><strong>限时口述</strong>：先不看答案，用 60 秒给结论+结构，再按追问补细节。先用“任务—约束—取舍”定义问题，再展开机制。</p></li>
+        <li><span>02</span><p><strong>写推导</strong>：D 类题必须手写公式、定义符号、做代入与边界检查；例如动作块/观测年龄与延迟预算、流匹配训练目标与 Euler 采样、摩擦锥/夹持力/阻抗稳态、LIPM 与捕获点、CBF/停止距离与低基率 PPV、rollout 误差累积与 MPPI 计算成本，不能只“知道思路”。</p></li>
+        <li><span>03</span><p><strong>接受追问</strong>：让同伴追问“仿真 92% 真机 35% 能不能发 / 换手型就掉点 / 人形仿真能走真机摔 / 触觉离线 97% 真机滑移 / 平均延迟达标但尾延迟急停 / 现场 HIL 82% 但接管 35% 和近失频发 / benchmark 涨 6 点现场反降时该信哪个”。</p></li>
+        <li><span>04</span><p><strong>用项目证据回答</strong>：把答案与自己的任务/ODD、数据卡与动作空间、对照/消融/留出、配对/区间/负结果、标定/延迟预算、故障注入/安全案例、复现包与部署/回滚记录对应；没有证据的结论要标明假设、替代解释、ODD 限制、残余风险和验证计划。</p></li>
+      </ol>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('matrix')}>能力矩阵</a> <a href={careerHref('outcomes')}>学习成果</a> <a href={careerHref('frontier')}>研究前沿</a>
+    </aside>
+  </div>
+</Shell>
+
+<style is:global>
+.career-inline-math {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: bottom;
+  padding-block: 0.05rem;
+}
+.career-answer-body,
+.career-keypoints,
+.career-followups,
+.career-pitfalls-inline { overflow-wrap: anywhere; }
+</style>

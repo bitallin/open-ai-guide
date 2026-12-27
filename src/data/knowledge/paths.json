@@ -6387,277 +6387,428 @@
       "aliases": [
         "具身智能工程师",
         "Embodied AI Engineer",
-        "机器人学习工程师"
+        "机器人学习工程师",
+        "VLA 算法工程师",
+        "Robot Learning Engineer",
+        "具身智能算法研究员"
       ],
       "icon": "Boxes",
       "tone": "teal",
-      "summary": "具身智能算法工程师负责让模型在真实或仿真环境中感知、决策与行动：视觉与跨模态表征、模仿学习与离线 RL、视觉语言行动模型、规划与控制、世界模型以及端侧部署。核心栈覆盖多模态感知、强化学习、生成式动作模型与评估安全；与机器人硬件、仿真数据与系统团队协作，强调 sim-to-real、数据闭环与安全约束。",
-      "responsibility": "负责感知与策略模型、示教数据处理、VLA 训练与微调、仿真评估、真机测试与安全护栏；交付可复现策略检查点、评测报告与失败案例库；与硬件团队定义传感器与延迟预算。",
-      "entry": "能在仿真环境中实现一个行为克隆或离线 RL 基线，报告任务成功率与泛化到新视角、新物体的表现；能解释扩散策略与 VLA 模型的动作表示差异。",
+      "summary": "具身智能算法工程师让模型在真实或仿真环境中感知、决策与行动：连接 3D 感知/状态估计、机器人数据与示范学习、生成式动作策略、强化学习与腿足/灵巧控制、VLA 与具身基础模型、世界模型与规划、仿真/Sim-to-Real、端侧实时部署、真机评估与物理安全。核心栈覆盖多模态、机器人学习、控制、系统与安全，强调用真机/现场证据和约束条件验收，而不是只看仿真分数或演示视频。",
+      "responsibility": "负责具身任务/能力规格定义，构建遥操作/仿真/视频数据引擎与跨形态动作表示，训练/微调 VLA、扩散/流匹配策略与 RL/WBC 控制，设计仿真/系统辨识/域随机化与 Sim-to-Real 验证，搭建实时推理与运行时安全层，做分层真机/现场/安全评估并建设数据飞轮；与硬件、控制、感知、数据、平台、评估安全与安全/治理团队协作。",
+      "entry": "能在仿真中实现行为克隆/扩散策略或 PPO 基线，报告任务成功率、置信区间与失败类型；能解释动作块/流匹配与离散动作 token 的取舍，并用系统辨识/域随机化/延迟预算分析一个真机失败案例。",
       "stages": [
         {
-          "key": "perception",
-          "title": "感知、表征与交互基础",
+          "key": "foundations",
+          "title": "具身数学、机器人建模与决策基础",
           "topics": [
-            "fnd.dl.neural",
-            "core.arch.attention",
-            "core.mm.vision",
-            "core.mm.alignment"
-          ],
-          "outcome": "能构建视觉与多模态感知模块，理解环境交互中的部分可观测与状态估计。",
-          "criteria": [
-            "能实现视觉编码与空间特征提取，评估扰动与光照变化下的鲁棒性。",
-            "能区分模态对齐与动作条件表征，解释 3D 信息缺失的影响。",
-            "能分析 POMDP 下信念状态与历史窗口的作用。",
-            "能设计仿真环境的观测、奖励与终止条件。"
-          ]
-        },
-        {
-          "key": "policy-learning",
-          "title": "决策、规划与策略学习",
-          "topics": [
+            "fnd.math.linear",
+            "fnd.math.calculus",
+            "fnd.ml.optimization",
+            "fnd.ml.statistics",
+            "fnd.ml.shift",
+            "fnd.dl.diffusion",
             "core.rl.foundations",
-            "core.rl.offline",
             "core.rl.policy-gradient",
-            "agt.found.reasoning",
-            "agt.found.planning",
-            "agt.found.decision",
-            "agt.found.world"
+            "core.rl.theory",
+            "agt.found.decision"
           ],
-          "outcome": "能实现模仿学习、离线 RL 与策略梯度，处理稀疏奖励、分布偏移与安全约束。",
+          "outcome": "能建立三维几何/坐标变换、刚体/接触/控制、POMDP/策略优化与统计不确定性的共同语言，为感知、策略、仿真与安全打下可推导的基础。",
           "criteria": [
-            "能实现 BC 与 DAgger，分析分布偏移与专家噪声的影响。",
-            "能实现离线 RL 或 IQL 类方法，比较保守性与泛化。",
-            "能设计任务规划、技能分解与安全约束。",
-            "能解释探索、探索效率与真实机器人风险。"
+            "能写出 SO(3)/SE(3) 变换、Jacobian/动力学与 CBF/停止距离/捕获点等关键公式并说明假设。",
+            "能区分 MDP/POMDP、模仿学习与 RL、策略梯度/约束优化、偶然/认识不确定性与统计误差。"
           ]
         },
         {
-          "key": "vla",
-          "title": "视觉语言行动模型",
+          "key": "perception-data",
+          "title": "三维感知、状态估计与机器人数据",
           "topics": [
+            "core.arch.attention",
+            "core.arch.efficient",
+            "core.mm.vision",
+            "core.mm.3d",
             "core.mm.vlm",
             "core.mm.video",
             "core.mm.generation",
-            "core.mm.embodied",
-            "core.reasoning.tools"
+            "core.pretrain.quality",
+            "core.pretrain.mixture",
+            "core.posttrain.sft",
+            "core.posttrain.peft",
+            "ev.res.experiment",
+            "ev.res.repro",
+            "ev.res.method",
+            "ev.res.stats"
           ],
-          "outcome": "能训练或微调 VLA 与生成式动作模型，处理时序观测与动作 token 化。",
+          "outcome": "能把 RGB/深度/IMU/本体观测转成可用于动作的位姿、地图、场景与语言条件，并把遥操作/仿真/视频数据清洗、对齐、混合成可追溯的数据配方。",
           "criteria": [
-            "能解释 VLA 动作表示（离散 token、连续回归、扩散或流匹配）的取舍。",
-            "能构建带历史帧与语言指令的训练样本并评估动作误差。",
-            "能分析多视角、时序一致性与动作频率对控制的影响。",
-            "能结合工具调用或代码生成做高层任务规划。"
+            "能设计相机/手眼/多传感器时空标定、VIO/SLAM/占用地图与 3D 场景表示的基本验收。",
+            "能定义数据质量/跨形态动作归一化/数据混合与留出评估，识别基准泄露/仿真伪影/分布偏移。"
           ]
         },
         {
-          "key": "eval-deploy",
-          "title": "系统、评估与安全",
+          "key": "policy-rl",
+          "title": "示范学习、生成式策略与强化学习控制",
           "topics": [
-            "core.mm.eval",
-            "sys.inf.quant",
-            "sys.inf.edge",
-            "sys.hw.accelerators",
+            "core.rl.offline",
+            "core.rl.algorithms",
+            "core.mm.embodied",
+            "core.mm.unified",
+            "core.reasoning.cot",
+            "agt.found.world",
+            "agt.found.planning",
+            "agt.found.search",
             "agt.found.memory",
+            "agt.found.reflection",
             "agt.found.limits"
           ],
-          "outcome": "能设计真机与仿真评估协议、端侧部署方案以及力限制、急停等安全停机机制。",
+          "outcome": "能从示范学习扩散/ACT/流匹配/回归策略并理解接触/触觉、腿足全身控制与 RL 的机制、奖励/约束与失效条件。",
           "criteria": [
-            "能设计覆盖新物体、新指令、长程任务与干扰的评估协议。",
-            "能分析端侧推理延迟、功耗与算力约束。",
-            "能设计安全边界、力限制、急停与人在环监督。",
-            "能建立失败案例库并做根因归类。"
+            "能推导动作块/时间集成/流匹配、摩擦锥/阻抗控制、LIPM/捕获点与 PPO/SAC 训练目标。",
+            "能设计模仿+RL 混合、安全约束、规划/记忆/重规划，并报告闭环成功/延迟/失败分类。"
+          ]
+        },
+        {
+          "key": "vla-world",
+          "title": "VLA 基础模型、世界模型与长程自主",
+          "topics": [
+            "core.mm.robot",
+            "core.pretrain.scaling",
+            "core.posttrain.eval",
+            "core.reasoning.verifier"
+          ],
+          "outcome": "能训练/后训练 VLA、比较动作表示与跨形态迁移，评估世界模型/视频预训练的动作条件与规划可用性，并处理长程任务的规划/记忆/验证。",
+          "criteria": [
+            "能比较 VLA 架构、动作 head、预训练/后训练、跨形态/开放世界泛化及数据 scaling。",
+            "能验证世界模型的动作条件/误差累积/不确定性，并设计长程任务分解/记忆/重规划与失败恢复。"
+          ]
+        },
+        {
+          "key": "sim-deploy",
+          "title": "仿真、Sim-to-Real、实时推理与端侧部署",
+          "topics": [
+            "sys.train.rl-infra",
+            "sys.hw.measure",
+            "sys.inf.edge",
+            "sys.inf.quant",
+            "sys.inf.reliability"
+          ],
+          "outcome": "能把训练策略接入仿真/真实机器人系统：做系统辨识/域随机化/数字孪生验证、延迟/动作块/量化/端侧运行时预算与故障诊断。",
+          "criteria": [
+            "能分解 sim-to-real 误差、设计 SysID/DR/真机留出验证并报告覆盖与漂移。",
+            "能计算控制频率/刷新延迟/观测年龄/算力/显存/带宽预算，设计异步推理、安全过滤与看门狗。"
+          ]
+        },
+        {
+          "key": "eval-safety",
+          "title": "具身评估、物理安全与规模化",
+          "topics": [
+            "ev.eval.embodied",
+            "ev.eval.theory",
+            "ev.eval.benchmarks",
+            "ev.eval.dynamic",
+            "ev.eval.safety",
+            "ev.eval.stats",
+            "ev.res.ethics",
+            "ev.res.integrity",
+            "ev.res.artifact",
+            "ev.safe.agent",
+            "ev.safe.control",
+            "ev.safe.governance"
+          ],
+          "outcome": "能设计仿真/真机/现场/安全关键评测，解释成功率/干预/聚类/区间/PPV/停止距离，形成含残余风险与责任的安全证据与发布/回滚判断。",
+          "criteria": [
+            "能预注册并执行分层/配对/序贯真机评估，区分自主/HIL 成功、处理聚类/多重比较/评分者偏差。",
+            "能建立危害/故障树/场景覆盖/故障注入/红队与安全案例，区分基准分数、安全测试与认证。"
           ]
         }
       ],
       "advanced": [
         {
-          "title": "强化学习算法与 Agentic RL",
+          "title": "大规模并行训练、仿真与端侧加速",
           "topics": [
-            "core.rl.algorithms",
-            "core.rl.agentic",
-            "core.rl.credit",
-            "core.rl.theory",
-            "core.rl.llm-rl"
-          ],
-          "outcome": "能把深度 RL、多步信用分配与 Agentic RL 用于长程灵巧操作。"
-        },
-        {
-          "title": "世界模型与搜索",
-          "topics": [
-            "agt.found.search",
-            "agt.found.reflection",
-            "agt.harness.verification"
-          ],
-          "outcome": "能构建预测模型与搜索规划，并用验证器约束生成动作。"
-        },
-        {
-          "title": "端侧与训练工程",
-          "topics": [
-            "sys.train.memory",
             "sys.train.parallel",
-            "sys.hw.gpu"
+            "sys.train.memory",
+            "sys.train.communication",
+            "sys.hw.gpu",
+            "sys.hw.accelerators"
           ],
-          "outcome": "能在有限算力上训练与部署具身模型，优化显存、吞吐与实时性。"
+          "outcome": "能为大规模 VLA/RL/并行仿真与机载推理建立吞吐/显存/通信/加速器的性能模型，判断训练/部署瓶颈。"
+        },
+        {
+          "title": "高级 RL、可验证奖励与搜索推理",
+          "topics": [
+            "core.rl.rlvr",
+            "core.rl.policy-opt",
+            "core.rl.credit",
+            "core.reasoning.rl",
+            "core.reasoning.search"
+          ],
+          "outcome": "能把多轮/长程信用分配、可验证奖励、策略优化家族与搜索/推理用于技能学习、工具调用与规划，并理解其奖励失配/安全边界。"
+        },
+        {
+          "title": "高级感知、语音与评估扩展",
+          "topics": [
+            "core.mm.eval",
+            "core.mm.audio",
+            "ev.eval.agent",
+            "ev.eval.human"
+          ],
+          "outcome": "能把多模态/语音/Agent 评估与人评/裁判校准用于具身交互与长程任务，扩展感知—评估边界。"
         }
       ],
       "frontier": [
         {
-          "title": "具身基础模型与真实数据",
+          "title": "世界模型、视频预训练与 VLA 前沿",
           "topics": [
-            "core.mm.unified",
-            "core.rl.rlvr",
-            "core.reasoning.rl"
+            "ev.res.scaling",
+            "agt.multi.emergence",
+            "ev.eval.context",
+            "sys.inf.serving"
           ],
           "questions": [
-            "真实机器人数据稀缺时，仿真、互联网视频与遥操作数据的最优混合比例是什么？",
-            "可验证奖励能否用于真实操作任务，如何在不损坏设备的前提下探索？",
-            "统一多模态模型能否直接输出低延迟动作，还是仍需专门的策略头？"
+            "动作条件视频/世界模型能否在接触/长程任务上替代或增强仿真器？如何验证其规划价值？",
+            "跨形态 VLA 的 scaling law 是什么？视频/互联网数据与机器人数据的配比如何决定泛化？",
+            "多机器人/人机混合环境中的涌现行为如何评测与约束？",
+            "端侧 VLA 的实时服务/缓存/调度能否同时保证低延迟、动作连续性与安全？"
           ]
         },
         {
-          "title": "安全与仿真到现实",
+          "title": "具身安全、人机协作与治理前沿",
           "topics": [
-            "ev.safe.agent",
-            "agt.multi.emergence",
-            "core.mm.audio"
+            "ev.safe.privacy",
+            "ev.safe.science",
+            "ev.safe.alignment",
+            "agt.multi.eval"
           ],
           "questions": [
-            "如何量化 sim-to-real 差距，并证明策略迁移后仍满足安全约束？",
-            "多机器人协作的涌现行为如何被监测与干预？",
-            "语音交互与视觉动作在实时闭环中如何保持一致与低延迟？"
+            "如何为学习策略+安全层组合设计可认证的物理安全包络与运行时授权？",
+            "低基率严重事件如何通过现场监测/安全案例/独立审查获得可信证据？",
+            "持续学习/远程更新/多机队如何保持安全案例有效并支持回滚/召回？",
+            "人机协作中的隐私、可接受性、信任与可及性如何量化并纳入发布治理？"
           ]
         }
       ],
       "interview": [
         {
-          "question": "行为克隆的分布偏移为什么导致误差累积？DAgger 如何缓解？",
-          "focus": "模仿学习",
+          "question": "VLA 的动作表示：离散 token、连续回归、扩散与流匹配，如何按任务/频率/数据/安全取舍？",
+          "focus": "动作表示与生成式策略",
           "topics": [
-            "core.rl.offline",
-            "core.rl.foundations"
-          ]
-        },
-        {
-          "question": "扩散策略与自回归动作生成的区别是什么？为什么扩散适合多模态动作分布？",
-          "focus": "生成式策略",
-          "topics": [
+            "core.mm.embodied",
             "core.mm.generation",
+            "fnd.dl.diffusion"
+          ]
+        },
+        {
+          "question": "灵巧手抓取/滑移：摩擦锥、力闭合、阻抗控制与触觉反馈如何组合？如何评估接触安全？",
+          "focus": "灵巧操作与触觉",
+          "topics": [
+            "core.mm.embodied",
+            "core.mm.robot"
+          ]
+        },
+        {
+          "question": "腿足/人形运动 RL：观测、动作、奖励、课程、域随机化与并行仿真如何设计？为什么仿真好真机摔？",
+          "focus": "腿足运动与全身控制",
+          "topics": [
+            "core.mm.embodied",
+            "core.rl.algorithms",
+            "core.mm.robot"
+          ]
+        },
+        {
+          "question": "Sim-to-Real：如何分解误差、做系统辨识/DR/数字孪生并用真机留出验证？",
+          "focus": "Sim-to-Real",
+          "topics": [
+            "core.mm.robot",
+            "fnd.ml.shift",
+            "core.mm.3d"
+          ]
+        },
+        {
+          "question": "手眼/多相机/IMU 标定与 VIO/SLAM：误差如何传播，如何设计验收与漂移监测？",
+          "focus": "3D 感知与状态估计",
+          "topics": [
+            "core.mm.3d",
+            "fnd.math.linear"
+          ]
+        },
+        {
+          "question": "开放词汇 3D/场景图/神经重建：如何从视觉重建得到可导航/可抓取/可仿真资产？",
+          "focus": "场景表示与重建",
+          "topics": [
+            "core.mm.3d",
+            "core.mm.vlm"
+          ]
+        },
+        {
+          "question": "世界模型/视频预测能否用于规划？如何验证动作条件、误差累积与控制可用性？",
+          "focus": "世界模型与规划",
+          "topics": [
+            "core.mm.robot",
+            "agt.found.world"
+          ]
+        },
+        {
+          "question": "长程任务中 VLA/规划/记忆/重规划如何分工？如何评估记忆与失败恢复？",
+          "focus": "长程任务与规划",
+          "topics": [
+            "agt.found.planning",
+            "agt.found.memory",
             "core.mm.embodied"
           ]
         },
         {
-          "question": "VLA 中动作如何 token 化？离散化、回归与流匹配各自的优缺点？",
-          "focus": "动作表示",
+          "question": "机器人数据引擎：遥操作/重定向/跨形态归一化/质量审计/数据飞轮如何设计？",
+          "focus": "机器人数据与跨形态",
           "topics": [
-            "core.mm.vlm",
+            "core.mm.embodied",
+            "core.pretrain.mixture",
+            "ev.res.repro"
+          ]
+        },
+        {
+          "question": "仿真基准：LIBERO/CALVIN/RLBench/ManiSkill 测什么？如何做抗过拟合/泛化评估与统计推断？",
+          "focus": "具身仿真评估",
+          "topics": [
+            "ev.eval.embodied",
+            "ev.eval.stats"
+          ]
+        },
+        {
+          "question": "真机/现场评估：自主成功 vs HIL、干预/重试、聚类/序贯/盲评如何设计？",
+          "focus": "真机与现场评估",
+          "topics": [
+            "ev.eval.embodied",
+            "ev.eval.stats",
+            "ev.res.stats"
+          ]
+        },
+        {
+          "question": "端侧实时部署：动作块/异步推理/蒸馏/量化/延迟预算如何计算并保证安全？",
+          "focus": "实时推理与部署",
+          "topics": [
+            "sys.inf.edge",
+            "sys.inf.quant",
             "core.mm.embodied"
           ]
         },
         {
-          "question": "如何设计具身评估才能避免只报告仿真成功率？",
-          "focus": "评估协议",
+          "question": "物理安全：CBF/安全过滤/运行时授权/急停/停止距离/低基率 PPV 如何组合？",
+          "focus": "物理安全与约束控制",
           "topics": [
-            "core.mm.eval",
-            "agt.found.limits"
-          ]
-        },
-        {
-          "question": "部分可观测与稀疏奖励下，如何设计状态表示与奖励塑形？",
-          "focus": "决策与探索",
-          "topics": [
-            "agt.found.world",
-            "agt.found.decision",
-            "core.rl.foundations"
-          ]
-        },
-        {
-          "question": "真机上如何保证安全？急停、力限制与人在环各解决什么？",
-          "focus": "安全控制",
-          "topics": [
-            "agt.found.limits",
+            "core.mm.robot",
             "ev.safe.agent"
           ]
         },
         {
-          "question": "端侧机器人只有有限算力，如何压缩 VLA 并保持实时控制？",
-          "focus": "端侧部署",
+          "question": "安全关键评测与安全案例：故障注入/红队/人机协作/残余风险如何形成证据链？",
+          "focus": "安全关键评估与治理",
           "topics": [
-            "sys.inf.edge",
-            "sys.hw.accelerators",
-            "sys.inf.quant"
+            "ev.eval.embodied",
+            "ev.eval.safety",
+            "ev.safe.governance"
           ]
         },
         {
-          "question": "世界模型如何用于规划？其误差会如何影响闭环控制？",
-          "focus": "世界模型",
+          "question": "如何把研究原型转成可回归、可监测、可回滚的现场系统并建设数据飞轮？",
+          "focus": "研究转化与部署",
           "topics": [
-            "agt.found.world",
-            "agt.found.search"
+            "ev.res.experiment",
+            "ev.eval.embodied",
+            "sys.inf.reliability"
+          ]
+        },
+        {
+          "question": "未来 2–3 年 VLA、世界模型、触觉/灵巧手与人形路线哪些会成熟？如何下注与验证？",
+          "focus": "前沿判断与研究品味",
+          "topics": [
+            "core.mm.embodied",
+            "core.mm.robot",
+            "ev.res.scaling"
           ]
         }
       ],
       "mastery": [
         {
           "level": "入门",
-          "standard": "能在仿真中运行 BC 或 RL 基线，报告成功率并分析失败案例。"
+          "standard": "能在仿真中完成 BC/扩散或 RL 基线，报告成功率、区间与失败类型；能解释 VLA/动作块/流匹配/接触与运动基本公式。"
         },
         {
           "level": "独立",
-          "standard": "能独立训练与评估一个 VLA 或策略模型，完成仿真到真机的迁移测试。"
+          "standard": "能独立训练/评估一个 VLA 或 RL/控制策略并完成 sim-to-real 实验、真机分层评估与失败归因，写出可复现实验/数据卡。"
         },
         {
           "level": "进阶",
-          "standard": "能设计感知、策略与规划的系统集成，优化数据闭环与实时推理，量化泛化边界。"
+          "standard": "能主导多形态/多任务数据配方、VLA 后训练/世界模型/触觉或全身控制项目，设计仿真/真机/安全证据与跨团队接口。"
         },
         {
           "level": "专家",
-          "standard": "能主导具身智能路线：定义模型与数据架构，建立安全标准并推动多场景落地。"
+          "standard": "能定义具身智能技术路线与安全标准，在模型/数据/控制/硬件/安全/治理间做证据化取舍，建设可规模化、可审计、可回滚的机器人学习体系。"
         }
       ],
       "practice": [],
       "sources": [
+        "rt1-2022",
         "rt2-2023",
-        "openvla",
+        "openx-2023",
         "diffusion-policy",
-        "palm-e"
+        "openvla",
+        "pi0-2024",
+        "pi05-2025",
+        "gr00t-n1-2025",
+        "gemini-robotics15-2025",
+        "humanoid-loco-manipulation-2025",
+        "vla-posttraining-survey-2025",
+        "silent-failures-physical-ai-2026"
       ],
       "prerequisites": [
         "agt.found.concepts",
         "agt.found.llm",
-        "agt.harness.loop",
-        "agt.harness.tools",
+        "agt.found.reasoning",
         "core.arch.block",
-        "core.arch.efficient",
         "core.arch.position",
-        "core.posttrain.sft",
+        "core.mm.alignment",
+        "core.mm.eval",
+        "core.posttrain.behavior",
+        "core.posttrain.dpo",
+        "core.posttrain.reward",
+        "core.posttrain.rlhf",
+        "core.posttrain.theory",
         "core.pretrain.objective",
         "core.pretrain.sources",
-        "core.reasoning.cot",
+        "core.reasoning.search",
+        "core.reasoning.supervision",
         "core.token.algorithms",
-        "ev.eval.benchmarks",
-        "ev.eval.theory",
+        "ev.res.literature",
+        "ev.safe.alignment",
+        "ev.safe.attack",
+        "ev.safe.defense",
+        "ev.safe.harm",
         "fnd.dl.architecture",
         "fnd.dl.generative",
+        "fnd.dl.neural",
         "fnd.eng.algorithms",
         "fnd.eng.networks",
         "fnd.eng.os",
-        "fnd.math.calculus",
+        "fnd.eng.python",
         "fnd.math.discrete",
         "fnd.math.information",
-        "fnd.math.linear",
         "fnd.math.probability",
         "fnd.ml.learning",
-        "fnd.ml.optimization",
         "fnd.ml.representation",
-        "fnd.ml.statistics",
         "fnd.nlp.linguistics",
         "fnd.nlp.lm",
         "fnd.nlp.seq2seq",
         "fnd.nlp.words",
+        "sys.hw.accelerators",
         "sys.hw.gpu",
         "sys.hw.storage",
-        "sys.inf.kv"
+        "sys.inf.batching",
+        "sys.inf.distributed",
+        "sys.inf.engine",
+        "sys.inf.kv",
+        "sys.inf.serving",
+        "sys.train.parallel"
       ]
     },
     {

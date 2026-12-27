@@ -7590,7 +7590,7 @@
       "id": "core.mm",
       "title": "多模态与生成模型",
       "question": "如何统一图像、语音、视频与文本的理解、生成和行动？",
-      "summary": "本方向覆盖从视觉编码、跨模态对齐到视觉语言模型、语音、视频、扩散与流匹配生成、统一任意到任意模型、具身智能与评估安全。核心张力有三组：对比学习式对齐与生成式对齐、扩散/流匹配与自回归离散 token、以理解为中心的 VLM 与原生统一模型；同时贯穿视觉与音频 token 的高昂推理成本。",
+      "summary": "本方向覆盖从视觉编码、跨模态对齐到视觉语言模型、语音、视频、扩散与流匹配生成、统一任意到任意模型、三维视觉与几何重建、具身智能与评估安全。核心张力有三组：对比学习式对齐与生成式对齐、扩散/流匹配与自回归离散 token、以理解为中心的 VLM 与原生统一模型；同时贯穿视觉/视频 token 与三维重建的高昂推理/内存成本。",
       "topics": [
         {
           "id": "core.mm.vision",
@@ -8681,14 +8681,19 @@
         {
           "id": "core.mm.embodied",
           "title": "具身智能与端侧模型",
-          "summary": "具身智能把多模态理解转成行动：VLA 以 VLM 为骨干输出动作 token 或连续轨迹（RT-1/RT-2、OpenVLA、Octo、π0），数据来自跨形态机器人集合；端侧分支关注手机/机器人本地小模型（Phi-3、MobileLLM、MiniCPM-V、SmolVLM）。",
+          "summary": "具身智能把多模态理解转成在物理世界中的闭环行动：VLA 以 VLM 为骨干输出动作 token 或连续动作块（RT-1/RT-2、OpenVLA、Octo、π0）；生成式动作策略处理多峰动作与动作块，触觉/力控与腿足全身控制处理接触和动态平衡，端侧模型约束本地实时部署；世界模型、Sim-to-Real 与物理安全放在独立主题。",
           "aliases": [
-            "VLA",
-            "vision-language-action",
-            "RT-2",
             "OpenVLA",
+            "RT-2",
+            "VLA",
+            "edge model",
+            "loco-manipulation",
+            "manipulation",
             "on-device",
-            "edge model"
+            "robot learning",
+            "vision-language-action",
+            "具身智能",
+            "机器人学习"
           ],
           "status": "published",
           "requires": [
@@ -8697,18 +8702,27 @@
             "core.arch.efficient"
           ],
           "related": [
-            "sys.inf.edge",
-            "core.mm.video",
             "agt.harness.tools",
-            "core.mm.eval"
+            "core.mm.3d",
+            "core.mm.eval",
+            "core.mm.robot",
+            "core.mm.video",
+            "core.rl.algorithms",
+            "ev.eval.embodied",
+            "ev.safe.agent",
+            "sys.inf.edge"
           ],
           "sources": [
-            "rt2-2023",
-            "openvla",
-            "pi0-2024",
+            "act-2023",
             "gemini-robotics15-2025",
             "gr00t-n1-2025",
-            "pi05-2025"
+            "humanoid-loco-manipulation-2025",
+            "octo-2024",
+            "openvla",
+            "pi0-2024",
+            "pi05-2025",
+            "rt2-2023",
+            "vla-posttraining-survey-2025"
           ],
           "units": [
             {
@@ -8737,8 +8751,10 @@
                 "语言条件、少样本适应与长程任务分解是泛化的关键考点"
               ],
               "sources": [
+                "lerobot-docs",
                 "openx-2023",
-                "palm-e"
+                "palm-e",
+                "robocat-2023"
               ]
             },
             {
@@ -8769,6 +8785,55 @@
               "sources": [
                 "pi0-2024",
                 "gemini-robotics-2025"
+              ]
+            },
+            {
+              "id": "core.mm.embodied.policy",
+              "title": "生成式动作策略：扩散、ACT 与流匹配",
+              "summary": "从行为克隆的多峰动作分布、复合误差与动作块出发，推导扩散策略、ACT 时间集成与条件流匹配动作头，分析生成步数、块长、观测年龄与闭环延迟的权衡。",
+              "keypoints": [
+                "行为克隆在示范多峰时回归到条件均值，生成式策略需保留多峰并控制块内开环误差",
+                "扩散/流匹配目标把动作块生成写为去噪或速度回归；ACT 用 Transformer 动作块与时间集成平滑边界",
+                "动作块长度、迭代步数与刷新延迟共同决定观测年龄和闭环稳定性，需同时报告与评估"
+              ],
+              "sources": [
+                "diffusion-policy",
+                "act-2023",
+                "octo-2024",
+                "pi0-2024",
+                "flowmatching-2022"
+              ]
+            },
+            {
+              "id": "core.mm.embodied.contact",
+              "title": "灵巧操作、触觉与接触丰富控制",
+              "summary": "围绕摩擦锥、抓取力闭合、阻抗/力控、触觉表征与接触丰富仿真，理解多指灵巧手和高自由度操作为什么需要接触反馈、力约束与接触状态估计。",
+              "keypoints": [
+                "库仑摩擦锥与力闭合决定抓取所需法向力，摩擦/压力/柔性/损坏约束必须同时满足",
+                "阻抗/力控通过弹簧—阻尼关系管理接触力，接触刚度与反馈延迟会造成不稳定与过冲",
+                "触觉可检测滑移与接触状态，但受传感器标定、噪声、低基率与 sim-to-real 限制，必须与安全和真机验证结合"
+              ],
+              "sources": [
+                "tactile-robot-learning-2026",
+                "hierarchical-dexterous-2026",
+                "rubiks-cube-2019",
+                "bi-touch-2023"
+              ]
+            },
+            {
+              "id": "core.mm.embodied.locomotion",
+              "title": "腿足运动、全身控制与移动操作",
+              "summary": "从浮动基动力学、LIPM/ZMP/捕获点到 MPC、WBC 与大规模并行 RL，理解腿足与双足人形如何保持动态平衡、协调全身完成移动操作，以及真机延迟、接触与安全约束。",
+              "keypoints": [
+                "浮动基机器人欠驱动且接触离散；LIPM 的 ZMP/捕获点给出平衡与迈步的物理直觉",
+                "WBC/MPC 用约束优化协调任务与接触力，大规模并行 RL 通过奖励/随机化/课程学习策略但会利用仿真伪影",
+                "移动操作需要平衡层与操作层的优先级/接口设计，安全层与接触/延迟验证不可省略"
+              ],
+              "sources": [
+                "humanoid-loco-manipulation-2025",
+                "learning-to-walk-2021",
+                "whole-body-mpc-2023",
+                "robots-need-more-2026"
               ]
             }
           ],
@@ -8807,6 +8872,130 @@
                 "minicpmv-2024",
                 "phi4-2024",
                 "openvla"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "core.mm.robot",
+          "title": "机器人物理控制、世界模型与安全",
+          "summary": "从具身世界模型/预测规划、Sim-to-Real（系统辨识/域随机化/数字孪生），到物理安全（约束控制/CBF/运行时授权/人机协作/安全案例），理解学习策略如何接入真实物理系统并保持可控、可验证。",
+          "aliases": [
+            "robot world model",
+            "sim-to-real",
+            "sim2real",
+            "physical safety",
+            "robot safety",
+            "具身世界模型",
+            "物理安全",
+            "数字孪生",
+            "运行时授权"
+          ],
+          "status": "published",
+          "requires": [
+            "core.mm.embodied",
+            "core.rl.theory"
+          ],
+          "related": [
+            "agt.found.world",
+            "ev.eval.embodied",
+            "ev.safe.agent",
+            "fnd.ml.shift"
+          ],
+          "sources": [
+            "dreamerv3-2023",
+            "dreamer4-2025",
+            "cosmos-2025",
+            "domain-randomization-2017",
+            "silent-failures-physical-ai-2026"
+          ],
+          "units": [
+            {
+              "id": "core.mm.robot.world",
+              "title": "具身世界模型、预测与规划",
+              "summary": "区分潜空间动力学、动作条件视频预测与显式仿真器，推导世界模型训练、MPC/MPPI 规划与误差累积，理解视觉逼真为何不等于控制可用以及如何验证动作条件预测。",
+              "keypoints": [
+                "世界模型学习潜/观测状态的动作条件预测，可用于想象 rollout、规划、数据增强与评估代理",
+                "MPC/MPPI 在模型内优化候选动作，模型误差/不确定性/动作忽略会让规划在现实中失败",
+                "长程 rollout 误差累积与实时计算是核心瓶颈，需要误差增长测试、不确定性/集成、短时域重规划与安全过滤"
+              ],
+              "sources": [
+                "dreamerv3-2023",
+                "dreamer4-2025",
+                "cosmos-2025",
+                "visual-world-roadmap-2025"
+              ]
+            },
+            {
+              "id": "core.mm.robot.sim2real",
+              "title": "Sim-to-Real：系统辨识、域随机化与数字孪生",
+              "summary": "把仿真到现实的差距拆成感知、动力学、执行器、接触、时序与评估协议来源，推导域随机化覆盖、系统辨识、误差传播与数字孪生漂移，建立可证伪的迁移验证。",
+              "keypoints": [
+                "sim-to-real 差距是多源误差与策略利用仿真伪影的结果，应按任务相关变量分解与测量",
+                "域随机化要覆盖真实相关分布并保留物理相关结构；系统辨识需充分激励并在独立数据/接触事件上验证",
+                "数字孪生与仿真会随硬件/磨损/环境漂移，需要持续再辨识、版本管理与真机留出验证"
+              ],
+              "sources": [
+                "isaac-gym-2021",
+                "domain-randomization-2017",
+                "rubiks-cube-2019",
+                "mujoco-docs",
+                "isaac-lab-docs",
+                "embodiment-gap-2026"
+              ]
+            },
+            {
+              "id": "core.mm.robot.safety",
+              "title": "物理安全、约束控制与人机协作",
+              "summary": "把具身安全拆成风险建模、CBF/安全过滤、运行时限幅与授权、急停/看门狗、人机协作与安全案例，推导约束、停止距离、低基率检测 PPV 与延迟对安全裕度的影响。",
+              "keypoints": [
+                "CBF/安全过滤/运行时授权可在模型与状态可靠时限制动作，但必须处理延迟、无可行解、故障与独立性",
+                "停止距离随反应延迟和速度增长，低基率危险检测的 PPV 很低，安全监控需联合漏报代价与误报成本",
+                "物理安全是设计/控制/运行时/人机协作/治理的多层系统属性，不能由策略成功率或单次红队替代"
+              ],
+              "sources": [
+                "silent-failures-physical-ai-2026",
+                "household-hazards-vla-2026",
+                "humanoid-self-evolution-2026",
+                "eu-ai-act-2024"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "世界模型与规划",
+              "standard": "能推导世界模型目标/MPC 与误差累积，设计动作条件/规划验证。"
+            },
+            {
+              "capability": "Sim-to-Real",
+              "standard": "能分解差距、做系统辨识/域随机化/数字孪生验证并报告外推边界。"
+            },
+            {
+              "capability": "物理安全",
+              "standard": "能推导 CBF/停止距离/PPV 并设计运行时安全、人机协作与安全案例。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "可交互世界模型与预测控制",
+              "year": 2026,
+              "kind": "预印本/综述",
+              "summary": "Dreamer 4/Cosmos/视觉世界模型路线图推进从视频到交互式物理世界预测，但动作条件、误差累积、实时规划与安全验证仍未解决。",
+              "sources": [
+                "dreamer4-2025",
+                "cosmos-2025",
+                "visual-world-roadmap-2025"
+              ]
+            },
+            {
+              "title": "运行时授权、数字孪生与具身安全",
+              "year": 2026,
+              "kind": "预印本/同行评议",
+              "summary": "运行时动作授权、部署后自我改进、家庭危险评测与形态差距研究把 Sim-to-Real 和安全从模型级 demo 推向系统/治理级证据。",
+              "sources": [
+                "silent-failures-physical-ai-2026",
+                "household-hazards-vla-2026",
+                "embodiment-gap-2026"
               ]
             }
           ]
@@ -8944,6 +9133,124 @@
                 "hallusionbench-2023",
                 "gender-shades-2018",
                 "mmsafetybench-2023"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "core.mm.3d",
+          "title": "3D 视觉、几何重建与空间场景",
+          "summary": "从相机模型、多视图几何、手眼/多传感器标定，到视觉惯性 SLAM、占用地图与 NeRF/3DGS/开放词汇场景表示，理解机器人如何获得可用于导航、抓取和仿真的三维空间状态，以及视觉重建与物理可交互之间的边界。",
+          "aliases": [
+            "3D vision",
+            "3D perception",
+            "multi-view geometry",
+            "SLAM",
+            "VIO",
+            "Gaussian Splatting",
+            "NeRF",
+            "三维视觉",
+            "空间感知",
+            "几何重建"
+          ],
+          "status": "published",
+          "requires": [
+            "core.mm.vision",
+            "fnd.math.linear"
+          ],
+          "related": [
+            "core.mm.embodied",
+            "core.mm.vlm",
+            "agt.found.world"
+          ],
+          "sources": [
+            "vggt-2025",
+            "3dgs-2023",
+            "dust3r-2024",
+            "openvla"
+          ],
+          "units": [
+            {
+              "id": "core.mm.3d.geometry",
+              "title": "多视图几何、相机模型与机器人标定",
+              "summary": "从针孔相机投影、对极约束、三角化与 PnP 出发，掌握相机内外参、手眼/多传感器时空标定、重投影残差和误差传播，以及学习式前馈几何的适用边界。",
+              "keypoints": [
+                "针孔投影/畸变与坐标变换约定是几何误差的源头，深度误差随距离平方增长",
+                "对极几何、PnP 与非线性重投影是位姿/三角化的核心；手眼 AX=XB 需要足够旋转激励",
+                "标定误差会传播到抓取/落足，需按区域/深度/温度/负载分层验收并监测漂移"
+              ],
+              "sources": [
+                "vggt-2025",
+                "dust3r-2024",
+                "3dgs-2023"
+              ]
+            },
+            {
+              "id": "core.mm.3d.slam",
+              "title": "深度估计、位姿跟踪、SLAM 与占用地图",
+              "summary": "从 IMU 预积分、视觉—惯性因子图、回环检测到占用/TSDF 地图，理解 VIO/SLAM 的漂移、退化、不确定性与动态环境映射，以及学习式几何与经典状态估计的组合。",
+              "keypoints": [
+                "IMU 提供高频运动但会漂移，视觉/地图提供绝对约束；VIO 需要外参/时间同步与运动激励",
+                "回环/重定位可减少长期漂移，但错误回环会破坏全局地图，需几何/一致性验证与可撤销机制",
+                "占用/TSDF 地图更新假设位姿与传感器独立，位姿误差/动态物体会造成拖影，应保留不确定性与任务相关验收"
+              ],
+              "sources": [
+                "vggt-2025",
+                "dust3r-2024",
+                "3dgs-2023"
+              ]
+            },
+            {
+              "id": "core.mm.3d.scene",
+              "title": "场景表示、开放词汇三维感知与仿真就绪资产",
+              "summary": "比较点云、体素/TSDF、NeRF、3DGS、场景图与物理资产，推导体渲染/alpha 混合/特征查询与内存成本，理解视觉/语义重建如何转成可导航、可抓取、可仿真的场景表示。",
+              "keypoints": [
+                "神经渲染优化外观/新视角，不等于水密几何、质量惯性与接触摩擦等物理可用属性",
+                "开放词汇 3D 查询/场景图需要处理遮挡、动态、部件/关系与未知，不能把视觉相似度当抓取/安全置信度",
+                "仿真就绪资产需验收尺度/坐标系/碰撞网格/质量惯性/关节/摩擦/语义/版本，并按任务验证接触与迁移"
+              ],
+              "sources": [
+                "3dgs-2023",
+                "vggt-2025",
+                "visual-world-roadmap-2025",
+                "cosmos-2025"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "几何与标定",
+              "standard": "能推导投影/三角化/PnP 与手眼标定误差，设计相机—机器人—传感器标定与验收。"
+            },
+            {
+              "capability": "状态估计与地图",
+              "standard": "能建立 VIO/SLAM 因子图、分析漂移/退化/回环，并选择占用/语义/神经地图。"
+            },
+            {
+              "capability": "场景到物理资产",
+              "standard": "能评估重建/NeRF/3DGS/场景图到仿真资产的差距，设计开放词汇查询与物理验收。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "前馈几何基础模型与机器人标定",
+              "year": 2025,
+              "kind": "同行评议/预印本",
+              "summary": "DUSt3R/VGGT 等前馈模型可从多视图直接回归相机/深度/点图，但实时因果性、尺度/不确定性、动态遮挡与与 SLAM 融合仍需验证。",
+              "sources": [
+                "vggt-2025",
+                "dust3r-2024"
+              ]
+            },
+            {
+              "title": "神经渲染与可交互场景",
+              "year": 2025,
+              "kind": "预印本/同行评议",
+              "summary": "3DGS/NeRF 提供逼真新视角与场景重建，但从外观到接触/质量/关节/摩擦的物理资产转换和安全验证仍未解决。",
+              "sources": [
+                "3dgs-2023",
+                "visual-world-roadmap-2025",
+                "cosmos-2025"
               ]
             }
           ]

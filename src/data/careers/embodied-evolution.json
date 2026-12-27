@@ -1,0 +1,298 @@
+{
+  "updated": "2026-12-27",
+  "premise": "具身智能不是“LLM/VLA 单线替代”，而是四条相互牵引的主线：控制/物理建模与机器人学、数据/示范/跨形态学习、表征/生成式动作/基础模型、系统/Sim-to-Real/评估安全。每一条都从模型/演示走向真机/现场/可验证证据，并在数据、算力、接触、延迟与人因约束处交汇。",
+  "eras": [
+    {
+      "id": "E1",
+      "period": "1980s–2000s",
+      "title": "机器人学、控制与概率机器人基础",
+      "question": "机器人如何建模运动/接触/不确定性，并在环境里稳定控制/定位/规划？",
+      "driver": "工业机器人、运动学/动力学、经典/最优控制、概率机器人（定位/建图/规划）与示教/编程成为机器人系统的基础；概率估计/控制理论为后续学习提供语言。",
+      "shift": "从几何示教/轨迹控制到状态估计、反馈稳定、约束/规划与概率建模；学习尚未能处理高维感知/接触，数据来自人工建模和示教。",
+      "roleImplication": "工程师必须懂坐标/运动学/动力学/控制/状态估计与不确定性，不能只把机器人看成“图像到动作”的黑箱。",
+      "capabilities": [
+        "EAI-C03",
+        "EAI-C04",
+        "EAI-C05",
+        "EAI-C06",
+        "EAI-C08",
+        "EAI-C10",
+        "EAI-C11"
+      ],
+      "topics": [
+        "fnd.math.linear",
+        "core.mm.3d",
+        "agt.found.decision",
+        "core.mm.embodied"
+      ],
+      "sources": [
+        "sutton-barto-2018",
+        "mujoco-docs",
+        "whole-body-mpc-2023"
+      ]
+    },
+    {
+      "id": "E2",
+      "period": "2000s–2012",
+      "title": "统计学习、强化学习与机器人操纵学习",
+      "question": "如何从数据/交互中学习策略，处理连续动作、稀疏奖励和接触？",
+      "driver": "深度 RL 前身/策略梯度/模仿学习、概率建图/规划、仿真动力学与机器人抓取/操作基准发展；传感器/计算成本下降让数据驱动学习进入机器人。",
+      "shift": "从手工建模/控制扩展到从示范/交互学习，强调特征/策略/价值/探索与仿真；但感知/泛化/接触仍受数据与表示限制。",
+      "roleImplication": "学习与模型控制需要互补：会写 MDP/RL/模仿但也要懂接触/稳定性/仿真/评估。",
+      "capabilities": [
+        "EAI-C02",
+        "EAI-C18",
+        "EAI-C21",
+        "EAI-C25",
+        "EAI-C38",
+        "EAI-C39"
+      ],
+      "topics": [
+        "core.rl.foundations",
+        "core.rl.offline",
+        "agt.found.planning",
+        "core.mm.embodied"
+      ],
+      "sources": [
+        "sutton-barto-2018",
+        "domain-randomization-2017",
+        "metaworld-2019"
+      ]
+    },
+    {
+      "id": "E3",
+      "period": "2012–2018",
+      "title": "深度学习感知、深度 RL 与 Sim-to-Real",
+      "question": "深度网络能否从像素/本体学习控制，并把仿真策略迁移到硬件？",
+      "driver": "GPU 并行仿真、深度 RL（DQN/TRPO/PPO/SAC）、CNN 视觉、域随机化与灵巧手/抓取仿真研究；大规模机器人演示/仿真环境成为可能。",
+      "shift": "感知表征/端到端策略/并行采样/域随机化推动学习机器人，尤其运动/抓取/操作；但样本效率、接触真实感、安全与跨任务泛化仍受限。",
+      "roleImplication": "具身工程师需要会训练/调试 RL、设计奖励/仿真与域随机化，但必须用系统辨识/真机验证而非相信仿真。",
+      "capabilities": [
+        "EAI-C19",
+        "EAI-C21",
+        "EAI-C22",
+        "EAI-C41",
+        "EAI-C42",
+        "EAI-C43"
+      ],
+      "topics": [
+        "core.rl.algorithms",
+        "core.rl.policy-gradient",
+        "core.mm.embodied",
+        "core.mm.robot"
+      ],
+      "sources": [
+        "domain-randomization-2017",
+        "isaac-gym-2021",
+        "learning-to-walk-2021",
+        "rubiks-cube-2019"
+      ]
+    },
+    {
+      "id": "E4",
+      "period": "2018–2021",
+      "title": "大规模示范、离线 RL 与动作块/生成式策略",
+      "question": "如何利用大量示范/离线数据学习通用操作，并表达多峰连续动作？",
+      "driver": "大规模机器人数据/RT-1/Open X-Embodiment、离线 RL/模仿（CQL/IQL/AWAC/Decision Transformer）、动作块 ACT、Diffusion Policy 与多任务策略出现；Transformer 进入策略/轨迹建模。",
+      "shift": "从在仿真 RL 转向数据驱动的行为克隆/离线学习/多任务，动作多峰/长程/多形态成为焦点；生成式动作/动作块缓解多峰/延迟，但闭环分布偏移/数据质量仍难。",
+      "roleImplication": "工程师要能建数据引擎/动作表示/离线评估/闭环验证，而不只调 RL；数据与任务定义成为核心竞争力。",
+      "capabilities": [
+        "EAI-C14",
+        "EAI-C16",
+        "EAI-C18",
+        "EAI-C19",
+        "EAI-C20",
+        "EAI-C31"
+      ],
+      "topics": [
+        "core.rl.offline",
+        "core.mm.embodied",
+        "core.mm.generation",
+        "core.pretrain.mixture"
+      ],
+      "sources": [
+        "openx-2023",
+        "act-2023",
+        "diffusion-policy",
+        "robocat-2023"
+      ]
+    },
+    {
+      "id": "E5",
+      "period": "2021–2024",
+      "title": "VLA 基础模型、跨形态数据与通用策略",
+      "question": "能否复用视觉语言预训练与跨机器人数据，得到跨任务/跨形态/语言条件的通用策略？",
+      "driver": "RT-1/RT-2/PaLM-E、OpenVLA、Octo、π0 流匹配动作专家、Open X-Embodiment/大规模遥操作数据、VLM/视频预训练与扩散动作头；机器人基础模型从研究走向创业/平台。",
+      "shift": "策略从单任务/单本体走向 VLM 骨干+动作头/块/连续生成；跨形态/语言/视觉知识迁移增强，但动作空间/频率/数据质量/跨形态负迁移/实时与安全仍是瓶颈。",
+      "roleImplication": "需要同时理解多模态/VLA 架构、机器人数据/动作空间、实时推理与真机评测，能把基础模型转成可靠策略。",
+      "capabilities": [
+        "EAI-C28",
+        "EAI-C29",
+        "EAI-C30",
+        "EAI-C31",
+        "EAI-C32",
+        "EAI-C34"
+      ],
+      "topics": [
+        "core.mm.vlm",
+        "core.mm.embodied",
+        "core.rl.offline",
+        "core.mm.generation"
+      ],
+      "sources": [
+        "rt2-2023",
+        "openx-2023",
+        "openvla",
+        "pi0-2024",
+        "octo-2024"
+      ]
+    },
+    {
+      "id": "E6",
+      "period": "2024–2026",
+      "title": "VLA 后训练、世界模型、人形部署与系统级评估/安全",
+      "question": "如何把通用模型/世界模型/人形/灵巧系统推到真机/现场，并用证据保证泛化、实时与安全？",
+      "driver": "π0.5/GR00T N1/Gemini Robotics 1.5、视频/世界模型（Cosmos/Dreamer 4）与 1X World Model Lab、人形/灵巧/触觉/Sim-to-Real 系统辨识、现场数据飞轮与安全/评测研究；岗位从“训练模型”扩展到数据/系统/部署/安全全栈。",
+      "shift": "从演示/单点模型转向后训练/跨形态/开放世界/世界模型/触觉/全身/人形；Sim-to-Real 从域随机化走向系统辨识/数字孪生/真机验证；评估从 benchmark 分数走向真机/现场统计/干预/安全案例；安全从模型对齐走向运行时授权/物理约束/人机协作/治理。",
+      "roleImplication": "具身算法工程师必须能在模型/数据/控制/系统/评测/安全间做端到端判断，交付带置信/失败/安全边界的可复现证据，而非 demo/benchmark 单点。",
+      "capabilities": [
+        "EAI-C32",
+        "EAI-C33",
+        "EAI-C35",
+        "EAI-C42",
+        "EAI-C43",
+        "EAI-C45",
+        "EAI-C48",
+        "EAI-C51",
+        "EAI-C52"
+      ],
+      "topics": [
+        "core.mm.embodied",
+        "core.mm.robot",
+        "ev.eval.embodied",
+        "sys.inf.edge"
+      ],
+      "sources": [
+        "pi05-2025",
+        "gr00t-n1-2025",
+        "gemini-robotics15-2025",
+        "cosmos-2025",
+        "dreamer4-2025",
+        "silent-failures-physical-ai-2026"
+      ]
+    }
+  ],
+  "threads": [
+    {
+      "id": "T1",
+      "title": "策略范式：模型控制 → RL → 示范/离线 → 生成式动作 → VLA/后训练",
+      "summary": "从手工控制/规划到 RL，再到大规模示范/离线学习与扩散/流匹配/ACT，再到 VLM+动作专家/VLA 与后训练/跨形态；新范式不是旧范式淘汰，而是按接触/任务/数据/实时/安全组合。",
+      "evidence": "控制/MPC/WBC 仍用于全身/接触/安全；RL 用于运动/灵巧与奖励优化；IL/生成式负责视觉运动策略；VLA 负责语义/跨形态/泛化；层级/混合架构常见。",
+      "capabilities": [
+        "EAI-C06",
+        "EAI-C19",
+        "EAI-C24",
+        "EAI-C28",
+        "EAI-C32",
+        "EAI-C38"
+      ],
+      "topics": [
+        "core.mm.embodied",
+        "core.rl.algorithms",
+        "core.rl.offline",
+        "core.mm.generation"
+      ],
+      "sources": [
+        "diffusion-policy",
+        "act-2023",
+        "pi0-2024",
+        "pi05-2025"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "数据与泛化：单任务示教 → 跨形态数据 → 仿真/视频/合成 → 数据飞轮",
+      "summary": "数据从单机器人/单任务轨迹走向跨机构/跨形态数据、仿真/视频/合成与现场失败回灌；泛化取决于动作空间对齐、形态条件、覆盖与先验，不只是数据量。",
+      "evidence": "Open X-Embodiment/RT-X、OpenVLA/Octo、RoboCat、Generalist/1X 数据/预训练岗位说明跨形态/视频/机器人在线数据混合与飞轮的重要性，但形态差距/负迁移仍存。",
+      "capabilities": [
+        "EAI-C14",
+        "EAI-C16",
+        "EAI-C17",
+        "EAI-C31",
+        "EAI-C34"
+      ],
+      "topics": [
+        "core.mm.embodied",
+        "core.pretrain.mixture",
+        "core.mm.video",
+        "fnd.ml.shift"
+      ],
+      "sources": [
+        "openx-2023",
+        "robocat-2023",
+        "embodiment-gap-2026"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "仿真与迁移：物理仿真/域随机化 → 系统辨识/数字孪生 → 实时/世界模型验证",
+      "summary": "仿真从刚体/并行 GPU 走向系统辨识/执行器/接触/传感建模、域随机化/课程、数字孪生与真机留出验证；世界模型/视频预测作为补充但需动作条件/误差验证。",
+      "evidence": "Isaac Gym/Learning to Walk/Rubik's Cube 证明并行/域随机化；Apptronik/1X 系统辨识与仿真岗位、PID/仿真基础设施岗位、Robots Need More than VLA/World Models 说明系统/控制/验证不可替代。",
+      "capabilities": [
+        "EAI-C41",
+        "EAI-C42",
+        "EAI-C43",
+        "EAI-C44",
+        "EAI-C35",
+        "EAI-C37"
+      ],
+      "topics": [
+        "core.mm.robot",
+        "sys.train.parallel",
+        "core.mm.video",
+        "ev.eval.embodied"
+      ],
+      "sources": [
+        "isaac-gym-2021",
+        "domain-randomization-2017",
+        "rubiks-cube-2019",
+        "robots-need-more-2026"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "评估与安全：基准成功率 → 真机/现场统计 → 运行时授权/人机协作/安全案例",
+      "summary": "评估从仿真任务分数走向真机/现场自主-HIL/干预/恢复/聚类/序贯与安全关键故障注入，安全从模型行为/护栏走向 CBF/运行时授权/急停二次伤害/人机协作/安全案例与治理。",
+      "evidence": "LIBERO/CALVIN/RoboMimic 等建立仿真基准但外推有限；家庭危险闭环、运行时动作授权综述、人形部署后自我改进安全与 EU AI Act 把安全评估推向系统/治理；现场数据/干预/handoff 需要统计与安全案例证据。",
+      "capabilities": [
+        "EAI-C47",
+        "EAI-C48",
+        "EAI-C49",
+        "EAI-C51",
+        "EAI-C52",
+        "EAI-C53"
+      ],
+      "topics": [
+        "ev.eval.embodied",
+        "core.mm.robot",
+        "ev.safe.governance",
+        "ev.eval.safety"
+      ],
+      "sources": [
+        "libero-2023",
+        "household-hazards-vla-2026",
+        "silent-failures-physical-ai-2026",
+        "humanoid-self-evolution-2026"
+      ]
+    }
+  ],
+  "readingMethod": [
+    "先读问题/威胁模型/失败案例，再读方法：每篇工作先问“它在什么任务/形态/数据/延迟/评测下解决了什么”，不要从模型名/分数开始。",
+    "区分证据类型：同行评议论文、预印本、技术报告/公司博客、演示视频与招聘 JD 各能支持什么；预印本/技术报告需标注，demo 不等于泛化/安全。",
+    "追数据/任务/基线/评测：数据来源/覆盖/许可、成功判据/分母/随机种子/预算、基线是否公平、是否有真机/留出/失败/负结果。",
+    "复算关键公式/量级：动作块/延迟、像素深度误差、捕获点/停止距离、PPV、流匹配/扩散目标与误差增长；用数量级判断声明是否可信。",
+    "做对照/消融/失败注入：一次只变主要变量，保留同分布/分布外/安全/成本指标；记录负结果与未覆盖边界，不只看 best-case。",
+    "把论文映射到岗位能力：问它增强了哪项 C01–C53 能力、需要什么数据/系统/评测、在什么条件下会被替代或失效。",
+    "跟进权威来源与时间线：优先原始论文/官方文档/标准/官方技术报告；维护 2025–2026 主题索引，季度复评过时结论与招聘/技术信号。"
+  ]
+}

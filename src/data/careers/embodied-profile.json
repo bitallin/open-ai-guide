@@ -1,0 +1,736 @@
+{
+  "id": "embodied-ai-engineer",
+  "slug": "embodied-ai-engineer",
+  "title": "具身智能算法工程师",
+  "english": "Embodied AI Engineer",
+  "updated": "2026-12-27",
+  "status": "published",
+  "tagline": "让模型在真实物理闭环中感知、决策与行动：把 3D 感知、示范学习、生成式/强化策略、VLA 与世界模型组织成可验证的机器人能力，并用 Sim-to-Real、真机评测、物理安全与数据飞轮支撑可靠部署。",
+  "summary": "具身智能算法工程师对“机器人在真实/仿真环境中能否可靠完成任务”负责：定义任务与运行设计域，建设遥操作/仿真/视频数据引擎，训练行为克隆、扩散/ACT/流匹配策略与 VLA，结合 RL、MPC/全身控制与接触/触觉处理操作和移动，处理 Sim-to-Real/系统辨识/域随机化，并设计实时推理、安全约束与真机/现场评测。核心交付不是好看的演示视频或单个 benchmark 分数，而是带数据、版本、延迟、置信区间、失败案例与安全边界的可复现能力。",
+  "definition": "面向机械臂、灵巧手、四足/人形与移动操作平台，围绕“感知—决策—动作—反馈”闭环研发算法与系统：把语言/任务转成可执行动作，把示范/仿真/现场数据转成策略与基础模型，把模型输出接入实时控制与安全层，并用仿真/真机/现场证据证明泛化、可靠与安全边界，与硬件、控制、数据、平台、评估安全及产品团队协作。",
+  "mission": "让机器人从“能演示一次”走向“在明确条件下可重复、可度量、可恢复、可安全运行”：既能在仿真/基准上快速迭代，也能诊断真机/现场失败、量化 sim-to-real 与泛化差距，并在不确定、接触、延迟和人类共享环境中守住物理安全与诚实边界。",
+  "responsibility": [
+    "定义具身任务、能力规格与运行设计域（ODD）：拆解任务/子任务、物体/场景/人群/环境条件、成功/失败/接管口径、性能/安全/成本约束，先问要支持什么部署决定。",
+    "建设机器人数据引擎：设计遥操作/示范/仿真/视频采集协议、动作重定向与跨形态归一化、时间同步与质量审计，建立数据卡、失败回灌与数据飞轮。",
+    "研发感知与状态接口：把多相机/深度/IMU/力/触觉观测转成位姿、地图、物体/场景表示与语言条件，设计标定、时序、状态估计与不确定接口。",
+    "研发策略与基础模型：训练/微调行为克隆、扩散/ACT/流匹配、VLA、RL/混合策略与全身/接触控制，比较动作表示、架构、预训练/后训练与数据配方。",
+    "打通仿真与真实系统：搭建 GPU 并行仿真/任务环境，做系统辨识、域随机化、数字孪生/域适应与 Sim-to-Real 验证，处理物理/接触/执行器/延迟误差。",
+    "接入实时推理与安全层：管理动作块/异步推理、蒸馏/量化/端侧加速、控制频率/延迟/可观测性，设计约束/安全过滤/看门狗/人工接管与降级状态。",
+    "建立分层评测与失败归因：设计仿真任务套件、真机/现场统计试验、安全关键/故障注入/红队与安全案例，区分自主成功/HIL/干预/恢复/安全/成本，驱动版本/回滚决策。",
+    "推动跨团队交付与研究判断：与硬件/控制/数据/平台/评估安全/产品/法务协作，写清技术选型/证据/残余风险/复评触发，维护负结果、可复现资产与负责任发布边界。"
+  ],
+  "scope": {
+    "owns": [
+      "具身任务/能力规格与运行设计域（ODD）的定义",
+      "机器人数据采集协议、数据卡、质量与跨形态配方",
+      "感知/状态接口、策略/VLA/RL/接触/运动算法与仿真训练配方",
+      "Sim-to-Real 实验设计、系统辨识/域随机化/误差分解",
+      "动作接口、实时推理预算与运行时安全层需求",
+      "仿真/真机/现场评测、失败归因、安全关键场景与能力证据",
+      "模型/数据/评估版本、可复现资产与技术判断"
+    ],
+    "collaborates": [
+      "与机器人硬件/控制团队定义执行器、传感器、运动学/动力学接口、实时控制与安全停机",
+      "与多模态/基础模型团队共享视觉/语言骨干、VLA 预训练与动作专家",
+      "与 RL/推理/Infra 团队做并行训练、rollout、端侧加速与可靠性",
+      "与评估安全/对齐/治理团队设计评测、红队、安全案例与发布门槛",
+      "与现场运营/数据采集团队设计遥操作、工作流、验收与失败回传"
+    ],
+    "notOwns": [
+      "机械结构/电气/执行器/传感器硬件的设计与制造认证",
+      "底层固件/伺服/实时控制回路与功能安全 PLC 的最终实现/认证",
+      "通用基础模型/预训练/推理系统的全部研发与集群运维",
+      "产品定价/合同/现场运营管理与最终合规/法律裁决",
+      "单纯的文本/软件 Agent 交互或通用 benchmark 排名"
+    ]
+  },
+  "boundaries": [
+    {
+      "role": "机器人控制 / 硬件工程师",
+      "theyOwn": "机构/电气、执行器/传感器、底层伺服/实时控制、功能安全/急停与机械安全认证。",
+      "embodiedOwns": "学习策略/VLA、数据与训练、Sim-to-Real/接触建模、动作接口与算法层约束/评测需求。",
+      "handoff": "控制频率/动作空间/延迟上界、力矩/速度/位置/力限制、急停/安全状态接口、真机日志与失败数据。",
+      "confusion": "把具身算法当底层控制调参，或让算法团队承担机械/急停/认证责任；算法必须尊重控制/安全边界而非替代。"
+    },
+    {
+      "role": "多模态算法工程师",
+      "theyOwn": "视觉编码/对齐、VLM/视频/生成架构、通用多模态预训练与基准评估。",
+      "embodiedOwns": "动作闭环、机器人/跨形态数据、策略/VLA 后训练、灵巧/运动、Sim-to-Real 与真机/现场评估。",
+      "handoff": "视觉/语言骨干、checkpoint、视觉 token/延迟约束与动作接口；多模态团队提供先验，具身团队对闭环与真机安全负责。",
+      "confusion": "把 VLM 识别/视频生成或通用多模态基准当机器人可用策略；把动作闭环当“加一个 head”。"
+    },
+    {
+      "role": "强化学习工程师",
+      "theyOwn": "通用 RL/RLHF/Agentic RL 算法、rollout/奖励/优化基础设施与基准。",
+      "embodiedOwns": "机器人环境/接触/动作空间、reward shaping 与课程、Sim-to-Real、全身/灵巧控制与真机部署。",
+      "handoff": "可靠 rollout/优化组件、约束/风险目标、可复现实验；具身团队定义物理约束、接触/延迟与硬件在环验证。",
+      "confusion": "把 RL 仿真奖励或通用 benchmark 当机器人能力；忽视接触/延迟/安全约束与真机样本成本。"
+    },
+    {
+      "role": "AI Infra / 推理优化工程师",
+      "theyOwn": "训练集群/通信/编译器/内核、推理引擎/服务、量化/缓存/调度与可靠性基础设施。",
+      "embodiedOwns": "模型/动作头选择、实时预算需求、策略质量/闭环评测与算法层压缩/蒸馏方案。",
+      "handoff": "端到端延迟 P95/P99、算力/显存/功耗预算、量化/蒸馏验收、故障降级接口。",
+      "confusion": "把端侧加速当策略学习，或把 GPU benchmark 分数当控制可用性；延迟必须在闭环中验收。"
+    },
+    {
+      "role": "Agent 应用工程师",
+      "theyOwn": "软件 Agent 的循环/工具/上下文/记忆/工作流与产品交互。",
+      "embodiedOwns": "物理具身、世界状态/动作执行、接触/运动、实时约束、物理安全与真机数据。",
+      "handoff": "高层任务/技能 API、目标/约束、失败/接管协议；Agent 可规划，但不能绕过物理安全层。",
+      "confusion": "把软件 Agent 任务成功或工具调用准确率当物理操作能力；忽视状态不可逆、延迟与身体约束。"
+    },
+    {
+      "role": "AI 评估与安全 / 对齐与可解释性研究员",
+      "theyOwn": "评估测量学/基准/红队、对齐理论、机制/模型审计、安全案例方法论与政策分析。",
+      "embodiedOwns": "具身任务分布、仿真/真机指标、物理失效数据、控制/安全层接口与部署 ODD。",
+      "handoff": "评测 harness、场景/事件数据、威胁模型、证据等级与安全要求；安全机制/具身数据由具身团队提供并共同验证。",
+      "confusion": "把文本红队/安全问答分数当物理安全证据；把具身成功率当安全认证；证据与决策责任需分清。"
+    },
+    {
+      "role": "产品 / 现场运营与数据采集团队",
+      "theyOwn": "客户工作流、站点/人员/排班、遥操作/数据采集执行、验收与运营 KPI。",
+      "embodiedOwns": "数据规格/质量、模型/策略、评测设计、失败归因、技术取舍与数据回灌优先级。",
+      "handoff": "现场日志/失败片段/干预记录、任务/环境分布、验收口径；运营反馈进入预注册评估与改进，而非直接当统计证明。",
+      "confusion": "把客户演示/口头反馈当普遍能力证据；或把现场运营问题全部归为模型问题（硬件/流程/人员也要排查）。"
+    }
+  ],
+  "workflow": [
+    {
+      "id": "W1",
+      "title": "任务、能力与运行设计域定义",
+      "question": "机器人要对什么任务/人群/环境负责？成功、失败、干预与安全边界如何定义？",
+      "deliverables": [
+        "任务/能力规格与 ODD",
+        "成功/失败/接管/安全口径",
+        "验收指标与预算"
+      ],
+      "capabilities": [
+        "EAI-C01",
+        "EAI-C02",
+        "EAI-C03",
+        "EAI-C47"
+      ]
+    },
+    {
+      "id": "W2",
+      "title": "数据引擎与示范采集",
+      "question": "需要什么数据？遥操作/仿真/视频如何采集、对齐、重定向、清洗和混合？",
+      "deliverables": [
+        "数据卡/采集协议",
+        "动作空间与归一化约定",
+        "质量审计与版本"
+      ],
+      "capabilities": [
+        "EAI-C14",
+        "EAI-C15",
+        "EAI-C16",
+        "EAI-C17"
+      ]
+    },
+    {
+      "id": "W3",
+      "title": "感知、状态与场景接口",
+      "question": "相机/深度/IMU/力/触觉如何标定、融合成策略可用的状态和场景？",
+      "deliverables": [
+        "标定/时间同步报告",
+        "3D 位姿/地图/场景资产",
+        "OOD/失效检测"
+      ],
+      "capabilities": [
+        "EAI-C08",
+        "EAI-C09",
+        "EAI-C10",
+        "EAI-C11",
+        "EAI-C12",
+        "EAI-C13"
+      ]
+    },
+    {
+      "id": "W4",
+      "title": "策略、VLA 与生成式动作训练",
+      "question": "用什么动作表示、架构与数据配方？如何预训练/后训练/蒸馏并比较闭环效果？",
+      "deliverables": [
+        "策略/VLA 检查点与训练配方",
+        "动作表示/时序设计",
+        "离线/闭环评估报告"
+      ],
+      "capabilities": [
+        "EAI-C18",
+        "EAI-C19",
+        "EAI-C20",
+        "EAI-C28",
+        "EAI-C29",
+        "EAI-C30",
+        "EAI-C32",
+        "EAI-C34"
+      ]
+    },
+    {
+      "id": "W5",
+      "title": "强化学习、接触与全身控制",
+      "question": "如何设计奖励/课程/约束、接触/触觉/全身控制与混合训练并保证可迁移？",
+      "deliverables": [
+        "RL/混合训练配方",
+        "奖励/约束/课程审计",
+        "接触/运动验证"
+      ],
+      "capabilities": [
+        "EAI-C21",
+        "EAI-C22",
+        "EAI-C23",
+        "EAI-C24",
+        "EAI-C25",
+        "EAI-C26",
+        "EAI-C27"
+      ]
+    },
+    {
+      "id": "W6",
+      "title": "仿真、世界模型与 Sim-to-Real",
+      "question": "仿真/世界模型有多可信？如何做系统辨识/域随机化/误差分解与真机留出验证？",
+      "deliverables": [
+        "仿真环境/任务套件",
+        "Sim-to-Real 误差报告",
+        "数字孪生/随机化配置"
+      ],
+      "capabilities": [
+        "EAI-C35",
+        "EAI-C36",
+        "EAI-C37",
+        "EAI-C41",
+        "EAI-C42",
+        "EAI-C43",
+        "EAI-C44"
+      ]
+    },
+    {
+      "id": "W7",
+      "title": "真机集成、实时部署与安全层",
+      "question": "动作块/异步推理/量化能否满足控制频率？安全过滤/急停/接管/降级如何保证？",
+      "deliverables": [
+        "延迟/资源预算与运行日志",
+        "安全过滤/运行时授权配置",
+        "部署/回滚手册"
+      ],
+      "capabilities": [
+        "EAI-C07",
+        "EAI-C45",
+        "EAI-C46",
+        "EAI-C51"
+      ]
+    },
+    {
+      "id": "W8",
+      "title": "分层评估、失败归因与发布",
+      "question": "仿真/真机/现场证据是否支持发布？如何归因失败、监测漂移并安全回灌数据？",
+      "deliverables": [
+        "真实/现场评估与区间",
+        "失败案例库与根因",
+        "安全案例/发布/复评决定"
+      ],
+      "capabilities": [
+        "EAI-C33",
+        "EAI-C38",
+        "EAI-C39",
+        "EAI-C40",
+        "EAI-C48",
+        "EAI-C49",
+        "EAI-C50",
+        "EAI-C52",
+        "EAI-C53"
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "name": "任务/能力规格与 ODD",
+      "content": "明确任务/子任务、环境/物体/人群/速度/负载条件、成功/失败/接管/安全指标、预算与不适用范围。",
+      "evidence": "规格文档、指标定义/分母、风险清单与利益相关者评审记录。"
+    },
+    {
+      "name": "机器人数据卡与数据引擎",
+      "content": "采集协议、遥操作/重定向、跨形态动作空间/归一化、清洗/对齐/质量、数据混合与版本。",
+      "evidence": "可追溯数据卡、质量/覆盖统计、失败/分布切片、许可/隐私检查与复现样本。"
+    },
+    {
+      "name": "策略/VLA 检查点与训练配方",
+      "content": "架构/动作头/预训练与后训练、数据配比、超参/随机种子、消融与离线/闭环结果。",
+      "evidence": "可复现配置/检查点、训练日志、留出/闭环评估、失败类型与计算预算。"
+    },
+    {
+      "name": "仿真环境、任务套件与 Sim-to-Real 报告",
+      "content": "并行仿真/场景/随机化/系统辨识、任务/成功判据、仿真—真机配对误差与覆盖。",
+      "evidence": "环境/资产版本、任务/场景覆盖、配对实验、误差分解、真机留出验证。"
+    },
+    {
+      "name": "真机/现场评估报告",
+      "content": "预注册协议、分层/配对/随机化、自主/HIL/干预/恢复、置信区间、安全/成本与失败分类。",
+      "evidence": "原始 trial/日志、盲评/一致率、统计代码/区间、站点/条件分层与复现实验。"
+    },
+    {
+      "name": "实时运行与安全档案",
+      "content": "延迟/动作块/观测年龄/资源预算、安全过滤/运行时授权/急停/接管/降级与看门狗。",
+      "evidence": "延迟分布（含尾部）、约束/故障注入测试、安全状态演练、版本/回滚/责任记录。"
+    },
+    {
+      "name": "失败案例库与数据飞轮",
+      "content": "真机/现场失败片段、根因分类、复现条件、修复/回灌优先级与回归测试。",
+      "evidence": "失败案例卡、根因验证、修复前后对照、数据版本与再训练影响评估。"
+    },
+    {
+      "name": "安全案例与技术判断备忘",
+      "content": "危害/风险、控制措施、测试/现场证据、残余风险、开放问题、发布/限制/复评建议。",
+      "evidence": "结构化安全案例、独立审查/红队报告、证据等级、不同意项与决策记录。"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "任务成功率与置信区间",
+      "definition": "在明确任务/条件/成功判据/预算下，成功 trial 数 / 全部 trial 数，并报告分层/区间。",
+      "caution": "分母/超时/人工干预/重试与任务难度会改变数值；不能用单点或单一任务代表通用能力。"
+    },
+    {
+      "name": "自主成功率 / 干预率 / 恢复率",
+      "definition": "无人工干预完成任务的比例；接管比例；接管后恢复成功的条件概率。",
+      "caution": "HIL 成功会掩盖自主不足；干预阈值/操作员技能/安全停机会影响口径。"
+    },
+    {
+      "name": "泛化差距与鲁棒性",
+      "definition": "沿指定轴（新物体/视角/指令/形态/干扰/光照）测得的性能差/最坏组表现/衰减曲线。",
+      "caution": "单轴与组合分布不同；测试轴若与训练重叠会高估泛化；seed 不代表泛化。"
+    },
+    {
+      "name": "Sim-to-Real 迁移差",
+      "definition": "同一策略/任务在仿真与真机（或数字孪生）上的任务相关指标差、排序保持与误差来源分解。",
+      "caution": "仿真/真机分布与判据差异会混淆；不能用仿真分数线性换算真机；迁移差随硬件/磨损漂移。"
+    },
+    {
+      "name": "控制延迟与实时性",
+      "definition": "感知—推理—通信—执行端到端延迟的分布（P50/P95/P99）、抖动/丢帧、控制频率与动作块观测年龄。",
+      "caution": "均值不代表尾部；排队/批处理/并发与负载会改变延迟；延迟必须与稳定性和安全裕度一起评估。"
+    },
+    {
+      "name": "数据/样本效率与单位成功成本",
+      "definition": "达到目标成功率所需示范/真机样本/训练算力/时间，以及每次成功的时间/人工/能耗/维护成本。",
+      "caution": "训练/推理/人工/停机/维护边界不同；只算 GPU 或只算模型会低估部署成本。"
+    },
+    {
+      "name": "物理安全指标",
+      "definition": "力/速度/距离越界、急停、近失、碰撞、夹伤、物体损坏、漏检/误报与安全层拦截率（按暴露归一）。",
+      "caution": "低基率需暴露/区间；零事件不等于零风险；监测灵敏度/漏报会漏掉事件；定义/报告偏差。"
+    },
+    {
+      "name": "可靠性 / 长时运行",
+      "definition": "pass^k、无干预连续成功长度、MTBF/生存曲线、恢复成功率与维护/重启影响。",
+      "caution": "独立假设/截尾/维护策略/重试规则会影响；平均无故障不等于尾部安全或可用性。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "通用 VLA 与跨形态基础模型",
+      "summary": "RT-2/OpenVLA/Octo 到 π0/π0.5、GR00T N1、Gemini Robotics 1.5，模型从单任务策略走向视觉—语言—动作预训练 + 后训练；跨本体数据、动作表示与开放世界泛化成为核心。",
+      "signal": "2025 技术报告/岗位同时强调 VLA 预训练、后训练、跨形态数据与真机部署；但形态差距/动作空间标准化仍未解决。"
+    },
+    {
+      "title": "生成式动作头与实时动作块",
+      "summary": "扩散策略、ACT、流匹配动作专家让多峰连续动作与动作块成为主流；视觉骨干与动作头解耦、少步蒸馏/异步推理用于满足控制频率。",
+      "signal": "π0/Octo/ACT 等把动作块/生成式动作头与 VLA 结合；岗位要求实时延迟、量化/端侧优化与闭环评估。"
+    },
+    {
+      "title": "世界模型与视频预训练",
+      "summary": "DreamerV4、Cosmos、视频世界模型与动作条件预测被用于预训练、规划、数据增强与评估；物理一致性、动作条件性与长程误差仍是瓶颈。",
+      "signal": "世界模型实验室/视频预训练岗位与 Cosmos/Dreamer 4 论文增加；但学界提醒视频逼真不等于控制可用。"
+    },
+    {
+      "title": "RL 后训练、全身控制与灵巧操作",
+      "summary": "并行 GPU 仿真 + PPO/SAC、域随机化/系统辨识支撑四足/人形运动与操作；灵巧手/触觉/接触丰富任务从模型控制走向分层学习 + 触觉/力反馈。",
+      "signal": "Figure/Agility/Apptronik/1X 岗位直接要求 RL 全身控制、Sim-to-Real、触觉/灵巧操作；Rubik's Cube/触觉综述强调接触与系统辨识。"
+    },
+    {
+      "title": "数据飞轮与真机/现场评估",
+      "summary": "机器人数据昂贵，遥操作/仿真/视频/跨形态数据与现场失败回灌构成数据飞轮；评估从 benchmark 成功率走向分层真机/现场统计、干预/恢复与持续监测。",
+      "signal": "PI/1X/Generalist 等岗位强调数据引擎、现场部署与真实世界性能；通用 benchmark 分数不足以证明真机能力。"
+    },
+    {
+      "title": "Sim-to-Real、数字孪生与系统辨识",
+      "summary": "域随机化只是起点，系统辨识/执行器与接触建模/时序与传感仿真/数字孪生漂移成为可靠迁移的关键；sim-to-real 需要真机配对验证与留出。",
+      "signal": "1X 物理仿真、Apptronik 肌腱手 Sim-to-Real、Generalist 仿真基础设施与 Agility 仿真岗位持续出现。"
+    },
+    {
+      "title": "端侧实时推理与安全运行时",
+      "summary": "VLA/世界模型参数量与视觉 token 使机载延迟/功耗成为瓶颈；动作块、蒸馏/量化、端云协同与独立安全层/运行时授权共同设计。",
+      "signal": "Figure 推理/训练性能岗位、PI Runtime 岗位与 2026 运行时动作授权综述；安全从模型行为扩展到系统授权/失效安全。"
+    },
+    {
+      "title": "物理安全、人机协作与治理",
+      "summary": "家庭/仓库人机共享与不可逆物理风险推动运行时监测、CBF/安全过滤、急停/接管、安全案例与法规（EU AI Act/机器人标准）；低基率事件与评估感知成为难点。",
+      "signal": "家庭危险 VLA 基准、人形部署后自我改进安全综述与 EU AI Act；岗位要求安全/真机/现场证据，但安全认证仍需独立流程。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "J-EAI-01",
+      "grade": "A",
+      "org": "Physical Intelligence",
+      "role": "Research Scientist",
+      "url": "https://jobs.ashbyhq.com/physicalintelligence/f83ba447-2261-4832-95db-a2f88454e0ba",
+      "signal": "要求机器学习与机器人研究记录、基础与实现能力，兼顾系统构建和概念/算法/理论推进。",
+      "specific": "偏研究科学家轨道，强调系统建设+基础理论，不是只跑工具的实验岗。"
+    },
+    {
+      "id": "J-EAI-02",
+      "grade": "A",
+      "org": "Physical Intelligence",
+      "role": "Applied Researcher",
+      "url": "https://jobs.ashbyhq.com/physicalintelligence/1a7a181f-c318-4e0b-9516-c7111b3e3968",
+      "signal": "在物理机器人上部署/调试学习策略，跨感知、策略、控制与硬件诊断失败，整理数据/测试/采集并回传研究。",
+      "specific": "Deployments 团队偏现场交付/全栈调试，要求实际机器人部署经验，不是纯理论研究。"
+    },
+    {
+      "id": "J-EAI-03",
+      "grade": "A",
+      "org": "Physical Intelligence",
+      "role": "Controls Engineer",
+      "url": "https://jobs.ashbyhq.com/physicalintelligence/c8f9e9aa-8801-4916-9b1f-2c0bd5f072f9",
+      "signal": "设计/实现 PID/LQR/MPC/逆动力学/前馈控制与实时回路，建物理/逆动力学模型并集成学习策略。",
+      "specific": "控制硬件相邻岗，不是纯算法研究；说明具身算法需懂控制/动力学接口。"
+    },
+    {
+      "id": "J-EAI-04",
+      "grade": "A",
+      "org": "Physical Intelligence",
+      "role": "Robotics Software Engineer",
+      "url": "https://jobs.ashbyhq.com/physicalintelligence/f6bee7a7-57ae-4ec1-9276-ae3bcbdc7327",
+      "signal": "低延迟传感器/执行器流水线、Linux/实时调度、性能剖析与确定性，支持模型/控制在严格延迟预算下运行。",
+      "specific": "Runtime 系统岗，不设计模型；体现实时系统与延迟预算的必要性。"
+    },
+    {
+      "id": "J-EAI-05",
+      "grade": "A",
+      "org": "Physical Intelligence",
+      "role": "ML Infra Engineer, Modeling",
+      "url": "https://jobs.ashbyhq.com/physicalintelligence/96bf6ea8-fb8d-4a76-bec7-878a8c224cea",
+      "signal": "扩展 JAX 训练/推理基础设施、分布式训练/检查点/调度与性能优化，支持研究快速迭代。",
+      "specific": "Infra 相邻岗；具身模型规模需要训练系统，但不等同于策略算法。"
+    },
+    {
+      "id": "J-EAI-06",
+      "grade": "A",
+      "org": "1X",
+      "role": "AI Researcher — Robot Learning",
+      "url": "https://jobs.ashbyhq.com/1x/a5ad1287-e0a0-471d-9a65-cc24c62b6664",
+      "signal": "端到端 RL 流水线（仿真训练—Sim-to-Real—部署），覆盖操作/运动、域随机化/奖励工程/世界模型/IL 与真机现场成功率。",
+      "specific": "偏 RL/运动团队；要求物理机器人 sim-to-real 与部署经验，而非只仿真。"
+    },
+    {
+      "id": "J-EAI-07",
+      "grade": "A",
+      "org": "1X",
+      "role": "AI Researcher",
+      "url": "https://jobs.ashbyhq.com/1x/2d0f6eec-6e64-403f-baf7-330fe81b1473",
+      "signal": "围绕多模态生成世界模型、数据基础设施、ML Infra 与评估四支柱，强调从机器人经验/视频/合成数据预训练并在 NEO 上部署。",
+      "specific": "1X World Model Lab 综合研究岗；模型/数据/系统/评估四方向可选，强调规模化与落地。"
+    },
+    {
+      "id": "J-EAI-08",
+      "grade": "A",
+      "org": "1X",
+      "role": "AI Researcher — Perception",
+      "url": "https://jobs.ashbyhq.com/1x/8065ae1f-697e-4b73-9ae2-cc55a5373991",
+      "signal": "负责机器人在位姿跟踪、三维场景重建、相机标定/同步/融合、位姿估计与感知评估，强调真机落地与几何视觉。",
+      "specific": "感知团队岗，偏几何/标定/多传感器；体现 3D 感知与状态估计是具身核心分支。"
+    },
+    {
+      "id": "J-EAI-09",
+      "grade": "A",
+      "org": "1X",
+      "role": "Researcher — Applied AI",
+      "url": "https://jobs.ashbyhq.com/1x/0ac33259-1b12-447c-95a3-d2d0c6b1a996",
+      "signal": "把前沿模型/世界模型后训练到物理任务，定义数据采集/标注/评估，真机验证并构建可复用配方。",
+      "specific": "Applied AI/应用研究岗；要求数据判断、诊断与硬件测试，不是只做新算法。"
+    },
+    {
+      "id": "J-EAI-10",
+      "grade": "A",
+      "org": "1X",
+      "role": "Simulation Engineer — Physics Modeling",
+      "url": "https://jobs.ashbyhq.com/1x/bd7452e9-1f5a-4e49-b468-2ad98c20e2c3",
+      "signal": "提升接触/关节/执行器/传感建模保真度，系统辨识、随机化、测量 sim-to-real gap、优化物理/渲染吞吐与确定性。",
+      "specific": "仿真物理建模岗；体现 Sim-to-Real 需要物理/接触/时序建模，不只是加 DR。"
+    },
+    {
+      "id": "J-EAI-11",
+      "grade": "A",
+      "org": "1X",
+      "role": "Open Call — Research Engineer / Scientist",
+      "url": "https://jobs.ashbyhq.com/1x/c1e085fa-16b5-4f5d-963b-52e20ee339a6",
+      "signal": "寻找在机器人/AI/控制/传感/材料等方向有深度与实证原型经验的人，要求从研究到产品/真实验证的记录。",
+      "specific": "开放人才入口/非固定路线；可作为资深/跨学科入口，不能当通用应届门槛。"
+    },
+    {
+      "id": "J-EAI-12",
+      "grade": "A",
+      "org": "Generalist",
+      "role": "Research Scientist: Pretraining",
+      "url": "https://jobs.ashbyhq.com/generalist/9871bd5a-6c1a-40b3-98cb-62d38b61a3fe",
+      "signal": "大规模机器人基础模型预训练：Transformer/扩散架构、视觉/动作/状态/语言数据配比、scaling/消融、并行训练与数据策略。",
+      "specific": "偏大规模预训练/系统经验；要求多节点训练与大规模数据配比，不是单机小实验。"
+    },
+    {
+      "id": "J-EAI-13",
+      "grade": "A",
+      "org": "Generalist",
+      "role": "Research Scientist: Post-Training",
+      "url": "https://jobs.ashbyhq.com/generalist/f08058fd-3aaf-45e7-8240-28193f65b822",
+      "signal": "把预训练模型后训练为可部署系统：微调/RL/蒸馏/合成数据/课程、真机评估、延迟/稳定性与失败分析。",
+      "specific": "后训练/部署交叉岗；要求闭环与真机反馈，不是只刷离线指标。"
+    },
+    {
+      "id": "J-EAI-14",
+      "grade": "A",
+      "org": "Generalist",
+      "role": "Software Engineer: Robotics Controls",
+      "url": "https://jobs.ashbyhq.com/generalist/ebace75d-6896-45f5-a12c-3c0699c9d7a6",
+      "signal": "从底层固件到动作接口实现/测试实时控制系统，与 ML 协作把模型意图转为平滑、安全、响应动作。",
+      "specific": "控制工程岗；体现策略输出必须经过控制/安全接口，具身算法需理解其约束。"
+    },
+    {
+      "id": "J-EAI-15",
+      "grade": "A",
+      "org": "Generalist",
+      "role": "Software Engineer, Simulation Infrastructure",
+      "url": "https://jobs.ashbyhq.com/generalist/ada3a2c2-69f6-4e9e-a787-5ec9d9afb233",
+      "signal": "维护仿真基础设施：传感器/机器人时钟对齐、渲染/物理性能、场景生成、GPU 调度与可复现评估。",
+      "specific": "仿真基础设施岗；体现评估 harness/渲染/时间同步/并行调度是具身工程底座。"
+    },
+    {
+      "id": "J-EAI-16",
+      "grade": "A",
+      "org": "Generalist",
+      "role": "Lead Robotics Engineer, Deployments",
+      "url": "https://jobs.ashbyhq.com/generalist/eee7278e-29b8-406e-81b3-8bb2bcb76ec1",
+      "signal": "负责客户现场从试运行到稳定运营：定义成功标准、集成 API/工作流、真机调试、失败归因与团队管理。",
+      "specific": "部署负责人/管理岗；偏现场交付与团队，不是纯算法研究。"
+    },
+    {
+      "id": "J-EAI-17",
+      "grade": "A",
+      "org": "Generalist",
+      "role": "Software Engineer, ML Data Infrastructure",
+      "url": "https://jobs.ashbyhq.com/generalist/cf400821-47b3-48a5-b128-a3d27f10b614",
+      "signal": "建设 PB 级机器人数据摄取/自动标注/质量检查、时间对齐、视频存储/采样与数据溯源，支持训练与采集决策。",
+      "specific": "数据基础设施岗；体现机器人数据引擎是独立核心能力。"
+    },
+    {
+      "id": "J-EAI-18",
+      "grade": "A",
+      "org": "Figure AI",
+      "role": "Helix AI Engineer, Video Pretraining",
+      "url": "https://job-boards.greenhouse.io/figureai/jobs/4671703006",
+      "signal": "互联网视频+机器人数据预训练视频基础模型，学习时序/物体交互表征，支持感知/预测/控制；分布式训练与评估。",
+      "specific": "视频预训练方向；要求大规模视频/多模态训练，不要求机器人硬件部署经验。"
+    },
+    {
+      "id": "J-EAI-19",
+      "grade": "A",
+      "org": "Figure AI",
+      "role": "Helix AI Engineer, Training Performance",
+      "url": "https://job-boards.greenhouse.io/figureai/jobs/4705296006",
+      "signal": "优化 100B+ 模型/10 万+ GPU 训练性能、内核（Triton/CUDA）、通信/并行/检查点/数据加载与故障恢复。",
+      "specific": "训练性能/Infra 岗；是具身大模型训练系统分支，不是策略算法岗。"
+    },
+    {
+      "id": "J-EAI-20",
+      "grade": "A",
+      "org": "Figure AI",
+      "role": "Reinforcement Learning Engineer, Whole Body Control",
+      "url": "https://job-boards.greenhouse.io/figureai/jobs/4671442006",
+      "signal": "研发/部署/评估人形全身控制 RL：观测/动作/模型选择、Sim-to-Real、奖励/域随机化/课程、控制栈鲁棒性。",
+      "specific": "RL 全身控制专向；要求腿足动力学/控制与真机部署，不是通用 RL benchmark。"
+    },
+    {
+      "id": "J-EAI-21",
+      "grade": "A",
+      "org": "Figure AI",
+      "role": "State Estimation Engineer, Data Collection Systems",
+      "url": "https://job-boards.greenhouse.io/figureai/jobs/4706280006",
+      "signal": "实时滤波与离线因子图/非线性优化融合多传感器，做人体/机器人运动学、标定与时空同步。",
+      "specific": "数据采集/状态估计工程岗；体现 teleop/数据采集对高精度状态估计与标定的依赖。"
+    },
+    {
+      "id": "J-EAI-22",
+      "grade": "A",
+      "org": "Apptronik",
+      "role": "Robot Learning Engineer - Manipulation",
+      "url": "https://boards.greenhouse.io/apptronik/jobs/6236582004?gh_jid=6236582004",
+      "signal": "部署学习式操作策略，做 RL 微调/蒸馏/交互式模仿（DAgger）、数据流水线、仿真—真机评估与低延迟执行。",
+      "specific": "操作策略后训练/部署岗；要求硬件部署与数据/评测，而非仅训练。"
+    },
+    {
+      "id": "J-EAI-23",
+      "grade": "A",
+      "org": "Apptronik",
+      "role": "Robot Learning Engineer - Dexterous Manipulation",
+      "url": "https://boards.greenhouse.io/apptronik/jobs/6281228004?gh_jid=6281228004",
+      "signal": "多指灵巧手控制/触觉融合/在手操作，RL/模仿策略、遥操作重定向、IsaacSim/MuJoCo/Drake 仿真与真机调试。",
+      "specific": "灵巧操作专向；要求高自由度手、触觉与硬件部署。"
+    },
+    {
+      "id": "J-EAI-24",
+      "grade": "A",
+      "org": "Apptronik",
+      "role": "Research Engineer - Dexterous Sim-to-Real",
+      "url": "https://boards.greenhouse.io/apptronik/jobs/6239438004?gh_jid=6239438004",
+      "signal": "肌腱驱动手的仿真抽象、系统辨识/参数估计、执行器/刚体标定与 Sim-to-Real 管线，支撑 RL 策略零/少样本迁移。",
+      "specific": "资深/Staff 仿真—现实专向；要求系统辨识与硬件实验，不是只调 DR。"
+    },
+    {
+      "id": "J-EAI-25",
+      "grade": "A",
+      "org": "Apptronik",
+      "role": "Senior Perception Learning Engineer",
+      "url": "https://boards.greenhouse.io/apptronik/jobs/6225394004?gh_jid=6225394004",
+      "signal": "检测/跟踪/分割/位姿/3D 场景理解、多传感器融合、合成/真实数据、边缘延迟/量化与安全相关感知。",
+      "specific": "感知学习/部署岗；要求边缘优化与安全测试，不只离线精度。"
+    },
+    {
+      "id": "J-EAI-26",
+      "grade": "A",
+      "org": "Apptronik",
+      "role": "Robotics Engineer - Humanoid Sim-to-Real",
+      "url": "https://boards.greenhouse.io/apptronik/jobs/6304941004?gh_jid=6304941004",
+      "signal": "刚体动力学/运动学/接触/执行器建模、硬件—仿真配对实验、系统辨识、频域/控制分析与可复现工具。",
+      "specific": "仿真/系统辨识工程岗；对物理建模与实验设计要求高。"
+    },
+    {
+      "id": "J-EAI-27",
+      "grade": "A",
+      "org": "Apptronik",
+      "role": "Staff Robotics Engineer - Humanoid Controls",
+      "url": "https://boards.greenhouse.io/apptronik/jobs/6280772004?gh_jid=6280772004",
+      "signal": "全身控制（WBC/OSC/QP/MPC）与学习式手/移动操作/遥操作，从仿真到硬件 bring-up、安全与性能验证。",
+      "specific": "资深控制架构岗；要求 WBC/学习控制经验与硬件落地。"
+    },
+    {
+      "id": "J-EAI-28",
+      "grade": "A",
+      "org": "Agility Robotics",
+      "role": "Senior AI Software Engineer, Reinforcement Learning",
+      "url": "https://www.agilityrobotics.com/about/job-post?gh_jid=6127693004",
+      "signal": "训练/部署运动/操作/全身控制 RL，感知在环、仿真环境与评估/训练基础设施，真机部署与失败分析。",
+      "specific": "AI Controls 团队；要求真实双足/四足部署经验，不是纯仿真。"
+    },
+    {
+      "id": "J-EAI-29",
+      "grade": "A",
+      "org": "Agility Robotics",
+      "role": "AI Research Engineer III",
+      "url": "https://www.agilityrobotics.com/about/job-post?gh_jid=6248674004",
+      "signal": "研发/测试模仿学习与 RL 方法、DiffusionPolicy 工具、机器人数据采集与真机测试，推动方法转生产。",
+      "specific": "偏研究/工程混合；要求机器人数据与硬件测试，不只是论文复现。"
+    },
+    {
+      "id": "J-EAI-30",
+      "grade": "A",
+      "org": "Agility Robotics",
+      "role": "Senior AI Software Engineer, Perception",
+      "url": "https://www.agilityrobotics.com/about/job-post?gh_jid=6210999004",
+      "signal": "面向非结构化/动态环境的安全感知：人检测/跟踪、传感器融合、嵌入式优化、验证与 MLOps。",
+      "specific": "安全关键感知岗；要求动态环境与嵌入式性能/验证。"
+    }
+  ],
+  "careerDirections": [
+    {
+      "id": "D-RL",
+      "title": "强化学习与机器人控制方向",
+      "next": [
+        "EAI-C21",
+        "EAI-C22",
+        "EAI-C23",
+        "EAI-C25",
+        "EAI-C27"
+      ],
+      "adjacent": "强化学习工程师 / 机器人控制研究员",
+      "evidence": "能独立完成并行仿真 RL、奖励/约束/课程、sim-to-real 与真机/全身/灵巧部署，并交付可复现训练/评估报告。",
+      "risk": "只做通用 RL benchmark 或仿真调参，不懂接触/时序/硬件/安全，会被视为“会跑 PPO 但不交付机器人”。",
+      "path": "rl"
+    },
+    {
+      "id": "D-MM",
+      "title": "多模态 / VLA 基础模型方向",
+      "next": [
+        "EAI-C28",
+        "EAI-C29",
+        "EAI-C30",
+        "EAI-C31",
+        "EAI-C32",
+        "EAI-C34"
+      ],
+      "adjacent": "多模态算法工程师 / 大模型算法研究员",
+      "evidence": "能主导 VLA/视频预训练/后训练、动作表示与跨形态数据配方，并在真机/闭环评测上证明迁移。",
+      "risk": "只做离线 VLM/生成指标，忽视动作闭环、机器人数据与真机延迟/失败，会高估能力。",
+      "path": "multimodal"
+    },
+    {
+      "id": "D-INF",
+      "title": "推理优化与端侧系统方向",
+      "next": [
+        "EAI-C45",
+        "EAI-C46",
+        "EAI-C07",
+        "EAI-C44"
+      ],
+      "adjacent": "推理优化工程师 / AI Infra 工程师",
+      "evidence": "能在实时控制预算下做蒸馏/量化/动作块/运行时优化，并用端到端延迟/闭环稳定性与安全验证。",
+      "risk": "只看 GPU 吞吐/离线精度，不管控制频率、抖动、失败安全与模型质量，会优化错目标。",
+      "path": "inference"
+    },
+    {
+      "id": "D-INFRA",
+      "title": "具身训练/仿真基础设施方向",
+      "next": [
+        "EAI-C41",
+        "EAI-C42",
+        "EAI-C44",
+        "EAI-C45"
+      ],
+      "adjacent": "AI Infra 工程师 / 仿真平台工程师",
+      "evidence": "能建设 GPU 并行 RL/仿真、数据/评估 harness、系统辨识/数字孪生与大规模训练，并服务多个研究/部署团队。",
+      "risk": "只做集群/工具而不懂物理/评测/模型需求，容易被当作通用运维而非具身基础设施专家。",
+      "path": "ai-infra"
+    },
+    {
+      "id": "D-EVAL",
+      "title": "具身评估、安全与可靠性方向",
+      "next": [
+        "EAI-C47",
+        "EAI-C48",
+        "EAI-C49",
+        "EAI-C50",
+        "EAI-C51",
+        "EAI-C52"
+      ],
+      "adjacent": "AI 评估与安全工程师 / 对齐与可解释性研究员",
+      "evidence": "能设计仿真/真机/现场分层评估、故障注入/红队、安全案例与发布门禁，并让证据影响模型/部署决策。",
+      "risk": "只报 benchmark/安全测试分数、不懂统计/物理/安全机制，会被视为“指标/文档岗”。",
+      "path": "eval-safety"
+    },
+    {
+      "id": "D-RES",
+      "title": "具身基础研究 / 前沿探索方向",
+      "next": [
+        "EAI-C31",
+        "EAI-C35",
+        "EAI-C37",
+        "EAI-C42",
+        "EAI-C52",
+        "EAI-C53"
+      ],
+      "adjacent": "大模型算法研究员 / 对齐与可解释性研究员",
+      "evidence": "能提出可证伪的具身研究问题，设计跨形态/世界模型/触觉/Sim-to-Real 实验并产出可复现论文/技术报告/真机证据。",
+      "risk": "只追新模型/demo，不复现、不报告负结果/局限、不落地真机/安全，会被视为 demo 研究者。",
+      "path": "researcher"
+    }
+  ]
+}

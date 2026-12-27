@@ -96,6 +96,8 @@ async function search() {
             'path.eval-safety',
             'career.alignment',
             'path.alignment-research',
+            'career.embodied',
+            'path.embodied',
             'career.rag-search',
             'path.rag-search',
             'train.decoder',

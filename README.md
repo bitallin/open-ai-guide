@@ -6,11 +6,11 @@
 
 | 入口 | 内容 |
 | --- | --- |
-| [知识地图](src/pages/learn/index.astro) | 六个领域 → 25 个方向 → 228 个知识主题 → 1,052 个知识单元，含先修、关联、来源与建设状态 |
+| [知识地图](src/pages/learn/index.astro) | 六个领域 → 25 个方向 → 231 个知识主题 → 1,064 个知识单元，含先修、关联、来源与建设状态 |
 | [技术演进](src/data/knowledge/storylines.json) | 每个方向一条九阶段演进主线：背景、理论、早期方法、瓶颈、突破、分化、主流、前沿与开放问题，保留并行路线 |
 | [岗位路径](src/data/knowledge/paths.json) | 17 条岗位学习路径：先修闭包、阶段必学与掌握标准、进阶、前沿、面试重点与分级标准 |
-| [岗位指南](src/pages/careers/index.astro) | 面向大模型预训练工程师、Agent 应用工程师、Agent Harness 工程师、Agent Infra 工程师、大模型数据工程师、大模型后训练工程师、强化学习工程师、大模型算法研究员、多模态算法工程师、AI Infra 工程师、推理优化工程师、RAG 与搜索算法工程师、AI 评估与安全工程师与对齐与可解释性研究员的十四份完整职业指南：能力模型、知识树、演进、先修图、多条路线、能力矩阵、36 道面试题与研究前沿 |
-| [研究资料](src/data/knowledge/sources.json) | 1,672 条可追溯的课程、原始论文、综述、教材、技术报告、官方文档、法条与治理标准 |
+| [岗位指南](src/pages/careers/index.astro) | 面向大模型预训练工程师、Agent 应用工程师、Agent Harness 工程师、Agent Infra 工程师、大模型数据工程师、大模型后训练工程师、强化学习工程师、大模型算法研究员、多模态算法工程师、AI Infra 工程师、推理优化工程师、RAG 与搜索算法工程师、AI 评估与安全工程师、对齐与可解释性研究员与具身智能算法工程师的十五份完整职业指南：能力模型、知识树、演进、先修图、多条路线、能力矩阵、36 道面试题与研究前沿 |
+| [研究资料](src/data/knowledge/sources.json) | 1,704 条可追溯的课程、原始论文、综述、教材、技术报告、官方文档、法条与治理标准 |
 | [工程实践](src/content/docs/practice/) | 从零训练小型 GPT、构建可恢复 Agent 两套 CPU 离线实验 |
 
 站点构建后从 `/learn/`、`/storylines/`、`/paths/`、`/careers/`、`/resources/`、`/coverage/` 进入。覆盖与缺口报告见 [coverage](src/pages/coverage.astro) 页面与 [docs/engineering/phase-4.md](docs/engineering/phase-4.md)。
@@ -61,6 +61,7 @@ npm run preview
 | [29 RAG 与搜索算法工程师职业指南](docs/design/29-rag-search-career-guide.md) | RAG 与搜索算法工程师指南的数据模型、页面结构、能力模型、知识缺口补齐与验收方式 |
 | [30 AI 评估与安全工程师职业指南](docs/design/30-eval-safety-career-guide.md) | AI 评估与安全工程师指南的数据模型、页面结构、能力模型、知识缺口补齐与验收方式 |
 | [31 对齐与可解释性研究员职业指南](docs/design/31-alignment-researcher-career-guide.md) | 对齐与可解释性研究员指南的数据模型、页面结构、能力模型、知识缺口补齐与验收方式 |
+| [32 具身智能算法工程师职业指南](docs/design/32-embodied-ai-engineer-career-guide.md) | 具身智能算法工程师指南的数据模型、页面结构、能力模型、知识缺口补齐与验收方式 |
 | [大模型算法研究员职业指南验收报告](docs/careers/researcher/final-report.md) | 覆盖清单、验收证据、真实缺口、后续维护与维护规则 |
 | [多模态算法工程师职业指南验收报告](docs/careers/multimodal-engineer/final-report.md) | 覆盖清单、验收证据、真实缺口、后续维护与维护规则 |
 | [AI Infra 工程师职业指南验收报告](docs/careers/ai-infra-engineer/final-report.md) | 覆盖清单、验收证据、真实缺口、后续维护与维护规则 |
@@ -68,6 +69,7 @@ npm run preview
 | [RAG 与搜索算法工程师职业指南验收报告](docs/careers/rag-search-engineer/final-report.md) | 覆盖清单、验收证据、真实缺口、后续维护与维护规则 |
 | [AI 评估与安全工程师职业指南验收报告](docs/careers/eval-safety-engineer/final-report.md) | 覆盖清单、验收证据、真实缺口、后续维护与维护规则 |
 | [对齐与可解释性研究员职业指南验收报告](docs/careers/alignment-researcher/final-report.md) | 覆盖清单、验收证据、真实缺口、后续维护与维护规则 |
+| [具身智能算法工程师职业指南验收报告](docs/careers/embodied-ai-engineer/final-report.md) | 覆盖清单、验收证据、真实缺口、后续维护与维护规则 |
 | [强化学习工程师职业指南验收报告](docs/careers/rl-engineer/final-report.md) | 覆盖清单、验收证据、真实缺口、后续维护与维护规则 |
 | [大模型后训练工程师职业指南验收报告](docs/careers/posttrain-engineer/final-report.md) | 覆盖清单、验收证据、真实缺口、后续维护与 87 端口部署 |
 | [大模型数据工程师职业指南验收报告](docs/careers/data-engineer/final-report.md) | 覆盖清单、验收证据、真实缺口、后续维护与 87 端口部署 |

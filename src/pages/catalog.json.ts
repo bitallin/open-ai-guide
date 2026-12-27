@@ -18,6 +18,7 @@ import { careerHref as inferenceCareerHref, learning as inferenceLearning, profi
 import { careerHref as ragCareerHref, learning as ragLearning, profile as ragProfile, sections as ragCareerSections } from '../lib/careers-rag'
 import { careerHref as evalCareerHref, learning as evalLearning, profile as evalProfile, sections as evalCareerSections } from '../lib/careers-evalsafety'
 import { careerHref as alignmentCareerHref, learning as alignmentLearning, profile as alignmentProfile, sections as alignmentCareerSections } from '../lib/careers-alignment'
+import { careerHref as embodiedCareerHref, learning as embodiedLearning, profile as embodiedProfile, sections as embodiedCareerSections } from '../lib/careers-embodied-ai'
 
 export async function GET() {
   const report = validateKnowledge()
@@ -194,6 +195,17 @@ export async function GET() {
         ? [section.title, '对齐与可解释性 ' + section.short, alignmentProfile.title + ' ' + section.title]
         : ['对齐与可解释性研究员', '对齐研究员', '可解释性研究员', 'Alignment Researcher', 'Interpretability Researcher', 'Alignment and Interpretability Researcher', '对齐与可解释性研究', '职业指南', ...alignmentProfile.responsibility.slice(0, 3)],
       stages: section.slug ? undefined : alignmentLearning.stages.map((s) => s.id),
+    })),
+    ...embodiedCareerSections.map((section) => ({
+      uid: section.slug ? 'career.embodied.' + section.slug : 'career.embodied',
+      title: section.slug ? embodiedProfile.title + ' · ' + section.title : embodiedProfile.title + ' · 职业指南',
+      href: embodiedCareerHref(section.slug),
+      kind: '职业指南',
+      summary: section.question,
+      aliases: section.slug
+        ? [section.title, '具身智能 ' + section.short, embodiedProfile.title + ' ' + section.title]
+        : ['具身智能算法工程师', '具身智能工程师', 'Embodied AI Engineer', 'Robot Learning Engineer', 'Embodied AI', 'VLA Engineer', '具身智能', '机器人学习', '职业指南', ...embodiedProfile.responsibility.slice(0, 3)],
+      stages: section.slug ? undefined : embodiedLearning.stages.map((s) => s.id),
     })),
     ...docs.map(({ id, data: d }) => {
       if (!d.reviewed || !d.uid || !d.description) throw Error('Missing publication fields: ' + id)

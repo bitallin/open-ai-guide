@@ -1,14 +1,14 @@
 # 「大语言模型核心」知识覆盖矩阵
 
-> 由 `node scripts/theory-report.mjs --write-coverage` 于 2026-12-26 生成。状态以 handbook 内容文件与结构检查为准；独立审读与构建验收见 docs/core-theory/qa-log.md。
+> 由 `node scripts/theory-report.mjs --write-coverage` 于 2026-12-27 生成。状态以 handbook 内容文件与结构检查为准；独立审读与构建验收见 docs/core-theory/qa-log.md。
 
 ## 总览
 
 - 领域总览：已完成
 - 方向导论：7 / 7
-- 主题导论：61 / 61
-- 知识单元正文：268 / 268
-- 正文字符数（非空白）：4,291,891
+- 主题导论：63 / 63
+- 知识单元正文：277 / 277
+- 正文字符数（非空白）：4,371,480
 - 报告问题数：0
 
 ## 分方向覆盖
@@ -21,7 +21,7 @@
 | 后训练与对齐（core.posttrain） | 8/8 | 36/36 | 36 |
 | 强化学习与大模型强化学习（core.rl） | 10/10 | 45/45 | 45 |
 | 推理能力与 Test-Time Scaling（core.reasoning） | 8/8 | 33/33 | 33 |
-| 多模态与生成模型（core.mm） | 9/9 | 41/41 | 41 |
+| 多模态与生成模型（core.mm） | 11/11 | 50/50 | 50 |
 
 ## 逐主题与单元
 
@@ -700,7 +700,7 @@
 
 ### 具身智能与端侧模型（core.mm.embodied）
 
-- 主题导论：完成（3812 字符）
+- 主题导论：完成（3292 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -708,6 +708,19 @@
 | 机器人数据、跨形态与泛化（core.mm.embodied.data） | complete | 7430 | 4358 |  |
 | 端侧与手机端多模态模型（core.mm.embodied.edge） | complete | 7877 | 3838 |  |
 | 实时控制、安全与评测挑战（core.mm.embodied.challenges） | complete | 17526 | 9230 |  |
+| 生成式动作策略：扩散、ACT 与流匹配（core.mm.embodied.policy） | complete | 7661 | 3725 |  |
+| 灵巧操作、触觉与接触丰富控制（core.mm.embodied.contact） | complete | 7485 | 4123 |  |
+| 腿足运动、全身控制与移动操作（core.mm.embodied.locomotion） | complete | 7908 | 4078 |  |
+
+### 机器人物理控制、世界模型与安全（core.mm.robot）
+
+- 主题导论：完成（3034 字符）
+
+| 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
+| --- | --- | ---: | ---: | --- |
+| 具身世界模型、预测与规划（core.mm.robot.world） | complete | 8980 | 4265 |  |
+| Sim-to-Real：系统辨识、域随机化与数字孪生（core.mm.robot.sim2real） | complete | 9298 | 4521 |  |
+| 物理安全、约束控制与人机协作（core.mm.robot.safety） | complete | 9147 | 4312 |  |
 
 ### 多模态评估、偏差与安全（core.mm.eval）
 
@@ -719,4 +732,14 @@
 | 物体幻觉与视觉错觉诊断（core.mm.eval.halluc） | complete | 16549 | 8826 |  |
 | 偏差、公平与分布失衡（core.mm.eval.bias） | complete | 14743 | 7944 |  |
 | 多模态安全、越狱与评估陷阱（core.mm.eval.safety） | complete | 15576 | 8266 |  |
+
+### 3D 视觉、几何重建与空间场景（core.mm.3d）
+
+- 主题导论：完成（2710 字符）
+
+| 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
+| --- | --- | ---: | ---: | --- |
+| 多视图几何、相机模型与机器人标定（core.mm.3d.geometry） | complete | 7438 | 3711 |  |
+| 深度估计、位姿跟踪、SLAM 与占用地图（core.mm.3d.slam） | complete | 7971 | 3960 |  |
+| 场景表示、开放词汇三维感知与仿真就绪资产（core.mm.3d.scene） | complete | 8155 | 4129 |  |
 

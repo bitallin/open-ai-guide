@@ -1,0 +1,122 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { frontier, careerHref, sourceById, capabilityById, topicTitle, profile, sections } from '../../../lib/careers-embodied-ai'
+import { url, topicHref } from '../../../lib/knowledge'
+const statusClass: Record<string, string> = { mainstream: 'st-main', pilot: 'st-pilot', watch: 'st-watch' }
+const counts = {
+  mainstream: frontier.frontier.filter((f) => f.status === 'mainstream').length,
+  pilot: frontier.frontier.filter((f) => f.status === 'pilot').length,
+  watch: frontier.frontier.filter((f) => f.status === 'watch').length,
+}
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/embodied/'), pathLabel: '岗位路径卡 · embodied' }
+---
+
+<Shell title="具身智能算法工程师研究前沿" description="2025–2026 具身智能算法前沿：VLA 基础模型/跨形态后训练、生成式动作与实时动作块、灵巧/触觉、人形全身控制、Sim-to-Real/数字孪生、世界模型/视频预训练、数据引擎/飞轮、物理安全/人机协作、端侧推理与真机/现场评估/治理。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: '具身智能算法工程师', href: careerHref() }, { label: '研究前沿' },
+    ]} />
+    <CareerNav active="frontier" {...nav} />
+    <CareerMeta section="frontier" eyebrow="具身智能算法工程师 · 职业指南" updated={profile.updated} href={careerHref} title="研究前沿：把论文、技术报告与系统公告变成可检验的判断" lead={frontier.thesis} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>10 个前沿专题</h2><small>主流验证 {counts.mainstream} · 规模试点 {counts.pilot} · 观察探索 {counts.watch}</small></div>
+      <div class="career-frontier-legend">
+        <span class="status-pill st-main">主流</span><span>已有大规模生产/开放验证，进入常规决策。</span>
+        <span class="status-pill st-pilot">规模试点</span><span>有前景证据，但需在团队负载下验证收益/风险。</span>
+        <span class="status-pill st-watch">观察</span><span>早期或替代路线，保持低成本学习与试点。</span>
+      </div>
+      <div class="career-frontier-grid">
+        {frontier.frontier.map((f, i) => (
+          <article class="career-frontier-card" id={f.id}>
+            <header>
+              <span class="career-frontier-num">{String(i + 1).padStart(2, '0')}</span>
+              <div><h2>{f.title}</h2><span class={`status-pill ${statusClass[f.status]}`}>{f.statusLabel}</span></div>
+            </header>
+            <p class="career-frontier-q">{f.question}</p>
+            <div class="career-frontier-block">
+              <h3>发生了什么</h3>
+              <p>{f.whatChanged}</p>
+            </div>
+            <div class="career-frontier-block">
+              <h3>证据</h3>
+              <ul class="career-evidence-list">
+                {f.evidence.map((e) => (
+                  <li><a href={url('resources/#source-' + e.source)}>{sourceById.get(e.source)?.title ?? e.source}</a><span>{sourceById.get(e.source)?.year}</span><p>{e.claim}</p></li>
+                ))}
+              </ul>
+            </div>
+            <div class="career-frontier-two">
+              <div>
+                <h3>对岗位意味着什么</h3>
+                <ul>{f.implications.map((x) => <li>{x}</li>)}</ul>
+              </div>
+              <div>
+                <h3>开放问题</h3>
+                <ul>{f.openQuestions.map((x) => <li>{x}</li>)}</ul>
+              </div>
+            </div>
+            <div class="career-frontier-two">
+              <div>
+                <h3>观察信号</h3>
+                <ul>{f.signals.map((x) => <li>{x}</li>)}</ul>
+              </div>
+              <div>
+                <h3>上手练习</h3>
+                <ul>{f.practice.map((x) => <li>{x}</li>)}</ul>
+              </div>
+            </div>
+            <div class="chip-row" data-pagefind-ignore>
+              {f.topics.map((t) => <a href={topicHref(t)}>{topicTitle(t)}</a>)}
+            </div>
+            <div class="chip-row" data-pagefind-ignore>
+              {f.capabilities.map((id) => <a href={careerHref('competency') + '#cap-' + id}>{id.replace('EAI-', '')} {capabilityById.get(id)?.title}</a>)}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>持续学习回路</h2><small>每季度跑一遍，而不是收藏链接</small></div>
+      <ol class="career-flow">
+        {frontier.learningLoop.map((x, i) => (
+          <li>
+            <div class="career-flow-head"><span>{String(i + 1).padStart(2, '0')}</span><h3>{x.step}</h3></div>
+            <p>{x.detail}</p>
+            <p class="career-signal"><strong>产出</strong> {x.output}</p>
+          </li>
+        ))}
+      </ol>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>信息源</th><th>重点</th><th>节奏</th></tr></thead>
+          <tbody>
+            {frontier.sourceTracks.map((t) => (
+              <tr><th scope="row">{t.name}</th><td>{t.items}</td><td>{t.cadence}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section career-callout">
+      <div class="section-head"><h2>技术判断的五个问题</h2><small>读任何具身模型/控制/仿真/评测论文、技术报告、模型/系统卡或安全框架前先问</small></div>
+      <ol class="career-numbered">
+        <li><span>01</span><p>它解决的是任务/ODD、感知/数据、模仿/RL/接触、VLA/世界模型、仿真/实时、评测还是物理安全/治理问题？构念、物理/系统假设、竞争解释与不能外推的 ODD/本体/场景是否写清？</p></li>
+        <li><span>02</span><p>证据来自哪些机器人/本体/任务/场景/站点/人员/仿真器版本？是否有强基线、配对真机-仿真、留出本体/物体/时间、多 seed、预算/算力匹配、统计区间与失败/负结果；是否区分仿真内拟合、真机闭环与现场安全？</p></li>
+        <li><span>03</span><p>收益是否落在可检验的真机/闭环能力上（成功率/恢复/干预、接触力/滑移/损伤、仿真-真机差距、尾延迟/观测年龄、能耗/成本、安全/近失/PPV），而不是只换模型名、渲染/视频或新 benchmark 排名？</p></li>
+        <li><span>04</span><p>采用它会引入哪些失效/攻击面（标定/时钟漂移、多峰/奖励黑客/仿真伪影、负迁移、动作块开环、尾延迟/过载、安全过滤无解/误报漏报、人机协作风险、隐私/许可/双重用途）以及成本/运维/审计复杂度？出问题时能否降级/限制/回滚/独立复核？</p></li>
+        <li><span>05</span><p>什么证据（真机/新本体/现场失败、仿真-真机差距扩大、尾延迟/安全事件/近失、持续人工接管、负迁移/性能回退、独立复现失败或合规/伦理问题）会让你停止/降级/限制？哪些独立复评/安全案例/灰度/治理结果才允许扩大部署？</p></li>
+      </ol>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('evolution')}>技术演进</a> <a href={careerHref('interview')}>面试体系</a> <a href={url('resources/')}>研究资料库</a>
+    </aside>
+  </div>
+</Shell>

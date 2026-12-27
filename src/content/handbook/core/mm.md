@@ -13,9 +13,9 @@ status: published
 
 本方向要求读者建立多模态系统思维：能把一个多模态模型拆成编码器、连接器/对齐器、语言/生成骨干、解码器与训练数据/目标；解释 ViT/任意分辨率/register token、CLIP/SigLIP、Flamingo/Q-Former/LLaVA、Whisper/音频 codec/实时语音、视频时空建模、DDPM/LDM/DiT/流匹配、统一 token/混合架构、VLA/端侧模型与评估安全；估算视觉/音频/视频 token 与显存/延迟成本；识别幻觉、偏差、基准饱和与安全风险。学完后，你应能比较不同路线（对比 vs 生成、扩散 vs AR、统一 vs 模块化）的假设与代价，并为给定任务设计数据/架构/评估方案。
 
-## 知识树：九个主题的分工
+## 知识树：十一个主题的分工
 
-本方向现有 9 个主题、36 个知识单元：
+本方向现有 11 个主题、45 个知识单元：
 
 1. [视觉表征与编码](topic:core.mm.vision)——ViT、任意分辨率/纵横比（NaViT/Qwen2-VL）、register token、视觉 token 数量/语义/成本；理解视觉编码是 VLM 感知上限。
 2. [对比学习与跨模态对齐](topic:core.mm.alignment)——InfoNCE/CLIP、ALIGN 噪声数据规模化、SigLIP sigmoid、对比目标的组合/否定/细粒度关系局限。
@@ -24,10 +24,12 @@ status: published
 5. [视频理解与生成](topic:core.mm.video)——VideoMAE/长视频 LLM、3D 时空扩散（VDM/CogVideoX）、离散 token 自回归、Sora 时空 patch 扩散 Transformer、VBench 分解评估。
 6. [扩散、流匹配与生成模型](topic:core.mm.generation)——DDPM、LDM 潜空间+交叉注意力、DiT、Rectified Flow/流匹配、CFG、少步蒸馏；连续生成主配方。
 7. [统一多模态与任意到任意](topic:core.mm.unified)——离散 token 早期融合（Chameleon/Emu3）、解耦视觉编码（Janus）、AR+扩散混合（Show-o/Transfusion）、模块化任意到任意（NExT-GPT/Unified-IO 2）。
-8. [具身智能与端侧模型](topic:core.mm.embodied)——VLA/RT-1/RT-2/OpenVLA/Octo/π0、跨形态机器人数据；端侧小模型（Phi-3/MobileLLM/MiniCPM-V/SmolVLM）延迟/内存/质量权衡。
-9. [多模态评估、偏差与安全](topic:core.mm.eval)——MMBench/MMMU 综合、POPE 物体幻觉、HallusionBench 语言幻觉/视觉错觉、Gender Shades 偏差、MM-SafetyBench 图像诱导有害输出；基准饱和/污染/裁判偏差。
+8. [3D 视觉、几何重建与空间场景](topic:core.mm.3d)——相机模型/多视图几何/手眼与时空标定、IMU 预积分与 VIO/SLAM、占用/TSDF 地图、NeRF/3DGS/开放词汇 3D 与仿真就绪资产。
+9. [具身智能与端侧模型](topic:core.mm.embodied)——VLA/RT-1/RT-2/OpenVLA/Octo/π0、生成式动作（扩散/ACT/流匹配）、机器人数据与跨形态、灵巧操作/触觉、腿足全身控制、端侧小模型（Phi-3/MobileLLM/MiniCPM-V/SmolVLM）与实时闭环挑战。
+10. [机器人物理控制、世界模型与安全](topic:core.mm.robot)——潜空间/视频世界模型与 MPC/MPPI 规划、Sim-to-Real（系统辨识/域随机化/数字孪生）、CBF/运行时授权/人机协作与安全案例。
+11. [多模态评估、偏差与安全](topic:core.mm.eval)——MMBench/MMMU 综合、POPE 物体幻觉、HallusionBench 语言幻觉/视觉错觉、Gender Shades 偏差、MM-SafetyBench 图像诱导有害输出；基准饱和/污染/裁判偏差。
 
-九个主题按“视觉编码 → 对齐 → VLM → 语音/视频 → 生成 → 统一模型 → 具身/端侧 → 评估安全”排列。唯一归属：视觉编码/token 在 1，对比对齐/CLIP 在 2，VLM 架构/指令微调在 3，语音/音频在 4，视频理解/生成在 5，图像扩散/流匹配在 6，统一模型融合策略在 7，VLA/端侧部署在 8，评估/幻觉/偏差/安全在 9；扩散/流匹配数学的连续理论在 [生成模型基础](topic:fnd.dl.diffusion)，语言离散扩散在 [扩散语言模型](topic:core.arch.diffusion)，注意力/Transformer 组件在 [Transformer 与模型架构](topic:core.arch.attention)。
+十一个主题按“视觉编码 → 对齐 → VLM → 语音/视频 → 生成 → 统一模型 → 3D 场景 → 具身/端侧 → 物理控制/安全 → 评估安全”排列。唯一归属：视觉编码/token 在 1，对比对齐/CLIP 在 2，VLM 架构/指令微调在 3，语音/音频在 4，视频理解/生成在 5，图像扩散/流匹配在 6，统一模型融合策略在 7，3D 几何/SLAM/场景表示在 8，VLA/动作策略/接触/运动/端侧部署在 9，世界模型/Sim-to-Real/物理安全在 10，评估/幻觉/偏差/安全在 11；扩散/流匹配数学的连续理论在 [生成模型基础](topic:fnd.dl.diffusion)，语言离散扩散在 [扩散语言模型](topic:core.arch.diffusion)，注意力/Transformer 组件在 [Transformer 与模型架构](topic:core.arch.attention)。
 
 ## 技术演进：从对比对齐到原生多模态与生成统一
 

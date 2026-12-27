@@ -205,7 +205,7 @@ test('AI Evaluation and Safety Engineer career guide pages are built, accessible
   const evolutionPage = load(readFileSync('dist/careers/eval-safety-engineer/evolution/index.html', 'utf8'))
   assert.equal(evolutionPage('.career-evolution > li').length, 6)
   const hub = load(readFileSync('dist/careers/index.html', 'utf8'))
-  assert.equal(hub('.career-role-card').length, 14)
+  assert.equal(hub('.career-role-card').length, 15)
   const path = load(readFileSync('dist/paths/eval-safety/index.html', 'utf8'))
   assert.ok(path('main').text().includes('完整职业指南'))
 })
