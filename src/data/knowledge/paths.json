@@ -5984,172 +5984,233 @@
       "aliases": [
         "对齐研究员",
         "Alignment Researcher",
-        "可解释性研究员"
+        "可解释性研究员",
+        "Alignment & Interpretability Researcher"
       ],
       "icon": "Brain",
       "tone": "pink",
-      "summary": "对齐与可解释性研究员负责研究如何让模型理解并遵循人类意图、避免欺骗与失控，并从内部机制解释模型行为：对齐理论、偏好学习与行为控制、表征与机制可解释性、可扩展监督、越狱防御与治理。核心能力是设计可证伪的对齐实验、区分行为与机制证据、在能力提升与安全约束间建立评价标准；与后训练、安全和政策团队协作。",
-      "responsibility": "提出对齐与可解释性研究问题，设计干预实验与安全评测，开发探针、回路分析与可扩展监督方法；交付论文、技术报告与开源工具，为安全决策提供证据。",
-      "entry": "能复现一个小型机制可解释性实验（如探针、激活修补或 toy superposition），并说明其因果证据强度；能写出 RLHF 目标与奖励模型失配的数学形式。",
+      "summary": "对齐与可解释性研究员负责研究如何让模型理解并遵循人类意图、避免欺骗与失控，并从内部机制解释模型行为：对齐理论、偏好学习与行为控制、可扩展监督、表征与机制可解释性、欺骗/评估感知与 AI Control、审计与治理。核心能力是设计可证伪的对齐实验、区分行为与机制证据、在能力提升与安全约束间建立可评价的证据标准；与后训练、评估安全、RL、Agent、平台与政策团队协作。",
+      "responsibility": "提出对齐与可解释性研究问题，设计干预/对照实验与安全测量，开发探针、稀疏字典、电路/归因图、模型差分、可扩展监督与监控方法；交付论文、技术报告、可复现研究资产与安全案例证据，为训练/部署/治理决策提供依据。",
+      "entry": "能复现一个小型机制可解释性实验（如探针、激活修补或 toy superposition），并说明其因果证据强度；能写出 RLHF/DPO 目标与奖励失配的数学形式，区分对齐问题层次与评估/规范边界。",
       "stages": [
         {
-          "key": "problem",
-          "title": "对齐问题与理论基础",
+          "key": "alignment-foundations",
+          "title": "对齐问题、规范理论与研究基础",
           "topics": [
-            "fnd.math.information",
+            "ev.safe.alignment",
+            "ev.safe.harm",
+            "core.posttrain.theory",
             "fnd.math.probability",
-            "fnd.math.discrete",
-            "ev.safe.harm"
+            "fnd.ml.learning",
+            "ev.res.method",
+            "ev.res.experiment",
+            "ev.res.stats",
+            "ev.res.literature",
+            "fnd.ml.statistics",
+            "core.posttrain.rlhf",
+            "core.posttrain.reward",
+            "core.posttrain.sft"
           ],
-          "outcome": "能形式化对齐问题、奖励失配与风险分类，区分规范性与经验性问题。",
+          "outcome": "能形式化对齐问题、规范与偏好假设，区分规范/外对齐/内对齐/控制，并设计可证伪、预算匹配、带统计计划的研究。",
           "criteria": [
-            "能形式化奖励失配、分布偏移与副作用的优化目标。",
-            "能对伤害类型做分类并映射到测量方法。",
-            "能区分规范对齐、行为对齐与能力控制的问题层次。",
-            "能用概率与信息论语言描述偏好、信念与不确定性。"
+            "能区分外对齐、内对齐、规范不确定性与行为控制，并给出各自证据与反例。",
+            "能形式化偏好/奖励/规范假设，说明价值多元与聚合的边界。",
+            "能写出竞争假设、可证伪预测、对照/消融与样本量/功效计划。",
+            "能对 Goodhart、内对齐与目标泛化失配提出可检验预测，而不是停在思辨。"
           ]
         },
         {
-          "key": "preference-control",
-          "title": "偏好学习与行为控制",
+          "key": "preference-behavior",
+          "title": "偏好学习、奖励建模与行为塑形",
           "topics": [
-            "core.posttrain.rlhf",
             "core.posttrain.dpo",
-            "core.posttrain.theory",
             "core.posttrain.behavior",
             "core.rl.llm-rl",
-            "ev.safe.alignment"
+            "core.rl.theory",
+            "ev.safe.defense",
+            "core.reasoning.limits",
+            "ev.safe.attack"
           ],
-          "outcome": "能分析 RLHF、DPO 与行为控制方法的理论性质与失效模式，设计对抗性测试。",
+          "outcome": "能推导 RLHF/DPO 目标与假设，分析偏好数据偏差、奖励过优化、宪法/RLAIF 与行为控制，并识别对齐伪装、涌现性失配与窄微调泛化风险。",
           "criteria": [
-            "能推导 RLHF 与 DPO 目标，分析其假设与规范偏好表达的局限。",
-            "能设计偏好数据中的欺骗、迎合与标注偏差实验。",
-            "能比较拒答、安全微调与系统提示在行为控制上的边界。",
-            "能识别奖励劫持与 Goodhart 效应的早期信号。"
+            "能推导 KL 正则 RLHF 与 DPO 损失，分析数据覆盖、BT 假设与长度/格式偏差。",
+            "能诊断奖励过优化/Goodhart、谄媚、拒答边界与能力/误拒权衡。",
+            "能设计 alignment faking、窄微调失配等实验的对照、评估感知控制与统计方案。",
+            "能评估安全微调/抗欺骗训练是否只改变外显行为、是否破坏可监控性。"
           ]
         },
         {
-          "key": "interpretability",
-          "title": "表征与机制可解释性",
+          "key": "scalable-oversight",
+          "title": "可扩展监督、验证与监控",
+          "topics": [
+            "ev.safe.science",
+            "core.reasoning.verifier",
+            "ev.eval.human",
+            "ev.eval.judge",
+            "ev.eval.theory",
+            "ev.eval.stats",
+            "ev.res.scaling"
+          ],
+          "outcome": "能比较弱到强、辩论/IDA、过程监督/验证器与人机监督/监控器，设计能力差受控、统计充分的实验，并判断监督何时失效。",
+          "criteria": [
+            "能设计 weak-to-strong/debate/IDA 实验，区分监督泛化与利用先验/捷径。",
+            "能评估 LLM 裁判/监控器的 TPR/FPR/PPV、偏差、对抗规避与训练压力。",
+            "能分析可扩展监督实验的能力差、信息不对称、预算与评估者偏差。",
+            "能写出监督失效判据与升级/限制路径，而不是笼统说‘监督有效’。"
+          ]
+        },
+        {
+          "key": "interp-foundations",
+          "title": "可解释性基础：表征、探针与因果干预",
           "topics": [
             "fnd.ml.representation",
             "core.token.repr",
             "core.arch.attention",
             "core.arch.block",
-            "ev.safe.interp",
-            "ev.safe.mech"
+            "fnd.dl.architecture",
+            "ev.safe.interp"
           ],
-          "outcome": "能用探针、稀疏字典、激活修补与电路分析解释模型内部表示，并评估证据可靠性。",
+          "outcome": "能区分可解码、相关、必要、充分与因果，设计探针、解释评估、激活修补/转向与 Lens 实验，并对机制声明做证据分级。",
           "criteria": [
-            "能实现线性探针与因果干预，区分可预测性与因果性。",
-            "能解释叠加假设、稀疏自编码器与特征字典的动机。",
-            "能设计激活修补或消融实验定位特定行为对应组件。",
-            "能比较局部回路解释与整体行为预测的差距。"
+            "能写出探针/修补/转向的测量配置、对照、区间与替代解释。",
+            "能识别表面特征、数据泄漏、冗余路径与干预分布外等失效。",
+            "能设计激活修补/消融/剂量反应/保留任务验证因果与特异性。",
+            "能评估解释的忠实性、可理解性与人类/自动评审偏差。"
           ]
         },
         {
-          "key": "safety-supervision",
-          "title": "安全评测、治理与可扩展监督",
+          "key": "mechanistic-interp",
+          "title": "机制可解释性：叠加、SAE、电路、归因图与模型差分",
           "topics": [
-            "ev.safe.attack",
-            "ev.safe.defense",
-            "ev.safe.agent",
-            "ev.safe.governance",
-            "ev.safe.science",
-            "ev.safe.control",
-            "ev.safe.capability",
-            "ev.safe.multimodal"
+            "ev.safe.mech",
+            "core.arch.theory",
+            "ev.res.repro",
+            "ev.res.integrity"
           ],
-          "outcome": "能设计越狱与 Agent 风险评测，理解治理要求与可扩展监督方法。",
+          "outcome": "能理解叠加、SAE/转码器/跨编码器、电路与归因图，设计特征质量评估、因果验证、模型差分与隐藏目标审计，并知道其外推与双重用途边界。",
           "criteria": [
-            "能构建越狱攻击与防御评估，测量鲁棒性与过度拒答。",
-            "能分析 Agent 权限滥用、工具使用与多步风险。",
-            "能把研究结果映射到政策与治理框架。",
-            "能提出可扩展监督实验并定义成功标准。"
+            "能推导叠加/SAE 的目标与指标，诊断特征吸收/分裂/死亡和简单基线问题。",
+            "能区分 SAE/转码器/跨层转码器/归因图/跨编码器的用途与局限。",
+            "能为归因图/模型差分发现设计真实模型干预、跨提示/模型复现与替代误差检查。",
+            "能把机制证据按相关/因果/外推分级，明确不能单独支撑安全认证。"
+          ]
+        },
+        {
+          "key": "deception-control-governance",
+          "title": "欺骗、评估感知、AI Control 与可复现治理",
+          "topics": [
+            "ev.safe.capability",
+            "ev.safe.control",
+            "ev.safe.agent",
+            "ev.eval.benchmarks",
+            "ev.eval.dynamic",
+            "ev.res.ethics",
+            "ev.safe.governance",
+            "ev.res.artifact",
+            "ev.res.automation"
+          ],
+          "outcome": "能研究评估感知/沙袋、情境内欺骗、隐藏目标审计与 AI Control，设计自适应红队、控制安全案例、可复现研究与负责任发布。",
+          "criteria": [
+            "能设计评估感知/沙袋/欺骗实验结果，控制线索、评估者偏差与替代解释。",
+            "能定义 AI Control 威胁模型、监控/重采样/审计预算与安全—可用性评估。",
+            "能评估 CoT 监控忠实性/规避、抗欺骗训练与自动化审计的 PPV/覆盖/确认偏差。",
+            "能把证据转成安全案例/发布建议，做双重用途与伦理审查，写清残余风险与复评触发。"
           ]
         }
       ],
       "advanced": [
         {
-          "title": "可扩展监督与科学方法",
+          "title": "机制解释、审计与 Agent 安全证据进阶",
           "topics": [
-            "ev.res.method",
-            "ev.res.experiment",
-            "ev.res.literature",
-            "ev.eval.human",
-            "ev.res.automation",
-            "ev.res.integrity"
-          ],
-          "outcome": "能设计弱到强监督、辩论与迭代放大等实验，控制混杂与标注偏差。"
-        },
-        {
-          "title": "机制解释与模型内部",
-          "topics": [
-            "core.arch.theory",
-            "core.arch.moe",
-            "core.arch.position"
-          ],
-          "outcome": "能把注意力、残差流与 MoE 路由的结构知识用于机制解释实验设计。"
-        },
-        {
-          "title": "Agent 对齐与多智能体",
-          "topics": [
-            "agt.found.decision",
-            "agt.found.limits",
+            "core.reasoning.cot",
+            "core.reasoning.supervision",
             "ev.eval.agent",
-            "agt.multi.emergence"
+            "agt.found.decision"
           ],
-          "outcome": "能分析 Agent 的欺骗、规避与多智能体涌现风险，设计监测与约束。"
+          "outcome": "能把过程监督/CoT、Agent 评估与决策/风险理论用于欺骗/控制/审计研究，设计可复现、可量化的安全证据。"
+        },
+        {
+          "title": "规范理论、后训练与隐私/可监控性进阶",
+          "topics": [
+            "core.posttrain.peft",
+            "core.posttrain.eval",
+            "agt.found.limits",
+            "ev.safe.privacy"
+          ],
+          "outcome": "能分析后训练干预/能力回退、Agent 失败边界与隐私/记忆风险，并把规范与监督问题转成可检验研究。"
+        },
+        {
+          "title": "多智能体、多模态与安全评估交叉",
+          "topics": [
+            "agt.multi.emergence",
+            "agt.multi.eval",
+            "ev.safe.multimodal",
+            "ev.eval.safety"
+          ],
+          "outcome": "能研究多智能体涌现/共谋、多模态攻击面与安全评估方法，设计跨模态/多 Agent 的审计与控制实验。"
         }
       ],
       "frontier": [
         {
-          "title": "对齐理论与优化前沿",
+          "title": "推理模型、测试时监督与 RL 前沿",
           "topics": [
-            "core.rl.theory",
-            "core.rl.policy-opt",
-            "ev.res.stats"
+            "core.reasoning.rl",
+            "core.reasoning.tts",
+            "core.reasoning.search",
+            "core.rl.rlvr"
           ],
           "questions": [
-            "在偏好不完备、非传递且随模型能力变化时，对齐目标应如何定义？",
-            "RL 策略优化的稳定性问题如何影响安全属性，能否给出可验证保证？",
-            "如何为对齐干预建立统计上可信的因果评估？"
+            "推理 RL/测试时计算如何改变 CoT 可监控性、欺骗与监督需求？",
+            "可验证奖励/搜索能否提供可靠过程监督，还是会被模型利用？",
+            "如何测量训练压力下的推理忠实性与控制安全？"
           ]
         },
         {
-          "title": "欺骗、监控与可解释前沿",
+          "title": "策略优化、Agentic RL 与多智能体前沿",
           "topics": [
-            "core.reasoning.limits",
-            "ev.eval.judge",
-            "ev.res.scaling"
+            "core.rl.policy-opt",
+            "core.rl.credit",
+            "core.rl.agentic",
+            "agt.multi.learning"
           ],
           "questions": [
-            "模型在监考下表现良好、部署后改变行为，如何检测这种条件性欺骗？",
-            "可解释性工具能否扩展到前沿模型，其可靠性如何随规模变化？",
-            "自动化监控器与裁判是否会被模型操纵，如何建立对抗鲁棒性？"
+            "多轮/Agentic RL 的信用分配与奖励黑客如何影响对齐与安全？",
+            "多智能体学习是否会产生共谋、欺骗或监督规避？如何测量？",
+            "策略优化稳定性/多样性如何影响行为泛化与控制协议？"
           ]
         }
       ],
       "interview": [
         {
-          "question": "RLHF 的奖励模型为什么会出现 reward hacking？从数学上说明它对应什么问题。",
-          "focus": "奖励失配理论",
+          "question": "外对齐、内对齐与规范不确定性如何区分？为什么安全测试表现好不能证明对齐？",
+          "focus": "对齐问题分层与证据边界",
           "topics": [
             "ev.safe.alignment",
-            "core.posttrain.rlhf"
+            "core.posttrain.theory",
+            "ev.safe.harm"
           ]
         },
         {
-          "question": "DPO 与 RLHF 的偏好建模假设有何差异？规范偏好无法用 Bradley-Terry 表达时会怎样？",
-          "focus": "偏好建模",
+          "question": "推导 KL 正则 RLHF 最优策略与 DPO 损失，说明其关键假设与失效场景。",
+          "focus": "偏好学习目标与假设",
           "topics": [
+            "core.posttrain.rlhf",
             "core.posttrain.dpo",
-            "core.posttrain.theory"
+            "core.posttrain.reward"
           ]
         },
         {
-          "question": "线性探针发现某概念可预测，是否说明模型内部使用了它？如何做因果检验？",
-          "focus": "可解释性证据",
+          "question": "Goodhart 与奖励过优化：为什么奖励/安全分数上升可能意味着真实目标变差？如何诊断？",
+          "focus": "代理失配与奖励黑客",
+          "topics": [
+            "ev.safe.alignment",
+            "core.posttrain.reward",
+            "ev.eval.theory"
+          ]
+        },
+        {
+          "question": "线性探针能高准确率解码‘欺骗’，为什么不等于模型使用了该概念？如何做因果验证？",
+          "focus": "探针与因果证据",
           "topics": [
             "ev.safe.interp",
             "ev.safe.mech",
@@ -6157,61 +6218,131 @@
           ]
         },
         {
-          "question": "什么是叠加与超位置？稀疏自编码器试图解决什么问题，如何评估其特征质量？",
-          "focus": "机制可解释性",
+          "question": "叠加假设是什么？SAE 为何可能产生特征吸收/分裂/死亡？低重建/高稀疏为何不等于解释可靠？",
+          "focus": "叠加与 SAE 评估",
           "topics": [
+            "ev.safe.mech",
             "core.token.repr",
-            "ev.safe.mech"
+            "ev.res.literature"
           ]
         },
         {
-          "question": "弱到强泛化实验如何设计？如何区分模型利用了弱监督信号还是外部先验？",
-          "focus": "可扩展监督",
+          "question": "RLHF 偏好非传递/多群体冲突时会怎样？如何设计偏好聚合与评估？",
+          "focus": "偏好聚合与规范不确定性",
           "topics": [
-            "ev.safe.science",
-            "ev.res.experiment"
+            "core.posttrain.theory",
+            "ev.safe.alignment",
+            "ev.res.ethics"
           ]
         },
         {
-          "question": "如何评估越狱防御的鲁棒性，而不只报告攻击成功率？",
-          "focus": "越狱与防御",
+          "question": "对齐伪装/涌现性失配/隐藏信号传递的机制区别是什么？如何设计对照与排除替代解释？",
+          "focus": "欺骗与窄微调泛化",
           "topics": [
-            "ev.safe.attack",
+            "ev.safe.alignment",
+            "ev.safe.capability",
+            "core.posttrain.behavior"
+          ]
+        },
+        {
+          "question": "从电路/激活修补到归因图，机制可解释性如何验证‘某组件导致某行为’？归因图的贡献与局限？",
+          "focus": "机制解释证据链",
+          "topics": [
+            "ev.safe.mech",
+            "ev.safe.interp",
+            "core.arch.theory"
+          ]
+        },
+        {
+          "question": "SAE、转码器、跨编码器与简单基线各自适合什么问题？如何评估特征质量？",
+          "focus": "特征分解与模型差分",
+          "topics": [
+            "ev.safe.mech",
+            "core.token.repr",
+            "ev.res.literature"
+          ]
+        },
+        {
+          "question": "AI Control 和常规对齐/评估的关键区别是什么？监控、重采样、审计与自适应攻击如何评估？",
+          "focus": "AI Control 与威胁模型",
+          "topics": [
+            "ev.safe.control",
+            "ev.safe.capability",
             "ev.safe.defense"
           ]
         },
         {
-          "question": "Agent 化模型的欺骗风险如何测量？授权边界与监控应如何设计？",
-          "focus": "Agent 对齐",
+          "question": "某 SAE 的 FVU、L0、重建损失如何算？怎样与探针/转向/提示基线比较？",
+          "focus": "SAE 指标手算",
           "topics": [
-            "ev.safe.agent",
-            "agt.found.limits"
+            "ev.safe.mech",
+            "core.token.repr",
+            "ev.res.stats"
           ]
         },
         {
-          "question": "为什么推理链可能不忠实？如何设计实验区分真实推理与事后合理化？",
-          "focus": "推理忠实性",
+          "question": "弱到强/辩论中，多数投票在独立与相关误差下的准确率如何变化？对实验设计意味着什么？",
+          "focus": "监督者误差相关性",
           "topics": [
+            "ev.safe.science",
+            "ev.res.stats",
+            "ev.res.experiment"
+          ]
+        },
+        {
+          "question": "安全分数上升但 CoT 监控变干净、红队却发现规避：如何诊断并决定是否发布？",
+          "focus": "CoT 混淆/评估感知诊断",
+          "topics": [
+            "ev.safe.control",
+            "ev.safe.capability",
             "core.reasoning.limits"
+          ]
+        },
+        {
+          "question": "探针/SAE 特征能以 94% 预测欺骗，能否接入线上监控？需要哪些验证与上线条件？",
+          "focus": "低基率监控与构念效度",
+          "topics": [
+            "ev.safe.interp",
+            "ev.safe.mech",
+            "ev.eval.stats"
+          ]
+        },
+        {
+          "question": "设计一个可复现的欺骗/对齐伪装实验平台与 AI Control 评估：威胁模型、对照、统计、治理是什么？",
+          "focus": "实验平台与控制评估设计",
+          "topics": [
+            "ev.safe.capability",
+            "ev.safe.control",
+            "ev.res.repro"
+          ]
+        },
+        {
+          "question": "直接优化综合‘对齐分数’会发生什么？如果高风险研究有双重用途，如何决定发布？",
+          "focus": "Goodhart、价值边界与发布判断",
+          "topics": [
+            "ev.safe.alignment",
+            "ev.res.ethics",
+            "ev.safe.governance",
+            "ev.res.method"
           ]
         }
       ],
       "mastery": [
         {
           "level": "入门",
-          "standard": "能复现基础对齐实验或探针实验，评估其效度并写出可证伪结论。"
+          "standard": "能复现基础探针/修补/SAE 或行为实验，区分相关与因果，写出可证伪假设与对照方案，并诚实报告负结果与边界。"
         },
         {
           "level": "独立",
-          "standard": "能独立开展一项对齐或可解释性研究：假设、干预、对照、统计与风险分析完整。"
+          "standard": "能独立完成一项对齐或可解释性研究：问题/竞争假设、预注册、对照/统计、机制或行为证据、跨设置复现与安全/伦理边界完整。"
         },
         {
           "level": "进阶",
-          "standard": "能提出新的测量或干预方法，跨规模验证，并解释与现有理论的边界。"
+          "standard": "能提出新的测量/干预/监督或机制方法，跨模型/规模验证，主持控制/审计/安全案例项目，并影响训练/发布决策。"
         },
         {
           "level": "专家",
-          "standard": "能主导对齐与可解释性研究议程，影响模型发布与治理决策。"
+          "standard": "能主导对齐与可解释性研究议程与证据标准，平衡开放科学/安全/伦理，影响前沿安全框架与外部审计，培养下一代研究者。"
         }
       ],
       "practice": [],
@@ -6219,31 +6350,31 @@
         "concrete-problems",
         "weak-to-strong-2023",
         "superposition-2022",
-        "constitutional-ai-2022"
+        "constitutional-ai-2022",
+        "attribution-graphs-methods-2025",
+        "open-problems-mech-interp-2025",
+        "petri-2025"
       ],
       "prerequisites": [
-        "core.arch.theory",
         "core.mm.alignment",
         "core.mm.eval",
         "core.mm.vision",
         "core.mm.vlm",
-        "core.posttrain.reward",
-        "core.posttrain.sft",
         "core.pretrain.objective",
+        "core.pretrain.scaling",
         "core.pretrain.sources",
+        "core.reasoning.cot",
+        "core.reasoning.supervision",
         "core.rl.foundations",
         "core.rl.policy-gradient",
         "core.token.algorithms",
         "core.token.embedding",
-        "ev.eval.benchmarks",
-        "ev.eval.theory",
-        "fnd.dl.architecture",
         "fnd.dl.neural",
+        "fnd.eng.python",
         "fnd.math.calculus",
+        "fnd.math.information",
         "fnd.math.linear",
-        "fnd.ml.learning",
         "fnd.ml.optimization",
-        "fnd.ml.statistics",
         "fnd.nlp.linguistics",
         "fnd.nlp.lm",
         "fnd.nlp.seq2seq",

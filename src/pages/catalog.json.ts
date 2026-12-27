@@ -17,6 +17,7 @@ import { careerHref as aiInfraCareerHref, learning as aiInfraLearning, profile a
 import { careerHref as inferenceCareerHref, learning as inferenceLearning, profile as inferenceProfile, sections as inferenceCareerSections } from '../lib/careers-inference'
 import { careerHref as ragCareerHref, learning as ragLearning, profile as ragProfile, sections as ragCareerSections } from '../lib/careers-rag'
 import { careerHref as evalCareerHref, learning as evalLearning, profile as evalProfile, sections as evalCareerSections } from '../lib/careers-evalsafety'
+import { careerHref as alignmentCareerHref, learning as alignmentLearning, profile as alignmentProfile, sections as alignmentCareerSections } from '../lib/careers-alignment'
 
 export async function GET() {
   const report = validateKnowledge()
@@ -182,6 +183,17 @@ export async function GET() {
         ? [section.title, 'AI 评估与安全 ' + section.short, evalProfile.title + ' ' + section.title]
         : ['AI 评估与安全工程师', '评估工程师', 'AI Safety Engineer', 'Eval Engineer', 'Evaluations Engineer', 'AI Evaluations Engineer', 'Safety Evaluations Engineer', 'AI 安全工程师', '红队工程师', 'Safeguards Engineer', '评估与安全工程师', 'AI Evaluation and Safety Engineer', '职业指南', ...evalProfile.responsibility.slice(0, 3)],
       stages: section.slug ? undefined : evalLearning.stages.map((s) => s.id),
+    })),
+    ...alignmentCareerSections.map((section) => ({
+      uid: section.slug ? 'career.alignment.' + section.slug : 'career.alignment',
+      title: section.slug ? alignmentProfile.title + ' · ' + section.title : alignmentProfile.title + ' · 职业指南',
+      href: alignmentCareerHref(section.slug),
+      kind: '职业指南',
+      summary: section.question,
+      aliases: section.slug
+        ? [section.title, '对齐与可解释性 ' + section.short, alignmentProfile.title + ' ' + section.title]
+        : ['对齐与可解释性研究员', '对齐研究员', '可解释性研究员', 'Alignment Researcher', 'Interpretability Researcher', 'Alignment and Interpretability Researcher', '对齐与可解释性研究', '职业指南', ...alignmentProfile.responsibility.slice(0, 3)],
+      stages: section.slug ? undefined : alignmentLearning.stages.map((s) => s.id),
     })),
     ...docs.map(({ id, data: d }) => {
       if (!d.reviewed || !d.uid || !d.description) throw Error('Missing publication fields: ' + id)

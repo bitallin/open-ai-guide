@@ -302,13 +302,13 @@ Agent 智能体  /learn/agents/
     ev.safe.attack 越狱、注入与对抗攻击 · 4 单元  ← core.posttrain.behavior
     ev.safe.defense 防御、红队与系统卡 · 6 单元  ← ev.safe.attack、ev.safe.alignment
     ev.safe.privacy 隐私、记忆与数据保护 · 5 单元  ← core.pretrain.dedup、fnd.ml.statistics
-    ev.safe.interp 可解释性方法与探测 · 5 单元  ← core.arch.attention、fnd.dl.neural
-    ev.safe.mech 机制可解释性与电路 · 5 单元  ← ev.safe.interp、core.arch.theory
+    ev.safe.interp 可解释性方法与探测 · 6 单元  ← core.arch.attention、fnd.dl.neural
+    ev.safe.mech 机制可解释性与电路 · 7 单元  ← ev.safe.interp、core.arch.theory
     ev.safe.agent Agent 安全与权限滥用 · 6 单元  ← ev.safe.attack
     ev.safe.governance 治理、法规与标准 · 5 单元  ← ev.safe.harm、core.posttrain.theory
     ev.safe.science 对齐科学与可扩展监督 · 5 单元  ← ev.safe.alignment、core.posttrain.rlhf
     ev.safe.control AI Control：抗颠覆的部署协议 · 5 单元  ← ev.safe.attack、ev.safe.defense、core.posttrain.behavior
-    ev.safe.capability 危险能力、评估感知与策略行为 · 4 单元  ← ev.safe.harm、ev.safe.alignment
+    ev.safe.capability 危险能力、评估感知与策略行为 · 5 单元  ← ev.safe.harm、ev.safe.alignment
     ev.safe.multimodal 多模态安全：视觉、音频与跨模态攻击 · 5 单元  ← ev.safe.attack、ev.safe.defense、core.mm.vlm
   科学研究方法与实验理论  #res
     ev.res.method 研究问题、假设与可证伪性 · 5 单元  ← fnd.ml.statistics

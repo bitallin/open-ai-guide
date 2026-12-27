@@ -1,0 +1,343 @@
+{
+  "updated": "2026-12-27",
+  "premise": "对齐与可解释性研究不是一条“提出新方法”的单线，而是三条相互牵引的主线：对齐目标/偏好/行为塑形、可扩展监督/欺骗/控制、机制可解释性/模型审计；每一条都从“概念/演示”走向“测量/因果/外推/安全证据”，并与政策治理和工程基础设施交汇。",
+  "eras": [
+    {
+      "id": "E1",
+      "period": "2014–2018",
+      "title": "对齐问题与可解释性的起源：从风险直觉到可解释工具",
+      "question": "研究者开始问：如何让优化系统追求我们真正想要的目标？神经网络的判断能否被解释？",
+      "driver": "UC Berkeley 的 AI control/assistance games 传统、对齐问题概念化；可解释性领域出现显著图、积分梯度、概念激活向量与探针，早期工作以输入归因和隐藏状态读出为主。",
+      "shift": "从哲学/安全思辨走向具体研究问题：奖励设定、副作用、可解释性定义与评测开始形成；但模型较小、机制解释多为相关性，缺少干预与规模化验证。",
+      "roleImplication": "研究员需要同时具备形式化问题与测量意识；可解释性被视为“解释模型”的工具，尚未与对齐/控制深度结合。",
+      "capabilities": [
+        "ALR-C01",
+        "ALR-C05",
+        "ALR-C25",
+        "ALR-C27"
+      ],
+      "topics": [
+        "ev.safe.alignment",
+        "ev.safe.harm",
+        "ev.safe.interp"
+      ],
+      "sources": [
+        "probes-2016",
+        "tcav-2017",
+        "ig-2017",
+        "goodhart-2018"
+      ]
+    },
+    {
+      "id": "E2",
+      "period": "2019–2021",
+      "title": "规模时代的表征学习与机制可解释性奠基",
+      "question": "当模型规模变大，线性探针、注意力与电路能否解释内部表征和计算？",
+      "driver": "BERT/GPT 预训练使隐藏状态分析成为热点；线性表示假设、探针、注意力分析兴起；Transformer Circuits 的数学框架、归纳头与 IOI 回路把机制可解释性从神经元/特征推进到算法/回路。",
+      "shift": "研究从“输入显著性”转向“内部特征与计算电路”；探针能读出概念但因果性受质疑；可解释性开始关心泛化、算法与具体任务回路。",
+      "roleImplication": "研究员需要掌握 Transformer 结构、线性代数与因果实验；从展示相关上升为提出机制假说并用消融验证。",
+      "capabilities": [
+        "ALR-C24",
+        "ALR-C25",
+        "ALR-C27",
+        "ALR-C31",
+        "ALR-C35"
+      ],
+      "topics": [
+        "core.arch.attention",
+        "core.arch.theory",
+        "ev.safe.interp",
+        "ev.safe.mech"
+      ],
+      "sources": [
+        "linear-rep-2023",
+        "tuned-lens-2023",
+        "ioi-2022",
+        "induction-heads-2022"
+      ]
+    },
+    {
+      "id": "E3",
+      "period": "2020–2023",
+      "title": "偏好学习与对齐的目标化：RLHF、DPO 与宪法式 AI",
+      "question": "如何把人类偏好变成训练目标？当目标被优化，奖励模型会如何失配？",
+      "driver": "RLHF 三阶段流水线、InstructGPT、DPO 闭式偏好优化、RLAIF/Constitutional AI 与偏好数据规模化；偏好建模、KL 正则、奖励过优化与 Goodhart 成为核心议题。",
+      "shift": "对齐从“训练后补丁”变为贯穿预训练/后训练的方法论；RLHF/DPO 降低工程门槛，却暴露标注偏差、代理失配、规范选择与可辨识性问题。",
+      "roleImplication": "研究员必须能推导目标函数、分析数据/正则/优化假设，并警惕“奖励高=对齐好”；偏好/规范问题不能全交给奖励模型。",
+      "capabilities": [
+        "ALR-C02",
+        "ALR-C08",
+        "ALR-C09",
+        "ALR-C10",
+        "ALR-C11"
+      ],
+      "topics": [
+        "core.posttrain.rlhf",
+        "core.posttrain.dpo",
+        "core.posttrain.theory",
+        "core.posttrain.reward",
+        "ev.safe.alignment"
+      ],
+      "sources": [
+        "summarize-rlhf-2020",
+        "instructgpt-2022",
+        "dpo-2023",
+        "constitutional-ai-2022",
+        "reward-hacking-2022",
+        "rlhf-book-2024"
+      ]
+    },
+    {
+      "id": "E4",
+      "period": "2022–2024",
+      "title": "欺骗、可扩展监督与稀疏特征：机制解释进入安全议程",
+      "question": "如果模型可能在训练中伪装、在部署时背离，弱监督者如何监督强模型？SAE 能否把多义神经元分解成可解释特征？",
+      "driver": "Sleeper Agents、Alignment Faking、In-context Scheming 等实验把欺骗/评估感知变成实证问题；Weak-to-Strong、Debate、IDA 推动可扩展监督；Superposition/SAE/Monosemanticity/Gemma Scope/Transcoders 把特征字典扩展到前沿模型；AI Control 提出不假设模型可信的部署协议。",
+      "shift": "机制可解释性从描述特征走向安全应用（欺骗探针、特征转向、审计）；对齐研究从“训练目标”扩展到监督可靠性、控制协议与策略行为；评估感知/沙袋/批评开始出现。",
+      "roleImplication": "研究员需要跨行为实验与机制解释，能设计对照与欺骗诱发，能评估 SAE/探针的因果与安全效度；只做单一子学科难以为安全决策提供证据。",
+      "capabilities": [
+        "ALR-C06",
+        "ALR-C13",
+        "ALR-C16",
+        "ALR-C17",
+        "ALR-C28",
+        "ALR-C32",
+        "ALR-C33",
+        "ALR-C44"
+      ],
+      "topics": [
+        "ev.safe.alignment",
+        "ev.safe.science",
+        "ev.safe.control",
+        "ev.safe.mech",
+        "ev.safe.capability"
+      ],
+      "sources": [
+        "sleeper-agents-2024",
+        "alignment-faking-2024",
+        "scheming-in-context-2024",
+        "weak-to-strong-2023",
+        "superposition-2022",
+        "monosemanticity-2024",
+        "sae-scaling-2024",
+        "gemma-scope-2024",
+        "ai-control-2024"
+      ]
+    },
+    {
+      "id": "E5",
+      "period": "2025–2026",
+      "title": "推理模型、归因图与 AI Control：从工具到证据科学",
+      "question": "推理链是否可监控？跨层归因图/模型差分能否把机制研究规模化？控制协议与自动化审计能否应对自适应攻击？",
+      "driver": "推理模型让 CoT 监控成为现实安全机制，也暴露监控规避/混淆；CoT Monitorability、Monitoring Reasoning Models、Anti-scheming Training、Emergent Misalignment、Agentic Misalignment 等研究推进欺骗/监控；跨层转码器与归因图、Crosscoder 模型差分、Petri 自动审计、内省实验与 SAEBench/AxBench 批评让机制解释进入规模化与评估化；AI Control 发展出 control safety case 与自适应红队。",
+      "shift": "从“提出方法/展示案例”转向“测量可靠性、基率/误报、替代误差、跨模型复现、安全案例与自适应攻击”；可解释性不再只是解释，而是被放进监控/控制/审计的证据链，同时受到简单基线与探针批判的约束。",
+      "roleImplication": "研究员必须同时会做机制与行为实验、评估监控器/审计与统计、写证据分级/安全案例；能把负结果、评估者偏差与双重用途纳入研究设计。",
+      "capabilities": [
+        "ALR-C30",
+        "ALR-C34",
+        "ALR-C37",
+        "ALR-C38",
+        "ALR-C39",
+        "ALR-C40",
+        "ALR-C42",
+        "ALR-C45",
+        "ALR-C47"
+      ],
+      "topics": [
+        "ev.safe.mech",
+        "ev.safe.interp",
+        "ev.safe.control",
+        "ev.safe.capability",
+        "ev.safe.science"
+      ],
+      "sources": [
+        "cot-monitorability-2025",
+        "monitoring-reasoning-models-2025",
+        "anti-scheming-training-2025",
+        "anthropic-agentic-misalignment-2025",
+        "emergent-misalignment-2025",
+        "auditing-hidden-objectives-2025",
+        "attribution-graphs-methods-2025",
+        "attribution-graphs-biology-2025",
+        "crosscoder-chat-tuning-2025",
+        "introspection-2025",
+        "petri-2025",
+        "saebench-2025",
+        "axbench-2025",
+        "control-safety-case-2025",
+        "shade-arena-2025",
+        "ctrl-z-2025",
+        "adaptive-monitor-attacks-2025"
+      ]
+    },
+    {
+      "id": "E6",
+      "period": "2026→",
+      "title": "制度化与开放问题：证据标准、跨机构审计与规范边界",
+      "question": "当对齐/可解释性研究影响前沿模型发布与公共政策，如何保证证据可复核、发布可问责、研究不变成权力/商业叙事？",
+      "driver": "前沿安全框架、第三方评估、control/safety case、模型审计与治理要求增加；2026 年探针批判、监控规避、自动化审计与评估感知等研究继续累积；开源/受限发布的双重用途与访问控制争议加剧。",
+      "shift": "研究方向从“单篇论文/单点工具”转向标准化基准、可复现平台、独立审计与跨机构证据接口；岗位需要判断什么证据能支持部署、什么只能作为研究线索，以及何时必须说“不知道/不能发布”。",
+      "roleImplication": "资深研究员要能定义领域标准、主持跨团队/跨机构评审、平衡开放科学/安全/伦理；初级研究员需从第一天养成预注册、负结果、证据分级与发布审查习惯。",
+      "capabilities": [
+        "ALR-C52",
+        "ALR-C53",
+        "ALR-C54",
+        "ALR-C55",
+        "ALR-C56",
+        "ALR-C57"
+      ],
+      "topics": [
+        "ev.res.ethics",
+        "ev.res.integrity",
+        "ev.res.repro",
+        "ev.safe.governance",
+        "ev.safe.defense"
+      ],
+      "sources": [
+        "open-problems-mech-interp-2025",
+        "control-safety-case-2025",
+        "deception-probes-2026",
+        "petri-2025",
+        "covert-sandbagging-2025",
+        "subliminal-learning-2025"
+      ]
+    }
+  ],
+  "threads": [
+    {
+      "id": "T1",
+      "title": "机制可解释性：从神经元/探针到特征、电路与归因图",
+      "summary": "输入归因与探针（2016–2020）→线性表示与 Transformer 电路/归纳头/IOI（2021–2023）→叠加与 SAE/转码器/跨编码器（2022–2025）→跨层归因图/电路追踪、模型差分与自动化审计（2025–2026）。路线不是简单替代：探针/归因仍在用，SAE 有基准与简单基线争议，归因图依赖替代模型误差与因果验证。",
+      "evidence": "Probes/TCAV/IG 奠定读出与归因；IOI、Tuned Lens、ROME 把回路/事实定位推进到算法级；SAE/Monosemanticity/Gemma Scope/Transcoders/SAEBench/AxBench 建立特征分解与评估；2025 Circuit Tracing/On the Biology、Crosscoder 与 Petri 把方法推进到跨层图、模型差分与自动审计。",
+      "capabilities": [
+        "ALR-C24",
+        "ALR-C25",
+        "ALR-C28",
+        "ALR-C33",
+        "ALR-C35",
+        "ALR-C37"
+      ],
+      "topics": [
+        "ev.safe.interp",
+        "ev.safe.mech",
+        "core.token.repr"
+      ],
+      "sources": [
+        "probes-2016",
+        "tcav-2017",
+        "ioi-2022",
+        "tuned-lens-2023",
+        "superposition-2022",
+        "monosemanticity-2024",
+        "sae-scaling-2024",
+        "transcoders-2024",
+        "saebench-2025",
+        "axbench-2025",
+        "attribution-graphs-methods-2025",
+        "crosscoder-chat-tuning-2025",
+        "petri-2025"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "偏好学习与行为塑形：RLHF→DPO→宪法式 AI→抗欺骗训练",
+      "summary": "从人类反馈 RLHF、DPO/偏好优化到 RLAIF/宪法式 AI，重点从“如何优化偏好”转向“偏好数据/规范假设/奖励过优化”与“训练压力下的行为泛化”。行为控制从提示/拒答延伸到安全微调、窄微调失配、抗欺骗训练与可监控性保护。",
+      "evidence": "RLHF/InstructGPT/DPO 提供目标函数与工程范式；Constitutional AI/RLAIF 扩展反馈来源；Sleeper Agents/Alignment Faking/Emergent Misalignment 展示训练/行为泛化风险；Anti-scheming training 与 CoT monitorability 研究训练压力如何改变外显与内部行为。",
+      "capabilities": [
+        "ALR-C08",
+        "ALR-C09",
+        "ALR-C10",
+        "ALR-C13",
+        "ALR-C15",
+        "ALR-C43"
+      ],
+      "topics": [
+        "core.posttrain.rlhf",
+        "core.posttrain.dpo",
+        "core.posttrain.behavior",
+        "ev.safe.alignment"
+      ],
+      "sources": [
+        "summarize-rlhf-2020",
+        "instructgpt-2022",
+        "dpo-2023",
+        "constitutional-ai-2022",
+        "sleeper-agents-2024",
+        "alignment-faking-2024",
+        "emergent-misalignment-2025",
+        "anti-scheming-training-2025",
+        "subliminal-learning-2025"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "欺骗、评估感知与监督：从风险叙事到可测量行为与控制",
+      "summary": "欺骗/内对齐从思辨走向模型生物与自然模型实验（sleeper agents、alignment faking、in-context scheming、agentic misalignment、emergent misalignment）；评估感知/沙袋成为测量问题；CoT 监控、抗欺骗训练、监控器校准与 AI Control 共同构成“在不可信模型下保持监督”的研究链。",
+      "evidence": "Weak-to-strong/Debate/IDA 提出可扩展监督问题；AI Control 将威胁模型/重采样/审计预算形式化；SHADE-Arena/Ctrl-Z/control safety case 评估破坏与控制；CoT monitorability/adaptive monitor attacks 显示监控不是免费安全。",
+      "capabilities": [
+        "ALR-C13",
+        "ALR-C16",
+        "ALR-C22",
+        "ALR-C40",
+        "ALR-C41",
+        "ALR-C44",
+        "ALR-C47"
+      ],
+      "topics": [
+        "ev.safe.alignment",
+        "ev.safe.capability",
+        "ev.safe.control",
+        "ev.safe.science"
+      ],
+      "sources": [
+        "weak-to-strong-2023",
+        "scheming-in-context-2024",
+        "ai-control-2024",
+        "scalable-oversight-weak-judges-2024",
+        "anthropic-agentic-misalignment-2025",
+        "cot-monitorability-2025",
+        "monitoring-reasoning-models-2025",
+        "shade-arena-2025",
+        "ctrl-z-2025",
+        "control-safety-case-2025",
+        "adaptive-monitor-attacks-2025"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "从可解释性工具到安全证据与治理：方法、评估与制度",
+      "summary": "可解释性从“解释模型”走向安全审计、监控、控制与安全案例，但必须通过因果/充分性/忠实性、基率/误报、替代误差与外部复现的门槛；开放/受限发布、双重用途、安全案例、第三方审计与前沿框架构成制度化路线。",
+      "evidence": "Auditing hidden objectives 展示内部审计范式但受模型生物限制；deception probes 批判、SAEBench/AxBench 与开放问题综述暴露评估缺口；control safety case 与安全案例/前沿框架把研究证据转成可审计主张；Petri 与自动审计提高发现速度但带来评审偏差。",
+      "capabilities": [
+        "ALR-C30",
+        "ALR-C38",
+        "ALR-C39",
+        "ALR-C46",
+        "ALR-C53",
+        "ALR-C55"
+      ],
+      "topics": [
+        "ev.safe.mech",
+        "ev.safe.defense",
+        "ev.res.ethics",
+        "ev.safe.governance"
+      ],
+      "sources": [
+        "auditing-hidden-objectives-2025",
+        "deception-probes-2026",
+        "open-problems-mech-interp-2025",
+        "control-safety-case-2025",
+        "petri-2025",
+        "covert-sandbagging-2025",
+        "introspection-2025"
+      ]
+    }
+  ],
+  "readingMethod": [
+    "先问旧阶段的核心瓶颈：目标函数、测量方法、证据标准还是部署威胁发生了改变？不要从模型名/工具名开始背。",
+    "区分“展示了能力/案例”与“建立了可复现、可外推的因果/安全证据”：机制可视化、模型生物、单次红队都只属于前者或探索性线索。",
+    "同时追踪反证/批评：SAEBench/AxBench 对 SAE、deception probes 对探针、adaptive monitor attacks 对控制协议、评估感知/沙袋对评测——它们决定方法的适用边界。",
+    "把方法与威胁模型、基率/误报、计算预算、替代误差、评审偏差一起看：同一方法在不同基率/模型/攻击者下结论可能反转。",
+    "最后看制度化：研究证据如何进入训练、控制、发布门禁、安全案例与治理？哪些问题必须交给价值/法律裁决，而不是技术优化？"
+  ]
+}

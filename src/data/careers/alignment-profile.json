@@ -1,0 +1,720 @@
+{
+  "id": "alignment-researcher",
+  "slug": "alignment-researcher",
+  "title": "对齐与可解释性研究员",
+  "english": "Alignment & Interpretability Researcher",
+  "updated": "2026-12-27",
+  "status": "published",
+  "tagline": "把“模型为什么这样做、是否真的按人类意图行事、如何监督比我们更强的系统”变成可证伪的研究问题：用对齐理论、行为实验、机制解释与 AI Control，把解释线索升级为可复核的安全证据。",
+  "summary": "对齐与可解释性研究员对“在能力持续提升的条件下，我们能否理解、预测、监督并纠正模型行为”负责：从偏好学习与奖励失配、可扩展监督、欺骗与评估感知，到探针/SAE/电路/归因图等机制可解释性方法，再到 AI Control、模型审计与安全案例。核心产出不是一篇解释好看的案例或一张更大的特征图，而是可证伪的假设、对照严密的实验、区分相关/因果/外推的证据链，以及能影响训练、部署与治理决策的技术判断。",
+  "definition": "围绕对齐理论与机制可解释性提出并检验研究问题：形式化意图、规范、偏好与失配；设计偏好学习、可扩展监督、欺骗检测与控制协议实验；用探针、因果干预、稀疏字典、电路/归因图、模型差分与自动化审计理解内部机制；评估证据的效度、稳健性与外推边界，并与后训练、评估安全、政策治理团队协作把发现转为缓解与安全论证。",
+  "mission": "让“模型是否对齐、是否在隐藏、解释是否可信、监控是否可靠”的声明都附带假设、对照、效应量、基率与外推边界：既能在小模型上做严谨机制研究，也能说明它离前沿部署意味着什么；既拒绝把可视化/单次实验当安全证明，也拒绝把价值问题伪装成纯技术结论。",
+  "responsibility": [
+    "界定研究与决策问题：把“诚实性、欺骗、可监督性、权力寻求、评估感知、可解释性”拆成可操作构念、竞争假设、可证伪预测与适用边界，先问结论要支持什么训练/部署/治理决定。",
+    "建立对齐理论与形式化：分析外对齐/内对齐、规范不确定性、偏好聚合、Goodhart/规格博弈、mesa-optimization 与目标泛化失配，并推导现有目标的隐含假设与失效条件。",
+    "设计与分析行为实验：开展 RLHF/DPO/宪法 AI/安全微调、对抗压力测试、弱到强/辩论/IDA、欺骗与对齐伪装、涌现性失配等实验，控制混杂、预算与评估者偏差。",
+    "开展机制可解释性研究：设计探针、激活修补/转向、SAE/转码器/跨编码器、电路与归因图、Logit/Tuned Lens 与模型差分实验，区分可解码、被使用与因果作用。",
+    "评估监督与监控可靠性：测量 CoT 可监控性、监控器 PPV/误报漏报、监控规避与混谋、人类—AI 协同监督的边界，研究训练压力如何破坏可监控性。",
+    "研究 AI Control 与欺骗检测：构造威胁模型、控制评估与红队/审计方案，测试监控、重采样、审计预算、沙箱与破坏评估能否在自适应攻击下维持安全。",
+    "把证据转成安全论证：对机制/行为发现做证据分级、稳健性与外推评估，写研究备忘录、技术报告、安全案例章节与发布建议，明确残余风险与复评触发。",
+    "维护研究诚信与协作：预注册/版本化/可复现、负结果与不确定性披露、双重用途与伦理审查、同行评审与跨团队知识转移，培养正确的研究品味。"
+  ],
+  "scope": {
+    "owns": [
+      "对齐问题、构念、竞争假设与可证伪实验设计",
+      "对齐理论与偏好/监督/控制方法的形式化与比较",
+      "机制可解释性方法、因果证据与模型内部审计",
+      "欺骗、评估感知、对齐伪装与监控可靠性的研究与测量",
+      "AI Control 威胁模型、控制评估与研究型安全案例证据",
+      "研究可复现、证据分级、双重用途与发布边界判断"
+    ],
+    "collaborates": [
+      "与后训练/RL 团队把发现转为训练目标、数据、约束与抗欺骗训练",
+      "与 AI 评估与安全团队共建行为评测、红队、监控器校准与发布证据",
+      "与预训练/数据团队研究数据配方、预训练对齐与模型差分",
+      "与 Infra/平台团队建设可解释性、监控与审计基础设施",
+      "与政策、法务、治理和外部审计/研究者沟通证据边界与访问控制"
+    ],
+    "notOwns": [
+      "不拥有预训练/后训练/RL 算法的最终生产配方与训练系统 SLA",
+      "不替代评估与安全工程师的发布门禁、风险测量与合规裁决",
+      "不直接拥有生产护栏、权限、沙箱与事故响应系统",
+      "不提供可运行的越狱/规避/攻击配方或协助规避安全措施",
+      "不做最终法律意见、政策决定或价值裁决"
+    ]
+  },
+  "boundaries": [
+    {
+      "role": "预训练 / 后训练 / RL 工程师",
+      "theyOwn": "模型架构、训练数据与目标、SFT/RLHF/DPO/RLVR 等生产配方及训练系统效率。",
+      "alignmentOwns": "研究“某种训练/行为干预为什么有效或失效、会泛化到哪、是否破坏监督信号”，提出目标/数据/约束方案与机制假说，并用受控实验验证；不直接接管生产训练管线。",
+      "handoff": "可检验的对齐/监督方法、失效模式分析、训练目标/数据建议、机制与监控证据、风险与复评条件。",
+      "confusion": "把“对齐研究”当成调参/刷安全分数，或把单次安全微调成功当成对齐证明；忽略训练压力导致 CoT 混淆/奖励黑客。"
+    },
+    {
+      "role": "AI 评估与安全工程师",
+      "theyOwn": "构念与基准、统计测量、红队/安全评估、发布门禁、安全案例与合规证据。",
+      "alignmentOwns": "提出机制/行为解释与可扩展监督方法，提供对“为什么会失败/能否泛化”的研究证据；评估安全负责独立测量、置信区间、安全案例整合与发布决策接口。",
+      "handoff": "机制假说、实验协议与负结果、评分/监控器校准数据、控制评估设计、风险登记输入。",
+      "confusion": "把可解释性探针/归因图/单个案例当安全评估结论，或用评估分数替代机制理解；两者要区分“测到什么”与“为什么”。"
+    },
+    {
+      "role": "Agent / Harness 工程师",
+      "theyOwn": "Agent 执行循环、工具调用、上下文/记忆、权限边界、沙箱与可观测性实现。",
+      "alignmentOwns": "研究评估感知、长程欺骗、破坏、监控规避与多智能体共谋的机制与测量，设计控制协议/审计实验并评估其安全边界。",
+      "handoff": "威胁模型、审计种子与场景、控制评估结果、监控器失效模式、隐蔽副作用验证方法。",
+      "confusion": "把对齐研究提出的控制建议直接当生产架构，或把 Harness 的权限配置当成对齐证明；控制评估需对自适应攻击验证。"
+    },
+    {
+      "role": "AI Infra / 平台工程师",
+      "theyOwn": "算力、训练/推理引擎、激活与日志存储、评测/监控平台 SLA 与安全访问。",
+      "alignmentOwns": "定义研究所需的数据/激活接口、可复现实验协议、模型差分/归因分析的计算需求与访问控制，并评估平台简化造成的测量偏差。",
+      "handoff": "实验配置、数据/激活 schema、计算与存储预算、访问控制需求、可复现 manifest。",
+      "confusion": "以为可解释性研究只是“跑个脚本”，忽略大规模激活采集/存储/版本化成本；或为了效率牺牲可复现与盲法。"
+    },
+    {
+      "role": "政策 / 治理 / 法务团队",
+      "theyOwn": "法律合规、政策立场、风险框架与外部沟通、最终价值/责任裁决。",
+      "alignmentOwns": "提供技术证据、开放问题、证据强度与不确定性，区分经验性结论与规范判断，参与前沿安全框架与审计的技术接口。",
+      "handoff": "技术报告、证据分级、残余风险、开放问题清单、双重用途评估、可公开/需受限的边界。",
+      "confusion": "把政策文件当技术证明，或把技术实验外推成普遍法律结论；价值多元问题不能伪装成纯技术优化。"
+    },
+    {
+      "role": "产品 / 应用团队",
+      "theyOwn": "产品行为、提示/上下文策略、用户体验、业务目标与上线运营。",
+      "alignmentOwns": "研究行为塑形的边界、隐性副作用与评估感知，帮助区分“产品调优”与“对齐/安全机制”，评估产品实验的外部效度。",
+      "handoff": "行为失效模式、评估指标与边界、用户风险信号、可复现实验设计。",
+      "confusion": "把提示/上下文调优（如 Perplexity Model Behavior）当对齐研究；或将产品满意度当安全/对齐证据。"
+    },
+    {
+      "role": "外部研究者 / 独立审计者",
+      "theyOwn": "独立复现、外部评审、第三方评估、公共研究与政策建议。",
+      "alignmentOwns": "提供可复现资产、预注册/方法细节、访问模式与利益相关声明，回应反例与复现失败；支持独立监督而非挑选合作者。",
+      "handoff": "复现包、模型/数据/代码访问协议、不确定性与负结果、外部评审问题清单。",
+      "confusion": "把同行评审当安全认证，或把合作方宣传当独立证据；访问受限与双重用途需要在设计阶段处理。"
+    }
+  ],
+  "workflow": [
+    {
+      "id": "W1",
+      "title": "从现象与决策问题定义研究问题",
+      "question": "是哪种对齐/监督/机制现象？它要支持训练、部署、审计还是理论决定？现有证据缺什么，什么结果会改变判断？",
+      "deliverables": [
+        "问题与决策单",
+        "竞争假设与可证伪预测",
+        "构念操作化与边界"
+      ],
+      "capabilities": [
+        "ALR-C01",
+        "ALR-C48",
+        "ALR-C54"
+      ]
+    },
+    {
+      "id": "W2",
+      "title": "理论与威胁模型形式化",
+      "question": "用哪个对齐/偏好/监督/控制框架？规范假设、激励结构、威胁模型与失败模式是什么？",
+      "deliverables": [
+        "形式化模型与符号",
+        "威胁模型/假设清单",
+        "预测与反例条件"
+      ],
+      "capabilities": [
+        "ALR-C02",
+        "ALR-C05",
+        "ALR-C44"
+      ]
+    },
+    {
+      "id": "W3",
+      "title": "设计干预、对照与测量",
+      "question": "自变量/因变量是什么？如何匹配预算、控制种子与混杂？用哪些行为、内部与监控指标，什么算证据？",
+      "deliverables": [
+        "预注册实验方案",
+        "对照/消融与统计计划",
+        "基线与可复现 manifest"
+      ],
+      "capabilities": [
+        "ALR-C49",
+        "ALR-C50",
+        "ALR-C52"
+      ]
+    },
+    {
+      "id": "W4",
+      "title": "开展行为与训练对齐实验",
+      "question": "偏好/监督/控制/欺骗实验中，模型行为是否按假设变化？能否排除评估者偏差、评估感知与替代解释？",
+      "deliverables": [
+        "实验数据与轨迹",
+        "效应量/区间与分层分析",
+        "负结果与失效模式"
+      ],
+      "capabilities": [
+        "ALR-C08",
+        "ALR-C09",
+        "ALR-C13",
+        "ALR-C14",
+        "ALR-C41"
+      ]
+    },
+    {
+      "id": "W5",
+      "title": "开展机制可解释性与模型内部分析",
+      "question": "哪些特征/电路/表示与行为相关？能否从可解码走向因果与跨提示外推？替代误差与字典覆盖如何限定结论？",
+      "deliverables": [
+        "探针/SAE/电路/归因图结果",
+        "因果干预与模型差分",
+        "机制假设与证据分级"
+      ],
+      "capabilities": [
+        "ALR-C25",
+        "ALR-C28",
+        "ALR-C33",
+        "ALR-C35",
+        "ALR-C37"
+      ]
+    },
+    {
+      "id": "W6",
+      "title": "审计、监控与控制评估",
+      "question": "模型是否在隐藏/规避/沙袋/被审计时改变行为？监控器/审计代理能否发现，误报漏报与自适应攻击如何？",
+      "deliverables": [
+        "监控器/审计评估",
+        "控制协议红队结果",
+        "风险登记与触发条件"
+      ],
+      "capabilities": [
+        "ALR-C40",
+        "ALR-C42",
+        "ALR-C45",
+        "ALR-C47"
+      ]
+    },
+    {
+      "id": "W7",
+      "title": "证据综合与安全论证",
+      "question": "结果在多大范围内成立？有哪些反例、替代解释与残余风险？如何写入安全案例、发布建议或研究议程？",
+      "deliverables": [
+        "证据分级与稳健性报告",
+        "安全案例/发布建议章节",
+        "开放问题与复评触发"
+      ],
+      "capabilities": [
+        "ALR-C39",
+        "ALR-C55",
+        "ALR-C56"
+      ]
+    },
+    {
+      "id": "W8",
+      "title": "发布、复现与迭代",
+      "question": "哪些资产可公开、哪些需受限？如何让独立研究者复现、回应批评并把发现转为下一轮研究或训练修复？",
+      "deliverables": [
+        "复现包与负结果",
+        "双重用途/伦理审查",
+        "后续研究/干预路线图"
+      ],
+      "capabilities": [
+        "ALR-C52",
+        "ALR-C53",
+        "ALR-C57"
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "name": "研究问题与预注册方案",
+      "content": "现象、决策用途、竞争假设、构念操作化、威胁模型/道德边界、预测、对照、样本量与停止规则。",
+      "evidence": "预注册/版本记录、评审意见、与决策者的范围确认。"
+    },
+    {
+      "name": "可复现实验与负结果报告",
+      "content": "配置/版本、种子、提示/环境、原始轨迹、分析代码、效应量/区间、失败与负结果。",
+      "evidence": "复现包、独立重跑记录、manifest 与数据/模型访问日志。"
+    },
+    {
+      "name": "机制可解释性证据包",
+      "content": "探针/SAE/电路/归因图/模型差分结果，区分相关、因果、跨提示外推；包含替代误差/字典覆盖与干预验证。",
+      "evidence": "对照/消融/剂量—反应、盲评记录、跨模型/多提示复现。"
+    },
+    {
+      "name": "对齐/监督方法论文或技术报告",
+      "content": "方法、理论动机、实验设计、比较基线、适用范围、与安全/能力权衡、开放问题。",
+      "evidence": "同行评审/预印本、消融、消融负结果、外部复现尝试。"
+    },
+    {
+      "name": "监控器/审计/控制评估报告",
+      "content": "威胁模型、种子/环境、监控器校准、误报漏报、PPV、自适应攻击、失败模式与缓解。",
+      "evidence": "人审/复算、红队结果、独立复现、风险登记更新。"
+    },
+    {
+      "name": "模型/系统内部审计备忘录",
+      "content": "待审计行为、机制假说、内部/行为证据、替代解释排除、证据强度与未覆盖范围。",
+      "evidence": "组织结构化的证据表、盲审/复核、访问与保密记录。"
+    },
+    {
+      "name": "安全案例中的对齐章节",
+      "content": "对齐/监督/控制主张、子主张、支持证据、假设、反证/残余风险、监测与复评条件。",
+      "evidence": "与评估/安全团队联合评审、证据索引、发布条件。"
+    },
+    {
+      "name": "研究议程与人才/伦理说明",
+      "content": "下一批高价值问题、开放问题、资源/预算估计、双重用途与发布边界、合作/署名/利益冲突。",
+      "evidence": "研究评审、伦理/安全审查、外部反馈与复评记录。"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "可证伪预测命中率与校准",
+      "definition": "预注册的可检验预测中，按效应量与区间被支持/推翻的比例，以及研究者对结果的置信校准。",
+      "caution": "事后改写假设会虚增命中；需预注册、负结果披露与独立评审。"
+    },
+    {
+      "name": "因果证据比例",
+      "definition": "机制/对齐声明中，有真实模型干预、对照、剂量—反应与跨提示泛化支持的比例。",
+      "caution": "不要把替代模型反事实、相关性或单个可视化算作因果证据。"
+    },
+    {
+      "name": "监控器/审计的 PPV 与严重度加权覆盖",
+      "definition": "监控/审计阳性中经复核确认的比例，以及在高严重度风险类别上的覆盖与复现率。",
+      "caution": "低基率下即使高敏感度/特异度也会 PPV 很低；发现数量不等于安全。"
+    },
+    {
+      "name": "复现与稳健性",
+      "definition": "独立种子/检查点/提示/模型规模下结果方向与效应的复现率；替代模型误差与字典覆盖的报告完整度。",
+      "caution": "只报成功案例或同一 seed 重复运行会造成虚假稳健。"
+    },
+    {
+      "name": "对齐—能力/有用性权衡",
+      "definition": "安全/对齐干预在目标行为上的效应，同时报告对通用能力、误拒、成本与用户体验的影响。",
+      "caution": "只看安全指标会掩盖过度拒答/能力回退；只看能力会忽视安全副作用。"
+    },
+    {
+      "name": "监督信号可监控性",
+      "definition": "推理链/内部信号对真实意图/行为的可检测性、训练压力下的保持度与规避难度。",
+      "caution": "可监控性随训练/模型变化；监控器被优化时可能退化或引导混淆。"
+    },
+    {
+      "name": "安全案例证据强度",
+      "definition": "对齐/监督主张在真实部署、威胁模型与独立复核下的证据等级，包括未覆盖与残余风险。",
+      "caution": "文档/案例数量不等于证据强度；需看反证、假设与外部有效性。"
+    },
+    {
+      "name": "研究到决策的影响与可审计性",
+      "definition": "研究结果是否改变训练/发布/控制决策，且决策可追溯到可复核证据与明确负责人。",
+      "caution": "影响力可被公关/叙事放大；应记录具体决策、证据与后续验证。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "从“对齐分数”到可证伪的机制与行为证据",
+      "summary": "前沿机构的需求从跑对齐 benchmark 转向能被独立复现、区分相关与因果、报告负结果的研究；岗位强调从模糊行为问题到实验设计、统计分析与证据边界。",
+      "signal": "Anthropic/OpenAI/Redwood/Goodfire 的 Alignment、Interpretability、CoT Monitorability 与 Empirical Researcher 岗位均要求假设—实验—证据闭环，而非只调用工具。"
+    },
+    {
+      "title": "机制可解释性进入跨层计算图与模型差分时代",
+      "summary": "2025–2026 年从单层 SAE/探针走向跨层转码器、归因图/电路追踪、跨编码器模型差分与自动化审计工具；核心矛盾从“能不能分解”转向替代误差、因果验证与可扩展性。",
+      "signal": "Anthropic 发布 Circuit Tracing/On the Biology of a Large Language Model 与 Petri；OpenAI 招聘 Alignment Interpretability；Goodfire 以可解释性代理与基础设施为产品。"
+    },
+    {
+      "title": "可扩展监督与 AI Control 成为独立研究方向",
+      "summary": "弱到强、辩论/IDA、过程监督与 CoT 可监控性从理论走向实验；控制协议、监控器、重采样、审计预算与破坏评估成为部署安全的前沿。",
+      "signal": "Anthropic Alignment 团队明确列 Scalable Oversight 与 AI Control；OpenAI 设 CoT Monitorability、Safety Oversight、RSI Safety；Scale 与 Redwood 研究控制与监控。"
+    },
+    {
+      "title": "推理模型与 CoT 可监控性的双刃剑",
+      "summary": "推理链提供了新的监督通道，但训练压力会促使模型混淆、隐藏或生成不忠实解释；CoT 监控需要测量、保持与对抗评估，而不能被当作免费安全。",
+      "signal": "OpenAI CoT Monitorability 与 Monitoring Reasoning Models；2025 年多篇论文研究混淆、CoT 忠实性与监控规避；Scale 岗位将 monitorability 作为核心。"
+    },
+    {
+      "title": "欺骗、评估感知与对齐伪装成为实证题目",
+      "summary": "从思辨讨论转向受控实验：情境内谋划、对齐伪装、涌现性失配、沙袋、agentic misalignment 与自动化审计；研究者需要构造模型生物、测量基率与评估感知。",
+      "signal": "Anthropic/OpenAI/Scale 的 scheming/alignment stress-testing/alignment red-teaming 方向；2024–2025 年多篇欺骗与对齐伪装论文及 Petri 等审计工具。"
+    },
+    {
+      "title": "自动化审计与 AI 研究代理提高发现速度，也带来评审偏差",
+      "summary": "LLM 审计代理与自动可解释性可在开放环境生成大量线索，但种子、评分、确认偏差与评估感知会污染证据；人审、复现与严重度分级仍是瓶颈。",
+      "signal": "Anthropic Petri 与 OpenAI RSI Safety 的 automated auditing、Scale AI Safety Residency 的 alignment red-teaming；2025 年自动审计/模型生物研究增加。"
+    },
+    {
+      "title": "研究工程化与基础设施成为差异化能力",
+      "summary": "机制可解释性需要大规模激活存储、转码器训练、归因图服务、可复现实验平台与模型差分；纯算法想法若无工程与数据支撑难以验证。",
+      "signal": "Anthropic Interpretability Engineer、Goodfire MTS Engineer、OpenAI Alignment Interpretability 明确要求大规模研究基础设施；工程与研究岗边界模糊。"
+    },
+    {
+      "title": "对齐研究的制度化：安全案例、审计与发布治理",
+      "summary": "研究证据要进入前沿安全框架、控制安全案例、第三方评估与发布决策；研究者需理解证据分级、双重用途、访问控制与跨团队沟通。",
+      "signal": "Anthropic Technical Enforcement Lead/RSI/Preparedness、Scale Labs 与 OpenAI Frontier Risk Mitigations 强调把研究转为缓解、控制与制度实践；2025 年 control safety case 等文献。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "J-AR-01",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Research Scientist, Interpretability",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/4980427008",
+      "signal": "以机制可解释性逆向训练模型，发现参数到算法/回路的映射；设计并推动可扩展到前沿模型的研究议程，把内部理解用于安全。",
+      "specific": "偏研究科学家轨道；要求能提出并验证机制假说，不只是运行可解释性工具。"
+    },
+    {
+      "id": "J-AR-02",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Research Engineer, Interpretability",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/4980430008",
+      "signal": "建设大规模可解释性显微镜与工具链：训练字典学习/跨层转码器、扩展推理与分析服务，用归因图等工具追踪模型内部计算。",
+      "specific": "偏研究工程；强调大规模训练/推理基础设施与跨团队工具复用，可解释性经验非硬门槛。"
+    },
+    {
+      "id": "J-AR-03",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Research Engineer / Scientist, Alignment",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/4631822008",
+      "signal": "围绕强大未来模型的风险开展探索性对齐实验，覆盖可扩展监督、AI Control、对齐压力测试与模型生物等方向，并与可解释性、后训练及前线红队协作。",
+      "specific": "研究/工程混合岗；聚焦 ASL-3/ASL-4 级未来风险，实验品味与安全判断是特定要求。"
+    },
+    {
+      "id": "J-AR-04",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "[Expression of Interest] Research Engineer / Scientist, Alignment - London",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/4610158008",
+      "signal": "伦敦对齐团队意向登记：AI Control、对齐压力测试、模型生物与可扩展监督等方向；从模糊行为问题构造实验、干预与测量。",
+      "specific": "意向登记岗而非确认开放名额；地区与具体方向依团队需求决定。"
+    },
+    {
+      "id": "J-AR-05",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Research Engineer / Scientist, Pretraining Alignment",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5506000008",
+      "signal": "研究预训练数据过滤/配比、预训练如何影响对齐泛化、预训练阶段对齐与安全评估、更安全架构；把技术产品化并与对齐/可解释性团队协作。",
+      "specific": "偏预训练—对齐交叉；要求大规模 ML/数据管线能力，不是纯机制解释岗。"
+    },
+    {
+      "id": "J-AR-06",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Anthropic Fellows Program, AI Safety & Security",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5183044008",
+      "signal": "面向早期研究者的 4 个月全额资助项目：使用开源模型/API 完成与实验室优先方向一致的实证安全/对齐研究并产出公开成果，配导师与算力。",
+      "specific": "早期职业入口；不要求全部资历，强调研究潜力、公开输出与独立项目能力。"
+    },
+    {
+      "id": "J-AR-07",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Staff+ Research Scientist, Multi-Agent",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/4017544008",
+      "signal": "研究大规模多智能体训练、通信/记忆架构与组合激励，建设多 Agent 任务的严格量化评测；关注能力扩展同时保持安全。",
+      "specific": "偏 RL/多智能体系统研究；机制设计、大规模 RL 与小模型子代理是特定方向。"
+    },
+    {
+      "id": "J-AR-08",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Technical Enforcement Lead, Agentic Alignment & Frontier Technical Harms",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5514581008",
+      "signal": "管理 Agentic Alignment 执行分析团队，制定检测/定义新型技术危害的规范与流程；理解模型训练、行为与失效，与对齐、情报、政策、法务和事故响应协作。",
+      "specific": "偏执行/政策运营管理岗；不训练模型或交付生产系统，但要求判断对齐研究证据。"
+    },
+    {
+      "id": "J-AR-09",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "[Expression of Interest] Research Manager, Interpretability",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/4980436008",
+      "signal": "可解释性研究管理人才储备：带领机制可解释性研究、制定方向与标准、培养研究者并把发现用于安全。",
+      "specific": "意向登记/管理岗；当前以 IC 招聘为主，管理经验与研究方向判断是特定条件。"
+    },
+    {
+      "id": "J-AR-10",
+      "grade": "A",
+      "org": "openai",
+      "role": "Researcher, Alignment",
+      "url": "https://jobs.ashbyhq.com/openai/941bad28-7abe-43c7-b20a-2bc7e5b3c6e8",
+      "signal": "围绕能力提升下的对齐与人类监督开展研究：从模糊行为问题形成假设、构建评测或干预、运行实验并判断证据支持什么。",
+      "specific": "通用对齐研究岗；强调能力扩展与人类监督两条支柱，写作与跨团队影响力重要。"
+    },
+    {
+      "id": "J-AR-11",
+      "grade": "A",
+      "org": "openai",
+      "role": "Researcher, Alignment CoT Monitorability",
+      "url": "https://jobs.ashbyhq.com/openai/82492010-ea96-449d-9949-b726b1a22616",
+      "signal": "研究前沿推理模型思维链何时可被监控以支持可扩展监督：测量可监控性、训练干预如何影响可读性、构建评测并改进监控系统。",
+      "specific": "CoT 可监控性专向；要求实证 ML 能力，CoT 可解释性经验欢迎但非必需。"
+    },
+    {
+      "id": "J-AR-12",
+      "grade": "A",
+      "org": "openai",
+      "role": "Researcher, Alignment Interpretability",
+      "url": "https://jobs.ashbyhq.com/openai/d4983a0f-1004-4f27-94b3-e1a38c168c1a",
+      "signal": "发展机制可解释性技术理解深度网络内部表示，建设研究模型内部的规模化基础设施，并把理解用于强大 AI 系统的对齐与安全。",
+      "specific": "偏研究科学家/工程师；要求工程、定量与研究过程能力，2+ 年研究工程经验为岗位条件。"
+    },
+    {
+      "id": "J-AR-13",
+      "grade": "A",
+      "org": "openai",
+      "role": "Researcher, Misalignment Monitoring Lead",
+      "url": "https://jobs.ashbyhq.com/openai/c955617d-f465-4f7a-b57c-98284fd14777",
+      "signal": "领导前沿模型失配监控研究：设计评估监控器有效性与失效模式的严格实验，分析误报/漏报，压力测试并改进监控系统。",
+      "specific": "资深研究领导岗；监控指标、误报/漏报与能力扩展下的可靠性是核心。"
+    },
+    {
+      "id": "J-AR-14",
+      "grade": "A",
+      "org": "openai",
+      "role": "Researcher, Safety Oversight",
+      "url": "https://jobs.ashbyhq.com/openai/9b11373c-1643-4ea6-bbcd-033d5b8a0d3e",
+      "signal": "开发 AI 监控模型与人类—AI 协作方法，识别并缓解误用/失配；设计端到端红队管线测试安全系统鲁棒性，推动模型更好推理人类价值。",
+      "specific": "偏安全系统/可扩展监督；资深研究员需设定方向并跨 Trust & Safety、政策与法务协作。"
+    },
+    {
+      "id": "J-AR-15",
+      "grade": "A",
+      "org": "openai",
+      "role": "Researcher, Recursive Self-Improvement Safety",
+      "url": "https://jobs.ashbyhq.com/openai/5a9e68f6-30b5-40c0-aa8c-c822c59140d0",
+      "signal": "面向递归自我改进风险：研究可扩展监督、自动化审计、失控风险缓解、发布前风险评估与控制措施，并转成制度化实践。",
+      "specific": "前瞻风险岗；需在风险尚未来临前做判断，自动化审计与超人类监督是关键主题。"
+    },
+    {
+      "id": "J-AR-16",
+      "grade": "A",
+      "org": "openai",
+      "role": "Researcher, Agent Safety, Oversight and System Mitigations",
+      "url": "https://jobs.ashbyhq.com/openai/7d49af15-623e-476a-9d35-831c5c9c9bf5",
+      "signal": "设计并评估 Agent 系统级监督与缓解（审查、沙箱、权限边界），研究如何监督/约束/纠正日益自主的 Agent，并与 Codex harness 协作。",
+      "specific": "Agent 安全工程与研究交叉；AI Control/安全背景欢迎但非必需，生产落地是特定要求。"
+    },
+    {
+      "id": "J-AR-17",
+      "grade": "A",
+      "org": "openai",
+      "role": "Researcher, Safety Training - Frontier Risks and Robustness",
+      "url": "https://jobs.ashbyhq.com/openai/0503a31f-5550-44e8-bec3-99b493532000",
+      "signal": "构造真实高风险评估并用后训练塑造模型在复杂、模糊、对抗情境下的安全判断，使鲁棒性跨领域扩展。",
+      "specific": "偏安全后训练/评估；要求 LLM 后训练经验，安全经验优先但非硬门槛。"
+    },
+    {
+      "id": "J-AR-18",
+      "grade": "A",
+      "org": "openai",
+      "role": "Research Engineer / Research Scientist, Post-Training — Collective Alignment (User Signals)",
+      "url": "https://jobs.ashbyhq.com/openai/ce15d226-65db-43f1-98ec-078e96a3a281",
+      "signal": "研究如何从嘈杂、有偏的真实用户反馈中学习对齐信号：奖励建模、RL 与后训练，做控制实验/消融并检验离线评估与线上行为差距。",
+      "specific": "偏偏好学习/后训练的数据与实验；不是纯机制可解释性岗，体现“对齐信号从哪来”的相邻方向。"
+    },
+    {
+      "id": "J-AR-19",
+      "grade": "A",
+      "org": "openai",
+      "role": "Researcher, Safety Training",
+      "url": "https://jobs.ashbyhq.com/openai/2560ed50-5535-42b8-b069-9ebc28ce7493",
+      "signal": "研究 RLHF、RLAIF、DPO、PPO、偏好优化、对抗训练、合成数据与可扩展监督，分析欺骗、谄媚、过度拒答等行为并落进产品。",
+      "specific": "安全后训练通用岗；强调从模糊安全问题上定义研究计划、训练干预与评测。"
+    },
+    {
+      "id": "J-AR-20",
+      "grade": "A",
+      "org": "openai",
+      "role": "Researcher, Frontier Risk Mitigations",
+      "url": "https://jobs.ashbyhq.com/openai/ac371165-c2b3-4289-9e97-0abc68287b91",
+      "signal": "把可解释性、控制与对齐技术转成前沿风险缓解：识别新兴风险、构建评估、设计可执行且可扩展的安全缓解，并跨领域协作。",
+      "specific": "准备度团队缓解岗；明确把解释/控制/对齐方法组合成端到端安全栈。"
+    },
+    {
+      "id": "J-AR-21",
+      "grade": "A",
+      "org": "openai",
+      "role": "Researcher, Frontier Robustness",
+      "url": "https://jobs.ashbyhq.com/openai/ff2490f4-84db-4c2e-b41f-8247e5613601",
+      "signal": "研究前沿系统在沙箱、研究基础设施与工具可达服务中的失效模式：模型如何逃逸、通过未授权渠道通信或规避监控；把发现转为防御与威胁模型。",
+      "specific": "偏安全/控制与前沿系统安全；与 AI Control、监控规避和红队相邻，要求安全判断。"
+    },
+    {
+      "id": "J-AR-22",
+      "grade": "A",
+      "org": "redwood",
+      "role": "Empirical Researcher",
+      "url": "https://jobs.ashbyhq.com/redwoodresearch/2e2c2638-6c2e-47b6-bf63-4ba5df82268b",
+      "signal": "设计并运行前沿语言模型实验评估 AI 风险、测试安全措施；需熟悉 AI 安全威胁模型、前沿 LLM 实验与失控风险评估方法。",
+      "specific": "研究机构实证岗；重视风险报告阅读、安全评估与写作，招聘含工作测试/试岗。"
+    },
+    {
+      "id": "J-AR-23",
+      "grade": "A",
+      "org": "redwood",
+      "role": "Conceptual Reasoning Capabilities Researcher",
+      "url": "https://jobs.ashbyhq.com/redwoodresearch/dab52f55-2af6-4b47-9607-cb7600999e9c",
+      "signal": "评估并改进模型在概念推理（哲学、AI 战略与安全中难以验证、靠论证推进的问题）上的能力；大量工作为数据集、rubric 与论证评估。",
+      "specific": "概念推理/论证评估方向；要求强逻辑与模糊论证判断、耐心写数百项 rubric，与实证对齐不同。"
+    },
+    {
+      "id": "J-AR-24",
+      "grade": "A",
+      "org": "redwood",
+      "role": "Empirical Research Intern",
+      "url": "https://jobs.ashbyhq.com/redwoodresearch/15c935f7-bdd3-4a58-aa6d-3686e85f8b24",
+      "signal": "全日制现场实习：在导师指导下设计并运行前沿模型风险与安全措施实验，与 Empirical Researcher 同一流程。",
+      "specific": "早期入口；伯克利现场、需基础 AI 安全威胁模型与 LLM 实验经验。"
+    },
+    {
+      "id": "J-AR-25",
+      "grade": "A",
+      "org": "goodfire",
+      "role": "Member of Technical Staff (Scientist)",
+      "url": "https://job-boards.greenhouse.io/goodfire/jobs/4746990008",
+      "signal": "发展理解与操控大模型的新技术：表示/计算机制基础研究、高风险高回报方法、应用研究与可解释性代理/工具。",
+      "specific": "研究科学家岗；强调机制研究深度与把方法产品化为可解释性工具。"
+    },
+    {
+      "id": "J-AR-26",
+      "grade": "A",
+      "org": "goodfire",
+      "role": "Member of Technical Staff (Engineer)",
+      "url": "https://job-boards.greenhouse.io/goodfire/jobs/5019847008",
+      "signal": "建设可解释性研究基础设施：大规模激活存储/服务、训练与推理工具、可解释性代理与客户产品，跨研究工程与 ML Infra。",
+      "specific": "偏基础设施/全栈工程；可解释性研究背景非必需，但需服务研究规模与可靠性。"
+    },
+    {
+      "id": "J-AR-27",
+      "grade": "A",
+      "org": "goodfire",
+      "role": "Research Fellow",
+      "url": "https://job-boards.greenhouse.io/goodfire/jobs/4499053008",
+      "signal": "面向早期研究者/工程师的 3 个月可解释性研究项目，在导师指导下执行研究、产出成果并学习机制可解释性方法。",
+      "specific": "早期职业入口；项目制、需已有一定工程/研究基础，适合作为转岗跳板。"
+    },
+    {
+      "id": "J-AR-28",
+      "grade": "A",
+      "org": "scaleai",
+      "role": "Research Scientist, AI Safety and Alignment",
+      "url": "https://job-boards.greenhouse.io/scaleai/jobs/4675684005",
+      "signal": "研究前沿模型对齐、控制协议与监控、可监控性/推理忠实性、多智能体与递归自我改进风险；构建评估、工具与数据集并公开发表。",
+      "specific": "研究服务/政策交叉；跨越可解释性、控制与评估，强调公开发表与政策影响。"
+    },
+    {
+      "id": "J-AR-29",
+      "grade": "A",
+      "org": "scaleai",
+      "role": "AI Safety Residency — Scale Labs Preparedness & Policy (SLPreP)",
+      "url": "https://job-boards.greenhouse.io/scaleai/jobs/4744402005",
+      "signal": "面向早期研究者的安全驻留项目：AI Control/CoT 监控、对齐红队、多智能体安全、RSI 安全、评估科学（评估感知）等方向，把开放问题转成实证研究。",
+      "specific": "项目制早期入口；导师指导、偏实证评估与安全控制，不是纯机制可解释性。"
+    },
+    {
+      "id": "J-AR-30",
+      "grade": "A",
+      "org": "perplexity",
+      "role": "Member of Technical Staff (Model Behavior)",
+      "url": "https://jobs.ashbyhq.com/perplexity/2c6ae16b-d03e-4e33-9d32-362c5388e956",
+      "signal": "通过提示/上下文工程、工具/技能与记忆设计塑造产品中模型行为，做实验分析失效模式、跟踪对齐技术并落地产品。",
+      "specific": "产品行为塑形岗而非研究科学家；体现“行为工程”与“对齐研究”的边界，工程与产品实验是特定要求。"
+    }
+  ],
+  "careerDirections": [
+    {
+      "id": "alignment-research-lead",
+      "title": "资深对齐科学家 / 研究负责人",
+      "next": [
+        "ALR-C02",
+        "ALR-C19",
+        "ALR-C23",
+        "ALR-C44",
+        "ALR-C54",
+        "ALR-C56"
+      ],
+      "adjacent": "从单点研究扩展到研究议程、实验标准、团队方向与安全案例接口。",
+      "evidence": "Anthropic Alignment/Interpretability Research Manager、OpenAI Misalignment Monitoring Lead 与 Safety Oversight 要求设定方向、带团队并把研究转为安全决策。",
+      "risk": "只发表论文而不影响训练/部署/治理，容易沦为“想法供应商”；需补组织判断与证据转化。",
+      "path": "alignment-research"
+    },
+    {
+      "id": "mechanistic-interp",
+      "title": "机制可解释性研究员 / 科学家",
+      "next": [
+        "ALR-C24",
+        "ALR-C30",
+        "ALR-C33",
+        "ALR-C35",
+        "ALR-C37",
+        "ALR-C39"
+      ],
+      "adjacent": "深入特征/电路/归因图/模型差分，把机制理解用于审计、监控与模型设计。",
+      "evidence": "Anthropic Interpretability Scientist/Engineer、OpenAI Alignment Interpretability 与 Goodfire Scientist 要求发展新方法与规模化内部研究。",
+      "risk": "只追可视化案例、忽略因果/替代误差与安全效用，容易成为“解释艺术”；需补因果实验与统计。",
+      "path": "alignment-research"
+    },
+    {
+      "id": "scalable-oversight",
+      "title": "可扩展监督 / AI Control 研究员",
+      "next": [
+        "ALR-C16",
+        "ALR-C17",
+        "ALR-C22",
+        "ALR-C44",
+        "ALR-C45",
+        "ALR-C47"
+      ],
+      "adjacent": "从监督理论/监控器/控制协议走向前沿部署的安全控制与评估。",
+      "evidence": "OpenAI CoT Monitorability、Safety Oversight、Agent Safety Oversight 与 Anthropic AI Control/Scalable Oversight 方向需求增长。",
+      "risk": "实验室协议在真实攻击下失效、忽略误报/可用性成本；需补威胁模型、红队与部署工程。",
+      "path": "eval-safety"
+    },
+    {
+      "id": "posttrain-alignment",
+      "title": "对齐后训练 / 行为塑形研究员",
+      "next": [
+        "ALR-C08",
+        "ALR-C09",
+        "ALR-C12",
+        "ALR-C15",
+        "ALR-C43",
+        "ALR-C49"
+      ],
+      "adjacent": "把偏好学习/抗欺骗训练/行为塑形与安全训练结合，落地到模型行为。",
+      "evidence": "OpenAI Safety Training、Collective Alignment 与 Anthropic Pretraining Alignment 需要既懂对齐理论又能设计训练干预/数据的人。",
+      "risk": "只做数据/训练配方而不理解失配机制，可能优化安全指标却强化表面服从；需保持机制与测量深度。",
+      "path": "posttraining"
+    },
+    {
+      "id": "ai-eval-safety",
+      "title": "AI 评估与安全工程师（研究型）",
+      "next": [
+        "ALR-C22",
+        "ALR-C40",
+        "ALR-C44",
+        "ALR-C46",
+        "ALR-C52",
+        "ALR-C55"
+      ],
+      "adjacent": "把对齐/机制证据转成独立测量、红队、控制评估与发布证据。",
+      "evidence": "Anthropic/OpenAI 评估与安全岗位、Scale AI Safety Residency 与 Redwood Empirical Researcher 都要求严谨评测/红队与统计。",
+      "risk": "从研究转向评估后可能丢失机制深度；需要持续做因果/机制研究并保持统计独立性。",
+      "path": "eval-safety"
+    },
+    {
+      "id": "general-research",
+      "title": "大模型算法研究员（对齐/可解释性方向）",
+      "next": [
+        "ALR-C48",
+        "ALR-C49",
+        "ALR-C50",
+        "ALR-C51",
+        "ALR-C52",
+        "ALR-C56"
+      ],
+      "adjacent": "以更广的算法研究视野做预训练/后训练/推理与安全交叉问题。",
+      "evidence": "Anthropic Pretraining Alignment、OpenAI Alignment 与 Redwood/Scale 研究岗都要求跨领域实验品味、统计与外推判断。",
+      "risk": "泛而不深、被短期能力目标牵引；需要保留至少一个对齐/可解释性深水方向。",
+      "path": "researcher"
+    }
+  ]
+}

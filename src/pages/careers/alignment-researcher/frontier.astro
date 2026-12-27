@@ -1,0 +1,122 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { frontier, careerHref, sourceById, capabilityById, topicTitle, profile, sections } from '../../../lib/careers-alignment'
+import { url, topicHref } from '../../../lib/knowledge'
+const statusClass: Record<string, string> = { mainstream: 'st-main', pilot: 'st-pilot', watch: 'st-watch' }
+const counts = {
+  mainstream: frontier.frontier.filter((f) => f.status === 'mainstream').length,
+  pilot: frontier.frontier.filter((f) => f.status === 'pilot').length,
+  watch: frontier.frontier.filter((f) => f.status === 'watch').length,
+}
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/alignment-research/'), pathLabel: '岗位路径卡 · alignment-research' }
+---
+
+<Shell title="对齐与可解释性研究员研究前沿" description="2025–2026 对齐与可解释性研究前沿：归因图/跨层转码器、SAE 与简单基线之争、模型内省、CoT 可监控性与规避、抗欺骗训练/对齐伪装、AI Control 与安全案例、可扩展监督实证测量、自动化审计、模型差分与规范/治理证据边界。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: '对齐与可解释性研究员', href: careerHref() }, { label: '研究前沿' },
+    ]} />
+    <CareerNav active="frontier" {...nav} />
+    <CareerMeta section="frontier" eyebrow="对齐与可解释性研究员 · 职业指南" updated={profile.updated} href={careerHref} title="研究前沿：把论文、技术报告与系统公告变成可检验的判断" lead={frontier.thesis} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>10 个前沿专题</h2><small>主流验证 {counts.mainstream} · 规模试点 {counts.pilot} · 观察探索 {counts.watch}</small></div>
+      <div class="career-frontier-legend">
+        <span class="status-pill st-main">主流</span><span>已有大规模生产/开放验证，进入常规决策。</span>
+        <span class="status-pill st-pilot">规模试点</span><span>有前景证据，但需在团队负载下验证收益/风险。</span>
+        <span class="status-pill st-watch">观察</span><span>早期或替代路线，保持低成本学习与试点。</span>
+      </div>
+      <div class="career-frontier-grid">
+        {frontier.frontier.map((f, i) => (
+          <article class="career-frontier-card" id={f.id}>
+            <header>
+              <span class="career-frontier-num">{String(i + 1).padStart(2, '0')}</span>
+              <div><h2>{f.title}</h2><span class={`status-pill ${statusClass[f.status]}`}>{f.statusLabel}</span></div>
+            </header>
+            <p class="career-frontier-q">{f.question}</p>
+            <div class="career-frontier-block">
+              <h3>发生了什么</h3>
+              <p>{f.whatChanged}</p>
+            </div>
+            <div class="career-frontier-block">
+              <h3>证据</h3>
+              <ul class="career-evidence-list">
+                {f.evidence.map((e) => (
+                  <li><a href={url('resources/#source-' + e.source)}>{sourceById.get(e.source)?.title ?? e.source}</a><span>{sourceById.get(e.source)?.year}</span><p>{e.claim}</p></li>
+                ))}
+              </ul>
+            </div>
+            <div class="career-frontier-two">
+              <div>
+                <h3>对岗位意味着什么</h3>
+                <ul>{f.implications.map((x) => <li>{x}</li>)}</ul>
+              </div>
+              <div>
+                <h3>开放问题</h3>
+                <ul>{f.openQuestions.map((x) => <li>{x}</li>)}</ul>
+              </div>
+            </div>
+            <div class="career-frontier-two">
+              <div>
+                <h3>观察信号</h3>
+                <ul>{f.signals.map((x) => <li>{x}</li>)}</ul>
+              </div>
+              <div>
+                <h3>上手练习</h3>
+                <ul>{f.practice.map((x) => <li>{x}</li>)}</ul>
+              </div>
+            </div>
+            <div class="chip-row" data-pagefind-ignore>
+              {f.topics.map((t) => <a href={topicHref(t)}>{topicTitle(t)}</a>)}
+            </div>
+            <div class="chip-row" data-pagefind-ignore>
+              {f.capabilities.map((id) => <a href={careerHref('competency') + '#cap-' + id}>{id.replace('ALR-', '')} {capabilityById.get(id)?.title}</a>)}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>持续学习回路</h2><small>每季度跑一遍，而不是收藏链接</small></div>
+      <ol class="career-flow">
+        {frontier.learningLoop.map((x, i) => (
+          <li>
+            <div class="career-flow-head"><span>{String(i + 1).padStart(2, '0')}</span><h3>{x.step}</h3></div>
+            <p>{x.detail}</p>
+            <p class="career-signal"><strong>产出</strong> {x.output}</p>
+          </li>
+        ))}
+      </ol>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>信息源</th><th>重点</th><th>节奏</th></tr></thead>
+          <tbody>
+            {frontier.sourceTracks.map((t) => (
+              <tr><th scope="row">{t.name}</th><td>{t.items}</td><td>{t.cadence}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section career-callout">
+      <div class="section-head"><h2>技术判断的五个问题</h2><small>读任何对齐/机制/控制论文、技术报告、模型/系统卡或安全框架前先问</small></div>
+      <ol class="career-numbered">
+        <li><span>01</span><p>它解决的是规范/理论、偏好/行为、可扩展监督、机制可解释性、欺骗/控制还是治理问题？构念、竞争假设、威胁模型与不能外推的范围是否写清？</p></li>
+        <li><span>02</span><p>证据来自哪些模型/检查点/任务/数据/人口？是否有预注册、强基线、对照/预算匹配、随机种子/提示/跨模型复现、区间/效应量与负结果；机制声明是否区分可解码、相关、必要、充分与外推？</p></li>
+        <li><span>03</span><p>收益是否落在可检验的安全/对齐判断上（欺骗/评估感知测量、CoT 可监控性、监控器 PPV/误报、控制逃逸/可用性、机制审计的因果证据、可复现性），而不是只换工具/可视化/新 benchmark 名称或挑有利指标？</p></li>
+        <li><span>04</span><p>采用它会引入哪些失效/攻击面（评估感知/沙袋、CoT 混淆、监控器被优化/串谋、字典伪影/替代误差、替代路径、规范偏移、双重用途/隐私）以及成本/可用性/审计复杂度？出问题时能否回退/限制/独立复核？</p></li>
+        <li><span>05</span><p>什么证据（独立复现失败、因果干预不支持、评估污染、监控可监控性下降、控制逃逸/隐藏副作用、外部审计或伦理问题）会让你停止/降级/限制？哪些独立复评/安全案例/治理结果才允许扩大研究或部署？</p></li>
+      </ol>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('evolution')}>技术演进</a> <a href={careerHref('interview')}>面试体系</a> <a href={url('resources/')}>研究资料库</a>
+    </aside>
+  </div>
+</Shell>

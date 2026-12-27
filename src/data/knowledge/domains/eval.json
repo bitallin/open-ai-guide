@@ -2068,7 +2068,8 @@
             "sabotage-evals-2024",
             "christiano-2017",
             "learned-opt-2019",
-            "sleeper-agents-2024"
+            "sleeper-agents-2024",
+            "subliminal-learning-2025"
           ],
           "units": [
             {
@@ -2158,7 +2159,8 @@
                 "emergent-misalignment-2025",
                 "alignment-faking-2024",
                 "sleeper-agents-2024",
-                "scheming-in-context-2024"
+                "scheming-in-context-2024",
+                "subliminal-learning-2025"
               ]
             }
           ],
@@ -3014,7 +3016,11 @@
             "ig-2017",
             "sanity-saliency-2019",
             "saebench-2025",
-            "refusal-direction-2024"
+            "refusal-direction-2024",
+            "introspection-2025",
+            "open-problems-mech-interp-2025",
+            "cot-monitorability-2025",
+            "monitoring-reasoning-models-2025"
           ],
           "units": [
             {
@@ -3114,6 +3120,25 @@
                 "saebench-2025",
                 "refusal-direction-2024"
               ]
+            },
+            {
+              "id": "ev.safe.interp.introspection",
+              "title": "模型内省、自我报告与可验证性",
+              "summary": "模型内省研究模型能否报告自己的内部状态、知识边界、意图或不确定性；概念注入与自我报告校准实验显示部分模型在特定任务上优于随机基线，但准确率、校准和跨任务一致性有限，且可能受提示、评估感知与事后合理化影响。内省报告不能替代外部验证。",
+              "keypoints": [
+                "内省（introspection）指模型访问并报告自身内部状态，而非仅从输出内容推断",
+                "概念注入/自我报告实验可把外部干预与模型报告对照，检验敏感性、特异性与校准",
+                "自我报告可能受提示、社会期许、评估感知与事后合理化影响，成功有限且任务依赖",
+                "内省报告只能作为待验证线索，需结合行为实验、探针、干预与日志",
+                "安全应用包括不确定性表达、拒答理由与欺骗检测，但可靠性尚无公认保证"
+              ],
+              "sources": [
+                "introspection-2025",
+                "open-problems-mech-interp-2025",
+                "deception-probes-2026",
+                "cot-monitorability-2025",
+                "monitoring-reasoning-models-2025"
+              ]
             }
           ],
           "outcomes": [
@@ -3198,7 +3223,10 @@
             "tuned-lens-2023",
             "rome-2022",
             "ioi-2022",
-            "mech-primer-2024"
+            "mech-primer-2024",
+            "attribution-graphs-methods-2025",
+            "attribution-graphs-biology-2025",
+            "open-problems-mech-interp-2025"
           ],
           "units": [
             {
@@ -3295,6 +3323,43 @@
                 "saebench-2025",
                 "axbench-2025",
                 "deception-probes-2026"
+              ]
+            },
+            {
+              "id": "ev.safe.mech.attribution",
+              "title": "归因图与电路追踪",
+              "summary": "归因图用跨层转码器近似模型计算，把每个节点的输出归因到输入 token 与中间特征，形成可交互的局部计算图；它把电路分析从手工找回路推进到可规模化假设生成，但转码器替代误差、线性化与浅层化假设、局部性和确认偏差决定其证据边界。",
+              "keypoints": [
+                "跨层转码器（CLT）用稀疏特征替代 MLP 计算，构建可归因的替代模型",
+                "归因图把输出 token 的贡献分解为输入—特征—输出路径，支持交互式假设生成与反事实编辑",
+                "方法依赖线性化/局部替换与误差传播，图不是完整真实计算，需要消融、激活修补与跨提示验证",
+                "《On the Biology of a Large Language Model》展示多步推理、事实回忆、猜词与拒绝的特征回路，但属模型特定案例",
+                "安全应用需区分可解释的假设、可被因果验证的机制与可用于审计的证据标准"
+              ],
+              "sources": [
+                "attribution-graphs-methods-2025",
+                "attribution-graphs-biology-2025",
+                "open-problems-mech-interp-2025",
+                "saebench-2025",
+                "crosscoder-chat-tuning-2025"
+              ]
+            },
+            {
+              "id": "ev.safe.mech.diffing",
+              "title": "跨编码器、模型差分与微调归因",
+              "summary": "跨编码器（crosscoder）在共享特征字典上联合分解两个模型或两个检查点的激活，比较同一特征在不同模型中的活跃度与编码差异，用于定位微调引入的行为变化、后门或安全属性漂移；需要区分真实特征变化与稀疏伪影、字典对齐误差和训练数据混淆。",
+              "keypoints": [
+                "跨编码器联合训练共享字典，按模型/检查点比较特征活跃度、编码与解码方向",
+                "模型差分可用于定位微调/对齐训练带来的特征变化、后门与安全相关电路",
+                "稀疏伪影、特征缺失与非唯一分解会造成“变化”的假阳性，需基线、随机初始化与独立模型验证",
+                "差分结果应回到行为实验：干预特征是否改变目标行为，是否在其他任务上产生副作用",
+                "模型差分是审计线索而非证明，跨规模与跨架构泛化仍未解决"
+              ],
+              "sources": [
+                "crosscoder-chat-tuning-2025",
+                "attribution-graphs-methods-2025",
+                "open-problems-mech-interp-2025",
+                "auditing-hidden-objectives-2025"
               ]
             }
           ],
@@ -4119,7 +4184,10 @@
             "alignment-faking-2024",
             "emergent-misalignment-2025",
             "frontier-safety-frameworks-eval-2025",
-            "nist-caissi-2026"
+            "nist-caissi-2026",
+            "petri-2025",
+            "auditing-hidden-objectives-2025",
+            "shade-arena-2025"
           ],
           "units": [
             {
@@ -4191,6 +4259,25 @@
                 "intl-ai-safety-report-2025",
                 "nist-caissi-2026",
                 "sabotage-evals-2024"
+              ]
+            },
+            {
+              "id": "ev.safe.capability.audit",
+              "title": "自动化行为审计与开放式探测",
+              "summary": "自动化行为审计用审计代理或模型在开放式、多轮环境中主动探索目标模型的行为，寻找欺骗、破坏、规避、权力寻求等风险线索，并产出可复现的发现与证据。它提升覆盖速度，但受审计者能力、种子、评审偏差与提示泄漏影响，需要真实环境、可验证终态、人审与对抗设计。",
+              "keypoints": [
+                "自动化审计代理在开放式多轮场景中生成情境、与目标模型交互并记录行为线索",
+                "Petri 等工具把“写场景—运行—评分—人审”流程化，强调可复现与审查者校准",
+                "发现受审计者能力/种子/预算限制，阴性结果不能证明无风险",
+                "开放式审计容易产生大量低质量或误报线索，需要严重度分级、验证实验与人审",
+                "与评估感知、沙袋、CoT 监控和控制评估结合，避免把“被审计时表现良好”当安全"
+              ],
+              "sources": [
+                "petri-2025",
+                "auditing-hidden-objectives-2025",
+                "scheming-in-context-2024",
+                "anti-scheming-training-2025",
+                "shade-arena-2025"
               ]
             }
           ],

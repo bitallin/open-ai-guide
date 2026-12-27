@@ -1,0 +1,56 @@
+---
+const nodes = [
+  { id: 'D1', label: '对齐理论', x: 8 },
+  { id: 'D2', label: '偏好与行为', x: 166 },
+  { id: 'D3', label: '可扩展监督', x: 324 },
+  { id: 'D4', label: '解释基础', x: 482 },
+  { id: 'D5', label: '机制解释', x: 640 },
+  { id: 'D6', label: '欺骗与控制', x: 798 },
+  { id: 'D7', label: '研究方法', x: 956 },
+  { id: 'D8', label: '治理与判断', x: 1114 },
+]
+const w = 124
+const center = (x: number) => x + w / 2
+const arcs: Array<[number, number, number]> = [
+  [70, 388, 236], [70, 546, 268], [70, 704, 292], [70, 1020, 316], [70, 1176, 326],
+  [228, 388, 240], [228, 546, 264], [228, 704, 286], [228, 862, 300], [228, 1020, 320],
+  [386, 546, 244], [386, 704, 276], [386, 1020, 312],
+  [544, 704, 244], [544, 862, 270], [544, 1020, 300], [544, 1176, 318],
+  [702, 862, 248], [702, 1020, 282], [702, 1176, 304],
+  [860, 1020, 242], [860, 1176, 266],
+]
+---
+
+<figure class="career-graph">
+  <svg viewBox="0 0 1250 340" role="img" aria-labelledby="align-graph-title align-graph-desc">
+    <title id="align-graph-title">对齐与可解释性研究员能力领域依赖图</title>
+    <desc id="align-graph-desc">主干从对齐理论/规范与偏好行为出发，经可扩展监督与可解释性基础、机制可解释性与欺骗/控制，最终落到研究方法、治理与技术判断；虚线表示跨领域依赖，例如统计/实验支撑偏好、监督、机制与控制评估，偏好/行为支撑欺骗测量，可解释性支撑机制审计与控制，研究方法与治理贯穿全部领域。</desc>
+    <defs>
+      <marker id="align-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker>
+    </defs>
+    <g class="career-graph-edges" fill="none" stroke="currentColor" stroke-width="1.8" marker-end="url(#align-arrow)">
+      {nodes.slice(0, -1).map((n, i) => (
+        <line x1={n.x + w} y1="104" x2={nodes[i + 1].x - 4} y2="104" />
+      ))}
+      {arcs.map(([x1, x2, y]) => (
+        <path d={`M${x1} 168 C${x1} ${y}, ${x2} ${y}, ${x2} 172`} stroke-dasharray="6 5" />
+      ))}
+    </g>
+    <g class="career-graph-nodes">
+      {nodes.map((n) => (
+        <g>
+          <rect x={n.x} y="78" width={w} height="58" rx="11" />
+          <text x={center(n.x)} y="101" text-anchor="middle" class="node-title">{n.label}</text>
+          <text x={center(n.x)} y="119" text-anchor="middle" class="node-id">{n.id}</text>
+        </g>
+      ))}
+    </g>
+    <g class="career-graph-legend">
+      <line x1="16" y1="318" x2="56" y2="318" stroke="currentColor" stroke-width="1.8" />
+      <text x="64" y="322">相邻领域主干</text>
+      <line x1="200" y1="318" x2="240" y2="318" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 5" />
+      <text x="248" y="322">跨领域依赖（主要路径，完整能力边见下表）</text>
+    </g>
+  </svg>
+  <figcaption>按学习阶段排列的领域主干；箭头表示“先掌握左侧领域，再进入右侧”。研究方法与治理判断可以部分并行，但偏好/行为、监督、机制解释与欺骗控制都需要统计/实验、因果证据与伦理边界；发布、审计与控制安全案例依赖所有前序证据。</figcaption>
+</figure>

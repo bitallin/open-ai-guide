@@ -94,6 +94,8 @@ async function search() {
             'path.inference',
             'career.eval-safety',
             'path.eval-safety',
+            'career.alignment',
+            'path.alignment-research',
             'career.rag-search',
             'path.rag-search',
             'train.decoder',

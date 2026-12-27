@@ -6,7 +6,7 @@ import {
 
 const { errors, warn } = validateKnowledge()
 const stats = knowledgeStats()
-const required = ['pretraining', 'data', 'posttraining', 'rl', 'researcher', 'multimodal', 'ai-infra', 'inference', 'rag-search', 'llm-app', 'agent-app', 'agent-harness', 'agent-infra', 'eval-safety']
+const required = ['pretraining', 'data', 'posttraining', 'rl', 'researcher', 'multimodal', 'ai-infra', 'inference', 'rag-search', 'llm-app', 'agent-app', 'agent-harness', 'agent-infra', 'eval-safety', 'alignment-research']
 const covered = new Set()
 for (const p of paths) for (const id of pathCoverage(p)) covered.add(id)
 const reachable = new Set()

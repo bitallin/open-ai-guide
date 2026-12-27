@@ -63,9 +63,9 @@ test('every branch has one complete nine-stage storyline with parallel threads',
 })
 
 test('career paths cover required roles, respect prerequisites and cover all topics', () => {
-  const required = ['pretraining', 'data', 'posttraining', 'rl', 'researcher', 'multimodal', 'ai-infra', 'inference', 'rag-search', 'llm-app', 'agent-app', 'agent-harness', 'agent-infra', 'eval-safety']
+  const required = ['pretraining', 'data', 'posttraining', 'rl', 'researcher', 'multimodal', 'ai-infra', 'inference', 'rag-search', 'llm-app', 'agent-app', 'agent-harness', 'agent-infra', 'eval-safety', 'alignment-research']
   for (const id of required) assert.ok(paths.some((p) => p.id === id), id)
-  assert.ok(paths.length >= 14)
+  assert.ok(paths.length >= 17)
   const covered = new Set()
   for (const p of paths) {
     const core = p.stages.flatMap((s) => s.topics)

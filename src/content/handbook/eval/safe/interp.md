@@ -17,9 +17,9 @@ status: published
 4. 评估 SAE/auto-interp/转向与表示级防御的增益和代价，识别吸收/分裂、重构误差、简单基线优势、误拒与能力损失。
 5. 在安全审计中标注证据强度与边界，不把单次热图、相关系数或预印本最佳结果写成普适结论。
 
-## 知识树：五个单元的分工
+## 知识树：六个单元的分工
 
-五单元按“读出 → 路由 → 输入归因 → 概念 → 干预”分层推进；前四单元提供测量语言，第 5 单元把方向变成干预并追问因果与安全代价。
+六单元按“读出 → 路由 → 输入归因 → 概念 → 干预 → 内省”分层推进；前四单元提供测量语言，第 5 单元把方向变成干预并追问因果与安全代价，第 6 单元检验模型能否报告自身内部状态。
 
 | 单元 | 问题 | 产出 |
 | --- | --- | --- |
@@ -28,11 +28,12 @@ status: published
 | [梯度归因、积分梯度与显著性方法](unit:ev.safe.interp.saliency) | 哪些输入造成输出差异？归因何时失真？ | 梯度/IG 公理、Sanity Checks、特征电路与转码器；不管概念与训练期干预 |
 | [概念级解释：TCAV 与解释评估](unit:ev.safe.interp.concept) | 高层概念如何变为可检验方向与可审计接口？ | TCAV、CBM、忠实性/稳定性/可理解性、SAE/auto-interp/AxBench；不管电路发现 |
 | [激活转向、表示工程与因果干预](unit:ev.safe.interp.steering) | 改变内部方向/特征能否因果改变行为，代价是什么？ | 对比方向、SAE 钳制、Circuit Breakers、SAEBench/AxBench/FishBack；不管读出与电路结构 |
+| [模型内省、自我报告与可验证性](unit:ev.safe.interp.introspection) | 模型能否访问并报告自身内部状态？自我报告何时可信？ | 概念注入、盲法与线索控制、敏感度/特异度/PPV、事后合理化与评估感知；不把自我报告当证明 |
 
 <figure class="theory-figure">
-<svg viewBox="0 0 760 86" role="img" aria-labelledby="interp-map-title interp-map-desc" xmlns="http://www.w3.org/2000/svg">
-<title id="interp-map-title">可解释性方法与探测五个单元知识结构</title>
-<desc id="interp-map-desc">五个单元从线性探针、注意力、梯度归因到概念解释，再到激活转向干预。</desc>
+<svg viewBox="0 0 760 126" role="img" aria-labelledby="interp-map-title interp-map-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="interp-map-title">可解释性方法与探测六个单元知识结构</title>
+<desc id="interp-map-desc">六个单元从线性探针、注意力、梯度归因到概念解释、激活转向干预，再到模型内省与自我报告。</desc>
 <g font-family="sans-serif" font-size="11" fill="#152234">
 <rect x="8" y="16" width="136" height="42" rx="7" fill="#eef6f4" stroke="#057465"/><text x="76" y="42" text-anchor="middle" font-weight="700">1 线性探针</text>
 <rect x="158" y="16" width="136" height="42" rx="7" fill="#eef6f4" stroke="#057465"/><text x="226" y="42" text-anchor="middle" font-weight="700">2 注意力分析</text>
@@ -40,9 +41,11 @@ status: published
 <rect x="458" y="16" width="136" height="42" rx="7" fill="#eef6f4" stroke="#057465"/><text x="526" y="42" text-anchor="middle" font-weight="700">4 概念与 TCAV</text>
 <rect x="608" y="16" width="144" height="42" rx="7" fill="#fdf0f0" stroke="#b23b3b"/><text x="680" y="42" text-anchor="middle" font-weight="700">5 激活转向</text>
 <path d="M144 37 H154 M294 37 H304 M444 37 H454 M594 37 H604" stroke="#586779" fill="none"/>
+<rect x="304" y="74" width="180" height="40" rx="7" fill="#e8f0fb" stroke="#2f63a8"/><text x="394" y="99" text-anchor="middle" font-weight="700">6 内省与自我报告</text>
+<path d="M453 58 V70" stroke="#586779" fill="none" marker-end="url(#interp-arrow)"/>
 </g>
 </svg>
-<figcaption>图 1：五个单元从读出、路由与输入归因收集证据，汇入概念解释与激活转向干预。</figcaption>
+<figcaption>图 1：六个单元从读出、路由与输入归因收集证据，汇入概念解释、激活转向干预与模型内省。</figcaption>
 </figure>
 
 ## 在技术演进主线中的位置
@@ -55,7 +58,7 @@ status: published
 
 ## 学习路线、成果与检查方式
 
-主路线按 1→2→3→4→5：1 建立读出测量学与对照，2 检验路由能否当解释，3 补输入敏感度与公理边界，4 整合方向与概念评估，5 进入干预与安全代价。安全监控/探针审计可先读 1→2→5 再回 3、4；机制方向可在 4 后插入 [稀疏自编码器与特征分解](unit:ev.safe.mech.sae) 与 [电路、归纳头与事实定位](unit:ev.safe.mech.circuits)。学完应能：写出探针/归因/转向的完整测量配置；区分可解码、决策使用与因果干预三级结论；用删除/插入、随机化与稳定性统计验证解释；评估 SAE/转向的收益、误拒与能力代价，不把单图或相关系数当因果证明。
+主路线按 1→2→3→4→5→6：1 建立读出测量学与对照，2 检验路由能否当解释，3 补输入敏感度与公理边界，4 整合方向与概念评估，5 进入干预与安全代价。安全监控/探针审计可先读 1→2→5 再回 3、4；机制方向可在 4 后插入 [稀疏自编码器与特征分解](unit:ev.safe.mech.sae) 与 [电路、归纳头与事实定位](unit:ev.safe.mech.circuits)。学完应能：写出探针/归因/转向的完整测量配置；区分可解码、决策使用与因果干预三级结论；用删除/插入、随机化与稳定性统计验证解释；评估 SAE/转向的收益、误拒与能力代价，不把单图或相关系数当因果证明。
 
 每单元按“复算一个示例、指出一个反例、设计一个对照”检查；最后对任一“模型使用某概念/方向导致某行为”的声称补全“观测—对照—干预—反事实/泛化—副作用—证据类型”六栏，缺栏即降级为假设。本主题与 [安全评测](topic:ev.eval.safety)、[AI 控制](topic:ev.safe.control) 及 [机制可解释性与电路](topic:ev.safe.mech) 共用该检查语言。
 
@@ -67,4 +70,4 @@ status: published
 
 ## 单元阅读顺序与检查方式
 
-固定顺序为 1→2→3→4→5。每单元按三步自查：① 复述核心问题并手算一个数字（第 1 单元探针区间/PPV，第 2 单元注意力熵与 McNemar，第 3 单元中点误差与随机化 Spearman，第 4 单元 TCAV 与随机 p 值，第 5 单元方向几何、剂量反应与成本）；② 核对证据口径：层、池化、样本量、对照、指标、证据等级与分母；③ 对照单元末尾的覆盖检查与边界。具体算例、反例、伪代码与自测题见各单元。
+固定顺序为 1→2→3→4→5。每单元按三步自查：① 复述核心问题并手算一个数字（第 1 单元探针区间/PPV，第 2 单元注意力熵与 McNemar，第 3 单元中点误差与随机化 Spearman，第 4 单元 TCAV 与随机 p 值，第 5 单元方向几何、剂量反应与成本；第 6 单元概念注入敏感度/特异度/PPV）；② 核对证据口径：层、池化、样本量、对照、指标、证据等级与分母；③ 对照单元末尾的覆盖检查与边界。具体算例、反例、伪代码与自测题见各单元。
