@@ -1,0 +1,57 @@
+---
+const nodes = [
+  { id: 'D1', label: '数学与证明', x: 8 },
+  { id: 'D2', label: '学习理论', x: 166 },
+  { id: 'D3', label: '优化动力学', x: 324 },
+  { id: 'D4', label: '深度与尺度', x: 482 },
+  { id: 'D5', label: '生成与概率', x: 640 },
+  { id: 'D6', label: '因果与科学', x: 798 },
+  { id: 'D7', label: '安全与形式', x: 956 },
+  { id: 'D8', label: '研究工艺', x: 1114 },
+]
+const w = 124
+const center = (x: number) => x + w / 2
+const arcs: Array<[number, number, number]> = [
+  [70, 388, 236], [70, 546, 268], [70, 704, 288], [70, 862, 306], [70, 1020, 320],
+  [228, 388, 242], [228, 546, 264], [228, 704, 284], [228, 1020, 316],
+  [386, 546, 242], [386, 704, 270], [386, 862, 292], [386, 1020, 310],
+  [544, 704, 244], [544, 862, 274], [544, 1020, 300], [544, 1176, 314],
+  [702, 862, 246], [702, 1020, 282], [702, 1176, 304],
+  [860, 1020, 244], [860, 1176, 268],
+  [1018, 1176, 246],
+]
+---
+
+<figure class="career-graph">
+  <svg viewBox="0 0 1250 340" role="img" aria-labelledby="mathai-graph-title mathai-graph-desc">
+    <title id="mathai-graph-title">数学与 AI 基础理论研究员能力领域依赖图</title>
+    <desc id="mathai-graph-desc">主干从数学与证明、统计学习理论、优化与动力学、深度理论与尺度、概率与生成、因果与统计科学、安全与形式化理论，到研究工艺；虚线表示跨领域依赖，例如概率/信息论支撑学习理论，优化/动力学支撑深度尺度与生成，因果与机制设计支撑对齐/安全/评估，证明工程/审计支撑研究工艺与安全案例。</desc>
+    <defs>
+      <marker id="mathai-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker>
+    </defs>
+    <g class="career-graph-edges" fill="none" stroke="currentColor" stroke-width="1.8" marker-end="url(#mathai-arrow)">
+      {nodes.slice(0, -1).map((n, i) => (
+        <line x1={n.x + w} y1="104" x2={nodes[i + 1].x - 4} y2="104" />
+      ))}
+      {arcs.map(([x1, x2, y]) => (
+        <path d={`M${x1} 168 C${x1} ${y}, ${x2} ${y}, ${x2} 172`} stroke-dasharray="6 5" />
+      ))}
+    </g>
+    <g class="career-graph-nodes">
+      {nodes.map((n) => (
+        <g>
+          <rect x={n.x} y="78" width={w} height="58" rx="11" />
+          <text x={center(n.x)} y="101" text-anchor="middle" class="node-title">{n.label}</text>
+          <text x={center(n.x)} y="119" text-anchor="middle" class="node-id">{n.id}</text>
+        </g>
+      ))}
+    </g>
+    <g class="career-graph-legend">
+      <line x1="16" y1="318" x2="56" y2="318" stroke="currentColor" stroke-width="1.8" />
+      <text x="64" y="322">相邻领域主干</text>
+      <line x1="200" y1="318" x2="240" y2="318" stroke="currentColor" stroke-width="1.8" stroke-dasharray="6 5" />
+      <text x="248" y="322">跨领域依赖（主要路径，完整能力边见下表）</text>
+    </g>
+  </svg>
+  <figcaption>按学习阶段排列的领域主干；箭头表示“先掌握左侧领域，再进入右侧”。数学/证明提供定义与验证语言，学习理论/优化动力学解释泛化与训练，深度/尺度、生成/概率、因果/科学、安全/形式相互反馈；研究工艺贯穿问题选择、证据审计、写作/决策与伦理。</figcaption>
+</figure>

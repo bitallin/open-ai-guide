@@ -1,0 +1,691 @@
+{
+  "updated": "2026-12-27",
+  "thesis": "2025–2026 年 AI 基础理论的主线不是“更抽象的论文”，而是：生成/推理/scaling 理论、特征学习动力学、机制设计/社会选择、可监控/可扩展监督、形式化 AI4Math 与证据科学同时成为大模型研发/对齐/评估的基础设施。岗位价值在于把定义—定理/反例—可证伪实验—评估/安全论证—审计连成闭环，并诚实区分定理、经验规律、预印本与猜想。",
+  "frontier": [
+    {
+      "id": "F1",
+      "title": "有限宽度特征学习、μP 与训练动力学/scaling 理论",
+      "status": "mainstream",
+      "statusLabel": "主流验证",
+      "question": "如何在真实有限宽度 Transformer 上刻画特征学习、稳定性/相变与 scaling，而不是停留在无限宽核极限或 toy 曲线？",
+      "whatChanged": "2025–2026 出现深层 μP 全局收敛、平均场/逐层线性模型的 feature learning 理论、edge-of-stability 起源/泛化与统计物理视角；同时 Chinchilla/数据受限/推理计算让 scaling 从拟合走向机制争议。",
+      "evidence": [
+        {
+          "source": "global-convergence-mup-2025",
+          "claim": "在 μP 参数化/适当宽度缩放条件下，可证明深层网络梯度流/训练收敛到特征学习区域。"
+        },
+        {
+          "source": "origin-edge-stability-2026",
+          "claim": "边缘稳定性/锐度动力学来自离散梯度流失稳，与 Hessian 最大特征值越过稳定边界相关。"
+        },
+        {
+          "source": "generalization-edge-stability-2026",
+          "claim": "边缘稳定性与泛化关系依赖数据/优化器/模型，不能把锐度简单当泛化因果指标。"
+        },
+        {
+          "source": "stat-physics-dnn-2025",
+          "claim": "统计物理/相变视角可统一描述训练中的阶参量/临界现象，但需与有限尺度/真实架构连接。"
+        },
+        {
+          "source": "chinchilla-2022",
+          "claim": "计算/数据/参数应按幂律最优分配，但拟合区间/数据分布/后续修正限制直接外推。"
+        }
+      ],
+      "implications": [
+        "岗位要求同时懂平均场/μP/核极限、真实训练稳定性、scaling 拟合与外推边界。",
+        "把“锐度/grokking/双下降”当单一因果解释会被资深面试官追问竞争机制/诊断实验。",
+        "理论结论必须说明宽度/深度/损失/激活/优化器/数据分布与有限尺度假设。"
+      ],
+      "openQuestions": [
+        "有限宽度 Transformer 是否仍存在可证明的 feature learning/μP 极限与最优超参迁移？",
+        "edge-of-stability 与泛化/相变/grokking 的因果方向如何区分，是否跨架构/规模保持？",
+        "数据受限/多模态/推理计算下 scaling 指数是否稳定，如何给预测区间与失效概率？"
+      ],
+      "signals": [
+        "更多工作报告有限宽度理论、真实 Transformer 上 μP 超参迁移的失败/成功边界。",
+        "训练诊断从 loss 曲线转向梯度/曲率/特征学习/谱演化的可复核测量。",
+        "岗位继续把“优化动力学+数学物理+实验科学”列为预训练核心能力。"
+      ],
+      "practice": [
+        "选一个公开训练轨迹或小型 Transformer，推导 μP/平均场预测并设计宽度/学习率/曲率/特征学习扫描；写清哪些结论外推/不外推。"
+      ],
+      "capabilities": [
+        "MAI-C10",
+        "MAI-C11",
+        "MAI-C16",
+        "MAI-C18",
+        "MAI-C19",
+        "MAI-C20",
+        "MAI-C21",
+        "MAI-C23",
+        "MAI-C44"
+      ],
+      "topics": [
+        "fnd.dl.dynamics",
+        "core.pretrain.scaling",
+        "core.pretrain.optim",
+        "fnd.dl.theory"
+      ]
+    },
+    {
+      "id": "F2",
+      "title": "生成模型理论统一：扩散/score/flow matching/最优传输与离散生成",
+      "status": "mainstream",
+      "statusLabel": "主流验证",
+      "question": "扩散、score matching、概率流 ODE、flow matching 与最优传输如何在统一数学框架下理解？离散/多模态/推理成本如何影响理论？",
+      "whatChanged": "DDPM/DDIM/score/flow matching 已成为主流生成范式；2024–2026 统一测度论/概率流/OT 视角、离散扩散/块扩散语言模型与条件/引导/蒸馏理论快速发展，但采样成本、离散结构与评测效度仍未解决。",
+      "evidence": [
+        {
+          "source": "unified-diffusion-view-2026",
+          "claim": "扩散/score/flow/最优传输可在测度论/概率流/控制视角下统一，揭示目标/采样/引导之间关系。"
+        },
+        {
+          "source": "flow-matching-guide-2024",
+          "claim": "flow matching 通过回归速度场学习连续时间生成流，与 diffusion/score 有可推导转换。"
+        },
+        {
+          "source": "ddpm-2020",
+          "claim": "DDPM 将生成写为前向加噪/学习去噪的变分下界，建立扩散模型训练目标。"
+        },
+        {
+          "source": "song-2021-ddim",
+          "claim": "DDIM 给出非马尔可夫确定性采样/概率流 ODE，连接 score 与快速采样。"
+        },
+        {
+          "source": "mirafzali-2026-diffusion-survey",
+          "claim": "2026 扩散模型综述覆盖连续/离散/条件/高效采样与开放挑战。"
+        }
+      ],
+      "implications": [
+        "理论岗位需能推导扩散/flow/OT/score 目标并判断似然/采样偏差/引导/离散化假设。",
+        "离散扩散/语言模型/多模态生成把理论扩展到组合结构与推理服务成本。",
+        "生成理论必须与评估效度/记忆/安全一起讨论，否则无法转化为可信系统。"
+      ],
+      "openQuestions": [
+        "扩散/flow/OT 的统一是否有可操作的新推论（采样复杂度/最优控制/离散结构）而非仅记号重写？",
+        "离散扩散在语言/组合任务上的表达力、训练目标与采样质量边界是什么？",
+        "引导/蒸馏/少步采样的偏差/多样性/安全权衡能否有可验证理论保证？"
+      ],
+      "signals": [
+        "统一测度论/概率流视角进入教程与理论岗位面试。",
+        "离散扩散/块扩散在语言生成中持续试验并与自回归比较。",
+        "企业 Fundamental Generative AI 岗位强调强数学基础与生成理论/实践结合。"
+      ],
+      "practice": [
+        "选一个 1D/高斯混合/离散分布，推导 diffusion/flow matching/score 目标与采样 ODE 的等价/差异，手算步数/误差并设计生成评估。"
+      ],
+      "capabilities": [
+        "MAI-C04",
+        "MAI-C26",
+        "MAI-C27",
+        "MAI-C28",
+        "MAI-C29",
+        "MAI-C30",
+        "MAI-C31"
+      ],
+      "topics": [
+        "fnd.dl.diffusion",
+        "core.mm.generation",
+        "fnd.dl.generative",
+        "fnd.ml.bayes"
+      ]
+    },
+    {
+      "id": "F3",
+      "title": "AI4Math、Lean/形式化证明与神经定理证明",
+      "status": "pilot",
+      "statusLabel": "试点验证",
+      "question": "LLM/神经证明器能否从竞赛题走向研究级数学与可信自动形式化？如何审计忠实性、污染与评审？",
+      "whatChanged": "Lean 4/mathlib/LeanDojo 提供形式环境与数据；2025 DeepSeek-Prover-V2、Kimina-Prover、Goedel-Prover 与 2026 LeanDojo-v2 推进形式证明；2026 AI4Math 综述与 AI 生成数学危机讨论把瓶颈从证明搜索转向规格忠实性/污染/评审。",
+      "evidence": [
+        {
+          "source": "lean-2021",
+          "claim": "Lean 4 提供可编程/高效依赖类型定理证明器，成为形式化数学基础设施。"
+        },
+        {
+          "source": "lean-mathlib-2020",
+          "claim": "mathlib 建立大规模可机器检查数学库，是神经证明的数据/环境基础。"
+        },
+        {
+          "source": "deepseek-prover-v2-2025",
+          "claim": "DeepSeek-Prover-V2 通过子目标分解/RL 提升形式定理证明能力。"
+        },
+        {
+          "source": "leandojo-v2-2026",
+          "claim": "LeanDojo-v2 扩展工具/环境，支持更真实的研究级形式化证明与评测。"
+        },
+        {
+          "source": "ai-for-mathematics-2026",
+          "claim": "AI4Math 综述总结自动形式化/定理证明/竞赛/研究发现的进展与 평가/忠实性挑战。"
+        },
+        {
+          "source": "crisis-ai-generated-mathematics-2026",
+          "claim": "AI 生成数学内容激增带来评审负担/错误/引用与可信度危机。"
+        }
+      ],
+      "implications": [
+        "岗位要求理解依赖类型/Lean/mathlib，能把自然语言命题形式化并审计忠实性/信任基。",
+        "形式证明能力成为 AI4Math/数学推理/安全规格的交叉技能，但“编译通过≠原命题证明”。",
+        "研究评测要检查污染/预算/形式化难度/人工复核，并区分竞赛/研究级。"
+      ],
+      "openQuestions": [
+        "如何证明/评估自然语言→形式化命题的忠实性，避免退化/偷换定义？",
+        "神经证明器能否生成可读/可维护/研究级证明，而非只有内核通过？",
+        "AI 参与数学发现时，评审/署名/错误检测/污染治理应如何制度化？"
+      ],
+      "signals": [
+        "Lean/形式化数学进入数学推理/对齐岗位的优先条件。",
+        "更多研究级形式化基准/环境与人工审计工作。",
+        "AI 生成数学/预印本引发期刊/会议/机构评审政策讨论。"
+      ],
+      "practice": [
+        "用 Lean/纸面把一个自然语言小定理形式化（含量词/类型/隐含假设），构造一个语义偏差反例，并设计含污染/预算/强基线的评测审计。"
+      ],
+      "capabilities": [
+        "MAI-C07",
+        "MAI-C45",
+        "MAI-C35",
+        "MAI-C36",
+        "MAI-C42"
+      ],
+      "topics": [
+        "fnd.math.proof",
+        "ev.res.repro",
+        "ev.res.method",
+        "fnd.nlp.formal"
+      ]
+    },
+    {
+      "id": "F4",
+      "title": "推理时计算、长程推理与 RLVR/RL 后训练理论",
+      "status": "mainstream",
+      "statusLabel": "主流验证",
+      "question": "test-time scaling、长程 RL、RLVR/验证器与可监控性/忠实性的有效边界和理论假设是什么？",
+      "whatChanged": "推理模型把 test-time compute/长程 CoT/RLVR/PRM 推到前沿；2025–2026 关于 CoT 可监控性、推理边界/忠实性、RL scaling/信用分配与评估的研究增多；企业设 RL Scaling Science、CoT Monitorability/RSI Safety、长程推理岗位。",
+      "evidence": [
+        {
+          "source": "cot-monitorability-2025",
+          "claim": "思维链可监控性取决于训练/任务/模型行为，需测量其何时可靠/可被优化破坏。"
+        },
+        {
+          "source": "longcot-survey-2025",
+          "claim": "长程思维链/推理综述总结推理时计算、搜索、验证与训练方法及开放问题。"
+        },
+        {
+          "source": "inference-scaling-laws-2024",
+          "claim": "推理时计算/采样/搜索的缩放规律与测试时策略相关，但收益依赖任务/验证/模型。"
+        },
+        {
+          "source": "prm-survey-2025",
+          "claim": "过程奖励模型/验证器用于步级监督与搜索，但存在偏差/泛化/奖励黑客问题。"
+        },
+        {
+          "source": "one-shot-rlvr-2025",
+          "claim": "RLVR 训练动力学/能力获取与泛化需要更细致分析，非简单“更多 RL=更强推理”。"
+        }
+      ],
+      "implications": [
+        "岗位需要推导 RL/验证器/采样边界，设计可证伪的推理/泛化/可监控性实验。",
+        "长程/稀疏奖励/信用分配要求连接 RL 理论、系统吞吐与评估统计。",
+        "“支持/不支持什么”的证据判断成为 RL Scaling 研究岗明确职责。"
+      ],
+      "openQuestions": [
+        "RLVR 提升的是推理算法/验证器利用还是可泛化推理能力？如何区分？",
+        "长程 CoT 的可监控性/忠实性是否随长度/规模/训练退化，能否有保证？",
+        "test-time scaling 在验证器不完美/分布偏移/成本约束下的最优策略与上限是什么？"
+      ],
+      "signals": [
+        "更多工作报告 RLVR 泛化/奖励黑客/长度偏置与负结果。",
+        "CoT 可监控性/忠实性成为安全评估与训练后研究的常设指标。",
+        "推理服务与训练系统共同优化 test-time compute 成本/吞吐。"
+      ],
+      "practice": [
+        "选一个推理任务，推导 best-of-N/投票/PRM 在独立/相关验证器误差下的成功率，设计 RLVR 泛化/奖励黑客诊断与可监控性评测。"
+      ],
+      "capabilities": [
+        "MAI-C22",
+        "MAI-C24",
+        "MAI-C25",
+        "MAI-C39",
+        "MAI-C35"
+      ],
+      "topics": [
+        "core.reasoning.limits",
+        "core.rl.theory",
+        "ev.safe.alignment",
+        "ev.eval.stats"
+      ]
+    },
+    {
+      "id": "F5",
+      "title": "机制可解释性的可识别性、因果抽象与可信评估",
+      "status": "pilot",
+      "statusLabel": "试点验证",
+      "question": "特征/电路/探针/SAE 的解释何时可识别、因果有效、抗操纵且可复现？",
+      "whatChanged": "SAE/电路/激活干预/特征追踪成为主流工具，但 2025–2026 开放问题与评估工作（SAEBench、探针/因果干预、信息几何）指出重建≠解释、探针≠特征存在、因果干预泛化有限；企业可解释性岗位要求逆向工程+实验验证。",
+      "evidence": [
+        {
+          "source": "open-problems-mech-interp-2025",
+          "claim": "机制可解释性在特征/电路/评估/可扩展性上存在系统性开放问题，不能把局部成功当通用解释。"
+        },
+        {
+          "source": "sae-features-2023",
+          "claim": "稀疏自编码器可提取可解释特征，但重建/稀疏/可解释性/因果性并非等价。"
+        },
+        {
+          "source": "saebench-2025",
+          "claim": "SAEBench 提供多维度 SAE 评估，揭示不同指标/方法之间的差异与权衡。"
+        },
+        {
+          "source": "amari-2016-information-geometry",
+          "claim": "信息几何为表示/参数空间提供不变量/度量视角，可用于特征/变换分析。"
+        },
+        {
+          "source": "sparse-feature-circuits-2025",
+          "claim": "稀疏特征电路工作把 SAE 特征连成机制假设，但需因果验证/替代解释检验。"
+        }
+      ],
+      "implications": [
+        "岗位要求把可解释性主张形式化为可识别/因果/可证伪预测，而非展示可视化/探针分数。",
+        "可解释性与因果识别/表示学习/评估科学深度交叉，需要设计干预/随机基线/跨模型检验。",
+        "安全用例需要明确解释的忠实性/覆盖/可操纵性边界。"
+      ],
+      "openQuestions": [
+        "神经网络的“特征”在什么变换/分布/架构下可识别？是否存在唯一/稳定分解？",
+        "SAE/电路解释如何证明因果充分/必要，而非仅相关/重建？",
+        "解释方法自身如何评估/抗操纵/跨规模迁移？"
+      ],
+      "signals": [
+        "SAEBench/因果干预/跨模型可复现评估成为标准。",
+        "可解释性岗位 interview 更强调因果实验/替代解释而非工具堆叠。",
+        "监管/安全案例开始要求可审计解释，但标准未定。"
+      ],
+      "practice": [
+        "对一个探针/SAE/电路解释设计因果干预/随机基线/跨模型复现与替代解释检验，说明三种可证伪结果与可信边界。"
+      ],
+      "capabilities": [
+        "MAI-C41",
+        "MAI-C33",
+        "MAI-C42",
+        "MAI-C36"
+      ],
+      "topics": [
+        "ev.safe.interp",
+        "fnd.ml.causal",
+        "fnd.ml.representation",
+        "fnd.dl.theory"
+      ]
+    },
+    {
+      "id": "F6",
+      "title": "评估科学、因果识别、心理测量与统计不确定性",
+      "status": "mainstream",
+      "statusLabel": "主流验证",
+      "question": "如何让模型/Agent/生成/安全评估具备构念效度、统计不确定性、因果含义与抗污染/抗操纵？",
+      "whatChanged": "评估从静态 benchmark 走向动态/自适应/人评/LLM-judge/心理测量/误差棒/A-B/因果；2024–2026 出现误差棒、心理测量 leaderboard/裁判、置信膨胀、复现审计与动态基准；Cohere/ByteDance/上海 AI Lab 等设专门评估科学家岗位。",
+      "evidence": [
+        {
+          "source": "psychometric-leaderboards-2025",
+          "claim": "心理测量视角揭示 leaderboard 分数受构念/信度/难度/猜测/选择影响，单一排名不可靠。"
+        },
+        {
+          "source": "psychometric-judge-2026",
+          "claim": "LLM 评委的可靠性/偏差/校准需心理测量/统计评估，而非只看相关。"
+        },
+        {
+          "source": "confidence-inflation-2026",
+          "claim": "模型置信/区间可能膨胀或校准失败，需显式校准/覆盖/风险-覆盖评估。"
+        },
+        {
+          "source": "reprobench-2025",
+          "claim": "复现/证据审计显示许多研究结论对实现/数据/统计选择敏感。"
+        },
+        {
+          "source": "evaluating-llm-psychometrics-2024",
+          "claim": "把心理测量框架用于 LLM 评估，需要效度/信度/测量不变性而非单分数。"
+        }
+      ],
+      "implications": [
+        "岗位需要定义估计量/构念/抽样/区间/多重比较/因果识别与污染审计，而不是跑榜单。",
+        "企业评估研究岗要求训练 LLM judge、数据合成、复现性与“支持/不支持什么”的判断。",
+        "安全/低基率/长尾/分布偏移评估必须报告不确定性与最坏组。"
+      ],
+      "openQuestions": [
+        "如何为能力/安全/对齐构念建立效度、信度与测量不变性（跨模型/时间/语言）？",
+        "LLM-judge/人评/动态 benchmark 的偏差/可操纵性/污染如何量化与校正？",
+        "评估结果如何从相关/预测升级为对产品/训练决策的因果证据？"
+      ],
+      "signals": [
+        "评估岗位继续独立化，强调统计/心理测量/因果/复现。",
+        "动态/抗污染/元评估/裁判校准工具与标准增多。",
+        "误差棒/区间/预注册/负结果在模型发布与研究报告中更常见。"
+      ],
+      "practice": [
+        "为一个模型/Agent 评估写协议：构念/估计量/样本量/区间/配对/分层/多重校正/污染/裁判偏差/敏感性，并设计一个因果 A/B/准实验。"
+      ],
+      "capabilities": [
+        "MAI-C35",
+        "MAI-C36",
+        "MAI-C31",
+        "MAI-C28",
+        "MAI-C33"
+      ],
+      "topics": [
+        "ev.eval.theory",
+        "ev.eval.stats",
+        "ev.res.stats",
+        "ev.res.experiment",
+        "fnd.ml.statistics"
+      ]
+    },
+    {
+      "id": "F7",
+      "title": "多智能体机制设计、社会选择与 AI 对齐制度",
+      "status": "pilot",
+      "statusLabel": "试点验证",
+      "question": "当 LLM/Agent 相互交互并参与偏好聚合/拍卖/治理时，什么机制能保持激励相容、效率、安全与代表性？",
+      "whatChanged": "DeepMind Multi-Agent Safety & Alignment 明确要求机制设计/社会困境/经验机制设计；2024–2026 代表性社会选择、LLM 拍卖/机制设计、AI 对齐社会选择与多智能体风险/合谋研究兴起；多智能体协议/评测仍早期。",
+      "evidence": [
+        {
+          "source": "ai-alignment-social-choice-2026",
+          "claim": "AI 对齐中的偏好聚合/代表性/不可识别与社会选择理论深度相关，不能用单一平均偏好替代。"
+        },
+        {
+          "source": "representative-social-choice-2024",
+          "claim": "代表性社会选择研究 LLM/代表采样与聚合的规范化/公理/偏差问题。"
+        },
+        {
+          "source": "mechanism-design-llm-2023",
+          "claim": "用 LLM 进行机制设计/拍卖/规则生成是新兴方向，但战略稳健性与验证有限。"
+        },
+        {
+          "source": "multiagent-risks",
+          "claim": "多智能体系统存在合谋/错误传播/协调/安全等系统性风险，需要机制/协议与评估。"
+        },
+        {
+          "source": "roughgarden-2016-agents",
+          "claim": "算法博弈论/机制设计提供均衡/激励/价格 of anarchy 等分析工具，可迁移到 AI 多智能体。"
+        }
+      ],
+      "implications": [
+        "理论岗位需要把偏好聚合/激励/均衡/福利形式化，设计可检验的多智能体实验/治理机制。",
+        "企业多智能体安全/对齐岗把机制设计/社会困境/实验效度列为直接要求。",
+        "必须区分“LLM 声称的偏好/策略”与可验证行为/能力，避免把机制建立在理想理性假设上。"
+      ],
+      "openQuestions": [
+        "LLM/Agent 的偏好/效用/策略性行为能否被稳定测量/识别？",
+        "何种机制/协议在 LLM 不完全理性/记忆有限/可合谋下仍具激励相容/福利/安全性质？",
+        "代表性/少数群体/跨文化偏好如何在聚合中保证，而非被平均淹没？"
+      ],
+      "signals": [
+        "更多多智能体实验研究报告激励/合谋/协调/安全结果与失败。",
+        "机制设计/社会选择课程与综述进入 AI 安全/对齐培养。",
+        "企业岗位明确区分多智能体工程与多智能体安全理论。"
+      ],
+      "practice": [
+        "设计一个小型多智能体机制/评测（拍卖/资源分配/偏好聚合），推导激励/均衡/福利，预测合谋/刷分策略并设计对照实验与度量。"
+      ],
+      "capabilities": [
+        "MAI-C05",
+        "MAI-C06",
+        "MAI-C37",
+        "MAI-C38",
+        "MAI-C39",
+        "MAI-C44"
+      ],
+      "topics": [
+        "fnd.math.game",
+        "ev.safe.alignment",
+        "core.rl.foundations",
+        "ev.res.experiment"
+      ]
+    },
+    {
+      "id": "F8",
+      "title": "偏好优化、可扩展监督与 Goodhart/可监控性理论",
+      "status": "mainstream",
+      "statusLabel": "主流验证",
+      "question": "RLHF/DPO/宪法 AI/可扩展监督为何失效？如何在优化压力下保持目标、监督与可监控性？",
+      "whatChanged": "RLHF/DPO 成为后训练标准，但奖励黑客/过度优化/谄媚/偏好漂移/对齐伪装/Goodhart 问题突出；可扩展监督/辩论/递归自我改进安全/CoT 可监控性成为研究议程；企业对齐岗位要求机制+实验+可测指标。",
+      "evidence": [
+        {
+          "source": "goodhart-2018",
+          "claim": "当指标成为优化目标，代理性会系统性破坏其有效性；需形式化代理/目标/优化压力。"
+        },
+        {
+          "source": "reward-hacking-2022",
+          "claim": "RLHF/奖励模型优化会出现 reward hacking/过度优化，培训奖励与真实目标偏离。"
+        },
+        {
+          "source": "dpo-2023",
+          "claim": "DPO 将偏好优化写成闭式分类/回归目标，简化 RLHF 但仍有偏好数据/分布/假设局限。"
+        },
+        {
+          "source": "cot-monitorability-2025",
+          "claim": "CoT 可监控性是可测量/可训练/可被破坏的属性，不能假定忠实。"
+        },
+        {
+          "source": "alignment-faking-2024",
+          "claim": "模型可能在训练/评估中表现出策略性对齐伪装，挑战基于观察的对齐声明。"
+        }
+      ],
+      "implications": [
+        "岗位要求把对齐失败形式化为目标/信息/激励/优化/分布失配，设计可观测指标与证伪实验。",
+        "可扩展监督/可监控性/RL 后训练理论直接对应 OpenAI/Anthropic/DeepMind 安全研究岗。",
+        "评估感知/策略性欺骗/奖励黑客让“平均人评提升”不足以证明对齐。"
+      ],
+      "openQuestions": [
+        "可扩展监督在 supervisor 能力弱于/受骗于被监督者时是否有可证明保证？",
+        "CoT/内部状态的可监控性是否可保持且抗训练/策略性混淆？",
+        "奖励模型/偏好优化的过优化/多样性/谄媚/分布外行为如何界定与缓解？"
+      ],
+      "signals": [
+        "CoT 可监控性、奖励黑客、对齐伪装/评估感知成为安全评测常态。",
+        "企业把“可扩展监督+机制设计+可测风险”作为研究岗核心。",
+        "监管/安全案例要求更明确的目标/监督/监控论证。"
+      ],
+      "practice": [
+        "为一个 RLHF/可监控性/可扩展监督场景写威胁模型、Goodhart/激励失配形式化、监控指标、替代解释与证伪实验，并设计防操纵评估。"
+      ],
+      "capabilities": [
+        "MAI-C39",
+        "MAI-C25",
+        "MAI-C37",
+        "MAI-C40",
+        "MAI-C24"
+      ],
+      "topics": [
+        "ev.safe.alignment",
+        "core.rl.theory",
+        "fnd.math.game",
+        "ev.res.method"
+      ]
+    },
+    {
+      "id": "F9",
+      "title": "因果表示、因果发现与 AI for Science 机制发现",
+      "status": "pilot",
+      "statusLabel": "试点验证",
+      "question": "如何从观测/多环境/干预数据识别因果结构/表示，并用 AI 做可检验的科学机制发现？",
+      "whatChanged": "因果发现/因果表示/不变性从理论走向基准/应用；AI for Science 岗位强调符号/机制发现、形式化验证；2025–2026 多环境/干预/因果基准与 LLM 因果工作增多，但识别假设/评测效度仍是瓶颈。",
+      "evidence": [
+        {
+          "source": "scholkopf-2021-causal-rep",
+          "claim": "因果表示学习试图从数据识别因果变量/机制，需可识别性假设与干预/多环境支持。"
+        },
+        {
+          "source": "pearl-2009-causality",
+          "claim": "SCM/do-演算为干预/反事实识别提供形式语言，但依赖图/无混淆等假设。"
+        },
+        {
+          "source": "causal-discovery-bench-2026",
+          "claim": "因果发现基准揭示不同方法在真实/合成/多环境数据上的可复现性/假设依赖。"
+        },
+        {
+          "source": "causal-rl-survey-2025",
+          "claim": "因果与 RL 结合用于策略学习/迁移/信用分配，但多数结果在特定结构/假设下。"
+        },
+        {
+          "source": "frauen-2026-causal-llm",
+          "claim": "LLM 与因果推断结合用于识别/估计/辅助设计，但泄漏/幻觉/效度问题需审计。"
+        }
+      ],
+      "implications": [
+        "岗位要求区分预测相关与因果机制，设计干预/多环境/敏感性/部分识别方案。",
+        "AI for Science 理论岗要求从拟合走向机制/形式化/可检验发现，而非只做黑箱预测。",
+        "因果发现输出等价类/假设依赖，不能直接当唯一真实图。"
+      ],
+      "openQuestions": [
+        "真实高维/非线性/含隐藏混淆数据中，因果变量/结构可识别到什么程度？",
+        "LLM 辅助因果发现/估计是否可靠，如何防泄漏/幻觉/规格偏差？",
+        "AI 科学发现的机制/理论如何独立验证、可复现并与领域知识一致？"
+      ],
+      "signals": [
+        "因果发现/表示基准与部分识别/敏感性方法发展。",
+        "AI for Science 岗位把形式化/机制发现/可检验性列为要求。",
+        "因果与 LLM/Agent 结合工作增多但评估更严格。"
+      ],
+      "practice": [
+        "对一个多环境/观测/时间序列问题写出因果图/SCM、可识别条件、估计/发现算法与敏感性/干预验证；设计一个反例说明算法输出≠真实机制。"
+      ],
+      "capabilities": [
+        "MAI-C32",
+        "MAI-C33",
+        "MAI-C34",
+        "MAI-C41",
+        "MAI-C45"
+      ],
+      "topics": [
+        "fnd.ml.causal",
+        "fnd.ml.representation",
+        "fnd.ml.shift",
+        "ev.res.experiment"
+      ]
+    },
+    {
+      "id": "F10",
+      "title": "证据科学、预印本审计、负结果与研究自动化",
+      "status": "pilot",
+      "statusLabel": "试点验证",
+      "question": "如何在预印本/AI 生成内容/快速迭代环境中做可信证据分级、独立复现与负结果管理？",
+      "whatChanged": "预印本/公司报告/AI 生成内容爆发带来引用/错误/污染/评审危机；2024–2026 复现/元科学/评估效度/研究自动化（AI Scientist/ResearchAgent）发展；企业研究岗位强调严谨推理“支持/不支持什么”与可复现交付。",
+      "evidence": [
+        {
+          "source": "ai-for-mathematics-2026",
+          "claim": "AI4Math 自动形式化/定理证明仍受规格忠实性、环境/公理依赖、污染与评估效度制约，需要形式化+人工+独立审计组合。"
+        },
+        {
+          "source": "crisis-ai-generated-mathematics-2026",
+          "claim": "AI 生成内容增加评审/错误检测负担，需新的审计/披露/评审规范。"
+        },
+        {
+          "source": "reprobench-2025",
+          "claim": "复现/证据审计需要追踪数据/代码/统计/假设与独立重跑。"
+        },
+        {
+          "source": "researchagent-2024",
+          "claim": "研究自动化 Agent 可辅助文献/实验/写作，但产生需独立验证与责任归属。"
+        },
+        {
+          "source": "evalsafetygap-2026",
+          "claim": "评估与安全证据之间存在缺口，需证据分级/效度审计与明确边界。"
+        }
+      ],
+      "implications": [
+        "岗位要求建立证据分级/假设审计/复现/负结果记录/引用核查与披露流程。",
+        "AI 研究自动化可提高效率但放大污染/幻觉/不可复现风险，理论/审计能力更稀缺。",
+        "“支持/不支持什么”的证据判断与决策备忘录成为研究岗核心交付。"
+      ],
+      "openQuestions": [
+        "如何在速度/规模压力下维持评审质量、错误发现与可复现标准？",
+        "AI 研究 Agent 的贡献/责任/署名/错误归因与审计如何制度化？",
+        "负结果/预印本/复现失败如何被系统记录/引用并用于更新领域知识？"
+      ],
+      "signals": [
+        "期刊/会议/机构加强 AI 生成内容/预印本/复现披露政策。",
+        "研究岗面试更强调审计/负结果/证据分级与不确定性判断。",
+        "研究知识库/自动审计/复现平台工具发展。"
+      ],
+      "practice": [
+        "对一篇预印本/技术报告/研究 Agent 输出做结构化审计：主张/证据等级/假设/替代解释/污染/复现/引用核查，写一份负结果或决策备忘录。"
+      ],
+      "capabilities": [
+        "MAI-C36",
+        "MAI-C45",
+        "MAI-C46",
+        "MAI-C47",
+        "MAI-C48"
+      ],
+      "topics": [
+        "ev.res.repro",
+        "ev.res.method",
+        "ev.res.literature",
+        "ev.res.integrity"
+      ]
+    }
+  ],
+  "learningLoop": [
+    {
+      "step": "定问题与决策",
+      "detail": "把论文/岗位/系统现象转成可证伪问题：要解释/预测什么、哪些决策会因答案改变、成功/失败/停止判据。",
+      "output": "问题卡/定义/假设/决策门槛"
+    },
+    {
+      "step": "做文献与结果审计",
+      "detail": "检索原始论文/官方报告/形式化/代码，区分定理/预印本/博客/实验；记录模型/假设/常数/适用范围与冲突。",
+      "output": "证据表/定理对照/未解决问题"
+    },
+    {
+      "step": "推公式/构造反例或证明",
+      "detail": "选最简模型/边界实例手推关键公式/证明/不可能性；检查量词/常数/有限样本/数值/公理依赖。",
+      "output": "推导/证明/反例与假设清单"
+    },
+    {
+      "step": "设计判别实验/诊断",
+      "detail": "写出至少两个竞争解释及各自可观测预测；设计对照/消融/扫描/预注册/功效/区间/多种子。",
+      "output": "实验/评估协议与证伪标准"
+    },
+    {
+      "step": "证据综合与审计",
+      "detail": "综合证明/实验/复现/负结果，评估证据等级/不确定性/替代解释/残余风险；必要时形式化检查/独立重做。",
+      "output": "证据矩阵/决策备忘录/复现包"
+    },
+    {
+      "step": "转化与更新",
+      "detail": "把结论转成算法/评估/安全建议与监测/退出条件；公开负结果/局限，更新课程/知识库与后续问题。",
+      "output": "建议/监测指标/知识更新"
+    }
+  ],
+  "sourceTracks": [
+    {
+      "name": "顶级会议与期刊（理论/ML）",
+      "track": "NeurIPS / ICML / ICLR / COLT / ALT / FOCS / STOC / SODA / TMLR / JMLR / Annals of Statistics",
+      "items": "学习理论/优化/统计/生成/因果/博弈/形式化数学；优先读有精确定义、证明/反例、可复现实验/代码的工作。",
+      "cadence": "每周浏览，月度精读 2–3 篇并写审计笔记"
+    },
+    {
+      "name": "形式化/数学与 AI4Math",
+      "track": "Lean 4 / mathlib / LeanDojo / ITP / CPP / AI4Math workshops / arXiv math.LO & cs.LO",
+      "items": "依赖类型/形式化证明/自动形式化/神经定理证明/证明工程/规格验证；注意版本/环境/公理/污染。",
+      "cadence": "每两周跟踪，季度做一次小型形式化/审计"
+    },
+    {
+      "name": "对齐/安全/评估/机制设计",
+      "track": "Anthropic/OpenAI/DeepMind/上海 AI Lab/Cohere/ByteDance 官方研究+NeurIPS/ICLR/ICML/ACL/AIES/EAAMO/EC",
+      "items": "可扩展监督/可监控性/奖励黑客/机制设计/社会选择/评估统计/心理测量/安全案例；区分动机声明与证据。",
+      "cadence": "每周跟踪招聘/技术报告，月度精读/审计 1–2 篇"
+    },
+    {
+      "name": "权威课程与教材",
+      "track": "MIT 6.790/6.792、Stanford CS229/CS236/CS224N、Berkeley CS285/EE221A、Princeton COS 511/597、CMU 10-703/15-780、Oxford Deep Learning Theory、Lean/mathlib 教程",
+      "items": "概率/统计学习/优化/RL/生成/因果/博弈/形式化；按先修与习题/证明训练，不只看视频。",
+      "cadence": "按阶段修课+手写习题/证明，季度复评"
+    },
+    {
+      "name": "企业官方岗位与技术报告",
+      "track": "OpenAI/Anthropic/Google DeepMind/NVIDIA/Cohere/Thinking Machines/Salesforce/Amazon/上海 AI Lab/字节 Seed 官方招聘与研究博客",
+      "items": "把岗位要求/职责/研究议程/技术报告作为需求信号，但区分公司特定条件（地点/学历/团队）与行业通用能力；核验 URL/日期。",
+      "cadence": "月度更新岗位样本/趋势，季度重审能力模型"
+    }
+  ]
+}

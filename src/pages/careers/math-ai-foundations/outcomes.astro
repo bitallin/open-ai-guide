@@ -1,0 +1,95 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { learning, careerHref, capabilityById, profile, sections } from '../../../lib/careers-mathai'
+import { url } from '../../../lib/knowledge'
+const labels = {
+  explain: ['解释', '能把概念、机制与边界讲清楚'],
+  derive: ['推导', '能从假设推出公式、预算或数量级，并说明近似'],
+  analyze: ['分析', '能从证据定位原因、拆解失败或解释评估结果'],
+  compare: ['比较', '能在备选方案间按约束权衡'],
+  judge: ['判断', '能在不确定下做决定、设门槛与退出条件'],
+} as const
+const keys = ['explain', 'derive', 'analyze', 'compare', 'judge'] as const
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/foundations/'), pathLabel: '岗位路径卡 · foundations' }
+---
+
+<Shell title="数学与 AI 基础理论研究员阶段学习成果与掌握门禁" description="数学与 AI 基础理论研究员八个学习阶段的学习成果：能解释数学/学习理论/优化动力学/生成/因果/安全/研究工艺机制，能推导界/反例/量级，能分析训练异常/评估冲突/激励失配/证明漏洞，能比较理论框架/评估/安全性取舍，并做有边界的研究判断。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: '数学与 AI 基础理论研究员', href: careerHref() }, { label: '学习成果' },
+    ]} />
+    <CareerNav active="outcomes" {...nav} />
+    <CareerMeta section="outcomes" eyebrow="数学与 AI 基础理论研究员 · 职业指南" updated={profile.updated} href={careerHref} title="学习成果：不要用“看完了”验收" lead="每个阶段都用五类可观察成果定义掌握：能解释、能推导、能分析、能比较、能独立判断。阶段门禁不是考试分数，而是你能拿出的定义/假设卡、手写推导/证明或反例、预注册/判别实验与证据审计、评估/统计协议、形式规格/安全论证或研究决策备忘；勾选进度保存在本机。" />
+
+    <section class="career-section">
+      <div class="section-head"><h2>阶段总览</h2><small>从数学语言/证明、统计学习、优化与动力学、深度/尺度/推理、生成/概率、因果/科学、安全/形式化，到研究工艺</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>阶段</th><th>核心能力</th><th>参考周期</th><th>阶段门禁</th></tr></thead>
+          <tbody>
+            {learning.stages.map((st) => (
+              <tr>
+                <th scope="row"><a href={'#' + st.id}>{st.id} · {st.title}</a></th>
+                <td>{st.capabilities.length} 项</td>
+                <td>{st.duration}</td>
+                <td>{st.gate.length} 条可观察证据</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    {learning.stages.map((st) => (
+      <section class="career-section career-outcome" id={st.id}>
+        <div class="career-outcome-head">
+          <span>{st.id}</span>
+          <div>
+            <h2>{st.title}</h2>
+            <p class="career-alias">{st.duration} · {st.capabilities.length} 项能力</p>
+          </div>
+        </div>
+        <p class="lead">{st.why}</p>
+        <div class="chip-row" data-pagefind-ignore>
+          {st.capabilities.map((id) => <a href={careerHref('competency') + '#cap-' + id}>{id.replace('MAI-', '')} {capabilityById.get(id)?.title}</a>)}
+        </div>
+        <div class="career-outcome-grid">
+          {keys.map((k) => (
+            <article class={`career-outcome-card outcome-${k}`}>
+              <h3><span>{labels[k][0]}</span></h3>
+              <p class="career-outcome-hint">{labels[k][1]}</p>
+              <ul>{st.outcomes[k].map((x) => <li>{x}</li>)}</ul>
+            </article>
+          ))}
+        </div>
+        <div class="career-gate-box">
+          <h3>阶段门禁：拿出证据</h3>
+          <ol>{st.gate.map((g) => <li>{g}</li>)}</ol>
+          <p class="career-failure"><strong>常见失败</strong> {st.commonFailure}</p>
+          <label class="career-check" data-pagefind-ignore>
+            <input type="checkbox" data-stage="career.mathai" value={st.id} />
+            我已用可复现产出满足 {st.id} 的全部门禁，并能解释其局限
+          </label>
+        </div>
+      </section>
+    ))}
+
+    <section class="career-section career-callout">
+      <div class="section-head"><h2>如何判断自己真的掌握</h2><small>四个反自欺问题</small></div>
+      <div class="career-three">
+        <div><span>01</span><h3>能换对象/分布/假设重做吗</h3><p>换数据分布/模型/架构/尺度/损失/优化器/评估口径或安全威胁模型，仍能重写定义、假设、量词、诊断量、竞争解释与证伪/审计计划，而不是复述单个 toy 例子、论文结论或换一个 benchmark 就宣称迁移。</p></div>
+        <div><span>02</span><h3>能预测失效/边界吗</h3><p>在动手前说出最可能的失效（假设不成立/常数/有限样本/数值/外推、优化不稳定/隐式偏置/特征学习、评估污染/选择偏差/方差/多重比较、因果不可识别/未测混杂、对齐激励失配/Goodhart/可监控性下降、形式规格不忠实/信任基未审），并设计能观测它们的推导/反例/诊断/审计。</p></div>
+        <div><span>03</span><h3>能接受反驳吗</h3><p>说清什么反例、留出分布/尺度、多种子/区间、独立复现、污染/泄漏、负结果或形式检查会推翻你的结论；面对反例能修正定义/假设/证明/评估/安全边界/决策，而不是换指标、挑种子或把“定理/验证通过”叙事当保证。</p></div>
+        <div><span>04</span><h3>别人能复现/审计吗</h3><p>不看作者，另一人凭问题卡/假设、证明/Lean 依赖/公理/环境、数据/代码/版本/种子/预算、统计代码/评估协议、审计记录与原始输出能复跑并得到一致方向/量级；还能看懂负结果、替代解释、外推边界、残余风险与停止/升级条件。</p></div>
+      </div>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('matrix')}>能力矩阵</a> <a href={careerHref('interview')}>面试体系</a> <a href={url('library/')}>学习记录</a>
+    </aside>
+  </div>
+</Shell>

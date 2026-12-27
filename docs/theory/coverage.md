@@ -1,23 +1,23 @@
 # 「数学与人工智能基础」知识覆盖矩阵
 
-> 由 `node scripts/theory-report.mjs --write-coverage` 于 2026-12-23 生成。状态以 handbook 内容文件与结构检查为准；独立审读与构建验收见 docs/theory/qa-log.md。
+> 由 `node scripts/theory-report.mjs --write-coverage` 于 2026-12-27 生成。状态以 handbook 内容文件与结构检查为准；独立审读与构建验收见 docs/theory/qa-log.md。
 
 ## 总览
 
 - 领域总览：已完成
 - 方向导论：5 / 5
-- 主题导论：34 / 34
-- 知识单元正文：155 / 155
-- 正文字符数（非空白）：3,558,082
+- 主题导论：37 / 37
+- 知识单元正文：167 / 167
+- 正文字符数（非空白）：3,668,851
 - 报告问题数：0
 
 ## 分方向覆盖
 
 | 方向 | 主题完成 | 单元完成 | 单元总数 |
 | --- | ---: | ---: | ---: |
-| 数学基础（fnd.math） | 6/6 | 28/28 | 28 |
+| 数学基础（fnd.math） | 8/8 | 36/36 | 36 |
 | 机器学习与优化理论（fnd.ml） | 8/8 | 36/36 | 36 |
-| 深度学习基础（fnd.dl） | 8/8 | 37/37 | 37 |
+| 深度学习基础（fnd.dl） | 9/9 | 41/41 | 41 |
 | 自然语言处理基础（fnd.nlp） | 7/7 | 31/31 | 31 |
 | 编程与计算基础（fnd.eng） | 5/5 | 23/23 | 23 |
 
@@ -29,7 +29,7 @@
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
-| 向量空间、范数与内积（fnd.math.linear.spaces-norms） | complete | 12014 | 3529 |  |
+| 向量空间、范数与内积（fnd.math.linear.spaces-norms） | complete | 12062 | 3529 |  |
 | 特征值、SVD 与低秩近似（fnd.math.linear.eigen-svd） | complete | 11006 | 3484 |  |
 | 矩阵求导、Jacobian 与 Hessian（fnd.math.linear.matrix-calculus） | complete | 12132 | 3502 |  |
 | 最小二乘、PCA 与注意力矩阵（fnd.math.linear.least-squares-pca） | complete | 11955 | 3984 |  |
@@ -41,10 +41,10 @@
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
-| 偏导、梯度与链式法则（fnd.math.calculus.gradient-chain） | complete | 11745 | 3332 |  |
-| 泰勒展开与凸性判别（fnd.math.calculus.taylor-convex） | complete | 12084 | 3953 |  |
+| 偏导、梯度与链式法则（fnd.math.calculus.gradient-chain） | complete | 11757 | 3332 |  |
+| 泰勒展开与凸性判别（fnd.math.calculus.taylor-convex） | complete | 12116 | 3953 |  |
 | 无约束极值与梯度法（fnd.math.calculus.unconstrained） | complete | 11858 | 3891 |  |
-| 拉格朗日乘子、KKT 与对偶（fnd.math.calculus.constrained） | complete | 11968 | 4022 |  |
+| 拉格朗日乘子、KKT 与对偶（fnd.math.calculus.constrained） | complete | 11974 | 4022 |  |
 
 ### 概率论与统计推断（fnd.math.probability）
 
@@ -52,7 +52,7 @@
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
-| 随机变量、分布与矩（fnd.math.probability.distributions） | complete | 11908 | 3205 |  |
+| 随机变量、分布与矩（fnd.math.probability.distributions） | complete | 11916 | 3205 |  |
 | 条件概率、贝叶斯定理与推断（fnd.math.probability.bayes-conditioning） | complete | 12114 | 3657 |  |
 | 极大似然、MAP 与估计性质（fnd.math.probability.estimation） | complete | 11935 | 3140 |  |
 | 大数定律、中心极限定理与集中不等式（fnd.math.probability.concentration） | complete | 12062 | 3175 |  |
@@ -64,10 +64,10 @@
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
-| 熵、联合熵与编码长度（fnd.math.information.entropy-coding） | complete | 10073 | 3065 |  |
-| KL 散度、JS 散度与互信息（fnd.math.information.divergences） | complete | 11933 | 2944 |  |
+| 熵、联合熵与编码长度（fnd.math.information.entropy-coding） | complete | 10084 | 3065 |  |
+| KL 散度、JS 散度与互信息（fnd.math.information.divergences） | complete | 11961 | 2944 |  |
 | 最大熵原理与指数族（fnd.math.information.maxent-softmax） | complete | 13608 | 4337 |  |
-| 率失真、数据处理与模型压缩（fnd.math.information.rate-distortion） | complete | 17933 | 5537 |  |
+| 率失真、数据处理与模型压缩（fnd.math.information.rate-distortion） | complete | 17939 | 5537 |  |
 | 信息几何、Fisher 信息与自然梯度（fnd.math.information.geometry） | complete | 24848 | 7736 |  |
 
 ### 高维概率与随机矩阵（fnd.math.highdim）
@@ -76,11 +76,11 @@
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
-| 高维集中不等式与矩阵尾界（fnd.math.highdim.concentration） | complete | 12680 | 3151 |  |
-| 高维几何、测度集中与维度灾难（fnd.math.highdim.geometry） | complete | 18025 | 7223 |  |
-| 随机矩阵、Wigner 半圆律与 Marchenko–Pastur 分布（fnd.math.highdim.random-matrix） | complete | 17745 | 7048 |  |
+| 高维集中不等式与矩阵尾界（fnd.math.highdim.concentration） | complete | 12718 | 3151 |  |
+| 高维几何、测度集中与维度灾难（fnd.math.highdim.geometry） | complete | 18049 | 7223 |  |
+| 随机矩阵、Wigner 半圆律与 Marchenko–Pastur 分布（fnd.math.highdim.random-matrix） | complete | 17751 | 7048 |  |
 | 随机投影、Johnson–Lindenstrauss 引理与素描（fnd.math.highdim.projection） | complete | 20676 | 8017 |  |
-| 高维回归、稀疏恢复与相变（fnd.math.highdim.regression） | complete | 26949 | 9924 |  |
+| 高维回归、稀疏恢复与相变（fnd.math.highdim.regression） | complete | 26985 | 9924 |  |
 
 ### 离散数学、图论与组合（fnd.math.discrete）
 
@@ -93,6 +93,28 @@
 | 图表示、遍历与连通性（fnd.math.discrete.graphs） | complete | 11894 | 5345 |  |
 | 最短路径、匹配与组合优化（fnd.math.discrete.graph-algos） | complete | 12046 | 4389 |  |
 
+### 博弈论、机制设计与社会选择（fnd.math.game）
+
+- 主题导论：完成（5861 字符）
+
+| 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
+| --- | --- | ---: | ---: | --- |
+| 策略博弈、纳什均衡与混合策略（fnd.math.game.normal-form） | complete | 6975 | 3607 |  |
+| 机制设计、显示原理与激励相容（fnd.math.game.mechanism） | complete | 8957 | 4094 |  |
+| 社会选择、偏好聚合与 AI 对齐（fnd.math.game.social-choice） | complete | 7416 | 4028 |  |
+| 合作博弈、核与 Shapley 值（fnd.math.game.cooperative） | complete | 7575 | 3280 |  |
+
+### 形式化数学与证明工程（fnd.math.proof）
+
+- 主题导论：完成（5614 字符）
+
+| 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
+| --- | --- | ---: | ---: | --- |
+| 依赖类型、命题即类型与证明项（fnd.math.proof.dependent-type） | complete | 7878 | 3608 |  |
+| Lean 4、mathlib 与证明工程（fnd.math.proof.lean-mathlib） | complete | 6192 | 3124 |  |
+| 自动形式化、神经证明器与 AI for Math（fnd.math.proof.autoformalization） | complete | 7098 | 3693 |  |
+| 形式化规格、运行时监控与安全案例（fnd.math.proof.verified-ai） | complete | 7707 | 4474 |  |
+
 ### 学习理论与泛化（fnd.ml.learning）
 
 - 主题导论：完成（6022 字符）
@@ -100,10 +122,10 @@
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
 | 经验风险、泛化误差与偏差-方差（fnd.ml.learning.risk-decomposition） | complete | 19662 | 7336 |  |
-| 假设空间容量、VC 维与 PAC 学习（fnd.ml.learning.vc-pac） | complete | 23120 | 7995 |  |
-| Rademacher 复杂度与算法稳定性（fnd.ml.learning.rademacher-stability） | complete | 27069 | 8371 |  |
+| 假设空间容量、VC 维与 PAC 学习（fnd.ml.learning.vc-pac） | complete | 23131 | 7995 |  |
+| Rademacher 复杂度与算法稳定性（fnd.ml.learning.rademacher-stability） | complete | 27089 | 8371 |  |
 | 过参数化、双下降与隐式正则（fnd.ml.learning.overparameterization） | complete | 23348 | 9692 |  |
-| PAC-Bayes、压缩界与最小描述长度（fnd.ml.learning.pac-bayes） | complete | 27055 | 8978 |  |
+| PAC-Bayes、压缩界与最小描述长度（fnd.ml.learning.pac-bayes） | complete | 27064 | 8978 |  |
 
 ### 优化理论（fnd.ml.optimization）
 
@@ -111,10 +133,10 @@
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
-| 梯度下降、步长与收敛率（fnd.ml.optimization.gd-convergence） | complete | 17030 | 5659 |  |
-| 随机梯度、方差与批量（fnd.ml.optimization.sgd-variance） | complete | 20162 | 8415 |  |
+| 梯度下降、步长与收敛率（fnd.ml.optimization.gd-convergence） | complete | 17060 | 5659 |  |
+| 随机梯度、方差与批量（fnd.ml.optimization.sgd-variance） | complete | 20168 | 8415 |  |
 | 动量、自适应学习率与 Adam/AdamW（fnd.ml.optimization.adaptive-methods） | complete | 21180 | 6751 |  |
-| 非凸优化、鞍点与隐式偏置（fnd.ml.optimization.nonconvex-landscape） | complete | 20137 | 9425 |  |
+| 非凸优化、鞍点与隐式偏置（fnd.ml.optimization.nonconvex-landscape） | complete | 20143 | 9425 |  |
 | 大规模优化器：二阶近似与 LLM 优化器（fnd.ml.optimization.large-scale） | complete | 24109 | 8388 |  |
 
 ### 经典机器学习模型（fnd.ml.classical）
@@ -124,8 +146,8 @@
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
 | 线性回归、逻辑回归与正则化（fnd.ml.classical.linear-logistic） | complete | 22260 | 7723 |  |
-| 支持向量机、间隔与核技巧（fnd.ml.classical.svm-kernel） | complete | 21303 | 7421 |  |
-| 决策树、随机森林与梯度提升（fnd.ml.classical.trees-ensembles） | complete | 23975 | 9707 |  |
+| 支持向量机、间隔与核技巧（fnd.ml.classical.svm-kernel） | complete | 21327 | 7421 |  |
+| 决策树、随机森林与梯度提升（fnd.ml.classical.trees-ensembles） | complete | 23999 | 9707 |  |
 | 朴素贝叶斯、HMM 与序列模型（fnd.ml.classical.probabilistic-hmm） | complete | 29026 | 9374 |  |
 
 ### 表示学习与自监督（fnd.ml.representation）
@@ -158,8 +180,8 @@
 | --- | --- | ---: | ---: | --- |
 | 贝叶斯推断、概率图模型与证据（fnd.ml.bayes.foundations） | complete | 23313 | 9077 |  |
 | 马尔可夫链蒙特卡洛：Metropolis–Hastings 到 HMC（fnd.ml.bayes.mcmc） | complete | 25677 | 9886 |  |
-| 变分推断、ELBO 与黑盒变分（fnd.ml.bayes.vi） | complete | 25266 | 9093 |  |
-| 高斯过程、核函数与贝叶斯非参数（fnd.ml.bayes.gp） | complete | 26067 | 9830 |  |
+| 变分推断、ELBO 与黑盒变分（fnd.ml.bayes.vi） | complete | 25278 | 9093 |  |
+| 高斯过程、核函数与贝叶斯非参数（fnd.ml.bayes.gp） | complete | 26081 | 9830 |  |
 | 贝叶斯神经网络、不确定性分解与校准（fnd.ml.bayes.bnn） | complete | 28921 | 11046 |  |
 
 ### 因果推断与因果机器学习（fnd.ml.causal）
@@ -180,7 +202,7 @@
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
 | 分布偏移的类型、假设与可识别性（fnd.ml.shift.taxonomy） | complete | 22805 | 9368 |  |
-| 重要性加权、协变量偏移与领域适应（fnd.ml.shift.correction） | complete | 24672 | 9652 |  |
+| 重要性加权、协变量偏移与领域适应（fnd.ml.shift.correction） | complete | 24684 | 9652 |  |
 | 不变风险最小化、因果不变性与领域泛化（fnd.ml.shift.invariance） | complete | 23569 | 9949 |  |
 | OOD 检测、选择性预测与覆盖保证（fnd.ml.shift.ood-selective） | complete | 25686 | 10723 |  |
 | 类别不平衡、长尾学习与子群公平性（fnd.ml.shift.longtail） | complete | 25659 | 10586 |  |
@@ -217,9 +239,9 @@
 | --- | --- | ---: | ---: | --- |
 | 自回归分解与似然建模（fnd.dl.generative.autoregressive） | complete | 17409 | 7163 |  |
 | 隐变量模型与变分自编码器（fnd.dl.generative.vae-elbo） | complete | 22150 | 7435 |  |
-| 生成对抗网络与极小极大博弈（fnd.dl.generative.gan-game） | complete | 20378 | 8349 |  |
-| 归一化流、可逆变换与变量替换（fnd.dl.generative.flows） | complete | 22718 | 8406 |  |
-| 能量模型、Hopfield 网络与生成建模统一视角（fnd.dl.generative.ebm） | complete | 31536 | 10272 |  |
+| 生成对抗网络与极小极大博弈（fnd.dl.generative.gan-game） | complete | 20384 | 8349 |  |
+| 归一化流、可逆变换与变量替换（fnd.dl.generative.flows） | complete | 22726 | 8406 |  |
+| 能量模型、Hopfield 网络与生成建模统一视角（fnd.dl.generative.ebm） | complete | 31548 | 10272 |  |
 
 ### 深度学习训练实践（fnd.dl.training）
 
@@ -275,8 +297,19 @@
 | --- | --- | ---: | ---: | --- |
 | 图表示、消息传递与 WL 表达能力（fnd.dl.gnn.message-passing） | complete | 22433 | 9976 |  |
 | 谱图理论、谱卷积与过平滑（fnd.dl.gnn.spectral） | complete | 24914 | 9762 |  |
-| GraphSAGE、GAT 与图 Transformer（fnd.dl.gnn.attention） | complete | 27483 | 12466 |  |
+| GraphSAGE、GAT 与图 Transformer（fnd.dl.gnn.attention） | complete | 27491 | 12466 |  |
 | 等变与不变网络、几何深度学习与图生成（fnd.dl.gnn.geometric） | complete | 30665 | 14594 |  |
+
+### 学习动力学与特征学习（fnd.dl.dynamics）
+
+- 主题导论：完成（5594 字符）
+
+| 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
+| --- | --- | ---: | ---: | --- |
+| 平均场极限、Wasserstein 梯度流与特征演化（fnd.dl.dynamics.mean-field） | complete | 7500 | 3197 |  |
+| 参数化、宽度缩放与 μP/Tensor Programs（fnd.dl.dynamics.parameterization） | complete | 9251 | 3584 |  |
+| 惰性/丰富区、NTK 与特征学习（fnd.dl.dynamics.feature-regime） | complete | 8289 | 3356 |  |
+| 边缘稳定性、Grokking、涌现与相变（fnd.dl.dynamics.phase-stability） | complete | 8179 | 3924 |  |
 
 ### 统计语言模型与序列标注（fnd.nlp.lm）
 
@@ -296,11 +329,11 @@
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
-| 分布语义与共现矩阵（fnd.nlp.words.distributional-pmi） | complete | 17610 | 6780 |  |
+| 分布语义与共现矩阵（fnd.nlp.words.distributional-pmi） | complete | 17616 | 6780 |  |
 | Skip-gram、CBOW 与层次 Softmax（fnd.nlp.words.word2vec） | complete | 20374 | 7401 |  |
 | 负采样与高频词下采样（fnd.nlp.words.negative-sampling） | complete | 19555 | 6271 |  |
 | GloVe、全局共现与上下文表示的过渡（fnd.nlp.words.glove-contextual） | complete | 20462 | 7878 |  |
-| 子词、fastText 与形态感知词表示（fnd.nlp.words.subword） | complete | 19158 | 7682 |  |
+| 子词、fastText 与形态感知词表示（fnd.nlp.words.subword） | complete | 19166 | 7682 |  |
 
 ### 循环网络与 Seq2Seq（fnd.nlp.seq2seq）
 
@@ -320,7 +353,7 @@
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
 | 文本分类、序列标注与标签体系（fnd.nlp.tasks.classification-tagging） | complete | 19794 | 8054 |  |
-| 句法分析、语义角色与共指（fnd.nlp.tasks.parsing-coref） | complete | 22978 | 9687 |  |
+| 句法分析、语义角色与共指（fnd.nlp.tasks.parsing-coref） | complete | 22986 | 9687 |  |
 | 机器翻译、摘要与生成指标（fnd.nlp.tasks.mt-summarization） | complete | 22239 | 9491 |  |
 | 阅读理解、问答与 GLUE/SQuAD（fnd.nlp.tasks.qa-understanding） | complete | 22988 | 10842 |  |
 
@@ -343,8 +376,8 @@
 | --- | --- | ---: | ---: | --- |
 | 文本预处理、词袋、n-gram 与特征选择（fnd.nlp.textclass.features） | complete | 19862 | 8633 |  |
 | 向量空间模型、TF-IDF 与 BM25（fnd.nlp.textclass.tfidf-bm25） | complete | 23324 | 9044 |  |
-| 朴素贝叶斯、逻辑回归与线性文本分类（fnd.nlp.textclass.nb-linear） | complete | 29980 | 11751 |  |
-| LSA、pLSA 与 LDA 主题模型（fnd.nlp.textclass.topic-models） | complete | 30174 | 10490 |  |
+| 朴素贝叶斯、逻辑回归与线性文本分类（fnd.nlp.textclass.nb-linear） | complete | 29986 | 11751 |  |
+| LSA、pLSA 与 LDA 主题模型（fnd.nlp.textclass.topic-models） | complete | 30180 | 10490 |  |
 
 ### 形式语言、句法与语义（fnd.nlp.formal）
 
@@ -352,9 +385,9 @@
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
-| 形式文法、乔姆斯基层级与文法等价（fnd.nlp.formal.grammar） | complete | 20440 | 9735 |  |
-| 有限状态自动机、转导与形态分析（fnd.nlp.formal.automata） | complete | 21861 | 9301 |  |
-| 上下文无关文法、CKY 与 PCFG（fnd.nlp.formal.cfg） | complete | 24795 | 9256 |  |
+| 形式文法、乔姆斯基层级与文法等价（fnd.nlp.formal.grammar） | complete | 20464 | 9735 |  |
+| 有限状态自动机、转导与形态分析（fnd.nlp.formal.automata） | complete | 21885 | 9301 |  |
+| 上下文无关文法、CKY 与 PCFG（fnd.nlp.formal.cfg） | complete | 24899 | 9256 |  |
 | 依存句法、转移式与图式解析（fnd.nlp.formal.dependency） | complete | 22813 | 9385 |  |
 | 组合范畴文法、λ-演算与形式语义（fnd.nlp.formal.semantics） | complete | 24721 | 10554 |  |
 
@@ -400,7 +433,7 @@
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
 | 分层模型、TCP/IP 与 HTTP/TLS（fnd.eng.networks.networking-http） | complete | 18203 | 8059 |  |
-| 关系模型、索引与事务（fnd.eng.networks.db-index-tx） | complete | 17071 | 8070 |  |
+| 关系模型、索引与事务（fnd.eng.networks.db-index-tx） | complete | 17111 | 8070 |  |
 | 存储布局、WAL 与缓存语义（fnd.eng.networks.storage-wal-cache） | complete | 19707 | 9566 |  |
 | 复制、共识与容错（fnd.eng.networks.replication-consensus） | complete | 20828 | 10416 |  |
 | RPC、消息队列与对象存储（fnd.eng.networks.rpc-messaging） | complete | 22100 | 11558 |  |

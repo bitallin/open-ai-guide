@@ -1,0 +1,753 @@
+{
+  "id": "mathai",
+  "slug": "math-ai-foundations",
+  "title": "数学与 AI 基础理论研究员",
+  "english": "AI Foundations Researcher · Mathematical Foundations of AI",
+  "updated": "2026-12-27",
+  "status": "published",
+  "tagline": "把模型现象翻译成可证明、可证伪、可复用的数学结论，并用证据判断理论何时能指导真实系统。",
+  "summary": "面向大模型、生成模型、智能体与安全评估的数学与 AI 基础理论岗位：用线性代数、概率统计、优化、学习理论、因果推断、博弈论与形式化方法解释模型为何有效、何时失效、如何验证；交付可检验的定义/定理/界、反例、识别假设、理论驱动实验、形式证明或研究备忘，而不是只复述论文结论或堆砌数学符号。",
+  "definition": "数学与 AI 基础理论研究员负责在具体 AI 系统问题与严格数学结论之间建立可检验的桥梁：提出精确定义与假设，证明收敛/泛化/可识别性/表达能力/不可能性结果，或构造反例与诊断实验区分竞争解释；把结论翻译成算法、评估与安全决策的证据，并显式说明适用范围、常数/有限样本限制与未解决问题。",
+  "mission": "不是“为数学而数学”，也不是“给经验结果贴公式”：把复杂现象压缩成假设清楚、可复核、能预测新情形的数学陈述，并诚实说明它是定理、经验规律、近似还是猜想。",
+  "responsibility": [
+    "形式化问题：把训练不稳定、泛化异常、缩放失效、生成退化、评估偏差或多智能体激励问题写成对象、假设、目标与可检验预测。",
+    "证明或反驳关键命题：推导收敛率、泛化/集中界、表达能力、可识别性、minimax 下界或不可能性结果；构造反例与边界情形。",
+    "审计已有理论：检查定理的假设、量词、常数/渐近/有限样本含义、证明依赖与公理，区分“可证明”“在实验中成立”与“被营销为规律”。",
+    "设计理论驱动的诊断与实验：从理论推出可观测的中间量/尺度预测，设计对照、消融、宽度/学习率/数据扫描与证伪标准。",
+    "跨领域桥梁：把统计学习、优化、概率/信息论、因果、博弈/社会选择与形式化方法连接到预训练、后训练、生成、评估、对齐与安全实践。",
+    "处理不确定性与近似：明确数值误差、有限宽度、分布偏移、模型误设、近似推断与样本量对结论的影响，给出敏感性/稳健性分析。",
+    "研究与写作：撰写可复核的定理/证明/反例、研究备忘录、技术报告或论文；组织评审、复现与负结果记录，避免未经验证的引用。",
+    "培养与转化：把数学结论翻译为算法/评估/安全团队可执行的建议与约束，指导初级研究者，维护领域知识图谱与证据标准。"
+  ],
+  "scope": {
+    "owns": [
+      "问题的数学定义、假设与成功判据",
+      "定理/界/不可能性结果或反例的推导与证明",
+      "理论假设的可证伪预测、诊断量与实验设计逻辑",
+      "证据强度与适用边界审计（定理/经验/预印本/猜想）",
+      "理论转化为算法、评估或安全约束的研究备忘录",
+      "形式化规格、证明项与可复核研究资产"
+    ],
+    "collaborates": [
+      "与预训练/后训练算法团队定义可检验假设，区分优化/数据/架构/尺度解释",
+      "与评估与数据科学团队把统计保证、区间、识别假设落到实验设计",
+      "与对齐/安全/可解释性团队形式化偏好聚合、激励、规格与风险模型",
+      "与 AI Infra/系统团队核对复杂度、数值、内存与并行约束对理论假设的影响"
+    ],
+    "notOwns": [
+      "不独自承担生产训练/推理系统的交付、SLA 或大规模工程实现",
+      "不替代模型开发团队对架构、数据配方与发布结果负责",
+      "不替代法务、政策、伦理审查或最终安全认证/治理决策",
+      "不把纯数学趣味问题、单一 benchmark 分数或论文数量当作岗位价值证明"
+    ]
+  },
+  "boundaries": [
+    {
+      "role": "预训练/后训练算法工程师",
+      "theyOwn": "架构/数据配方、训练与后训练流水线、优化器/超参落地、实验迭代与模型发布。",
+      "mathaiOwns": "问题形式化、假设/界/机制分析、理论驱动的诊断量与可证伪预测；区分优化/数据/架构解释。",
+      "handoff": "精确定义的问题、竞争假设、可观测预测、诊断指标、证伪标准与假设清单。",
+      "confusion": "把理论工作当成“只写论文不管实验”，或把算法团队当成“只跑训练不需要理论”；双方必须共享可检验预测而非只交换结论。"
+    },
+    {
+      "role": "大模型算法研究员",
+      "theyOwn": "新方法/架构/训练范式的提出与实证验证、研究议程、SOTA 结果与模型实验。",
+      "mathaiOwns": "数学机制、保证/不可能性、假设审计与反例；判断经验结论是否依赖特定数据/尺度/实现。",
+      "handoff": "定理/反例、可检验推论、基线/消融、适用条件与失败边界。",
+      "confusion": "两者都叫“研究员”，但本岗位的产出标准是数学有效性与解释力，不以模型分数/论文数量替代；也不应把算法研究降格为只做理论服务。"
+    },
+    {
+      "role": "对齐与可解释性研究员",
+      "theyOwn": "对齐训练/可扩展监督方法、机制可解释性实验、表征分析与安全干预。",
+      "mathaiOwns": "偏好聚合/激励/社会选择、Goodhart/不可能性、因果识别、可识别性与形式化规格；审计经验解释的假设。",
+      "handoff": "形式模型、不可能性/边界结果、可证伪预测、评测的识别假设与规格。",
+      "confusion": "“理论”不是可解释性的同义词：机制解释偏经验/因果干预，本岗位常做更一般的数学建模；不能把相关系数或探针精度当机制证明。"
+    },
+    {
+      "role": "AI 评估与安全工程师",
+      "theyOwn": "评测/红队/基准、安全案例、运行时防护与运营响应；产出可发布的评估证据。",
+      "mathaiOwns": "估计量/效度、抽样方差与置信界、实验设计、因果识别、形式规格与假设审计。",
+      "handoff": "估计量定义、样本量/区间、识别假设、竞争解释、规格/不变量与残余风险清单。",
+      "confusion": "“有置信区间”不等于有因果识别；形式化验证也不等于安全认证。理论为评估提供效度与边界，不替代红队/现场测试。"
+    },
+    {
+      "role": "数据工程师/数据科学家",
+      "theyOwn": "数据管道、存储/处理、指标与业务分析、数据质量与版本。",
+      "mathaiOwns": "抽样/测量模型、选择偏差、缺失/删失、因果设计、统计决策与数据估值公理。",
+      "handoff": "测量模型、识别假设、估计量/方差、敏感性分析与决策规则。",
+      "confusion": "数据量大/管道可靠不等于理论证据充分；相关性分析不能自动升级为因果结论。"
+    },
+    {
+      "role": "AI Infra/推理优化工程师",
+      "theyOwn": "内核/编译器/分布式训练、显存/通信/延迟优化、数值实现与 SLA。",
+      "mathaiOwns": "复杂度/下界、近似算法、浮点/舍入假设、理论—系统映射与可实现条件。",
+      "handoff": "复杂度/误差/数值假设、可接受近似、性能模型与实验验证点。",
+      "confusion": "渐近复杂度不等于真实性能；理论下界不替代硬件/通信/内存约束分析，反之工程 benchmark 也不证明一般性结论。"
+    },
+    {
+      "role": "研究管理/产品与政策",
+      "theyOwn": "优先级/资源、路线图、发布/治理决策、政策与外部沟通。",
+      "mathaiOwns": "独立证据评估、不确定性与条件预测、数学可能性/不可能性对决策的含义。",
+      "handoff": "决策备忘录：结论、证据等级、条件预测、残余未知、监测指标与退出条件。",
+      "confusion": "数学上“可能”不等于产品上可行或伦理上可接受；把“理论保证”当政策背书或把政策目标伪装成数学结论都是越界。"
+    }
+  ],
+  "workflow": [
+    {
+      "id": "W1",
+      "title": "问题形式化与现象冻结",
+      "question": "模糊抱怨/现象对应的数学对象、数据分布、训练流程与成功判据是什么？哪些变量/口径被冻结？",
+      "deliverables": [
+        "对象/假设/符号定义",
+        "可检验现象陈述与基线",
+        "边界/非目标清单"
+      ],
+      "capabilities": [
+        "MAI-C43",
+        "MAI-C44",
+        "MAI-C08",
+        "MAI-C32"
+      ]
+    },
+    {
+      "id": "W2",
+      "title": "已知结果与假设审计",
+      "question": "已有理论/论文对此说了什么？它们的模型、假设、常数、极限与适用尺度是什么？哪些结论互相冲突？",
+      "deliverables": [
+        "文献/定理对照表",
+        "假设/证明依赖清单",
+        "未解决问题与可复用工具"
+      ],
+      "capabilities": [
+        "MAI-C45",
+        "MAI-C09",
+        "MAI-C36"
+      ]
+    },
+    {
+      "id": "W3",
+      "title": "假设、定义与可证伪预测",
+      "question": "最简可检验假设是什么？竞争解释各预测什么可观测差异？什么结果会推翻它？",
+      "deliverables": [
+        "假设/竞争解释表",
+        "可观测诊断量与预测",
+        "预注册/证伪标准"
+      ],
+      "capabilities": [
+        "MAI-C44",
+        "MAI-C35",
+        "MAI-C13"
+      ]
+    },
+    {
+      "id": "W4",
+      "title": "推导、证明或构造反例",
+      "question": "关键结论能否从假设推出？需要哪些引理/正则条件？有没有反例/边界情形显示结论不成立？",
+      "deliverables": [
+        "定理/界/不可能性结果",
+        "证明或反例",
+        "条件/常数/有限样本审计"
+      ],
+      "capabilities": [
+        "MAI-C01",
+        "MAI-C02",
+        "MAI-C14",
+        "MAI-C17",
+        "MAI-C30",
+        "MAI-C42"
+      ]
+    },
+    {
+      "id": "W5",
+      "title": "理论驱动的诊断与实验设计",
+      "question": "如何测量理论预测的中间量/尺度效应？对照/消融/扫描如何区分替代解释？样本量与统计功效够吗？",
+      "deliverables": [
+        "诊断指标/测量协议",
+        "对照/消融/扫描设计",
+        "功效/区间/敏感性分析"
+      ],
+      "capabilities": [
+        "MAI-C35",
+        "MAI-C36",
+        "MAI-C28",
+        "MAI-C24"
+      ]
+    },
+    {
+      "id": "W6",
+      "title": "证据综合、稳健性与形式检查",
+      "question": "证据支持哪条假设？哪些结论只是模型/实现/口径假象？证明/代码/实验的信任基在哪？",
+      "deliverables": [
+        "证据矩阵与置信/不确定性",
+        "反例/稳健性/负结果",
+        "形式化检查或可复核证明"
+      ],
+      "capabilities": [
+        "MAI-C07",
+        "MAI-C36",
+        "MAI-C47",
+        "MAI-C06"
+      ]
+    },
+    {
+      "id": "W7",
+      "title": "转化为算法、评估或安全建议",
+      "question": "理论结论对算法/评估/安全决策意味着什么？需要哪些前提、监测/回退与残余风险？",
+      "deliverables": [
+        "可执行建议/约束",
+        "成功指标与监测",
+        "残余风险/退出条件"
+      ],
+      "capabilities": [
+        "MAI-C39",
+        "MAI-C40",
+        "MAI-C42",
+        "MAI-C46"
+      ]
+    },
+    {
+      "id": "W8",
+      "title": "写作、评审、复现与知识沉淀",
+      "question": "他人能否独立复现证明/实验并找到假设漏洞？哪些负结果/边界值得公开？如何更新课程/知识库？",
+      "deliverables": [
+        "论文/技术报告/研究备忘录",
+        "复现包/证明脚本/检查清单",
+        "评审记录与知识更新"
+      ],
+      "capabilities": [
+        "MAI-C45",
+        "MAI-C46",
+        "MAI-C48",
+        "MAI-C36"
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "name": "问题形式化备忘",
+      "content": "对象、分布、假设、符号、成功判据、非目标与至少两个竞争解释。",
+      "evidence": "他人能仅凭文档复核定义/假设并提出反例；下游团队能据此设计实验。"
+    },
+    {
+      "name": "定理/界与证明",
+      "content": "精确陈述、假设、证明、常数/渐近/有限样本含义、与已有结果的关系。",
+      "evidence": "逐行可检查；独立审稿人能复现关键引理并指出信任基/依赖公理。"
+    },
+    {
+      "name": "反例/不可能性结果",
+      "content": "针对一个看似合理的命题构造反例或证明不可能性，说明假设被破坏时的行为。",
+      "evidence": "反例可验证（数值/构造/形式化）；清晰说明它推翻/限定了哪条主张。"
+    },
+    {
+      "name": "理论—实验对照设计",
+      "content": "从理论推导的预测、诊断量、对照/消融/尺度扫描、样本量/功效与证伪标准。",
+      "evidence": "实验可复现；结果能区分竞争假设，负结果/不显著也如实报告。"
+    },
+    {
+      "name": "评估/统计协议",
+      "content": "估计量、区间、配对/分层/多重校正、识别假设、污染与敏感性分析。",
+      "evidence": "他人可用同一协议在不同模型/数据上得到可比较结果与不确定性。"
+    },
+    {
+      "name": "形式规格/机器校验证明",
+      "content": "不变量/时序性质、规格假设、证明项或模型检查脚本、验证器信任基。",
+      "evidence": "独立内核/工具检查通过；明确覆盖范围与被排除的输入/环境。"
+    },
+    {
+      "name": "技术报告/论文/综述",
+      "content": "问题、背景、贡献、假设、推导/反例、实验/证据、局限、开放问题与可复现材料。",
+      "evidence": "经同行评议或独立复现/审计；区分定理、经验观察与预印本。"
+    },
+    {
+      "name": "决策备忘录与不确定性说明",
+      "content": "结论、证据等级、条件预测、关键未知、监测指标、退出/回滚条件。",
+      "evidence": "决策者能据此做可追责选择；明确剩余风险与升级路径。"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "数学正确性与可检查性",
+      "definition": "定义/定理/证明是否精确、无跳步、可独立复核，依赖假设/公理是否显式。",
+      "caution": "可检查不等于有价值；高形式化可能掩盖规格/问题选择错误。"
+    },
+    {
+      "name": "假设—结论匹配度",
+      "definition": "结论是否真正由假设推出，是否存在量词/常数/尺度/隐含正则条件漏洞。",
+      "caution": "过度假设使结论空洞；忽略有限样本/常数会误导实践。"
+    },
+    {
+      "name": "可证伪预测力",
+      "definition": "理论对未见设置（尺度/数据/学习率/模型）做出的预测被独立验证的比例。",
+      "caution": "事后解释容易被误当预测；需预注册/留出与反例检验。"
+    },
+    {
+      "name": "解释压缩与统一性",
+      "definition": "用更少假设/参数解释更多现象，或把分散结果统一到一个框架的程度。",
+      "caution": "统一可能只是记号重写；需产生新推论/可检验差异。"
+    },
+    {
+      "name": "可迁移性与尺度稳健",
+      "definition": "结论跨模型规模、数据分布、架构、训练阶段与实现细节保持的方向/量级一致性。",
+      "caution": "小模型/两层网络/特定数据的结论未必外推；迁移需证据边界。"
+    },
+    {
+      "name": "实证可操作性",
+      "definition": "理论诊断量/实验是否可低成本测量、与真实训练/评估故障相关、能指导决策。",
+      "caution": "相关性不等于因果；诊断量可能被优化/操纵（Goodhart）。"
+    },
+    {
+      "name": "复现与审计完整度",
+      "definition": "证明依赖、代码/数据/版本/种子、统计代码与环境是否足以独立复现。",
+      "caution": "复现相同结果不代表理论正确；需外部效度与独立假设检查。"
+    },
+    {
+      "name": "决策影响与负结果价值",
+      "definition": "研究是否改变了团队假设、实验方向、评估/安全决策，或及时排除了无效路线。",
+      "caution": "用“影响”替代数学/经验正确性会诱导叙事；需与证据质量分开。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "从“核极限”转向可证明的特征学习与训练动力学",
+      "summary": "2024–2026 年，平均场、μP、逐层线性模型、边缘稳定性与 grokking 研究把问题从“无限宽核回归”推进到“训练如何改变表示”；但结论多依赖两层/无限宽/小任务，真实 Transformer 的有限宽度预测仍开放。",
+      "signal": "2025 ICML 深层 μP 全局收敛与特征学习；2024–2026 grokking/edge-of-stability 机制与起源预印本密集；企业岗位明确要求“用数学物理解读优化动态”。"
+    },
+    {
+      "title": "生成模型理论走向统一：扩散/score/flow/测度论视角",
+      "summary": "扩散、score matching、连续流与最优传输被放进统一的随机微分/概率流框架；生成式 Transformer 与离散扩散把理论问题扩展到离散数据、控制与采样成本。",
+      "signal": "2026 统一测度论视角与扩散/流几何综述；2025–2026 离散扩散/块扩散语言模型；企业 Fundamental Generative AI 岗位强调数学基础与生成理论。"
+    },
+    {
+      "title": "AI for Math 与形式化证明基础设施",
+      "summary": "Lean 4/mathlib、检索增强/RL 神经证明器与自动形式化形成工具链；AI 参与数学证明的能力提升，但“形式语句忠实性、污染、证明可理解性/审稿”成为新瓶颈。",
+      "signal": "2025 DeepSeek-Prover-V2/Kimina/Goedel；2026 LeanDojo-v2 与 AI4Math 综述；2026 年 AI 生成数学危机讨论；上海 AI Lab 数学研究级推理/AI for Physics 岗位明确要求形式化/Lean 优先。"
+    },
+    {
+      "title": "推理时计算、RL 后训练与“推理边界”理论",
+      "summary": "RLVR/GRPO/长程推理成为前沿，企业需要理解策略梯度方差、奖励失配、信用分配、长度/复杂度偏置与测试时缩放的数学边界；经验性“涌现”需要更严格评估。",
+      "signal": "Anthropic RL Scaling Science、OpenAI CoT Monitorability/RSI Safety、上海 AI Lab 长程推理/前沿 RL 岗位；2024–2026 test-time scaling、CoT 忠实性与 RL 能力边界研究。"
+    },
+    {
+      "title": "评估科学、因果推断与统计不确定性",
+      "summary": "评估从单一分数走向带区间、配对比较、多重校正、心理测量、污染审计与因果识别；LLM-as-judge、动态基准与产品决策让统计效度与选择偏差成为核心理论能力。",
+      "signal": "Cohere Evaluation、ByteDance 大模型评测（内在一致性/可解释评测）、Shanghai AI Lab 评测科学家；2024 Error Bars/2026 心理测量与因果评估工作。"
+    },
+    {
+      "title": "多智能体、机制设计与社会选择进入 AI 对齐",
+      "summary": "当 LLM/Agent 相互交互并参与偏好聚合、拍卖与制度设计时，纳什均衡、激励相容、偏好聚合不可能性成为安全与对齐的基础语言；经验机制设计与生成式模拟兴起。",
+      "signal": "Google DeepMind Multi-Agent Safety & Alignment 要求机制设计/社会困境；2024–2026 代表性社会选择、LLM 拍卖、AI 对齐社会选择综述；2026 上海 AI Lab 智能体/安全岗位。"
+    },
+    {
+      "title": "机制可解释性需要可识别性/因果理论",
+      "summary": "稀疏自编码器、电路/特征追踪与因果干预发展迅速，但“特征是否可识别、解释是否因果、评估是否可信”仍缺少统一数学理论；理论岗位需要连接表示学习、因果与可解释性。",
+      "signal": "Anthropic/OpenAI/Shanghai AI Lab 可解释性研究岗位；2025 机制可解释性开放问题、2026 信息几何/激活干预工作；对可识别性与因果抽象的讨论升温。"
+    },
+    {
+      "title": "证据标准与研究工艺：负结果、复现与预印本审计",
+      "summary": "预印本/机构报告爆发与 AI 生成内容增加，使假设审计、复现、去污染、效应量/区间、预注册与“定理 vs 经验 vs 叙事”的区分成为核心竞争力；理论岗位需能快速判断论文是否值得投入。",
+      "signal": "2024–2026 可复现性/评估方法学工作；2026 AI 生成数学危机与错误引用担忧；企业研究岗位强调“区分 data doesn’t show”与“ship 判断”的严谨推理。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "J-MAI-01",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Research Scientist",
+      "url": "https://jobs.ashbyhq.com/openai/5f0c6579-0bfb-4a06-8a43-1dd371499e10",
+      "signal": "通用研究科学家要求发现简洁、可泛化的新思想，能独立提出并推进长期研究议程，以第一作者论文/项目证明原创性。",
+      "specific": "不是纯理论岗，但把“可泛化的新思想+自主研究议程”作为核心；适合作为理论转化为研究问题/项目的通用基线。"
+    },
+    {
+      "id": "J-MAI-02",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Researcher, Alignment",
+      "url": "https://jobs.ashbyhq.com/openai/941bad28-7abe-43c7-b20a-2bc7e5b3c6e8",
+      "signal": "对齐研究要求在对齐随能力扩展的假设下设计方法，并在对抗/高风险场景中量化风险、保持人类监督与控制。",
+      "specific": "对齐团队偏研究与工程结合；理论贡献需能形式化风险/监督假设并给出可检验评估，不是纯哲学讨论。"
+    },
+    {
+      "id": "J-MAI-03",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Researcher, Alignment CoT Monitorability",
+      "url": "https://jobs.ashbyhq.com/openai/82492010-ea96-449d-9949-b726b1a22616",
+      "signal": "研究思维链何时/是否可监控、训练机制如何影响可监控性、如何测量与改进监控，用于大规模 RL/安全监控。",
+      "specific": "需要把“可监控性”操作化为度量/预测，连接模型行为、训练动力学与统计效度；强调实证 ML 与 alignment/interpretability 交叉。"
+    },
+    {
+      "id": "J-MAI-04",
+      "grade": "A",
+      "org": "OpenAI",
+      "role": "Researcher, Recursive Self-Improvement Safety",
+      "url": "https://jobs.ashbyhq.com/openai/5a9e68f6-30b5-40c0-aa8c-c822c59140d0",
+      "signal": "针对加速 AI 发展的极端风险做测量、预测与缓解，需在不确定/未来风险下做战略判断与可执行研究。",
+      "specific": "岗位偏 Preparedness 风险测量/缓解，不是纯数学，但要求把模糊风险形式化为可测指标并跨团队协调。"
+    },
+    {
+      "id": "J-MAI-05",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Scientist, Interpretability",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/4980427008",
+      "signal": "逆向工程神经网络参数到算法/特征（superposition、circuits、features），设计 toy 到大规模实验并验证可解释性方法。",
+      "specific": "机制可解释性偏实验+理论；要求数学框架/因果干预与大规模实验判断，而非纯哲学或只做可视化。"
+    },
+    {
+      "id": "J-MAI-06",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer / Scientist, Alignment",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/4631822008",
+      "signal": "研究可扩展监督、对齐失败的机制与缓解，设计严谨实验理解并引导强模型行为。",
+      "specific": "偏 Alignment Science 实验研究，理论岗位需提供形式化风险模型、评测识别假设与不可行性边界。"
+    },
+    {
+      "id": "J-MAI-07",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer / Scientist, Pretraining Alignment",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5506000008",
+      "signal": "研究预训练数据过滤/数据配比、预训练如何影响对齐泛化、预训练期对齐/安全评估与更安全架构。",
+      "specific": "把对齐理论前移到预训练尺度；需要统计估计、数据/训练动力学与评估方法，而非只做后训练。"
+    },
+    {
+      "id": "J-MAI-08",
+      "grade": "A",
+      "org": "Anthropic",
+      "role": "Research Engineer, RL Scaling Science",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5264619008",
+      "signal": "研究 RL 随模型规模、计算与任务跨度扩展的行为，严谨推理数据“支持/不支持什么”，将稳健结论转化为训练配方。",
+      "specific": "边界研究—工程岗；要求实验设计/统计推断与机制假设，避免把单次规模曲线外推。"
+    },
+    {
+      "id": "J-MAI-09",
+      "grade": "A",
+      "org": "Google DeepMind",
+      "role": "Frontier AI Safety and Alignment Research Scientist",
+      "url": "https://www.google.com/about/careers/applications/jobs/results/83811612032410310-frontier-ai-safety-and-alignment-research-scientist-deepmind",
+      "signal": "从数学表述到前沿架构验证做基础/实证安全研究，在 NeurIPS/ICLR/ICML/AISTATS/COLT/ALT/STOC/FOCS 等发表，识别新失效模式并设计干预。",
+      "specific": "明确要求“mathematical formulation + empirical validation”，理论会议（COLT/STOC/FOCS/ALT）与 ML 会议并重，适合本岗位混合型画像。"
+    },
+    {
+      "id": "J-MAI-10",
+      "grade": "A",
+      "org": "Google DeepMind",
+      "role": "Research Scientist, Multi-Agent Safety and Alignment",
+      "url": "https://www.google.com/about/careers/applications/jobs/results/107777197757866694-research-scientist-multiagent-safety-and-alignment-deepmind",
+      "signal": "用多智能体实验、社会困境、合作 AI 基准与经验机制设计研究规范/激励/协议如何改变合谋、冲突与协调，并把治理概念转为可检验假设。",
+      "specific": "要求机制设计/经济学与多智能体实验结合；理论岗位需懂均衡/激励/偏好聚合与实验效度，而不是只做多 Agent 工程。"
+    },
+    {
+      "id": "J-MAI-11",
+      "grade": "A",
+      "org": "Google DeepMind",
+      "role": "Research Scientist, AI Alignment",
+      "url": "https://www.google.com/about/careers/applications/jobs/results/77598313699779270-research-scientist-ai-alignment-deepmind",
+      "signal": "研究人类对齐方法（Constitutional AI、RLHF、SFT）、模型规格/治理与评估，把对齐方法纳入生产模型；与认知科学/法律/政策跨学科合作。",
+      "specific": "偏实证对齐与模型治理；理论能力体现在把“对齐/规范”形式化为可测假设与评估，而不是只调 RLHF 超参。"
+    },
+    {
+      "id": "J-MAI-12",
+      "grade": "A",
+      "org": "Google DeepMind",
+      "role": "Senior Research Scientist",
+      "url": "https://www.google.com/about/careers/applications/jobs/results/133253380389642950-senior-research-scientist-deepmind",
+      "signal": "要求 STEM 博士/研究经验、独立研究议程、同行评议/预印本，以及大规模 ML/算法研究能力；职责包括新训练方法、长程推理/记忆与训练基础设施。",
+      "specific": "通用 DeepMind RS 样本，说明顶级实验室对“原创研究议程+实证/理论严谨+规模”的综合要求；具体团队方向可变，不当作纯理论硬门槛。"
+    },
+    {
+      "id": "J-MAI-13",
+      "grade": "A",
+      "org": "NVIDIA",
+      "role": "Senior Research Scientist, Fundamental Generative AI",
+      "url": "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/US-CA-Santa-Clara/Senior-Research-Scientist--Fundamental-Generative-AI_JR2013039",
+      "signal": "基础生成式 AI 研究：强数学基础、能分析/开发新模型，通晓生成 AI 理论与实践，发表顶级论文，并把技术转给产品团队。",
+      "specific": "偏生成模型/科学应用（分子、蛋白、RNA），但明确把“strong mathematical foundation + novel model analysis”列为核心。"
+    },
+    {
+      "id": "J-MAI-14",
+      "grade": "A",
+      "org": "NVIDIA",
+      "role": "Research Scientist, Fundamental Generative AI (New College Grad 2026)",
+      "url": "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/US-CA-Santa-Clara/Research-Scientist--Fundamental-Generative-AI---New-College-Grad-2026_JR2012698",
+      "signal": "校招研究科学家同样要求生成 AI 理论/实践知识、数学基础、原型/框架能力与原创研究记录。",
+      "specific": "说明“数学基础+生成理论”不仅限于资深岗；校招门槛侧重博士训练/论文潜力与动手验证，不是要求已有独立经费/团队。"
+    },
+    {
+      "id": "J-MAI-15",
+      "grade": "A",
+      "org": "NVIDIA",
+      "role": "Senior Deep Learning Researcher, Diffusion",
+      "url": "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/Israel-Tel-Aviv/Senior-Deep-Learning-Researcher--Diffusion_JR2013876",
+      "signal": "扩散/多模态生成研究：发明新技术、结合扩散与 LLM、发表 NeurIPS/ICLR/CVPR 级工作，并考虑大规模部署。",
+      "specific": "生成理论在工业研究的应用样本；要求生成机制/采样/多模态理解，不只是分类/预测建模。"
+    },
+    {
+      "id": "J-MAI-16",
+      "grade": "A",
+      "org": "NVIDIA",
+      "role": "Senior Research Scientist, LLM and Foundation Models",
+      "url": "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/US-MA-Westford/Senior-Research-Scientist--LLM-and-Foundation-Models_JR2031869",
+      "signal": "LLM/基础模型研究：理论/实践、顶级会议发表、原型与团队协作；2+ 年研究经验。",
+      "specific": "通用 LLM 研究画像；强调 theory+practice 统一及研究产出可验证，不单是理论推导。"
+    },
+    {
+      "id": "J-MAI-17",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Senior Research Scientist, Model Evaluation",
+      "url": "https://jobs.ashbyhq.com/cohere/830c613b-d4bf-4673-ab33-46ccc12cc415",
+      "signal": "设计评测方法/基准、训练 LLM 评委、改进数据合成与评估效率，把模型反馈转为可信、可复现的评估。",
+      "specific": "评估理论/统计能力在产业岗位的直接需求：指标效度、LLM-judge、可复现与证据可信度。"
+    },
+    {
+      "id": "J-MAI-18",
+      "grade": "A",
+      "org": "Cohere",
+      "role": "Member of Technical Staff - Post-Training (RL & Generalization)",
+      "url": "https://jobs.ashbyhq.com/cohere/8a73f59d-41b7-42ed-8cc8-99afa0a2ba5f",
+      "signal": "研究 RL 后训练（RLHF/RLVR）与 OOD 泛化，设计环境/课程/正则与留出评测，判断模型真正学到技能还是拟合训练任务。",
+      "specific": "“泛化/技能 vs 拟合训练任务”正是统计学习/因果识别问题；需要理论驱动的留出/对照设计。"
+    },
+    {
+      "id": "J-MAI-19",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research, Finetuning Science",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/0a71cb88-068b-4ac6-9912-e498c49b1343",
+      "signal": "研究微调/后训练科学（LoRA/PEFT、稳定性、效率与可靠性），全栈理解 RL，把发现转为训练默认值与公开配方。",
+      "specific": "应用研究岗，要求实验/机制严谨与可复现；理论角色可贡献参数化/优化/泛化分析。"
+    },
+    {
+      "id": "J-MAI-20",
+      "grade": "A",
+      "org": "Thinking Machines",
+      "role": "Research, RL Scaling",
+      "url": "https://jobs.ashbyhq.com/ThinkingMachines/0871bc29-7ca0-4906-a674-7b32527617ab",
+      "signal": "扩展前沿 RL：异步 RL 算法/系统权衡、长时程、rollout 吞吐与成本的数量级推理，设计与基础设施联合优化。",
+      "specific": "要求对 RL 算法/系统做定量判断（不仅是理论证明），理论岗位需理解假设在异步/低精度/大规模下如何变化。"
+    },
+    {
+      "id": "J-MAI-21",
+      "grade": "A",
+      "org": "Salesforce",
+      "role": "Research Scientist - Salesforce AI Research",
+      "url": "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site/job/California---Palo-Alto/Research-Scientist---Salesforce-AI-Research_JR365307-1",
+      "signal": "企业级前沿研究（推理/模拟环境/基础模型），把研究从原型推进到生产，要求发表与产品/客户验证；该岗限前实习生。",
+      "specific": "应用型研究科学家样本；说明理论需落到可验证产品/系统，且招聘渠道/组织约束属于公司特定条件，不是行业通用门槛。"
+    },
+    {
+      "id": "J-MAI-22",
+      "grade": "A",
+      "org": "Amazon",
+      "role": "Applied & Research Scientist - Safe Autonomy Frontiers (SAF) Lab",
+      "url": "https://www.amazon.jobs/en/jobs/10585615/applied-research-scientist-safe-autonomy-frontiers-saf-lab-safe-autonomy-frontiers-saf-lab",
+      "signal": "从形式基础（control barrier function 理论、约束/安全 RL、分层安全过滤）到硬件验证，识别理论与实践差距并推动下一轮研究。",
+      "specific": "控制/安全理论岗位样本；要求“formal foundations→learning/perception integration→hardware validation”，体现形式化与实证闭环。"
+    },
+    {
+      "id": "J-MAI-23",
+      "grade": "A",
+      "org": "Amazon",
+      "role": "Principal Research Scientist, Amazon Connect",
+      "url": "https://www.amazon.jobs/en/jobs/10498973/principal-research-scientist-amazon-connect",
+      "signal": "运筹/应用数学科学方向：组合优化、排队论、随机建模、预测，从研究议程到生产系统；要求量化博士/资深研究记录。",
+      "specific": "运筹/应用概率邻近样本，说明数学理论在工业界常以决策/优化/随机建模形式出现，不等于纯 AI 理论岗。"
+    },
+    {
+      "id": "J-MAI-24",
+      "grade": "A",
+      "org": "上海人工智能实验室",
+      "role": "【校招】数学研究级推理青年研究员",
+      "url": "https://www.shlab.org.cn/joinus/detail/7714896286219372851?mode=campus",
+      "signal": "数学研究级推理智能体的 RL/自进化、奖励/过程监督/结果校验、形式化证明与开放问题；要求数学基础/推理能力，形式化数学/Lean/定理证明优先。",
+      "specific": "国内顶级实验室的直接证据：把数学推理、形式化证明、过程验证与 RL 结合；偏算法研发，但数学/证明能力是核心门槛。"
+    },
+    {
+      "id": "J-MAI-25",
+      "grade": "A",
+      "org": "上海人工智能实验室",
+      "role": "【高阶岗位】长程推理青年/资深科学家",
+      "url": "https://www.shlab.org.cn/joinus/detail/7675650537387952410?mode=social",
+      "signal": "长程推理与智能体 RL：稀疏奖励、信用分配、探索效率、训练稳定性、验证器与环境生成；要求数学/统计/CS 博士与系统研究能力。",
+      "specific": "把 RL 理论（信用分配/稀疏奖励/验证器）落到长轨迹系统，体现理论—系统接口与资深研究要求。"
+    },
+    {
+      "id": "J-MAI-26",
+      "grade": "A",
+      "org": "上海人工智能实验室",
+      "role": "AI for Physics 青年研究员",
+      "url": "https://www.shlab.org.cn/joinus/detail/7717122434218592538?mode=social",
+      "signal": "AI 驱动理论发现：数学公式/隐藏机制发现、符号推理、数学建模、形式化验证、AI Scientist 与科学基准；数学/物理/CS 博士，形式化证明/Lean 优先。",
+      "specific": "AI for Science 理论岗位样本；强调从数据拟合走向机制/理论发现与形式化验证，与本岗位“可验证结论”高度一致。"
+    },
+    {
+      "id": "J-MAI-27",
+      "grade": "A",
+      "org": "上海人工智能实验室",
+      "role": "大模型可解释性青年科学家/青年研究员",
+      "url": "https://www.shlab.org.cn/joinus/detail/7673413416513718578?mode=social",
+      "signal": "模型可解释性、表示学习、机制分析、评估/鲁棒性；要求 Transformer/LLM 原理、实验设计、表示/激活干预/探测等方法。",
+      "specific": "可解释性/表示理论邻近岗位；需要数学建模与实验严谨，但不等于本岗位全部（本岗位更广，含学习理论/因果/博弈/形式化）。"
+    },
+    {
+      "id": "J-MAI-28",
+      "grade": "A",
+      "org": "ByteDance（字节跳动）",
+      "role": "应用研究员-因果推断与大模型应用",
+      "url": "https://jobs.bytedance.com/experienced/position/7533454254960806152/detail",
+      "signal": "因果推断/实验设计方法研究，与 LLM Agent、AB 实验结合支持业务决策，优化统计方法计算/存储并指导实践。",
+      "specific": "因果推断在工业研究中的直接岗位；要求识别假设、实验设计、可扩展统计计算与业务沟通。"
+    },
+    {
+      "id": "J-MAI-29",
+      "grade": "A",
+      "org": "ByteDance Seed",
+      "role": "大语言模型预训练算法工程师 - Seed Model",
+      "url": "https://jobs.bytedance.com/experienced/position/7314654316882528538/detail",
+      "signal": "预训练/持续学习、数据科学、scaling 机制与最优化；明确写“解读模型的优化动态，用数学物理和实验科学破解训练不确定性难题”。",
+      "specific": "国内大模型团队把“优化动力学+数学物理+实验科学”列为预训练核心方向，是理论能力直接进入训练研究的强证据。"
+    },
+    {
+      "id": "J-MAI-30",
+      "grade": "A",
+      "org": "ByteDance Seed",
+      "role": "大模型评测算法工程师 - Seed Model",
+      "url": "https://jobs.bytedance.com/experienced/position/7491557157738760455/detail",
+      "signal": "研究预训练/后训练内在一致性、跨阶段性能预测、基于模型内在机制的评测标准、Benchmark 与 Red Teaming。",
+      "specific": "评测理论/可解释性交叉；需要统计/机制建模与评测效度，不只是跑榜单。"
+    },
+    {
+      "id": "J-MAI-31",
+      "grade": "A",
+      "org": "ByteDance Seed",
+      "role": "大模型安全与对齐研究工程师 - Seed Model",
+      "url": "https://jobs.bytedance.com/experienced/position/7696043459627272501/detail",
+      "signal": "安全/对齐训练、可扩展监督、Agent 安全与可控性、红队/监控、失效机制研究；要求把真实失败转为可复现实验并用对照/消融归因。",
+      "specific": "安全/对齐研究的实验—机制闭环；理论岗位可贡献偏好/激励、可监控性、因果归因与评估假设。"
+    },
+    {
+      "id": "J-MAI-32",
+      "grade": "A",
+      "org": "上海人工智能实验室",
+      "role": "【高阶岗位】大模型评测青年/资深科学家",
+      "url": "https://www.shlab.org.cn/joinus/detail/7698270904602085674?mode=social",
+      "signal": "大模型评测技术/框架、学科评测数据集、能力边界分析、自动/专家/模型辅助评测；要求博士+评测研究/顶刊顶会/开源影响力。",
+      "specific": "高阶评测科学家要求方法论与领域知识；说明评估已从“跑分”发展为有独立研究议程的岗位。"
+    }
+  ],
+  "careerDirections": [
+    {
+      "id": "D-RES",
+      "title": "大模型算法研究员",
+      "next": [
+        "MAI-C17",
+        "MAI-C18",
+        "MAI-C19",
+        "MAI-C20",
+        "MAI-C22",
+        "MAI-C23",
+        "MAI-C24"
+      ],
+      "adjacent": "大模型算法研究员 / Research Scientist",
+      "evidence": "能独立提出并验证学习/优化/架构假设，设计理论驱动实验，在顶级会议/技术报告发表可复现结果，并把结论转成训练/模型建议。",
+      "risk": "只写数学解释、不参与模型实验，会被视为“理论顾问”而非能推进研究议程的算法研究员。",
+      "path": "researcher"
+    },
+    {
+      "id": "D-ALIGN",
+      "title": "对齐与可解释性研究员",
+      "next": [
+        "MAI-C06",
+        "MAI-C37",
+        "MAI-C38",
+        "MAI-C39",
+        "MAI-C41",
+        "MAI-C42"
+      ],
+      "adjacent": "对齐/可解释性研究员",
+      "evidence": "能把偏好聚合、激励、Goodhart、可识别性/因果与规格形式化，设计可证伪的对齐/可解释性实验或安全论证。",
+      "risk": "把形式化当对齐结论；忽略实验/部署证据会被认为脱离模型行为。",
+      "path": "alignment-research"
+    },
+    {
+      "id": "D-EVAL",
+      "title": "AI 评估与安全工程师",
+      "next": [
+        "MAI-C09",
+        "MAI-C10",
+        "MAI-C11",
+        "MAI-C28",
+        "MAI-C31",
+        "MAI-C32",
+        "MAI-C33",
+        "MAI-C35",
+        "MAI-C36"
+      ],
+      "adjacent": "AI 评估/安全工程师",
+      "evidence": "能定义估计量/效度、设计统计上可靠的评测/红队/安全案例，识别污染、选择偏差、因果识别与低基率风险。",
+      "risk": "只做统计/理论不做实际评测流水线与安全响应，会与工程交付脱节。",
+      "path": "eval-safety"
+    },
+    {
+      "id": "D-POST",
+      "title": "大模型后训练工程师",
+      "next": [
+        "MAI-C14",
+        "MAI-C15",
+        "MAI-C16",
+        "MAI-C17",
+        "MAI-C18",
+        "MAI-C19",
+        "MAI-C20",
+        "MAI-C24",
+        "MAI-C25",
+        "MAI-C30"
+      ],
+      "adjacent": "大模型后训练工程师 / RL Scaling 研究员",
+      "evidence": "能解释 RL/偏好优化/生成目标的机制与失效，设计奖励/泛化/稳定性诊断并落成训练配方。",
+      "risk": "只做理论推导不接触训练/数据，难以判断大规模实现中的数值/系统/奖励失配。",
+      "path": "posttraining"
+    },
+    {
+      "id": "D-RL",
+      "title": "强化学习与推理研究员",
+      "next": [
+        "MAI-C14",
+        "MAI-C15",
+        "MAI-C17",
+        "MAI-C18",
+        "MAI-C20",
+        "MAI-C25",
+        "MAI-C35",
+        "MAI-C36"
+      ],
+      "adjacent": "强化学习工程师 / RL 理论研究员",
+      "evidence": "能推导策略梯度/方差/信用分配/RL 缩放，设计长程/稀疏奖励/泛化实验并判断理论假设在异步/大规模下是否成立。",
+      "risk": "把 bandit/玩具 RL 结论外推到 LLM 长程 RL；忽略系统/吞吐约束。",
+      "path": "rl"
+    },
+    {
+      "id": "D-PRE",
+      "title": "大模型预训练研究员",
+      "next": [
+        "MAI-C14",
+        "MAI-C15",
+        "MAI-C16",
+        "MAI-C17",
+        "MAI-C18",
+        "MAI-C19",
+        "MAI-C20",
+        "MAI-C21",
+        "MAI-C22",
+        "MAI-C23"
+      ],
+      "adjacent": "预训练工程师 / 预训练研究员",
+      "evidence": "能分析 scaling law、优化器/参数化、动力学与架构表达力，设计宽度/学习率/数据/计算的判别实验并给出可检验的训练建议。",
+      "risk": "只做现象学拟合不检验机制；或忽略数据/系统约束使理论建议不可执行。",
+      "path": "pretraining"
+    }
+  ]
+}

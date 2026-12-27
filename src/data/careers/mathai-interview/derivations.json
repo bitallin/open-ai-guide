@@ -1,0 +1,268 @@
+{
+  "updated": "2026-12-27",
+  "questions": [
+    {
+      "id": "D01",
+      "category": "D",
+      "level": "L2",
+      "title": "SVD、最小二乘、岭回归与条件数手算",
+      "question": "给定 $X=U\\Sigma V^\\top$，推导最小二乘、岭回归、PCA 与伪逆；手算 $S=\\mathrm{diag}(4,0.01)$、$\\lambda=0.1$ 的收缩因子/条件数，并解释数值含义。",
+      "intent": "检验矩阵分解推导、正则化/谱收缩、条件数与数值稳定性的定量能力。",
+      "answer": [
+        "设 $X\\in\\mathbb{R}^{n\\times d}$，SVD $X=U\\Sigma V^\\top$，$\\Sigma=\\mathrm{diag}(\\sigma_1,\\dots,\\sigma_r)$。最小二乘 $\\min_w \\|Xw-y\\|_2^2$ 的正规方程 $X^\\top X w=X^\\top y$；当秩亏/病态时解不唯一/不稳定，伪逆解 $w^+=V\\Sigma^+U^\\top y$，其中 $\\Sigma^+$ 对 $\\sigma_i>0$ 取 $1/\\sigma_i$、零奇异值取 0。它是 $\\min\\|Xw-y\\|^2$ 的最小 $\\ell_2$ 范数解，等价于投影 $Xw^+=UU^\\top y$（列空间投影）。PCA 对中心化 $X$ 的协方差 $S=X^\\top X/n$ 做特征/SVD，主方向是右奇异向量，解释方差正比 $\\sigma_i^2$；低秩近似由 Eckart-Young 取前 k 个奇异值/向量最小化 Frobenius/谱误差。",
+        "岭回归 $\\min_w\\|Xw-y\\|^2+\\lambda\\|w\\|^2$ 解 $w_\\lambda=(X^\\top X+\\lambda I)^{-1}X^\\top y=V\\,\\mathrm{diag}(\\frac{\\sigma_i}{\\sigma_i^2+\\lambda})\\,U^\\top y$。每个奇异方向收缩因子 $s_i=\\frac{\\sigma_i^2}{\\sigma_i^2+\\lambda}\\in(0,1)$：大奇异方向几乎保留，小奇异方向被压向 0；偏差引入但方差/对噪声敏感性下降。正规方程显式构造 $X^\\top X$ 会把条件数平方：$\\kappa(X^\\top X)=\\kappa(X)^2=(\\sigma_{\\max}/\\sigma_{\\min})^2$，舍入/病态风险大；实践用 SVD/QR/岭/迭代（CG/LSQR）而不是求逆。岭后 $\\kappa_\\lambda=\\frac{\\sigma_{\\max}^2+\\lambda}{\\sigma_{\\min}^2+\\lambda}$，但也引入偏差 $\\lambda$ 的权衡。",
+        "手算：$S=\\mathrm{diag}(4,0.01)$（可视为 $X^\\top X$）$\\lambda=0.1$，则特征方向 1：$s_1=4/(4+0.1)=4/4.1\\approx0.97561$；方向 2：$s_2=0.01/(0.01+0.1)=0.01/0.11\\approx0.09091$。原条件数 $\\kappa(S)=4/0.01=400$（即 $\\kappa(X)=20$ 的平方），岭后 $\\kappa_\\lambda=(4.1)/(0.11)\\approx37.27$，明显改善但仍需注意小方向偏差：若真实信号在方向 2 上，收缩到约 9% 会带来大偏差；若主要是噪声则有益。数值上应检查 $\\sigma_i$ 相对精度/机器 epsilon、是否显式形成 Gram 矩阵、是否中心化、是否用双精度；不可逆/秩亏时伪逆/岭/截断 SVD 的选择取决于目标（预测/最小范数/降维）与噪声/信号假设。"
+      ],
+      "keyPoints": [
+        "SVD $X=U\\Sigma V^\\top$、伪逆/最小范数 LS、列空间/行空间投影与 PCA/低秩近似",
+        "岭回归闭式 $w_\\lambda=V\\mathrm{diag}(\\frac{\\sigma}{\\sigma^2+\\lambda})U^\\top y$、Shrinkage 与 bias-variance 权衡",
+        "条件数 $\\kappa(X^\\top X)=\\kappa(X)^2$、数值稳定（QR/SVD/正则化）与手算 $s_i$/$\\kappa_\\lambda$",
+        "区分预测、最小范数解、低秩表示目标与假设（噪声/秩/中心化）"
+      ],
+      "followups": [
+        {
+          "q": "为什么直接用 $(X^\\top X)^{-1}X^\\top y$ 在秩亏时不行？",
+          "a": "$X^\\top X$ 不可逆，正规方程有多个解；需伪逆/最小范数/岭/截断 SVD。伪逆给最小 $\\ell_2$ 范数解，岭给带偏差的稳定解，选择取决于目标/噪声/是否要稀疏或低秩；数值上也不应显式求逆。"
+        },
+        {
+          "q": "岭回归的 λ 如何选？",
+          "a": "用交叉验证/留出/generalized cross-validation/贝叶斯证据关注预测风险，同时看测试/验证误差、条件数、有效自由度 $\\mathrm{df}(\\lambda)=\\sum \\frac{\\sigma_i^2}{\\sigma_i^2+\\lambda}$ 和残差；不能只用训练误差（λ=0 最小）。如果目标是推断/稀疏/低秩，岭的懲罚/解假设未必匹配，需换方法。"
+        }
+      ],
+      "pitfalls": [
+        "只写正规方程不讨论秩亏/伪逆/条件数平方/数值算法。",
+        "把岭回归当无偏/只降低方差；忽略 λ 的偏差与尺度/标准化。",
+        "手算收缩因子/条件数错误，或把 PCA 与 SVD/协方差中心化混为一谈。"
+      ],
+      "topics": [
+        "fnd.math.linear",
+        "fnd.eng.hpc"
+      ],
+      "sources": [
+        "bishop-prml",
+        "jacot-2018-ntk"
+      ],
+      "formula": "w_\\lambda=(X^\\top X+\\lambda I)^{-1}X^\\top y=V\\,\\mathrm{diag}\\!\\left(\\frac{\\sigma_i}{\\sigma_i^2+\\lambda}\\right)U^\\top y,\\qquad s_i=\\frac{\\sigma_i^2}{\\sigma_i^2+\\lambda}"
+    },
+    {
+      "id": "D02",
+      "category": "D",
+      "level": "L2",
+      "title": "偏差-方差分解与 VC/Rademacher 界手算",
+      "question": "推导平方损失偏差-方差分解；推导阈值/半空间 VC 维与有限类 Rademacher 界；给定 $n=100$、$|F|=1000$、$\\delta=0.05$ 计算一个界并解释松紧。",
+      "intent": "检验从定义推导泛化界并数值代入、解释假设/常数/松紧的能力。",
+      "answer": [
+        "平方损失：观测 $y=f(x)+\\varepsilon$，$E[\\varepsilon]=0$，$\\mathrm{Var}(\\varepsilon)=\\sigma^2$，$\\hat f_D(x)$ 依赖训练集 D 且与 $\\varepsilon$ 独立。则 $E_{D,\\varepsilon}[(y-\\hat f_D(x))^2]=\\sigma^2+\\big(E_D[\\hat f_D(x)]-f(x)\\big)^2+\\mathrm{Var}_D(\\hat f_D(x))$。推导：令 $\\bar f=E_D\\hat f_D$，$y-\\hat f=(f-\\bar f)+(\\bar f-\\hat f)+\\varepsilon$；交叉项期望为 0（$\\varepsilon$ 独立零均值；$\\hat f-\\bar f$ 关于 D 均值为 0）。噪声不可约；偏差是估计器均值与真函数的差（模型误设/正则化造成）；方差是数据扰动造成。降低复杂度常增偏差降方差；但过参数化/隐式偏置会改变这一权衡。",
+        "VC：对 $n$ 个点，生长函数 $\\Pi_F(n)$ 满足 Sauer-Shelah $\\Pi_F(n)\\le\\sum_{i=0}^{d}\\binom{n}{i}\\le (en/d)^d$（$d$=VC 维）。阈值分类器 $f_\\theta(x)=\\mathbf{1}[x\\ge\\theta]$ 在 1D 只能产生 $(n+1)$ 种标记（按排序后切分），不能打散 2 点（4 种标记中无法同时实现“1,0 与 0,1”按某个固定顺序？实际阈值只能实现单调标记：n 个点产生 n+1 种，2 点仅 3 种<4），故 VC=1。半空间在 $\\mathbb{R}^d$ 一般位置 VC=d+1（仿射超平面）；1D 区间 VC=2。线性分类器在 $\\mathbb{R}^d$ 的 VC 维 d+1（常见结论，需一般位置/无偏置情形下；带偏置 d+1，严格说齐次 d）。0-1 泛化界：以概率 $1-\\delta$，对所有 $f\\in F$，$R(f)\\le R_n(f)+\\sqrt{\\frac{2d\\log(en/d)}{n}}+\\sqrt{\\frac{\\log(1/\\delta)}{2n}}$（存在不同常数/形式）。",
+        "Rademacher：$R_n(F)=E_{\\sigma,X}\\sup_{f\\in F}\\frac1n\\sum_i\\sigma_i f(X_i)$。对 $|F|$ 有限、$f\\in[0,1]$（或损失∈[0,1]），$\\hat R_n(F)\\le\\sqrt{\\frac{2\\log|F|}{n}}$（Massart 有限类；常数/形式可用 McDiarmid 得高概率）。给定 $n=100$、$|F|=1000$、$\\delta=0.05$：$\\hat R\\le\\sqrt{2\\ln1000/100}=\\sqrt{13.8155/100}=\\sqrt{0.138155}\\approx0.3717$。若用统一界 $R\\le\\hat R_n+2\\hat R_n+\\sqrt{\\ln(1/\\delta)/(2n)}$，则 $\\sqrt{\\ln20/200}=\\sqrt{2.9957/200}=\\sqrt{0.014979}\\approx0.1224$，总约 $3\\times0.3717+0.1224\\approx1.2375$，超过 1 的上界（0-1 loss 风险≤1），说明界很松/可能需更紧的方差/局部化/取 min。",
+        "解释：界依赖有界/独立同分布/有限类、覆盖数/VC 假设；$|F|=1000$ 的 $\\log|F|$ 增长慢但 $1/\\sqrt n$ 主导；VC 界把复杂度当最坏类容量，忽略数据分布/间隔/算法。手算数字用于理解量级与假设，不能直接当测试误差预测；实际报告应结合留出/交叉验证/学习曲线/多种子与置信区间。若损失无界/重尾/相关样本，需截断/次高斯/依赖图/在线/混合假设，否则界失效。"
+      ],
+      "keyPoints": [
+        "偏差-方差完整分解：噪声 $\\sigma^2$+偏差²+方差，交叉项为何消失与独立/零均值假设",
+        "VC：阈值 1D=1、区间=2、半空间 d+1 一般位置/假设；Sauer-Shelah/生长函数",
+        "有限类 Rademacher $\\sqrt{2\\ln|F|/n}$、数值 $\\sqrt{0.1382}\\approx0.3717$；统一界/McDiarmid 与可能超 1 的松紧解释",
+        "界只上界/依赖 iid 有界；局部化/下界/实验/区间，有限样本不能当预测器"
+      ],
+      "followups": [
+        {
+          "q": "为什么阈值分类器在 1D 的 VC 维不是 2？",
+          "a": "阈值只能实现随 x 单调的标记（形式 0..01..1 或反之），n 个点最多 n+1 种；2 个点最多 3 种标记 < 2²=4，不能打散，故 VC=1。区间/两个阈值才能打散 2 点，VC=2。"
+        },
+        {
+          "q": "如果样本相关或损失无界，Rademacher 界怎么改？",
+          "a": "不能直接用 iid/有界 Massart/McDiarmid；需依赖图/混合/鞅集中、在线/块 Rademacher、截断/次高斯/有界损失或鲁棒范围条件；否则需报告假设失效/做敏感性/块自助/留出块验证。"
+        }
+      ],
+      "pitfalls": [
+        "偏差-方差交叉项不为 0/漏噪声项，或把偏差写成 $\\hat f-f$ 未取期望。",
+        "VC 维算错（阈值 1D 2、区间 1、半空间 d）；忽略一般位置/偏置/假设。",
+        "Rademacher 有限类只算 $\\sqrt{2\\log|F|/n}$ 但漏 $\\delta$/union bound 或把界当紧/当预测。"
+      ],
+      "topics": [
+        "fnd.ml.learning",
+        "fnd.math.probability"
+      ],
+      "sources": [
+        "bishop-prml",
+        "jacot-2018-ntk"
+      ],
+      "formula": "\\mathbb E[(y-\\hat f_D(x))^2]=\\sigma^2+\\big(\\mathbb E_D\\hat f_D(x)-f(x)\\big)^2+\\mathrm{Var}_D(\\hat f_D(x))"
+    },
+    {
+      "id": "D03",
+      "category": "D",
+      "level": "L2",
+      "title": "SGD、动量、强凸二次与批量/学习率缩放",
+      "question": "推导强凸二次目标 GD/SGD 收敛与稳态误差；动量与条件数关系；解释 batch-LR 缩放与 AdamW 解耦权重衰减。手算 $\\mu=0.1,L=1,\\eta=1$ 与噪声 $\\sigma^2=0.01$。",
+      "intent": "检验优化收敛率/随机噪声/超参耦合的推导与数值/假设检查。",
+      "answer": [
+        "对 $\\mu$-强凸、$L$-光滑函数，GD $w_{t+1}=w_t-\\eta\\nabla f(w_t)$（$0<\\eta\\le 1/L$，或 $2/(L+\\mu)$）满足 $f(w_t)-f^*\\le(1-\\eta\\mu)^t(f(w_0)-f^*)$（以 $L$ 版本可用 $\\eta=1/L$ 得 $(1-\\mu/L)^t$）。对二次 $f(w)=\\frac12 a w^2$，$w_{t+1}=(1-\\eta a)w_t$，收敛需 $|1-\\eta a|<1\\Rightarrow 0<\\eta<2/a$；最优 $\\eta=1/a$ 一步收敛，$\\eta$ 过大振荡/发散。强凸 SGD：$w_{t+1}=w_t-\\eta(g_t+\\xi_t)$，$E\\|\\xi_t\\|^2\\le\\sigma^2$，则 $E[f(w_T)-f^*]\\le(1-\\eta\\mu)^T(f(w_0)-f^*)+\\frac{\\eta\\sigma^2}{2\\mu}$（常见简化，常数/假设形式略）。批量 B 使方差 $\\sigma^2/B$，稳态项 $\\frac{\\eta\\sigma^2}{2\\mu B}$，但每步成本/样本 B 倍。",
+        "手算：$\\mu=0.1,L=1,\\kappa=L/\\mu=10$；取 $\\eta=1/L=1$，因子 $1-\\eta\\mu=0.9$。从初始 gap 1 降到 $10^{-3}$：$0.9^t\\le10^{-3}\\Rightarrow t\\ge\\ln1000/\\ln(1/0.9)\\approx6.9078/0.10536\\approx65.6$，需约 66 步。取 $\\eta=0.5$：因子 $1-0.05=0.95$，$t\\ge6.9078/0.05129\\approx134.7$，约 135 步（步数约翻倍）。噪声 $\\sigma^2=0.01$、$\\eta=1$ 时稳态误差项 $\\frac{\\eta\\sigma^2}{2\\mu}=1\\times0.01/0.2=0.05$；若 batch B=10，$\\sigma^2/B=0.001$，稳态 $\\approx0.005$。动量/heavy-ball 对条件数 κ 把迭代复杂度从 $O(\\kappa\\log(1/\\epsilon))$ 改善到 $O(\\sqrt\\kappa\\log(1/\\epsilon))$（适当动量/步长，二次/强凸下，具体常数/形式依赖算法；Nesterov 类似加速），但动量过大/噪声/非凸会振荡。",
+        "Batch-LR：小批量梯度方差 $\\sigma^2/B$；在 fixed epoch/噪声主导/小步长近似下，线性缩放 $\\eta\\propto B$ 可保持有效噪声/更新尺度近似，但受 warmup、$\\eta\\le2/L$、大 batch 方差饱和/系统瓶颈、Adam 逐参数缩放、序列打包/数据组成影响，需以梯度噪声尺度/稳态/测试曲线扫描验证。AdamW：Adam 更新 $m_t=\\beta_1m_{t-1}+(1-\\beta_1)g_t$，$v_t=\\beta_2v_{t-1}+(1-\\beta_2)g_t^2$，偏差修正 $\\hat m,\\hat v$，$w_{t+1}=w_t-\\eta\\,\\hat m_t/(\\sqrt{\\hat v_t}+\\epsilon)$；解耦权重衰减 $w_{t+1}\\leftarrow w_{t+1}-\\eta\\lambda w_t$（与把 λw 加到梯度/L2 不同，因自适应分母不缩放衰减）。权重衰减/动量/步长/批量/精度耦合决定有效动力学；自适应方法收敛需额外假设/可能有非收敛反例，不能当无假设万能。"
+      ],
+      "keyPoints": [
+        "强凸/L 光滑 GD 因子 $(1-\\eta\\mu)^t$、$\\eta\\le1/L$/$2/(L+\\mu)$；二次收敛 $|1-\\eta a|<1$ 与最优步长",
+        "SGD 稳态项 $\\eta\\sigma^2/(2\\mu)$、batch 方差 $\\sigma^2/B$、手算 $\\eta=1$: t≈66、稳态 0.05，B=10 稳态 0.005",
+        "动量/条件数 $O(\\kappa)\\to O(\\sqrt\\kappa)$、加速假设/振荡/噪声限制",
+        "batch-LR 线性缩放条件/失效；AdamW 偏差修正/解耦权重衰减/非收敛假设/精度"
+      ],
+      "followups": [
+        {
+          "q": "为什么 η=1/L 在二次上可能比 η=2/(L+μ) 慢？",
+          "a": "$\\eta=1/L$ 给因子 $1-\\mu/L$；$\\eta=2/(L+\\mu)$ 给因子 $(\\kappa-1)/(\\kappa+1)$，对 κ=10 为 9/11≈0.818，而 0.9 更快。最优二次步长是这个，但需 L/μ 已知；实践中估计/线搜索/调度，且大 η 对非二次/噪声/精度更危险。"
+        },
+        {
+          "q": "Batch 增大后为什么不能一直线性增学习率？",
+          "a": "受最大稳定步长 $2/L$、warmup/初始不稳定、梯度噪声不再主导/饱和、Adam 缩放/动量、数据重复/epoch 与系统吞吐限制；大 batch 还可能改变泛化/隐式偏置。应做 batch×LR 扫描/噪声尺度测量/预算对齐，检查 loss/稳定性/验证。"
+        }
+      ],
+      "pitfalls": [
+        "把强凸率/SGD 稳态项从无假设场景照抄；漏 $L$/$\\mu$/有界方差/独立噪声假设。",
+        "Batch-LR 线性缩放当成无条件定律；忽略 warmup/动量/Adam/数据/系统。",
+        "AdamW 权重衰减与 L2 混淆；忽略 Adam 偏差修正/非收敛反例/数值 ε/精度。"
+      ],
+      "topics": [
+        "fnd.ml.optimization",
+        "fnd.dl.training"
+      ],
+      "sources": [
+        "bottou-2018-optim",
+        "ppo-2017"
+      ],
+      "formula": "\\mathbb E[f(w_T)-f^*]\\le (1-\\eta\\mu)^T(f(w_0)-f^*)+\\frac{\\eta\\sigma^2}{2\\mu}"
+    },
+    {
+      "id": "D04",
+      "category": "D",
+      "level": "L2",
+      "title": "扩散、score、flow matching 与 guidance 推导",
+      "question": "写出 VP 扩散前向/去噪目标、score 与噪声关系、flow matching 目标与 classifier-free guidance；用 1D 示例手算并说明假设/偏差。",
+      "intent": "检验生成理论核心公式推导、符号/时间约定与偏差/采样取舍。",
+      "answer": [
+        "离散 DDPM：取 $\\beta_t\\in(0,1)$，$\\alpha_t=1-\\beta_t$，$\\bar\\alpha_t=\\prod_{s=1}^t\\alpha_s$。前向 $q(x_t|x_0)=\\mathcal N(\\sqrt{\\bar\\alpha_t}x_0,(1-\\bar\\alpha_t)I)$，即 $x_t=\\sqrt{\\bar\\alpha_t}x_0+\\sqrt{1-\\bar\\alpha_t}\\varepsilon$，$\\varepsilon\\sim\\mathcal N(0,I)$。反向 $p_\\theta(x_{t-1}|x_t)$ 学高斯均值/方差；简化目标 $L_{\\text{simple}}=E_{t,x_0,\\varepsilon}\\|\\varepsilon-\\varepsilon_\\theta(x_t,t)\\|^2$（等价加权变分下界项）。score 关系：$\\nabla_{x_t}\\log q(x_t|x_0)=-\\varepsilon/\\sqrt{1-\\bar\\alpha_t}$，故 $\\varepsilon_\\theta\\approx-\\sqrt{1-\\bar\\alpha_t}\\nabla\\log q_t(x_t)$（对边际用去噪分数匹配/加权目标；符号/尺度依参数化）。连续时间 VP SDE：$dx=-\\frac12\\beta(t)x\\,dt+\\sqrt{\\beta(t)}\\,dw$；反向/概率流 ODE 用 score $\\nabla\\log p_t$ 生成（如 $dx/dt=-\\frac12\\beta(t)[x+\\nabla\\log p_t(x)]$ 时间方向约定需核验）；DDIM 给非马尔可夫/确定性采样。",
+        "Flow matching：选条件概率路径 $x_t=\\alpha_t x_1+\\sigma_t x_0$（或 $x_t=(1-t)x_0+t x_1$），$x_0\\sim p_0$（如高斯），$x_1\\sim p_{\\text{data}}$。目标速度 $u_t(x_t)=E[\\dot x_t|x_t]$；条件 flow matching 回归 $E\\|v_\\theta(x_t,t)-\\dot x_t\\|^2$。线性路径 $x_t=(1-t)x_0+t x_1$ 给 $\\dot x_t=x_1-x_0$，目标 $E\\|v_\\theta(x_t,t)-(x_1-x_0)\\|^2$。最优 $v_\\theta(x,t)=E[x_1-x_0|x_t=x]$；ODE $dx_t=v_\\theta(x_t,t)dt$ 从 $t=0$ 噪声到 $t=1$ 数据。与 diffusion/score 可通过 $\\alpha_t,\\sigma_t$ 选择/概率流/score-速度关系转换；OT/rectified flow 选择耦合/路径（如 $x_1$ 与 $x_0$ 的最优传输/直线化）降低步数但依赖耦合/分布假设。",
+        "1D 手算：若 $x_1=c$ 常数、$x_0=0$、线性路径 $x_t=t c$，则唯一速度为 $\\dot x_t=c$；模型 $v_\\theta$ 常数预测 $a$ 时损失 $(a-c)^2$，最优 $a=c$。若 $x_1\\sim\\mathcal N(0,1)$、$x_0\\sim\\mathcal N(0,1)$ 独立、线性插值 $x_t=(1-t)x_0+t x_1$，则 $x_t\\sim\\mathcal N(0,(1-t)^2+t^2)$，$v^*=E[x_1-x_0|x_t]= \\frac{t-(1-t)}{(1-t)^2+t^2}x_t=\\frac{2t-1}{(1-t)^2+t^2}x_t$（由联合高斯条件期望）；$t=1/2$ 时 $v^*=0$，$t\\to0$ 时速度放大 $\\to -x_t$ 病态。guidance：classifier-free 训练同时条件/无条件预测，$\\tilde\\varepsilon_\\theta(x_t,c)=\\varepsilon_\\theta(x_t,\\varnothing)+w(\\varepsilon_\\theta(x_t,c)-\\varepsilon_\\theta(x_t,\\varnothing))$（或对 velocity/score 缩放公式相应形式，$w=1$ 为普通条件采样，$w>1$ 更强条件引导）；它改变采样分布、放大偏差/降低多样性，$w$ 需扫描。"
+      ],
+      "keyPoints": [
+        "DDPM 前向闭式/$\\bar\\alpha_t$、去噪 ε 目标与变分下界关系；score 与 ε 的符号/尺度",
+        "VP SDE/概率流 ODE/DDIM 与 score/速度的时间约定；离散化/噪声 schedule 误差",
+        "flow matching 线性路径/速度目标/最优场；OT/耦合假设与 diffusion 转换",
+        "classifier-free guidance 公式/条件-无条件外推/偏差-多样性权衡；1D 条件期望/数值检查"
+      ],
+      "followups": [
+        {
+          "q": "为什么线性 flow matching 在 t→0 可能数值/训练病态？",
+          "a": "$\\alpha_t\\to0,\\sigma_t\\to1$ 时 $x_t$ 几乎纯噪声，条件速度 $E[x_1-x_0|x_t]$ 对 $x_t$ 高度敏感/方差大且信息少；目标/条件期望病态，需要噪声 schedule/路径/加权/训练时间采样或对 $x_0,x_1$ 相关性/数据分布假设；不能只看 t=1 附近。"
+        },
+        {
+          "q": "guidance 为什么会“过饱和”或偏离数据分布？",
+          "a": "它在 score/噪声/速度空间外推条件与无条件差，$w>1$ 等效改变目标分布（倾斜/尖锐化），导致模式集中/多样性下降/失真/安全风险；理论上不是从真实条件 $p(x|c)$ 精确采样（除非特殊指数倾斜/score 关系），需多指标/覆盖/真实感/人工评审验证。"
+        }
+      ],
+      "pitfalls": [
+        "符号/时间约定混乱（去噪目标方向、score 符号、forward/reverse 时间）；漏 $\\sqrt{\\bar\\alpha_t}$/$(1-\\bar\\alpha_t)$。",
+        "把 flow matching 与 diffusion 当互斥；忽略路径/耦合/时间加权/离散化假设。",
+        "把 classifier-free guidance 当精确条件采样；只报条件分数不报多样性/失真/安全；手算条件期望错。"
+      ],
+      "topics": [
+        "fnd.dl.diffusion",
+        "core.mm.generation"
+      ],
+      "sources": [
+        "ddpm-2020",
+        "song-2021-ddim",
+        "flow-matching-guide-2024",
+        "unified-diffusion-view-2026"
+      ],
+      "formula": "x_t=\\sqrt{\\bar\\alpha_t}x_0+\\sqrt{1-\\bar\\alpha_t}\\,\\varepsilon,\\qquad \\mathcal L_{\\mathrm{simple}}=\\mathbb E_{t,x_0,\\varepsilon}\\|\\varepsilon-\\varepsilon_\\theta(x_t,t)\\|^2,\\qquad \\tilde\\varepsilon_\\theta=\\varepsilon_\\theta(x_t,\\varnothing)+w(\\varepsilon_\\theta(x_t,c)-\\varepsilon_\\theta(x_t,\\varnothing))"
+    },
+    {
+      "id": "D05",
+      "category": "D",
+      "level": "L2",
+      "title": "因果识别：后门/前门/IV、AIPW/DID 与手算",
+      "question": "写出潜在结果/ATE、后门/前门/IV 识别条件与公式、AIPW/DID 估计量；手算一个 2×2 RCT（$n_1=n_0=50,\\bar Y_1=12,\\bar Y_0=10,s_1=4,s_0=3$）与 Wald 例。",
+      "intent": "检验因果图/识别假设/估计量/方差/偏误的定量能力。",
+      "answer": [
+        "潜在结果 $Y_i(1),Y_i(0)$，观测 $Y_i=Y_i(W_i)$，ATE $=\\tau=E[Y(1)-Y(0)]$。识别需一致性/SUTVA、可忽略性 $(Y(0),Y(1))\\perp W|X$（或随机化）、正性 $0<e(X)=P(W=1|X)<1$。后门：若调整集 X 阻断 W→Y 的所有后门路径且不含 W 的后代，则 $P(y|do(w))=\\sum_x P(y|w,x)P(x)$。前门：当 W→M→Y 且 M 完整中介、无未测 W-Y 混杂、W→M 无未测混杂，$P(y|do(w))=\\sum_m P(m|w)\\sum_{w_1}P(y|w_1,m)P(w_1)$。IV：随机化/外生 Z、排除限制、单调性下 Wald/LATE $=\\frac{E[Y|Z=1]-E[Y|Z=0]}{E[W|Z=1]-E[W|Z=0]}=\\frac{\\mathrm{Cov}(Y,Z)}{\\mathrm{Cov}(W,Z)}$（二值 Z 等价）；排除/独立/单调不可检验，需领域论证/敏感性。",
+        "IPW/标准化估计：$\\hat\\tau_{\\text{IPW}}=\\frac1n\\sum_i[\\frac{W_iY_i}{\\hat e(X_i)}-\\frac{(1-W_i)Y_i}{1-\\hat e(X_i)}]$；AIPW/双重稳健：$\\hat\\tau_{\\text{AIPW}}=\\frac1n\\sum_i[\\hat m_1(X_i)-\\hat m_0(X_i)+\\frac{W_i(Y_i-\\hat m_1(X_i))}{\\hat e(X_i)}-\\frac{(1-W_i)(Y_i-\\hat m_0(X_i))}{1-\\hat e(X_i)}]$，若结局模型或倾向模型之一正确/足够收敛可一致（双重稳健，但有交叉拟合/正性/模型误设条件）；影响函数给方差/CI。DID：平行趋势下 $\\tau=[E(Y_{post}|W=1)-E(Y_{pre}|W=1)]-[E(Y_{post}|W=0)-E(Y_{pre}|W=0)]$（2×2/多期需处理时间/组固定效应与聚集）。RDD/合成控制等另有连续/权重/外推假设。",
+        "手算 RCT：$\\hat\\tau=12-10=2$；方差 $\\mathrm{Var}(\\bar Y_1-\\bar Y_0)=s_1^2/n_1+s_0^2/n_0=16/50+9/50=0.5$，SE=$\\sqrt{0.5}\\approx0.707$，95% CI $\\approx2\\pm1.96\\times0.707=(0.614,3.386)$（正态近似/小样本 t 略宽）；若未随机化/协变量不平衡，需调整/分层/回归并检查重叠。Wald 例：假设 Z 使 treatment 概率提高 $\\Delta P(W=1|Z)=0.25$，outcome 差异 $E[Y|Z=1]-E[Y|Z=0]=0.5$，则 Wald=0.5/0.25=2；若排除限制不成立（Z 直接影响 Y），估计混杂；若弱 IV（分母小/精度低），CI 很宽/偏误。解释：识别假设是核心，估计量/方差/功效必须与设计匹配；敏感性分析（未测混杂偏误/E-value/部分识别）与诊断（平衡/重叠/前趋势/弱工具）不可少。"
+      ],
+      "keyPoints": [
+        "潜在结果/ATE、可忽略/正性/一致性；后门/前门/IV 公式与关键假设（排除/单调/无未测混杂）",
+        "IPW/AIPW 公式与双重稳健/交叉拟合/影响函数条件；DID/平行趋势/聚集",
+        "手算 RCT：$\\hat\\tau=2$, SE≈0.707, 95% CI≈(0.61,3.39)；Wald=0.5/0.25=2",
+        "识别 vs 估计/有效性；弱 IV/未测混杂/违反正性诊断与敏感性"
+      ],
+      "followups": [
+        {
+          "q": "倾向得分匹配/回归调整为什么不能自动去混淆？",
+          "a": "只能平衡已测协变量/在模型正确/可忽略下有效；未测混杂/对撞/中介/测量误差/选择偏差/模型误设仍造成偏误。若把对撞/中介进调整集会引入偏差；需因果图论证+重叠/平衡/敏感性，而非“控制越多越好”。"
+        },
+        {
+          "q": "IV 的 LATE 是什么、能外推 ATE 吗？",
+          "a": "单调性+排除+独立下 Wald 识别的是 complier 的平均因果效应（LATE），未必等于全部/从未/始终处理者或 ATE；外推需同质性/单调/政策相关假设。弱 IV/多值/连续 Z 需专门方法/检验。"
+        }
+      ],
+      "pitfalls": [
+        "把回归/倾向得分/匹配当自动因果；控制对撞/中介或忽略未测混杂/正性。",
+        "混淆 ATE/ATT/CATE/LATE；漏 IV 排除/单调假设或弱工具。",
+        "AIPW 方差/交叉拟合/双重稳健条件漏；DID 平行趋势/聚集/处理时序漏；手算 CI 错。"
+      ],
+      "topics": [
+        "fnd.ml.causal",
+        "fnd.ml.statistics"
+      ],
+      "sources": [
+        "pearl-2009-causality",
+        "peters-2017-causal-inference",
+        "athey-wager-2017-causal-forest"
+      ],
+      "formula": "\\hat\\tau_{\\mathrm{AIPW}}=\\frac1n\\sum_{i=1}^n\\left[\\hat m_1(X_i)-\\hat m_0(X_i)+\\frac{W_i(Y_i-\\hat m_1(X_i))}{\\hat e(X_i)}-\\frac{(1-W_i)(Y_i-\\hat m_0(X_i))}{1-\\hat e(X_i)}\\right]"
+    },
+    {
+      "id": "D06",
+      "category": "D",
+      "level": "L2",
+      "title": "Scaling law、Chinchilla 计算最优与推理时 scaling 手算",
+      "question": "从 $L(N,D)=E+A/N^\\alpha+B/D^\\beta$ 与 $C\\approx6ND$ 推导 Chinchilla 最优 $N^*,D^*$；用近似 $\\alpha=0.34,\\beta=0.28,A=406.4,B=410.7,C=10^{22}$ 手算量级；再算 best-of-N 成功率。",
+      "intent": "检验幂律约束优化/外推假设/推理成本推导与数值能力。",
+      "answer": [
+        "令算力（FLOPs）$C\\approx6ND$（每 token 前向+反向约 6 参数 FLOPs；不同模型/序列/重算/MoE 常数不同），固定 $C$ 等价 $ND=S=C/6$ 常数。最小化 $A/N^\\alpha+B/D^\\beta$：代入 $D=S/N$，$g(N)=A N^{-\\alpha}+B N^{\\beta}S^{-\\beta}$。一阶条件：$-\\alpha A N^{-\\alpha-1}+\\beta B S^{-\\beta}N^{\\beta-1}=0\\Rightarrow \\alpha A N^{-\\alpha}=\\beta B D^{-\\beta}$。结合 $D=S/N$：$N^{\\alpha+\\beta}=(\\alpha A/(\\beta B))S^\\beta$，故 $N^*=(\\frac{\\alpha A}{\\beta B})^{\\frac1{\\alpha+\\beta}}S^{\\frac{\\beta}{\\alpha+\\beta}}$，$D^*=S/N^*=(\\frac{\\beta B}{\\alpha A})^{\\frac1{\\alpha+\\beta}}S^{\\frac{\\alpha}{\\alpha+\\beta}}$。即 $N^*\\propto C^{\\beta/(\\alpha+\\beta)}$，$D^*\\propto C^{\\alpha/(\\alpha+\\beta)}$（若用 $C=6ND$ 的 $S$ 指数同）。$E$ 不影响最优；$\\alpha,\\beta$ 决定分配；$\\alpha=\\beta$ 时 $N,D$ 同比例。",
+        "手算：$\\alpha=0.34,\\beta=0.28,\\alpha+\\beta=0.62$。$S=C/6=10^{22}/6\\approx1.6667\\times10^{21}$。$N^*$ 指数 $\\beta/(\\alpha+\\beta)=0.28/0.62\\approx0.45161$，$D^*$ 指数 $0.34/0.62\\approx0.54839$。系数：$\\alpha A/(\\beta B)=(0.34\\times406.4)/(0.28\\times410.7)=138.176/114.996\\approx1.20157$；$(\\cdot)^{1/0.62}=1.20157^{1.6129}\\approx1.345$。$\\log_{10}S=21.22185$；$S^{0.45161}=10^{9.5830}\\approx3.83\\times10^9$；$N^*\\approx1.345\\times3.83\\times10^9\\approx5.15\\times10^9$（约 5.2B 参数）。$D^*=S/N^*\\approx1.6667e21/5.15e9\\approx3.24\\times10^{11}$ tokens。检查 $6N^*D^*\\approx6\\times5.15e9\\times3.24e11\\approx1.00e22$。若 $C$ 增大 10 倍，$N$ 增 $10^{0.4516}\\approx2.83$ 倍，$D$ 增 $10^{0.5484}\\approx3.53$ 倍。",
+        "best-of-N：若每次采样独立、验证器完美且正确率 $p$，至少一次正确概率 $P_N=1-(1-p)^N$，期望调用到首次成功 $E[T]=1/p$；$p=0.05,N=10$: $0.95^{10}\\approx0.5987$，$P_{10}\\approx0.4013$；$N=50$: $0.95^{50}\\approx0.0769$，$P_{50}\\approx0.9231$；$N=100$: $0.95^{100}\\approx0.00592$，$P_{100}\\approx0.9941$。若验证器准确率 $q<1$（假阳性/假阴性）、样本相关/覆盖不足，pass@N/部署可靠性低于此；成本 $N$ 倍及 verifier/搜索成本需计入；若 $p$ 随长度/采样策略变或验证器 reward hacking，曲线饱和/反降。假设：幂律在拟合区间稳定、数据质量/分布/架构/优化器/训练 token 不饱和/重复、$C=6ND$ 常数、忽略推理/后训练；外推需报告区间、残差、多拟合/多尺度与实验检验。"
+      ],
+      "keyPoints": [
+        "约束优化推导：$ND=C/6$、$\\alpha A/N^\\alpha=\\beta B/D^\\beta$、$N^*\\propto S^{\\beta/(\\alpha+\\beta)}$、$D^*\\propto S^{\\alpha/(\\alpha+\\beta)}$",
+        "手算 $N^*\\approx5.2B$、$D^*\\approx3.24e11$、10×C 缩放 2.8×/3.5×；检查 $6ND$",
+        "best-of-N $1-(1-p)^N$：$p=.05,N=10/50/100$ 得 .401/.923/.994；期望 $1/p$；验证器/相关/成本边界",
+        "Chinchilla 假设/拟合区间/$C=6ND$/数据受限/推理成本；外推区间与多拟合，不能当物理常数"
+      ],
+      "followups": [
+        {
+          "q": "如果数据受限 D 达不到 D* 怎么办？",
+          "a": "约束变为 D≤D_max，最优转为更小/不同 N 或重复/合成/多 epoch 数据；重复收益递减、过训练/早停/正则/数据质量/课程改变 scaling，需在真实约束下拟合/验证，不能照搬无约束公式；可能更多算力花在数据/推理/后训练。"
+        },
+        {
+          "q": "为什么更多采样/更长 CoT 可能不升反降？",
+          "a": "独立/验证器完美假设破坏：样本高度相关/覆盖有限、验证器偏差/奖励黑客、长度偏置/自我强化错误、分布偏移/成本；最优 N/长度为内点问题需多指标/多预算评估与早停/重采样/验证器校准。"
+        }
+      ],
+      "pitfalls": [
+        "拉格朗日条件/指数推导错误；把 $N^*$ 与 $D^*$ 指数写反或漏 $C=6ND$/常数。",
+        "把拟合幂律当普适/无区间外推；忽略数据受限/分布/架构/推理成本。",
+        "best-of-N 假设独立完美验证器/忽略相关/成本/奖励黑客；只报 pass@k 当部署可靠性。"
+      ],
+      "topics": [
+        "core.pretrain.scaling",
+        "core.reasoning.limits"
+      ],
+      "sources": [
+        "chinchilla-2022",
+        "kaplan-2020",
+        "inference-scaling-laws-2024"
+      ],
+      "formula": "L(N,D)=E+\\frac{A}{N^\\alpha}+\\frac{B}{D^\\beta},\\quad C\\approx 6ND\\;\\Rightarrow\\; N^*\\propto C^{\\frac{\\beta}{\\alpha+\\beta}},\\quad D^*\\propto C^{\\frac{\\alpha}{\\alpha+\\beta}}"
+    }
+  ]
+}

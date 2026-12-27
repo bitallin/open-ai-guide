@@ -1,0 +1,150 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import CareerMathAiDomainGraph from '../../../components/CareerMathAiDomainGraph.astro'
+import { model, careerHref, capabilityById, topicTitle, validateCareer, profile, sections } from '../../../lib/careers-mathai'
+import { url, topicHref, topic } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const edges = model.graph.edges
+const incoming = new Map<string, typeof edges>()
+const outgoing = new Map<string, typeof edges>()
+for (const e of edges) {
+  incoming.set(e.to, [...(incoming.get(e.to) ?? []), e])
+  outgoing.set(e.from, [...(outgoing.get(e.from) ?? []), e])
+}
+const cross = edges.filter((e) => capabilityById.get(e.from)?.domain.id !== capabilityById.get(e.to)?.domain.id)
+const closure = (id: string) => {
+  const seen = new Set<string>()
+  const out: string[] = []
+  const visit = (x: string) => {
+    for (const e of incoming.get(x) ?? []) if (!seen.has(e.from)) { seen.add(e.from); out.push(e.from); visit(e.from) }
+  }
+  visit(id)
+  return out
+}
+const anchorCaps = ['MAI-C04', 'MAI-C12', 'MAI-C19', 'MAI-C30', 'MAI-C33', 'MAI-C45']
+const anchorTopics = ['fnd.math.game', 'fnd.dl.dynamics', 'core.pretrain.scaling', 'fnd.ml.causal', 'fnd.math.proof', 'ev.eval.theory']
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/foundations/'), pathLabel: '岗位路径卡 · foundations' }
+---
+
+<Shell title="先修知识与能力依赖图" description="数学与 AI 基础理论研究员的先修关系：能力依赖、跨领域连接、典型闭包、常见先修断层与补救顺序。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: '数学与 AI 基础理论研究员', href: careerHref() }, { label: '先修图' },
+    ]} />
+    <CareerNav active="prerequisites" {...nav} />
+    <CareerMeta section="prerequisites" eyebrow="数学与 AI 基础理论研究员 · 职业指南" updated={profile.updated} href={careerHref} title="先修图：能力如何相互解锁" lead={`共 ${s.capabilities} 项能力、${s.graphEdges} 条直接依赖，其中 ${s.graphHard} 条硬依赖。硬依赖表示缺少前项会导致后项学习或决策失真；软依赖表示有助理解、可以并行补。所有依赖无环，并满足学习阶段顺序。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>领域级主干</h2><small>八个领域不是并列课程，而是一条“数学/证明—学习理论/优化动力学—深度/尺度/生成—因果/安全/形式化—研究工艺”的闭环链，跨领域边贯穿概率/信息、优化/参数化、因果/机制设计、评估/统计、形式化/证据审计</small></div>
+      <CareerMathAiDomainGraph />
+      <div class="career-three">
+        <div class="career-card"><h3>硬依赖</h3><p>不先掌握前项，后项会退化为背结论。例如不懂线性/概率/集中/信息论，就无法正确推泛化界、生成目标或评估统计；不懂凸/非凸优化与隐式偏置，就无法理解双下降、NTK/特征学习、相变与训练稳定性；不懂因果图/潜在结果，就无法设计观察性识别、避免对撞/混杂偏差；不懂博弈/社会选择/机制设计，就无法真正形式化偏好聚合、激励与多智能体对齐；不懂证明工程/依赖类型，就无法审计形式化命题/规格的忠实性与信任基。</p></div>
+        <div class="career-card"><h3>软依赖</h3><p>前项能显著提高理解质量，但可以在项目中并行补。例如信息论/统计决策帮助生成 KL/率失真、评估下界与隐私/压缩；离散/自动机/逻辑帮助 Transformer 表达力/长度泛化与形式语言；数值/系统/低精度知识帮助判断理论假设（精确梯度/同步/浮点）在真实训练中是否成立；因果/实验设计帮助评估效度与对齐/机制证据；博弈/社会选择帮助多智能体与偏好聚合；研究伦理/评审/治理帮助披露、双重用途与责任判断。</p></div>
+        <div class="career-card"><h3>跨领域连接</h3><p>AI 基础理论几乎都在边界：概率/集中/信息论给学习理论与评估提供语言；优化/参数化/动力学决定泛化与训练现象；生成/扩散/flow/OT 统一表示、采样与评估；因果/实验设计决定评估/机制证据能否升级为干预结论；博弈/社会选择/机制设计给偏好聚合、激励与多智能体对齐提供规范与不可能性；形式化/证明工程给 AI4Math、规格与安全案例提供可机器检查的信任基；研究工艺决定问题选择、证据分级、负结果与决策，否则数学结论无法被可信地使用。</p></div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>典型先修闭包</h2><small>想掌握一项能力，最少要先补哪些能力？</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>目标能力</th><th>传递先修（按依赖追踪）</th><th>为什么看这个闭包</th></tr></thead>
+          <tbody>
+            {anchorCaps.map((id) => {
+              const cl = closure(id)
+              const c = capabilityById.get(id)!
+              return (
+                <tr>
+                  <th scope="row"><a href={careerHref('competency') + '#cap-' + id}>{id.replace('MAI-', '')} {c.title}</a></th>
+                  <td><div class="chip-row">{cl.map((x) => <a href={careerHref('competency') + '#cap-' + x}>{x.replace('MAI-', '')}</a>)}</div></td>
+                  <td>共 {cl.length} 项前置；若缺其中关键项，先补再看目标能力，避免“会背结论/写公式却说不清定义/假设/反例/证据边界”。</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>跨领域依赖</h2><small>{cross.length} 条连接数学/概率、学习理论、优化动力学、深度/尺度、生成、因果/科学、安全/形式化与研究工艺</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>从</th><th>到</th><th>类型</th><th>为什么</th></tr></thead>
+          <tbody>
+            {cross.map((e) => {
+              const a = capabilityById.get(e.from)!, b = capabilityById.get(e.to)!
+              return (
+                <tr>
+                  <td><a href={careerHref('competency') + '#cap-' + a.id}>{a.id.replace('MAI-', '')} {a.title}</a><br/><small>{a.domain.short}</small></td>
+                  <td><a href={careerHref('competency') + '#cap-' + b.id}>{b.id.replace('MAI-', '')} {b.title}</a><br/><small>{b.domain.short}</small></td>
+                  <td><span class={`edge-type edge-${e.type}`}>{e.type === 'hard' ? '硬' : '软'}</span></td>
+                  <td>{e.why}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>能力依赖表</h2><small>每项能力的直接先修与解锁</small></div>
+      <div class="table-wrap">
+        <table class="career-table career-dep-table">
+          <thead><tr><th>能力</th><th>阶段</th><th>直接先修</th><th>解锁</th></tr></thead>
+          <tbody>
+            {model.domains.flatMap((d) => d.modules.flatMap((m) => m.capabilities)).map((c) => (
+              <tr id={'dep-' + c.id}>
+                <th scope="row"><a href={careerHref('competency') + '#cap-' + c.id}>{c.id.replace('MAI-', '')} {c.title}</a></th>
+                <td><a href={careerHref('outcomes') + '#' + capabilityById.get(c.id)?.stage?.id}>{capabilityById.get(c.id)?.stage?.id}</a></td>
+                <td><div class="chip-row">{(incoming.get(c.id) ?? []).map((e) => <a class={e.type === 'soft' ? 'soft-chip' : ''} href={'#dep-' + e.from}>{e.from.replace('MAI-', '')}</a>) || '—'}</div></td>
+                <td><div class="chip-row">{(outgoing.get(c.id) ?? []).map((e) => <a href={'#dep-' + e.to}>{e.to.replace('MAI-', '')}</a>) || '—'}</div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>常见先修断层与补救</h2><small>不是“零基础能不能学”，而是“缺哪一层会卡住”</small></div>
+      <div class="career-two">
+        <article class="career-card"><h3>断层 1：只会背结论/从模型名开始，不会定义与假设审计</h3><p><strong>表现</strong>：能说 scaling law/双下降/扩散/对齐/社会选择，却写不出对象、分布、量词、假设、成功判据与可证伪预测；把 toy 例子、论文摘要或 benchmark 分数当结论。</p><p><strong>补救</strong>：补 MAI-C01–C05、C08、C43–C45，写问题卡/假设表/量词检查，完成一次对论文/命题的结构化审计与反例/判别实验设计。</p></article>
+        <article class="career-card"><h3>断层 2：把界/渐近/无限宽/toy 当真实模型保证</h3><p><strong>表现</strong>：用 VC/稳定性界预测测试误差；把 NTK/平均场/线性模型/toy 构造外推 GPT 级模型；不检查有限宽度/数据/优化器/常数/预算/分布假设。</p><p><strong>补救</strong>：补 MAI-C02–C03、C09–C12、C18–C20、C23、C44，手推上界+下界并比较松紧，做宽度/数据/优化器/种子扫描或判别实验，写清适用边界。</p></article>
+        <article class="career-card"><h3>断层 3：只会生成/评估工具，不懂概率/优化/可识别性基础</h3><p><strong>表现</strong>：会调 Diffusion/VAE/FID/LLM-judge，却推不出 ELBO/score/flow/guidance，分不清似然/采样/覆盖/记忆，或把校准/不确定性/OOD 混为一谈。</p><p><strong>补救</strong>：补 MAI-C04、C14–C15、C26–C31，手推生成/变分/校准/采样公式，做 1D 例子与多指标/参考/操纵评估审计。</p></article>
+        <article class="career-card"><h3>断层 4：把相关/探针/观察数据当因果/机制</h3><p><strong>表现</strong>：回归控制越多越好、探针/SAE 可读就说机制、观察性相关/评估系数当因果；忽略对撞/混杂/正性/选择偏差/未测混杂/可识别性。</p><p><strong>补救</strong>：补 MAI-C13、C32–C36、C41，画 DAG/写识别假设/手推后门/前门/IV/AIPW/DID，设计干预/消融/跨模型/敏感性/部分识别审计。</p></article>
+        <article class="career-card"><h3>断层 5：对齐/安全只讲原则或只改奖励，不懂博弈/机制/形式化</h3><p><strong>表现</strong>：把 CoT/评委/红队无发现当安全；把偏好当平均标量；忽略激励相容/参与/预算/代表性/Goodhart/评估感知；规格/证明通过就宣称安全。</p><p><strong>补救</strong>：补 MAI-C06–C07、C37–C42，手推社会选择/机制/对齐/鲁棒界，写威胁模型/规格/安全案例/残余风险，做可证伪多智能体/可监控性实验。</p></article>
+        <article class="career-card"><h3>断层 6：忽视证据科学、负结果与写作/决策</h3><p><strong>表现</strong>：只读摘要/预印本/公司博客；不做独立复现/污染/功效/多重比较；藏负结果/挑种子/改终点；结论无法翻译成条件性建议与退出条件。</p><p><strong>补救</strong>：补 MAI-C35–C36、C43–C48，完成预注册/复现/证据分级/决策备忘录/评审练习，建立负结果与纠错记录。</p></article>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>知识主题的直接先修示例</h2><small>能力图背后是真实主题依赖；完整图见知识地图</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>知识主题</th><th>直接先修主题</th><th>说明</th></tr></thead>
+          <tbody>
+            {anchorTopics.map((id) => (
+              <tr>
+                <th scope="row"><a href={topicHref(id)}>{topicTitle(id)}</a></th>
+                <td><div class="chip-row">{topic(id).requires.length ? topic(id).requires.map((r) => <a href={topicHref(r)}>{topicTitle(r)}</a>) : <span>无（入口主题）</span>}</div></td>
+                <td>{topic(id).requires.length ? '见能力模型' : '可直接进入'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="career-note">全部 {s.topics} 个岗位相关主题的完整先修、关联与知识单元见 <a href={url('learn/')}>全站知识地图</a>；岗位路径覆盖 <code>foundations</code>，数据校验脚本会检查主题引用存在、无环且阶段顺序正确。</p>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('roadmap')}>学习路线</a> <a href={careerHref('outcomes')}>学习成果</a> <a href={careerHref('matrix')}>能力矩阵</a>
+    </aside>
+  </div>
+</Shell>

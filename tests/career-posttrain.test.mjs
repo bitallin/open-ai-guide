@@ -199,7 +199,7 @@ test('posttrain career guide pages are built, accessible and expose all sections
   const evolutionPage = load(readFileSync('dist/careers/posttrain-engineer/evolution/index.html', 'utf8'))
   assert.equal(evolutionPage('.career-evolution > li').length, 6)
   const hub = load(readFileSync('dist/careers/index.html', 'utf8'))
-  assert.equal(hub('.career-role-card').length, 15)
+  assert.equal(hub('.career-role-card').length, 16)
   const path = load(readFileSync('dist/paths/posttraining/index.html', 'utf8'))
   assert.ok(path('main').text().includes('完整职业指南'))
 })

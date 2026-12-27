@@ -137,8 +137,8 @@ test('foundations theory handbook renders every unit, topic and branch page', ()
     assert.ok(!text.includes('$'), `${label}: unrendered $ in visible text`)
     assert.doesNotMatch(text, /\\[A-Za-z]+/, `${label}: unrendered TeX command`)
   }
-  assert.equal(fndTopics.length, 34)
-  assert.equal(fndUnits.length, 155)
+  assert.equal(fndTopics.length, 37)
+  assert.equal(fndUnits.length, 167)
   for (const u of fndUnits) {
     const [path] = u.href.slice(base.length).split('#')
     const $ = html.get(path + 'index.html')

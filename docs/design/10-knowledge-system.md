@@ -52,7 +52,7 @@
 
 ## 目录快照
 
-以下快照由 `npm run docs:sync` 从知识数据生成，用于评审 231 个主题的唯一归属与直接先修；站点页面与搜索不读取本快照。
+以下快照由 `npm run docs:sync` 从知识数据生成，用于评审 234 个主题的唯一归属与直接先修；站点页面与搜索不读取本快照。
 
 <!-- catalog:start -->
 
@@ -65,6 +65,8 @@
     fnd.math.information 信息论与熵 · 5 单元  ← fnd.math.probability
     fnd.math.highdim 高维概率与随机矩阵 · 5 单元  ← fnd.math.probability、fnd.math.linear
     fnd.math.discrete 离散数学、图论与组合 · 4 单元
+    fnd.math.game 博弈论、机制设计与社会选择 · 4 单元  ← fnd.math.probability、fnd.ml.optimization
+    fnd.math.proof 形式化数学与证明工程 · 4 单元  ← fnd.math.discrete
   机器学习与优化理论  #ml
     fnd.ml.learning 学习理论与泛化 · 5 单元  ← fnd.math.probability
     fnd.ml.optimization 优化理论 · 5 单元  ← fnd.math.calculus、fnd.math.linear
@@ -83,6 +85,7 @@
     fnd.dl.diffusion 扩散模型与流匹配 · 5 单元  ← fnd.dl.generative、fnd.math.probability
     fnd.dl.theory 深度学习理论 · 4 单元  ← fnd.ml.learning、fnd.dl.neural
     fnd.dl.gnn 图神经网络与几何深度学习 · 4 单元  ← fnd.dl.neural、fnd.math.linear、fnd.math.discrete
+    fnd.dl.dynamics 学习动力学与特征学习 · 4 单元  ← fnd.dl.neural、fnd.dl.theory、fnd.ml.optimization
   自然语言处理基础  #nlp
     fnd.nlp.lm 统计语言模型与序列标注 · 5 单元  ← fnd.math.probability、fnd.math.information
     fnd.nlp.words 词表示与分布语义 · 5 单元  ← fnd.math.linear

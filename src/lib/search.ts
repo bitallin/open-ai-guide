@@ -98,6 +98,8 @@ async function search() {
             'path.alignment-research',
             'career.embodied',
             'path.embodied',
+            'career.mathai',
+            'path.foundations',
             'career.rag-search',
             'path.rag-search',
             'train.decoder',

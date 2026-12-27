@@ -10,8 +10,8 @@
     {
       "id": "fnd.math",
       "title": "数学基础",
-      "question": "线性代数、概率统计、信息论与离散数学如何描述学习问题？",
-      "summary": "数学基础提供描述学习问题的共同语言：线性代数刻画表示与变换，微积分支撑优化，概率统计处理不确定性，信息论量化压缩与预测，离散数学处理结构与搜索。本方向强调这些工具如何相互支撑，并指出高维、非凸与过参数化对经典直觉的挑战。",
+      "question": "线性代数、概率统计、信息论、离散数学、博弈论与形式化证明如何描述学习、策略与推理？",
+      "summary": "数学基础提供描述学习与智能问题的共同语言：线性代数刻画表示与变换，微积分支撑优化，概率统计处理不确定性，信息论量化压缩与预测，离散数学处理结构、搜索与逻辑，博弈论/机制设计形式化多主体激励与偏好聚合，形式化数学把定义与证明变成可检查对象。本方向强调这些工具如何相互支撑，并指出高维、非凸、过参数化与不可能性定理对直觉的挑战。",
       "topics": [
         {
           "id": "fnd.math.linear",
@@ -769,6 +769,295 @@
               "standard": "能形式化图问题，区分最短路/生成树/匹配/流的适用条件与 NP 完全边界。"
             }
           ]
+        },
+        {
+          "id": "fnd.math.game",
+          "title": "博弈论、机制设计与社会选择",
+          "summary": "当多个自利或异质主体相互影响时，如何预测策略行为、设计规则让真实偏好显露并产生合意结果，以及聚合冲突偏好？本主题覆盖非合作博弈与纳什均衡、机制设计与激励相容、社会选择与不可能性定理、合作博弈与 Shapley 值；核心是理性/共同知识/效用与策略空间假设，以及“不可能”比“构造”更根本的边界。",
+          "aliases": [
+            "博弈论",
+            "Game Theory",
+            "机制设计",
+            "Mechanism Design",
+            "社会选择",
+            "Social Choice",
+            "纳什均衡",
+            "Shapley 值"
+          ],
+          "status": "published",
+          "requires": [
+            "fnd.math.probability",
+            "fnd.ml.optimization"
+          ],
+          "related": [
+            "ev.safe.alignment",
+            "core.rl.foundations",
+            "fnd.ml.statistics",
+            "core.rl.theory",
+            "ev.eval.theory"
+          ],
+          "sources": [
+            "von-neumann-morgenstern-1944",
+            "nash-1950-equilibrium",
+            "myerson-1981-optimal-auction",
+            "gibbard-1973-manipulation",
+            "arrow-1951-social-choice",
+            "roughgarden-2016-agents",
+            "mechanism-design-llm-2023",
+            "representative-social-choice-2024",
+            "ai-alignment-social-choice-2026",
+            "llm-economist-2025",
+            "strategic-intelligence-llm-2025",
+            "shapley-1953-value"
+          ],
+          "units": [
+            {
+              "id": "fnd.math.game.normal-form",
+              "title": "策略博弈、纳什均衡与混合策略",
+              "summary": "用策略式与扩展式博弈描述主体、信息与收益，纳什均衡要求每个主体在给定他人策略下没有有利偏离。混合策略在有限博弈中保证存在性，但均衡可能不唯一、计算困难且对理性/共同知识敏感；这为分析多智能体、拍卖与安全竞争提供基线，也解释了为何“预测均衡”不能直接等同于“预测真实行为”。",
+              "keypoints": [
+                "策略式/扩展式博弈、纯策略与混合策略、收益矩阵",
+                "占优策略、最佳反应、Nash 均衡与 Stackelberg/Bayesian 博弈",
+                "Nash 存在性（Kakutani/Brouwer）、均衡选择与计算复杂度",
+                "零和博弈的 minimax 定理与线性规划对偶",
+                "均衡概念在 LLM 多智能体/安全竞争中的适用边界"
+              ],
+              "sources": [
+                "nash-1950-equilibrium",
+                "von-neumann-morgenstern-1944",
+                "roughgarden-2016-agents",
+                "strategic-intelligence-llm-2025"
+              ]
+            },
+            {
+              "id": "fnd.math.game.mechanism",
+              "title": "机制设计、显示原理与激励相容",
+              "summary": "机制设计把“规则”当作设计变量：给定自利主体的私人信息与策略行为，设计分配/支付规则使结果满足激励相容、个体理性与预算等约束。显示原理把任意机制归约为说真话的直接机制，VCG/Myerson 等结果刻画效率与收益最优的边界；LLM 生成内容拍卖与多智能体制度设计把经典问题带到新场景，但也带来偏好表示与策略性行为的新假设。",
+              "keypoints": [
+                "社会选择函数、直接/间接机制与显示原理",
+                "激励相容（DSIC/BIC）、个体理性、预算平衡与配置效率",
+                "VCG/Groves 机制、Myerson 最优拍卖与收益等价",
+                "机制设计的计算困难、近似与策略性操纵",
+                "LLM 内容拍卖、生成式多智能体与在线机制的假设与证据"
+              ],
+              "sources": [
+                "myerson-1981-optimal-auction",
+                "roughgarden-2016-agents",
+                "mechanism-design-llm-2023",
+                "llm-economist-2025"
+              ]
+            },
+            {
+              "id": "fnd.math.game.social-choice",
+              "title": "社会选择、偏好聚合与 AI 对齐",
+              "summary": "社会选择研究如何把多个个体偏好合成为集体决策，Arrow 定理表明在若干合理公理下不存在同时满足的排序规则，Gibbard–Satterthwaite 揭示非独裁防策略 机制的操纵空间。基于人类反馈的对齐本质上也是偏好聚合：奖励模型、RLHF 与多数投票都要面对循环偏好、策略性反馈、群体代表性与跨文化冲突；这些不可能性不是工程 bug，而是目标设计必须显式取舍的约束。",
+              "keypoints": [
+                "偏好剖面、投票规则、Condorcet 循环与议程操纵",
+                "Arrow 不可能性、Pareto、IIA、无独裁与效用不可比",
+                "Gibbard–Satterthwaite 防策略 性与防策略投票的极限",
+                "评分/批准/排序投票、代表性、效用与社会福利失真",
+                "把 RLHF/偏好学习视为偏好聚合：公理、策略性与群体公平"
+              ],
+              "sources": [
+                "arrow-1951-social-choice",
+                "gibbard-1973-manipulation",
+                "representative-social-choice-2024",
+                "ai-alignment-social-choice-2026"
+              ]
+            },
+            {
+              "id": "fnd.math.game.cooperative",
+              "title": "合作博弈、核与 Shapley 值",
+              "summary": "合作博弈关注联盟能够共同获得什么以及如何公平分配。核要求没有联盟愿意脱离，Shapley 值以有效性、对称性、零玩家与可加性公理唯一刻画每个参与者的边际贡献。这些工具用于成本分摊、数据/特征归因与信用分配，但计算通常是 #P-hard，且“公平”依赖公理选择，不能把 Shapley 值当作唯一客观归因。",
+              "keypoints": [
+                "联盟特征函数、超可加、凸博弈与核/核仁",
+                "Shapley 值的边际贡献公式、四条公理与唯一性",
+                "Shapley 计算的 #P-hard 性与采样近似",
+                "数据估值/特征归因/信用分配中的合作博弈建模",
+                "公理选择、交互效应与把 Shapley 当归因的误用"
+              ],
+              "sources": [
+                "shapley-1953-value",
+                "roughgarden-2016-agents",
+                "llm-economist-2025"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "博弈建模与均衡分析",
+              "standard": "能写出策略/收益/信息结构，求混合策略纳什均衡，并说明均衡存在性、唯一性、计算复杂性与理性假设的边界。"
+            },
+            {
+              "capability": "机制设计与不可能性",
+              "standard": "能用显示原理与激励相容检验机制，推导 Myerson/VCG 的关键结论，并判断 Arrow/Gibbard 不可能性对偏好学习与治理的约束。"
+            },
+            {
+              "capability": "合作博弈与归因判断",
+              "standard": "能判断联盟/核/Shapley 是否适用，计算小规模 Shapley 值，并解释公理选择与计算近似对归因结论的影响。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "LLM 作为策略主体与生成式机制设计",
+              "year": 2026,
+              "kind": "会议/预印本",
+              "summary": "2024–2026 年出现把 LLM 偏好编码进拍卖、用生成式多智能体模拟制度、以及从社会选择公理审视 RLHF 的工作；核心争议是 LLM 偏好是否稳定/可表示、策略性行为能否被激励相容约束，以及模拟结果外推到真实人群的效度。",
+              "sources": [
+                "mechanism-design-llm-2023",
+                "llm-economist-2025",
+                "ai-alignment-social-choice-2026",
+                "strategic-intelligence-llm-2025"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fnd.math.proof",
+          "title": "形式化数学与证明工程",
+          "summary": "如何把数学定义与证明写成机器可检查的对象，并让自动定理证明与人类研究协同？本主题覆盖依赖类型论与 Curry–Howard 对应、Lean 4/mathlib 的证明工程、自动形式化与 RL 神经证明器、以及形式化规格与安全案例。核心张力是“机器检查证明项”与“形式化是否忠实表达原问题”之间的信任基差异。",
+          "aliases": [
+            "形式化数学",
+            "Formal Mathematics",
+            "证明助手",
+            "Proof Assistant",
+            "Lean 4",
+            "依赖类型论",
+            "自动定理证明",
+            "Autoformalization"
+          ],
+          "status": "published",
+          "requires": [
+            "fnd.math.discrete"
+          ],
+          "related": [
+            "fnd.nlp.formal",
+            "ev.res.method",
+            "ev.safe.alignment",
+            "ev.eval.theory",
+            "fnd.math.linear"
+          ],
+          "sources": [
+            "lean-2021",
+            "lean-mathlib-2020",
+            "leandojo-2023",
+            "deepseek-prover-v2-2025",
+            "kimina-prover-2025",
+            "goedel-prover-2025",
+            "alphaproof-deepmind-2024",
+            "ai-for-mathematics-2026",
+            "crisis-ai-generated-mathematics-2026",
+            "leandojo-v2-2026",
+            "safety-cases-frontier-2024",
+            "no-free-checker-2026"
+          ],
+          "units": [
+            {
+              "id": "fnd.math.proof.dependent-type",
+              "title": "依赖类型、命题即类型与证明项",
+              "summary": "在构造性类型论中，命题被表示为类型、证明被表示为该类型的项；依赖类型允许类型依赖值，从而统一表达“对所有 n，存在……”。Curry–Howard 对应把逻辑推理变成程序构造，归纳类型、宇宙、定义相等与命题相等决定了哪些证明能被内核检查，也划出了可计算性与经典公理的边界。",
+              "keypoints": [
+                "命题即类型（Curry–Howard）、证明项与归一化",
+                "依赖函数类型、乘积类型、归纳类型与递归子",
+                "宇宙层级、类型检查与定义相等/命题相等",
+                "经典公理、商类型与证明无关性的作用",
+                "可靠性、完备性、一致性与信任基的边界"
+              ],
+              "sources": [
+                "lean-2021",
+                "lean-mathlib-2020",
+                "ai-for-mathematics-2026"
+              ]
+            },
+            {
+              "id": "fnd.math.proof.lean-mathlib",
+              "title": "Lean 4、mathlib 与证明工程",
+              "summary": "Lean 4 把依赖类型内核、元编程与策略框架结合，mathlib 以结构层次和统一符号构建大规模数学库。证明工程不只是“写 tactic”：定义选择、引理粒度、重构、废弃策略、CI 与依赖管理决定库能否长期维护；理解 elaboration、类型类合成与自动化边界，才能诊断“类型能过、数学没对”和“证明能跑、不可维护”的问题。",
+              "keypoints": [
+                "Lean 4 内核、elaboration、tactic 与元编程",
+                "mathlib 的结构层次、符号约定、引理粒度与复用",
+                "形式化定义的选择：忠实性、可计算性与可读性",
+                "证明重构、废弃/版本迁移、CI 与社区协作",
+                "证明自动化、simp/grind 等策略的可靠性与性能权衡"
+              ],
+              "sources": [
+                "lean-2021",
+                "lean-mathlib-2020",
+                "leandojo-v2-2026"
+              ]
+            },
+            {
+              "id": "fnd.math.proof.autoformalization",
+              "title": "自动形式化、神经证明器与 AI for Math",
+              "summary": "自动形式化把自然语言数学翻译成形式语句，神经证明器在 Lean 等证明助手中搜索证明项，二者组成“生成—验证—反馈”的闭环。LeanDojo 提供可复现的数据与检索基准，DeepSeek-Prover/Kimina/Goedel 用 RL 与子目标分解推进开源证明，AlphaProof 展示了 IMO 级形式化推理；但基准污染、语句误译、证明搜索成本与“形式化通过≠原意正确”仍是核心风险。",
+              "keypoints": [
+                "自然语言→形式语句：歧义、隐含假设与忠实性评估",
+                "证明搜索：检索、树搜索、子目标分解与策略学习",
+                "RL 神经证明器与可验证奖励的训练闭环",
+                "LeanDojo/基准设计、数据污染与泛化测量",
+                "AlphaProof/AI4Math 的证据边界与 2026 可验证性争议"
+              ],
+              "sources": [
+                "leandojo-2023",
+                "deepseek-prover-v2-2025",
+                "kimina-prover-2025",
+                "goedel-prover-2025",
+                "alphaproof-deepmind-2024",
+                "ai-for-mathematics-2026",
+                "crisis-ai-generated-mathematics-2026"
+              ]
+            },
+            {
+              "id": "fnd.math.proof.verified-ai",
+              "title": "形式化规格、运行时监控与安全案例",
+              "summary": "形式化验证只能保证“在给定规格与模型下”成立：规格是否覆盖真实风险、环境模型是否保守、验证器/内核/编译器是否可信，决定了保证的实际强度。运行时监控、安全过滤、时序逻辑规格与安全案例把形式化保证连接到开放世界系统；对 AI 而言，规格获取、分布外输入与学习组件让验证更依赖分层论证和残余风险披露。",
+              "keypoints": [
+                "需求/安全规格、环境假设与不变量：从自然语言到可检验命题",
+                "模型检查、抽象解释、定理证明与 SMT 的适用边界",
+                "运行时监控、安全过滤、时序逻辑与无解/延迟问题",
+                "形式化验证器、奖励/监控器与独立信任基",
+                "安全案例：声明—证据—假设—残余风险与可审计性"
+              ],
+              "sources": [
+                "lean-2021",
+                "safety-cases-frontier-2024",
+                "no-free-checker-2026",
+                "control-safety-case-2025"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "依赖类型与证明检查",
+              "standard": "能解释 Curry–Howard、写出简单归纳类型与证明项，区分定义相等/命题相等，并说明内核信任基与一致性边界。"
+            },
+            {
+              "capability": "Lean 工程与证明维护",
+              "standard": "能读懂 Lean 4 策略/类型类/结构层次，判断定义与引理粒度，诊断性能、可维护性与版本迁移问题。"
+            },
+            {
+              "capability": "自动形式化证据审计",
+              "standard": "能设计形式语句忠实性检查、证明搜索基线与污染审计，区分“机器检查通过”“原问题被正确形式化”与“结论可推广”。"
+            },
+            {
+              "capability": "规格与安全论证",
+              "standard": "能写出可检验规格/不变量，说明验证器信任基、运行时监控局限，并把形式证据放进带残余风险的安全案例。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "神经证明器与形式化数学基础设施",
+              "year": 2026,
+              "kind": "会议/预印本",
+              "summary": "Lean 4 生态、检索/RL 神经证明器与统一工具链（LeanDojo-v2）快速成熟，AI4Math 成为独立方向；同时 2026 年关于 AI 生成数学与同行评议的争论升温，焦点从“能否证明”转向忠实形式化、基准污染、证明审计与研究信用。",
+              "sources": [
+                "leandojo-v2-2026",
+                "deepseek-prover-v2-2025",
+                "ai-for-mathematics-2026",
+                "crisis-ai-generated-mathematics-2026"
+              ]
+            }
+          ]
         }
       ],
       "outcomes": [
@@ -787,6 +1076,14 @@
         {
           "capability": "离散与计算结构",
           "standard": "能用图、组合、逻辑与形式化工具表达问题，并判断复杂度与可计算性边界。"
+        },
+        {
+          "capability": "博弈、激励与偏好聚合",
+          "standard": "能识别策略互动/机制设计/社会选择问题，求小规模均衡与 Shapley 值，并说明不可能性定理对 AI 对齐与治理的约束。"
+        },
+        {
+          "capability": "形式化证明与审计",
+          "standard": "能解释 Curry–Howard 与 Lean 证明项，区分机器检查通过、形式化忠实与经验正确，并审计形式规格的信任基。"
         }
       ],
       "frontier": [
@@ -1929,8 +2226,8 @@
     {
       "id": "fnd.dl",
       "title": "深度学习基础",
-      "question": "多层非线性网络如何通过梯度学习表示？",
-      "summary": "本方向围绕“深度网络为何可训练、如何设计、如何落地”展开：反向传播与初始化解决梯度流，激活、归一化与残差降低优化难度，生成模型刻画概率目标，训练实践与 PyTorch/自动微分把算法变成可复现系统。经典架构在表达能力、并行性与归纳偏置之间持续权衡。",
+      "question": "多层非线性网络如何通过梯度学习表示，宽度/参数化/训练动力学如何改变特征？",
+      "summary": "本方向围绕“深度网络为何可训练、如何设计、如何训练与演化”展开：反向传播与初始化解决梯度流，激活、归一化与残差降低优化难度，生成模型刻画概率目标，训练实践与 PyTorch/自动微分把算法变成可复现系统；学习动力学进一步解释平均场、μP、惰性/丰富区、边缘稳定性与 grokking 如何改变特征与泛化。经典架构在表达能力、并行性与归纳偏置之间持续权衡。",
       "topics": [
         {
           "id": "fnd.dl.neural",
@@ -2964,6 +3261,153 @@
               ]
             }
           ]
+        },
+        {
+          "id": "fnd.dl.dynamics",
+          "title": "学习动力学与特征学习",
+          "summary": "为什么同样宽度、同样数据的网络会停留在核（惰性）区或进入特征学习区？学习率、宽度、初始化与训练时间如何共同决定特征演化、边缘稳定性与延迟泛化？本主题从平均场、参数化/μP、NTK/丰富区和相变动力学回答“训练过程如何改变表示”，与深度学习理论主题的泛化/景观总览互补而不重复。",
+          "aliases": [
+            "学习动力学",
+            "Learning Dynamics",
+            "特征学习",
+            "Feature Learning",
+            "平均场极限",
+            "μP",
+            "Tensor Programs",
+            "Grokking",
+            "Edge of Stability"
+          ],
+          "status": "published",
+          "requires": [
+            "fnd.dl.neural",
+            "fnd.dl.theory",
+            "fnd.ml.optimization"
+          ],
+          "related": [
+            "fnd.math.highdim",
+            "core.pretrain.scaling",
+            "core.pretrain.optim",
+            "fnd.dl.training"
+          ],
+          "sources": [
+            "jacot-2018-ntk",
+            "mup-2022",
+            "mei-2018-mean-field",
+            "chizat-2019-lazy",
+            "yang-hu-2021-feature",
+            "woodworth-2020-kernel",
+            "cohen-2021-edge",
+            "grokking-lazy-2024",
+            "layerwise-linear-2025",
+            "modular-grokking-2026",
+            "global-convergence-mup-2025",
+            "origin-edge-stability-2026",
+            "generalization-edge-stability-2026",
+            "stat-physics-dnn-2025"
+          ],
+          "units": [
+            {
+              "id": "fnd.dl.dynamics.mean-field",
+              "title": "平均场极限、Wasserstein 梯度流与特征演化",
+              "summary": "把宽度趋向无穷时的神经元参数看作概率测度，经验风险变成测度上的泛函，梯度下降收敛为 Wasserstein 空间中的梯度流或粒子相互作用系统。平均场给出两层网络全局动态的非线性描述：神经元分布整体演化，因而是“特征学习”的数学入口；它依赖交换对称性、宽度缩放与有限时间，不能自动覆盖深层/注意力或有限宽度的噪声。",
+              "keypoints": [
+                "经验测度、对称性与宽度→∞的传播混沌直觉",
+                "平均场风险泛函与 Wasserstein 梯度流/粒子系统",
+                "两层网络的全局收敛、均值场极限与 logistic 回归示例",
+                "宽度缩放、时间尺度与均场近似的误差边界",
+                "特征演化与“神经元移动”及与 NTK 固定特征的对比"
+              ],
+              "sources": [
+                "mei-2018-mean-field",
+                "chizat-2019-lazy",
+                "stat-physics-dnn-2025"
+              ]
+            },
+            {
+              "id": "fnd.dl.dynamics.parameterization",
+              "title": "参数化、宽度缩放与 μP/Tensor Programs",
+              "summary": "同一网络结构在不同宽度缩放下的无限宽极限不同：标准参数化配合小学习率趋于核极限，而 μP（最大更新参数化）让每层更新与激活同阶，使超参数可跨宽度迁移并允许特征学习。Tensor Programs 用坐标检查给出一般计算图的缩放规则；理解参数化是判断“宽度实验能否外推”“学习率该不该随宽度变”的前提。",
+              "keypoints": [
+                "参数化、初始化尺度、输出缩放与坐标检查（coordinate check）",
+                "标准/NTK 参数化与 μP 的无限宽极限差异",
+                "Tensor Programs、超参数零样本迁移与 μP 的适用假设",
+                "μP 下深层无限宽网络的全局收敛/特征学习结果",
+                "宽度迁移的失效：有限宽度、层间耦合、注意力与优化器细节"
+              ],
+              "sources": [
+                "mup-2022",
+                "yang-hu-2021-feature",
+                "global-convergence-mup-2025"
+              ]
+            },
+            {
+              "id": "fnd.dl.dynamics.feature-regime",
+              "title": "惰性/丰富区、NTK 与特征学习",
+              "summary": "惰性（lazy/kernel）训练中参数位移趋零、网络等价于固定核回归；丰富（rich/feature）训练中参数显著移动、表示随任务演化。初始化尺度、宽度参数化、学习率与训练时间共同决定所在区间；仅用 NTK 解释真实网络会遗漏特征学习带来的泛化与尺度优势，而把“rich”当作万能解释也会忽略具体条件。",
+              "keypoints": [
+                "NTK 的梯度流闭式解、最小范数/核回归与惰性条件",
+                "输出尺度、初始化与学习率如何控制参数位移",
+                "特征学习可证明的玩具模型与“rich regime”判据",
+                "核/特征区间对泛化、尺度律与迁移的不同预测",
+                "把 NTK 结论外推到有限宽度或深层的常见错误"
+              ],
+              "sources": [
+                "jacot-2018-ntk",
+                "chizat-2019-lazy",
+                "woodworth-2020-kernel",
+                "yang-hu-2021-feature",
+                "layerwise-linear-2025"
+              ]
+            },
+            {
+              "id": "fnd.dl.dynamics.phase-stability",
+              "title": "边缘稳定性、Grokking、涌现与相变",
+              "summary": "训练动力学不是平滑下降：全批量梯度下降常把 Hessian 最大特征值推到 $2/\\eta$ 附近（边缘稳定性），出现振荡与渐进锐化；grokking 表现为训练损失早已拟合后测试性能延迟跃升，伴随表示/ Fourier 特征的形成；逐层线性模型把神经坍缩、涌现、惰性与 grokking 放在同一动力学框架下。相变/涌现的数学定义仍不统一，经验阈值高度依赖测量口径。",
+              "keypoints": [
+                "Edge of Stability：最大 Hessian 特征值、$2/\\eta$ 与渐进锐化",
+                "梯度下降的隐式偏置、损失景观与稳定性边界的争议",
+                "Grokking 的延迟泛化、模加法 Fourier 特征与机制解释",
+                "逐层线性动力学、神经坍缩/涌现/懒惰-丰富统一视角",
+                "“涌现/相变”的定义、阈值敏感性与证据边界"
+              ],
+              "sources": [
+                "cohen-2021-edge",
+                "grokking-lazy-2024",
+                "layerwise-linear-2025",
+                "modular-grokking-2026",
+                "origin-edge-stability-2026",
+                "generalization-edge-stability-2026"
+              ]
+            }
+          ],
+          "outcomes": [
+            {
+              "capability": "动力学建模",
+              "standard": "能区分平均场、核极限与有限宽度动力学，写出相应极限/缩放假设，并解释它们各自能预测什么。"
+            },
+            {
+              "capability": "参数化判断",
+              "standard": "能用坐标检查推导 μP/标准参数化的学习率宽度缩放，判断超参数迁移与无限宽分析结论的适用边界。"
+            },
+            {
+              "capability": "特征学习与相变诊断",
+              "standard": "能设计区分惰性/丰富区、边缘稳定性与 grokking 的训练/测量实验，并把 Hessian 谱、特征形成与泛化联系起来。"
+            }
+          ],
+          "frontier": [
+            {
+              "title": "从核极限走向可证明的特征学习与统一动力学",
+              "year": 2026,
+              "kind": "会议/预印本",
+              "summary": "2025–2026 年 μP 深层全局收敛、逐层线性统一框架与边缘稳定性新解释密集出现，但有限宽度/真实 Transformer/大规模训练的可计算预测仍稀缺；grokking 的机制解释多来自小任务，外推需谨慎。",
+              "sources": [
+                "global-convergence-mup-2025",
+                "layerwise-linear-2025",
+                "origin-edge-stability-2026",
+                "generalization-edge-stability-2026"
+              ]
+            }
+          ]
         }
       ],
       "outcomes": [
@@ -2981,7 +3425,7 @@
         },
         {
           "capability": "理论边界判断",
-          "standard": "能用逼近、NTK/特征学习、损失景观与双下降/grokking 讨论理论结论的适用范围。"
+          "standard": "能用逼近、NTK/平均场/特征学习、μP、损失景观、边缘稳定性与双下降/grokking 讨论理论结论的适用范围。"
         }
       ],
       "frontier": [
