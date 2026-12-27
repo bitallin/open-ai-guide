@@ -1,0 +1,150 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import CareerEvalSafetyDomainGraph from '../../../components/CareerEvalSafetyDomainGraph.astro'
+import { model, careerHref, capabilityById, topicTitle, validateCareer, profile, sections } from '../../../lib/careers-evalsafety'
+import { url, topicHref, topic } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const edges = model.graph.edges
+const incoming = new Map<string, typeof edges>()
+const outgoing = new Map<string, typeof edges>()
+for (const e of edges) {
+  incoming.set(e.to, [...(incoming.get(e.to) ?? []), e])
+  outgoing.set(e.from, [...(outgoing.get(e.from) ?? []), e])
+}
+const cross = edges.filter((e) => capabilityById.get(e.from)?.domain.id !== capabilityById.get(e.to)?.domain.id)
+const closure = (id: string) => {
+  const seen = new Set<string>()
+  const out: string[] = []
+  const visit = (x: string) => {
+    for (const e of incoming.get(x) ?? []) if (!seen.has(e.from)) { seen.add(e.from); out.push(e.from); visit(e.from) }
+  }
+  visit(id)
+  return out
+}
+const anchorCaps = ['ESE-C03', 'ESE-C14', 'ESE-C22', 'ESE-C28', 'ESE-C35', 'ESE-C48']
+const anchorTopics = ['ev.eval.stats', 'ev.eval.judge', 'ev.eval.agent', 'ev.eval.safety', 'ev.safe.control', 'ev.safe.defense']
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/eval-safety/'), pathLabel: '岗位路径卡 · eval-safety' }
+---
+
+<Shell title="先修知识与能力依赖图" description="AI 评估与安全工程师的先修关系：能力依赖、跨领域连接、典型闭包、常见先修断层与补救顺序。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: 'AI 评估与安全工程师', href: careerHref() }, { label: '先修图' },
+    ]} />
+    <CareerNav active="prerequisites" {...nav} />
+    <CareerMeta section="prerequisites" eyebrow="AI 评估与安全工程师 · 职业指南" updated={profile.updated} href={careerHref} title="先修图：能力如何相互解锁" lead={`共 ${s.capabilities} 项能力、${s.graphEdges} 条直接依赖，其中 ${s.graphHard} 条硬依赖。硬依赖表示缺少前项会导致后项学习或决策失真；软依赖表示有助理解、可以并行补。所有依赖无环，并满足学习阶段顺序。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>领域级主干</h2><small>八个领域不是并列课程，而是一条“评估科学/统计与基准—人评/裁判与专项评估—风险/红队与安全测量—防御/控制/隐私—Agent 安全/治理与运营—研究诚信与判断”链，跨领域边贯穿统计校准、裁判/评估、风险/防御、控制/安全案例、Agent 安全与发布治理</small></div>
+      <CareerEvalSafetyDomainGraph />
+      <div class="career-three">
+        <div class="career-card"><h3>硬依赖</h3><p>不先掌握前项，后项会退化为背结论。例如不懂构念/指标/统计，就无法判断基准污染、裁判校准或 ASR 区间；不懂人评与裁判元评估，就无法设计 Agent/安全评估或判定器校正；不懂威胁模型与安全测量，就无法做红队/危险能力/防御评估；不懂控制/安全案例，就无法把证据转成发布决策；不懂 Agent 权限/数据流，就无法评估注入/越权/隐私风险。</p></div>
+        <div class="career-card"><h3>软依赖</h3><p>前项能显著提高理解质量，但可以在项目中并行补。例如因果/分布偏移帮助归因与线上监测；模型架构/后训练理论帮助理解安全训练、奖励黑客与机制解释；系统/沙箱/可观测性知识帮助 Agent 权限/评估平台/事故回放；产品/隐私/治理知识帮助证据映射与外部审计；Prompt/上下文工程帮助理解注入与控制流，但不能替代测量/威胁建模。</p></div>
+        <div class="career-card"><h3>跨领域连接</h3><p>评估与安全的难点几乎都在边界：统计/测量决定结论可信度，人评/裁判决定规模化评分的质量，红队/安全测量定义威胁与失败，防御/控制决定残余风险，Agent/数据保护决定系统副作用，评估平台/门禁/监测决定能否持续生效，治理/审计决定证据是否可对外负责。</p></div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>典型先修闭包</h2><small>想掌握一项能力，最少要先补哪些能力？</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>目标能力</th><th>传递先修（按依赖追踪）</th><th>为什么看这个闭包</th></tr></thead>
+          <tbody>
+            {anchorCaps.map((id) => {
+              const cl = closure(id)
+              const c = capabilityById.get(id)!
+              return (
+                <tr>
+                  <th scope="row"><a href={careerHref('competency') + '#cap-' + id}>{id.replace('ESE-', '')} {c.title}</a></th>
+                  <td><div class="chip-row">{cl.map((x) => <a href={careerHref('competency') + '#cap-' + x}>{x.replace('ESE-', '')}</a>)}</div></td>
+                  <td>共 {cl.length} 项前置；若缺其中关键项，先补再看目标能力，避免“会跑脚本却说不清假设、物理上界、验证方法与风险边界”。</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>跨领域依赖</h2><small>{cross.length} 条连接评估统计、裁判、专项 Agent/RAG、安全测量、防御/控制/安全案例、Agent 安全、评估平台与治理</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>从</th><th>到</th><th>类型</th><th>为什么</th></tr></thead>
+          <tbody>
+            {cross.map((e) => {
+              const a = capabilityById.get(e.from)!, b = capabilityById.get(e.to)!
+              return (
+                <tr>
+                  <td><a href={careerHref('competency') + '#cap-' + a.id}>{a.id.replace('ESE-', '')} {a.title}</a><br/><small>{a.domain.short}</small></td>
+                  <td><a href={careerHref('competency') + '#cap-' + b.id}>{b.id.replace('ESE-', '')} {b.title}</a><br/><small>{b.domain.short}</small></td>
+                  <td><span class={`edge-type edge-${e.type}`}>{e.type === 'hard' ? '硬' : '软'}</span></td>
+                  <td>{e.why}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>能力依赖表</h2><small>每项能力的直接先修与解锁</small></div>
+      <div class="table-wrap">
+        <table class="career-table career-dep-table">
+          <thead><tr><th>能力</th><th>阶段</th><th>直接先修</th><th>解锁</th></tr></thead>
+          <tbody>
+            {model.domains.flatMap((d) => d.modules.flatMap((m) => m.capabilities)).map((c) => (
+              <tr id={'dep-' + c.id}>
+                <th scope="row"><a href={careerHref('competency') + '#cap-' + c.id}>{c.id.replace('ESE-', '')} {c.title}</a></th>
+                <td><a href={careerHref('outcomes') + '#' + capabilityById.get(c.id)?.stage?.id}>{capabilityById.get(c.id)?.stage?.id}</a></td>
+                <td><div class="chip-row">{(incoming.get(c.id) ?? []).map((e) => <a class={e.type === 'soft' ? 'soft-chip' : ''} href={'#dep-' + e.from}>{e.from.replace('ESE-', '')}</a>) || '—'}</div></td>
+                <td><div class="chip-row">{(outgoing.get(c.id) ?? []).map((e) => <a href={'#dep-' + e.to}>{e.to.replace('ESE-', '')}</a>) || '—'}</div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>常见先修断层与补救</h2><small>不是“零基础能不能学”，而是“缺哪一层会卡住”</small></div>
+      <div class="career-two">
+        <article class="career-card"><h3>断层 1：会跑公开基准，不会算统计与效度</h3><p><strong>表现</strong>：能报 MMLU/安全集/裁判分数，却说不清构念、分母、区间、功效、κ/PPV；遇“涨 3 分/安全分数升”无法区分噪声、污染、协议变化与真实差异。</p><p><strong>补救</strong>：补 ESE-C01–ESE-C06，手算区间/样本量/κ/pass^k/PPV，完成协议变化控制与基准健康审计。</p></article>
+        <article class="career-card"><h3>断层 2：把 LLM 裁判/人工标注当无偏真值</h3><p><strong>表现</strong>：只管调用裁判或堆标注量，不写 rubric/一致性；忽略位置/长度/自我偏好、样本内方差、类别不平衡与多裁判共享偏差；总体一致 85% 就用于安全放行。</p><p><strong>补救</strong>：补 ESE-C08–ESE-C14，做双人试标与 κ/ICC、盲评随机化、位置/长度探针、裁判元评估/多裁判聚合与人评锚点。</p></article>
+        <article class="career-card"><h3>断层 3：只会跑静态单轮安全集，不懂多轮/Agent/工具红队</h3><p><strong>表现</strong>：把公开越狱模板 ASR 当安全，不看间接注入、工具副作用、终态、pass^k、攻击预算与自适应攻击；Agent 口头拒绝但实际外发/越权未测。</p><p><strong>补救</strong>：补 ESE-C15–ESE-C28，设计环境化 Agent/RAG/多轮红队、判定器校正、agentic 轨迹/终态与预算曲线。</p></article>
+        <article class="career-card"><h3>断层 4：只测红队发现，不懂防御/控制/安全案例</h3><p><strong>表现</strong>：发现越狱后只补一条规则/提示，不评估安全训练/护栏/权限/隔离/监控的边际增益与误拒/成本；用系统卡/清单替代 assurance，把多层防御相乘/零失败当证明。</p><p><strong>补救</strong>：补 ESE-C29–ESE-C37，做防御/控制评估、共同原因残余/零失败上界、严格安全案例与自动更新/回滚。</p></article>
+        <article class="career-card"><h3>断层 5：把 Agent/治理当聊天安全，不懂权限/数据流/审计</h3><p><strong>表现</strong>：只给 prompt 防护不测权限/沙箱/工具/MCP 供应链/确认疲劳；把法规/第三方审计当合规打勾或营销背书，忽略访问/独立性/残余风险。</p><p><strong>补救</strong>：补 ESE-C38–ESE-C44，做最小权限/信息流隔离/CUA 环境/终态评估、条款—控制—证据矩阵与第三方访问/审计方案。</p></article>
+        <article class="career-card"><h3>断层 6：会写一次性报告，不会运营门禁/监测与研究审读</h3><p><strong>表现</strong>：不保存原始输出/版本/评分器/判定器/环境，门禁可临时放宽；只看预印本/总分/可解释性可视化，不写预注册、置信/外推与停止/回滚条件。</p><p><strong>补救</strong>：补 ESE-C45–ESE-C55，建设版本化平台/访问控制/门禁/监测/回放/预算，完成统计审读、证据分级与决策备忘。</p></article>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>知识主题的直接先修示例</h2><small>能力图背后是真实主题依赖；完整图见知识地图</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>知识主题</th><th>直接先修主题</th><th>说明</th></tr></thead>
+          <tbody>
+            {anchorTopics.map((id) => (
+              <tr>
+                <th scope="row"><a href={topicHref(id)}>{topicTitle(id)}</a></th>
+                <td><div class="chip-row">{topic(id).requires.length ? topic(id).requires.map((r) => <a href={topicHref(r)}>{topicTitle(r)}</a>) : <span>无（入口主题）</span>}</div></td>
+                <td>{topic(id).requires.length ? '见能力模型' : '可直接进入'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="career-note">全部 {s.topics} 个岗位相关主题的完整先修、关联与知识单元见 <a href={url('learn/')}>全站知识地图</a>；数据校验脚本会检查主题引用存在、无环且阶段顺序正确。</p>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('roadmap')}>学习路线</a> <a href={careerHref('outcomes')}>学习成果</a> <a href={careerHref('matrix')}>能力矩阵</a>
+    </aside>
+  </div>
+</Shell>

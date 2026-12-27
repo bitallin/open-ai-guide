@@ -1,0 +1,140 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import { model, learning, careerHref, topicTitle, validateCareer, profile, sections } from '../../../lib/careers-evalsafety'
+import { url, topicHref, topic, pathById } from '../../../lib/knowledge'
+const report = validateCareer()
+const s = report.stats
+const rank: Record<string, number> = { must: 0, focus: 1, advanced: 2, elective: 3 }
+const topicWeight = new Map<string, { importance: string; caps: string[] }>()
+for (const d of model.domains) for (const m of d.modules) for (const c of m.capabilities) for (const t of c.topics) {
+  const cur = topicWeight.get(t)
+  if (!cur) topicWeight.set(t, { importance: c.importance, caps: [c.id] })
+  else {
+    if (rank[c.importance] < rank[cur.importance]) cur.importance = c.importance
+    if (!cur.caps.includes(c.id)) cur.caps.push(c.id)
+  }
+}
+const grouped = Object.entries(model.importanceDefinitions).map(([id, v]) => ({
+  id, ...v,
+  caps: model.domains.flatMap((d) => d.modules.flatMap((m) => m.capabilities)).filter((c) => c.importance === id),
+}))
+const domainTopics = model.domains.map((d) => {
+  const caps = d.modules.flatMap((m) => m.capabilities)
+  const topics = [...new Set(caps.flatMap((c) => c.topics))]
+  return { d, topics, units: topics.reduce((n, t) => n + topic(t).units.length, 0) }
+})
+const maxTopics = Math.max(...domainTopics.map((x) => x.topics.length))
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/eval-safety/'), pathLabel: '岗位路径卡 · eval-safety' }
+---
+
+<Shell title="AI 评估与安全工程师知识树" description="AI 评估与安全工程师的完整知识子树：必学、重点、进阶与选修，逐项对应全站唯一知识主题与能力。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() }, { label: '岗位职业指南', href: url('careers/') },
+      { label: 'AI 评估与安全工程师', href: careerHref() }, { label: '知识树' },
+    ]} />
+    <CareerNav active="knowledge-tree" {...nav} />
+    <CareerMeta section="knowledge-tree" eyebrow="AI 评估与安全工程师 · 职业指南" updated={profile.updated} href={careerHref} title="岗位知识树" lead={`岗位需要 ${s.topics} 个知识主题、${s.units} 个知识单元，全部来自全站唯一归属的知识页面。这里不复制正文，而是说明每块知识为什么属于 AI 评估与安全工程师岗位、重要程度如何、与哪些能力对应，以及按什么顺序进入。`} />
+
+    <section class="career-section">
+      <div class="section-head"><h2>四类知识，四种投入策略</h2><small>必学保底，重点形成区分度，进阶与选修按方向展开</small></div>
+      <div class="career-importance-grid">
+        {grouped.map((g) => (
+          <article class={`career-importance-card imp-card-${g.id}`}>
+            <div class="career-imp-head"><span class={`imp-badge imp-${g.id}`}>{g.title}</span><strong>{g.caps.length} 项能力</strong></div>
+            <p>{g.definition}</p>
+            <ul>
+              {g.caps.slice(0, 6).map((c) => <li><a href={careerHref('competency') + '#cap-' + c.id}>{c.title}</a></li>)}
+              {g.caps.length > 6 && <li class="career-more">另有 {g.caps.length - 6} 项，见能力模型</li>}
+            </ul>
+          </article>
+        ))}
+      </div>
+      <p class="career-note">AI 评估与安全工程师的“必学”覆盖构念/指标/统计推断、基准生命周期/污染/评测工程、人评/标注/LLM 裁判元评估、知识/代码/长上下文/开放生成/RAG/Agent 分层评估、风险分类/威胁模型/越狱注入/投毒/多模态/危险能力/隐私/安全裁判、训练/护栏/控制/监控/安全案例、Agent 权限/数据保护、法规治理、评测平台/门禁/监测，以及研究诚信与决策证据。它们构成“能把决策问题转成可信测量、发现失败并守住发布”的底线。“重点”形成区分度：心理测量/自适应测评、标注者质控、盲评与偏好聚合、多裁判聚合/判定方差、安全策略行为、纵深防御、安全案例/assurance、第三方评估/审计、评估平台与预算运营、可解释性证据边界和风险—成本判断。“进阶”与“选修”按心理测量/IRT、AI Control/CoT 可监控性、可扩展监督、可解释性/机制证据和事件披露等方向展开。</p>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>覆盖分布</h2><small>按能力领域统计去重后的主题与知识单元</small></div>
+      <div class="career-bars" role="img" aria-label="各能力领域关联的知识主题数量">
+        {domainTopics.map(({ d, topics }) => (
+          <div class="career-bar-row">
+            <span class="career-bar-label">{d.short}</span>
+            <span class="career-bar-track"><i style={`width:${Math.round((topics.length / maxTopics) * 100)}%`}></i></span>
+            <span class="career-bar-value">{topics.length} 主题</span>
+          </div>
+        ))}
+      </div>
+      <p class="career-note">一个主题可被多项能力复用（如 ev.eval.judge 同时支撑裁判设计、Agent 评估与生成质量；ev.eval.stats 同时支撑基准区间、裁判校准与发布门禁；ev.safe.agent 同时支撑红队、权限控制与 CUA 评估），因此按能力汇总后会大于 {s.topics} 个去重主题。岗位路径 <a href={url('paths/eval-safety/')}>{pathById.get('eval-safety')?.title}</a> 覆盖全部主题（含先修闭包）。</p>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>完整知识子树</h2><small>领域 → 模块 → 能力 → 主题；可展开查看</small></div>
+      <div class="career-tree">
+        {domainTopics.map(({ d, topics, units }, i) => (
+          <details class="career-tree-domain" open={i === 0}>
+            <summary>
+              <span class="career-tree-index">{String(i + 1).padStart(2, '0')}</span>
+              <span class="career-tree-title"><strong>{d.title}</strong><small>{topics.length} 主题 · {units} 单元 · {d.modules.length} 模块</small></span>
+              <span class="career-tree-question">{d.question}</span>
+            </summary>
+            <div class="career-tree-body">
+              <p>{d.summary}</p>
+              {d.modules.map((m) => (
+                <div class="career-tree-module">
+                  <h3>{m.title}</h3>
+                  <p class="career-tree-mq">{m.question}</p>
+                  {m.capabilities.map((c) => (
+                    <div class="career-tree-cap">
+                      <div class="career-tree-caphead">
+                        <a href={careerHref('competency') + '#cap-' + c.id}><span class="career-id">{c.id}</span> {c.title}</a>
+                        <span class={`imp-badge imp-${c.importance}`}>{model.importanceDefinitions[c.importance].title}</span>
+                      </div>
+                      <p>{c.objective}</p>
+                      <div class="chip-row" data-pagefind-ignore>
+                        {c.topics.map((t) => <a href={topicHref(t)}>{topicTitle(t)}</a>)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>按学习阶段进入</h2><small>知识顺序服从能力依赖，不按框架文档目录</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>阶段</th><th>主题目标</th><th>能力</th><th>主要知识入口</th></tr></thead>
+          <tbody>
+            {learning.stages.map((st) => {
+              const topics = [...new Set((st.capabilities.map((id) => model.domains.flatMap((d) => d.modules.flatMap((m) => m.capabilities)).find((c) => c.id === id)?.topics ?? []).flat()))]
+              return (
+                <tr>
+                  <th scope="row"><a href={careerHref('outcomes') + '#' + st.id}>{st.id} · {st.title}</a></th>
+                  <td>{topics.length} 主题 / {topics.reduce((n, t) => n + topic(t).units.length, 0)} 单元</td>
+                  <td>{st.capabilities.map((id, i) => <span>{i > 0 && '、'}<a href={careerHref('competency') + '#cap-' + id}>{id.replace('ESE-', '')}</a></span>)}</td>
+                  <td class="career-chip-cell"><div class="chip-row">{topics.slice(0, 6).map((t) => <a href={topicHref(t)}>{topicTitle(t)}</a>)}</div>{topics.length > 6 && <small>等 {topics.length} 个主题</small>}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section career-callout">
+      <div class="section-head"><h2>知识如何共同解决问题</h2><small>不要孤立背知识点</small></div>
+      <p>本页主题在六个真实问题场景中被组合使用：新前沿模型发布前评估与门禁、多轮越狱/注入绕过护栏、人评与 LLM 裁判/榜单不一致、Agent 上线后越权/注入事故、监管/第三方审计证据包、基准分数暴涨（污染/饱和/协议变化）。每个场景都给出能力链、诊断实验与交付物，见 <a href={careerHref('roadmap')}>学习路线</a> 的剧本与 <a href={careerHref() + '#workflow'}>岗位全景</a>。</p>
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('competency')}>能力模型</a> <a href={careerHref('prerequisites')}>先修图</a> <a href={careerHref('matrix')}>能力矩阵</a> <a href={url('learn/')}>全站知识地图</a>
+    </aside>
+  </div>
+</Shell>

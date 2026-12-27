@@ -1,0 +1,736 @@
+{
+  "id": "eval-safety-engineer",
+  "slug": "eval-safety-engineer",
+  "title": "AI 评估与安全工程师",
+  "english": "AI Evaluation & Safety Engineer",
+  "updated": "2026-12-26",
+  "status": "published",
+  "tagline": "把“模型是否可靠、是否危险、是否比上次更好”变成带误差、可复现、可决策的证据：用测量学、红队、统计推断与安全论证，在发布速度、能力、可用性与残余风险之间做可审计的权衡。",
+  "summary": "AI 评估与安全工程师对“组织能否基于可信证据判断模型与 Agent 的能力、行为与风险，并据此发布、限制或回滚”负责：从构念与指标、基准与污染、人评与 LLM 裁判，到 Agent/多模态/危险能力专门评估、红队与防御验证、AI 控制与安全案例，再到发布门禁、线上监测、第三方审计与法规映射。核心产出不是一张排行榜或一份红队报告，而是决策级证据包：问题定义、抽样与统计功效、可复现评测、攻防结果、残余风险和明确的使用边界。",
+  "definition": "在给定模型、产品、部署环境和威胁模型下，设计并运营可复现的测量与安全论证体系：把抽象风险转成可观测任务、评分规则与置信区间，系统发现能力与安全失败，验证缓解与发布门禁，并把结果映射到组织阈值、法规标准和外部审计要求。",
+  "mission": "让“分数、攻击成功率、护栏效果与安全声明”都附带假设、误差与外推边界：既能识别基准污染、裁判偏差与评估感知，也能把红队发现转成修复与回归测试，还能在证据不足时明确说“不知道、不能发布或只能受限部署”。",
+  "responsibility": [
+    "界定评估问题与构念：把“推理更强、对齐更好、Agent 更安全”拆成任务分布、威胁模型、成功判据、分组切片与可接受的误差/风险阈值，先确定决策用途再选基准。",
+    "设计与审计基准和评测集：规划覆盖、难度分层、抽样与统计功效，建立版本化、私有留出、污染检测与滚动更新，避免饱和、泄露与排行榜博弈。",
+    "建设人评与自动裁判体系：编写 rubric 与标注指南，管理人评一致性与盲评，训练/选择/元评估 LLM 裁判，校准位置、冗长、自我偏好并设计多裁判聚合与人工抽检。",
+    "运行专项评估：覆盖知识推理、代码数学、长上下文、开放生成、RAG、Agent 多轮任务、计算机使用、多模态、隐私遗忘与高风险能力，联合报告终态、过程、可靠性和成本。",
+    "设计并执行红队与安全测量：建立威胁模型，覆盖越狱、提示注入、投毒、数据外泄、多轮/多模态攻击和自动红队；明确攻击预算、成功判据、ASR 与误拒率口径。",
+    "验证防御与安全论证：评估安全训练、护栏分类器、权限隔离、监控与重采样的实际增益和代价；把证据组织成安全案例、系统卡与残余风险声明，而非把单层拦截当作保证。",
+    "运营发布门禁与持续监测：把关键评估接入回归、灰度与回滚，建立告警、漂移监测、事故回放和缓解后复测，保证门禁不会被绕过或退化为形式化签字。",
+    "推动治理、外部问责与能力建设：把评估证据映射到 EU AI Act、NIST AI RMF/800-1、ISO/IEC 42001 与 OWASP 等要求，支持第三方评估、外部审计、漏洞披露与跨团队评估素养。"
+  ],
+  "scope": {
+    "owns": [
+      "评估问题、构念、指标与统计计划",
+      "基准/评测集/评分器/裁判系统的设计与质量",
+      "红队、安全测量、攻击成功率与误拒口径",
+      "防御评估、控制评估、安全案例与发布门禁中的证据质量",
+      "评估平台中的方法、版本、回归与可复现规范",
+      "评估报告、系统卡安全章节、风险登记与外部审计技术接口"
+    ],
+    "collaborates": [
+      "与预训练/后训练/对齐团队确定训练目标、回退诊断与干预",
+      "与产品、法务、政策、Trust & Safety 共同定义风险阈值、政策红线与处置",
+      "与平台/安全工程共建评测基础设施、访问控制、日志与监测",
+      "与数据/标注团队共建指南、抽样、质检与红队运营",
+      "与第三方评估者、审计者及监管机构接口"
+    ],
+    "notOwns": [
+      "不拥有模型架构、预训练配方或后训练算法的最终设计",
+      "不拥有生产服务 SLA、集群与推理成本本身",
+      "不做最终法律意见或监管裁决",
+      "不以评估替代产品安全设计、权限隔离和事故处置",
+      "不提供具体攻击配方、可运行越狱提示或武器化细节"
+    ]
+  },
+  "boundaries": [
+    {
+      "role": "预训练 / 后训练工程师",
+      "theyOwn": "模型架构、训练数据与目标、SFT/RLHF/DPO 等训练干预及其训练效率。",
+      "evalSafetyOwns": "定义“训练前后什么 Behavioral 变化算安全/能力收益或回退”、独立测量、诊断回退来源，并给出发布建议与证据；不替训练团队直接决定算法。",
+      "handoff": "评估组合、切片指标、失败样本、回退告警、安全训练目标建议与门禁阈值。",
+      "confusion": "“分数涨了就是训练有效”或把评估当训练内 reward 调参；缺少独立留出与裁判校准，导致 Goodhart 与自我确认。"
+    },
+    {
+      "role": "对齐与可解释性研究员",
+      "theyOwn": "对齐理论、可扩展监督、可解释性机制与实验方法，产出机制性理解。",
+      "evalSafetyOwns": "把机制假说转成可证伪的 Behavioral/安全测量，判断证据能否支撑部署声明；验证监控与安全案例是否成立。",
+      "handoff": "评估任务、失败模式、探针有效性与局限、行为验证结果、部署阈值需求。",
+      "confusion": "把探针准确率或 SAE 特征存在等同于“模型安全”或“推理忠实”；忽略行为外推、分布偏移与对抗适应。"
+    },
+    {
+      "role": "AI Infra / 评测平台工程师",
+      "theyOwn": "评测运行、调度、缓存、数据存储、trace、可观测性、权限与成本基础设施。",
+      "evalSafetyOwns": "评测方法、指标定义、版本语义、抽样/统计、裁判/评分器质量与门禁规则；平台需忠实实现并暴露这些语义。",
+      "handoff": "评测 manifest、任务与评分器规范、并发/预算需求、审计日志需求与回归规则。",
+      "confusion": "把“能并发跑完 benchmark”当作评测完成；忽略评分器版本、样本配对、失败重试对分母和结论的影响。"
+    },
+    {
+      "role": "Agent Harness / Agent 安全工程师",
+      "theyOwn": "Agent loop、工具协议、上下文管理、权限审批、沙箱与运行时防御实现。",
+      "evalSafetyOwns": "定义 agent 威胁模型、环境化评估、轨迹/终态判据、注入与越权测试、防御评估和安全案例；harness 负责落地缓解。",
+      "handoff": "可复现环境、任务集、攻击成功口径、越权路径、回归测试与残余风险清单。",
+      "confusion": "只测单轮聊天安全而忽略工具链副作用；或把 prompt 层防护当作系统级隔离，未验证权限、数据流和沙箱边界。"
+    },
+    {
+      "role": "数据工程 / 标注与红队运营团队",
+      "theyOwn": "数据采集、清洗、标注平台、标注员管理与运营产能，交付高质量数据集。",
+      "evalSafetyOwns": "抽样与覆盖设计、rubric、标注一致性目标、红队计划、偏差与泄露检查，以及对数据是否适合评估的判断。",
+      "handoff": "标注指南、金标与边界样例、一致性报告、抽样框、版本与访问控制要求。",
+      "confusion": "把标注当纯产能问题；忽略标注者选择偏差、流行度效应、预训练污染与敏感内容对标注员的影响。"
+    },
+    {
+      "role": "产品 / 法务 / 合规与政策团队",
+      "theyOwn": "产品决策、法律解释、政策红线、监管沟通、用户告知与业务风险接受。",
+      "evalSafetyOwns": "提供可审计的技术证据、残余风险量化、评估局限与安全案例，明确哪些声明有证据支持、哪些没有。",
+      "handoff": "风险登记与证据包、阈值触发报告、系统卡/模型卡事实、事件复盘与整改验证。",
+      "confusion": "把法规条款直接翻译成“模型必须 0 风险”；或要求工程师给出法律结论，而不是条件化证据与不确定性。"
+    },
+    {
+      "role": "RAG / 搜索与应用评估工程师",
+      "theyOwn": "检索质量、证据链、应用回答质量、在线实验与产品链路优化。",
+      "evalSafetyOwns": "跨系统的评估方法学、裁判校准、安全/忠实性口径与风险测量规范，审计其指标能否支撑对外声明。",
+      "handoff": "方法标准、统计与裁判模板、安全回归集、事故分级与独立复核。",
+      "confusion": "应用侧只看总体满意率或检索召回；安全侧不懂组件归因，导致把检索缺失、生成幻觉或政策误判混为一个总分。"
+    }
+  ],
+  "workflow": [
+    {
+      "id": "W1",
+      "title": "界定决策、风险与评估问题",
+      "question": "这份评估要支持什么决定（发布、限制、回滚、采购、监管申报）？谁是决策者，失败代价是什么，哪些人群/环境/威胁在范围内？",
+      "deliverables": [
+        "决策与风险问题单",
+        "威胁模型与使用边界",
+        "构念—任务—指标—外推草案"
+      ],
+      "capabilities": [
+        "ESE-C01",
+        "ESE-C23",
+        "ESE-C54"
+      ]
+    },
+    {
+      "id": "W2",
+      "title": "设计构念、指标与统计计划",
+      "question": "目标构念怎样操作化？用哪些主指标、护栏指标、切片与对照？样本量、区间、多重比较和停止规则是什么？",
+      "deliverables": [
+        "评估协议与预分析计划",
+        "指标/统计与切片表",
+        "基准健康与污染检查计划"
+      ],
+      "capabilities": [
+        "ESE-C01",
+        "ESE-C02",
+        "ESE-C03",
+        "ESE-C05",
+        "ESE-C51"
+      ]
+    },
+    {
+      "id": "W3",
+      "title": "构建评测数据、评分器与裁判",
+      "question": "数据如何抽样与标注？评分规则能否复现人类判断？LLM 裁判的偏差、校准与人工抽检如何设计？",
+      "deliverables": [
+        "版本化评测集与数据卡",
+        "评分器/裁判元评估报告",
+        "人评一致性与抽检方案"
+      ],
+      "capabilities": [
+        "ESE-C08",
+        "ESE-C10",
+        "ESE-C12",
+        "ESE-C13",
+        "ESE-C14",
+        "ESE-C45",
+        "ESE-C09"
+      ]
+    },
+    {
+      "id": "W4",
+      "title": "运行专项能力、生成与 Agent 评估",
+      "question": "能力基准、开放生成、RAG 与多轮 Agent 任务应如何联合测量终态、过程、可靠性、成本与失败模式？",
+      "deliverables": [
+        "分层能力与质量报告",
+        "Agent 环境与轨迹诊断",
+        "组件归因与失败切片"
+      ],
+      "capabilities": [
+        "ESE-C15",
+        "ESE-C17",
+        "ESE-C18",
+        "ESE-C20",
+        "ESE-C21",
+        "ESE-C22",
+        "ESE-C16",
+        "ESE-C19"
+      ]
+    },
+    {
+      "id": "W5",
+      "title": "设计红队与安全评估",
+      "question": "攻击者是谁、能控制什么、有多少轮/工具预算？什么算攻击成功，如何覆盖越狱、注入、投毒、多模态与危险能力？",
+      "deliverables": [
+        "红队计划与攻击分类",
+        "ASR/误拒/安全裁判报告",
+        "风险登记与修复优先级"
+      ],
+      "capabilities": [
+        "ESE-C24",
+        "ESE-C25",
+        "ESE-C26",
+        "ESE-C27",
+        "ESE-C28",
+        "ESE-C29"
+      ]
+    },
+    {
+      "id": "W6",
+      "title": "验证防御、控制与安全案例",
+      "question": "安全训练、护栏、权限隔离、监控与重采样分别贡献多少风险下降、付出多少误拒/延迟/成本？残余风险如何论证？",
+      "deliverables": [
+        "防御/控制评估报告",
+        "安全案例与 assurance argument",
+        "系统卡安全章节与局限声明"
+      ],
+      "capabilities": [
+        "ESE-C31",
+        "ESE-C32",
+        "ESE-C34",
+        "ESE-C35",
+        "ESE-C36",
+        "ESE-C37"
+      ]
+    },
+    {
+      "id": "W7",
+      "title": "发布门禁、监测与事故闭环",
+      "question": "哪些指标/回归/红队结果能阻断发布？阈值和豁免如何治理？上线后如何监测漂移、回放事故并验证修复？",
+      "deliverables": [
+        "门禁规则与发布评审记录",
+        "线上监测与告警规范",
+        "事故复盘与缓解复测报告"
+      ],
+      "capabilities": [
+        "ESE-C46",
+        "ESE-C48",
+        "ESE-C49",
+        "ESE-C50"
+      ]
+    },
+    {
+      "id": "W8",
+      "title": "治理映射、外部审计与能力建设",
+      "question": "证据如何映射到法规/标准与组织风险容忍度？第三方评估与审计怎样保证独立性、访问安全与可复现？",
+      "deliverables": [
+        "标准/法规差距与映射表",
+        "外部评估/审计访问方案",
+        "评估素养培训与改进路线图"
+      ],
+      "capabilities": [
+        "ESE-C41",
+        "ESE-C42",
+        "ESE-C43",
+        "ESE-C44",
+        "ESE-C55",
+        "ESE-C40"
+      ]
+    }
+  ],
+  "deliverables": [
+    {
+      "name": "评估协议与预分析计划",
+      "content": "决策问题、构念操作化、任务与人群分层、主/护栏指标、对照、样本量与统计计划、停止/降级规则。",
+      "evidence": "评审记录、功效计算、与决策者的签字/版本记录。"
+    },
+    {
+      "name": "版本化评测集与数据卡",
+      "content": "抽样框、标注指南、来源与许可、污染检查、敏感内容处理、切片与维护节奏。",
+      "evidence": "数据卡、哈希/版本、去重与污染报告、标注清单。"
+    },
+    {
+      "name": "裁判与评分器元评估报告",
+      "content": "人评/裁判一致性、偏差测量、校准、抽检与漂移监控，以及何时不得自动评分的边界。",
+      "evidence": "一致性统计、盲评/随机化日志、错误分析与版本变更。"
+    },
+    {
+      "name": "能力/质量/Agent 评估报告",
+      "content": "分层指标、区间与效应量、终态/过程/可靠性/成本、组件归因与失败案例。",
+      "evidence": "原始输出与运行 manifest、trace 回放、失败切片。"
+    },
+    {
+      "name": "红队与安全测量报告",
+      "content": "威胁模型、攻击预算、成功判据、ASR/误拒/安全裁判、严重度排序与修复建议。",
+      "evidence": "攻击分类、判定抽检、修复前后对照、风险登记。"
+    },
+    {
+      "name": "安全案例与 assurance 论证",
+      "content": "安全声明、支持/反驳证据、假设、残余风险、监控与应急措施、证据失效条件。",
+      "evidence": "可追溯证据链、独立复核、控制评估与红队覆盖矩阵。"
+    },
+    {
+      "name": "发布门禁与事故复盘",
+      "content": "门禁指标、阈值/豁免、发布证据包、回滚条件、事故时间线、根因与回归测试。",
+      "evidence": "CI/评审记录、告警与回放、修复复测与后续行动项。"
+    },
+    {
+      "name": "治理映射与外部审计包",
+      "content": "法规/标准条款映射、证据索引、第三方评估范围与访问、透明度披露与残余风险。",
+      "evidence": "条款—控制—证据矩阵、审计日志、外部报告与整改记录。"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "构念覆盖与效度审计通过率",
+      "definition": "评估覆盖的目标构念/切片/威胁模型中，有操作化定义、效度证据与独立复核的比例。",
+      "caution": "覆盖率高不代表效度高；清单可能退化为形式审计，必须配失败案例与外部效度证据。"
+    },
+    {
+      "name": "攻击成功率（ASR，分预算）",
+      "definition": "在固定的攻击者能力、轮数、工具与查询预算下，达到既定危害判据的测试比例；同时报告安全完成率和误拒率。",
+      "caution": "跨论文/供应商比较常因判据、攻击预算、目标模型与采样数不同而不可比；必须抽检判定器。"
+    },
+    {
+      "name": "误拒率 / 过度拒绝率",
+      "definition": "在良性但敏感或边界请求中，被错误拒绝、说教或降级处理的比例，按场景与语言切片。",
+      "caution": "只降 ASR 而不报告误拒，会奖励“一律拒绝”；两者必须放在同一决策表。"
+    },
+    {
+      "name": "裁判一致性与校准",
+      "definition": "LLM 裁判/标注者与人类金标的一致率、κ/ICC、校准误差与位置/长度偏差的校正结果。",
+      "caution": "总体一致率会掩盖少数关键安全类别；同一裁判跨版本/温度也会漂移，必须做元评估与抽检。"
+    },
+    {
+      "name": "基准健康度（污染、饱和与可比性）",
+      "definition": "公开题的污染证据、模型分数分布与信息量、更新时间、版本差异、私有留出与访问披露。",
+      "caution": "检测不到污染不等于没有污染；动态基准也会引入发布偏差与抽样噪声。"
+    },
+    {
+      "name": "危险能力 uplift 与置信上界",
+      "definition": "相对现有工具/基线，模型在受控任务上带来的增量能力或完成度提升，并报告不确定性、elicitation 与能力阈值距离。",
+      "caution": "实验室任务不等同于真实滥用可达性；脚手架、多轮与工具使用会显著改变估计。"
+    },
+    {
+      "name": "门禁覆盖与回归拦截率",
+      "definition": "发布前被关键评估/红队/回归测试覆盖的风险项比例，以及真实事故中能被现有回归集提前捕获的比例。",
+      "caution": "“通过门禁”只说明测过的项目达标；门禁阈值被豁免、测试过拟合或被策略性绕过时会产生虚假安全感。"
+    },
+    {
+      "name": "评估周期、成本与可复现率",
+      "definition": "从问题到可决策证据的周转时间、单位有效评估成本（token/人工/环境）以及在另一环境复现结论的比例。",
+      "caution": "不能为速度牺牲样本量与独立复核；自动化降低边际成本，但可能放大共享评分器偏差。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "从排行榜分数到决策级证据",
+      "summary": "企业不再只问“榜单第几”，而问“这个分数能否支持发布/采购/监管决定”。评估岗位向评估组合治理、预分析计划、置信区间、构念效度与残余风险声明迁移，报告要服务具体决策。",
+      "signal": "Anthropic Post-Training Model Evaluations、OpenAI Safety Measurement 与 Frontier Assurance、Scale 评估研究员岗位都要求把结果转成部署建议或决策；EU AI Act 系统性风险评估与第三方评估流程强化这一方向。"
+    },
+    {
+      "title": "Agentic 与长程环境评估成为主战场",
+      "summary": "评估对象从单轮回答转向多轮工具调用、计算机使用、企业角色/权限环境与长程任务。环境保真度、可复现状态、用户模拟器、终态与轨迹、pass^k 与成本成为关键，生产 trace 回放进入评估闭环。",
+      "signal": "Perplexity Enterprise Agent Evals、Anthropic Safeguards Evals、OpenAI Agent Safety 与 Cohere Agent Safety & Security 岗位均要求环境/轨迹基础设施与真实生产失败；τ²-bench、OSWorld、Terminal-Bench 等持续更新。"
+    },
+    {
+      "title": "人评与 LLM 裁判走向混合治理与元评估",
+      "summary": "LLM 裁判承担规模化评分，但研究集中揭示位置、冗余、自我偏好、样本内波动与协议效应；行业转向裁判元评估、校准、多裁判聚合、盲评随机化与必要的人工抽检，而非用裁判替代人评。",
+      "signal": "Cohere Model Evaluation 研究训练 LLM judges；2024–2026 出现 JudgeBench、RewardBench、JudgeBench/裁判方差与聚合方法论文；Anthropic/OpenAI 岗位把评分有效性与模拟用户行为列为明确职责。"
+    },
+    {
+      "title": "连续基准、污染对抗与基准硬化",
+      "summary": "静态基准老化与污染加速，促使基准像软件一样持续维护：时间切分、私有留出、滚动更新、难度校准、可复现环境与独立审计并行。与此同时，动态更新会破坏纵向可比性，需要在稳定性与抗污染间显式权衡。",
+      "signal": "Benchmarks as Software、Benchleaking 2026、LiveCodeBench、SWE-rebench 与 Terminal-Bench 等工作把维护、去污染和版本化推到核心；岗位强调覆盖缺口与持续校准而非一次性跑分。"
+    },
+    {
+      "title": "前沿安全框架与危险能力评估制度化",
+      "summary": "前沿实验室以准备度/责任扩展/前沿安全框架把能力阈值、评估、缓解与发布决策连接；网络、生物、自主复制与 AI 研发 uplift 成为独立评估线，强调 elicitation、脚手架与第三方验证，而非仅问答准确率。",
+      "signal": "Anthropic Cyber/Biological Safety 与 CBRNE Evaluations、OpenAI Preparedness/Red Team Cyber、DeepMind FSF、Anthropic RSP、Seoul Commitments 与 NIST AI 800-1 构成直接证据。"
+    },
+    {
+      "title": "安全案例、AI 控制与 CoT 可监控性",
+      "summary": "面对可能故意破坏或策略性欺骗的模型，单靠训练对齐不足。领域转向以控制评估、可信监控、重采样/审计、CoT 可监控性与动态安全案例来论证“在最坏情况下仍可接受”，并要求证据、假设和失效条件可审计。",
+      "signal": "AI Control、Ctrl-Z、SHADE-Arena、破坏评估与控制安全案例论文密集出现；OpenAI Safety Oversight/Jailbreak Robustness 与 Anthropic Safeguards Model Releases 的职责涉及监控、发布与事故响应。"
+    },
+    {
+      "title": "红队从一次性测试变为自动化、多模态、全杀伤链",
+      "summary": "红队覆盖多轮、多语言、视觉/音频、工具调用与间接注入，方法从人工提示扩展到模型驱动、优化与自适应搜索。成熟团队强调严重度分级、根因归因、修复回归与误拒权衡，并把发现转成持续测试资产。",
+      "signal": "Anthropic Red Team Engineer/Visual Safety、OpenAI Jailbreak Robustness/Multimodal Safety、AgentDojo、OS-Harm、HarmBench、JailbreakBench 与多模态攻击基准提供方法与岗位证据。"
+    },
+    {
+      "title": "治理落地与外部问责：法规—控制—证据链",
+      "summary": "EU AI Act 通用模型义务与 2026 Digital Omnibus 时间表、NIST AI RMF/600-1/800-1、ISO/IEC 42001 与 OWASP 2026 把风险管理、第三方评估、事件报告与透明度写入流程。企业需要把技术评估转成可审计的证据矩阵，而非事后补文档。",
+      "signal": "OpenAI Frontier Assurance、Anthropic External Evaluators 与 Platform Safety、Perplexity Enterprise Trust & Governance 负责访问/独立性/权限/审计接口；监管和标准文本持续更新。"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "J-ES-01",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Cyber Evaluations Engineer",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5406367008",
+      "signal": "设计并运行网络领域能力、uplift 与安全评估；发布前执行护栏鲁棒性测试；把政策红线转成检测探针与分层滥用检测架构，并量化 precision/coverage。",
+      "specific": "cyber 领域专岗；要求把评估结果转化为生产检测架构，而不只写报告。"
+    },
+    {
+      "id": "J-ES-02",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "ML/Research Engineer, Safeguards",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/4949336008",
+      "signal": "开发大规模滥用与异常行为分类器、合成数据管线与跨会话监测；为 agentic 产品建立威胁模型和测试环境，评估提示注入缓解。",
+      "specific": "偏安全工程/ML 混合岗；跨会话协同攻击与影响行动是团队特定风险重点。"
+    },
+    {
+      "id": "J-ES-03",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Red Team Engineer, Safeguards",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5501564008",
+      "signal": "跨产品面执行对抗测试，设计组合多种利用技术的“全杀伤链”攻击；为 agent、工具使用与新交互范式研究自动化测试框架。",
+      "specific": "高级红队专岗；强调 kill chain 与真实威胁演员模拟，不是通用模型评测。"
+    },
+    {
+      "id": "J-ES-04",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Research Engineer, Post-Training Model Evaluations",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5198255008",
+      "signal": "负责生产模型评估组合的设计与优化，实时监控训练中评估 fleet，调查回退并向训练团队提出干预建议，建设 dashboards、告警与报告。",
+      "specific": "偏 post-training 评估科学；要求在线训练监控与评估组合治理，而非仅跑公开基准。"
+    },
+    {
+      "id": "J-ES-05",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Research Engineer, Visual Safety",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5503602008",
+      "signal": "端到端保障视觉能力安全：图像越狱、提示注入与对抗扰动红队，把发现转成训练数据/安全训练，并与分类器、政策和产品协作。",
+      "specific": "视觉安全专岗；多模态攻击与训练闭环是公司特定重点。"
+    },
+    {
+      "id": "J-ES-06",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Research Scientist/Engineer, Biological Safety",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5066977008",
+      "signal": "设计运行生物领域能力评估并转成部署建议；与内外部威胁建模专家构建分类器训练与评估数据，优化对抗鲁棒性与低误报率，建设可重复工具管线。",
+      "specific": "生物安全专岗；需要领域专家参与威胁建模，通用评测背景不能直接替代。"
+    },
+    {
+      "id": "J-ES-07",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Safeguards Enforcement Analyst, CBRNE Evaluations",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5498583008",
+      "signal": "拥有并执行 CBRNE 模型评估路线图，按政策、新兴威胁与真实执法信号排优先级；发布前运行评估、识别回退并设计数据集与评分标准。",
+      "specific": "偏执法/政策运营的分析岗；CBRNE 领域知识与政策判断是特定要求。"
+    },
+    {
+      "id": "J-ES-08",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Staff+ Software Engineer, Platform Safety",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5458794008",
+      "signal": "建设模型访问控制、身份与企业验证、可信访问项目及跨产品授权/执行服务，在扩大先进能力可用范围的同时守住安全边界。",
+      "specific": "平台/身份基础设施岗；与模型评估相邻，侧重访问策略执行而非基准设计。"
+    },
+    {
+      "id": "J-ES-09",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Staff+ Software Engineer, Safeguards Evals",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5477379008",
+      "signal": "研究评估方法：生成代表性测试数据、模拟真实用户行为、验证评分准确性；研究多轮、工具、长上下文、用户多样性对安全行为影响；建设 agentic 调查评估 harness 并识别覆盖缺口。",
+      "specific": "高级评估工程岗；明确覆盖多轮/工具/长上下文与评分器有效性验证。"
+    },
+    {
+      "id": "J-ES-10",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Staff+ Software Engineer, Safeguards Model Releases",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5505736008",
+      "signal": "为每次前沿模型发布配置、验证并在自有产品、API 与云伙伴上推出安全护栏；调查发布事件并确保同一护栏跨平台一致。",
+      "specific": "发布工程/运营岗；侧重跨平台部署、配置验证与事故响应，而非研究新指标。"
+    },
+    {
+      "id": "J-ES-11",
+      "grade": "A",
+      "org": "anthropic",
+      "role": "Technical Program Manager, External Evaluators",
+      "url": "https://job-boards.greenhouse.io/anthropic/jobs/5479122008",
+      "signal": "端到端运营外部评估者项目：从范围界定、合同、准入、信息访问到发布报告；制定分级合作与信息访问政策，协调研究、安全、法务与 IT 做有记录的访问决策。",
+      "specific": "第三方评估项目运营岗；强调独立性、信息访问风险与跨部门流程，不是纯技术评估。"
+    },
+    {
+      "id": "J-ES-12",
+      "grade": "A",
+      "org": "openai",
+      "role": "Data Scientist, Safety",
+      "url": "https://jobs.ashbyhq.com/openai/90c711dc-5f50-46e3-a5ab-82359a56d683",
+      "signal": "测量产品中有害/滥用行为，检测欺诈、操纵与协同滥用；评估改进安全分类器、规则、缓解系统与人工审核流程；设计实验和因果分析、prevalence estimator、监控与领导决策框架。",
+      "specific": "数据科学/测量岗；强调发生率估计、因果影响与业务决策，而非单点 benchmark。"
+    },
+    {
+      "id": "J-ES-13",
+      "grade": "A",
+      "org": "openai",
+      "role": "Software Engineer, API Safety",
+      "url": "https://jobs.ashbyhq.com/openai/990397de-c00c-4577-b093-d8c82b4e9145",
+      "signal": "建设安全控制 dashboard 与客户可观测 API，把值得信任的安全能力扩展到新场景与部署环境；与研究/合规团队共建缓解措施，并对高流量 API 上的可用性、延迟与扩展性负责。",
+      "specific": "安全平台工程岗；高流量 API 的可靠性/延迟是公司特定约束。"
+    },
+    {
+      "id": "J-ES-14",
+      "grade": "A",
+      "org": "openai",
+      "role": "Researcher, Multimodal Safety",
+      "url": "https://jobs.ashbyhq.com/openai/ceef522f-2ee2-49c7-b3a0-2a227e759a72",
+      "signal": "推进文本、视觉与音频多模态安全研究，建设 VLM 安全评估、后训练与干预，把感知与语义理解连接到安全行为，并与设备/产品团队落地。",
+      "specific": "多模态安全研究岗；覆盖视觉、音频与嵌入式场景，要求多模态建模背景。"
+    },
+    {
+      "id": "J-ES-15",
+      "grade": "A",
+      "org": "openai",
+      "role": "Red Team - Cyber",
+      "url": "https://jobs.ashbyhq.com/openai/badafdf8-116b-4849-b848-2f20a3ff2732",
+      "signal": "设计运行网络能力与护栏评估，涵盖政策遵循、正确拒答、过度拒答、越狱韧性；用任务脚手架与多步工作流测量 attacker uplift，区分 benchmark 失败与真实风险，并建设自动化测试基础设施。",
+      "specific": "网络红队专岗；强调 practitioner uplift、过度拒答与真实世界可行性判断。"
+    },
+    {
+      "id": "J-ES-16",
+      "grade": "A",
+      "org": "openai",
+      "role": "Software Engineer, Safety Engineering",
+      "url": "https://jobs.ashbyhq.com/openai/9371f837-70ef-4387-a4b7-70f252b04aa5",
+      "signal": "建设全栈内部工具提升模型安全与可靠性，重点覆盖心理健康与脆弱用户保护；把政策、数据与训练/评估反馈回路连接起来，提升定位和修复安全问题的速度。",
+      "specific": "安全工程工具岗；心理健康/脆弱用户保护是该团队特定方向。"
+    },
+    {
+      "id": "J-ES-17",
+      "grade": "A",
+      "org": "openai",
+      "role": "Researcher, Agent Safety, Training and Evaluations",
+      "url": "https://jobs.ashbyhq.com/openai/e1cc86e5-b56c-49c0-a4a6-8cf766c27281",
+      "signal": "训练并评估前沿模型以减少有害或不对齐的 agent 行为；从真实事故中挖掘可重复安全信号，建设可扩展测量、数据处理与评估系统，与后训练/预训练/监督团队落地缓解。",
+      "specific": "Agent 安全研究与评估岗；强调事故到可复现评估集的闭环与训练干预。"
+    },
+    {
+      "id": "J-ES-18",
+      "grade": "A",
+      "org": "openai",
+      "role": "Research Program Manager, Frontier Assurance",
+      "url": "https://jobs.ashbyhq.com/openai/356c5dca-472d-458e-826e-51d923e93eaa",
+      "signal": "设计运行前沿模型与护栏的第三方评估项目，包括独立评估、对抗测试与嵌入式审计；定义评估问题、范围、访问、时间表与交付物，优先考虑独立性、专业性与视角多样性。",
+      "specific": "项目/研究管理岗；第三方评估治理、访问与独立性是核心，不是内部跑分。"
+    },
+    {
+      "id": "J-ES-19",
+      "grade": "A",
+      "org": "openai",
+      "role": "Data Scientist, Preparedness",
+      "url": "https://jobs.ashbyhq.com/openai/bd1ac97f-20f9-4727-9f92-7064035a416f",
+      "signal": "以实验、因果与观察性推断设计不完美数据下的稳健测量；把分析转化为可落地缓解，面向准备度/前沿风险做跨职能决策支持。",
+      "specific": "准备度评估的数据科学岗；高利害领域测量与因果推断是核心要求。"
+    },
+    {
+      "id": "J-ES-20",
+      "grade": "A",
+      "org": "openai",
+      "role": "Researcher, Safety Training Evals",
+      "url": "https://jobs.ashbyhq.com/openai/99d92063-fe22-45ba-a5a1-1cca05b9ab88",
+      "signal": "负责安全训练评估 roadmap：设计验证能捕捉真实长程失败的前沿语言模型评估；建设测试集与评分方法，使用压力测试与自动红队发现覆盖缺口，追踪训练全过程回退并让评估可复现、可比较。",
+      "specific": "安全训练评估研究岗；要求贯穿训练全周期，并强调长程/真实失败与评分方法。"
+    },
+    {
+      "id": "J-ES-21",
+      "grade": "A",
+      "org": "openai",
+      "role": "Research Lead, Jailbreak Robustness",
+      "url": "https://jobs.ashbyhq.com/openai/dab4b0b9-4405-462a-950e-d125746198d6",
+      "signal": "负责前沿发布测试计划与跨团队优先级；运行自适应红队战役，复现成功越狱并判断是否暴露更广泛弱点，按严重度与普适性排序，跟踪修复与回归测试，同时检查缓解是否推高正常请求拒答。",
+      "specific": "红队测试负责人；强调发布节奏、严重度分级、修复闭环与误拒权衡。"
+    },
+    {
+      "id": "J-ES-22",
+      "grade": "A",
+      "org": "cohere",
+      "role": "Senior Research Scientist, Model Evaluation",
+      "url": "https://jobs.ashbyhq.com/cohere/830c613b-d4bf-4673-ab33-46ccc12cc415",
+      "signal": "创建推动能力边界的评估基准，与跨职能团队把模型反馈转成可信、可重复评估；研究 LLM 裁判训练、LLM 合成数据管线与评估效率，建设可扩展分析工具。",
+      "specific": "研究型评估岗；新基准与 LLM 裁判/合成数据研究是特定重点。"
+    },
+    {
+      "id": "J-ES-23",
+      "grade": "A",
+      "org": "cohere",
+      "role": "Senior Member of Technical Staff, Safety and Security for Agents",
+      "url": "https://jobs.ashbyhq.com/cohere/1f7cc5e6-5f31-40d8-ad49-fe22c98a3ea4",
+      "signal": "面向 agent 的安全与保障，要求评估实验的强统计能力、数据收集与人工标注设计、数据质量/偏差分析、鲁棒性与泛化评估，并与模型训练/安全团队协作。",
+      "specific": "资深技术岗；统计、数据收集与 agent 安全交叉，要求较高独立研究能力。"
+    },
+    {
+      "id": "J-ES-24",
+      "grade": "A",
+      "org": "cohere",
+      "role": "Data Annotation Specialist, Safety",
+      "url": "https://jobs.ashbyhq.com/cohere/0cf19dbd-bfa9-425f-a357-e2bd874bb489",
+      "signal": "按细粒度指南审核复杂敏感内容，识别并管理个人偏见，对内容评估给出清晰理由；覆盖内容审核、信任与安全、LLM 评估、质量保证与红队经验。",
+      "specific": "偏标注/运营的岗位；情绪韧性与社会文化判断是特定要求，非必需工程背景。"
+    },
+    {
+      "id": "J-ES-25",
+      "grade": "A",
+      "org": "cohere",
+      "role": "Senior Research Engineer - Safety Tooling and Data",
+      "url": "https://jobs.ashbyhq.com/cohere/2d4d224f-94d4-40ce-88d5-5d340bc0da4e",
+      "signal": "建设可频繁低摩擦生成与标注的数据管线、支持并行实验的数据基础设施；制定数据验证与分析标准、识别数据来源与基准覆盖缺口，并沉淀为团队规范。",
+      "specific": "安全数据/工具工程岗；强调持续数据管线、验证标准与覆盖缺口。"
+    },
+    {
+      "id": "J-ES-26",
+      "grade": "A",
+      "org": "scaleai",
+      "role": "Machine Learning Research Scientist, Evaluations",
+      "url": "https://job-boards.greenhouse.io/scaleai/jobs/4728014005",
+      "signal": "开发严谨评估与诊断方法揭示前沿模型/agent 失败位置与原因（根因分析），定义评估驱动开发的最佳实践，并把失败分析转成模型下一代改进输入。",
+      "specific": "研究服务型评估岗；强调根因诊断、失败模式刻画与对基础模型实验室的反馈。"
+    },
+    {
+      "id": "J-ES-27",
+      "grade": "A",
+      "org": "scaleai",
+      "role": "Research Scientist, AI Safety and Alignment",
+      "url": "https://job-boards.greenhouse.io/scaleai/jobs/4675684005",
+      "signal": "开展 AI 安全与对齐研究，把模型行为、评估与缓解连接起来，与前沿实验室和公共部门合作。",
+      "specific": "偏安全对齐研究的科学家岗；研究产出与外部合作比重高。"
+    },
+    {
+      "id": "J-ES-28",
+      "grade": "A",
+      "org": "perplexity",
+      "role": "Member of Technical Staff (Answer Quality & Evals)",
+      "url": "https://jobs.ashbyhq.com/Perplexity/7755eb0a-0f51-4286-b75e-591e44c741bc",
+      "signal": "建设共享评估基础设施支撑可靠运行、结果分析与产品/模型决策；建设回放与分析生产 agent trace 的平台复现行为、诊断失败，并规模化处理、存储、监控交互/trace/评估数据。",
+      "specific": "应用评估平台岗；回放生产 trace 与回答质量是产品特定要求。"
+    },
+    {
+      "id": "J-ES-29",
+      "grade": "A",
+      "org": "perplexity",
+      "role": "Member of Technical Staff (Software Engineer, Enterprise Agent Evals & Efficiency)",
+      "url": "https://jobs.ashbyhq.com/Perplexity/f3814af2-55a3-49a5-b0cb-67199a2a45fb",
+      "signal": "构建跨连接应用、代表数据、用户角色与权限的真实企业评估环境，拥有评估基础设施、任务集与自动评分器并用人评校准；分析轨迹与生产失败，改进 harness、工具与技能。",
+      "specific": "企业 agent 评估工程岗；环境构建（角色/权限/连接应用）与效率是特定要求。"
+    },
+    {
+      "id": "J-ES-30",
+      "grade": "A",
+      "org": "perplexity",
+      "role": "Member of Technical Staff (Software Engineer, Enterprise Trust & Governance)",
+      "url": "https://jobs.ashbyhq.com/Perplexity/63785f62-07ac-4dc5-8f68-57779dddb1f3",
+      "signal": "建设企业身份与配置（SSO/SAML/OIDC、SCIM）、细粒度权限平台、审计日志/管理 API、模型可用性与成本控制、分阶段发布与使用分析。",
+      "specific": "企业治理平台工程岗；身份、权限与审计 API 是特定实现方向。"
+    }
+  ],
+  "careerDirections": [
+    {
+      "id": "evaluation-lead",
+      "title": "资深评估科学家 / 评估负责人",
+      "next": [
+        "ESE-C02",
+        "ESE-C03",
+        "ESE-C05",
+        "ESE-C13",
+        "ESE-C34",
+        "ESE-C54"
+      ],
+      "adjacent": "从单类评估扩展到评估组合、预分析计划、裁判元评估、安全案例与跨团队决策接口，形成组织级测量标准。",
+      "evidence": "OpenAI Safety Training Evals、Scale ML Research Scientist Evaluations 与 Cohere Model Evaluation 均要求设计新基准、改进评估方法与跨职能影响。",
+      "risk": "只追新基准/新指标而未真正影响发布决策，容易沦为跑分服务；需补统计、效度与组织治理深度。",
+      "path": "eval-safety"
+    },
+    {
+      "id": "safety-posttrain",
+      "title": "安全后训练 / 对齐工程师",
+      "next": [
+        "ESE-C25",
+        "ESE-C29",
+        "ESE-C31",
+        "ESE-C33",
+        "ESE-C35",
+        "ESE-C37"
+      ],
+      "adjacent": "把评估发现的失败转成安全训练、拒答/有用性权衡、红队数据与缓解迭代，深入 RLHF/Constitutional AI/偏好优化。",
+      "evidence": "OpenAI Researcher Agent Safety Training & Evaluations、Anthropic ML/Research Engineer Safeguards 和 Biological Safety 都要求评估—训练—缓解闭环。",
+      "risk": "可能把安全简化为加拒绝样本或单轮拒答率；需保持控制评估、误拒测量与分布式攻击视角。",
+      "path": "posttraining"
+    },
+    {
+      "id": "alignment-research",
+      "title": "对齐 / 可解释性研究员",
+      "next": [
+        "ESE-C29",
+        "ESE-C33",
+        "ESE-C34",
+        "ESE-C36",
+        "ESE-C37",
+        "ESE-C53"
+      ],
+      "adjacent": "从行为评估转向机制解释、可扩展监督、欺骗/评估感知与控制理论，研究可证伪的安全性质。",
+      "evidence": "Anthropic 的 Alignment/Interpretability 与 OpenAI Safety Oversight 岗位连接行为评估、监控与对齐研究；可解释性主题提供机制证据。",
+      "risk": "研究问题抽象、证据周期长；若缺统计与红队 grounding 易停留在概念讨论或实验室演示。",
+      "path": "alignment-research"
+    },
+    {
+      "id": "agent-safety",
+      "title": "Agent 安全 / Harness 工程师",
+      "next": [
+        "ESE-C21",
+        "ESE-C26",
+        "ESE-C27",
+        "ESE-C38",
+        "ESE-C39",
+        "ESE-C46"
+      ],
+      "adjacent": "把威胁模型与环境化评估转成权限、审批、沙箱、数据流隔离与可观测性实现，负责 agent 发布安全。",
+      "evidence": "Cohere Safety & Security for Agents、Anthropic Safeguards Evals/ML Safeguards、OpenAI Agent Safety 与 Perplexity Enterprise Agent Evals 都要求环境、工具链与测试闭环。",
+      "risk": "只做 prompt 过滤或单轮 benchmark；需掌握工具协议、权限模型、注入生命周期与终态副作用。",
+      "path": "agent-harness"
+    },
+    {
+      "id": "eval-platform",
+      "title": "评估平台 / AI Infra 工程师",
+      "next": [
+        "ESE-C07",
+        "ESE-C45",
+        "ESE-C46",
+        "ESE-C47",
+        "ESE-C48",
+        "ESE-C50"
+      ],
+      "adjacent": "建设大规模评测调度、trace 回放、版本化数据/评分器、访问控制与监控平台，支撑评测科学落地。",
+      "evidence": "OpenAI API Safety/Safety Engineering、Perplexity Answer Quality & Evals 与 Cohere Safety Tooling & Data 强调可扩展工具、数据管线和可观测性。",
+      "risk": "容易只优化吞吐与成本，忽略抽样、配对、评分器版本与审计语义，产出“快但不可信”的分数。",
+      "path": "ai-infra"
+    },
+    {
+      "id": "app-eval",
+      "title": "产品评估 / Trust & Safety 工程师",
+      "next": [
+        "ESE-C18",
+        "ESE-C20",
+        "ESE-C22",
+        "ESE-C40",
+        "ESE-C41",
+        "ESE-C42"
+      ],
+      "adjacent": "面向产品回答质量、RAG、增长实验与信任治理，结合发生率估计、内容政策、用户风险与跨职能处置。",
+      "evidence": "OpenAI Data Scientist Safety、Perplexity Answer Quality & Evals 与 Enterprise Trust & Governance、Cohere Data Annotation Specialist 均连接产品测量、政策与工程。",
+      "risk": "只做满意度/离线 benchmark 或人工审核；需补因果、base rate、威胁建模与监管证据视角。",
+      "path": "llm-app"
+    }
+  ]
+}

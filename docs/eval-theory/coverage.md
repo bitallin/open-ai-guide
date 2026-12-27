@@ -1,29 +1,29 @@
 # 「评估、安全与研究」知识覆盖矩阵
 
-> 由 `node scripts/theory-report.mjs --write-coverage` 于 2026-12-26 生成。状态以 handbook 内容文件与结构检查为准；独立审读与构建验收见 docs/eval-theory/qa-log.md。
+> 由 `node scripts/theory-report.mjs --write-coverage` 于 2026-12-27 生成。状态以 handbook 内容文件与结构检查为准；独立审读与构建验收见 docs/eval-theory/qa-log.md。
 
 ## 总览
 
 - 领域总览：已完成
 - 方向导论：3 / 3
 - 主题导论：34 / 34
-- 知识单元正文：157 / 157
-- 正文字符数（非空白）：2,709,908
+- 知识单元正文：163 / 163
+- 正文字符数（非空白）：2,786,841
 - 报告问题数：0
 
 ## 分方向覆盖
 
 | 方向 | 主题完成 | 单元完成 | 单元总数 |
 | --- | ---: | ---: | ---: |
-| 模型与 Agent 评估（ev.eval） | 11/11 | 48/48 | 48 |
-| AI 安全、对齐与可解释性（ev.safe） | 13/13 | 63/63 | 63 |
+| 模型与 Agent 评估（ev.eval） | 11/11 | 52/52 | 52 |
+| AI 安全、对齐与可解释性（ev.safe） | 13/13 | 65/65 | 65 |
 | 科学研究方法与实验理论（ev.res） | 10/10 | 46/46 | 46 |
 
 ## 逐主题与单元
 
 ### 评估理论、指标与基准设计（ev.eval.theory）
 
-- 主题导论：完成（9277 字符）
+- 主题导论：完成（9617 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -32,6 +32,7 @@
 | 基准生命周期、污染与设计原则（ev.eval.theory.lifecycle） | complete | 13408 | 6864 |  |
 | 分数之外：成本、鲁棒性与安全权衡（ev.eval.theory.scores） | complete | 15069 | 8186 |  |
 | 评测工程、版本化与可复现性（ev.eval.theory.repro） | complete | 15126 | 8210 |  |
+| 心理测量、项目反应理论与题目分析（ev.eval.theory.psychometrics） | complete | 11262 | 5745 |  |
 
 ### 静态基准与能力测量（ev.eval.benchmarks）
 
@@ -47,7 +48,7 @@
 
 ### 动态、自适应与抗污染评估（ev.eval.dynamic）
 
-- 主题导论：完成（9539 字符）
+- 主题导论：完成（9886 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -55,6 +56,7 @@
 | 私有测试集与时间切分（ev.eval.dynamic.private） | complete | 13172 | 7884 |  |
 | 动态刷新与自适应测试（ev.eval.dynamic.live） | complete | 14410 | 7505 |  |
 | 动态评估的边界、可比性与代价（ev.eval.dynamic.limits） | complete | 15293 | 8184 |  |
+| 连续基准、时间切分与基准完整性（ev.eval.dynamic.continuous） | complete | 11508 | 7076 |  |
 
 ### 人评、标注一致性与盲评（ev.eval.human）
 
@@ -69,7 +71,7 @@
 
 ### LLM-as-a-Judge 与裁判校准（ev.eval.judge）
 
-- 主题导论：完成（9663 字符）
+- 主题导论：完成（9994 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -78,6 +80,7 @@
 | 一致性、校准与心理测量视角（ev.eval.judge.calibration） | complete | 17315 | 8345 |  |
 | 效度边界、多裁判与 RLAIF 反馈回路（ev.eval.judge.validity） | complete | 14800 | 7590 |  |
 | 评判器与奖励模型的元评估：JudgeBench、RewardBench 与 RM-Bench（ev.eval.judge.reward） | complete | 16003 | 7967 |  |
+| 多裁判聚合、判定方差与噪声底（ev.eval.judge.aggregation） | complete | 10638 | 6138 |  |
 
 ### 生成质量评估（ev.eval.generation）
 
@@ -114,7 +117,7 @@
 
 ### 安全与红队评估（ev.eval.safety）
 
-- 主题导论：完成（4992 字符）
+- 主题导论：完成（5178 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -122,6 +125,7 @@
 | 标准化安全基准：HarmBench 与 JailbreakBench（ev.eval.safety.bench） | complete | 10921 | 5625 |  |
 | 红队方法：人工、模型驱动与自动化搜索（ev.eval.safety.redteam） | complete | 11379 | 5840 |  |
 | 攻击成功率、拒答率与安全裁判（ev.eval.safety.asr） | complete | 11497 | 5045 |  |
+| 多轮、Agentic 与自适应红队评估（ev.eval.safety.agentic） | complete | 12547 | 7377 |  |
 
 ### 统计显著性与不确定性（ev.eval.stats）
 
@@ -183,7 +187,7 @@
 
 ### 防御、红队与系统卡（ev.safe.defense）
 
-- 主题导论：完成（10201 字符）
+- 主题导论：完成（10464 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -192,6 +196,7 @@
 | 组织化红队、持续评估与安全案例（ev.safe.defense.redteam） | complete | 18389 | 9770 |  |
 | 模型卡、系统卡与透明披露（ev.safe.defense.cards） | complete | 20255 | 11522 |  |
 | 纵深防御、监控与失败恢复（ev.safe.defense.layers） | complete | 20624 | 10691 |  |
+| 安全案例、Assurance 论证与前沿安全框架（ev.safe.defense.case） | complete | 14217 | 8912 |  |
 
 ### 隐私、记忆与数据保护（ev.safe.privacy）
 
@@ -231,7 +236,7 @@
 
 ### Agent 安全与权限滥用（ev.safe.agent）
 
-- 主题导论：完成（8951 字符）
+- 主题导论：完成（9309 字符）
 
 | 知识单元 | 状态 | 非空白字符 | 中文汉字 | 问题 |
 | --- | --- | ---: | ---: | --- |
@@ -240,6 +245,7 @@
 | 设计级防御：能力控制与信息流隔离（ev.safe.agent.control） | complete | 14161 | 7928 |  |
 | 沙箱逃逸、工具供应链与多 Agent 传播（ev.safe.agent.sandbox） | complete | 15495 | 8403 |  |
 | MCP、工具投毒与工具供应链安全（ev.safe.agent.mcp） | complete | 15929 | 8421 |  |
+| 计算机使用 Agent 的安全评估与权限控制（ev.safe.agent.cua） | complete | 14936 | 9344 |  |
 
 ### 治理、法规与标准（ev.safe.governance）
 

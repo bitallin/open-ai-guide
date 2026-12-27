@@ -285,26 +285,26 @@ Agent 智能体  /learn/agents/
 
 评估、安全与研究  /learn/eval/
   模型与 Agent 评估  #eval
-    ev.eval.theory 评估理论、指标与基准设计 · 5 单元  ← fnd.ml.statistics
+    ev.eval.theory 评估理论、指标与基准设计 · 6 单元  ← fnd.ml.statistics
     ev.eval.benchmarks 静态基准与能力测量 · 5 单元  ← ev.eval.theory
-    ev.eval.dynamic 动态、自适应与抗污染评估 · 4 单元  ← ev.eval.benchmarks
+    ev.eval.dynamic 动态、自适应与抗污染评估 · 5 单元  ← ev.eval.benchmarks
     ev.eval.human 人评、标注一致性与盲评 · 4 单元  ← ev.eval.theory、fnd.ml.statistics
-    ev.eval.judge LLM-as-a-Judge 与裁判校准 · 5 单元  ← ev.eval.human
+    ev.eval.judge LLM-as-a-Judge 与裁判校准 · 6 单元  ← ev.eval.human
     ev.eval.generation 生成质量评估 · 4 单元  ← ev.eval.theory、core.reasoning.limits
     ev.eval.agent Agent 与多轮任务评估 · 4 单元  ← ev.eval.theory
     ev.eval.rag 检索与 RAG 评估 · 4 单元  ← ev.eval.generation
-    ev.eval.safety 安全与红队评估 · 4 单元  ← ev.eval.theory、core.posttrain.behavior
+    ev.eval.safety 安全与红队评估 · 5 单元  ← ev.eval.theory、core.posttrain.behavior
     ev.eval.stats 统计显著性与不确定性 · 5 单元  ← fnd.ml.statistics
     ev.eval.context 长上下文评估 · 4 单元  ← ev.eval.benchmarks、ev.eval.stats
   AI 安全、对齐与可解释性  #safe
     ev.safe.alignment 对齐问题与理论 · 5 单元  ← core.posttrain.rlhf、core.posttrain.theory
     ev.safe.harm 风险分类与危害 · 5 单元  ← core.mm.eval
     ev.safe.attack 越狱、注入与对抗攻击 · 4 单元  ← core.posttrain.behavior
-    ev.safe.defense 防御、红队与系统卡 · 5 单元  ← ev.safe.attack、ev.safe.alignment
+    ev.safe.defense 防御、红队与系统卡 · 6 单元  ← ev.safe.attack、ev.safe.alignment
     ev.safe.privacy 隐私、记忆与数据保护 · 5 单元  ← core.pretrain.dedup、fnd.ml.statistics
     ev.safe.interp 可解释性方法与探测 · 5 单元  ← core.arch.attention、fnd.dl.neural
     ev.safe.mech 机制可解释性与电路 · 5 单元  ← ev.safe.interp、core.arch.theory
-    ev.safe.agent Agent 安全与权限滥用 · 5 单元  ← ev.safe.attack
+    ev.safe.agent Agent 安全与权限滥用 · 6 单元  ← ev.safe.attack
     ev.safe.governance 治理、法规与标准 · 5 单元  ← ev.safe.harm、core.posttrain.theory
     ev.safe.science 对齐科学与可扩展监督 · 5 单元  ← ev.safe.alignment、core.posttrain.rlhf
     ev.safe.control AI Control：抗颠覆的部署协议 · 5 单元  ← ev.safe.attack、ev.safe.defense、core.posttrain.behavior

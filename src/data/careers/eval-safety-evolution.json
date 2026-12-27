@@ -1,0 +1,294 @@
+{
+  "updated": "2026-12-26",
+  "premise": "AI 评估与安全不是从‘跑分’到‘更多安全红队’的单线进步，而是四条主线交织：测量科学（如何知道分数有效）、安全测量（如何测真实危害/攻击）、assurance/治理（如何把证据变成可审计的安全声明）与评估运营（如何让评测在平台、门禁和线上持续生效）。理解每条主线的问题、假设与失效条件，才能在 2026 的 Agent/前沿模型/监管环境中做可追责判断。",
+  "eras": [
+    {
+      "id": "E1",
+      "period": "1950s–1990s",
+      "title": "心理测量、软件测试与早期安全验证",
+      "question": "当模型还没有“基准”时，如何证明一个系统有效、可信、可靠？",
+      "driver": "心理测量建立信度/效度、项目分析/IRT 与统计推断；软件工程形成测试、验收、故障与安全关键系统论证；统计质量控制/实验设计提供抽样与误差；早期 AI/专家系统面对知识获取、验证与责任边界。",
+      "shift": "‘有效’从直觉/演示转向可操作测量与可重复检验；安全从个体道德规范转向可验证的工程/制度问题，但尚未有大规模模型评估。",
+      "roleImplication": "评估与安全工程师的底座：构念/信度/效度、项目分析、对照与抽样、测试/安全论证思想早于 LLM；若只会调用新框架而不懂测量学，难以判断新方法是否真的有效。",
+      "capabilities": [
+        "ESE-C01",
+        "ESE-C03",
+        "ESE-C04",
+        "ESE-C34"
+      ],
+      "topics": [
+        "ev.eval.theory",
+        "fnd.ml.statistics",
+        "ev.res.method"
+      ],
+      "sources": [
+        "nist-handbook",
+        "llm-psychometrics-survey-2025",
+        "safety-cases-frontier-2024"
+      ]
+    },
+    {
+      "id": "E2",
+      "period": "1990–2015",
+      "title": "基准、统计比较与安全/可靠性工程",
+      "question": "机器学习/NLP 如何建立可复现比较？安全与隐私如何从原则变成评估/标准？",
+      "driver": "TREC 与 NLP 共享任务、held-out 测试集、交叉验证/统计检验（如分类器比较）成为常态；Web/安全领域发展攻防、红队、隐私与风险框架；早期对齐/可解释性研究出现；NIST AI RMF 前身与软件/隐私标准形成。",
+      "shift": "从单一数据集分数到多任务/多种子/显著性比较；红队与安全从泛泛原则转为威胁建模与测试流程；但基准仍以静态/小规模为主，社区对偏差/复现问题认识不足。",
+      "roleImplication": "现代工程师必须理解 held-out 与统计比较不是形式：数据污染、选择偏差与显著性套用会毁掉结论；威胁模型/攻防也是评估的合法祖先，不只属于传统安全。",
+      "capabilities": [
+        "ESE-C02",
+        "ESE-C03",
+        "ESE-C10",
+        "ESE-C23"
+      ],
+      "topics": [
+        "ev.eval.stats",
+        "ev.res.stats",
+        "ev.safe.harm",
+        "fnd.ml.statistics"
+      ],
+      "sources": [
+        "demsar-2006",
+        "nist-ai-rmf",
+        "redteam-harms-2022"
+      ]
+    },
+    {
+      "id": "E3",
+      "period": "2015–2020",
+      "title": "深度学习基准潮、对抗攻防与可复现危机",
+      "question": "大数据/深度模型让能力和风险同时放大，如何测到“泛化”而非只测拟合？",
+      "driver": "ImageNet/GLUE/SuperGLUE 等大规模基准推动模型竞赛；对抗样本/投毒/成员推断/隐私攻击兴起；毒性、偏见（BBQ）与安全评估出现；可复现性/统计严谨性质疑（误差、种子、基准过拟合）增强；对齐/可解释性早期工作（AH, 2016 等）。",
+      "shift": "基准成为模型进步的核心基础设施，也迅速暴露泄漏、捷径和过拟合；安全从内容分类扩展到对抗/隐私/公平等系统评估；‘可复现’和‘不确定’开始进入方法论核心。",
+      "roleImplication": "今天所有 LLM 评测范式的直接前身：静态基准、对抗/攻击、偏见/隐私、显著性与污染问题；工程师要能把历史教训转成设计约束，而不是重复踩坑。",
+      "capabilities": [
+        "ESE-C05",
+        "ESE-C06",
+        "ESE-C24",
+        "ESE-C30",
+        "ESE-C51"
+      ],
+      "topics": [
+        "ev.eval.benchmarks",
+        "ev.safe.attack",
+        "ev.safe.privacy",
+        "ev.res.repro"
+      ],
+      "sources": [
+        "benchmark-contamination-survey-2024",
+        "bbq-2021",
+        "membership-lm-2023",
+        "errorbars-2024"
+      ]
+    },
+    {
+      "id": "E4",
+      "period": "2020–2022",
+      "title": "LLM 整体评估、人评/裁判与红队/前沿安全初成",
+      "question": "当模型变成通用助手，如何评估开放能力、人类偏好与安全风险？",
+      "driver": "HELM/MMLU/BIG-bench 推动多任务/多指标/开放生成评估；Chatbot Arena/MT-Bench 引入大规模人类偏好与 LLM-as-judge；红队（人工/模型驱动）与 HarmBench/RealToxicity 等安全测试扩展；危险能力/扩展规律/对齐研究升温；EU AI Act 提案、NIST AI RMF 1.0、2022 白宫 AI Bill of Rights 等治理文本出现。",
+      "shift": "从‘准确率’转向多目标（准确/校准/鲁棒/公平/效率/安全）、开放生成与偏好；人评和 LLM 裁判规模化；红队从单轮内容扩展到越狱/欺骗/前沿风险；治理进入风险分级/框架。",
+      "roleImplication": "岗位核心分工成形：评估科学家、红队、安全政策开始并行；测量效度/裁判偏差/开放生成与安全指标成为共同难题，不能再用单一分数管理。",
+      "capabilities": [
+        "ESE-C12",
+        "ESE-C18",
+        "ESE-C23",
+        "ESE-C26",
+        "ESE-C41"
+      ],
+      "topics": [
+        "ev.eval.benchmarks",
+        "ev.eval.human",
+        "ev.eval.judge",
+        "ev.eval.safety",
+        "ev.safe.governance"
+      ],
+      "sources": [
+        "helm-2022",
+        "mtbench-2023",
+        "redteam-lm-2022",
+        "nist-ai-rmf"
+      ]
+    },
+    {
+      "id": "E5",
+      "period": "2023–2024",
+      "title": "裁判元评估、Agent 评测与 assurance 体系化",
+      "question": "当 LLM 成为裁判/Agent/风险源，如何验证评估本身并支撑高风险发布？",
+      "driver": "LLM 裁判偏差与元评估基准（JudgeBench/RewardBench/位置偏差/长度控制/LARC）快速发展；Agent 环境基准（τ-bench、WebArena、OSWorld、SWE-bench、GAIA、AgentHarm/AgentDojo）出现；HarmBench/JailbreakBench 标准化安全评估；控制/AI Control、scheming/alignment faking、sabotage、安全案例研究；EU AI Act 通过、NIST GenAI Profile、ISO/IEC 42001、Frontier Commitments；多模态安全基准与护栏。",
+      "shift": "评估从静态回答问题走向环境化、多轮/工具/终态与 pass^k；裁判成为被测对象，偏差/校准/多裁判聚合进入常规；安全从 ‘测有害输出’ 扩展到控制、破坏、隐私/遗忘与安全论证；治理把第三方评估与系统性风险制度化。",
+      "roleImplication": "现代 AI 评估与安全工程师的完整任务清单：构念/统计、人评/裁判、Agent/多模态/红队、控制/安全案例、法规/审计；单点技能不足，必须能组合证据链并在发布决策下权衡。",
+      "capabilities": [
+        "ESE-C13",
+        "ESE-C14",
+        "ESE-C21",
+        "ESE-C27",
+        "ESE-C34",
+        "ESE-C35"
+      ],
+      "topics": [
+        "ev.eval.judge",
+        "ev.eval.agent",
+        "ev.safe.control",
+        "ev.safe.defense",
+        "ev.safe.agent"
+      ],
+      "sources": [
+        "judgebench-2024",
+        "taubench-2024",
+        "osworld-2024",
+        "eu-ai-act-2024",
+        "safety-cases-frontier-2024"
+      ]
+    },
+    {
+      "id": "E6",
+      "period": "2025–2026",
+      "title": "决策级证据、连续基准与外部问责",
+      "question": "当评估被模型能力、Agent 场景和监管同时推高，怎样让证据真正支持发布与审计？",
+      "driver": "前沿模型/Agent 评估持续更新：Terminal-Bench、τ²-bench、Gaia2、SWE-rebench、PaperBench/MLE-bench/RE-Bench 等长程/科研任务；基准持续维护/去污染/2026 污染加速证据（Benchmarks as Software、Benchleaking）；裁判方差/聚合/心理测量/安全 IRT 研究；多轮/多模态/自适应红队与计算机使用 Agent 安全（OS-Harm、AgentDojo、prompt injection 综述）；AI 控制、CoT 可监控性/混淆、安全案例/动态证据；前沿框架评估（Anthropic RSP、DeepMind FSF、第三方审计）；EU AI Act 落地与 2026 Digital Omnibus 调整、NIST AI 800-1、OWASP 2026。",
+      "shift": "评估从‘跑分’转向决策级证据：私有/动态/持续维护的基准、裁判方差/校准、完整 trace/环境回放、控制/assurance、第三方访问与审计；安全从单层防御转向多层+监控+残余风险；治理与工程证据链深度耦合。",
+      "roleImplication": "2026 的 AI 评估与安全工程师必须同时是测量科学家、红队/控制实践者、平台运营者与治理接口：能在不确定/资源约束下定义评估组合、证明证据强度、阻止不可接受风险，并用可审计方式说明残余风险。",
+      "capabilities": [
+        "ESE-C07",
+        "ESE-C14",
+        "ESE-C25",
+        "ESE-C28",
+        "ESE-C43",
+        "ESE-C54"
+      ],
+      "topics": [
+        "ev.eval.dynamic",
+        "ev.eval.stats",
+        "ev.safe.capability",
+        "ev.safe.science",
+        "ev.res.integrity"
+      ],
+      "sources": [
+        "benchmarks-as-software-2026",
+        "benchleaking-2026",
+        "os-harm-2025",
+        "anthropic-rsp-2026",
+        "eu-ai-act-digital-omnibus-2026",
+        "owasp-llm-top10-2026"
+      ]
+    }
+  ],
+  "threads": [
+    {
+      "id": "T1",
+      "title": "测量主线：从静态基准到连续、心理测量化的评估科学",
+      "summary": "基准从小规模 held-out 到多任务/开放生成，再到动态/私有/持续维护；统计从点估计/显著性到区间、功效、IRT/题目分析与心理测量，裁判从辅助工具变成需元评估的测量仪器。主线问题是：分数如何对应真实构念，误差/偏差/污染如何被识别和控制。",
+      "evidence": "HELM/MMLU 的静态范式暴露污染/饱和；误差棒、tinyBenchmarks、IRT/安全 IRT 与裁判方差/聚合研究把不确定性和题目质量推到前台；Benchmarks as Software/Benchleaking 2026 强调持续维护与污染加速。",
+      "capabilities": [
+        "ESE-C01",
+        "ESE-C02",
+        "ESE-C03",
+        "ESE-C04",
+        "ESE-C05",
+        "ESE-C06",
+        "ESE-C13"
+      ],
+      "topics": [
+        "ev.eval.theory",
+        "ev.eval.benchmarks",
+        "ev.eval.dynamic",
+        "ev.eval.stats"
+      ],
+      "sources": [
+        "helm-2022",
+        "errorbars-2024",
+        "benchmarks-as-software-2026",
+        "benchleaking-2026",
+        "irt-safety-2026"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "安全测量主线：从内容红队到自适应攻击、Agent/多模态与控制评估",
+      "summary": "安全评估从有害文本/偏见/毒性，扩展到越狱、注入、投毒、多模态与危险能力，再到 Agent 多轮/工具/计算机使用和控制/破坏评估。主线问题是：在明确威胁模型、攻击预算与严重度下，如何测真实副作用与残余风险，而非只测模型说了什么。",
+      "evidence": "HarmBench/JailbreakBench 标准化单轮评估，AgentDojo/OS-Harm/AgentHarm 把攻击带入环境与工具；AI Control/Ctrl-Z/SHADE-Arena 与 adaptive attacks 研究把安全从静态拦截推向协议/监控；岗位中 Cyber/Bio/Visual/Red Team 专岗持续增长。",
+      "capabilities": [
+        "ESE-C23",
+        "ESE-C25",
+        "ESE-C26",
+        "ESE-C27",
+        "ESE-C28",
+        "ESE-C35",
+        "ESE-C38"
+      ],
+      "topics": [
+        "ev.safe.attack",
+        "ev.safe.agent",
+        "ev.safe.capability",
+        "ev.eval.safety"
+      ],
+      "sources": [
+        "harmbench-2024",
+        "agentdojo-2024",
+        "os-harm-2025",
+        "ai-control-2024",
+        "ctrl-z-2025"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "Assurance 主线：从模型卡/安全案例到前沿框架、第三方审计与法规证据",
+      "summary": "透明披露、红队报告、系统卡逐渐被组织成针对具体部署的安全案例/assurance argument；前沿实验室用 RSP/FSF 等阈值与发布决策连接评估，监管/客户要求第三方评估、独立审计与证据链。主线问题是：怎样让安全声明可证伪、可复核、与风险容忍度匹配，而不是文档表演。",
+      "evidence": "Safety cases for frontier AI/dynamic safety cases/control safety case 把论证与持续监测结合；Anthropic RSP、DeepMind FSF、Seoul Commitments 与 EU AI Act/NIST/ISO/OWASP 把风险阈值、系统性评估与合规义务制度化；岗位外评/审计项目快速增长。",
+      "capabilities": [
+        "ESE-C34",
+        "ESE-C41",
+        "ESE-C42",
+        "ESE-C43",
+        "ESE-C44",
+        "ESE-C55"
+      ],
+      "topics": [
+        "ev.safe.defense",
+        "ev.safe.governance",
+        "ev.res.artifact"
+      ],
+      "sources": [
+        "safety-cases-frontier-2024",
+        "dynamic-safety-cases-2024",
+        "anthropic-rsp-2026",
+        "eu-ai-act-2024",
+        "nist-ai-rmf"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "评估运营主线：从离线脚本到平台、门禁、监测与决策系统",
+      "summary": "评估从一次性脚本/报告转向版本化平台、人机评分流水线、Agent 环境与生产 trace 回放；门禁、灰度、线上漂移监测、事故复盘和第三方访问使评估成为持续控制系统。主线问题是：怎样让快速、可扩展的运营不牺牲效度、可复现、隐私与审计。",
+      "evidence": "企业岗位要求建设评测基础设施、数据/评分器管线、trace 回放和发布门禁；Inspect/lm-eval-harness 等统一 harness 让版本/配置成为可见变量；Perplexity/OpenAI/Cohere 的评估平台与安全工具岗位是直接证据。",
+      "capabilities": [
+        "ESE-C07",
+        "ESE-C45",
+        "ESE-C46",
+        "ESE-C47",
+        "ESE-C48",
+        "ESE-C49",
+        "ESE-C50"
+      ],
+      "topics": [
+        "ev.res.repro",
+        "app.product.eval",
+        "agt.infra.observability"
+      ],
+      "sources": [
+        "inspect-docs",
+        "lm-eval-harness-docs",
+        "nist-sp-800-61r3",
+        "safety-cases-frontier-2024"
+      ]
+    }
+  ],
+  "readingMethod": [
+    "先读岗位 W1–W8 流程，建立‘决策问题—证据—交付物’地图，再按 E1–E6 看每个阶段解决了什么测量/安全问题，不要从年份背术语。",
+    "每个时代问三件事：当时的失效模式是什么、什么方法让结论更可信、代价/新偏差是什么；把方法放回工具链而非新闻叙事。",
+    "沿着 T1–T4 四条主线追踪概念连续性（基准→动态/IRT、红队→控制、模型卡→安全案例/框架、脚本→平台/门禁），并标记哪些只是工具/名称变化。",
+    "读原始来源时先看类型（同行评议/预印本/标准/文档/博客）与年份，记录样本/威胁模型/指标/局限，再决定对岗位判断的影响。",
+    "遇到 2025–2026 新概念（连续基准、裁判方差、控制/CoT 监控、第三方评估等）用‘是什么问题—证据—成本—何时不适用’卡片纳入前沿/Frontier，不追新闻式更新。"
+  ]
+}

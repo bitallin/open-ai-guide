@@ -16,6 +16,7 @@ import { careerHref as multimodalCareerHref, learning as multimodalLearning, pro
 import { careerHref as aiInfraCareerHref, learning as aiInfraLearning, profile as aiInfraProfile, sections as aiInfraCareerSections } from '../lib/careers-aiinfra'
 import { careerHref as inferenceCareerHref, learning as inferenceLearning, profile as inferenceProfile, sections as inferenceCareerSections } from '../lib/careers-inference'
 import { careerHref as ragCareerHref, learning as ragLearning, profile as ragProfile, sections as ragCareerSections } from '../lib/careers-rag'
+import { careerHref as evalCareerHref, learning as evalLearning, profile as evalProfile, sections as evalCareerSections } from '../lib/careers-evalsafety'
 
 export async function GET() {
   const report = validateKnowledge()
@@ -170,6 +171,17 @@ export async function GET() {
         ? [section.title, 'RAG 与搜索 ' + section.short, ragProfile.title + ' ' + section.title]
         : ['RAG 与搜索算法工程师', 'RAG 工程师', '搜索算法工程师', '检索算法工程师', 'Search Engineer', 'Search Quality Engineer', 'Relevance Engineer', 'Query Intelligence Engineer', 'RAG Architect', 'Vector Search Engineer', 'RAG Engineer', '职业指南', ...ragProfile.responsibility.slice(0, 3)],
       stages: section.slug ? undefined : ragLearning.stages.map((s) => s.id),
+    })),
+    ...evalCareerSections.map((section) => ({
+      uid: section.slug ? 'career.eval-safety.' + section.slug : 'career.eval-safety',
+      title: section.slug ? evalProfile.title + ' · ' + section.title : evalProfile.title + ' · 职业指南',
+      href: evalCareerHref(section.slug),
+      kind: '职业指南',
+      summary: section.question,
+      aliases: section.slug
+        ? [section.title, 'AI 评估与安全 ' + section.short, evalProfile.title + ' ' + section.title]
+        : ['AI 评估与安全工程师', '评估工程师', 'AI Safety Engineer', 'Eval Engineer', 'Evaluations Engineer', 'AI Evaluations Engineer', 'Safety Evaluations Engineer', 'AI 安全工程师', '红队工程师', 'Safeguards Engineer', '评估与安全工程师', 'AI Evaluation and Safety Engineer', '职业指南', ...evalProfile.responsibility.slice(0, 3)],
+      stages: section.slug ? undefined : evalLearning.stages.map((s) => s.id),
     })),
     ...docs.map(({ id, data: d }) => {
       if (!d.reviewed || !d.uid || !d.description) throw Error('Missing publication fields: ' + id)

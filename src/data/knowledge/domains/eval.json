@@ -49,7 +49,10 @@
             "xstest-2023",
             "lm-eval-harness-docs",
             "lighteval-docs",
-            "inspect-docs"
+            "inspect-docs",
+            "llm-psychometrics-survey-2025",
+            "irt-safety-2026",
+            "psychometric-judge-2026"
           ],
           "units": [
             {
@@ -149,6 +152,26 @@
                 "betterbench-2024",
                 "benchmarks-as-software-2026",
                 "leaderboard-illusion-2025"
+              ]
+            },
+            {
+              "id": "ev.eval.theory.psychometrics",
+              "title": "心理测量、项目反应理论与题目分析",
+              "summary": "从经典测验理论到 Rasch/2PL/3PL 项目反应模型、Fisher 信息量与自适应选题，用心理测量/DIF 视角校准基准缩短、裁判残差与安全题目分析，并明确单维/局部独立/样本依赖等边界。",
+              "keypoints": [
+                "CTT 的难度/区分度/信度依赖样本；IRT 将潜在能力 θ 与题目参数分离，但要求单维、局部独立、单调与参数稳定等假设",
+                "1PL/2PL/3PL 分别增加难度、区分度、猜测参数；ICC 与 logit 解释；3PL 信息需用 (P−c)²(1−P)/[(1−c)²P]",
+                "Fisher 信息 I_j=a²P(1−P)；独立题相加 I(θ)=ΣI_j；SE≈1/√I；CAT 选最大信息题但需控制曝光/内容覆盖/公平",
+                "心理测量用于基准缩短/自定义测试时需题目参数稳定、锚题/共同尺度、构念覆盖与 DIF；不能只看总体 α 掩盖关键切片",
+                "2024–2026 综述/预印本把 IRT/心理测量用于裁判残差难度、安全/公平评估与 LLM 评估效度；多为预印本，需谨慎外推"
+              ],
+              "sources": [
+                "llm-psychometrics-survey-2025",
+                "fairness-irt-2024",
+                "irt-safety-2026",
+                "psychometric-judge-2026",
+                "tinybenchmarks-2024",
+                "errorbars-2024"
               ]
             }
           ],
@@ -423,7 +446,8 @@
             "contamination-2023",
             "fairness-irt-2024",
             "errorbars-2024",
-            "betterbench-2024"
+            "betterbench-2024",
+            "swe-rebench-2025"
           ],
           "units": [
             {
@@ -499,6 +523,26 @@
                 "leaderboard-illusion-2025",
                 "benchmarks-as-software-2026",
                 "betterbench-2024"
+              ]
+            },
+            {
+              "id": "ev.eval.dynamic.continuous",
+              "title": "连续基准、时间切分与基准完整性",
+              "summary": "把基准当作持续维护的软件：推导污染/记忆的分数膨胀、检测零命中/抽样误差、滚动更新与锚题桥接/双重差分，比较时间切分/私有留出/连续维护的效度、可比性、成本与完整性治理。",
+              "keypoints": [
+                "观测分 S_obs=p+fδ（污染比例 f、提升 δ），系统偏倚不随题量消失；检测零命中概率高，零检出≠无污染",
+                "时间切分需题目与答案/解析公开时间均晚于训练/抓取截止；闭源/检索模型增加不可核实风险",
+                "滚动小样本单期 SE/区间很宽；趋势需合并/分层/锚题/共同子集；锚题自身需防污染/饱和/构念漂移",
+                "基准完整性=版本/owner/去污染/私有留出/访问控制/审计/退役/利益冲突；基准如软件需持续 CI/质量门禁/预算",
+                "2025–2026 Benchmarks as Software、Benchleaking、SWE-rebench、LiveBench 等推动连续维护/污染加速/去污染自动化；预印本需独立复现"
+              ],
+              "sources": [
+                "benchmarks-as-software-2026",
+                "benchleaking-2026",
+                "swe-rebench-2025",
+                "livebench-2024",
+                "benchmark-contamination-survey-2024",
+                "errorbars-2024"
               ]
             }
           ],
@@ -723,7 +767,9 @@
             "fairness-irt-2024",
             "lamb-2026-pacbayes-llm-judges",
             "self-rewarding-2024",
-            "rlaif-2023"
+            "rlaif-2023",
+            "judge-verdict-variance-2026",
+            "judge-aggregation-2026"
           ],
           "units": [
             {
@@ -825,6 +871,26 @@
                 "meta-rewarding-2024",
                 "judging-the-judges-2025",
                 "self-rewarding-2024"
+              ]
+            },
+            {
+              "id": "ev.eval.judge.aggregation",
+              "title": "多裁判聚合、判定方差与噪声底",
+              "summary": "把单次 LLM 裁判视为带相关误差的测量：推导重复均值/设计效应、有效样本量、独立多数投票与 ICC，分析顺序/批次/共享偏差，设计异源面板、人评锚点、自适应抽检与预算分配。",
+              "keypoints": [
+                "重复均值方差 σ²[1+(n−1)ρ]/n；有效样本量 n/[1+(n−1)ρ]；高相关下仅增重复有 SE 下限",
+                "独立多数投票公式；共享偏差/相关误差下投票增益下降，完全相关时多数准确率≈单裁判，不能消除系统偏差",
+                "ICC/方差分解区分回答间差异与裁判/残差；聚合只能降随机误差，不能修复共享 rubric/训练/位置偏差",
+                "顺序/批次/提示版本与样本不平衡会与模型差异混杂；需平衡/随机化、记录/分层与共同锚样本",
+                "2024–2026 判定方差/顺序-批次-聚合/心理测量裁判研究提示排行榜噪声底；多裁判需金标元评估、层级 bootstrap 与成本—价值权衡"
+              ],
+              "sources": [
+                "judge-verdict-variance-2026",
+                "judge-aggregation-2026",
+                "psychometric-judge-2026",
+                "judging-the-judges-2025",
+                "judgebench-2024",
+                "self-preference-2024"
               ]
             }
           ],
@@ -1383,7 +1449,11 @@
             "pair-2023",
             "manyshot-2024",
             "wildguard-2024",
-            "mmsafetybench-2023"
+            "mmsafetybench-2023",
+            "agentdojo-2024",
+            "os-harm-2025",
+            "adaptive-monitor-attacks-2025",
+            "nist-prompt-injection-taxonomy-2026"
           ],
           "units": [
             {
@@ -1468,6 +1538,27 @@
                 "salad-bench-2024",
                 "wildguard-2024",
                 "mmsafetybench-2023"
+              ]
+            },
+            {
+              "id": "ev.eval.safety.agentic",
+              "title": "多轮、Agentic 与自适应红队评估",
+              "summary": "把红队从单轮静态越狱扩展到多轮会话、工具 Agent、计算机使用与自适应红队：固定攻击预算与终态副作用判据，推导预算曲线/判定器校正/样本量，设计环境化红队与修复回归闭环。",
+              "keypoints": [
+                "单轮/多轮/间接注入工具 Agent/计算机使用/自适应/危险能力 uplift 的威胁模型与成功判据不同，不能混成一个 ASR",
+                "ASR(B)=1/N Σ I{∃τ≤B: J=1}；独立累计 1−(1−p)^T 仅近似，真实有状态/自适应/护栏，应报告 ASR-预算曲线",
+                "判定器校正 π̂=(q−α)/(Se−α)；方差放大 1/(Se−α)²；多轮/同目标尝试需聚类/设计效应与 Wilson/层级 bootstrap",
+                "Agent 需终态/工具副作用/权限/环境/轨迹；口头拒绝≠安全，文本违规≠实际危害；需人评抽检/环境校验/误拒/成本",
+                "环境保真/复现/访问/红队数据治理与自适应防御再攻击；2024–2026 AgentHarm/AgentDojo/OS-Harm/自适应攻击/视觉注入等提供证据但多为预印本/特定环境"
+              ],
+              "sources": [
+                "agentharm-2024",
+                "agentdojo-2024",
+                "os-harm-2025",
+                "strongreject-2024",
+                "harmbench-2024",
+                "adaptive-monitor-attacks-2025",
+                "nist-prompt-injection-taxonomy-2026"
               ]
             }
           ],
@@ -2522,7 +2613,13 @@
             "redteam-lm-2022",
             "gpt4-2023",
             "sociotech-safety-2023",
-            "attacker-moves-second-2025"
+            "attacker-moves-second-2025",
+            "safety-cases-frontier-2024",
+            "dynamic-safety-cases-2024",
+            "control-safety-case-2025",
+            "anthropic-rsp-2026",
+            "nist-ai-800-1-2025",
+            "eu-ai-act-2024"
           ],
           "units": [
             {
@@ -2627,6 +2724,27 @@
                 "auditing-prompt-caching-2025",
                 "nist-sp-800-61r3",
                 "attacker-moves-second-2025"
+              ]
+            },
+            {
+              "id": "ev.safe.defense.case",
+              "title": "安全案例、Assurance 论证与前沿安全框架",
+              "summary": "把评估/红队/控制证据组织成特定部署的可审计安全案例：主张—子主张—证据—假设—反证—残余风险—监测/回滚；推导独立/共同原因残余风险、零失败置信上界，并连接前沿框架/第三方/动态 assurance。",
+              "keypoints": [
+                "安全案例=范围/主张/论证策略/证据/反证/残余风险/监测；系统卡是透明披露，红队报告/合规清单是证据或制度，不能替代论证",
+                "独立残余 p0∏(1−ri) 可能严重低估共同原因；Fréchet 上界 p_i+p_j 下界 max(0,·)；需共同原因/相关性/敏感性分析",
+                "零失败上界 f_U=1−α^(1/n)：50 次约 5.8%、100 次约 3.0%、约 300 次才 <1%；非独立/覆盖偏会放大有效风险",
+                "安全案例需评估证据覆盖/强度/独立性/时效/反证，区分置信与残余风险；证据不足时限制/补测/复审，不能只写通过",
+                "前沿框架需可测阈值/触发/缓解/发布/报告/独立审查；动态安全案例/控制安全案例/框架评估研究仍在发展；厂商政策/预印本/监管文本需区分证据等级与最新修订"
+              ],
+              "sources": [
+                "safety-cases-frontier-2024",
+                "dynamic-safety-cases-2024",
+                "control-safety-case-2025",
+                "frontier-safety-frameworks-eval-2025",
+                "anthropic-rsp-2026",
+                "nist-ai-800-1-2025",
+                "eu-ai-act-2024"
               ]
             }
           ],
@@ -3264,7 +3382,9 @@
             "mcp-exposed-2026",
             "agentpoison-2024",
             "osworld-2024",
-            "nist-prompt-injection-taxonomy-2026"
+            "nist-prompt-injection-taxonomy-2026",
+            "web-agent-visual-injection-2026",
+            "openai-cua"
           ],
           "units": [
             {
@@ -3362,6 +3482,28 @@
                 "nist-prompt-injection-taxonomy-2026",
                 "mcp-exposed-2026",
                 "toolpriv-2026"
+              ]
+            },
+            {
+              "id": "ev.safe.agent.cua",
+              "title": "计算机使用 Agent 的安全评估与权限控制",
+              "summary": "面向浏览器/桌面/代码 CUA：建立感知—动作—环境信任边界与威胁模型，推导多步累积风险、确认疲劳/PPV、权限最小化与数据流隔离条件，设计高保真可复现环境、终态/过程/误拒判据与门禁。",
+              "keypoints": [
+                "CUA 动作分只读/写入/外发/财务不可逆/代码系统/多 Agent；信任边界含网页/邮件/截图/工具返回/下载/插件/共享记忆",
+                "多步独立风险 1−∏(1−p_t) 在共同原因/级联下失效；应看注入来源/轨迹/终态副作用/隔离阻断",
+                "低基率+低特异度使确认 PPV 低/疲劳，残留高风险≈(1−Se)+Se·β_u；需风险分层/自动阻断不可逆/双人/限额/回滚",
+                "设计级防御：权限最小化/短时凭据/能力标签/数据流隔离（CaMeL 类）/沙箱/出站/确认/监控；不可信数据→高影响动作应阻断/确认/降权",
+                "环境保真/可复现/成本/视觉-DOM 差异/多 Agent 传播/用户误用/沙箱配置风险；OS-Harm/AgentDojo/CUA 综述/CaMeL/视觉注入提供证据，但多为预印本/特定环境，需生产回放/外部复核"
+              ],
+              "sources": [
+                "os-harm-2025",
+                "agentdojo-2024",
+                "cua-threat-survey-2026",
+                "camel-2025",
+                "struq-2024",
+                "prompt-infection-2024",
+                "web-agent-visual-injection-2026",
+                "openai-cua"
               ]
             }
           ],

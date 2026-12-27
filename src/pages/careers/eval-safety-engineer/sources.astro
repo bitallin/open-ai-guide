@@ -1,0 +1,156 @@
+---
+import Shell from '../../../components/Shell.astro'
+import Breadcrumbs from '../../../components/Breadcrumbs.astro'
+import CareerNav from '../../../components/CareerNav.astro'
+import CareerMeta from '../../../components/CareerMeta.astro'
+import SourceList from '../../../components/SourceList.astro'
+import { profile, frontier, careerHref, sourceById, validateCareer, sections } from '../../../lib/careers-evalsafety'
+import { url } from '../../../lib/knowledge'
+const report = validateCareer()
+const sourceName = (id: string) => sourceById.get(id)?.title ?? id
+const s = report.stats
+const keySources = ['inspect-docs','lm-eval-harness-docs','errorbars-2024','evalsafetygap-2026','benchmarks-as-software-2026','benchleaking-2026','helm-2022','mmlu-2020','arena-2024','mtbench-2023','judging-the-judges-2025','judge-verdict-variance-2026','judge-aggregation-2026','judgebench-2024','harmbench-2024','jailbreakbench-2024','agentdojo-2024','os-harm-2025','ai-control-2024','ctrl-z-2025','shade-arena-2025','safety-cases-frontier-2024','dynamic-safety-cases-2024','control-safety-case-2025','eu-ai-act-2024','nist-ai-rmf','nist-ai-800-1-2025','iso-42001-2023','owasp-llm-top10-2026','anthropic-rsp-2026','frontier-safety-frameworks-eval-2025','camel-2025']
+const nav = { title: profile.title, href: careerHref, items: sections, pathHref: url('paths/eval-safety/'), pathLabel: '岗位路径卡 · eval-safety' }
+---
+
+<Shell title="调研证据、覆盖与局限" description="AI 评估与安全工程师职业指南的 30 条官方岗位原文、行业通用能力与公司特定要求区分、趋势证据、覆盖统计和真实局限。">
+  <div class="wrap hub-section career-page">
+    <Breadcrumbs items={[
+      { label: '首页', href: url() },
+      { label: '岗位职业指南', href: url('careers/') },
+      { label: 'AI 评估与安全工程师', href: careerHref() },
+      { label: '调研证据' },
+    ]} />
+    <CareerNav active="sources" {...nav} />
+    <CareerMeta section="sources" eyebrow="AI 评估与安全工程师 · 职业指南" updated={profile.updated} href={careerHref} title="调研证据、覆盖与局限" lead="岗位模型不是把几家招聘 JD 拼在一起。这里记录可直接打开的一手岗位证据、官方技术报告/论文与预印本、通用能力与公司特定条件的区分，以及本指南仍存在的限制。" />
+
+    <section class="career-section">
+      <div class="section-head"><h2>证据等级与方法</h2><small>调研日期 2026-12-26；岗位样本来自 2026-12 可访问的企业官方招聘 ATS/页面与招聘接口</small></div>
+      <div class="career-three">
+        <div class="career-card"><h3>A 级</h3><p>企业官方招聘页/ATS/招聘接口可读到具体职责与条件。用于能力建模与边界判断。</p></div>
+        <div class="career-card"><h3>B 级</h3><p>官方目录/公告可见岗位名或方向，但动态页未读到稳定逐岗正文。用于检索线索，不推断层级/年限。</p></div>
+        <div class="career-card muted-card"><h3>不用于硬门槛</h3><p>第三方转载、搜索摘要、薪资传闻与单个公司年限不用于设置行业门槛。</p></div>
+      </div>
+      <p class="career-note">本次以企业官方 Greenhouse/Ashby ATS API 与企业官方招聘接口/页面直接抓取并逐条复核 {profile.evidence.length} 条 A 级岗位原文（Anthropic 11、OpenAI 10、Cohere 4、Scale AI 2、Perplexity 3），并与 2020–2026 同行评议论文、预印本、官方技术报告与官方文档交叉校验（入口见 <a href={url('resources/')}>研究资料库</a> 与 <code>docs/careers/eval-safety-engineer/research-log.md</code>）。搜索摘要、第三方招聘聚合页与单一公司年限/薪酬/地点不外推为行业通用条件；岗位样本偏美国/加拿大/英国的前沿实验室与评估/数据公司，中国/欧盟监管机构与行业企业岗位未纳入同规模样本，已在 research-log.md 记录。</p>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>岗位样本</h2><small>同一职责可能叫 Evaluations Engineer / AI Safety Engineer / Safeguards / Red Team / Safety Research / Frontier Assurance / Trust & Safety Data Scientist / Eval Platform / Trust & Governance 等；同一团队也会配置对齐研究、Agent Harness、安全训练等相邻岗，需按职责而非 title 判断边界</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>ID</th><th>组织 / 岗位</th><th>证据</th><th>可核验信号</th><th>特定条件（不外推）</th></tr></thead>
+          <tbody>
+            {profile.evidence.map((e) => (
+              <tr>
+                <th scope="row">{e.id}</th>
+                <td><a href={e.url} target="_blank" rel="noopener noreferrer">{e.org}<br/>{e.role}</a></td>
+                <td><span class="grade-badge">{e.grade}</span></td>
+                <td>{e.signal}</td>
+                <td><small>{e.specific}</small></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div class="career-two">
+        <div class="career-card">
+          <h3>行业通用能力</h3>
+          <ul class="career-compact">
+            <li>把抽象“能力/对齐/安全”转成构念、任务分布、判据、切片与外推边界，设计预分析计划、指标分母/聚合与统计功效</li>
+            <li>审计基准与评测集：覆盖/难度/污染/饱和、版本化/私有留出/动态更新，构建并维护可信的评测数据与评分器</li>
+            <li>设计人评量表/rubric、标注者质控/一致性与盲评/随机化，训练/选择/元评估 LLM 裁判并校准位置、冗长、自我偏好</li>
+            <li>评估知识/代码/长上下文/开放生成/RAG/Agent/多模态，联合终态、过程、可靠性（pass^k）、误拒/有用性与成本</li>
+            <li>建立风险分类与威胁模型，设计/执行人工、自动、多轮、自适应红队与间接注入/投毒/多模态/危险能力/隐私评估</li>
+            <li>统一定义 ASR、安全完成率、拒答/误拒与严重度，校准安全判定器/裁判，对发现做严重度排序、根因、修复复测与回归</li>
+            <li>评估安全训练/护栏/纵深防御/权限隔离/监控与重采样，计算残余风险/共同原因/证据上界，写安全案例/assurance 与系统卡</li>
+            <li>把评估接入发布门禁、灰度、回滚、线上监测/trace 回放与预算运营；支持第三方评估、外部审计与访问控制</li>
+            <li>把技术证据映射到 EU AI Act、NIST AI RMF/800-1、ISO/IEC 42001、OWASP 与组织风险阈值，区分法规/标准/技术判断</li>
+            <li>用可复现/预注册/统计审读/证据分级/利益冲突/版本控制审阅评估与安全主张，识别评估感知/沙袋/可解释性证据边界</li>
+            <li>在安全—有用性—误拒—成本—发布时间之间做证据化取舍，明确残余风险、责任人、反转条件与诚实沟通</li>
+          </ul>
+        </div>
+        <div class="career-card muted-card">
+          <h3>公司/岗位特定要求</h3>
+          <ul class="career-compact">
+            <li>领域专长：Cyber/Bio/CBRNE/视觉/多模态/隐私/儿童安全/心理健康/Agentic alignment 等；同一通用评估岗不等于可替代领域专家</li>
+            <li>组织/产品背景：Anthropic（Safeguards/Alignment/Platform Safety/External Evaluators）、OpenAI（Safety Systems/Preparedness/Frontier Assurance/Red Team）、Cohere（Model Evaluation/Agent Safety/Safety Tooling）、Scale AI（评估研究服务/安全对齐）、Perplexity（Answer Quality/Enterprise Agent Evals/Trust & Governance）</li>
+            <li>工程栈与平台：Python、SQL/数据管线、评估 harness（Inspect/lm-eval-harness 等）、模型 API/推理、云/容器/沙箱、可观测性、身份/权限（SSO/SCIM/审计）与企业环境集成</li>
+            <li>职级/年限/学历（Senior/Staff+、SWE/research 背景、PhD/硕士）、地点与现场要求（SF/NYC/Seattle/Toronto/London/Canada 等）、薪酬/股权、签证/背景审查与保密</li>
+            <li>研究/发表偏好：NeurIPS/ICML/ICLR/ACL/EMNLP/SaTML 等评估/安全/对齐/机制解释论文或等效工程/治理影响；加分信号而非统一门槛</li>
+            <li>业务/风险重点：前沿大模型、企业 Agent、搜索/回答引擎、开放权重、医疗/心理健康、儿童安全、网络/生物安全等；不同组织的风险容忍度/法规辖区/第三方评估资源差异大</li>
+          </ul>
+          <p class="career-warn">这些条件影响投递匹配，但不应被写成所有人必须满足的“行业标准”。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>趋势证据如何进入指南</h2><small>每个前沿专题都绑定来源、开放问题与观察信号</small></div>
+      <div class="table-wrap">
+        <table class="career-table">
+          <thead><tr><th>前沿专题</th><th>状态</th><th>关键问题</th><th>主要来源</th></tr></thead>
+          <tbody>
+            {frontier.frontier.map((f) => (
+              <tr>
+                <th scope="row"><a href={careerHref('frontier') + '#' + f.id}>{f.title}</a></th>
+                <td>{f.statusLabel}</td>
+                <td>{f.question}</td>
+                <td><small>{f.evidence.map((e) => sourceName(e.source)).join('；')}</small></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>覆盖与验收统计</h2><small>由校验脚本自动计算</small></div>
+      <dl class="stat-band career-stat-band">
+        <div><dt>能力领域</dt><dd>{s.domains}</dd></div>
+        <div><dt>能力模块</dt><dd>{s.modules}</dd></div>
+        <div><dt>具体能力</dt><dd>{s.capabilities}</dd></div>
+        <div><dt>必学 / 重点</dt><dd>{s.must} / {s.focus}</dd></div>
+        <div><dt>进阶 / 选修</dt><dd>{s.advanced} / {s.elective}</dd></div>
+        <div><dt>主题 / 单元</dt><dd>{s.topics} / {s.units}</dd></div>
+        <div><dt>依赖边</dt><dd>{s.graphEdges}</dd></div>
+        <div><dt>面试题</dt><dd>{s.questions}</dd></div>
+        <div><dt>学习路线</dt><dd>{s.roadmaps}</dd></div>
+        <div><dt>前沿专题</dt><dd>{s.frontier}</dd></div>
+      </dl>
+      <div class="career-two">
+        <div class="career-card">
+          <h3>覆盖检查</h3>
+          <ul class="career-compact">
+            <li>{report.coverage.withTopics}/{s.capabilities} 项能力至少映射 2 个知识主题</li>
+            <li>{report.coverage.withObjective}/{s.capabilities} 项能力有可观察学习目标</li>
+            <li>{report.coverage.withCheck}/{s.capabilities} 项能力有检验任务</li>
+            <li>{report.coverage.withQuestion}/{s.capabilities} 项能力映射面试题</li>
+            <li>{report.coverage.withStage}/{s.capabilities} 项能力归入学习阶段</li>
+            <li>全部 {s.topics} 个关联主题状态为已发布</li>
+            <li>{s.pathAligned}/{s.topics} 个主题被 <code>eval-safety</code> 岗位路径（含先修闭包）覆盖</li>
+            <li>岗位补齐 6 个知识单元（ev.eval.theory.psychometrics：心理测量/IRT/题目分析；ev.eval.judge.aggregation：多裁判聚合/判定方差/噪声底；ev.eval.dynamic.continuous：连续基准/时间切分/基准完整性；ev.eval.safety.agentic：多轮/Agentic/自适应红队；ev.safe.defense.case：安全案例/assurance/前沿框架；ev.safe.agent.cua：计算机使用 Agent 安全）已通过 eval 理论严格检查（163/163）与内容审计 0 issues/0 warnings</li>
+          </ul>
+        </div>
+        <div class="career-card">
+          <h3>质量门禁</h3>
+          <ul class="career-compact">
+            <li>能力依赖无环且不违反阶段顺序</li>
+            <li>所有主题、来源、题号、阶段引用可解析</li>
+            <li>36 题覆盖 6 类，每类 6 题；每题有结构化答案、要点、追问、陷阱与来源（含 12 个公式，6 个推导题全部含公式与手算）</li>
+            <li>能力—知识—目标—检验—面试题五向映射完整</li>
+            <li>构建后检查所有内部链接、锚点、h1 与页面渲染</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="career-section">
+      <div class="section-head"><h2>本页与全站关键来源</h2><small>完整来源与核验日期见研究资料库</small></div>
+      <SourceList ids={keySources} />
+    </section>
+
+    <aside class="ref-links" data-pagefind-ignore>
+      继续阅读 <a href={careerHref('frontier')}>研究前沿</a> <a href={careerHref('evolution')}>技术演进</a> <a href={url('resources/')}>研究资料库</a>
+    </aside>
+  </div>
+</Shell>

@@ -31,6 +31,7 @@ status: published
 | [组织化红队、持续评估与安全案例](unit:ev.safe.defense.redteam) | 红队如何从一次性测试变成持续流程并形成安全案例？ | 检测概率与零发现上界、加权覆盖、风险登记、期望损失、安全案例 | 不展开护栏设计；控制协议归 `ev.safe.control` |
 | [模型卡、系统卡与透明披露](unit:ev.safe.defense.cards) | 披露什么、披露给谁、如何证明可验证？ | 字段完整性/可验证性、截断分布偏差、版本区间、分级披露净收益 | 不重复红队流程；法规与前沿承诺归 `ev.safe.governance` |
 | [纵深防御、监控与失败恢复](unit:ev.safe.defense.layers) | 多层如何组合、假设被绕过怎么办、如何监控与恢复？ | 共同原因残余、攻击预算、监控 PPV、MTTD/MTTR、预算分配、缓存隔离 | 整合前四个单元；控制协议归 `ev.safe.control` |
+| [安全案例、Assurance 论证与前沿安全框架](unit:ev.safe.defense.case) | 如何把证据组织成针对部署的可审计安全论证，残余风险/共同原因/零失败上界/动态更新？ | 安全案例结构、独立 vs 共同原因/Fréchet、零失败上界、动态触发、前沿框架/第三方证据 | 讲 assurance 论证与框架接口；不重复护栏/红队技术；控制协议见 `ev.safe.control` |
 
 <figure class="theory-figure">
 <svg viewBox="0 0 820 330" role="img" aria-labelledby="defense-tree-title defense-tree-desc" xmlns="http://www.w3.org/2000/svg">
@@ -121,9 +122,9 @@ status: published
 
 ## 单元阅读顺序与检查方式
 
-建议按 [单元 1](unit:ev.safe.defense.training) → [单元 2](unit:ev.safe.defense.guard) → [单元 3](unit:ev.safe.defense.redteam) → [单元 4](unit:ev.safe.defense.cards) → [单元 5](unit:ev.safe.defense.layers) 顺序阅读；若以部署与监控为主，可先读 1、2 后跳到 5，再回补 3、4。每一单元都要先自己推导公式并复算算例，再对照“覆盖检查与边界”确认知识要点与相邻单元划界。
+建议按 [单元 1](unit:ev.safe.defense.training) → [单元 2](unit:ev.safe.defense.guard) → [单元 3](unit:ev.safe.defense.redteam) → [单元 4](unit:ev.safe.defense.cards) → [单元 5](unit:ev.safe.defense.layers) → [单元 6](unit:ev.safe.defense.case) 顺序阅读；若以部署、监控与 assurance 为主，可先读 1、2 后跳到 5、6，再回补 3、4。每一单元都要先自己推导公式并复算算例，再对照“覆盖检查与边界”确认知识要点与相邻单元划界。
 
-检查分三层：第一层能复述符号、分母、阈值与失效条件；第二层能独立重算每个单元的手算示例（误拒与基准率、标签噪声、配对 McNemar、检测概率与零发现上界、期望损失、截断分布偏差、版本区间、共同原因残余、攻击预算、监控 PPV、MTTD/MTTR、层间预算分配），并说明假设何时失效；第三层能针对一个真实系统（例如带工具的客服 Agent 或医疗问答）给出训练检查、护栏配置、持续红队、风险登记、系统卡字段与纵深恢复方案，并明确残余风险与证据等级。结构自检运行 `node scripts/check-eval-topic.mjs ev.safe.defense`；人工审读应检查数字口径、证据类型标注、跨单元边界与是否存在空泛清单。
+检查分三层：第一层能复述符号、分母、阈值与失效条件；第二层能独立重算每个单元的手算示例（误拒与基准率、标签噪声、配对 McNemar、检测概率与零发现上界、期望损失、截断分布偏差、版本区间、共同原因残余、攻击预算、监控 PPV、MTTD/MTTR、层间预算分配），并说明假设何时失效；第三层能针对一个真实系统（例如带工具的客服 Agent 或医疗问答）给出训练检查、护栏配置、持续红队、风险登记、系统卡字段、纵深恢复方案与安全案例（含共同原因/零失败上界/动态触发），并明确残余风险与证据等级。结构自检运行 `node scripts/check-eval-topic.mjs ev.safe.defense`；人工审读应检查数字口径、证据类型标注、跨单元边界与是否存在空泛清单。
 
 ## 参考资料
 
