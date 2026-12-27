@@ -59,3 +59,10 @@
 ## 4. 调研补充
 
 - 2026-12-27 通过腾讯招聘官方 API 抽查 8 条国内评估/安全/红队岗位（MaaS 模型评测、AI 智能体评测、AI 评测负责人、微信安全大模型安全工程师、Agent 安全专家、混元 Agent Red Team 方向、腾讯云 AI Infra 评测、微信小程序智能体评测），逐条读取职责/要求并记录在 `research-log.md` 的“国内领先企业补充观察”一节；保持 30 条 A 级核心证据口径不变，明确标注补充观察不计入核心样本、不外推为行业门槛。
+
+## 5. 部署验收（87 端口）
+
+- 部署时间：2026-12-27；旧站备份到 `output/lan/previous-1798362221`；新站从 `dist/` 复制到 `output/lan/public`（`chmod -R a+rX`）；运行进程 `python3 -I output/lan/server.py`（`nobody`），PID 写入 `output/lan/server.pid`（54852）。
+- HTTP 200 抽查（21 个 URL）：`/`、`/careers/`、`/careers/eval-safety-engineer/` 及 10 个章节页（`competency`、`knowledge-tree`、`evolution`、`prerequisites`、`roadmap`、`matrix`、`outcomes`、`interview`、`frontier`、`sources`）、`/paths/eval-safety/`、6 个新增知识单元页（`/learn/eval/eval/theory/psychometrics/`、`/learn/eval/eval/judge/aggregation/`、`/learn/eval/eval/dynamic/continuous/`、`/learn/eval/eval/safety/agentic/`、`/learn/eval/safe/defense/case/`、`/learn/eval/safe/agent/cua/`）、`/catalog.json` 均返回 200。
+- `catalog.json` 共 177 个条目，包含 11 个 `career.eval-safety*` 条目（概览 `career.eval-safety` + 10 个章节）与 `path.eval-safety` 1 个；面试页抽查无 `katex-error`。
+- 不存在的路径 `/not-a-real-page/` 返回自定义 404（HTTP 404），无目录列表。

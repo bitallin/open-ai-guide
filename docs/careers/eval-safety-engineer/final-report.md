@@ -19,8 +19,9 @@
 | 技术演进与前沿 | 6 个演进阶段 E1–E6、4 条并行路线与阅读方法；10 个前沿专题（主流 5：F1–F5；规模试点 3：F6–F8；观察探索 2：F9–F10），均含证据、岗位影响、开放问题、观察信号、练习、关联能力/主题与持续学习回路（6 步） |
 | 知识缺口补齐 | 新增 6 个 eval 单元：`ev.eval.theory.psychometrics`、`ev.eval.judge.aggregation`、`ev.eval.dynamic.continuous`、`ev.eval.safety.agentic`、`ev.safe.defense.case`、`ev.safe.agent.cua`；同步领域数据、6 个主题页、理论覆盖与审计 |
 | 岗位路径升级 | `eval-safety`：6 个核心阶段（54 主题）+ 2 个进阶组（5 主题）+ 1 个前沿组（3 主题）+ 16 道面试重点；直接覆盖 62 个职业主题，另 2 个经先修闭包覆盖，合计 64/64 |
-| 站点集成 | `/careers/eval-safety-engineer/` 11 个章节页面与专用 8 领域依赖图；`/careers/` 十三指南入口；`/paths/eval-safety/` 指南提示；`catalog.json` 12 条 `career.eval-safety*`；搜索默认推荐；收藏/进度 uid `career.eval-safety`；`npm run career:evalsafety:*` 校验与报告 |
+| 站点集成 | `/careers/eval-safety-engineer/` 11 个章节页面与专用 8 领域依赖图；`/careers/` 十三指南入口；`/paths/eval-safety/` 指南提示；`catalog.json` 11 条 `career.eval-safety*`；搜索默认推荐；收藏/进度 uid `career.eval-safety`；`npm run career:evalsafety:*` 校验与报告 |
 | 测试与文档 | 8 项评估与安全专用 Node 测试；全站 126 项测试全部通过；浏览器桌面/320px/axe 验收通过；执行计划、任务清单、调研日志、缺口审计、覆盖清单、验收记录、设计文档 30 与本 README |
+| 部署 | 已部署到容器 87 端口，独立静态目录 `output/lan/public`；旧站备份 `output/lan/previous-1798362221`；关键页面、6 个新单元与 `/catalog.json` 均返回 HTTP 200，404 正常 |
 
 ### 能力领域与依赖链
 
@@ -87,6 +88,7 @@
 - `npm run docs:sync -- --check`、`npm run check`（270 文件，0 errors / 0 warnings / 43 hints）、`npm run build`（**1,538 页**）通过。
 - `npm test`：**126 tests / 126 pass / 0 fail**。
 - `CHROMIUM_PATH=/root/.cache/ms-playwright/chromium-1148/chrome-linux/chrome npm run test:browser`：`browser checks passed`（exit 0；覆盖 13 张指南卡、11 章节导航、7 边界卡、8 步流程、55 能力卡、8 领域、SVG 先修图、36 题/公式展开、8 阶段成果、55 行矩阵、6 剧本、10 前沿、6 演进、收藏/进度持久化、搜索“AI 评估与安全工程师”、320px 无横向溢出与 axe 可访问性）。
+- 87 端口部署抽查：`/`、`/careers/`、`/careers/eval-safety-engineer/` 及 10 个章节、`/paths/eval-safety/`、6 个新增单元页与 `/catalog.json` 均 HTTP 200；不存在的路径返回 HTTP 404；`catalog.json` 共 177 个条目，含 11 个 `career.eval-safety*` 与 `path.eval-safety`。
 
 ## 4. 残余缺口与维护建议
 
