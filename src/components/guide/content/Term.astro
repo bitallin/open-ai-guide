@@ -1,0 +1,19 @@
+---
+import { resolveAtom } from '../../../lib/guides'
+interface Props {
+  term: string
+  def: string
+  atom?: string
+}
+const { term, def, atom: atomId } = Astro.props
+const atom = atomId ? resolveAtom(atomId) : null
+if (atomId && !atom) throw Error('Unknown atom in Term: ' + atomId)
+---
+<span class="guide-term">
+  <button type="button" class="guide-pop-trigger" data-guide-pop aria-expanded="false">{term}</button>
+  <span class="guide-popover guide-term-panel" hidden>
+    <span class="guide-popover-title">{term}</span>
+    <span class="guide-term-def">{def}</span>
+    {atom && <a class="guide-popover-link" href={atom.href}>深入：{atom.title} →</a>}
+  </span>
+</span>

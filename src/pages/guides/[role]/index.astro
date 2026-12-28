@@ -1,0 +1,192 @@
+---
+import { getCollection } from 'astro:content'
+import GuideShell from '../../../components/guide/GuideShell.astro'
+import GuideSidebar from '../../../components/guide/GuideSidebar.astro'
+import { roles, roleBySlug } from '../../../lib/roles'
+import { guideBookByRole, resolveGuideBook, type GuideEntryLike } from '../../../lib/guides'
+import { url } from '../../../lib/knowledge'
+
+export function getStaticPaths() {
+  return roles.map((role) => ({ params: { role: role.slug }, props: { roleSlug: role.slug } }))
+}
+
+const { roleSlug } = Astro.props
+const role = roleBySlug.get(roleSlug)!
+const manifest = guideBookByRole.get(role.slug)
+let book = null
+if (manifest && manifest.status === 'published') {
+  const entries = await getCollection('guides', ({ data }) => !data.draft)
+  const map = new Map<string, GuideEntryLike>(entries.map((e) => [e.id, e as unknown as GuideEntryLike]))
+  book = resolveGuideBook(manifest, map)
+}
+const firstPage = book?.pages[0]
+const pageData = book ? JSON.stringify(book.pages.map((p) => ({ slug: p.slug, href: p.href, title: p.title }))) : ''
+const totalMinutes = book ? book.pages.reduce((n, p) => n + p.minutes, 0) : 0
+const references = role.sections.filter((s) => s.slug)
+const mainRef = role.sections.find((s) => !s.slug)
+const referenceLinks = [
+  ...(mainRef ? [mainRef] : []),
+  ...references.filter((s) => ['competency', 'knowledge-tree', 'roadmap', 'interview', 'sources'].includes(s.slug)),
+]
+const pageTitle = book ? book.book.bookTitle : role.title + ' · 岗位指南'
+const description = book ? book.book.description : role.summary
+---
+
+<GuideShell title={pageTitle} description={description}>
+  <div class="guide-landing-shell" data-guide-landing data-guide-role={role.slug}>
+    <div class="guide-mobile-bar">
+      <button class="guide-mobile-menu" type="button" data-guide-menu aria-controls="guide-sidebar" aria-expanded="false">
+        <span class="guide-menu-icon" aria-hidden="true"></span> 目录
+      </button>
+      <a class="guide-mobile-book" href={url('guides/' + role.slug + '/')}>{book ? book.book.bookTitle : role.title}</a>
+    </div>
+    <div class="guide-landing-grid">
+      <GuideSidebar role={role} book={book ?? undefined} variant="landing" />
+      <div class="guide-landing" id="guide-main">
+        {book ? (
+          <>
+            <header class="guide-book-hero">
+              <nav class="guide-crumbs" aria-label="面包屑" data-pagefind-ignore>
+                <a href={url('guides/')}>岗位指南</a><span>/</span><span>{role.title}</span>
+              </nav>
+              <p class="eyebrow">岗位技术书 · {role.english}</p>
+              <h1>{book.book.bookTitle}</h1>
+              <p class="guide-book-subtitle">{book.book.subtitle}</p>
+              <p class="guide-book-description">{book.book.description}</p>
+              <dl class="guide-book-meta">
+                <div><dt>篇章</dt><dd>{book.parts.length} 篇 · {book.pages.length} 章</dd></div>
+                <div><dt>预计阅读</dt><dd>约 {totalMinutes} 分钟</dd></div>
+                <div><dt>更新</dt><dd><time datetime={book.book.updated}>{book.book.updated}</time></dd></div>
+              </dl>
+              <div class="guide-book-actions">
+                {firstPage && (
+                  <a
+                    class="guide-btn primary"
+                    href={firstPage.href}
+                    data-guide-continue
+                    data-role={role.slug}
+                    data-pages={pageData}
+                  >
+                    <span data-guide-continue-label>开始阅读</span>
+                    <span aria-hidden="true">→</span>
+                  </a>
+                )}
+                <a class="guide-btn" href="#contents">查看目录</a>
+              </div>
+              <div class="guide-landing-progress" data-guide-progress data-total={book.pages.length}>
+                <div class="guide-progress-bar"><i data-guide-progress-bar></i></div>
+                <span data-guide-progress-text>尚未开始阅读</span>
+              </div>
+            </header>
+
+            {book.book.outcomes.length > 0 && (
+              <section class="guide-outcomes-box" aria-label="你将学会">
+                <p class="guide-panel-label">读完这本书，你将能够</p>
+                <ul>
+                  {book.book.outcomes.map((x) => <li>{x}</li>)}
+                </ul>
+              </section>
+            )}
+
+            <section class="guide-book-contents" id="contents" aria-label="本书目录">
+              <div class="guide-contents-head">
+                <h2>目录</h2>
+                <p>按左侧目录顺序阅读，每篇结尾可直接进入下一篇。</p>
+              </div>
+              {book.parts.map((part, pi) => (
+                <section class="guide-part-block">
+                  <header class="guide-part-head">
+                    <span class="guide-part-num">{String(pi + 1).padStart(2, '0')}</span>
+                    <div>
+                      <h3>{part.title}</h3>
+                      {part.description && <p>{part.description}</p>}
+                    </div>
+                  </header>
+                  <div class="guide-part-chapters">
+                    {part.chapters.map((chapter) => (
+                      <section class="guide-chapter-block">
+                        <p class="guide-chapter-title">{chapter.title}</p>
+                        <ol class="guide-page-list">
+                          {chapter.pages.map((page) => (
+                            <li>
+                              <a href={page.href} data-guide-link={page.slug}>
+                                <span class="guide-page-index">{String(page.index + 1).padStart(2, '0')}</span>
+                                <span class="guide-page-copy">
+                                  <strong>{page.title}</strong>
+                                  <span>{page.summary}</span>
+                                </span>
+                                <span class="guide-page-meta">{page.minutes} 分钟 <span aria-hidden="true">→</span></span>
+                              </a>
+                            </li>
+                          ))}
+                        </ol>
+                      </section>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </section>
+
+            <section class="guide-reference-strip" aria-label="参考手册">
+              <div>
+                <p class="guide-panel-label">按需查阅 · 参考手册</p>
+                <p>能力矩阵、知识树、先修图、学习路线、面试题库与研究证据不打断主线阅读，需要时再打开。</p>
+              </div>
+              <ul>
+                {referenceLinks.map((s) => (
+                  <li><a href={role.referenceHref(s.slug)}>{s.title}</a></li>
+                ))}
+                <li><a href={role.pathHref}>学习路线参考</a></li>
+              </ul>
+            </section>
+          </>
+        ) : (
+          <>
+            <header class="guide-book-hero guide-book-hero-reference">
+              <nav class="guide-crumbs" aria-label="面包屑" data-pagefind-ignore>
+                <a href={url('guides/')}>岗位指南</a><span>/</span><span>{role.title}</span>
+              </nav>
+              <p class="eyebrow">岗位技术书 · {role.english} · 正文编写中</p>
+              <h1>{role.title}</h1>
+              <p class="guide-book-subtitle">{role.tagline}</p>
+              <p class="guide-book-description">{role.summary}</p>
+              <dl class="guide-book-meta">
+                <div><dt>岗位定位</dt><dd>{role.profile.definition.slice(0, 64)}…</dd></div>
+                <div><dt>参考手册</dt><dd>{role.sections.length} 个部分</dd></div>
+                <div><dt>更新</dt><dd><time datetime={role.updated}>{role.updated}</time></dd></div>
+              </dl>
+              <div class="guide-book-actions">
+                <a class="guide-btn primary" href={role.referenceHref()}>从岗位全景开始 <span aria-hidden="true">→</span></a>
+                <a class="guide-btn" href={role.pathHref}>查看学习路线参考</a>
+              </div>
+            </header>
+            <section class="guide-reference-intro" aria-label="参考手册说明">
+              <div class="guide-panel guide-reference-note">
+                <p class="guide-panel-label">关于这本指南</p>
+                <div class="guide-panel-body">
+                  <p>该岗位的技术书将按「入门 → 核心概念 → 实战」的线性结构逐步上线，并沿用同一套 Guide 内容规范。当前版本保留完整的结构化参考手册，建议按以下顺序建立岗位认知：</p>
+                  <ol>
+                    <li><a href={role.referenceHref()}>岗位全景</a>：职责边界、工作流、交付物与指标</li>
+                    <li><a href={role.referenceHref('competency')}>能力模型</a>：能力领域、模块与可检验的具体能力</li>
+                    <li><a href={role.referenceHref('knowledge-tree')}>知识树</a>：必学、重点、进阶与选修主题</li>
+                    <li><a href={role.referenceHref('roadmap')}>学习路线</a>：按基础选择入口与阶段门禁</li>
+                    <li><a href={role.referenceHref('interview')}>面试体系</a>：题型、答案、追问与评分</li>
+                  </ol>
+                </div>
+              </div>
+              <div class="guide-reference-grid">
+                {role.sections.map((section) => (
+                  <a href={role.referenceHref(section.slug)}>
+                    <strong>{section.title}</strong>
+                    <span>{section.question}</span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+      </div>
+    </div>
+    <button class="guide-overlay" type="button" data-guide-overlay aria-label="关闭目录"></button>
+  </div>
+</GuideShell>

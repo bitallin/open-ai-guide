@@ -2,18 +2,19 @@
 
 面向大学生、研究生、算法工程师与 Agent 工程师的系统性 LLM & Agent 理论知识手册。项目用统一的知识 ID 组织**知识地图、技术演进、先修依赖与岗位学习路径**，并保留可离线复跑的工程实践样板。独立社区项目，与模型厂商无隶属关系。
 
-**当前阶段：知识体系重构（Phase 0–6）。** 暂停正文填充、新工程实践与实验项目，优先完成全领域知识架构。全部理论主题标记为「待建设」，不生成低质量占位文章；现有 8 篇工程实践继续保留并映射到新主题。
+**当前阶段：岗位指南（Guide）系统建设。** 已完成统一的在线技术书阅读系统与 Agent Harness 工程师示范书（8 篇连续文章）；其余岗位先提供统一落地页与既有参考手册，正文按同一规范逐步建设。知识地图、原子知识、技术演进、面试题库与研究资料保留为独立资产。
 
 | 入口 | 内容 |
 | --- | --- |
+| [岗位指南](src/pages/guides/index.astro) | 全站核心入口：16 个岗位的统一在线技术书，支持岗位 → 篇 → 章 → 页、左侧目录、页内目录、阅读进度、继续学习、收藏与原子知识关联；Agent Harness 工程师样板已上线 8 篇，其余岗位提供参考版落地页 |
 | [知识地图](src/pages/learn/index.astro) | 六个领域 → 25 个方向 → 234 个知识主题 → 1,076 个知识单元，含先修、关联、来源与建设状态 |
 | [技术演进](src/data/knowledge/storylines.json) | 每个方向一条九阶段演进主线：背景、理论、早期方法、瓶颈、突破、分化、主流、前沿与开放问题，保留并行路线 |
-| [岗位路径](src/data/knowledge/paths.json) | 17 条岗位学习路径：先修闭包、阶段必学与掌握标准、进阶、前沿、面试重点与分级标准 |
-| [岗位指南](src/pages/careers/index.astro) | 面向大模型预训练工程师、Agent 应用工程师、Agent Harness 工程师、Agent Infra 工程师、大模型数据工程师、大模型后训练工程师、强化学习工程师、大模型算法研究员、多模态算法工程师、AI Infra 工程师、推理优化工程师、RAG 与搜索算法工程师、AI 评估与安全工程师、对齐与可解释性研究员、具身智能算法工程师与数学与 AI 基础理论研究员的十六份完整职业指南：能力模型、知识树、演进、先修图、多条路线、能力矩阵、36 道面试题与研究前沿 |
+| [岗位路径参考](src/data/knowledge/paths.json) | 17 条岗位学习路径：先修闭包、阶段必学与掌握标准、进阶、前沿、面试重点与分级标准，作为岗位指南的参考附录保留 |
+| [岗位参考手册](src/pages/careers/) | 原职业指南页面保留为能力模型、知识树、演进、先修图、多条路线、能力矩阵、36 道面试题、研究前沿与调研证据；`/careers/` 已重定向到 `/guides/` |
 | [研究资料](src/data/knowledge/sources.json) | 1,735 条可追溯的课程、原始论文、综述、教材、技术报告、官方文档、法条与治理标准 |
 | [工程实践](src/content/docs/practice/) | 从零训练小型 GPT、构建可恢复 Agent 两套 CPU 离线实验 |
 
-站点构建后从 `/learn/`、`/storylines/`、`/paths/`、`/careers/`、`/resources/`、`/coverage/` 进入。覆盖与缺口报告见 [coverage](src/pages/coverage.astro) 页面与 [docs/engineering/phase-4.md](docs/engineering/phase-4.md)。
+站点构建后从 `/guides/`、`/learn/`、`/storylines/`、`/paths/`、`/resources/`、`/practice/`、`/coverage/` 进入。覆盖与缺口报告见 [coverage](src/pages/coverage.astro) 页面与 [docs/engineering/phase-4.md](docs/engineering/phase-4.md)。
 
 ## 本地预览
 

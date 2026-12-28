@@ -1,0 +1,33 @@
+---
+interface Heading {
+  depth: number
+  slug: string
+  text: string
+}
+interface Props {
+  headings: Heading[]
+}
+const { headings } = Astro.props
+const items = headings.filter((h) => h.depth === 2 || h.depth === 3)
+---
+
+<aside class="guide-toc" aria-label="本页目录" data-pagefind-ignore>
+  {items.length > 0 && (
+    <>
+      <p class="guide-toc-title">本页目录</p>
+      <nav>
+        <ol class="guide-toc-list">
+          {items.map((h) => (
+            <li class:list={[{ 'is-sub': h.depth === 3 }]}>
+              <a href={'#' + h.slug} data-toc-link={h.slug}>{h.text}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </>
+  )}
+  <div class="guide-toc-position">
+    <div class="guide-progress-bar" aria-hidden="true"><i data-guide-scroll-progress></i></div>
+    <p>阅读位置 <span data-guide-scroll-label>0%</span></p>
+  </div>
+</aside>

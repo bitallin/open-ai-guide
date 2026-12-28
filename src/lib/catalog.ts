@@ -3,10 +3,9 @@ export * from './knowledge'
 export const repo = 'https://github.com/bitallin/open-ai-guide'
 
 export const links: [string, string][] = [
+  ['岗位指南', 'guides/'],
   ['知识地图', 'learn/'],
   ['技术演进', 'storylines/'],
-  ['岗位路径', 'paths/'],
-  ['岗位指南', 'careers/'],
   ['工程实践', 'practice/'],
   ['研究资料', 'resources/'],
   ['使用指南', 'guide/start/'],

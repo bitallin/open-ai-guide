@@ -17,6 +17,19 @@ const handbook = defineCollection({
   }),
 })
 
+
+const guides = defineCollection({
+  loader: glob({ pattern: '**/*.mdx', base: './src/content/guides' }),
+  schema: z.object({
+    title: z.string().min(2),
+    summary: z.string().min(20),
+    updated: z.preprocess((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v), z.iso.date()),
+    atoms: z.array(z.string()).default([]),
+    outcomes: z.array(z.string()).default([]),
+    draft: z.boolean().default(false),
+  }),
+})
+
 export const collections = {
   docs: defineCollection({
     loader: docsLoader(),
@@ -35,4 +48,5 @@ export const collections = {
     }),
   }),
   handbook,
+  guides,
 }

@@ -1,0 +1,176 @@
+---
+title: 评测、可观测性与归因
+summary: 用终态验证、pass@k / pass^k、置信区间与轨迹归因，把“看起来变好了”变成可复现、可信赖的 Harness 工程质量结论。
+updated: 2026-12-28
+atoms:
+  - agt.harness.eval
+  - agt.harness.eval.terminal-success
+  - agt.harness.eval.trajectory
+  - agt.harness.eval.attribution
+  - agt.harness.eval.reliability
+  - agt.harness.eval.cost-observability
+  - agt.harness.eval.regression
+outcomes:
+  - 定义终态成功率、pass@k、pass^k 与每成功任务成本
+  - 设计可复现的轨迹 schema 与失败分类
+  - 用消融和对照实验做失效归因
+---
+
+<Insight>
+Harness 的评估不是“跑一遍演示”，而是**在可复现任务分布上，用可执行验证与轨迹证据回答：它在什么条件下、因为什么、以多少成本成功或失败。**
+</Insight>
+
+## 为什么普通成功率不够
+
+假设两个 Harness 在 20 个任务上各有 16 次成功：
+
+- Harness A：失败的 4 次散落在 4 个任务上，每个任务成功概率 80%；
+- Harness B：16 个任务稳定成功，另外 4 个任务每次必败。
+
+如果只看总体成功率，它们都是 80%。但生产含义完全不同：A 的问题可能是随机性/稳定性，B 的问题可能是 4 类明确的能力缺口。**你需要的不是单一数字，而是任务级、尝试级与轨迹级三层证据。**
+
+<AtomRef id="agt.harness.eval.terminal-success" /> 首先要求：成功必须由**终态验证器**判定（测试通过、文件状态正确、API 返回成功等），而不是模型自己声称完成。
+
+## 指标与公式
+
+### 终态成功率
+
+对 $n$ 个独立任务的单次尝试，令 $y_i \in \{0,1\}$ 表示第 $i$ 个任务是否通过终态验证：
+
+$$
+\widehat{\mathrm{SR}} = \frac{1}{n} \sum_{i=1}^{n} y_i
+$$
+
+小样本下不要只报点估计。成功率 $\hat p$ 的 95% Wilson 置信区间为：
+
+$$
+\frac{\hat p + \frac{z^2}{2n} \pm z \sqrt{\frac{\hat p(1-\hat p)}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}, \quad z = 1.96
+$$
+
+当 $n = 20$、$\hat p = 0.8$ 时，置信区间大约覆盖 0.58 到 0.92——这意味着 20 个任务还不足以区分 70% 和 90% 的 Harness。**报告样本量与区间，是评估可信度的最低要求。**
+
+### pass@k 与 pass^k
+
+对于同一任务采样 $n$ 次尝试、其中 $c$ 次成功，常用的无偏 `pass@k` 估计量为：
+
+$$
+\widehat{\mathrm{pass@}k} = 1 - \frac{\binom{n-c}{k}}{\binom{n}{k}}
+$$
+
+它回答的是“从这 $n$ 次尝试里抽 $k$ 次，至少有一次成功”的概率，常用来衡量**能力上限**。这里的 <Term term="pass@k" def="从同一任务的 n 次采样中抽取 k 次，至少一次成功的概率估计；衡量能力上限。" /> 是能力导向指标，不能替代可靠性指标。
+
+但生产更关心的是 `pass^k`：同一任务连续 $k$ 次尝试**全部成功**的比例。它衡量的是**可靠性/一致性**，而不是“多试几次总有一次行”。对需要自动执行、不能依赖人工挑选的任务，`pass^k` 往往比 `pass@k` 更贴近用户体感。
+
+<Callout type="important" title="别把两者混为一谈">
+`pass@k` 会随着 $k$ 增加而上升，适合衡量“模型有没有可能做对”；`pass^k` 通常会随着 $k$ 增加而下降，适合衡量“系统能不能稳定做对”。在上线门禁中应同时看：能力不退化、可靠性可接受。
+</Callout>
+
+### 成本、延迟与动作有效性
+
+- **每成功任务成本**：$C_{\text{succ}} = \dfrac{C_{\text{total}}}{S}$，其中 $S$ 是成功任务数。只报平均单次调用成本会掩盖重试、回滚与人工处理成本。
+- **动作有效性**：$\dfrac{\text{有效工具调用数}}{\text{全部工具调用数}}$，用于发现无效重试、重复动作与 schema 误用。
+- **恢复成功率**：故障注入或真实崩溃后，最终正确收敛的任务比例。
+- **端到端延迟分位数**：看 p50 / p95 / p99，而不是平均值。
+- **审批负担**：每任务审批次数、批准率与误报率，防止安全机制拖垮效率。
+
+<AtomRef id="agt.harness.eval.cost-observability" /> 强调成本、延迟、可靠性与安全性必须分开报告，不能用综合加权分数掩盖某一项恶化。
+
+## 轨迹 schema：给每次失败留下证据
+
+<AtomRef id="agt.harness.eval.trajectory" /> 的核心是让轨迹可以被检索、重放与比较。一个最小 schema：
+
+```json
+{
+  "task_id": "refund-2026-0412",
+  "attempt": 2,
+  "model": "model-v3.2@sha256:...",
+  "harness_version": "harness@1.8.0",
+  "seed": 42,
+  "events": [
+    { "t": 0.0, "type": "context_built", "tokens": 18420, "dropped": ["old_log"] },
+    { "t": 0.4, "type": "model_call", "tokens_in": 18420, "tokens_out": 312 },
+    { "t": 0.5, "type": "tool_call", "name": "issue_refund", "action_id": "rf_812", "ok": false, "code": "outcome_unknown" },
+    { "t": 1.8, "type": "reconcile", "action_id": "rf_812", "result": "succeeded" },
+    { "t": 2.1, "type": "verifier", "ok": true, "evidence": "order refunded exactly once" }
+  ],
+  "outcome": "success",
+  "failure_attribution": null,
+  "cost_usd": 0.014,
+  "latency_ms": 2110
+}
+```
+
+轨迹不仅要记“发生了什么”，还要记“模型看到了什么、预算剩多少、决策依据是什么”。否则你只能看到结果，无法解释原因。
+
+## 失效归因：从现象到证据
+
+```mermaid
+flowchart TD
+  F["失败样本"] --> R["轨迹回放与分类"]
+  R --> T{"哪一类失效？"}
+  T -->|"工具错误 / 契约漂移"| TOOL["工具层修复 + 契约测试"]
+  T -->|"上下文缺失 / 污染"| CTX["上下文策略 + 预算回归"]
+  T -->|"循环 / 状态机缺陷"| LOOP["状态转移修复 + 故障注入"]
+  T -->|"权限 / 审批阻断"| SEC["策略与风险分级复核"]
+  T -->|"模型能力不足"| MODEL["构造可复现对照实验，反馈训练/换模型"]
+  TOOL --> A["消融与对照"]
+  CTX --> A
+  LOOP --> A
+  SEC --> A
+  MODEL --> A
+  A --> G{"指标是否显著改善？"}
+  G -->|"是"| REG["固化为回归用例与门禁"]
+  G -->|"否"| R
+```
+
+失效归因常见标签：
+
+| 标签 | 典型证据 | 常见误区 |
+| --- | --- | --- |
+| `tool_contract` | schema 校验失败、错误码误分类、超时语义错误 | 把工具 bug 归咎于模型“不会用工具” |
+| `context` | 关键事实从未进入 prompt，或被错误压缩 | 只看最终回答，不检查实际组装结果 |
+| `harness_control` | 无限循环、错误重试、状态转移缺失 | 用改提示词掩盖控制流 bug |
+| `permission` | 合法动作被拒绝，或危险动作未被拦截 | 只看拦截数，不看误报与漏报 |
+| `model_capability` | 在固定工具与上下文下仍无法完成任务 | 没有对照实验就下结论 |
+| `environment` | 测试环境、mock、网络或数据集问题 | 把环境波动算成模型回归 |
+
+<AtomRef id="agt.harness.eval.attribution" /> 的核心原则是：**能用确定性复现与消融验证的，不要用主观判断替代。**
+
+## 常见误区
+
+<Warning>
+
+- **用 LLM 当唯一裁判。** LLM-as-a-judge 可以辅助，但需要冻结提示、盲化系统名、人工复核争议样本；关键指标要有可执行验证器。
+- **不同模型/提示/工具集混测。** 每次对比只有一个变量变化，固定任务集、工具 mock 与随机种子。
+- **只报平均成功率。** 不报置信区间、样本量、失败任务列表，读者无法判断结论可信度。
+- **把回归测试写成一次性脚本。** 每次修复都要固化一条可重放的回归用例，否则下一个模型升级会重新踩坑。
+
+</Warning>
+
+<Reflection>
+1. 在一个 50 个任务、每任务 3 次尝试的评估中，你应该报告哪些数字，才能同时解释“能力上限”和“生产可靠性”？
+2. 为什么“模型自评完成”不能作为 `pass@k` 的判定标准？如果任务本身没有可执行终态，如何设计可靠判据？
+3. 当你把重试次数从 3 提到 5 后成功率从 71% 升到 76%，你还需要检查哪些副作用指标才能决定是否上线？
+</Reflection>
+
+<Exercise title="算一次真实的评估报告" level="进阶" time="30 分钟">
+某任务集有 10 个任务，每个任务跑 4 次：
+
+- 6 个任务 4 次全部成功；
+- 2 个任务成功 2 次；
+- 2 个任务 0 次成功。
+
+请计算并解释：
+
+1. 单次尝试总体成功率；
+2. 每任务的 `pass^4`（连续 4 次全部成功）；
+3. 对成功 2 次的任务，`pass@2` 的无偏估计；
+4. 如果每次尝试平均花费 ¥0.20，成功任务的平均成本是多少？
+</Exercise>
+
+<FurtherReading>
+- [Harness 评估与可观测性](topic:agt.harness.eval)：终态成功、可靠性、轨迹、成本、回归与披露。
+- [验证器、测试与反馈](topic:agt.harness.verification)：可执行终态断言与反馈闭环。
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：如何用故障注入评估恢复能力。
+- [SWE-bench: Can Language Models Resolve Real-World GitHub Issues?](https://arxiv.org/abs/2310.06770)：真实任务与可执行测试评估的一个代表性基准。
+</FurtherReading>

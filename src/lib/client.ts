@@ -8,6 +8,7 @@ export type Entry = {
   context?: string
   stages?: string[]
   focuses?: { id: string; label: string; key: string }[]
+  pages?: number
 }
 export const root = document.querySelector<HTMLDialogElement>('#search')!.dataset.base!
 let pending: Promise<{ entries: Entry[]; topics: Entry[] }> | undefined

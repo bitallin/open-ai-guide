@@ -1,0 +1,35 @@
+---
+import { url } from '../../lib/knowledge'
+import type { ResolvedGuidePage } from '../../lib/guides'
+interface Props {
+  prev?: ResolvedGuidePage
+  next?: ResolvedGuidePage
+  roleSlug: string
+}
+const { prev, next, roleSlug } = Astro.props
+---
+
+<nav class="guide-pager" aria-label="上一篇与下一篇" data-pagefind-ignore>
+  {prev ? (
+    <a class="guide-pager-link prev" href={prev.href} rel="prev">
+      <small>← 上一篇</small>
+      <strong>{prev.title}</strong>
+    </a>
+  ) : (
+    <a class="guide-pager-link prev" href={url('guides/' + roleSlug + '/')}>
+      <small>← 返回</small>
+      <strong>指南首页</strong>
+    </a>
+  )}
+  {next ? (
+    <a class="guide-pager-link next" href={next.href} rel="next">
+      <small>下一篇 →</small>
+      <strong>{next.title}</strong>
+    </a>
+  ) : (
+    <a class="guide-pager-link next" href={url('guides/')}>
+      <small>本书读完 →</small>
+      <strong>浏览其他岗位指南</strong>
+    </a>
+  )}
+</nav>

@@ -1,0 +1,189 @@
+---
+title: Sandbox 与权限护栏
+summary: 提示词不是安全控制。围绕不可信输入、最小权限、审批与沙箱边界，为 Agent 的真实副作用建立可测试的运行时防线。
+updated: 2026-12-28
+atoms:
+  - agt.harness.permissions
+  - agt.harness.permissions.least-privilege
+  - agt.harness.permissions.approval
+  - agt.harness.permissions.untrusted
+  - agt.harness.permissions.sandbox-boundary
+  - agt.harness.permissions.guardrails
+outcomes:
+  - 为 Agent 建立威胁模型并映射到运行时控制
+  - 用最小权限与审批降低不可逆操作的爆炸半径
+  - 写出不可信内容不能突破的可执行策略
+---
+
+<Insight>
+安全边界不能写在提示词里。**只有运行时强制点——工具网关、权限检查、审批与沙箱——才是真正的护栏。**
+</Insight>
+
+## 先看威胁：Agent 能做多少，攻击面就有多大
+
+Agent 与普通聊天模型最大的区别是它会**行动**。一旦接入仓库、Shell、浏览器、邮件和支付接口，攻击者可以借助文件内容、网页、工单留言、工具返回值等不可信输入影响模型行为。
+
+| 资产 | 典型威胁 | 失效后果 | 运行时控制 |
+| --- | --- | --- | --- |
+| 本地文件与仓库 | 提示注入诱导读取 `~/.ssh`、修改 CI 配置 | 凭据泄露、供应链污染 | 沙箱路径白名单、只读挂载、命令白名单 |
+| 外部网络 | 把密钥或内部数据发到外部地址 | 数据外泄 | 出口域名白名单、隐私数据检查 |
+| 支付 / 下单 / 删除 | 越权调用不可逆工具 | 资金或数据损失 | 最小权限、金额阈值、人工审批 |
+| 用户会话与浏览器 | 网页中的隐藏指令驱动操作 | 账号被操作、误发消息 | 域名范围、动作分级、不可逆动作确认 |
+| 审计与日志 | 篡改或丢失操作记录 | 无法追溯与合规举证 | 只追加事件日志、哈希链或外部存储 |
+
+<AtomRef id="agt.harness.permissions.untrusted" /> 提醒：来自用户的文本、检索文档、网页和工具输出的内容都应视为**不可信数据**，不能直接当作指令执行。
+
+## 信任边界
+
+```mermaid
+flowchart TB
+  subgraph Untrusted["不可信区"]
+    U1["用户输入"]
+    U2["网页 / 检索文档"]
+    U3["工具返回文本"]
+    U4["第三方工具 / MCP Server"]
+  end
+
+  subgraph Control["Harness 控制区（可信）"]
+    L["Agent Loop / 状态机"]
+    CTX["上下文组装（带来源标签）"]
+    POL["策略引擎：能力范围 + 风险分级"]
+    APR{"审批点"}
+    GW["工具网关（校验 · 截断 · 审计）"]
+  end
+
+  subgraph Sandbox["执行沙箱（弱信任）"]
+    FS["受限文件系统"]
+    PROC["受限进程 / Shell"]
+    NET["出口代理"]
+    SEC["引用式凭据，不进入模型上下文"]
+  end
+
+  subgraph External["外部世界"]
+    API["业务 API / 支付"]
+    REPO["仓库 / 云资源"]
+    HUMAN["人工审批者"]
+  end
+
+  U1 --> CTX
+  U2 --> CTX
+  U3 --> CTX
+  CTX --> L
+  U4 --> GW
+  L -->|"只提出动作意图"| POL
+  POL -->|"低风险"| GW
+  POL -->|"高风险"| APR
+  APR -->|"人工批准"| GW
+  APR -->|"拒绝"| L
+  GW --> FS
+  GW --> PROC
+  GW --> NET
+  GW --> SEC
+  SEC --> API
+  GW --> REPO
+  APR -.-> HUMAN
+  GW --> AUDIT["只追加审计日志"]
+```
+
+<AtomRef id="agt.harness.permissions.sandbox-boundary" /> 的关键不是“用了 Docker”，而是**隔离等级与任务风险匹配**：只读浏览与自动改生产数据库显然需要不同的沙箱和凭据策略。
+
+## 用能力范围表达最小权限
+
+把 Agent 在一次任务中可做的事写成能力集合 $\mathcal{A}$，并用 <Term term="最小权限" def="每个任务只授予完成当前目标所需的最小能力集合，并随任务阶段动态收窄；默认拒绝，白名单允许。" atom="agt.harness.permissions.least-privilege" /> 约束。为每个工具调用 $a$ 定义它需要的能力范围 $\mathrm{scope}(a)$、风险等级 $\mathrm{risk}(a)$ 以及是否带有不可信数据的污染标记 $\mathrm{tainted}(a)$。默认允许集合可以形式化为：
+
+$$
+\mathcal{A}_{\text{allow}} = \left\{ a \in \mathcal{A} \;\middle|\; \mathrm{scope}(a) \subseteq S \;\land\; \mathrm{risk}(a) \le R \;\land\; \big(\neg \mathrm{tainted}(a) \lor \mathrm{approved}(a)\big) \right\}
+$$
+
+- $S$ 是任务被授予的能力集合（例如只读仓库 + 提交草稿 PR），不是用户账户的全部权限；
+- $R$ 是当前自动执行的风险上限，高于 $R$ 的动作进入审批或拒绝；
+- 如果动作参数被不可信内容污染（$\mathrm{tainted}(a)$），则必须经过审批或脱敏处理。
+
+<AtomRef id="agt.harness.permissions.least-privilege" /> 的实践含义：**能力范围应随任务阶段动态收窄**。任务开始时只需要读取；确定修复方案后才申请写权限；提交 PR 后收回写权限。
+
+## 策略引擎：可测试的拒绝逻辑
+
+```python
+def authorize(action, ctx):
+    # 1. 能力范围：默认拒绝，白名单允许
+    if not set(action.scopes).issubset(ctx.granted_scopes):
+        return Decision.deny("scope_not_granted")
+
+    # 2. 风险分级：不可逆动作必须满足阈值或审批
+    if action.risk == "irreversible":
+        if action.target not in ctx.allowed_targets:
+            return Decision.deny("target_not_allowed")
+        if needs_approval(action, ctx):
+            return Decision.require_approval(reason=approval_summary(action))
+
+    # 3. 不可信内容污染：不能让网页/工具输出直接决定高危参数
+    if ctx.is_tainted(action.arguments, source="untrusted"):
+        return Decision.require_approval(reason="untrusted_content_influence")
+
+    # 4. 速率与预算：防止失控的批量副作用
+    if ctx.actions_in_window(action.kind) >= ctx.rate_limit(action.kind):
+        return Decision.deny("rate_limit_exceeded")
+
+    return Decision.allow()
+```
+
+策略函数应当是**纯函数、可单测、可审计**的：给定动作与上下文，输出允许 / 拒绝 / 需审批以及原因。不要让“要不要审批”散落在 prompt、业务代码和前端三处。
+
+<Example title="审批不是越多越好">
+一条“删除文件”的命令默认被拦截并请求确认，看起来安全。但如果 Agent 每个文件都要审批，用户很快就会习惯性点击“全部允许”，审批就失去了信号价值。
+
+更好的设计是**按爆炸半径分层**：
+
+- 只读操作：自动允许，记录审计日志；
+- 可逆写操作（在临时分支、沙箱内）：自动允许；
+- 不可逆但可预期（合并 PR、发送单封邮件）：展示完整动作与影响后再确认；
+- 大范围/不可逆（批量删除、生产数据迁移、超额退款）：强制二次确认或双人审批，并支持一键回滚策略。
+</Example>
+
+## 沙箱：限制最坏情况发生后的范围
+
+即使模型被注入、策略判错，沙箱也应该把损失限制在可控范围：
+
+- **文件系统**：任务工作区独立挂载；宿主目录默认不可见；敏感路径只读或屏蔽；
+- **进程**：禁止提权，限制 CPU/内存/时间；必要时使用容器、microVM 或 gVisor 等更强隔离；
+- **网络**：默认拒绝出站，按域名白名单开放代理；禁止云元数据地址；
+- **凭据**：短期、最小权限、按操作注入；绝不把长期密钥放进模型上下文或提示词；
+- **不可逆动作**：在沙箱外由服务端执行，执行前强制经过策略与幂等检查。
+
+<Callout type="warning" title="不要把“有沙箱”当成结论">
+沙箱的有效性取决于配置和逃逸面。挂载了 Docker socket、开放了全部网络、以 root 运行，或者把密钥写进环境变量，都会让沙箱形同虚设。评估时要问：**最坏情况下，攻击者能读到什么、能改什么、能把数据发到哪？**
+</Callout>
+
+## 常见误区
+
+<Warning>
+
+- **用提示词阻止越权。** “请不要删除文件”不是控制；模型可能被注入、犯错或被升级改变行为。
+- **工具权限给得太大。** 一个账号能做的事不等于这个任务需要做的事。
+- **把敏感数据放进上下文。** 模型看到的内容可能被记录、回传或在下一轮被利用；用引用式凭据和脱敏数据。
+- **无审计或日志可被模型修改。** 审计日志必须在模型无法改写的存储中追加写入。
+- **审批没有上下文。** 只显示“是否允许调用 issue_refund”没有意义；必须展示参数、影响范围和不可逆后果。
+
+</Warning>
+
+<Reflection>
+1. 假设一个 Agent 可以读取用户上传的 PDF 并调用 `send_email`。攻击者把指令写进 PDF，系统应如何阻止它把数据发到外部邮箱？
+2. 为什么说“最小权限”是一个随任务阶段变化的动态约束，而不是一次性配置？
+3. 当安全团队要求“所有工具调用都必须人工审批”时，你会如何设计更好的替代方案并论证其安全性？
+</Reflection>
+
+<Exercise title="为一个浏览器 Agent 写威胁模型" level="进阶" time="40 分钟">
+为一个能操作用户浏览器完成“预订机票”的 Agent 建立一页威胁模型：
+
+- 列出三类最危险的不可逆动作；
+- 为每类动作指定权限范围、审批阈值与回滚/补偿方案；
+- 说明网页中的不可信内容如何被标记、隔离，避免影响支付参数；
+- 给出至少三个可自动化验证的安全测试用例。
+</Exercise>
+
+<FurtherReading>
+- [权限、审批与安全边界](topic:agt.harness.permissions)：最小权限、审批、不可信输入与沙箱边界。
+- [工具定义与函数调用](topic:agt.harness.tools)：工具契约与错误分类。
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：不可逆动作的对账与补偿。
+- [评估与可观测性](topic:agt.harness.eval)：安全回归与失败归因。
+</FurtherReading>

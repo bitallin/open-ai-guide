@@ -1,0 +1,16 @@
+---
+import { url } from '../../../lib/knowledge'
+interface Props {
+  src: string
+  alt: string
+  caption?: string
+  width?: number
+  height?: number
+}
+const { src, alt, caption, width, height } = Astro.props
+const resolved = /^(https?:|data:|\/\/)/.test(src) ? src : src.startsWith('/') ? url(src.slice(1)) : src
+---
+<figure class="guide-figure">
+  <img src={resolved} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>

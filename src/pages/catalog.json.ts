@@ -20,6 +20,8 @@ import { careerHref as evalCareerHref, learning as evalLearning, profile as eval
 import { careerHref as alignmentCareerHref, learning as alignmentLearning, profile as alignmentProfile, sections as alignmentCareerSections } from '../lib/careers-alignment'
 import { careerHref as embodiedCareerHref, learning as embodiedLearning, profile as embodiedProfile, sections as embodiedCareerSections } from '../lib/careers-embodied-ai'
 import { careerHref as mathaiCareerHref, learning as mathaiLearning, profile as mathaiProfile, sections as mathaiCareerSections } from '../lib/careers-mathai'
+import { roles } from '../lib/roles'
+import { guideBooks, resolveGuideBook, guideHref, guideBookUid, guidePageUid, type GuideEntryLike } from '../lib/guides'
 
 export async function GET() {
   const report = validateKnowledge()
@@ -28,7 +30,47 @@ export async function GET() {
   const handbookUnits = new Set(
     (await getCollection('handbook', ({ data }) => data.kind === 'unit' && data.status !== 'draft')).map((e) => e.data.uid),
   )
+  const guideCollection = await getCollection('guides', ({ data }) => !data.draft)
+  const guideEntryMap = new Map<string, GuideEntryLike>(guideCollection.map((e) => [e.id, e as unknown as GuideEntryLike]))
+  const guideEntries = roles.flatMap((role) => {
+    const manifest = guideBooks.find((b) => b.role === role.slug)
+    if (!manifest || manifest.status !== 'published') {
+      return [{
+        uid: guideBookUid(role.slug),
+        title: role.title + ' · 岗位指南',
+        href: guideHref(role.slug),
+        kind: '岗位指南',
+        summary: role.summary,
+        aliases: [role.title, role.english, '岗位指南', '参考版'],
+        context: '参考版',
+      }]
+    }
+    const book = resolveGuideBook(manifest, guideEntryMap)
+    return [
+      {
+        uid: guideBookUid(role.slug),
+        title: manifest.bookTitle,
+        href: guideHref(role.slug),
+        kind: '岗位指南',
+        summary: manifest.description,
+        aliases: [role.title, role.english, '岗位指南', '技术书', ...manifest.outcomes.slice(0, 2)],
+        context: role.title,
+        pages: book.pages.length,
+      },
+      ...book.pages.map((page) => ({
+        uid: guidePageUid(role.slug, page.slug),
+        title: page.title,
+        href: page.href,
+        kind: '岗位指南',
+        summary: page.summary,
+        aliases: [page.title],
+        context: `${role.title} · ${page.part.title}`,
+        pages: 1,
+      })),
+    ]
+  })
   const entries = [
+    ...guideEntries,
     ...domains.map((d) => ({
       uid: 'learn.' + d.id,
       title: d.title,

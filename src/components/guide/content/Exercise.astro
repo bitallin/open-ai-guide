@@ -1,0 +1,15 @@
+---
+interface Props {
+  title?: string
+  level?: string
+  time?: string
+}
+const { title = '动手练习', level, time } = Astro.props
+---
+<section class="guide-panel guide-exercise">
+  <p class="guide-panel-label">
+    {title}
+    {(level || time) && <small>{[level, time].filter(Boolean).join(' · ')}</small>}
+  </p>
+  <div class="guide-panel-body"><slot /></div>
+</section>

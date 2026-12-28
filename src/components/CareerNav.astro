@@ -17,6 +17,8 @@ const {
   pathHref = url('paths/pretraining/'),
   pathLabel = '岗位路径卡',
 } = Astro.props
+const roleSlug = Astro.url.pathname.match(/\/careers\/([^/]+)/)?.[1]
+const guideHref = url(roleSlug ? 'guides/' + roleSlug + '/' : 'guides/')
 ---
 
 <div class="career-topline" data-pagefind-ignore>
@@ -25,6 +27,7 @@ const {
   <span>职业指南</span>
   <a class="career-topline-link" href={pathHref}>{pathLabel}</a>
 </div>
+<a class="career-guide-banner" href={guideHref} data-pagefind-ignore>本文是参考手册 · 阅读新版岗位指南 →</a>
 <nav class="career-nav" aria-label="职业指南章节" data-pagefind-ignore>
   {items.map((s) => (
     <a href={href(s.slug)} aria-current={active === s.slug ? 'page' : undefined}>{s.short}</a>

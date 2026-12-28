@@ -1,0 +1,30 @@
+---
+import { resolveAtoms } from '../../lib/guides'
+interface Props {
+  ids: string[]
+}
+const { ids } = Astro.props
+const atoms = resolveAtoms(ids)
+---
+{atoms.length > 0 && (
+  <section class="guide-related" aria-label="关联知识原子" data-pagefind-ignore>
+    <div class="guide-related-head">
+      <p class="guide-related-title">关联知识原子</p>
+      <span>{atoms.length} 条 · 按需深入</span>
+    </div>
+    <ul class="guide-related-list">
+      {atoms.map((atom) => (
+        <li>
+          <a href={atom.href}>
+            <span class="guide-related-kind">{atom.kind === 'topic' ? '主题' : '单元'}</span>
+            <span class="guide-related-main">
+              <strong>{atom.title}</strong>
+              <small>{atom.context}</small>
+            </span>
+            <span class="guide-related-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}

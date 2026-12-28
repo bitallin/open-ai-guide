@@ -216,6 +216,7 @@ export const topicsAll = allTopics
 export const allUnits = allTopics.flatMap((t) =>
   t.units.map((u) => ({ ...u, topic: t, href: t.href + '#' + u.id })),
 )
+export const unitById = new Map(allUnits.map((u) => [u.id, u]))
 export const allBranches = [...branchById.values()]
 
 export function resolveTopicId(id: string): string {

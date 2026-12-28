@@ -1,0 +1,200 @@
+---
+title: 上下文组装与记忆
+summary: 上下文是 Harness 唯一能影响模型的窗口。掌握预算分配、优先级、压缩、工件外置与跨会话记忆交接，避免关键事实被挤掉。
+updated: 2026-12-28
+atoms:
+  - agt.harness.context
+  - agt.harness.context.budget
+  - agt.harness.context.compaction
+  - agt.harness.context.artifacts
+  - agt.harness.context.memory-handoff
+  - agt.harness.loop.budget-control
+outcomes:
+  - 用预算公式规划一次模型调用的上下文
+  - 判断何时压缩、何时外置工件、何时检索记忆
+  - 设计不丢失关键约束的上下文组装流程
+---
+
+<Insight>
+模型只能依据**当前上下文里的内容**推理。上下文不是“把历史全塞进去”，而是一个带硬预算的**选择与打包问题**。
+</Insight>
+
+## 模型能看到什么，由你决定
+
+一个 Agent 做了 20 步操作，每步都产生工具输出，到第 21 步时上下文已经塞满。直接截断最早的消息会丢掉任务约束，直接让模型总结可能漏掉关键数字。更糟的是，模型并不知道自己没看到某条信息——对它来说，没被组装进 prompt 的事实**不存在**。
+
+上游来源通常包括：
+
+- 系统指令与任务契约；
+- 工具 schema（可能本身就很长）；
+- 当前任务状态与未完成子目标；
+- 检索到的事实、文件片段、工具返回；
+- 历史消息与模型之前的计划；
+- 之前会话留下的记忆。
+
+这些内容竞争同一个窗口，而窗口大小满足：
+
+$$
+B_{\text{prompt}} = B_{\text{model}} - R_{\text{output}} - E_{\text{margin}}
+$$
+
+其中 $B_{\text{model}}$ 是模型上下文窗口，$R_{\text{output}}$ 为回答预留的输出预算，$E_{\text{margin}}$ 为 tokenizer 误差与安全余量。真正可分配给输入内容的预算总是小于窗口标称值。
+
+<AtomRef id="agt.harness.context.budget" /> 把这个问题称为上下文预算；核心是**先分配，再填充**，而不是填到爆再补救。
+
+## 上下文组装流水线
+
+```mermaid
+flowchart LR
+  subgraph Sources["来源"]
+    S1["系统指令 / 任务契约"]
+    S2["任务状态机"]
+    S3["工具 schema"]
+    S4["检索结果 / 文件"]
+    S5["历史消息"]
+    S6["长期记忆"]
+  end
+
+  subgraph Pipeline["组装器"]
+    N["规范化与去重"]
+    P["优先级打分"]
+    C{"是否超预算？"}
+    K["压缩 / 摘要"]
+    A["外置工件引用"]
+    F["按预算打包"]
+  end
+
+  S1 --> N
+  S2 --> N
+  S3 --> N
+  S4 --> N
+  S5 --> N
+  S6 --> N
+  N --> P --> C
+  C -->|"否"| F
+  C -->|"是"| K --> C
+  C -->|"仍超"| A --> F
+  F --> LLM["模型调用"]
+  LLM -->|"新输出"| Store["事件日志 / 工件存储"]
+  Store -->|"下一步引用"| S5
+  Store -->|"跨会话"| S6
+```
+
+每次组装至少做四件事：
+
+1. **保留不可丢失层**：任务目标、硬约束、安全策略、当前未决动作；
+2. **按证据价值排序**：最近的工具结果、与当前子目标相关的检索片段优先；
+3. **压缩可丢弃层**：把长历史折叠为带出处的摘要，明确标出被压缩的范围；
+4. **外置大对象**：完整文件、日志和长表格存入工件存储，只把路径、摘要和按需读取方式放进上下文。
+
+<Example title="一次预算分配">
+假设输入预算 $B_{\text{prompt}} = 24{,}000$ token，可以按固定上限 + 弹性池分配：
+
+| 区块 | 上限 | 策略 |
+| --- | ---: | --- |
+| 系统指令与策略 | 2,000 | 固定保留，不压缩 |
+| 工具 schema | 4,000 | 按任务筛选；低频工具延迟加载 |
+| 任务状态与当前目标 | 2,000 | 固定保留，结构化输出 |
+| 检索与工具观察 | 10,000 | 按相关性与新鲜度排序，超限时摘要或外置 |
+| 历史对话摘要 | 6,000 | 超限时滚动摘要，保留时间线与出处 |
+| 输出预留 $R_{\text{output}}$ | 4,000 | 不参与输入打包 |
+
+这里的关键不是数字本身，而是**每一层都有明确的丢弃规则和保留理由**。如果所有内容共用一个“满了就截断”的策略，最早被删的往往是任务约束。
+</Example>
+
+## 压缩、工件与记忆的边界
+
+三个词经常混用，但它们解决的问题不同：
+
+| 概念 | 生命周期 | 解决的问题 | 常见失败 |
+| --- | --- | --- | --- |
+| 上下文 | 单次模型调用 | 模型此刻看到什么 | 关键事实被挤掉、格式噪声 |
+| 压缩 / 摘要 | 单次调用或单轮内 | 在预算内保留语义 | 丢失精确数字与条件、摘要失真 |
+| 记忆 | 跨轮、跨会话 | 接续偏好、结论与未完成事项 | 记住过期信息、无法追溯来源 |
+| 工件 / 工作区 | 跨多次调用 | 保存大对象与可编辑状态 | 引用失效、并发修改冲突 |
+
+<Term term="工件（Artifact）" def="放在上下文之外、带版本与指针的大对象，例如完整文件、长日志、diff 或生成产物；模型通过路径或 ID 按需读取。" atom="agt.harness.context.artifacts" /> 强调的是把文件、长日志、diff 等大对象放在外部存储，上下文只保留**指针 + 摘要 + 版本**。这样模型可以按需读取，而不是一次性复制全部内容。
+
+<AtomRef id="agt.harness.context.compaction" /> 讨论压缩触发条件与保留策略。一个可操作的经验法则是：
+
+- 当某类区块占用超过预算的 60% 且下一轮还要继续时触发压缩；
+- 压缩必须保留：任务目标、已确认事实、未决动作、失败过的方案；
+- 每次压缩记录“压缩自哪段事件、由哪个模型版本生成”，便于归因。
+
+<Disclosure title="展开：什么是 context rot，为什么它会悄悄降低质量？" hint="经验观察">
+随着上下文变长、内容重复或噪声增多，模型对其中关键信息的利用效率可能下降——即使窗口还没满，答案质量也会变差。工程上的应对不是单纯扩大窗口，而是**控制密度**：去掉重复、把长输出结构化、把不相关检索结果移出上下文，并用评估集验证压缩策略没有伤害成功率。
+</Disclosure>
+
+## 一个最小的上下文组装器
+
+```python
+def build_context(task, state, tools, memory, *, budget=24_000):
+    must = [
+        ("system", SYSTEM_PROMPT),
+        ("task", render_task(task, state)),
+        ("state", render_state(state)),
+    ]
+    optional = [
+        ("tools", render_tools(tools)),
+        ("observations", render_observations(state.recent_observations)),
+        ("history", render_summary(state.history_summary)),
+        ("memory", render_memory(memory)),
+    ]
+
+    # 1. 固定层：任何情况下都不能被丢掉
+    used = sum(count_tokens(role, text) for role, text in must)
+    remaining = budget - used
+    if remaining < 0:
+        raise BudgetError("must-keep context exceeds prompt budget")
+
+    # 2. 弹性层：按优先级填充；超预算的块做压缩或外置
+    packed = list(must)
+    for role, text in sorted(optional, key=lambda item: priority(item[0]), reverse=True):
+        tokens = count_tokens(role, text)
+        if tokens <= remaining:
+            packed.append((role, text))
+            remaining -= tokens
+        elif role in ("tools", "observations"):
+            stub = externalize_and_summarize(role, text)   # 写工件，返回指针 + 摘要
+            stub_tokens = count_tokens(role, stub)
+            if stub_tokens <= remaining:
+                packed.append((role, stub))
+                remaining -= stub_tokens
+        # 其余块直接省略，并在状态里记录省略原因
+    return packed
+```
+
+注意函数最后没有“硬截断整个字符串”的兜底；**按块决策**才能保证不会截断在一句话中间，也不会静默丢掉任务约束。
+
+## 常见误区
+
+<Warning>
+
+- **只按时间窗口截断。** 最早的消息可能包含原始任务和硬约束；截断前必须知道哪层不可丢。
+- **把摘要当原文。** 摘要适合保留脉络，但金额、ID、版本号、路径等精确事实应保留原值或出处。
+- **把所有检索结果都放进去。** 不相关片段不仅浪费预算，还会干扰模型注意力；检索后要有重排和裁剪。
+- **上下文缓存配置与内容策略脱节。** 如果提示前缀每次都在变，缓存命中率会很低；稳定的系统前缀与工具定义分离，有助于缓存复用。
+
+</Warning>
+
+<Reflection>
+1. 如果任务约束在第 1 轮被压缩掉了，后面模型一直按错误目标执行，是上下文问题还是循环问题？你会在哪一层加断言？
+2. 为什么“工件指针 + 摘要”通常比“把完整文件放上下文”更好？什么情况下反而不适合外置？
+3. 跨会话记忆应该如何防止把一次错误推断永久保存下来？
+</Reflection>
+
+<Exercise title="为一个代码修复 Agent 设计上下文策略" level="进阶" time="30 分钟">
+给定一个在仓库里修 bug 的 Agent：
+
+- 它需要长期保留：任务描述、相关 issue、已修改文件列表、测试命令与最近失败；
+- 它可能产出：长测试日志、完整文件内容、多个候选补丁。
+
+请写出你的上下文分层、每层预算上限，以及当测试日志超过上限时的处理流程（摘要什么、外置什么、如何引用）。
+</Exercise>
+
+<FurtherReading>
+- [上下文管理、压缩与工件](topic:agt.harness.context)：预算、压缩、工件、记忆交接与缓存。
+- [Agent Loop 与状态机](topic:agt.harness.loop)：把上下文预算接入循环终止条件。
+- [评估与可观测性](topic:agt.harness.eval)：如何验证上下文策略没有损害成功率。
+- [上下文压缩与工件](unit:agt.harness.context.compaction)：压缩策略与回归测试。
+</FurtherReading>

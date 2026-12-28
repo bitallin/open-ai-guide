@@ -1,0 +1,219 @@
+---
+title: Tool 系统与工具契约
+summary: 工具不是函数列表，而是模型与真实世界之间的契约。学习 schema、错误分类、幂等、超时、权限与工具网关设计。
+updated: 2026-12-28
+atoms:
+  - agt.harness.tools
+  - agt.harness.tools.schema
+  - agt.harness.tools.errors
+  - agt.harness.protocols
+  - agt.harness.loop.side-effects
+outcomes:
+  - 写出包含失败语义与幂等键的工具契约
+  - 区分校验错误、瞬态错误、冲突错误与永久错误
+  - 设计一个统一校验、权限与截断的工具网关
+---
+
+<Insight>
+一个可靠的 Tool 系统，不是“把公司 API 都暴露给模型”，而是**用契约约束模型能做什么、做错了会怎样、副作用如何被约束**。
+</Insight>
+
+## 工具调用是一个有副作用的协议
+
+很多团队把工具定义成“函数名 + 参数 schema”，然后直接把函数暴露给模型。这在演示里没问题，到了生产环境就会暴露一批隐藏问题：
+
+- 模型把金额写成字符串，工具在运行时才炸；
+- 工具抛出的原生异常没有分类，模型看到一段 stack trace，反而开始乱猜；
+- 查询工具返回几 MB JSON，一轮就把上下文塞满；
+- 写操作没有幂等键，超时重试就重复执行；
+- 只读工具和删除数据库的工具拥有相同的权限。
+
+一个完整的工具契约应该同时描述**输入、输出、失败与副作用**：
+
+| 契约字段 | 要回答的问题 | 示例 |
+| --- | --- | --- |
+| `name` / `description` | 模型何时应该用它？ | `issue_refund`：对已支付订单发起退款 |
+| `input_schema` | 参数类型、范围、必填与格式 | `order_id: string`、`amount: number > 0` |
+| `output_schema` | 成功时返回什么，如何截断 | `refund_id`, `status`, `amount` |
+| `error_codes` | 失败如何分类、哪些可重试 | `validation_error`, `rate_limited`, `outcome_unknown` |
+| `side_effect` | 是否修改外部状态 | `none` / `reversible` / `irreversible` |
+| `idempotency` | 重复调用如何处理 | 幂等键 = `(order_id, action_id)` |
+| `timeout` | 最大执行时间与超时后的语义 | 15s；超时返回 `outcome_unknown` |
+| `permission` | 需要什么能力范围与审批 | `refund:issue`，金额 > 500 需人工批准 |
+| `version` | schema 变更如何兼容 | 工具版本与参数版本显式记录 |
+
+<AtomRef id="agt.harness.tools.schema" /> 说明了 schema 设计、调用解析与参数校验的细节；这里先从系统层面看工具网关。
+
+## 工具调用链路
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant M as 模型
+    participant G as 工具网关
+    participant P as 策略 / 审批
+    participant S as 沙箱 / 外部服务
+    participant L as 事件日志
+
+    M->>G: tool_call(name, arguments, call_id)
+    G->>G: 解析 JSON + 校验 schema + 规范化参数
+    alt 参数不合法
+        G-->>M: validation_error（附修正提示）
+    else 参数合法
+        G->>P: 权限与风险检查
+        alt 需要审批
+            P->>P: 请求人工确认
+            P-->>G: approved / denied
+        end
+        P-->>G: allow / deny
+        G->>S: 执行（携带幂等键、超时）
+        S-->>G: result | error | timeout
+        G->>G: 错误分类 + 输出截断 + 结构化
+        G->>L: 记录事件（请求、结果、耗时、策略）
+        G-->>M: observation
+    end
+```
+
+网关位于模型和真实执行之间，承担四类职责：
+
+1. **校验**：schema、业务约束、参数大小与路径白名单；
+2. **安全**：权限、审批、沙箱与凭据隔离；
+3. **语义**：错误分类、超时语义、幂等与重放保护；
+4. **可观测**：事件日志、耗时、成本与失败归因。
+
+## 错误分类：可重试与不可重试
+
+<Compare caption="同样是“失败”，恢复策略完全不同">
+<CompareSide title="可重试错误">
+
+**瞬态失败**：限流、网络抖动、临时不可用、锁超时。  
+处理：指数退避重试，受最大次数与总预算约束。
+
+</CompareSide>
+<CompareSide title="不可重试错误">
+
+**确定性失败**：参数非法、权限拒绝、对象不存在、业务规则冲突。  
+处理：不要原样重试；把明确原因回填给模型或升级。
+
+</CompareSide>
+</Compare>
+
+还有一种最容易被忽略的类型：**结果未知（`outcome_unknown`）**。比如写操作超时，你无法确认它是否已经生效。此时重试可能造成重复副作用；正确做法是先按 <Term term="幂等键" def="标识一次逻辑动作的稳定键（例如 order_id + action_id）。同一个键重复执行只能产生一次副作用，并可查询动作结果。" atom="agt.harness.recovery.idempotency" /> 或业务 ID 对账，再决定是否重试。
+
+建议网关统一输出稳定的错误结构，而不是把任意异常文本塞给模型：
+
+```ts
+type ToolError = {
+  code:
+    | 'validation_error'       // 参数不符合 schema 或业务约束：模型可修正
+    | 'permission_denied'      // 策略拒绝：重试无意义
+    | 'rate_limited'           // 瞬态：可退避重试
+    | 'transient_unavailable'  // 瞬态：可退避重试
+    | 'conflict'               // 状态冲突：先读取最新状态再决定
+    | 'outcome_unknown'        // 超时/连接中断且副作用未知：先对账
+    | 'permanent_error'        // 确定性失败：升级或返回业务错误
+  message: string;             // 面向模型的可行动说明，不回传堆栈
+  retryable: boolean;
+  details?: Record<string, unknown>;
+  action_id?: string;          // 写操作必须携带，用于对账
+}
+```
+
+<AtomRef id="agt.harness.tools.errors" /> 进一步讨论了错误文本如何影响模型修复行为，以及哪些错误应当暴露给模型。
+
+## 可靠性的乘法效应
+
+假设一个任务必须依次成功调用 $n$ 个工具，单次调用可靠度为 $p_i$，且每一步没有重试或补偿，则任务一次通过的上界为：
+
+$$
+P(\text{success}) \le \prod_{i=1}^{n} p_i
+$$
+
+如果 $n=8$，每个工具可靠度都是 $0.95$，整体成功率只有 $0.95^8 \approx 66\%$。这就是为什么“每个工具看起来都很可靠”不等于“任务可靠”。
+
+对可幂等重试的工具，单步在最多 $k$ 次尝试后的成功概率为：
+
+$$
+p_i^{\text{eff}} = 1 - (1 - p_i)^k
+$$
+
+把 $p_i = 0.9$、$k = 3$ 代入得到 $p_i^{\text{eff}} = 0.999$；但如果工具**不可幂等**，这条公式不成立，因为重试可能带来重复副作用。因此，**幂等设计本身就在提高可用的可靠性上限**。
+
+<Example title="给 issue_refund 写契约">
+```yaml
+name: issue_refund
+description: 对已支付订单发起一次退款。仅当订单状态为 paid 且未全额退款时使用。
+input_schema:
+  type: object
+  required: [order_id, amount, reason]
+  properties:
+    order_id: { type: string, pattern: "^ord_[a-z0-9]{8,}$" }
+    amount: { type: number, exclusiveMinimum: 0 }
+    reason: { type: string, enum: [damaged, missing, duplicate, other] }
+    action_id: { type: string, description: "幂等键，由 Harness 生成" }
+output_schema:
+  type: object
+  properties:
+    refund_id: { type: string }
+    status: { type: string, enum: [succeeded, pending, rejected] }
+side_effect: irreversible
+idempotency:
+  key: [order_id, action_id]
+  window: 24h
+timeout:
+  seconds: 15
+  on_timeout: outcome_unknown
+permission:
+  scope: refund:issue
+  approval: { threshold: 500, currency: CNY }
+```
+
+注意 `action_id` 的来源：**由 Harness 生成并持久化**，而不是让模型每次重新编一个。这样无论重试多少次、是否崩溃恢复，同一个逻辑动作都有同一个幂等键。
+</Example>
+
+## 输出也要设计
+
+模型看到的不是数据库，而是网关整理后的 observation。输出设计不好，会造成新的失败模式：
+
+- **截断与摘要**：列表类输出只返回必要字段与前 N 条，并明确“还有多少条未显示”；
+- **不要返回不可信 HTML/脚本**：渲染层或模型看到的都应是规范化文本；
+- **成功也要简洁**：大段 JSON 会挤掉上下文，必要时把完整结果存为工件，只把引用与摘要给模型；
+- **保持稳定字段名**：工具版本变化时，模型依赖的字段语义不能漂移。
+
+<Tip title="工具检索与数量">
+当工具数量超过几十个时，“把所有工具 schema 都塞进上下文”会迅速占满预算并降低选择准确率。可以按任务类型分组、按需检索工具，或者把低频工具做成二级菜单；相关讨论见 <AtomRef id="agt.harness.tools" />。
+</Tip>
+
+## 常见误区
+
+<Warning>
+
+- **把原始异常直接给模型。** 堆栈信息既占上下文，又可能泄露内部路径与密钥；应映射为稳定的错误码与可行动说明。
+- **所有工具共用一个“万能执行器”。** 参数校验、权限和幂等全都缺失，等于把系统边界交给了模型。
+- **只给写操作加超时，不给幂等。** 超时只是告诉你“不知道发生了什么”，幂等键才是让重试安全的关键。
+- **权限永久给满。** 不同工具、不同参数风险不同，审批应对齐风险而不是一刀切。
+
+</Warning>
+
+<Reflection>
+1. 为什么 `action_id` 应该由 Harness 生成，而不是由模型生成？如果由模型生成会出现什么情况？
+2. 一个 `read_file` 工具是不是一定安全？请列出至少两种仍然需要限制的场景。
+3. 当工具输出过长时，如何平衡“保留足够信息”与“不挤占上下文”？有什么可验证的判定标准？
+</Reflection>
+
+<Exercise title="为只读工具和写工具分别设计错误处理" level="进阶" time="30 分钟">
+为一个“发送通知邮件”的工具写完整契约，至少覆盖：
+
+- 参数校验失败时给模型什么消息；
+- 邮件服务超时时如何返回 `outcome_unknown`；
+- 幂等键如何防止同一通知重复发送；
+- 高风险参数（例如一次群发超过 100 人）如何触发审批；
+- 成功时模型需要看到哪些最小字段。
+</Exercise>
+
+<FurtherReading>
+- [工具定义与函数调用](topic:agt.harness.tools)：schema、解析、错误处理与工具检索。
+- [工具协议与互操作](topic:agt.harness.protocols)：MCP、A2A、Skills 与 function calling 的边界。
+- [权限、审批与安全边界](topic:agt.harness.permissions)：把工具契约接到最小权限与审批。
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：动作 ID、事件日志与未决动作对账。
+</FurtherReading>

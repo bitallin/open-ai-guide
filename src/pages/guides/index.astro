@@ -1,0 +1,100 @@
+---
+import GuideShell from '../../components/guide/GuideShell.astro'
+import { roles } from '../../lib/roles'
+import { guideBookByRole, guideHref } from '../../lib/guides'
+import { url } from '../../lib/knowledge'
+
+const books = roles
+  .map((role) => {
+    const book = guideBookByRole.get(role.slug)
+    const pages = book ? book.parts.flatMap((p) => p.chapters.flatMap((c) => c.pages)) : []
+    return { role, book, pageCount: pages.length }
+  })
+  .sort((a, b) => Number(Boolean(b.book)) - Number(Boolean(a.book)) || a.role.order - b.role.order)
+const ready = books.filter((b) => b.book).length
+const totalPages = books.reduce((n, b) => n + b.pageCount, 0)
+---
+
+<GuideShell title="岗位指南" description="像读一本技术书一样，系统学习一个岗位。从入门到专家，按目录连续阅读。">
+  <div class="guides-library-page">
+    <header class="guides-library-head">
+      <p class="eyebrow">Guides · 岗位技术书</p>
+      <h1>岗位指南</h1>
+      <p class="guides-library-lead">
+        选择你想成为的工程师。每本指南都是一本可以顺着目录连续读下去的技术书：先建立岗位全景，再理解核心机制，最后完成实战与评估。
+      </p>
+      <div class="guides-library-meta">
+        <span><strong>{roles.length}</strong> 个岗位</span>
+        <span><strong>{ready}</strong> 本已上线</span>
+        <span><strong>{totalPages}</strong> 篇正文</span>
+        <span>配套 {`知识地图 / 原子知识 / 面试与研究方法`}</span>
+      </div>
+    </header>
+
+    <section class="guides-library-list" aria-label="全部岗位指南">
+      <div class="guides-list-head">
+        <h2>全部岗位</h2>
+        <p>已上线指南可直接按目录阅读；其他岗位先提供参考版，正文会按同一规范陆续补齐。</p>
+      </div>
+      <ol class="guide-book-list">
+        {books.map(({ role, book, pageCount }) => {
+          const first = book?.parts[0]?.chapters[0]?.pages[0]
+          const firstHref = first ? guideHref(role.slug, first) : guideHref(role.slug)
+          const pageData = book
+            ? JSON.stringify(
+                book.parts.flatMap((p) => p.chapters.flatMap((c) => c.pages)).map((slug) => ({ slug, href: guideHref(role.slug, slug) })),
+              )
+            : ''
+          return (
+            <li class:list={['guide-book-row', { ready: Boolean(book) }]} data-guide-book={role.slug}>
+              <a class="guide-book-link" href={guideHref(role.slug)}>
+                <span class="guide-book-no">{String(role.order).padStart(2, '0')}</span>
+                <span class="guide-book-copy">
+                  <span class="guide-book-heading">
+                    <strong>{role.title}</strong>
+                    <span class:list={['guide-book-state', { muted: !book }]}>{book ? '可阅读' : '参考版'}</span>
+                  </span>
+                  <span class="guide-book-english">{role.english}</span>
+                  <span class="guide-book-tagline">{role.tagline}</span>
+                </span>
+                <span class="guide-book-side">
+                  <span class="guide-book-meta">{book ? `${pageCount} 篇` : '正文编写中'}</span>
+                  <span class="guide-book-arrow" aria-hidden="true">→</span>
+                </span>
+              </a>
+              {book && (
+                <div class="guide-book-progress" data-guide-progress data-total={pageCount}>
+                  <div class="guide-progress-bar"><i data-guide-progress-bar></i></div>
+                  <span class="guide-book-progress-text" data-guide-progress-text>未开始</span>
+                  <a
+                    class="guide-book-start"
+                    href={firstHref}
+                    data-guide-continue
+                    data-role={role.slug}
+                    data-pages={pageData}
+                  >
+                    <span data-guide-continue-label>开始阅读</span>
+                    <span aria-hidden="true">→</span>
+                  </a>
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+
+    <section class="guides-library-foot">
+      <div>
+        <h2>如何阅读</h2>
+        <p>从左侧目录按顺序阅读即可；每篇结尾都有下一篇。读完的文章会自动记录在本机，下次可从“继续阅读”接着读。</p>
+      </div>
+      <div class="guides-library-links" data-pagefind-ignore>
+        <a href={url('learn/')}>知识地图 <span aria-hidden="true">→</span></a>
+        <a href={url('storylines/')}>技术演进 <span aria-hidden="true">→</span></a>
+        <a href={url('practice/')}>工程实践 <span aria-hidden="true">→</span></a>
+        <a href={url('resources/')}>研究资料 <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </div>
+</GuideShell>

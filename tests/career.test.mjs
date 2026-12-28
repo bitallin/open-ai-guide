@@ -110,14 +110,14 @@ test('frontier covers current themes with evidence, open questions and capabilit
 
 test('career guide pages are built, accessible and expose all sections', (t) => {
   if (!existsSync('dist/careers/index.html')) return t.skip('dist not built')
-  const pages = ['careers', ...sections.map((s) => 'careers/pretraining-engineer/' + (s.slug ? s.slug + '/' : ''))]
+  const pages = [...sections.map((s) => 'careers/pretraining-engineer/' + (s.slug ? s.slug + '/' : ''))]
   for (const p of pages) {
     const file = 'dist/' + p + (p.endsWith('/') ? '' : '/') + 'index.html'
     const html = readFileSync(file, 'utf8')
     const $ = load(html)
     assert.equal($('h1').length, 1, p + ' h1')
     if (p.startsWith('careers/pretraining-engineer')) assert.equal($('.career-nav a').length, sections.length, p + ' nav')
-    assert.ok($('main').text().length > (p === 'careers' ? 900 : 1500), p + ' content')
+    assert.ok($('main').text().length > 1500, p + ' content')
     assert.equal($('.katex-error').length, 0, p + ' katex')
     assert.ok(!$('main').text().includes('undefined'), p + ' undefined')
     assert.ok(!$('main').text().includes('[object Object]'), p + ' object')

@@ -6,6 +6,7 @@
 
 | 目的 | 源文件 | 自动更新范围 |
 | --- | --- | --- |
+| 编写岗位指南 | [src/content/guides](src/content/guides/)、[books.json](src/data/guides/books.json) | 岗位指南库、岗位落地页、文章页、目录、上下篇、阅读进度、搜索与指南测试 |
 | 修改知识树（领域、方向、主题、单元、先修/关联、来源、状态） | [knowledge/domains](src/data/knowledge/domains/) | 知识地图、领域页、主题页、先修图、岗位路径先修闭包、搜索、覆盖报告 |
 | 修改技术演进主线 | [storylines.json](src/data/knowledge/storylines.json) | 技术演进列表与详情、主题页相关主线、搜索 |
 | 修改岗位学习路径 | [paths.json](src/data/knowledge/paths.json) | 岗位路径列表与详情、搜索、覆盖报告、学习记录 |
@@ -38,6 +39,18 @@ npm run preview
 ```
 
 有可用 Chromium 时可通过环境变量 `CHROMIUM_PATH` 指向可执行文件。浏览器测试自行启动和关闭 Astro 预览，截图保存在忽略的 `output/playwright/`。GitHub Pages 项目路径复验时，分别设置 `SITE_URL=https://bitallin.github.io` 与 `BASE_PATH=/open-ai-guide/`，根路径和项目路径都要验证。
+
+## 岗位指南（Guide）维护
+
+岗位指南是网站核心学习入口：每个岗位一本在线技术书，按「岗位 → 篇 → 章 → 页」组织，读者按左侧目录连续阅读。完整规范见 [docs/design/34-guide-system.md](docs/design/34-guide-system.md) 与 [src/content/guides/README.md](src/content/guides/README.md)。
+
+- **新增岗位/章节/文章**：主要在 `src/data/guides/books.json` 登记结构，并在 `src/content/guides/<role>/<slug>.mdx` 编写正文，不需要新增页面或组件。
+- **Frontmatter**：`title`、`summary`、`updated`、`atoms`（必须是已存在的主题或知识单元 ID）、可选 `outcomes`；`atoms` 与文末关联原子、稳定 ID 自动对齐。
+- **写作模板**：开头 `Insight` 给结论；正文用具体场景/最小示例/代码/公式/图展开；用 `Warning`/`Compare` 写误区与边界；结尾给 `Reflection`/`Exercise` 与 `FurtherReading`。术语用 `Term`、原子用 `AtomRef` 渐进披露，不复制原子正文。
+- **组件与语法**：支持 MDX、Expressive Code 代码高亮与复制、KaTeX 公式、Mermaid（围栏代码块）、`Figure` 图片、表格、`Compare`、`Disclosure`、`Quote` 等；清单见内容目录 README。
+- **导航与进度**：目录顺序完全由 `books.json` 决定；阅读进度写入 `localStorage['guide.progress.v1']` 的 `reading` 字段，兼容旧 `saved/passed/selected` 数据。不要更改存储键名或破坏旧记录解码。
+- **迁移规则**：`/guides/` 是核心入口；`/careers/<role>/*` 与 `/paths/*` 保留为参考手册/路线参考；`/careers/` 重定向到 `/guides/`。不要在指南正文中写死不符部署 base 的根路径链接，使用 `/guides/...`、`topic:`、`unit:` 或组件生成链接。
+- **验收**：修改后运行 `npm run guide:check` 与 `npm test`；浏览器交互与窄屏/深色检查运行 `npm run test:browser`。
 
 ## 知识数据契约
 

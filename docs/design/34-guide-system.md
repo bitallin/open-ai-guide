@@ -1,0 +1,233 @@
+# 34 · 岗位指南（Guide）系统
+
+评审入口：[README](../../README.md) · 维护契约：[CONTRIBUTING](../../CONTRIBUTING.md) · 内容规范：[src/content/guides/README.md](../../src/content/guides/README.md)
+
+更新于 2026-12-28 · 状态：通用系统完成，Agent Harness 工程师样板上线（8 篇）
+
+## 1. 目标与问题
+
+旧站的岗位页面按「岗位全景 / 能力模型 / 知识树 / 演进 / 先修图 / 路线 / 矩阵 / 成果 / 面试 / 前沿 / 证据」十一个并列 tab 组织。这套结构适合查阅与审计，却把第一次进入的读者直接暴露在 8k–24k 字符的密集表格与数百个链接前：没有阅读顺序，没有叙事，也没有明确的「下一步」。
+
+本次重构把岗位学习入口改为**在线技术书**形态：
+
+> 用户选择一个岗位后，按左侧目录顺序持续阅读；每个岗位拥有独立的书、目录、章节、正文、阅读进度与阅读上下文；细粒度知识留在原子层，按需链接。
+
+核心原则：**让复杂性留在内容管理与参考层，把简洁、连续、可验证的阅读体验呈现给读者。**
+
+## 2. 调研结论
+
+| 参考 | 观察 | 采用 |
+| --- | --- | --- |
+| [Harness Engineering Guide](https://harness-guide.com/zh/guide/what-is-harness/) | 单页一个概念；固定左侧分组目录；核心结论 / 最小例子 / 对比表 / 常见误区 / 延伸阅读；底部连续下一篇 | 单篇 800–2500 字；左侧分层目录；统一阅读模板；上一篇 / 下一篇 |
+| [Diátaxis](https://diataxis.fr/) | 教程、指南、参考、解释是四种不同文体，混在一起会让读者不知道从何读起 | Guide 层承担 Linear Learning；能力矩阵、知识树、先修、面试、证据保留为 Reference 层 |
+| [The Rust Book](https://doc.rust-lang.org/book/) | 章节按学习顺序编排，每章有明确收益与练习，侧栏显示全书上下文 | 岗位 → 篇 → 章 → 页 的目录；每篇给出学习成果与练习 |
+| [MDN Learn](https://developer.mozilla.org/en-US/docs/Learn_web_development) | 以任务与渐进式示例组织学习路径，先可运行再解释原理 | 每篇至少一个可运行/可推演的例子；术语、原子、深入推导按需展开 |
+| 技术文档阅读体验实践 | 控制行长与行高、稳定的三级导航、键盘可达、主题一致、减少装饰性卡片噪音 | 正文 700px 阅读宽度、约 1.88 行高；左目录 + 正文 + 右侧本页目录；移动端抽屉目录；深浅色一致 |
+
+现有 [07-content.md](07-content.md) 早已引入 Diátaxis 与「内容实体 / 文体 / 站点入口」分离，但岗位页实际落地偏重参考与解释。本次重新补齐**学习导向（learning-oriented）**的 Guide 层，并保留既有资产的唯一事实来源。
+
+## 3. 信息架构
+
+### 3.1 统一入口
+
+```text
+岗位指南 /guides/                 16 个岗位的指南库（核心入口）
+  └─ /guides/<role>/              岗位技术书：导读 / 封面 + 完整目录 + 开始/继续阅读
+       └─ /guides/<role>/<page>/  文章页：左目录 · 正文 · 右页内目录 · 上下篇
+```
+
+- 顶部主导航收敛为：**岗位指南 / 知识地图 / 技术演进 / 工程实践 / 研究资料 / 使用指南**。
+- 原 `/paths/` 保留为「学习路线与先修知识参考」；原 `/careers/<role>/*` 保留为「参考手册」（岗位全景、能力模型、知识树、学习路线、矩阵、面试、前沿、证据），并可从未上线岗位的 `/guides/<role>/` 进入。
+- `/careers/` 首页重定向到 `/guides/`；旧参考页面顶部显示「本文是参考手册 · 阅读新版岗位指南」提示。
+- 未开始正文建设的岗位拥有统一的「参考版」落地页：说明本书编写中，并给出推荐参考顺序与全部分节入口，不出现空白页或假章节。
+
+### 3.2 三层职责
+
+| 层 | 路径 | 回答的问题 | 维护方式 |
+| --- | --- | --- | --- |
+| Guide 学习层 | `/guides/` | 我先学什么、为什么、怎么理解、如何练 | 内容文件 `src/content/guides/` + 清单 `src/data/guides/books.json` |
+| Reference 参考层 | `/careers/<role>/*`、`/paths/` | 能力、先修、知识树、面试、证据的完整口径 | 既有结构化数据与 `careers-*.ts` 模块 |
+| Atom 原子层 | `/learn/`、handbook | 某个知识点的精确定义、推导、来源 | `src/data/knowledge/` + `src/content/handbook/` |
+
+正文与展示解耦：新增岗位指南、篇、章、页只需要修改 `books.json` 与新增 `.mdx` 文件，不需要新增 Astro 页面或组件。
+
+## 4. 内容模型
+
+### 4.1 清单：`src/data/guides/books.json`
+
+```json
+{
+  "role": "agent-harness-engineer",
+  "title": "Agent Harness 工程师",
+  "bookTitle": "成为 Agent Harness 工程师",
+  "subtitle": "把模型能力变成可靠、可恢复、可验证的 Agent 执行层",
+  "description": "...",
+  "status": "published",
+  "updated": "2026-12-28",
+  "outcomes": ["读完这本书你将能够……"],
+  "parts": [
+    {
+      "id": "core",
+      "title": "核心概念",
+      "description": "……",
+      "chapters": [
+        {
+          "id": "loop-and-tools",
+          "title": "控制循环与工具",
+          "pages": ["agentic-loop", "tool-system"]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- 层级：**岗位（book）→ 篇（part）→ 章（chapter）→ 页（page）**；页数量与层级可自由扩展。
+- `status: published` 时，清单列出的页必须全部存在；`draft` 页不会被清单引用或被构建过滤。
+- 页面顺序沿 manifest 展开为全局线性顺序，自动生成上一篇 / 下一篇。
+
+### 4.2 页面：`src/content/guides/<role>/<slug>.mdx`
+
+```yaml
+---
+title: Agentic Loop 与控制语义
+summary: 单句摘要，显示在文章头部与目录中
+updated: 2026-12-28
+atoms: [agt.harness.loop, agt.harness.loop.state-machine]
+outcomes:
+  - 画出带工具分支与异常分支的状态机
+---
+```
+
+- 集合定义在 `src/content.config.ts` 的 `guides` collection，使用 glob loader 与 zod schema 校验必填字段。
+- `atoms` 必须是 `src/data/knowledge/` 中存在的主题或知识单元 ID；解析失败会阻止构建，并显示在文章底部「关联知识原子」。
+- 阅读时长由正文自动估算（去除代码后按 420 字符/分钟），无需手工维护。
+
+### 4.3 支持的写作能力
+
+| 能力 | 语法 / 组件 | 实现 |
+| --- | --- | --- |
+| Markdown / MDX | `.mdx` 文件 + 组件 | `@astrojs/mdx` 通过 Starlight 集成 + `render()` |
+| 代码高亮 | 围栏代码块（含语言标签） | Starlight Expressive Code（双主题）+ 内置复制按钮与反馈 |
+| 数学公式 | `$...$` / `$$...$$` | Astro markdown processor：`remark-math` + `rehype-katex` |
+| Mermaid | ```` ```mermaid ```` 围栏，或 `<Mermaid chart="..." />` | `guide-ui.ts` 提取源码后按需动态 `import('mermaid')` 渲染；主题切换重绘 |
+| 图片 | `<Figure src="/guides/xxx.svg" alt="..." caption="..." />` | 自动处理部署 base，懒加载 |
+| 表格 / 引用 | 标准 Markdown 表格、`blockquote` 或 `<Quote source="...">` | 响应式横向滚动与自定义排版 |
+| 核心洞察 | `<Insight>` | 强调左边框与主题 tint |
+| 提示 / 说明 / 警告 | `<Tip>`、`<Note>`、`<Warning>`、`<Callout type="...">` | 语义化 callout 变体 |
+| 示例 | `<Example title="...">` | 浅背景示例块 |
+| 对比 | `<Compare caption="..."><CompareSide title="...">...</CompareSide></Compare>` | 两栏对照，窄屏单列 |
+| 折叠内容 | `<Disclosure title="..." hint="...">` | 原生 `<details>` |
+| 思考题 / 练习 | `<Reflection>` / `<Exercise title="..." level="..." time="...">` | 面板化输出 |
+| 术语 / 原子渐进披露 | `<Term term="..." def="..." atom="..." />` / `<AtomRef id="..." />` | 内联按钮 + 定位浮层；不离开当前阅读上下文 |
+| 延伸阅读 | `<FurtherReading>` + `topic:` / `unit:` / 外链 | `rehype-theory-links` 自动处理部署 base 与稳定 ID |
+| 关联原子 | 页面 `atoms` frontmatter 自动渲染 | `RelatedAtoms.astro` |
+
+正文内全部站内路径由 `rehype-theory-links` 统一加部署 base，支持根路径构建与 GitHub Pages 项目路径构建。
+
+## 5. 阅读界面
+
+### 5.1 布局
+
+- **左侧**：岗位切换下拉（16 岗位，可阅读/参考状态）、分层目录（篇可折叠 → 章 → 页）、当前页高亮与已读勾选、阅读进度条、参考手册折叠入口、全部岗位返回。
+- **中间**：最大 700px 的正文栏；面包屑、篇/章标识、标题、摘要、篇数/时长/更新时间/收藏、学习成果、正文、关联原子、上一篇/下一篇。
+- **右侧**：本页目录（h2/h3）滚动高亮 + 阅读位置百分比与进度条；宽度不足自动隐藏。
+- **移动端（≤1080px）**：左侧目录变为抽屉（顶部「目录」按钮 + 遮罩 + Esc 关闭），右侧目录隐藏，正文单列，Mermaid/代码/表格内部横向滚动，页面不产生整体横向溢出。
+
+### 5.2 状态与交互
+
+- **阅读进度**：打开文章即记录该页已读，数据保存在 `localStorage['guide.progress.v1']` 的 `reading` 字段；保留旧版 `saved / passed / selected` 字段及迁移逻辑，旧用户数据不丢失。
+- **继续学习**：岗位落地页与指南库依据 `reading[role].last` 计算下一篇未读页，把主按钮更新为「继续阅读 / 重新阅读」并同步进度文本。
+- **收藏**：文章头部按钮写入同一个 `saved` 集合，uid 为 `guide.<role>.<slug>`，在学习记录页显示。
+- **学习记录页**：展示指南阅读进度、旧岗位路径阶段进度与收藏，并保持 JSON 导入/导出兼容。
+- **全文搜索**：`/catalog.json` 新增全部 Guide 书籍与文章条目（kind=`岗位指南`）；Pagefind 索引文章正文；搜索默认推荐优先展示岗位指南。
+- **主题**：复用既有 `data-theme` 机制，浅色/深色均验证正文、代码、公式、Mermaid、浮层与目录状态。
+- **复制代码**：使用 Expressive Code 内置复制按钮（自动还原换行、写入剪贴板并显示「复制成功」反馈），不再维护重复的自定义按钮。
+- **Mermaid**：仅在存在图表的页面动态加载；主题切换时重新渲染。
+
+### 5.3 视觉原则
+
+- 无大面积渐变、无仪表盘式统计卡、无装饰性标签堆叠；信息层级依靠字号、间距、边界线与单一强调色（沿用站点青绿 `--accent`）。
+- 正文 17px（窄屏微调）、行高 1.88；段距、标题节奏与代码/公式/表格基线统一。
+- 所有交互控件保持键盘可达与 `:focus-visible`；目录与浮层均已做点击/键盘关闭。
+- 尊重 `prefers-reduced-motion`。
+
+## 6. 路由与迁移
+
+| 旧地址 | 新去向 | 处理 |
+| --- | --- | --- |
+| `/careers/` | `/guides/` | 客户端替换 + `<noscript>` meta refresh + 链接，`noindex`，不进入 sitemap |
+| `/careers/<role>/` 及各节 | 保留 | 作为参考手册；顶部增加新版指南入口横幅 |
+| `/paths/`、`/paths/<id>/` | 保留 | 作为学习路线与先修参考；移除主导航入口 |
+| `/learn/*`、`/storylines/*`、`/resources/*`、`/practice/*` | 保留 | 不变；Guide 通过原子 ID / `topic:` 链接自然关联 |
+
+旧阅读记录迁移：`progress.ts` 的 `decode()` 继续接受只有 `saved/passed/selected` 的 v1 数据，新增 `reading` 字段可选；导入旧备份时同样兼容。旧 `career.*` / `path.*` 收藏与阶段进度仍可识别。
+
+## 7. 内容编写规范（摘要）
+
+完整可用声明见 [src/content/guides/README.md](../../src/content/guides/README.md)。核心约定：
+
+1. **一篇只讲一个核心问题**；开头先给可复述的结论（`Insight`），再展开定义、机制与边界。
+2. **先具体后抽象**：每篇至少一个真实场景、最小示例、代码/公式/图之一；推导与扩展资料用 `Disclosure`、`AtomRef`、`FurtherReading` 分层展开。
+3. **可检验的学习闭环**：列 2–4 条 `outcomes`，文末给 `Reflection`（思考题）/ `Exercise`（练习），不要把结论藏在最后。
+4. **术语先解释再用**：术语首次出现给中英文与一句定义，尽量用 `Term` 内联披露；原子引用使用稳定 ID（`<AtomRef id="...">`），不要复制原子正文。
+5. **边界与误区必写**：至少用 `Warning` 或 `Compare` 指出常见错误、相邻概念差异或适用条件。
+6. **事实可追溯**：涉及具体数据、论文、协议版本时链接原始来源；不编造引文、不把观点写成定理。
+7. **长度与节奏**：单篇目标 800–2500 中文字；每 2–3 段给一个小标题、列表或图示，避免整屏长段落与无解释表格。
+8. **来源与 ID 稳定**：文章文件名即 URL slug，发布后不改名；重命名必须补充重定向或在 manifest 中调整并检查旧链接。
+9. **验证**：新增或修改内容后运行 `npm run guide:check`（清单、frontmatter、原子存在性、构建产物组件覆盖）与 `npm test`、`npm run test:browser`。
+
+## 8. 代码结构
+
+| 文件 | 职责 |
+| --- | --- |
+| `src/content.config.ts` | 新增 `guides` collection 与 zod schema |
+| `src/data/guides/books.json` | 书籍清单与篇/章/页顺序 |
+| `src/content/guides/<role>/*.mdx` | 指南正文（唯一编辑入口） |
+| `src/lib/guides.ts` | 解析 manifest、展开导航树、估算时长、原子解析、校验 |
+| `src/lib/roles.ts` | 16 个岗位 registry（profile / 参考章节 / 路径） |
+| `src/lib/guide-ui.ts` | 移动抽屉、术语/原子浮层、Mermaid 渲染与无障碍标签、可滚动代码/表格键盘可达、TOC/阅读位置 |
+| `src/lib/progress.ts` | 保留 v1 记录并扩展 `reading`、指南继续阅读与学习记录渲染 |
+| `src/components/guide/GuideShell.astro` | 页面壳：Header、主题、KaTeX/Guide CSS、客户端脚本 |
+| `src/components/guide/GuideSidebar.astro` | 岗位切换、分层目录、进度、参考手册 |
+| `src/components/guide/GuideToc.astro` | 右侧页内目录与阅读位置 |
+| `src/components/guide/GuidePager.astro` | 上一篇 / 下一篇 |
+| `src/components/guide/RelatedAtoms.astro` | 文章底部关联原子 |
+| `src/components/guide/content/*` | MDX 可用内容组件与组件映射 |
+| `src/pages/guides/index.astro` | 岗位指南库 |
+| `src/pages/guides/[role]/index.astro` | 岗位落地页（已发布书籍 / 参考版） |
+| `src/pages/guides/[role]/[...page].astro` | 文章页静态生成与渲染 |
+| `src/styles/guide.css` | 独立 Guide 设计系统与响应式样式 |
+| `public/guides/harness-boundaries.svg` | 样板文章使用的自制示意图 |
+
+清理内容：移除了旧 `/careers/` 岗位聚合大屏页面（改为重定向）；保留旧参考页面及其 `CareerNav/CareerMeta` 等组件，为参考手册服务，并在其顶部加入新版指南入口。
+
+## 9. 样板与验收
+
+### 9.1 Agent Harness 工程师样板（8 篇）
+
+| 篇 | 章 | 页 | 验证要点 |
+| --- | --- | --- | --- |
+| 入门 | 认识这个岗位 | 什么是 Agent Harness 工程师 | Insight、Figure(SVG)、Compare、Disclosure、AtomRef/Term |
+|  |  | 一个真实交付物与一天的工作流 | 真实事故叙事、指标表、Example |
+| 核心概念 | 控制循环与工具 | Agentic Loop 与控制语义 | 复杂 Mermaid 状态图、代码、2 组数学公式、推导 Disclosure |
+|  |  | Tool 系统与工具契约 | Mermaid 时序图、TS/YAML 代码、错误分类 Compare、可靠性公式 |
+|  | 上下文与安全边界 | 上下文组装与记忆 | Mermaid 流水线、预算表格、Python 代码、通信/公式 |
+|  |  | Sandbox 与权限护栏 | 威胁表、信任边界 Mermaid、能力集合公式、策略代码 |
+| 实战 | 评估与恢复 | 评测、可观测性与归因 | pass@k / Wilson 公式、轨迹 JSON、归因 Mermaid、核算练习 |
+|  |  | 从零搭一个最小可恢复 Harness | 恢复时序 Mermaid、事件日志/幂等/Python 实现、Quote、生产清单 |
+
+### 9.2 自动化与浏览器验收
+
+- `tests/guides.test.mjs`：manifest 完整性与损坏检测、frontmatter/原子校验、8 篇样板覆盖的写作原语、构建页面的 h1/目录/上下篇/无未渲染数学/组件计数、`catalog.json` 索引、`/careers/` 重定向。
+- `tests/catalog.test.mjs`：全站内部链接与锚点在根路径和项目路径下解析；Pagefind 页数、公式与代码、目录链接可达；JS 初始预算。
+- `tests/career*.test.mjs`：旧参考页面继续完整构建（不再要求旧 `/careers/` 聚合页）。
+- `tests/browser.mjs`：补充指南库、落地页、文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；原有学习记录、路径、参考页回归继续执行。
+- 视觉检查：1440px 桌面浅/深色、390×844 移动端浅/深色（截图保存在忽略目录 `output/playwright/guides/`）。
+
+## 10. 已知边界与后续
+
+1. 本次只完成通用 Guide 系统与 Agent Harness 一份样板；其余 15 个岗位的正文按同一规范后续编写，当前落地页明确标记「本书正在编写」并提供参考手册。
+2. 阅读进度保存在浏览器本地，不跨设备同步；继续沿用导出/导入 JSON 方案。
+3. 代码复制由 Expressive Code 提供，在非安全上下文自动回退 `execCommand('copy')`；Mermaid 依赖浏览器端渲染，禁用 JS 时仍保留源码文本可读（容器可见），渲染后的 SVG 自动补充 `role="img"` 与基于图类型/图注的 `aria-label`。
+4. 后续可为每本书增加术语索引页、能力与章节映射视图、以及基于 Pagefind 的“本书内搜索”；不改变现有内容模型。

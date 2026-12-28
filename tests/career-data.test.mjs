@@ -159,14 +159,14 @@ test('profile boundaries, workflow, directions, evolution and frontier are compl
 
 test('data career guide pages are built, accessible and expose all sections', (t) => {
   if (!existsSync('dist/careers/data-engineer/index.html')) return t.skip('dist not built')
-  const pages = ['careers', ...sections.map((s) => 'careers/data-engineer/' + (s.slug ? s.slug + '/' : ''))]
+  const pages = [...sections.map((s) => 'careers/data-engineer/' + (s.slug ? s.slug + '/' : ''))]
   for (const p of pages) {
     const file = 'dist/' + p + (p.endsWith('/') ? '' : '/') + 'index.html'
     const html = readFileSync(file, 'utf8')
     const $ = load(html)
     assert.equal($('h1').length, 1, p + ' h1')
     if (p.startsWith('careers/data-engineer')) assert.equal($('.career-nav a').length, sections.length, p + ' nav')
-    assert.ok($('main').text().length > (p === 'careers' ? 1200 : 1500), p + ' content')
+    assert.ok($('main').text().length > 1500, p + ' content')
     assert.equal($('.katex-error').length, 0, p + ' katex')
     assert.ok(!$('main').text().includes('undefined'), p + ' undefined')
     assert.ok(!$('main').text().includes('[object Object]'), p + ' object')
@@ -198,8 +198,6 @@ test('data career guide pages are built, accessible and expose all sections', (t
   assert.equal(frontierPage('.career-frontier-card').length, 10)
   const evolutionPage = load(readFileSync('dist/careers/data-engineer/evolution/index.html', 'utf8'))
   assert.equal(evolutionPage('.career-evolution > li').length, 6)
-  const hub = load(readFileSync('dist/careers/index.html', 'utf8'))
-  assert.equal(hub('.career-role-card').length, 16)
   const path = load(readFileSync('dist/paths/data/index.html', 'utf8'))
   assert.ok(path('main').text().includes('完整职业指南'))
 })

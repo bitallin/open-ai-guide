@@ -1,0 +1,207 @@
+---
+title: Agentic Loop 与控制语义
+summary: 把“让模型自己转圈”改写成可审计的状态机：显式状态、转移条件、预算、终止与升级语义，并推导有上限重试的期望成本。
+updated: 2026-12-28
+atoms:
+  - agt.harness.loop
+  - agt.harness.loop.state-machine
+  - agt.harness.loop.budget-control
+  - agt.harness.verification
+  - agt.harness.tools
+outcomes:
+  - 画出带工具分支与异常分支的 Agent 状态机
+  - 解释为什么终止条件必须由确定性控制层判断
+  - 计算步骤预算与有限重试下的期望成本
+---
+
+<Insight>
+一个可靠的 Agentic Loop 不是 `while True:`，而是**有限状态机 + 显式预算 + 可验证的终止条件**。
+</Insight>
+
+## 循环里到底发生了什么
+
+最直觉的循环只有三步：调用模型、执行工具、把结果放回上下文，然后重复。但在生产系统里，每一步都可能分叉：
+
+- 模型返回了无法解析的工具调用；
+- 工具等待超时，结果未知；
+- 工具返回了业务拒绝（应该停止还是换方案？）；
+- 上下文快满了，需要压缩还是外置工件？
+- 模型连续两次提出同一个动作，明显在原地打转；
+- 预算耗尽，但任务还没完成。
+
+如果这些分叉都留给模型“自由发挥”，你得到的是一个概率性的控制流。Harness 工程师的第一步，是把它们变成**显式的状态和转移**——也就是一个 <Term term="状态机" def="由有限状态、事件与转移条件组成的控制模型：给定当前状态与输入，下一步去向是确定且可审计的。" atom="agt.harness.loop.state-machine" />。
+
+```mermaid
+stateDiagram-v2
+    [*] --> Prepare
+    Prepare --> ModelCall: 组装上下文
+    ModelCall --> Validate: 收到响应
+    Validate --> FinalVerify: 无工具调用
+    Validate --> ParseError: 解析失败
+    Validate --> ToolDispatch: 有工具调用
+
+    ToolDispatch --> PermissionGate: 参数校验通过
+    ToolDispatch --> ObserveError: 参数不合法
+    PermissionGate --> ExecuteTool: 允许
+    PermissionGate --> AwaitApproval: 高风险动作
+    PermissionGate --> ObserveError: 拒绝
+
+    AwaitApproval --> ExecuteTool: 人工批准
+    AwaitApproval --> ObserveError: 人工拒绝
+
+    ExecuteTool --> Observe: 返回结果 / 超时 / 未知
+    Observe --> BudgetCheck
+    ObserveError --> BudgetCheck
+    ParseError --> BudgetCheck
+
+    BudgetCheck --> ModelCall: 预算充足且可继续
+    BudgetCheck --> Reconcile: 存在未决动作
+    Reconcile --> ModelCall: 状态已确认
+    Reconcile --> Escalate: 状态仍未知
+
+    FinalVerify --> Done: 通过验证
+    FinalVerify --> ModelCall: 未通过且可修正
+    FinalVerify --> Escalate: 无法自动验证
+
+    Done --> [*]
+    Escalate --> [*]
+```
+
+这张图有三个关键设计：
+
+1. **模型只负责提出动作，控制器负责决定下一步。** 重试、升级、终止都由确定性代码判定。
+2. **错误分类决定去向。** 参数错误、权限拒绝、可重试错误与结果未知必须走不同的转移。
+3. **终止有两条腿：** 成功必须通过终态验证；失败必须能升级给人或给出明确状态，而不是悄悄结束。
+
+## 一个最小但完整的状态机
+
+下面这个 Python 版本刻意保持很小，但已经包含预算、终止和验证三个必要部件：
+
+```python
+from dataclasses import dataclass, field
+
+@dataclass
+class State:
+    step: int = 0
+    tokens_used: int = 0
+    history: list = field(default_factory=list)
+    last_actions: list = field(default_factory=list)
+
+def run(task, llm, tools, verifier, *, max_steps=10, token_budget=40_000):
+    state = State()
+
+    while True:
+        # 1. 终止条件先于下一次调用，而不是等模型自觉停下
+        if state.step >= max_steps or state.tokens_used >= token_budget:
+            return {"status": "escalate", "reason": "budget_exhausted", "state": state}
+
+        state.step += 1
+        response = llm.call(build_context(task, state.history), tools=tools.specs)
+        state.tokens_used += response.input_tokens + response.output_tokens
+        state.history.append({"role": "assistant", "content": response.content})
+
+        # 2. 没有工具调用：进入终态验证，不把模型自述当成功
+        if not response.tool_calls:
+            ok, evidence = verifier.check(task, response, state.history)
+            if ok:
+                return {"status": "done", "evidence": evidence, "state": state}
+            state.history.append({"role": "system", "content": f"验证未通过：{evidence}"})
+            continue
+
+        # 3. 工具调用：逐个校验与执行；重复动作视为不收敛信号
+        for call in response.tool_calls:
+            signature = canonical_signature(call)
+            if state.last_actions[-2:] == [signature, signature]:
+                return {"status": "escalate", "reason": "stalled_repeated_action", "state": state}
+            state.last_actions.append(signature)
+
+            result = tools.execute_checked(call, state)  # 含 schema、权限、超时与错误分类
+            state.history.append({"role": "tool", "name": call.name, "content": result.observation})
+            if result.status == "outcome_unknown":
+                return {"status": "reconcile", "pending": result.action_id, "state": state}
+```
+
+<Note title="为什么终止判断放在循环顶部">
+预算和步数限制必须在**下一次模型调用之前**检查。否则预算只统计“已经花掉的钱”，却挡不住下一次调用。Harness 的预算约束要覆盖“最坏情况下再调一次”的成本。
+</Note>
+
+## 预算、重试与期望成本
+
+一次任务的总消耗可以写成：
+
+$$
+T_{\text{used}} = \sum_{i=1}^{n} \left( t_i^{\text{in}} + t_i^{\text{out}} + t_i^{\text{tool}} \right) \le B
+$$
+
+其中 $t_i^{\text{in}}$ 与 $t_i^{\text{out}}$ 是第 $i$ 次模型调用的输入输出 token，$t_i^{\text{tool}}$ 是工具执行的成本（延迟、费用或配额）。$n$ 同时受步数上限 $N$ 与 token 预算 $B$ 约束。
+
+对于可重试错误，如果单次尝试独立成功概率为 $p \in (0,1]$，最多尝试 $K$ 次，期望尝试次数为：
+
+$$
+\mathbb{E}[N_K] = \sum_{k=0}^{K-1} (1-p)^k = \frac{1-(1-p)^K}{p}
+$$
+
+这个公式给出两个实用结论：
+
+- 当 $K \to \infty$ 且 $p$ 很小时，期望尝试次数约为 $1/p$，重试不是免费的；
+- 当 $K$ 有限时，失败概率为 $(1-p)^K$。Harness 必须为“尝试 $K$ 次仍失败”定义升级路径，而不是无限重试。
+
+<Disclosure title="展开：派生步骤" hint="等比数列求和">
+令 $q = 1-p$。第 $k$ 次尝试成功的概率是 $q^{k-1}p$，期望为
+$\sum_{k=1}^{K} k q^{k-1} p$。利用恒等式 $\sum_{k=0}^{K-1} q^k = \frac{1-q^K}{1-q}$ 与 $1-q=p$，得到 $\mathbb{E}[N_K] = \sum_{k=0}^{K-1} q^k = \frac{1-q^K}{p}$。
+</Disclosure>
+
+<Example title="用公式做一次取舍">
+某工具单次成功概率 $p = 0.6$，最多重试 $K = 3$ 次，则：
+
+- 期望尝试次数 $\mathbb{E}[N_3] = (1 - 0.4^3) / 0.6 \approx 1.56$；
+- 三次仍失败概率 $0.4^3 = 0.064$，即 6.4% 的任务会走到升级分支。
+
+如果你把 $K$ 提高到 5，失败概率降到约 1%，但期望尝试次数升到约 1.63，并且副作用风险、延迟尾部和成本都要一起评估。**重试上限是一个产品与安全决策，不只是可靠性参数。**
+</Example>
+
+## 终止语义：什么算结束
+
+在设计状态机时，要提前为每一种结束状态命名：
+
+| 终态 | 触发条件 | 是否需要人工 | 证据 |
+| --- | --- | --- | --- |
+| `done` | 终态验证通过 | 否 | 验证器输出与轨迹摘要 |
+| `escalate` | 预算耗尽、重复动作、无法验证 | 是 | 状态快照、未决动作、失败原因 |
+| `rejected` | 权限或策略明确拒绝 | 视业务而定 | 策略命中与审计记录 |
+| `cancelled` | 用户取消或超时终止 | 否 | 取消事件与清理结果 |
+
+不要把“模型返回了一段像样的总结”归入 `done`。没有验证器的任务，至少也要定义可执行检查（测试通过、文件存在、API 返回成功、diff 符合约束）。
+
+## 常见误区
+
+<Warning>
+
+- **用模型自评当终止条件。** 模型可以说“完成了”，但只有可执行验证能证明任务真的完成。
+- **所有错误都重试。** 参数错误、权限拒绝和不可恢复的业务错误重试多少次都没用，还会放大风险。
+- **只看单次成功率。** 长时间运行的任务看的是最坏情况与升级率，留一个“卡住但看起来还在跑”的状态最危险。
+- **把压缩塞满每一步。** 每轮都做昂贵摘要会让延迟和成本失控；应该由预算阈值触发，并保留关键事实的出处。
+
+</Warning>
+
+<Reflection>
+1. 为什么“重复动作检测”应该放在工具执行之前，而不是等模型自己发现？
+2. 如果某个工具不可幂等但成功概率只有 0.7，你会如何设计它的重试语义？
+3. 说出三个可以作为终态验证的可执行证据；如果任务本身是开放式的，如何退而求其次？
+</Reflection>
+
+<Exercise title="给状态机加一条分支" level="进阶" time="30 分钟">
+在上面的 `run` 函数中，为 `outcome_unknown` 实现一个 `reconcile` 分支：
+
+- 传入一个 `reconcile(action_id)` 函数，返回 `succeeded / failed_retryable / pending`；
+- `succeeded` 时把结果补进历史并继续；
+- `failed_retryable` 时按指数退避重试；
+- `pending` 达到上限后升级。
+</Exercise>
+
+<FurtherReading>
+- [Agent Loop 与状态机](topic:agt.harness.loop)：循环、状态转移、副作用与预算控制。
+- [工具定义与函数调用](topic:agt.harness.tools)：契约、错误分类与执行语义。
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：检查点、幂等键与未决动作对账。
+- [验证器、测试与反馈](topic:agt.harness.verification)：终态验证与反馈闭环。
+</FurtherReading>

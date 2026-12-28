@@ -1,0 +1,103 @@
+---
+import { getCollection, getEntry, render } from 'astro:content'
+import GuideShell from '../../../components/guide/GuideShell.astro'
+import GuideSidebar from '../../../components/guide/GuideSidebar.astro'
+import GuideToc from '../../../components/guide/GuideToc.astro'
+import GuidePager from '../../../components/guide/GuidePager.astro'
+import RelatedAtoms from '../../../components/guide/RelatedAtoms.astro'
+import { guideComponents } from '../../../components/guide/content/index'
+import { roleBySlug } from '../../../lib/roles'
+import { guideBooks, resolveGuideBook, guideHref, guidePageUid, type GuideEntryLike, type ResolvedGuideBook, type ResolvedGuidePage } from '../../../lib/guides'
+import { url } from '../../../lib/knowledge'
+
+export async function getStaticPaths() {
+  const entries = await getCollection('guides', ({ data }) => !data.draft)
+  const map = new Map<string, GuideEntryLike>(entries.map((e) => [e.id, e as unknown as GuideEntryLike]))
+  const paths = []
+  for (const manifest of guideBooks) {
+    if (manifest.status !== 'published') continue
+    const book = resolveGuideBook(manifest, map)
+    for (const page of book.pages) {
+      paths.push({ params: { role: manifest.role, page: page.slug }, props: { roleSlug: manifest.role, slug: page.slug } })
+    }
+  }
+  return paths
+}
+
+const { roleSlug, slug } = Astro.props as { roleSlug: string; slug: string }
+const role = roleBySlug.get(roleSlug)!
+if (!role) throw Error('Unknown guide role: ' + roleSlug)
+const manifest = guideBooks.find((b) => b.role === roleSlug)
+if (!manifest) throw Error('Missing guide book manifest: ' + roleSlug)
+const entries = await getCollection('guides', ({ data }) => !data.draft)
+const map = new Map<string, GuideEntryLike>(entries.map((e) => [e.id, e as unknown as GuideEntryLike]))
+const book: ResolvedGuideBook = resolveGuideBook(manifest, map)
+const page: ResolvedGuidePage = book.pageBySlug.get(slug)!
+if (!page) throw Error('Unknown guide page: ' + roleSlug + '/' + slug)
+const entry = await getEntry('guides', page.entryId)
+if (!entry) throw Error('Missing guide entry: ' + page.entryId)
+const { Content, headings } = await render(entry)
+const description = page.summary
+---
+
+<GuideShell title={`${page.title} · ${role.title}`} description={description} bodyClass="guide-reading-body">
+  <div
+    class="guide-reading-shell"
+    data-guide-article
+    data-guide-role={role.slug}
+    data-guide-page={page.slug}
+  >
+    <div class="guide-read-progress" aria-hidden="true"><i data-guide-scroll-progress></i></div>
+    <div class="guide-mobile-bar">
+      <button class="guide-mobile-menu" type="button" data-guide-menu aria-controls="guide-sidebar" aria-expanded="false">
+        <span class="guide-menu-icon" aria-hidden="true"></span> 目录
+      </button>
+      <a class="guide-mobile-book" href={guideHref(role.slug)}>{role.title}</a>
+      <span class="guide-mobile-count">{String(page.index + 1).padStart(2, '0')} / {String(book.pages.length).padStart(2, '0')}</span>
+    </div>
+    <div class="guide-reading-grid">
+      <GuideSidebar role={role} book={book} current={page.slug} variant="article" />
+      <article class="guide-article" id="article">
+        <header class="guide-article-head">
+          <nav class="guide-crumbs" aria-label="面包屑" data-pagefind-ignore>
+            <a href={url('guides/')}>岗位指南</a>
+            <span aria-hidden="true">/</span>
+            <a href={guideHref(role.slug)}>{role.title}</a>
+            <span aria-hidden="true">/</span>
+            <span>{page.part.title}</span>
+          </nav>
+          <p class="eyebrow">{page.part.title} · {page.chapter.title}</p>
+          <h1>{page.title}</h1>
+          <p class="guide-article-summary">{page.summary}</p>
+          <div class="guide-article-meta">
+            <span>{String(page.index + 1).padStart(2, '0')} / {String(book.pages.length).padStart(2, '0')} 篇</span>
+            <span>约 {page.minutes} 分钟</span>
+            <span>更新 <time datetime={page.updated}>{page.updated}</time></span>
+            <button class="guide-bookmark" type="button" data-bookmark={guidePageUid(role.slug, page.slug)} aria-pressed="false" data-pagefind-ignore>
+              <span>收藏</span>
+            </button>
+          </div>
+        </header>
+
+        {page.outcomes.length > 0 && (
+          <aside class="guide-outcomes-box compact" aria-label="读完本篇你将能够">
+            <p class="guide-panel-label">读完本篇你将能够</p>
+            <ul>
+              {page.outcomes.map((x) => <li>{x}</li>)}
+            </ul>
+          </aside>
+        )}
+
+        <div class="guide-prose sl-markdown-content">
+          <Content components={guideComponents} />
+        </div>
+
+        <RelatedAtoms ids={page.atoms} />
+
+        <GuidePager prev={page.prev} next={page.next} roleSlug={role.slug} />
+      </article>
+      <GuideToc headings={headings} />
+    </div>
+    <button class="guide-overlay" type="button" data-guide-overlay aria-label="关闭目录"></button>
+  </div>
+</GuideShell>

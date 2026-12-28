@@ -1,0 +1,22 @@
+---
+import { resolveAtom } from '../../../lib/guides'
+interface Props {
+  id: string
+  label?: string
+}
+const { id, label } = Astro.props
+const atom = resolveAtom(id)
+if (!atom) throw Error('Unknown atom in AtomRef: ' + id)
+---
+<span class="guide-atom-ref">
+  <button type="button" class="guide-pop-trigger" data-guide-pop aria-expanded="false">
+    <span class="guide-atom-kind">{atom.kind === 'topic' ? '主题' : '单元'}</span>
+    <span>{label ?? atom.title}</span>
+  </button>
+  <span class="guide-popover guide-atom-panel" hidden>
+    <span class="guide-popover-context">{atom.context}</span>
+    <span class="guide-popover-title">{atom.title}</span>
+    <span class="guide-atom-summary">{atom.summary}</span>
+    <a class="guide-popover-link" href={atom.href}>打开知识原子 →</a>
+  </span>
+</span>

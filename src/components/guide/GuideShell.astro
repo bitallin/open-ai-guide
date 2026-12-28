@@ -1,0 +1,43 @@
+---
+import Header from '../Header.astro'
+import Theme from '../Theme.astro'
+import 'katex/dist/katex.min.css'
+import '../../styles/site.css'
+import '../../styles/guide.css'
+import { url, repo } from '../../lib/catalog'
+const {
+  title,
+  description = '岗位指南：像读一本技术书一样，系统学习一个岗位。',
+  bodyClass = '',
+} = Astro.props
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} | Open AI Guide</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="icon" href={url('logo.svg')} type="image/svg+xml" />
+    <Theme />
+  </head>
+  <body class:list={['hub', 'guide-body', bodyClass]}>
+    <a class="jump" href="#main">跳到正文</a>
+    <header class="site-head">
+      <Header />
+    </header>
+    <main id="main" data-pagefind-body>
+      <slot />
+    </main>
+    <footer class="guide-foot">
+      <span>Open AI Guide · 岗位指南</span>
+      <a href={url('guide/contribute/')}>参与贡献</a>
+      <a href={repo + '/issues'}>问题反馈</a>
+    </footer>
+    <script>
+      import '../../lib/guide-ui'
+    </script>
+  </body>
+</html>
