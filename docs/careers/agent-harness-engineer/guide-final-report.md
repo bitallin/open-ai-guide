@@ -85,7 +85,7 @@
 | `npm run build` | 成功：1,695 个 HTML 页面；Pagefind 与 sitemap 正常 |
 | `npm test` | 155/155 通过（含全站内部链接/锚点、渲染、搜索与职业指南回归） |
 | `npm run test:browser` | 通过：桌面与 320px 窄屏；73 页目录/进度、术语浮层、Mermaid、KaTeX、代码复制、阅读进度/收藏、搜索、axe 0 violations |
-| 87 端口部署 | `output/lan/public` 已更新，旧版本备份在 `output/lan/previous-1798460863`，服务 PID 16166；`/guides/agent-harness-engineer/` 与 73 篇全部 HTTP 200，landing 含“10 篇 · 27 章 · 73 页”，页面含 `guide-prose`/`guide-pager`；`/catalog.json` 含该岗位 74 条（book 条目 `pages: 73` + 73 条页面条目）；未知路径 404；新页 `advanced-attribution` 200；首页 200 |
+| 87 端口部署 | `output/lan/public` 已更新，旧版本备份在 `output/lan/previous-1798510002`，服务 PID 55787；`/guides/agent-harness-engineer/` 与 73 篇全部 HTTP 200，landing 含“10 篇 · 27 章 · 73 页”，页面含 `guide-prose`/`guide-pager`；`/catalog.json` 含该岗位 74 条（book 条目 `pages: 73` + 73 条页面条目）；未知路径 404；新页 `advanced-attribution` 200；首页 200 |
 
 ## 7. 真实剩余缺口与边界
 
