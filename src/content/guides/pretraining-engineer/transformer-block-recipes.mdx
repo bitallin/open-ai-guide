@@ -1,0 +1,159 @@
+---
+title: 块结构配方：归一化、FFN、初始化与稳定性
+summary: 把现代 decoder-only 块拆成可逐项验证的配方：Pre-RMSNorm、SwiGLU、QK-Norm、logit soft-capping、初始化与残差缩放，并给出最小实现与消融边界。
+updated: 2026-12-29
+atoms:
+  - core.arch.block
+  - core.arch.families
+  - fnd.dl.architecture
+  - core.arch.block.norm-type
+outcomes:
+  - 写出现代 Transformer 块的组件清单与各组件解决的问题
+  - 实现一个含 RMSNorm、RoPE、因果注意力与 SwiGLU 的最小块
+  - 判断一次块结构改动是否值得采用
+---
+
+<Insight>
+一个稳定、可扩展的块不是若干“技巧”的堆叠，而是**每个组件都在约束一个具体的失效模式**：Pre-LN 管梯度流，RMSNorm 管尺度，QK-Norm 管注意力 logit，SwiGLU 管参数效率，残差/输出缩放管深层方差，初始化管早期稳定性。理解每个组件的职责，才能做单变量消融。
+</Insight>
+
+## 现代解码器块的标准配方
+
+以 Llama 3/OLMo 2 一代的开源解码器为代表，一个块通常包含：
+
+| 组件 | 典型选择 | 解决什么问题 | 代价/注意点 |
+| --- | --- | --- | --- |
+| 归一化位置 | Pre-LN | 残差路径恒等，稳定深层梯度 | 与 Post-LN 的数值行为不同 |
+| 归一化类型 | RMSNorm | 比 LayerNorm 少均值计算，缩放稳定 | 对极少数任务可能需验证 |
+| 注意力 | 因果 MHA/GQA + RoPE | 相对位置与 KV 压缩 | GQA 头数需消融 |
+| QK 稳定化 | QK-Norm 或 QK-clip | 限制注意力 logit 增长 | 可能轻微影响表达力 |
+| FFN | SwiGLU，$d_{\text{ff}} \approx \frac{8}{3}d$ | 门控提升参数效率 | 三个矩阵， FLOPs 比普通 FFN 略高 |
+| 偏置 | 线性层无 bias | 减少参数、稳定训练 | 某些结构（如注意力输出）可例外 |
+| 输出层 | 输出缩放或 soft-capping | 控制 logits 幅度 | 需与损失/温度配合 |
+| 初始化 | 小标准差、残差缩放 | 防止早期激活爆炸 | 与批大小、学习率联合调 |
+
+**块的计算顺序**通常写成：
+
+$$h = x + \mathrm{Attn}\big(\mathrm{RMSNorm}(x)\big)$$
+$$y = h + \mathrm{MLP}\big(\mathrm{RMSNorm}(h)\big)$$
+
+最后在块堆叠之后做一次最终归一化，再接输出头。注意力与 MLP 内部的残差相加之前，往往对输出投影做缩放（如按 $1/\sqrt{2L}$）以控制残差流方差。
+
+## 最小实现
+
+下面是一个不依赖框架魔法的 PyTorch 教学实现，重点是形状与数据流；实际训练会用融合内核与并行版本。
+
+```python
+import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class RMSNorm(nn.Module):
+    def __init__(self, d, eps=1e-6):
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(d)); self.eps = eps
+    def forward(self, x):
+        rms = x.pow(2).mean(-1, keepdim=True).add(self.eps).rsqrt()
+        return x * rms * self.weight
+
+def rope(x, position_ids, head_dim, base=10000.0):
+    # x: (B, H, S, Dh) -> 对相邻维度对做旋转
+    inv = 1.0 / (base ** (torch.arange(0, head_dim, 2, device=x.device).float() / head_dim))
+    ang = position_ids[..., None].float() * inv          # (B, S, Dh/2)
+    cos, sin = ang.cos()[:, None], ang.sin()[:, None]     # (B, 1, S, Dh/2)
+    x1, x2 = x[..., 0::2], x[..., 1::2]
+    return torch.cat([x1 * cos - x2 * sin, x1 * sin + x2 * cos], dim=-1)
+
+class Block(nn.Module):
+    def __init__(self, d=512, h=8, d_ff=1408, layers=6):
+        super().__init__()
+        self.h, self.dh = h, d // h
+        self.n1, self.n2 = RMSNorm(d), RMSNorm(d)
+        self.qkv = nn.Linear(d, 3 * d, bias=False)
+        self.o = nn.Linear(d, d, bias=False)
+        self.wg = nn.Linear(d, d_ff, bias=False)
+        self.wu = nn.Linear(d, d_ff, bias=False)
+        self.wd = nn.Linear(d_ff, d, bias=False)
+        self.scale = 1.0 / math.sqrt(2 * layers)
+    def forward(self, x, pos):
+        B, S, D = x.shape
+        q, k, v = self.qkv(self.n1(x)).chunk(3, dim=-1)
+        q = rope(q.view(B, S, self.h, self.dh).transpose(1, 2), pos, self.dh)
+        k = rope(k.view(B, S, self.h, self.dh).transpose(1, 2), pos, self.dh)
+        v = v.view(B, S, self.h, self.dh).transpose(1, 2)
+        att = (q @ k.transpose(-2, -1)) / math.sqrt(self.dh)
+        mask = torch.triu(torch.ones(S, S, device=x.device, dtype=torch.bool), 1)
+        att = att.masked_fill(mask, float('-inf'))
+        y = (att.softmax(-1) @ v).transpose(1, 2).reshape(B, S, D)
+        x = x + self.scale * self.o(y)
+        m = F.silu(self.wg(self.n2(x))) * self.wu(self.n2(x))
+        return x + self.scale * self.wd(m)
+```
+
+这段代码为了可读性没有实现 GQA、FlashAttention、激活重计算或 KV 缓存；它对应本书 [实现最小 decoder-only Transformer](/guides/pretraining-engineer/build-minimal-transformer/) 的练习起点。注意 `qkv` 的线性层共享同一输入、`n1` 只算一次、RoPE 在 reshape 后作用于头维度。
+
+## 稳定性组件的选择逻辑
+
+**什么时候需要 QK-Norm？** 当模型深度/宽度增加、训练中出现注意力 logit 持续增长、loss spike 或注意力熵快速下降时，QK-Norm 是一个便宜且有效的稳定器。它会改变注意力分布的尺度，因此需要与学习率一起重扫。
+
+**什么时候需要 logit soft-capping？** 当输出 logits 或注意力 logits 有长尾爆炸、且 QK-Norm 不足以稳定时。Gemma 2 使用 $50 \tanh(x/50)$ 的软上限；它比硬裁剪平滑，但仍会压缩极端值的区分度。
+
+**什么时候需要更高的初始化精度或更小的初始化？** 深层模型的残差方差随层数增长；把输出投影的初始化按 $1/\sqrt{2L}$ 缩放、把嵌入初始化标准差设为约 0.02（如 GPT-2 配方）或按宽度调整，是常见起点。**不要把这些常数当作跨规模定律**：宽度改变时，最优初始化与学习率会随参数化（如 μP）变化。
+
+<Example title="一个块改动的消融设计">
+假设团队想验证“加入 QK-Norm 能让 1B 模型在 2× 学习率下稳定训练”：
+
+- 配置：基线（Pre-RMSNorm + SwiGLU + AdamW，峰值学习率 $3\times10^{-4}$）、+QK-Norm（同学习率）、基线 2× 学习率、+QK-Norm 2× 学习率，共 4 组 × 3 种子；
+- 指标：到 100B token 的验证 bpb、出现 >0.1 spike 的次数、梯度范数分布、每步耗时；
+- 判定：QK-Norm 在 2× 学习率下达到不差于基线 1× 的 bpb 且无 spike，才算“稳定收益”；
+- 边界：1B 的结论不自动推到 7B；若在 7B 上每步开销显著变化，还需比较等墙钟结果。
+
+只做“加 QK-Norm 后 loss 更平滑”的单组实验，无法区分它是稳定器还是仅仅降低了有效学习率。
+</Example>
+
+<Compare caption="原始 Transformer 块与现代开源块">
+<CompareSide title="2017 原始块">
+
+Post-LN、LayerNorm、ReLU FFN（两层）、可学习绝对位置、带 bias 的线性层、Adam + warmup。能用，但深层扩展需要谨慎的 warmup 与初始化。
+
+</CompareSide>
+<CompareSide title="现代解码器块">
+
+Pre-RMSNorm、SwiGLU、RoPE、无 bias、GQA、可选 QK-Norm/soft-capping、残差缩放、AdamW/μP。目标是在更大规模下更稳定、更省算力、更容易并行。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **照搬别人的结构技巧而不理解规模条件。** QK-Norm、soft-capping 与特定初始化在某个规模上有效，换宽度/深度/学习率后可能无效甚至有害。
+2. **一次改多个组件。** 同时换归一化、激活、位置与初始化，得到结果也归因不了；用单变量或因子设计。
+3. **忽略对计算与显存的影响。** SwiGLU 参数比同宽 MLP 多，QK-Norm 增加算子，soft-capping 增加逐元素开销；要同时报告吞吐。
+4. **把结构改动只看成质量指标。** 一个“同样 loss 但每步慢 10%”的结构是不可接受的；最终要比较时间到目标损失与成本。
+
+</Warning>
+
+<Reflection>
+1. 为什么 Pre-LN 的残差路径在初始化时接近恒等？这对梯度流意味着什么？
+2. RMSNorm 去掉了均值中心化，它可能在什么输入分布下导致与 LayerNorm 不同的行为？如何验证？
+3. 如果 QK-Norm 让训练更稳定但下游分数略降，你会如何判断它是否值得采用？需要哪些实验？
+
+</Reflection>
+
+<Exercise title="实现并验证一个块" level="中级" time="40 分钟">
+在你熟悉的小型 GPT 代码上做两件事：
+
+1. 把 Post-LN 改为 Pre-RMSNorm，并记录参数量与每步耗时变化；
+2. 加入 QK-Norm 与残差缩放，在相同学习率与 2× 学习率下各训练 500 步。
+
+报告：loss 曲线、梯度范数的 99 分位、是否出现 NaN/尖刺、tokens/s，并写出你对“哪个改动真正起作用”的判断与证据缺口。
+</Exercise>
+
+<FurtherReading>
+- [Transformer 块与归一化](topic:core.arch.block)：Pre/Post-LN、RMSNorm 与 QK-Norm。
+- [模型家族与结构设计](topic:core.arch.families)：开源模型的结构配方。
+- [深度网络架构与归一化](topic:fnd.dl.architecture)：归一化与残差的一般原理。
+- [2 OLMo 2 Furious](https://arxiv.org/abs/2501.00656)：公开的块结构与稳定性改进报告。
+- [Gemma 2: Improving Open Language Models at a Practical Size](https://arxiv.org/abs/2408.00118)：QK-Norm 与 logit soft-capping 的实践。
+</FurtherReading>

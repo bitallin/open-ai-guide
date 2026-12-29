@@ -1,0 +1,104 @@
+---
+title: 算力预算、成本归因与容量规划
+summary: 把一次训练的真实成本算清：GPU 天、MFU/goodput、回滚与重做、存储/评估/人力；用单位经济性比较方案，并把预算变成可执行的守卫。
+updated: 2026-12-29
+atoms:
+  - sys.train.efficiency
+  - sys.hw.gpu
+  - sys.hw.measure
+  - core.pretrain.scaling
+  - sys.hw.accelerators
+outcomes:
+  - 用 6ND、MFU 与 goodput 估算一次训练的时间与成本
+  - 把成本归因到阶段、实验、失败与回滚
+  - 设计预算守卫与容量规划，避免超支或闲置
+---
+
+<Insight>
+预训练的成本不是“GPU 单价 × 时长”这么简单：**有效算力 = 峰值 × MFU × goodput**，再加上重做/回滚、评估、存储、网络与人力。算成本的目的不是省钱本身，而是在方案之间做**单位经济性**比较：每 token 成本、每达到目标损失的成本、每单位能力提升的成本。
+</Insight>
+
+## 从 FLOPs 到账单
+
+一次训练的计算量 $C \approx 6ND$；在 $G$ 张 GPU、每卡峰值 $P_{\text{peak}}$、MFU 为 $U$、goodput 为 $\eta$ 时：
+
+$$T_{\text{wall}} \approx \frac{6ND}{G \cdot P_{\text{peak}} \cdot U \cdot \eta}$$
+
+GPU 小时为 $G \cdot T_{\text{wall}}$，成本为 GPU 小时 × 单价，再加存储、网络、评估与重做。
+
+<Example title="Atlas v1（7B、2T token）的成本账">
+- $C = 6 \times 7 \times 10^9 \times 2 \times 10^{12} = 8.4 \times 10^{22}$ FLOPs；
+- H100 BF16 峰值约 $9.89 \times 10^{14}$ FLOP/s，MFU 40% → 有效 $3.956 \times 10^{14}$ FLOP/s/卡；
+- 纯计算 GPU 秒：$8.4 \times 10^{22} / 3.956 \times 10^{14} = 2.123 \times 10^8$ 卡秒 = $2{,}457$ GPU 天；
+- goodput 85% → 实际 $2{,}890$ GPU 天；
+- 按每 GPU 小时 2.5 美元：$2{,}890 \times 24 \times 2.5 \approx 17.3$ 万美元；
+- 加评估/实验/重做 20%：约 20.8 万美元；再加存储、网络与团队成本。
+
+注意这只是教学示意：真实价格、硬件峰值与效率随地区/时间变化；H200/B200 等硬件的算力与能效也不同。**比较方案时用同一价格与效率口径，并做敏感性分析（如 MFU 30%/40%/50%）。**
+</Example>
+
+## 成本归因：钱花在哪里
+
+| 成本项 | 计算方式 | 优化方向 |
+| --- | --- | --- |
+| 主训练 | GPU 小时 × 单价 | goodput → MFU → 算法/数据效率 |
+| 重做与回滚 | 故障率 × 回滚步数 × 步成本 | 检查点、稳定性、根因修复 |
+| 评估 | 推理 token/评测次数 × 成本 | 采样频率、并行评估、复用缓存 |
+| 实验/代理 | 网格规模 × 单次成本 | 先设计后跑、提前停止、共享基线 |
+| 存储/网络 | 检查点大小 × 保留数 + 跨区流量 | 分层存储、保留策略、压缩 |
+| 人力 | 团队时间 | 自动化与减少重复救火 |
+
+**单位经济性**：比较“7B 训 2T”与“3B 训 6T”哪个更划算，不能只比训练成本，还要比目标损失、推理成本与下游能力。推理感知缩放（见 [Scaling Laws](/guides/pretraining-engineer/scaling-laws-theory/)）正是把训练与部署成本放在同一个目标函数里。
+
+## 容量规划与预算守卫
+
+- **容量**：由目标 token 数、吞吐（tokens/s/卡）、goodput 与截止时间决定需要多少卡；注意排队、抢占与弹性调度会让实际可用算力低于名义值。
+- **预算守卫**：在启动前估算单步成本与总预算；训练中按小时追踪已花费/剩余；达到阈值时告警或降级（例如减少评估频率、暂停非关键实验）。
+- **实验预算**：给代理实验设上限（例如总预算的 10%–20%），避免小实验吞噬主训练；每个实验记录 FLOPs 与成本。
+- **停机与闲置**：空转的 GPU 也在花钱；排队与重启策略、节点健康检查、作业超时回收都是成本控制。
+
+<Compare caption="算力效率与算法效率">
+<CompareSide title="算力效率">
+
+在同样模型与数据下把 MFU/goodput 做高：并行放置、通信重叠、内核、重计算、检查点、故障恢复。收益直接、可度量。
+
+</CompareSide>
+<CompareSide title="算法与数据效率">
+
+用更少 FLOPs/token 达到相同损失：数据质量与配比、优化器、架构、课程、合成数据。收益可能更大，但需要更多实验与证据，且常与规模相关。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **只用 GPU 单价估预算。** 忽略评估、实验、存储、网络、重做与人力，最终超支 20%–50%。
+2. **用峰值算力算成本。** 现实 MFU 与 goodput 远低于 100%；用峰值估算会低估数倍。
+3. **把实验当免费。** 大量小规模网格的累计成本可能超过主训练；每个实验都应有预算与停止规则。
+4. **只优化单点 tokens/s。** 更小的模型/更低的精度更快，但可能到目标损失更慢或能力更差；用“到目标损失的成本”作为最终指标。
+
+</Warning>
+
+<Reflection>
+1. 用你所在集群的 GPU 型号、价格与实测 MFU，重算 7B/2T 的训练成本；与示例差多少？哪项假设影响最大？
+2. 为什么“到目标损失的成本”比“每 token 成本”更适合比较配方？
+3. 一个团队把 50% 的预算花在代理实验上，却只做了一次主训练。你会如何调整预算分配与停止规则？
+
+</Reflection>
+
+<Exercise title="做一次方案的单位经济性比较" level="中级" time="35 分钟">
+比较两个方案：A：7B dense，2T token；B：3B dense，6T token。假设两者在同一下游任务达到相近能力（或给出不同的目标损失）。写出：
+
+- 各自的 FLOPs、GPU 天、训练成本与推理成本（给定每 token 推理次数）；
+- 在 MFU/goodput 敏感性下的成本区间；
+- 你还需要哪些质量证据才能做最终选择。
+
+</Exercise>
+
+<FurtherReading>
+- [训练效率与 goodput](topic:sys.train.efficiency)：MFU、goodput 与成本口径。
+- [GPU 架构与性能模型](topic:sys.hw.gpu)：峰值算力与硬件代际。
+- [性能剖析、基准与能耗](topic:sys.hw.measure)：实测吞吐与能耗。
+- [Scaling Laws](topic:core.pretrain.scaling)：训练与推理的成本权衡。
+- [专用加速器与互联](topic:sys.hw.accelerators)：TPU/GPU 与互联成本。
+</FurtherReading>

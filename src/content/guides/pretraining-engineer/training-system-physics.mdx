@@ -1,0 +1,127 @@
+---
+title: 训练系统物理：显存、通信、气泡与 MFU
+summary: 用一组可手算的模型预测一步训练的时间与显存：6ND 计算、通信体积、流水线气泡、激活显存与 goodput，把“慢”定位到具体组成部分。
+updated: 2026-12-29
+atoms:
+  - sys.train.parallel
+  - sys.train.memory
+  - sys.train.communication
+  - sys.train.efficiency
+  - sys.hw.gpu
+outcomes:
+  - 用 6ND 与峰值算力估算单步理想时间与实际时间
+  - 分解显存并估算激活显存对序列长度与批大小的依赖
+  - 用通信量与气泡公式解释并行配置的效率上限
+---
+
+<Insight>
+训练一步的时间由六部分相加：**计算、通信、流水线气泡、数据等待、运行开销与故障**；显存由静态参数/梯度/优化器状态与动态激活共同决定。先把它们写成可计算的模型，再谈优化——否则你只能靠试错和厂商话术。
+</Insight>
+
+## 一步训练的计算时间
+
+设全局批大小 $B$ 以 token 计，模型参数量 $N$，每一步的前向+反向计算量近似为 $6NB$（含注意力长序列项时另加）。集群有 $G$ 张卡、每卡峰值 $P_{\text{peak}}$，则理想计算时间：
+
+$$t_{\text{compute}}^{\text{ideal}} = \frac{6NB}{G \cdot P_{\text{peak}}}$$
+
+实际时间为理想值除以有效利用率 $U$：$t_{\text{compute}} = t_{\text{compute}}^{\text{ideal}} / U$。这里的 $U$ 可以理解为 MFU（模型 FLOPs 除以峰值与实际时间）；若还有重计算，$6NB$ 还要乘上重计算带来的额外 FLOPs，而真实有效进度应按“原始模型 FLOPs”计。
+
+<Example title="70B 模型在 1024 张 H100 上的一步">
+取 $N = 70\text{B}$、$B = 4\text{M}$ token、$P_{\text{peak}} = 989\text{ TFLOP/s}$（BF16 稠密）：
+
+- 每步 FLOPs：$6 \times 70 \times 10^9 \times 4 \times 10^6 = 1.68 \times 10^{18}$；
+- 集群峰值：$1024 \times 9.89 \times 10^{14} \approx 1.013 \times 10^{18}$ FLOP/s；
+- 理想时间：$1.68 \times 10^{18} / 1.013 \times 10^{18} \approx 1.66$ 秒；
+- 若 MFU = 40%，实际约 **4.15 秒/步**，每卡吞吐 $4\text{M} / (4.15 \times 1024) \approx 941$ token/s/GPU。
+
+如果 MFU 只有 30%，每步变成 5.53 秒，整个训练多花 33% 时间。这个差距通常来自通信、气泡、重计算、数据等待与慢卡——下一步就是逐项拆。
+</Example>
+
+## 通信：钱花在哪里
+
+不同并行方式的通信对象与流量不同：
+
+- **数据并行（DP）**：每步对全部参数梯度做 AllReduce。若用 Ring AllReduce，通信量约 $2 \times \frac{G-1}{G} \times (N \times \text{grad bytes})$（每个参数被读两次的近似口径）；$N=70$B、BF16 梯度时，每步约 280GB 的梯度通信，必须在计算中重叠，否则会直接吃掉时间。
+- **ZeRO / FSDP**：把参数、梯度、优化器状态分片到 DP 组；前向 AllGather 参数、反向 ReduceScatter 梯度，通信量随分片数增加，但省下大量显存。FSDP2 用逐参数分片（DTensor）减少峰值显存与通信碎片。
+- **张量并行（TP）**：每层内切分矩阵；每层前后需要 AllReduce/AllGather 激活。通信量与激活大小同阶（$B \cdot S \cdot d$ 量级），对延迟敏感，通常放在节点内 NVLink 域。
+- **流水线并行（PP）**：阶段间只传激活，通信量较小；代价是气泡。简单同步流水的气泡比例为：
+  $$\text{bubble} = \frac{p-1}{m+p-1}$$
+- **上下文并行（CP）**：把序列切到多卡；注意力需要交换 KV（Ring Attention）或做头/序列重排的 AllToAll（Ulysses 类）。序列越长，通信越重。
+- **专家并行（EP）**：MoE 的路由需要两次 AllToAll（dispatch/combine），流量与 top-k、隐藏维度、负载不均相关。
+
+实际通信能否被隐藏，取决于“通信时间 vs 可重叠的计算时间”。把通信桶调大、增加流水级、使用异步 P2P、选择拓扑匹配的并行维，都是围绕这个比值做工作。
+
+## 显存：静态与动态
+
+静态显存（每参数字节数）：
+
+| 组成 | 精度/字节 | 7B 模型 | 70B 模型 |
+| --- | --- | ---: | ---: |
+| 权重 | BF16，2 | 14 GB | 140 GB |
+| 梯度 | BF16，2 | 14 GB | 140 GB |
+| AdamW 状态 | 主权重 FP32 + $m$ + $v$ = 12 | 84 GB | 840 GB |
+| **静态合计** | 16 字节/参数 | **112 GB** | **1.12 TB** |
+
+激活显存随批量、序列长度与层数增长，粗略估计：
+
+$$M_{\text{act}} \approx c \cdot b_{\text{micro}} \cdot S \cdot d \cdot L \cdot \text{bytes}$$
+
+其中 $c$ 是每层保存的激活张量数量系数（含注意力的 $QK^\top$、softmax、MLP 中间量等，常在 10–20 之间），再除以 TP/SP 等切分并行度。对 $b=1$、$S=8192$、$d=4096$、$L=32$、$c=12$、BF16：
+
+$$M_{\text{act}} \approx 12 \times 1 \times 8192 \times 4096 \times 32 \times 2 \approx 25.8\text{ GB}$$
+
+这是未重计算、未切分时的单卡粗估；全量或选择性重计算能把它降到几分之一，代价是额外 FLOPs。
+
+## goodput：把故障算进去
+
+训练不会在“理想世界”里跑完。goodput 定义为有效推进时间占总墙钟时间的比例，粗略写成：
+
+$$\text{goodput} = \frac{T_{\text{useful}}}{T_{\text{useful}} + T_{\text{failure}} + T_{\text{rollback}} + T_{\text{queue}} + T_{\text{data wait}}}$$
+
+例如一个 1024 卡任务平均每 4 小时发生一次导致中断的故障，平均恢复 15 分钟、回滚重算损失 5 分钟，则 goodput 约 $240 / (240+15+5) = 92.3\%$。这还没有算检查点写入与通信抖动。降低故障损失的办法包括：更频繁的异步检查点、故障域隔离、自动重启与数据游标校验。
+
+<Compare caption="MFU 与 goodput 的差别">
+<CompareSide title="MFU">
+
+在**有效运行的时间**里，模型 FLOPs 占硬件峰值的比例。它衡量并行、内核、精度与重计算等“算得快不快”。
+
+</CompareSide>
+<CompareSide title="goodput">
+
+在**总墙钟时间**里，有效推进所占的比例。它衡量故障、恢复、排队与数据等待等“能不能持续算”。
+
+</CompareSide>
+</Compare>
+
+<Warning title="三个误用">
+
+1. **用 tokens/s 单独比较训练方案。** 吞吐高可能来自更小的模型、更短的序列或更低的精度；必须同时比较达到目标验证损失的有效时间与质量。
+2. **用 MFU 忽略 goodput。** 一个 MFU 45% 但每两小时崩一次的任务，可能比 MFU 38% 但稳定运行的任务更慢完成。
+3. **忽略重计算与通信的 FLOPs 口径。** 重计算增加 FLOPs 却减少显存；不同口径的 MFU 不可直接比较，报告中要写明是否含重计算与专家激活比例。
+
+</Warning>
+
+<Reflection>
+1. 结合上面的 70B 例子，若把全局批从 4M 降到 2M，单步时间与总步数各怎样变化？总训练时间会怎样？
+2. 为什么流水线气泡比例随微批数 $m$ 增大而下降，但微批数不能无限增加？
+3. 如果一个任务的 MFU 是 35%、goodput 是 80%，你会先优化哪一项？需要看哪些数据来定顺序？
+
+</Reflection>
+
+<Exercise title="为一个 7B 配方算时间与显存" level="中级" time="35 分钟">
+7B dense，$L=32$、$d=4096$、$S=8192$、全局批 2M token、64 张 H100、BF16，使用 ZeRO-3 分片优化器状态与梯度、激活重计算。
+
+1. 估算静态显存与每卡分片后的静态显存（假设模型切 8 份、DP=8）；
+2. 估算每步理想时间与 MFU=38% 时的实际时间；
+3. 估算总训练 2T token 需要的 GPU 天与墙钟天数（含 goodput 90%）；
+4. 若改为 128K 序列，哪一项先成为瓶颈？为什么？
+
+</Exercise>
+
+<FurtherReading>
+- [分布式并行策略](topic:sys.train.parallel)：DP/TP/PP/SP/EP 的组合。
+- [显存管理与重计算](topic:sys.train.memory)：激活重计算、卸载与碎片。
+- [集合通信、重叠与拓扑](topic:sys.train.communication)：AllReduce/AllToAll 与带宽域。
+- [GPU 性能模型、MFU 与成本](topic:sys.train.efficiency)：MFU、goodput 与成本归因。
+- [ZeRO: Memory Optimizations Toward Training Trillion Parameter Models](https://arxiv.org/abs/1910.02054)
+</FurtherReading>

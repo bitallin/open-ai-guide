@@ -1,0 +1,122 @@
+---
+title: 显存分解、激活重计算与卸载
+summary: 参数、梯度、优化器、激活、缓冲与碎片各自占多少；全量与选择性重计算如何用计算换显存，以及 OOM 排查的完整清单。
+updated: 2026-12-29
+atoms:
+  - sys.train.memory
+  - sys.train.parallel
+  - sys.train.longctx
+outcomes:
+  - 估算给定模型、批大小与序列长度的显存占用
+  - 比较全量、选择性重计算与卸载的收益与代价
+  - 按清单排查 OOM、显存抖动与长序列瓶颈
+---
+
+<Insight>
+显存不是“参数乘以精度”这么简单：**优化器状态与激活往往是主项，长序列时激活会压过静态部分**。激活重计算（checkpointing）用额外前向计算换显存，关键不是“开不开”，而是**在哪些层、哪些张量上开**，以及它如何与并行、序列长度和吞吐相互作用。
+</Insight>
+
+## 显存的六项分解
+
+| 项 | 公式/量级 | 7B dense（示意） | 随什么增长 |
+| --- | --- | --- | --- |
+| 参数 | $N \times$ 精度字节 | BF16 14GB | 模型规模 |
+| 梯度 | $N \times$ 精度字节 | BF16 14GB（若分片则更小） | 模型规模、DP 分片 |
+| 优化器状态 | AdamW：$N \times 12$ 字节 | FP32 主权重+$m$+$v$ 84GB | 模型规模、ZeRO 分片 |
+| 激活 | $\sim c \cdot b \cdot S \cdot d \cdot L \times$ 字节 | 见下文例 | 批、序列长度、层数 |
+| 通信/临时缓冲 | 与并行度、桶大小相关 | 几 GB 级 | 并行、通信实现 |
+| 碎片/上下文 | 分配器碎片、CUDA 上下文、内核工作区 | 数 GB | 分配模式、序列变化 |
+
+静态部分（参数+梯度+优化器）约 $16N$ 字节；7B 约 112GB，70B 约 1.12TB。若用 ZeRO-1/FSDP 分片到 8 路，静态显存降为原来的约 1/8（还要乘上一些缓冲）。
+
+## 激活显存：长序列的主战场
+
+每层前向会产生注意力与 MLP 的中间量（Q、K、V、注意力分数/softmax、输出、FFN 中间层、归一化输入等）。粗估：
+
+$$M_{\text{act}} \approx c \cdot b_{\text{micro}} \cdot S \cdot d \cdot L \cdot \text{bytes}$$
+
+其中 $c$ 为每层保存的等价张量数（约 10–20，取决于实现与是否使用 FlashAttention）。对 $b=1$、$S=8192$、$d=4096$、$L=32$、$c=12$、BF16：
+
+$$M_{\text{act}} \approx 12 \times 8192 \times 4096 \times 32 \times 2 \approx 25.8\text{ GB}$$
+
+这还没算 $S \times S$ 的注意力矩阵（FlashAttention 不物化它，但反向需要重算/分块）；若不使用 FlashAttention，单层 $S \times S$ 的 FP32 分数就有 $8192^2 \times 4 \approx 268$MB，32 层就是 8.6GB 以上。**长序列（128K）时 $S$ 变为 16 倍，激活估算也线性放大到数百 GB，必须靠 CP/SP、重计算与序列并行共同解决。**
+
+## 激活重计算：用 FLOPs 换显存
+
+**全量重计算（每层检查点）**：前向不保存层内激活，只保存每层输入；反向时逐层重算前向。显存从约 $O(L \cdot c)$ 降到 $O(L + c)$ 量级（仍需保存层输入与少数边界），代价是额外一次前向，训练 FLOPs 增加约 33%（前向占 1/3，反向 2/3，总 1 → 1.33）。
+
+对上面的例子：全量重计算后保存的层输入约 $L \times b \times S \times d \times 2 = 32 \times 8192 \times 4096 \times 2 \approx 2.15$GB（再乘并行切分系数），激活显存从约 26GB 降到几 GB，代价是约 33% 额外 FLOPs。
+
+**选择性重计算**：只为最占显存或最容易重算的部分做重计算——例如只重算注意力（不保存 $S \times S$ 中间量）或只重算 MLP；或使用“平方根检查点”在层间均衡。它能以更小的 FLOPs 代价获得大部分显存收益。
+
+**卸载（offload）**：把激活或优化器状态放到 CPU 内存/NVMe，需要时再拷回 GPU。收益巨大但受 PCIe/NVMe 带宽限制，可能显著拖慢；适合极小规模或特殊资源约束，不是大规模训练的首选。
+
+```python
+# 概念示意：用 torch.utils.checkpoint 对块做重计算
+from torch.utils.checkpoint import checkpoint
+
+def forward_block(x, block, pos):
+    # 不保存内部激活，反向时重算 forward
+    return checkpoint(block, x, pos, use_reentrant=False)
+
+# 选择性：只对 attention 或 MLP 子模块 checkpoint，保留其他中间量
+```
+
+真实框架（Megatron、FSDP2、DeepSpeed）提供更细粒度的选择性与异步重计算；核心判断一致：**先看显存被哪一项占满，再选择代价最小的重计算位置**。
+
+<Example title="OOM 排查清单">
+遇到 OOM 或显存抖动，按以下顺序检查：
+
+1. **静态显存是否算错**：参数/梯度/优化器状态 × 精度 × 分片数，是否把 FP32 主权重算成 BF16？
+2. **激活随序列/批增长**：把序列长度减半或微批减半，OOM 是否消失？若消失，问题在激活，考虑重计算/CP/SP。
+3. **峰值是否出现在评估或保存检查点**：评估 logits 的 $B \times V$ 可能很大；检查点保存时是否复制了参数/优化器？
+4. **碎片**：变化序列长度或频繁分配大张量会造成碎片；尝试固定形状、`expandable_segments`（若可用）或调整分配顺序。
+5. **通信缓冲**：AllGather/AllReduce 的临时区与桶大小；FSDP 的预取是否一次性拉取过多参数？
+6. **长上下文注意力中间量**：是否使用了 FlashAttention/分块注意力？是否在 materialize $S \times S$ 掩码？
+</Example>
+
+<Compare caption="重计算的两种策略">
+<CompareSide title="全量重计算">
+
+实现简单、显存收益最大；额外 FLOPs 约 33%，吞吐下降明显。适合显存非常紧张或小规模调试。
+
+</CompareSide>
+<CompareSide title="选择性重计算">
+
+只为注意力量子/MLP 或特定层重算，或按层分区均衡；FLOPs 代价更小，配置更复杂，需要验证数值与吞吐。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **只算参数显存。** 忽略优化器状态（12 字节/参数）与激活，会在启动几步后 OOM；显存预算要覆盖六项。
+2. **把重计算当作“无代价”。** 重计算显著增加 FLOPs，可能降低 MFU；要用时间到目标损失衡量，而不是只看“能跑”。
+3. **把 offload 当免费显存。** CPU/NVMe 与 GPU 间的数据搬运受带宽限制，可能让训练慢数倍。
+4. **忽略序列长度变化带来的碎片与峰值。** 长序列评估、检查点保存、变长打包都可能触发瞬时峰值；要单独测这些路径。
+
+</Warning>
+
+<Reflection>
+1. 对 7B、$S=32$K、$b=1$ 的模型，按上文的粗略公式估算激活显存大约是多少？全量重计算后剩多少？
+2. 为什么选择性重计算常比全量重计算更划算？它需要哪些额外的配置与验证？
+3. 如果 OOM 只在每 1,000 步的验证阶段出现，你会优先检查什么？
+
+</Reflection>
+
+<Exercise title="为 7B 长上下文做显存预算" level="中级" time="35 分钟">
+7B dense、BF16、AdamW、TP=4、DP=8、无 PP，序列 32K、微批 1。
+
+1. 逐项估算每卡显存（参数、梯度、优化器、激活、缓冲）；
+2. 如果单卡 80GB 放不下，给出三种方案（重计算、CP、ZeRO 分片）的显存收益与代价；
+3. 选一个组合并写出其吞吐影响的大致估计与验证实验。
+
+</Exercise>
+
+<FurtherReading>
+- [显存管理与重计算](topic:sys.train.memory)：激活、重计算、卸载与碎片。
+- [分布式并行策略](topic:sys.train.parallel)：TP/PP/FSDP 的显存切分。
+- [长上下文训练系统](topic:sys.train.longctx)：序列/上下文并行与长序列显存。
+- [ZeRO: Memory Optimizations Toward Training Trillion Parameter Models](https://arxiv.org/abs/1910.02054)
+- [FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness](https://arxiv.org/abs/2205.14135)
+</FurtherReading>

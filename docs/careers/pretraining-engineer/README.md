@@ -16,7 +16,11 @@
 | [gap-audit.md](gap-audit.md) | 35 项能力 × 78 个知识主题覆盖审计；Muon/QK-clip 深度补齐记录 |
 | [coverage.md](coverage.md) | 自动生成的逐能力、逐主题覆盖清单 |
 | [qa-log.md](qa-log.md) | 数据、构建、链接、渲染、无障碍与浏览器验收记录 |
-| [final-report.md](final-report.md) | 最终提交：成果、验收证据、残余缺口与维护建议 |
+| [final-report.md](final-report.md) | 职业指南参考手册的最终提交：成果、验收证据、残余缺口与维护建议 |
+| [guide-plan.md](guide-plan.md) | 岗位指南（在线技术书）逆向教学设计、10 篇 22 章 86 页课程地图与验收约定 |
+| [guide-coverage.md](guide-coverage.md) | 岗位指南自动生成的逐页、逐能力、逐主题、逐面试题与前沿覆盖清单 |
+| [guide-progress.md](guide-progress.md) | 岗位指南 86 页建设进度、自动验收快照与一致性备注 |
+| [guide-final-report.md](guide-final-report.md) | 岗位指南最终报告：规模、覆盖、四视角审校、验收证据、残余缺口与维护规则 |
 | [设计文档 18](../../design/18-career-guide.md) | 数据模型、页面结构、校验与设计取舍 |
 | [机器报告 ../../output/career-report.json](../../../output/career-report.json) | 校验脚本生成的覆盖与统计 JSON |
 
@@ -25,6 +29,7 @@
 - `/careers/`：岗位职业指南入口
 - `/careers/pretraining-engineer/`：岗位全景
 - `/careers/pretraining-engineer/{competency,knowledge-tree,evolution,prerequisites,roadmap,matrix,outcomes,interview,frontier,sources}/`：十个专题章节
+- `/guides/pretraining-engineer/`：岗位指南（完整在线技术书，10 篇 / 22 章 / 86 页）
 - `/paths/pretraining/`：升级后的岗位路径卡（6 阶段 / 16 道面试重点 / 86 个主题，覆盖职业指南全部 78 个主题）
 - `/learn/`、`/storylines/`：唯一知识正文与演进主线
 

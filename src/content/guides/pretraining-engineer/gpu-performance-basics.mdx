@@ -1,0 +1,127 @@
+---
+title: GPU、显存层次与 Roofline
+summary: 用算术强度与 Roofline 理解“为什么同一个模型在不同实现下差几倍”：SM、Tensor Core、HBM 带宽、片上存储与 MFU 的物理含义。
+updated: 2026-12-29
+atoms:
+  - sys.hw.gpu
+  - sys.hw.measure
+  - sys.hw.accelerators
+  - fnd.eng.hpc
+  - sys.hw.gpu.roofline
+outcomes:
+  - 解释 GPU 的计算单元、存储层次与访存延迟隐藏
+  - 用 Roofline 判断一个算子是算力受限还是带宽受限
+  - 区分峰值 TFLOPS、可达吞吐、MFU 与端到端训练效率
+---
+
+<Insight>
+GPU 的性能只有两个基本上限：**每秒能做多少浮点运算**（峰值算力）和**每秒能搬多少字节**（带宽）。一个算子能跑到多快，取决于它在这两个上限之间处于什么位置；预训练工程师不必写内核，但必须能读懂这个位置，才能判断“慢”是模型问题、系统问题还是内核问题。
+</Insight>
+
+## 一颗 GPU 里有什么
+
+以 Hopper 架构的 H100 SXM 为例（数量级用于教学，具体型号以官方规格为准）：
+
+- **SM（流式多处理器）**：约 132 个，每个 SM 有寄存器文件、共享内存/L1 与执行单元；
+- **Tensor Core**：执行矩阵乘加，BF16 稠密峰值约 989 TFLOP/s，FP8 约 1,979 TFLOP/s（带结构化稀疏时约为两倍）；
+- **HBM3**：约 80 GB，带宽约 3.35 TB/s；这是“显存”，容量大但延迟高；
+- **片上存储**：寄存器与共享内存，带宽远高于 HBM，但容量只有几十到几百 KB；
+- **NVLink/NVSwitch 与 RDMA 网络**：卡间与节点间通信通道，带宽比片内低一到两个数量级。
+
+GPU 用**大量线程与延迟隐藏**换吞吐：当一个线程等待 HBM 数据时，调度器切换到其他就绪线程。因此，访存模式（是否合并、是否复用）与数据局部性直接决定利用率。
+
+## 算术强度与 Roofline
+
+一个算子的**算术强度**（arithmetic intensity）定义为单位字节访存对应的浮点运算数：
+
+$$I = \frac{\text{FLOPs}}{\text{Bytes moved}}$$
+
+Roofline 模型给出的可达吞吐上界为：
+
+$$P_{\text{attainable}} \le \min\left(P_{\text{peak}},\; B_{\text{peak}} \times I\right)$$
+
+两条线的交点是 **ridge point**：$I^* = P_{\text{peak}} / B_{\text{peak}}$。对 H100（BF16）：$I^* \approx 989 \times 10^{12} / 3.35 \times 10^{12} \approx 295$ FLOP/byte。算术强度高于 295 时理论上是算力受限；低于它则受带宽限制。
+
+<Example title="一次 4096×4096 矩阵乘处于哪里">
+计算 $C = AB$，$A, B, C$ 都是 $4096 \times 4096$ 的 BF16 矩阵：
+
+- FLOPs：$2 \times 4096^3 \approx 1.37 \times 10^{11}$；
+- 若理想复用，最少从 HBM 读 $A, B$ 各一次并写 $C$ 一次：$3 \times 4096^2 \times 2 \approx 1.01 \times 10^8$ 字节；
+- 算术强度约 $1{,}365$ FLOP/byte，远高于 295，属于**算力受限**；
+- 理论时间：$1.37 \times 10^{11} / 9.89 \times 10^{14} \approx 0.14$ 毫秒。
+
+但真实内核要分块：如果块太小、每次块乘都从 HBM 重新读，算术强度会降到几十，立刻变成带宽受限。FlashAttention 的核心贡献正是通过分块与在线 softmax，把中间矩阵留在片上，避免反复读写 HBM。
+</Example>
+
+## 显存：容量与带宽是两件事
+
+训练时显存中同时存在：
+
+| 类别 | 典型大小（每参数或每 token） | 说明 |
+| --- | --- | --- |
+| 权重（BF16/FP8） | 2 或 1 字节/参数 | 前向与反向使用 |
+| 梯度（BF16） | 2 字节/参数 | DP 归约的对象 |
+| 优化器状态 | AdamW：主权重 FP32 4 + $m$ 4 + $v$ 4 = 12 字节/参数 | 混合精度下常驻 |
+| 激活 | 随层数、序列长度、批大小增长 | 长序列与大批量时成为主项 |
+| 通信/临时缓冲 | 与并行策略相关 | 重计算可换显存 |
+
+一个 7B 模型按 BF16 权重 + FP16 梯度 + FP32 AdamW 状态计算，静态部分约 $7 \times 10^9 \times 16 \approx 112$ GB——已经超过单张 80GB H100。这正是 ZeRO/FSDP、TP、PP 与重计算必须存在的原因。
+
+带宽方面，长上下文解码每生成一个 token 都要把整个 KV 缓存读一遍：KV 缓存 16 GiB、带宽 3.35 TB/s，仅读取就约 4.8 毫秒。这解释了为什么推理优化围绕 KV 压缩、批处理与缓存重用来展开。
+
+## 峰值、MFU 与“有效算力”
+
+三个经常被混用的量：
+
+- **硬件峰值** $P_{\text{peak}}$：厂商给出的理论 TFLOPS，通常对应大矩阵、理想精度与满载时钟；
+- **MFU（Model FLOPs Utilization）**：模型所需的 FLOPs 除以峰值与实际时间，即 $\text{MFU} = \frac{6ND}{T_{\text{step}} \cdot N_{\text{gpu}} \cdot P_{\text{peak}}}$；
+- **端到端有效算力 / goodput**：再扣除重计算、通信、气泡、数据等待、故障与重启后的真实进度。
+
+一个 7B 模型在 64 张 H100 上训练 2T token，若 `MFU = 40%`，意味着实际等效峰值是 $64 \times 0.4 \times 989$ TFLOP/s ≈ 25.3 PFLOP/s；如果 goodput 只有 85%，每 100 秒墙钟只有 85 秒在有效推进。**优化顺序通常是先修 goodput（故障、数据、排队），再提 MFU（内核、通信、并行）。**
+
+<Compare caption="算力受限与带宽受限的判断方式">
+<CompareSide title="算力受限（compute-bound）">
+
+算术强度高于 ridge point；性能主要由矩阵乘吞吐、Tensor Core 利用率、指令发射与精度决定。优化手段：更大的矩阵、更好的分块、融合、低精度、异步流水。
+
+</CompareSide>
+<CompareSide title="带宽受限（memory-bound）">
+
+算术强度低于 ridge point；性能由 HBM/片上带宽与访存模式决定。优化手段：融合算子、减少中间张量、提高复用、更好的片上缓存策略。LLM 解码阶段常受 KV 读取带宽限制。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见误解">
+
+1. **“TFLOPS 越高训练越快。”** 峰值需要大矩阵、理想精度与足够并行才能接近；实际受显存容量、带宽、通信与数据供给约束。
+2. **“MFU 低就是内核不行。”** MFU 低可能来自数据等待、通信等待、流水线气泡、重计算口径或故障；先分解再加卡或换内核。
+3. **“显存够就能训。”** 显存容量与带宽是两件事；长上下文同时受 KV 容量与带宽限制。
+4. **“FP8 峰值翻倍，训练就快一倍。”** 是否加速取决于算子是否在 Tensor Core 上执行、缩放开销、累加精度与通信是否同步降低；端到端收益可能远小于 2 倍。
+
+</Warning>
+
+<Reflection>
+1. 为什么 4096×4096 矩阵乘在 H100 上是算力受限，而单 token 解码的注意力更接近带宽受限？
+2. 如果 MFU 从 40% 降到 35%，但 goodput 从 80% 升到 92%，整体训练是变快还是变慢？请写出比较式。
+3. 重计算会增加 FLOPs 但减少显存。它一定降低 MFU 吗？在什么情况下反而让端到端更快？
+
+</Reflection>
+
+<Exercise title="用 Roofline 估算一个算子" level="初级" time="25 分钟">
+设有一个逐元素缩放算子：对 $N=10^8$ 个 BF16 元素读取、平方、再写回，带宽 3 TB/s。
+
+1. 计算它的 FLOPs 与最少访存字节数（读+写各 2 字节/元素）；
+2. 求算术强度，判断它属于哪一类；
+3. 估算理想执行时间；
+4. 若把读、平方、写融合进前一个内核以避免一次写回与再读取，收益来自哪里？
+
+</Exercise>
+
+<FurtherReading>
+- [GPU 架构与性能模型](topic:sys.hw.gpu)：SM、存储层次、Tensor Core 与 Roofline。
+- [性能剖析、基准与能耗](topic:sys.hw.measure)：Nsight、MFU 与性能口径。
+- [专用加速器与互联](topic:sys.hw.accelerators)：TPU、NVLink 与网络拓扑。
+- [数值计算与性能基础](topic:fnd.eng.hpc)：浮点、数据布局与 BLAS。
+- [FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness](https://arxiv.org/abs/2205.14135)：IO 感知优化的代表工作。
+</FurtherReading>

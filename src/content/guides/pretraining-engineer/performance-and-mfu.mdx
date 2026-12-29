@@ -1,0 +1,117 @@
+---
+title: 性能归因、MFU、goodput 与成本
+summary: 把“训练慢”拆成可验证的组成部分：计算、访存、通信、气泡、重计算、数据供给与故障；用剖析工具和一组手算公式找到按收益排序的优化。
+updated: 2026-12-29
+atoms:
+  - sys.hw.gpu
+  - sys.hw.measure
+  - sys.train.efficiency
+  - sys.hw.kernels
+  - sys.hw.compilers
+outcomes:
+  - 从 6ND、峰值算力与吞吐算出 MFU 并解释偏差
+  - 列出至少五种 step time 损失来源并给出验证方法
+  - 区分 tokens/s、MFU、goodput 与时间到目标损失
+---
+
+<Insight>
+性能优化从**分解**开始，而不是从换内核开始。一次 step 的时间可以拆成计算（矩阵乘、注意力、逐元素）、重计算、通信、流水线气泡、数据等待、慢卡拖尾与故障；每一项都有独立的测量方法。MFU 衡量“算得快不快”，goodput 衡量“能不能持续算”，而团队真正关心的是**到目标损失的总成本**。
+</Insight>
+
+## 先算一遍：MFU 的定义与陷阱
+
+给定模型参数量 $N$、每步 token 数 $B$、步时间 $T_{\text{step}}$、GPU 数 $G$ 与峰值 $P_{\text{peak}}$：
+
+$$\text{MFU} = \frac{6NB}{T_{\text{step}} \cdot G \cdot P_{\text{peak}}}$$
+
+<Example title="一个 70B 模型的 MFU 手算">
+70B 模型、1024 张 H100（BF16 稠密峰值约 989 TFLOP/s）、每步 4M token、步时间 4.2 秒：
+
+- 每步模型 FLOPs：$6 \times 70 \times 10^9 \times 4 \times 10^6 = 1.68 \times 10^{18}$；
+- 集群峰值：$1024 \times 9.89 \times 10^{14} = 1.013 \times 10^{18}$ FLOP/s；
+- 有效 FLOPs/s：$1.68 \times 10^{18} / 4.2 = 4.0 \times 10^{17}$；
+- **MFU ≈ 39.5%**。
+
+如果步时间变成 10 秒，MFU 只有 16.6%。注意口径：$6NB$ 不含注意力随序列长度的二次项、不含重计算的额外 FLOPs，也不含 MoE 未激活专家；不同报告若不写口径，MFU 不可直接比较。
+</Example>
+
+**MFU 的三个陷阱**：把重计算排除在分母/分子之外会让数字“好看”；把 MoE 的总参数而非激活参数代入会虚高几十倍；把推理/生成的 MFU 与训练混用也没有意义。报告 MFU 时至少写清：参数口径（激活/总）、是否含重计算、序列长度、批大小与硬件峰值口径。
+
+## 拆解 step time：七大损失来源
+
+| 来源 | 典型表现 | 验证方法 | 优化方向 |
+| --- | --- | --- | --- |
+| 矩阵乘效率 | GEMM 未跑满 Tensor Core、形状不利、精度切换 | Nsight Compute、单算子吞吐 | 调整分块/精度、融合、换内核 |
+| 注意力与逐元素 | 长序列注意力占比高、RMSNorm/SwiGLU/softmax 访存受限 | 按算子计时、Roofline | FlashAttention、融合算子、序列并行 |
+| 重计算 | 为省显存多算一次前向 | 比较开关重计算的 step time | 选择性重计算、只重算必要部分 |
+| 通信 | AllReduce/AllToAll/TP 同步等待 | NCCL 时间线、按 rank 通信时间 | 桶、重叠、拓扑放置、压缩 |
+| 流水线气泡 | 微批不足、阶段不均衡 | 时间线上的空闲块 | 增加微批、1F1B/交错、均衡阶段 |
+| 数据供给 | 数据等待、I/O、CPU 预处理 | 数据加载等待占比、各 rank 读取吞吐 | 预取、本地缓存、并行解码、打包离线化 |
+| 慢卡与故障 | 个别 rank 周期性慢、频繁重启 | 按 rank 的 step time 分布、故障日志 | 隔离坏节点、健康检查、自愈 |
+
+还有一个常被忽略的来源是**运行开销**：日志/指标采集（频繁同步的 GPU→CPU 拷贝）、评估任务抢占、检查点保存阻塞、Python 调度与内核启动。把它们计入“其他”并持续观察，避免把系统问题误判为模型问题。
+
+## 用工具看时间线
+
+- **PyTorch Profiler / Nsight Systems**：看时间线上计算、通信、数据与空闲块；定位内核启动间隔与同步点。
+- **Nsight Compute**：看单个内核的算术强度、内存带宽、占用率与指令效率，判断是算力受限还是带宽受限。
+- **NCCL 日志与计时**：看集合通信的算法、块大小、时间与参与 rank；判断通信是否重叠、是否被慢卡拖累。
+- **框架指标**：tokens/s、MFU、按 rank 的 step time、数据等待时间、重计算开关、并行配置。
+
+剖析的一个实用原则是**先找大块**：如果 step time 的 20% 是数据等待，先修数据供给比调内核收益更大；如果通信占 15% 且与计算完全串行，优先做重叠与桶；只有当前两项都健康，再考虑内核级优化。
+
+## 内核与编译器：预训练工程师需要知道什么
+
+你不需要写 CUDA 内核，但需要知道几件事：
+
+- **FlashAttention 与融合算子**（RMSNorm、SwiGLU、softmax）能显著减少 HBM 读写；它们是否被启用、是否与你的精度/掩码/变长打包兼容，要检查。
+- **torch.compile/Inductor、Triton、XLA/JAX** 提供图优化与代码生成；编译时间、重编译（形状变化）、动态形状与调试成本要纳入评估。
+- **低精度内核**（FP8/FP4 Tensor Core）可能有不同的形状约束与缩放开销；并非所有算子都有高效实现。
+- **内核收益要端到端验证**：微基准快 2 倍，可能在端到端只省 5%；也可能因为改变数值导致训练不稳。
+
+<Compare caption="tokens/s 与时间到目标损失">
+<CompareSide title="吞吐指标">
+
+tokens/s、MFU、每步耗时。适合诊断系统与比较同一训练配方的效率；容易被模型大小、精度、序列长度与重计算口径误导。
+
+</CompareSide>
+<CompareSide title="决策指标">
+
+达到目标验证损失（或下游能力）所需的总时间/成本。它同时包含质量、吞吐、goodput 与回滚损失，是配方与系统优化的最终裁判。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **用 tokens/s 单独证明方案更好。** 更小的模型、更短的序列或更低的精度都能提高 tokens/s；必须同时比较质量与到目标损失的时间。
+2. **把峰值 MFU 当可达目标。** 真实训练中重计算、通信、气泡、数据与故障都会占用时间；合理的 MFU 取决于模型、硬件与并行配置，不是一个统一数字。
+3. **忽略不同口径。** 含不含重计算、MoE 用激活还是总参数、是否含注意力二次项——比较前先统一口径。
+4. **只优化微基准。** 单算子快不等于端到端快；必须看 Amdahl 定律与端到端时间线。
+
+</Warning>
+
+<Reflection>
+1. 用 6ND 公式计算你所在集群上一个模型的 MFU。你的计算中哪些项被忽略了？它们可能占多少？
+2. 如果 step time 中数据等待占 12%、通信等待占 10%、重计算占 15%，你会按什么顺序优化？各需要什么试验？
+3. 为什么 MoE 的 MFU 报告必须注明用激活参数还是总参数？两种口径会差多少？
+
+</Reflection>
+
+<Exercise title="拆解一次假想的性能问题" level="中级" time="35 分钟">
+某 7B 模型在 512 张卡上 MFU 只有 28%，tokens/s 比上周下降 15%。请写出：
+
+- 一个按组件分解 step time 的测量计划（至少 6 项）；
+- 每项至少一个验证实验与预期结果；
+- 如何在“模型改动、数据变化、硬件故障、配置错误”之间做区分；
+- 哪三个指标会进入每日看板。
+
+</Exercise>
+
+<FurtherReading>
+- [GPU 架构与性能模型](topic:sys.hw.gpu)：Roofline、Tensor Core 与内存层次。
+- [性能剖析、基准与能耗](topic:sys.hw.measure)：Nsight、MFU 与性能口径。
+- [GPU 编程与算子](topic:sys.hw.kernels)：FlashAttention、融合与内核。
+- [计算图与编译器](topic:sys.hw.compilers)：torch.compile/Inductor、XLA 与 Triton。
+- [FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision](https://arxiv.org/abs/2407.08608)
+</FurtherReading>

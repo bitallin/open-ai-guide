@@ -1,0 +1,120 @@
+---
+title: 数据、张量、流水线与通信原语
+summary: 一张卡放不下模型时，切什么、通信什么、代价多大？用最小模型算清 DP/TP/PP/CP/EP 的切分对象、显存收益与通信量。
+updated: 2026-12-29
+atoms:
+  - sys.train.parallel
+  - sys.train.communication
+  - sys.train.memory
+  - sys.train.data
+  - sys.train.parallel.dp
+outcomes:
+  - 区分 DP、TP、PP、CP、EP 的切分对象与通信模式
+  - 分解训练显存的六类占用并估算 ZeRO/FSDP 的收益
+  - 写出 AllReduce、AllGather、ReduceScatter、AllToAll 的用途与流量
+---
+
+<Insight>
+分布式训练的本质是**切分计算，同时让通信尽量落在高带宽域内**。数据并行切样本，张量并行切单层权重，流水线并行切层，上下文并行切序列，专家并行切专家；每一种切法都带来不同的显存收益、通信量与失败模式。
+</Insight>
+
+## 为什么必须切
+
+一个 70B 模型在混合精度训练下的静态显存（权重 BF16 2 + 梯度 BF16 2 + AdamW 状态 FP32 12 = 16 字节/参数）约为 $70 \times 10^9 \times 16 \approx 1.12$ TB；还没算激活。单张 80GB 卡远远放不下。即使 7B 模型也需要约 112 GB 静态显存，仍然超过单卡。
+
+切分方式决定了三件事：**哪些数据需要在哪些设备间通信、通信量多大、单个 device 承担多少计算与显存**。
+
+## 五种并行
+
+| 并行 | 切什么 | 每个设备保存 | 主要通信 | 适合放置 |
+| --- | --- | --- | --- | --- |
+| 数据并行 DP | 全局批 | 完整模型与优化器状态（或分片） | 梯度 AllReduce（或 ReduceScatter/AllGather） | 跨节点，带宽要求较低 |
+| 张量并行 TP | 单层矩阵的列/行 | 每层的部分权重 | 每层激活的 AllReduce / AllGather | 节点内高带宽（NVLink） |
+| 流水线并行 PP | 按层切成阶段 | 连续的若干层 | 阶段间激活的点对点传输 | 跨节点，允许流水 |
+| 上下文并行 CP | 序列维度 | 每个设备一段序列 | 注意力所需的 KV 交换（Ring/AllToAll） | 节点内/跨节点，随序列长度 |
+| 专家并行 EP | MoE 专家 | 部分专家 | token 路由的 AllToAll | 高带宽域，按专家负载均衡 |
+
+**ZeRO / FSDP** 是数据并行的分片版本：ZeRO-1 分片优化器状态，ZeRO-2 再分片梯度，ZeRO-3 再分片参数；FSDP 通过参数 AllGather 前向、ReduceScatter 梯度来接近 ZeRO-3 的显存收益。它让“每卡完整模型”变成“每卡一片”，代价是额外的集合通信。
+
+## 通信原语：四种集合操作
+
+- **AllReduce**：每个设备贡献一个张量，所有设备得到其求和（或平均）。Ring 实现约需 $2(N-1)/N \times$ 数据量的通信。
+- **AllGather**：每个设备有一片，所有设备拼出完整张量。流量约为 $N \times$ 分片大小。
+- **ReduceScatter**：每个设备有完整张量，归约后各自得到一片。AllReduce 可分解为 ReduceScatter + AllGather。
+- **AllToAll**：每个设备把自己的不同分片发给对应的设备；MoE 的 token 路由与上下文并行的头/序列重排都依赖它。
+
+<Example title="估算 70B 模型的并行放置">
+假设 70B dense，BF16 权重与梯度、FP32 AdamW 状态：静态 1.12 TB。使用 64 卡、每卡 80GB，若用 TP=8、PP=4，则模型被切成 32 份，每份约 35 GB 静态显存（不含激活与缓冲）；再用 DP=8 复制 8 份以扩大全局批，共需 256 卡。
+
+- TP=8 放在单节点 NVLink 内：每层前后都要对激活做 AllReduce，通信量约 $2 \times$ 激活字节数/层；
+- PP=4 跨节点：阶段间只传激活（batch × seq × d × 字节），配足够多 microbatch 才能把气泡压到可接受范围；
+- DP=8 的梯度 AllReduce 是每步一次、覆盖全部 70B 参数，约 $2 \times 70 \times 10^9 \times 2 = 280$ GB 的数据量——因此必须与计算重叠，或改用 ZeRO 分片。
+
+这只是算术示意；真实配置还要看网络拓扑、显存余量与框架能力。
+</Example>
+
+## 显存六项分解
+
+把一个训练步的显存拆成六类，才能定位 OOM 与“为什么还能多一点”：
+
+1. **参数**（按精度）：模型权重；
+2. **梯度**：反向产生的梯度；
+3. **优化器状态**：AdamW 的 $m$、$v$ 与 FP32 主权重；
+4. **激活**：前向为反向保存的中间结果，随层数、序列长度与批大小增长；
+5. **通信与临时缓冲**：AllReduce、AllGather 的临时区与内存对齐；
+6. **碎片与运行库开销**：分配器碎片、CUDA 上下文、内核工作区。
+
+前三项通常给出“静态显存”下界；激活项决定了长序列能否放进显存，也是**激活重计算**（用计算换显存）的动机。第 4 篇 [显存分解、激活重计算与卸载](/guides/pretraining-engineer/memory-and-recomputation/) 会给出估算公式。
+
+## 流水线气泡与微批
+
+流水线把模型按层分到 $p$ 个阶段，把全局批切成 $m$ 个微批依次流过。在简单的同步流水线（GPipe 式）中，气泡时间占比约为：
+
+$$\text{bubble fraction} = \frac{p-1}{m+p-1}$$
+
+令 $p=4$、$m=8$：$3/11 \approx 27\%$ 的时间在等流水线；把 $m$ 增到 32，气泡降到 $3/35 \approx 8.6\%$。但微批越多，激活显存也越大；1F1B 等调度通过交错前向/反向来降低显存峰值。气泡是“系统并行”与“优化步语义”之间的真实代价，不是配置错误。
+
+<Compare caption="两种横向扩展思路">
+<CompareSide title="强扩展（scale out）">
+
+增加设备，尽量保持每个设备的模型切分不变，追求更多吞吐或更短墙钟。瓶颈很快转向通信、同步与故障率。
+
+</CompareSide>
+<CompareSide title="弱扩展（scale up）">
+
+增大模型或数据，同时按比例增加设备。缩放律关心的是这种扩展下损失如何变化；并行配置必须随之重新设计。
+
+</CompareSide>
+</Compare>
+
+<Warning title="三个常见误区">
+
+1. **“并行度拉满就是最快。”** 每种并行都有通信与气泡成本；TP 跨节点、PP 阶段过多、EP 负载不均都会让收益反转。
+2. **“FSDP 和 TP 互斥。”** 它们切的是不同维度，通常组合使用；关键是让通信落在匹配的带宽域上。
+3. **“梯度累积等价于更大的批大小。”** 在数学上近似相等（除 BatchNorm 类统计量与随机性），但优化器步的语义、学习率日程的按步计数与数值行为都不同，需要明确配置。
+
+</Warning>
+
+<Reflection>
+1. 为什么 TP 通常限制在单节点内，而 PP 可以跨节点？如果强行让 TP 跨节点，瓶颈会出现在哪一层？
+2. FSDP 相比传统 DP 省下了哪些显存？代价是哪些通信？在什么模型/集群规模下它可能不划算？
+3. 流水线 $p=8$、$m=16$ 时气泡比例是多少？若把 $m$ 提到 64，气泡与激活显存各怎样变化？
+
+</Reflection>
+
+<Exercise title="为一个 13B 模型选并行组合" level="中级" time="30 分钟">
+13B dense 模型，BF16 权重/梯度 + FP32 AdamW 状态，计划用 64 张 80GB GPU 训练，单节点 8 卡 NVLink，节点间 200Gb/s RDMA，序列长度 8K，全局批 4M token。
+
+1. 估算静态显存，判断至少需要多少路模型切分；
+2. 给出至少两种并行组合（TP/PP/DP/FSDP），比较通信量级与气泡；
+3. 指出你的方案中哪个通信最可能成为瓶颈，以及如何验证。
+
+</Exercise>
+
+<FurtherReading>
+- [分布式并行策略](topic:sys.train.parallel)：DP、TP、PP、SP 与 EP 的实现细节。
+- [集合通信与拓扑](topic:sys.train.communication)：算法、带宽与重叠。
+- [显存与重计算](topic:sys.train.memory)：激活重计算、卸载与碎片。
+- [Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism](https://arxiv.org/abs/1909.08053)
+- [ZeRO: Memory Optimizations Toward Training Trillion Parameter Models](https://arxiv.org/abs/1910.02054)
+</FurtherReading>

@@ -1,0 +1,171 @@
+---
+title: 实现多尺度消融与缩放拟合工具
+summary: 用小实验产出可信外推：实验网格、配对种子、等算力比较、幂律拟合与置信带、预算守卫，以及一个可复用的报告格式。
+updated: 2026-12-29
+atoms:
+  - ev.res.experiment
+  - ev.res.stats
+  - core.pretrain.scaling
+  - ev.res.scaling
+  - ev.res.repro
+outcomes:
+  - 设计一个含尺度、种子与预算控制的消融实验矩阵
+  - 用最小二乘拟合缩放律并报告参数不确定性
+  - 识别外推失败的条件并写出停止规则
+---
+
+<Insight>
+缩放实验工具的目的不是“跑很多小模型”，而是**用最少的算力得到最可信的外推**：固定的数据与分词器、受控的变量、多种子配对、等算力口径、带区间的拟合，以及预先写好的停止规则。工具本身应把“实验设计”固化下来，防止事后挑结果。
+</Insight>
+
+## 实验矩阵：先写配置，再跑
+
+一个可复用的缩放实验包含四类变量：
+
+- **尺度**：模型大小（如 50M、150M、400M、1B）或 token 预算（1B、4B、16B token）；
+- **方法**：基线 vs 新方法（如优化器、数据配比、结构改动）；
+- **重复**：每种配置 3 个种子；配对时不同方法共享初始化种子与数据顺序；
+- **预算**：每个 run 的 FLOPs 上限、时长上限与失败重试上限。
+
+```python
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class RunConfig:
+    name: str
+    model_size: str            # e.g. "140m"
+    tokens: int                # e.g. 4_000_000_000
+    method: str                # "baseline" or variant
+    seed: int
+    data_version: str
+    tokenizer_hash: str
+    global_batch: int
+    lr: float
+
+def grid():
+    configs = []
+    for size in ["50m", "150m", "400m"]:
+        for method in ["baseline", "variant"]:
+            for seed in [0, 1, 2]:
+                configs.append(RunConfig(
+                    name=f"{size}-{method}-s{seed}", model_size=size,
+                    tokens=4_000_000_000, method=method, seed=seed,
+                    data_version="atlas-proxy-v3", tokenizer_hash="ab12",
+                    global_batch=1_000_000, lr=3e-4))
+    return configs
+```
+
+**配对设计**：variant 与 baseline 在相同 `seed`、相同数据版本、相同分词器下比较；用配对差（Δ = variant − baseline）而不是两组绝对值的差，可以消掉相当一部分随机性。
+
+## 拟合：从点到曲线
+
+Chinchilla 形式的三项模型常写作：
+
+$$L(N, D) = E + \frac{A}{N^{\alpha}} + \frac{B}{D^{\beta}}$$
+
+拟合时通常在 `scipy.optimize.least_squares` 中对目标取对数或用相对误差，参数加正数约束；更要紧的是报告**拟合区间、残差与参数不确定性**（可用 bootstrap 重采样实验点）。若只拟合单一尺度上的“损失 vs token”，无法分离 $N$ 与 $D$ 的贡献；需要至少多个 $N$ 或多个 $D$ 的组合。
+
+```python
+import numpy as np
+from scipy.optimize import least_squares
+
+def fit_chinchilla(N, D, L, n_boot=200, seed=0):
+    """N, D, L: shape (n,). 返回参数估计与 bootstrap 区间。"""
+    def residual(p):
+        E, A, B, alpha, beta = p
+        return (E + A / N ** alpha + B / D ** beta) - L
+
+    p0 = [1.7, 400.0, 400.0, 0.34, 0.28]
+    bounds = ([0, 0, 0, 0.05, 0.05], [5, 1e6, 1e6, 1.0, 1.0])
+    res = least_squares(residual, p0, bounds=bounds)
+    rng = np.random.default_rng(seed)
+    boots = []
+    for _ in range(n_boot):
+        idx = rng.integers(0, len(L), len(L))
+        if len(np.unique(np.stack([N[idx], D[idx]], axis=1), axis=0)) < 5:
+            continue
+        rb = least_squares(residual_idx if False else (lambda p: residual(p)[idx]), res.x, bounds=bounds)
+        boots.append(rb.x)
+    return res.x, np.percentile(np.asarray(boots), [2.5, 97.5], axis=0)
+```
+
+上述 bootstrap 逻辑只是示意：它按实验点重采样，若数据点太少或共线，拟合区间会很宽甚至不收敛——这本身就是“证据不足”的信号，应如实报告而不是隐藏。
+
+## 等算力与 IsoFLOPs 曲线
+
+比较两种方法时，常用的查看方式是固定 FLOPs 预算，观察不同模型/数据分配下的损失：
+
+- 对每个预算 $C$，在若干 $(N, D)$ 组合上训练，得到“损失 vs 模型大小”的 U 形曲线；
+- 曲线最低点给出该预算下的最优分配；
+- 比较两种方法的曲线最低点与整条曲线，而不只是某一个点。
+
+若实验点只覆盖了 U 形曲线的一侧（例如只训了“模型偏大、token 不足”的区域），你可能得出“再小一点更好”的错误结论；要先确认预算-分配网格覆盖了极值两侧。
+
+<Example title="一个 9 次运行的最小消融">
+目标：验证“新学习率日程在相同 token 预算下降低验证损失”。实验采用 3 个尺度 × 2 种日程 × 3 个种子 = 18 次运行，每个运行 2B token（教学示意）。若预算只够 9 次，则先跑 3 个尺度 × 2 种日程 × 1 个共享种子，选出趋势后再补 2 个种子做配对。
+
+报告表：
+
+| 尺度 | 基线 bpb | 新日程 bpb | 配对差 | 95% 区间 | 是否复现 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 50M | 1.58 | 1.56 | -0.02 | [-0.03, -0.01] | 待补种子 |
+| 150M | 1.41 | 1.39 | -0.02 | [-0.03, -0.01] | 待补种子 |
+| 400M | 1.29 | 1.28 | -0.01 | [-0.02, 0.00] | 拟扩大预算 |
+
+结论只能写到“在 50M–400M 上趋势一致，400M 的效应缩小且区间跨 0”；是否推广到 7B，需要新的验证运行与停止规则。
+</Example>
+
+## 预算守卫与停止规则
+
+- **每次运行前**检查 FLOPs 估算（$6ND$ 加注意力和重计算系数）是否在预算内；
+- **失败重试上限**：OOM/NaN 等可重定位的失败最多重试 2 次，超过则标记并跳过；
+- **提前停止**：小 run 若在 20% 进度时验证损失已明显劣于基线置信上界，可提前终止并记录（不要把提前终止的结果混入完整 run 的拟合）；
+- **数据完整性**：所有 run 使用同一数据版本与分词器哈希；变更即新实验。
+
+<Compare caption="探索性网格与确认性实验">
+<CompareSide title="探索性网格">
+
+尝试多个方法、多个超参，寻找方向；允许多重比较，但结论只能用于提出下一轮确认性实验。
+
+</CompareSide>
+<CompareSide title="确认性实验">
+
+预先固定主指标、主比较、种子数与停止规则；在独立种子/保留数据上复现；结论才可进入配方或放大到目标规模。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **实验点太少或共线就拟合 5 个参数。** 参数不可辨识，外推没有意义；至少让 $N$、$D$ 有独立变化，并报告拟合区间与残差。
+2. **只跑单种子就宣布差异。** 小模型的种子方差可能大于方法差异；配对种子与多重复是基本要求。
+3. **预算口径不一致。** 新方法可能每 token FLOPs 更高或重计算不同；要同时报告等 token 与等算力（或等墙钟）结果。
+4. **没有把失败运行写进记录。** 失败的 run 也是证据；只把成功的纳入拟合，会系统性地高估方法与低估不确定性。
+
+</Warning>
+
+<Reflection>
+1. 为什么固定 FLOPs 的 IsoFLOPs 曲线是 U 形？如果只观察到 U 形的一侧，会得出什么错误结论？
+2. 配对种子为什么能降低方差？在什么情况下配对反而会引入问题（例如数据顺序相同导致相关）？
+3. 一个拟合结果给出 7B 的预测损失为 2.05，你如何判断这个外推是否可信？
+
+</Reflection>
+
+<Exercise title="搭建你的缩放实验工具" level="中级" time="45 分钟">
+实现一个最小工具（可以基于任何框架）：
+
+- 读入实验配置列表，估算 FLOPs 并拒绝超预算运行；
+- 每个 run 保存配置、数据版本、分词器哈希、最终 bpb、失败状态；
+- 汇总成配对差表，计算 bootstrap 区间；
+- 用 9 个合成点拟合 $L(A,B,\alpha,\beta,E)$ 并画出残差。
+
+报告一个你发现的异常（例如参数不可辨识或置信带过宽）。
+</Exercise>
+
+<FurtherReading>
+- [对照实验、消融与混杂](topic:ev.res.experiment)：控制变量与等算力基线。
+- [统计推断与效应量](topic:ev.res.stats)：bootstrap、区间与功效。
+- [Scaling Laws](topic:core.pretrain.scaling)：Kaplan、Chinchilla 与修正项。
+- [小规模实验与规模化外推](topic:ev.res.scaling)：外推误差与代理指标。
+- [Training Compute-Optimal Large Language Models](https://arxiv.org/abs/2203.15556)
+</FurtherReading>

@@ -1,0 +1,167 @@
+---
+title: 实现评估、去污染与报告流水线
+summary: 把“跑个分”做成测量仪器：任务适配器、固定提示与解析、配对 bootstrap、污染重叠检查、缓存与版本，以及可供发布门禁读取的报告 JSON。
+updated: 2026-12-29
+atoms:
+  - core.pretrain.eval
+  - ev.eval.benchmarks
+  - ev.eval.stats
+  - core.pretrain.dedup
+  - ev.res.repro
+outcomes:
+  - 设计一个可版本化、可复现的任务适配器接口
+  - 实现配对 bootstrap 置信区间与污染重叠检查
+  - 产出含协议、样本量、区间与失败样例的评估报告
+---
+
+<Insight>
+评估流水线是一件**测量仪器**：它的输入是模型与任务版本，输出是带不确定性、可追溯、可配对比较的报告。仪器本身要版本化、可复现，并且默认拒绝“偷偷改提示/改解析/改样本”的操作——否则你测到的只是自己的改动。
+</Insight>
+
+## 接口：任务适配器
+
+```python
+from dataclasses import dataclass
+
+@dataclass
+class EvalResult:
+    task: str
+    sample_id: str
+    prompt: str
+    output: str
+    correct: bool
+
+class TaskAdapter:
+    name: str
+    version: str
+    def load(self, split="test") -> list[dict]: ...
+    def format_prompt(self, item, few_shot_examples) -> str: ...
+    def generate_or_score(self, model, prompt) -> str: ...
+    def parse_and_score(self, item, output) -> bool: ...
+```
+
+每个适配器必须固定：任务数据版本、few-shot 示例选择规则（种子）、提示模板、答案抽取正则、解码参数（贪心/温度/top-p）、最大生成长度。把这些写进 `task.meta` 并随报告保存；任何字段变更都使新旧结果不可直接比较。
+
+**评分方式的陷阱**：选择题用 logprob 选项打分还是生成后匹配？生成式任务用精确匹配、测试执行还是模型评判？不同方式的均值与方差不一样；同一份报告里不应混用不同口径而不标注。
+
+## 统计：配对 bootstrap 与区间
+
+```python
+import numpy as np
+
+def paired_bootstrap(a, b, n_boot=5000, seed=0):
+    """a, b: bool arrays of per-item correctness on the same items."""
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, len(a), (n_boot, len(a)))
+    diffs = (a[idx] - b[idx]).mean(axis=1)
+    return (a.mean() - b.mean(), np.percentile(diffs, [2.5, 97.5]))
+
+def pass_at_k(n, c, k):
+    if n - c < k:
+        return 1.0
+    from math import comb
+    return 1.0 - comb(n - c, k) / comb(n, k)
+```
+
+配对的意义在于**同一批题目上的比较**：模型 A 对而 B 错的题数与 B 对而 A 错的题数决定了差值；bootstrap 按题目重采样，保留题目难度结构。报告时给点估计、区间、样本量与不一致题数，便于读者判断。
+
+## 污染重叠检查：流水线里的一个门
+
+评估前对任务数据做一次重叠检查（至少 n-gram），并记录命中率与处理方式：
+
+```python
+def ngrams(text, n=13):
+    toks = text.lower().split()
+    return {" ".join(toks[i:i+n]) for i in range(max(0, len(toks) - n + 1))}
+
+def overlap_stats(task_items, train_ngram_index, n=13):
+    hit, total = 0, len(task_items)
+    hits = []
+    for it in task_items:
+        g = ngrams(it["question"], n)
+        if g and any(x in train_ngram_index for x in g):
+            hit += 1; hits.append(it["id"])
+    return {"hit": hit, "total": total, "rate": hit / max(1, total), "ids": hits[:50]}
+```
+
+生产上把 `train_ngram_index` 建成倒排/位图索引，避免每次加载全量集合。报告要区分“命中题”与“人工确认污染”，并给出干净子集的结果；若检测到高比例命中，应先修复数据/评估再发布，而不是改一个更宽松的阈值。
+
+## 报告 JSON 与回归门禁
+
+```json
+{
+  "run_id": "atlas-v1-step400k",
+  "checkpoint": {"path": "s3://atlas/ckpt/400k", "sha256": "cd34..."},
+  "harness_version": "eval-v2.3",
+  "tasks": [
+    {"name": "mmlu", "version": "2026-05", "n": 14042, "metric": "acc",
+     "score": 0.621, "ci95": [0.613, 0.629], "protocol": {"shots": 3, "seed": 7}},
+    {"name": "gsm8k", "version": "2026-05", "n": 1319, "metric": "exact_match",
+     "score": 0.483, "ci95": [0.456, 0.510], "protocol": {"shots": 5, "seed": 7}}
+  ],
+  "contamination": {"mmlu": {"ngram": 13, "hit_rate": 0.009, "reviewed": true}},
+  "failures_sample": [{"task": "gsm8k", "id": "812", "reason": "arithmetic"}]
+}
+```
+
+发布门禁读取这个 JSON：检查任务完整性、协议版本、样本量、区间与污染标记；任何字段缺失或版本变化都会让门禁失败。报告还应支持“与基线检查点配对比较”，输出差值区间而不是只给绝对值。
+
+<Example title="一次评估流水线的运行顺序">
+1. 冻结检查点与分词器哈希；
+2. 加载任务版本与协议，校验自上次以来未变；
+3.（可选）重叠检查：对任务文本查训练 n-gram 索引，写 `contamination`；
+4. 批量推理：固定提示/解码参数，保存每条样本的输出与得分；
+5. 计算指标、置信区间、与基线的配对差；
+6. 抽取失败样例（按错误类型分层），写入报告；
+7. 校验报告 schema 与门禁，归档到对象存储。
+
+任一步失败都不产出“可引用”的分数；不允许跳过步骤 1 或 3 直接改分数。
+</Example>
+
+<Compare caption="一次性脚本与评估仪器">
+<CompareSide title="一次性脚本">
+
+快速看个分，方便但不可复现；提示、样本、解析散落在代码里。适合探索，不可作为发布证据。
+
+</CompareSide>
+<CompareSide title="评估仪器">
+
+任务/协议/版本固定，输出结构化报告与区间，污染检查内置，能读历史与做门禁；适合配方决策与发布。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **在流水线里改提示或样本选择。** 分数变化无法区分是模型还是评估改动；所有变更要走版本与重算基线。
+2. **只跑一次、不留原始输出。** 没有逐样本输出，无法算配对区间或抽查失败样例；报告不可复核。
+3. **把污染检查当可选项。** 没有重叠检查的分数不能用于发布；至少要做 n-gram 检查并标注残余风险。
+4. **报告只有总分。** 没有样本量、区间、协议与失败样例，读者无法判断分数是否可信。
+
+</Warning>
+
+<Reflection>
+1. 配对 bootstrap 与独立两样本 bootstrap 的区间有什么区别？为什么配对通常更窄？
+2. 如果某个任务的 n-gram 命中率是 5%，你会直接删除这些题目还是保留并标注？分别有什么影响？
+3. 一个评估报告缺哪些字段时，你会拒绝把它放进发布评审？
+
+</Reflection>
+
+<Exercise title="实现一个最小评估仪器" level="中级" time="45 分钟">
+用 2–3 个你熟悉的任务（如选择题、数学题、代码题）实现：
+
+- 固定协议的 TaskAdapter；
+- 逐样本结果保存与配对 bootstrap 区间；
+- 13-gram 重叠检查（用一小块模拟训练语料建索引）；
+- 输出报告 JSON，并用一个“改动提示”的对照说明它为什么不应与旧结果直接比。
+
+</Exercise>
+
+<FurtherReading>
+- [预训练评估与科学方法](topic:core.pretrain.eval)：评估协议与指标。
+- [静态基准与能力测量](topic:ev.eval.benchmarks)：常见基准与局限。
+- [统计显著性与不确定性](topic:ev.eval.stats)：bootstrap 与配对检验。
+- [去重、污染与隐私](topic:core.pretrain.dedup)：n-gram 与去污染。
+- [language-model-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness)
+</FurtherReading>

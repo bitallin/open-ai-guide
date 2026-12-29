@@ -1,0 +1,112 @@
+---
+title: 注意力实现、KV 结构与长上下文效率
+summary: 从 KV 缓存公式到 MHA/MQA/GQA/MLA、FlashAttention、滑动窗口与稀疏注意力：把长上下文的显存、带宽与计算账单算清楚。
+updated: 2026-12-29
+atoms:
+  - core.arch.attention
+  - core.arch.efficient
+  - sys.train.longctx
+  - core.arch.attention.variants
+outcomes:
+  - 按层数、KV 头数、头维度与精度手算 KV 缓存
+  - 比较 MHA、MQA、GQA、MLA 与稀疏注意力的适用场景
+  - 解释 FlashAttention 为什么在不改变数学结果的前提下加速
+---
+
+<Insight>
+长上下文的成本由三本账决定：**训练时的注意力 FLOPs、推理时的 KV 缓存容量与带宽、以及实现层的 IO 效率**。MHA→GQA/MLA 解决第二本账，FlashAttention 解决第三本账，稀疏/局部注意力同时削减前两本——但它们都不是免费的，必须用质量、实现复杂度与部署约束来换。
+</Insight>
+
+## 第一本账：KV 缓存到底多大
+
+自回归解码时，每生成一个 token，都要把此前所有 token 的 Key 与 Value 缓存下来，这就是 <Term term="KV 缓存" def="解码时为避免重复计算而保存的历史 Key/Value；其大小随层数、KV 头数、头维度、序列长度与批大小线性增长。" atom="core.arch.attention.variants" />。单条序列、单层的缓存大小为：
+
+$$\text{KV bytes} = 2 \times h_{kv} \times d_h \times \text{bytes} \times S$$
+
+其中系数 2 来自 K 和 V，$S$ 是上下文长度。乘上层数 $L$ 才是整个模型：
+
+$$\text{KV bytes/token} = 2 \times L \times h_{kv} \times d_h \times \text{bytes}$$
+
+<Example title="一张表看清四种注意力的缓存">
+设 $L=80$、$d=8192$、$h=64$、$d_h=128$、BF16（2 字节）：
+
+- MHA（$h_{kv}=64$）：$2 \times 80 \times 64 \times 128 \times 2 = 2{,}621{,}440$ 字节 ≈ **2.5 MiB/token**；
+- GQA（$h_{kv}=8$）：约 **320 KiB/token**，是 MHA 的 1/8；
+- MQA（$h_{kv}=1$）：约 **40 KiB/token**；
+- MLA（每层潜向量 512 + RoPE 键 64）：$80 \times (512+64) \times 2 = 92{,}160$ 字节 ≈ **90 KiB/token**。
+
+换算到 128K 上下文单条序列：MHA 约 320 GiB、GQA 约 40 GiB、MQA 约 5 GiB、MLA 约 11 GiB（未计批量、碎片与元数据）。这就是为什么长上下文推理几乎必然使用 GQA/MLA 或量化 KV，而不是原始 MHA。
+</Example>
+
+注意缓存是**每 token 的增量**：批大小 $B$ 条序列、长度 $S$ 时总量近似为 $B \times \text{KV bytes/token} \times S$（不同长度按实际 token 数计）。服务端的显存规划必须同时容纳权重、KV 与临时激活。
+
+## 第二本账：质量与结构的四种取舍
+
+**MHA → GQA**：把 $h$ 个查询头分成 $g$ 组，每组共享一对 K/V（组数等于 KV 头数）。当 $g=h$ 时退化为 MHA，$g=1$ 时是 MQA。GQA 在训练时通过“从 MHA 检查点均值池化 K/V 或继续训练”即可获得，质量通常接近 MHA，工程上最常用。
+
+**MLA（潜在注意力）**：不直接存每头的 K/V，而是把隐藏状态投影到低维潜向量 $c_t^{KV}$，推理时用吸收矩阵把 $W^{UK}$ 与 $W^{UV}$ 合并到查询/输出侧，避免显式展开 K/V；另保留解耦的 RoPE 键以维持位置性质。它的缓存维数远小于 GQA，但需要训练时的低秩投影设计与推理引擎的专门内核（DeepSeek-V2/V3 系列的代表）。
+
+**滑动窗口与局部注意力**：每个 token 只 attend 最近 $W$ 个 token，计算与缓存降为 $O(WS)$；全局信息需要靠少量全局 token、分层窗口或混合层补足。Mistral 7B 使用过滑动窗口（窗口 4096），后来的模型更多采用“局部层 + 全局层”或稀疏选择。
+
+**稀疏/选择注意力**：如 Native Sparse Attention（NSA）用压缩块、选择块与滑动窗口三条分支组合，并做硬件对齐的训练实现；DeepSeek 后期版本也使用细粒度稀疏注意力。稀疏注意力的难点在于**训练时就要让选择机制可微或可训练**，否则推理加速难以兑现为质量保持。
+
+## 第三本账：FlashAttention 的 IO 视角
+
+标准注意力实现会把 $S \times S$ 的分数矩阵写回 HBM，再读出来做 softmax，再读一遍乘 V——在长序列下 HBM 带宽成为瓶颈。FlashAttention 的核心做法是：
+
+1. 把 Q、K、V 按块加载到片上 SRAM；
+2. 在块内用 **online softmax** 增量更新归一化因子与输出，不物化完整的 $S \times S$ 矩阵；
+3. 反向传播时重新计算部分中间量，避免存储巨大的注意力矩阵。
+
+它**不改变注意力的数学结果**（精确注意力），只是改变计算顺序与访存模式，因此训练与推理都可直接替换。FlashAttention-2 改进了并行划分与工作分配，FlashAttention-3 针对 Hopper 的异步执行与 FP8 做了进一步优化。预训练工程师要记住的结论是：**当显存被注意力矩阵撑爆或长序列吞吐骤降时，先检查是否用了 IO 感知内核与合适的块大小，而不是只怪模型。**
+
+```python
+# 伪代码：online softmax 的关键更新（不含完整分块实现）
+# 对每个 KV 块 j：m_new = max(m_old, rowmax(S_j))
+#   scale_old = exp(m_old - m_new); scale_new = exp(S_j - m_new)
+#   l = l * scale_old + rowsum(scale_new)
+#   O = O * scale_old + scale_new @ V_j
+# 最后 O = O / l
+```
+
+## 选型：按部署约束决定
+
+| 场景 | 首选结构 | 理由 | 需要验证 |
+| --- | --- | --- | --- |
+| 通用预训练、追求简单 | GQA + FlashAttention | 质量接近 MHA、实现成熟、生态好 | KV 头数消融、长上下文检索 |
+| 超长上下文、显存紧张 | MLA 或 GQA + KV 量化 | 缓存显著缩小 | 训练稳定性、内核支持、质量 |
+| 端侧/小显存推理 | MQA / GQA + 滑动窗口 | 缓存最小、计算线性 | 长程依赖与全局任务 |
+| 训练吞吐受长序列限制 | 稀疏注意力 / 混合层 | 降低注意力的平方项 | 可训练性、实现与评估公平性 |
+
+<Warning title="四个常见错误">
+
+1. **只算单层 KV 忘了层数。** 公式里漏掉 $L$ 会让估算差几十倍；也不要忘记乘上批大小与序列长度才是总占用。
+2. **认为 GQA/MLA 一定不损质量。** 压缩越强，长程检索与细粒度依赖越可能退化；必须用长上下文与检索任务验证，而不是只看平均验证损失。
+3. **把 FlashAttention 当近似算法。** 它是精确注意力，只改变 IO；如果你的数学实现有 bug（掩码、缩放、softmax 数值），FlashAttention 不会帮你修正。
+4. **在训练侧只优化稀疏结构，却忽略推理内核。** 一个训练时很快的稀疏注意力，如果没有匹配的推理内核与批处理支持，部署成本可能更高。
+
+</Warning>
+
+<Reflection>
+1. 对 $L=32$、$h_{kv}=8$、$d_h=128$、BF16 的模型，128K 上下文单序列 KV 是多少？若批大小为 16、平均长度 64K，总缓存是多少？
+2. MLA 的缓存为什么能比 GQA 更小？它把复杂度转移到了哪里（训练、推理内核还是质量）？
+3. 一个长上下文任务在 32K 上表现很好、在 128K 上骤降，但平均验证损失只略微上升。你会优先检查位置、数据、KV 结构还是评估？
+
+</Reflection>
+
+<Exercise title="为 Atlas v3 选注意力结构" level="中级" time="30 分钟">
+Atlas v3 目标 128K 上下文，服务端每条序列平均 32K、峰值 128K，单卡 80GB 显存，要支持 8 条并发序列。请：
+
+- 用 KV 公式比较 MHA、GQA（8 KV 头）与 MLA（潜维 512 + RoPE 64）在 128K 时的缓存；
+- 计算 8 条并发序列所需 KV 显存，判断哪种方案可行；
+- 给出一个质量验证计划（至少三个任务），并说明如果 GQA 质量下降你会如何回退。
+
+</Exercise>
+
+<FurtherReading>
+- [注意力机制](topic:core.arch.attention)：QKV、多头与 KV 压缩路线。
+- [高效序列建模与长上下文架构](topic:core.arch.efficient)：FlashAttention、稀疏与替代结构。
+- [长上下文训练系统](topic:sys.train.longctx)：序列/上下文并行与显存。
+- [FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness](https://arxiv.org/abs/2205.14135)
+- [DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model](https://arxiv.org/abs/2405.04434)
+</FurtherReading>

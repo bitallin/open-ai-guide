@@ -1,0 +1,140 @@
+---
+title: 打包、文档边界与可重放数据流
+summary: 打包为什么能省算力又容易引入跨文档泄漏：文档掩码、位置重置、损失掩码、变长注意力、全局批切分与断点恢复的实现要点。
+updated: 2026-12-29
+atoms:
+  - sys.train.data
+  - core.pretrain.batch
+  - sys.hw.storage
+  - fnd.eng.os
+  - core.pretrain.batch.packing
+outcomes:
+  - 实现或审查一个带文档掩码与位置重置的 packing 方案
+  - 解释 padding 与 packing 在吞吐与训练正确性上的差别
+  - 设计可重放的全局批索引与恢复测试
+---
+
+<Insight>
+打包（packing）是**先保证正确性、再追求效率**的工程：把多篇文档拼进一条定长序列能显著减少 padding 浪费，但必须同时处理文档注意力掩码、位置 id 重置、损失掩码与边界样本，否则模型会学到跨文档的假依赖，或在恢复时重复/遗漏数据。
+</Insight>
+
+## 为什么打包
+
+固定序列长度 $S$ 时，若每篇文档单独成样本，短文档要 pad 到 $S$。设文档平均长度 900、$S=4096$，只按文档成样本的有效 token 比例约 $900/4096 \approx 22\%$；其余算力浪费在 pad 上。打包把多篇文档首尾相接填满 $S$：
+
+- 有效 token 比例可接近 100%（只留每条序列末尾少量空白）；
+- 训练吞吐显著提高，尤其对短文档（网页、问答、短代码）语料；
+- 但文档边界与位置语义变得复杂，**必须在注意力与损失层面处理**。
+
+## 打包时必须做的四件事
+
+1. **文档注意力掩码**：同一序列中不同文档的 token 不能互相 attend。实现上常用块对角掩码（block-diagonal causal mask），或在 FlashAttention 的变长接口（varlen）中按文档长度分段计算。只靠 EOS token 分隔不够。
+2. **位置 id 重置**：RoPE 或绝对位置应按文档重置，避免第二篇文档继承第一篇文档的位置；位置 id 需与掩码一起构造。
+3. **损失掩码**：padding 与不应预测的位置不计入损失；通常只在每篇文档的内部 token 上计算下一 token 预测，文档末尾的 EOS 是否计入要统一约定。
+4. **截断与边界**：长于 $S$ 的文档需要切分（保留位置连续或重置、是否加重叠）；最后一条不足 $S$ 的序列要 pad 且屏蔽损失。截断策略要记录，否则评估与恢复不可复现。
+
+```python
+def build_batch(docs, seq_len, pad_id=0):
+    """输入若干文档的 token 列表；输出 input_ids、labels、position_ids、doc_ids。"""
+    input_ids, labels, pos_ids, doc_ids = [], [], [], []
+    for doc_id, d in enumerate(docs):
+        # 约定：预测下一个 token，最后一位 label 为 -100（忽略）
+        ids = d[:seq_len]
+        input_ids += ids + [pad_id] * (seq_len - len(ids))
+        labels += ids[1:] + [-100] * (seq_len - len(ids) + 1)
+        pos_ids += list(range(len(ids))) + [0] * (seq_len - len(ids))
+        doc_ids += [doc_id] * seq_len
+    return input_ids, labels, pos_ids, doc_ids
+```
+
+这个示意函数每次只处理一条文档；真正的收集器会在一个 $S$ 长度槽位里依次放入多篇短文档，并在放不下时结束当前槽位。上面的约定（label 右移、pad 忽略、position 重置）必须在训练与评估中一致。
+
+## 变长注意力与位置实现
+
+现代实现通常用两种方式之一：
+
+- **块对角掩码**：把文档 id 矩阵比较 `doc_ids[:, :, None] == doc_ids[:, None, :]`，与因果掩码取与；适合自定义注意力或小规模，但可能物化 $S \times S$ 掩码。
+- **变长分段注意力（varlen）**：把每篇文档的起止位置传给内核（如 FlashAttention 的 `cu_seqlens`），内核只在每段内部做因果注意力；显存与计算都与有效 token 成正比，是生产常用方式。
+
+位置 id 的重置必须与 attention 分段一致：如果 RoPE 仍让第二篇文档的位置接着第一篇走，即使注意力被 mask 掉，位置编码也已泄漏了“拼接顺序”。**位置与掩码要一起测试**。
+
+<Example title="打包效率与边界的粗略账">
+设 10,000 篇文档，平均长度 900，长度在 200–3,000 波动，目标 $S=4096$。
+
+- 不打包、每篇 pad 到 4096：有效 token 约 $10{,}000 \times 900 = 9\text{M}$，总 token 约 $10{,}000 \times 4096 = 41\text{M}$，效率约 22%；
+- 打包后：总 token 约 $9\text{M}$ 加上末尾浪费（每槽平均浪费约 500 token，约 1.2M），有效比例约 88%；
+- 若改用更紧的装箱（bin packing / 按长度排序），可进一步把末尾浪费降到更低，但会改变样本顺序，需要与序列打乱策略权衡。
+
+注意打包降低了“样本数”而提高了每步的有效 token；学习率、全局批与日程仍应按 **token 数** 计数，而不是按序列条数。
+</Example>
+
+## 全局批、并行切分与梯度累积
+
+训练步的全局批 $B$（token）在各并行维度上的分布：
+
+- **数据并行（DP）**：每个 DP rank 拿到不同的 $B/\text{DP}$ 个 token；这是需要正确切分的部分；
+- **张量/流水线/序列并行**：同一批数据在不同维度上切分计算，不复制样本，但需要保证每步的微批数与梯度累积、流水线调度一致；
+- **梯度累积**：微批累积 $K$ 次才更新一次优化器；学习率日程应按优化器步计数，而不是微批步；数据顺序按微批连续推进。
+
+一个常见的 bug 是：在 DP 下用 `rank` 对样本取模，但改变 DP 规模后没有重新映射全局顺序，导致某些样本被重复或遗漏。可复现的设计是先生成全局样本索引序列（由种子决定），再按全局步号与 DP 规模切片。
+
+## 恢复：数据游标与可重放性
+
+检查点里必须包含数据状态（或足以重建它的信息）：
+
+- 当前 epoch、全局步数、已消费 token 数；
+- 采样器种子与数据顺序生成算法的版本；
+- 当前分片与文件偏移、shuffle 缓冲区状态（如果用了在线 shuffle）；
+- tokenizer 版本/哈希、数据配方版本、打包规则版本。
+
+恢复测试：从检查点恢复跑 $k$ 步，与不中断跑 $k$ 步比较**消费的文档 ID 序列**与验证损失；两者应在容差内一致。仅看 loss 接近不足以证明数据没重复——重复数据也可能让 loss 接近。
+
+<Compare caption="离线打包与在线打包">
+<CompareSide title="离线打包">
+
+提前把语料按目标长度打包成固定格式（token、mask、position），训练时按索引读取。重复训练时省算力、可审计、易恢复；缺点是改序列长度或课程需要重做离线任务。
+
+</CompareSide>
+<CompareSide title="在线打包">
+
+在数据加载器里边读边拼。灵活支持长度课程与动态配比；缺点是每个 epoch 重复计算、实现复杂，若未严格测试容易在恢复与多 rank 切分上出错。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **只拼接文档但不禁用跨文档注意力。** 模型会 attend 到无关文档，验证 loss 可能正常，但长程依赖与评估会异常。
+2. **文档边界重置了掩码却忘了位置。** RoPE 或绝对位置仍跨文档递增，位置语义被污染。
+3. **把 pad 或文档末尾计入损失。** 损失被稀释或模型学习预测 pad；要明确 label 与 loss mask 约定。
+4. **恢复时只恢复模型状态。** 数据游标、采样种子或分词器版本不一致会让“恢复”变成一次静默的数据配方变更。
+
+</Warning>
+
+<Reflection>
+1. 为什么只靠 EOS token 分隔文档不足以阻止跨文档注意力？在什么情况下它看起来“没问题”但实际有害？
+2. 打包后每条序列包含多篇文档，若把学习率日程按“序列条数”而不是 token 数计，会发生什么？
+3. 如何设计一个测试，证明恢复后的数据序列与不中断完全一致？需要比较哪些字段？
+
+</Reflection>
+
+<Exercise title="审查一段打包实现" level="中级" time="30 分钟">
+找一段你熟悉的数据加载/打包代码（或自己写一个最小实现），逐项检查：
+
+- 是否构造了文档注意力掩码或使用 varlen 接口？
+- 位置 id 是否按文档重置？
+- padding 与文档末尾是否被排除在损失外？
+- 每条样本的文档 ID 序列是否可复现？
+- 恢复后是否保存并验证数据游标？
+
+指出至少两个潜在 bug，并给出修复与测试方案。
+
+</Exercise>
+
+<FurtherReading>
+- [训练数据管线与打包](topic:sys.train.data)：分片、打包、加载与恢复。
+- [训练样本组织](topic:core.pretrain.batch)：批大小、梯度累积与序列打包。
+- [存储与文件系统](topic:sys.hw.storage)：分片存储、吞吐与预取。
+- [Efficient Sequence Packing without Cross-contamination](https://arxiv.org/abs/2107.02027)
+- [FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness](https://arxiv.org/abs/2205.14135)
+</FurtherReading>

@@ -1,0 +1,114 @@
+---
+title: MoE：稀疏路由、负载均衡与缩放
+summary: 从 top-k 路由、容量因子与辅助损失，到共享/细粒度专家和无辅助损失均衡：解释 MoE 如何用激活计算换总容量，以及它引入的系统与稳定性代价。
+updated: 2026-12-29
+atoms:
+  - core.arch.moe
+  - sys.train.moe
+  - core.arch.families
+  - core.arch.moe.balance
+outcomes:
+  - 写出 MoE 层的路由与加权公式，解释容量因子与 token 丢弃
+  - 比较辅助损失、router z-loss 与无辅助损失偏置的机制与代价
+  - 估算 MoE 的激活参数、专家并行通信与负载不均风险
+---
+
+<Insight>
+MoE 的核心交换是：**用稀疏路由让每个 token 只计算少部分专家，从而在相近的每 token FLOPs 下扩大总参数量与容量**。代价是路由负载均衡、AllToAll 通信、专家放置与训练稳定性——MoE 不是一个结构开关，而是一套系统协同设计。
+</Insight>
+
+## 从一个 MoE 层说起
+
+设一层有 $N$ 个专家 $E_1, \dots, E_N$（每个通常是一个 FFN），路由器为 $W_r$。对输入 $x$：
+
+$$g = \mathrm{softmax}(W_r x),\qquad y = \sum_{i \in \mathrm{TopK}(g)} g_i\, E_i(x)$$
+
+- **top-1**（Switch Transformer）：每个 token 只进一个专家，计算最省，但负载波动大；
+- **top-2**（如 Mixtral）：每个 token 进两个专家，质量更稳，计算与通信加倍；
+- **细粒度专家 + 共享专家**（DeepSeekMoE）：把专家切得更小、数量更多，并保留始终激活的共享专家；让路由更细致地组合知识，同时共享专家承载通用能力。
+
+**容量因子（capacity factor）** 是为了让一个批次能整齐并行而设的上限：每个专家最多接收 $\text{capacity} = \text{capacity factor} \times \frac{\text{tokens per batch}}{N}$ 个 token。超出的 token 会被丢弃（或走残差），不足的专家则空转。容量因子越小越省，但丢弃越多；它是吞吐与质量之间的显式旋钮。
+
+## 负载均衡：三种机制
+
+如果路由器总把 token 发给少数专家，其余专家得不到训练，模型容量名存实亡。常见均衡机制有三类：
+
+1. **辅助损失（auxiliary loss）**。Switch Transformer 使用：
+   $$L_{\text{aux}} = \alpha N \sum_{i=1}^{N} f_i P_i$$
+   其中 $f_i$ 是分配到专家 $i$ 的 token 比例，$P_i$ 是路由器分给专家 $i$ 的平均概率。它鼓励两者都均匀。问题是 $\alpha$ 太大时，路由会被“均衡”目标绑架，损害语言建模质量；太小又压不住坍缩。
+2. **Router z-loss**。对路由 logits 的分区函数做 $\log^2 Z$ 惩罚，限制 logits 幅度，减少路由的尖锐化与数值不稳；它是稳定器，不是均衡器。
+3. **无辅助损失偏置（aux-loss-free）**。DeepSeek-V3 为每个专家维护一个偏置 $b_i$，只加在路由选择分数上、不参与门控权重；训练中按专家负载相对平均值的符号更新偏置。这样不需要额外的均衡损失，也能让负载接近均匀。偏置更新速率与统计窗口是新的超参，仍需要监控。
+
+<Example title="Mixtral 与 DeepSeek-V3 的规模对照">
+- **Mixtral 8x7B**：8 个专家、每 token 选 2 个，总参数约 47B，激活参数约 13B（教学取整）。它证明了在同等激活计算下，MoE 能达到接近更大 dense 模型的质量。
+- **DeepSeek-V3**：总参数 671B、激活 37B，256 个路由专家 + 1 个共享专家，每 token 选 8 个；配合 MLA、FP8 训练与无辅助损失均衡。它把“总容量、激活计算、通信与数值”作为整体配方设计。
+
+注意两者都**不能用总参数估算每 token 计算**：路由只激活 top-k 专家，FLOPs 主要随激活参数增长；但显存与专家并行通信随总参数与路由分布增长。
+</Example>
+
+## 系统视角：专家并行与 AllToAll
+
+把专家放到不同 GPU 上（<Term term="专家并行" def="把不同专家放到不同设备上并行计算的切分方式；代价是每个 MoE 层需要两次 AllToAll 来分发与回收 token。" atom="sys.train.moe" />，EP）后，每个 MoE 层需要两次 AllToAll：
+
+1. **Dispatch**：每个设备把自己的 token 按路由结果发送到拥有目标专家的设备；
+2. **Combine**：专家计算后，把结果发送回原设备并加权求和。
+
+通信量与路由分布、每 token 的 top-k 与隐藏维度有关；负载不均时会出现“热点专家”——某些设备收发的 token 远多于其他设备，成为尾延迟瓶颈。因此工程上需要：容量因子与 drop 策略、专家放置（按负载/拓扑）、通信与计算重叠、以及按专家统计的负载看板。
+
+另一个容易被忽略的交互是**低精度**：MoE 的路由与专家 GEMM 在 FP8 下的缩放粒度、溢出行为与 dense 不同；专家数越多，单个专家的 batch 越小，低精度的数值稳定性与内核效率都可能变化。第 4 篇 [MoE 训练配方](/guides/pretraining-engineer/moe-training-recipes/) 会展开这些细节。
+
+## MoE 的缩放：容量与激活的分离
+
+MoE 让模型容量（总参数）与每 token 计算（激活参数）部分解耦，但要付出三类代价：
+
+- **数据需求**：更多专家需要更多 token 才能被充分训练；专家数增加时，某些专家可能只见过很少的数据；
+- **通信与显存**：总参数决定权重显存，EP 决定通信；稀疏度越高，计算越“轻”，越容易变成通信/显存受限；
+- **优化与稳定性**：路由是离散选择，负载会随数据与学习率漂移；专家负载不均会同时恶化质量与吞吐。
+
+所以“MoE 缩放律”不等同于 dense 缩放律：需要分别拟合总参数、激活参数、专家数与训练 token 的关系；在固定部署预算下，最优的稀疏度取决于推理批量、通信带宽与显存，而不是“专家越多越好”。
+
+<Compare caption="dense 与 MoE 的决策对照">
+<CompareSide title="dense">
+
+可预测、实现成熟、推理与微调简单；每 token 计算与总参数同比例增长。适合训练/部署预算可控、团队希望减少系统复杂度的场景。
+
+</CompareSide>
+<CompareSide title="MoE">
+
+总容量大、每 token 激活计算小，适合高吞吐推理与需要大容量的场景；但需要处理路由均衡、专家并行通信、容量因子、负载漂移与更复杂的数值/部署问题。适合有系统能力、推理量大的团队。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见误区">
+
+1. **把总参数当激活计算。** 671B/37B 的模型每 token 只激活约 37B 参数对应的计算；用 671B 去估训练 FLOPs 会高估十几倍。
+2. **辅助损失为零就认为均衡。** 辅助损失可能被其他项抵消，或路由器通过偏置/尺度绕过；必须直接看每个专家的 token 数、路由概率与负载熵。
+3. **忽略容量因子与丢弃。** 容量因子过小会大量丢 token、损害质量；过大则浪费显存/算力并加剧负载不均。
+4. **只在小规模测 MoE 质量。** 专家并行通信、负载漂移与低精度稳定性都在规模上才暴露；至少要在目标拓扑上做一次吞吐与稳定性验证。
+
+</Warning>
+
+<Reflection>
+1. 为什么 MoE 的 top-k 路由会带来 token 丢弃？容量因子、专家数与批量大小如何共同决定丢弃率？
+2. 无辅助损失均衡用偏置项调节负载，它是否完全消除了辅助损失的需要？还需要监控哪些量？
+3. 在一个跨节点带宽有限的集群上，专家数增加会先遇到显存、通信还是稳定性瓶颈？请给出判断顺序。
+
+</Reflection>
+
+<Exercise title="估算一次 MoE 通信" level="中级" time="30 分钟">
+设模型有 64 层、$d=4096$、每层 64 个专家、top-2 路由、BF16，序列长度 8K、全局批 1M token，EP=16。
+
+1. 估算每层每个 token 在 dispatch 与 combine 中要发送的数据量；
+2. 估算整个 step 的 AllToAll 总通信量（只算 top-k 路由的隐藏状态）；
+3. 若某 20% 的专家收到 50% 的 token，最忙设备的负载是平均值的多少倍？这会对同步造成什么影响？
+
+</Exercise>
+
+<FurtherReading>
+- [混合专家模型（MoE）](topic:core.arch.moe)：路由、负载均衡、专家专化与缩放。
+- [MoE 系统与专家并行](topic:sys.train.moe)：AllToAll、放置与训练系统。
+- [模型家族与结构设计](topic:core.arch.families)：dense 与 MoE 家族的分化。
+- [Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity](https://arxiv.org/abs/2101.03961)
+- [DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437)
+</FurtherReading>

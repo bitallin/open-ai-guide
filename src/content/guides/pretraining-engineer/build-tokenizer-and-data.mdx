@@ -1,0 +1,200 @@
+---
+title: 实现分词器训练与可重放数据管线
+summary: 从最小 BPE、分片格式、打包与文档掩码，到确定性采样与恢复测试：搭建一套可验证、可复现的数据栈。
+updated: 2026-12-29
+atoms:
+  - core.token.algorithms
+  - core.token.eval
+  - sys.train.data
+  - core.pretrain.batch
+  - fnd.eng.python
+outcomes:
+  - 定义分词器、分片、打包器与采样器的接口与版本字段
+  - 实现带文档掩码与位置重置的打包数据流
+  - 写出分词、打包与恢复的四类测试并验证通过
+---
+
+<Insight>
+最小可复现数据栈由四件东西组成：**可版本化的分词器、带元信息的分片文件、保证正确性的打包器、确定性的全局采样器**。每件东西都要有接口、哈希与测试；没有测试的数据管线会在几天后以“loss 奇怪”的形式报复你。
+</Insight>
+
+## 接口与目录设计
+
+```text
+atlas-data/
+  tokenizer/
+    tokenizer.json        # 词表与合并规则
+    meta.json             # 版本、训练语料哈希、特殊 token、规范化规则
+  shards/
+    web-0000.u16          # token id（uint16/uint32）
+    web-0000.meta.json    # 文档偏移、来源、许可、分词器哈希
+  index/
+    manifest.json         # 分片列表、总 token 数、版本
+```
+
+每个组件的最小接口：
+
+- `Tokenizer.train(texts) / encode(text) / decode(ids) / save() / load()`；
+- `ShardWriter.add_document(tokens, meta)`，写出二进制与元信息；
+- `Packer.pack(stream, seq_len)` 产出 `input_ids, labels, position_ids, doc_ids`；
+- `GlobalSampler(seed, epoch, global_step, dp_rank, dp_size)` 产出本 rank 本步的样本索引。
+
+**版本字段不可省**：分词器哈希、数据池版本、清洗规则版本、打包规则版本都要写进 `manifest.json` 与检查点。否则恢复时无法判断数据是否与模型匹配。
+
+## 分词器：训练与验证
+
+教学场景可直接用 `tokenizers` 库训练 BPE/Unigram；理解原理时可参考第 4 篇的最小 BPE 实现。无论用哪种，训练后必须验证：
+
+- **可逆性**：`decode(encode(text)) == text`（对规范化后文本），包括空白、emoji、罕见字符与国际音标；
+- **特殊 token**：BOS/EOS/PAD/UNK 的 id 唯一、不在正文中随机出现；
+- **字节覆盖**：对任意 UTF-8 文本不会产生未定义 id（字节级/byte fallback）；
+- **压缩率**：在目标语料上统计 bytes/token、fertility、语言分层；
+- **版本固定**：保存 tokenizer 文件与哈希，训练与推理必须使用同一份。
+
+```python
+from tokenizers import Tokenizer, models, pre_tokenizers, decoders, trainers
+
+def train_bpe(input_files, vocab_size=32000, specials=("<pad>", "<bos>", "<eos>")):
+    tok = Tokenizer(models.BPE())
+    tok.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+    tok.decoder = decoders.ByteLevel()
+    trainer = trainers.BpeTrainer(
+        vocab_size=vocab_size,
+        special_tokens=list(specials),
+        initial_alphabet=pre_tokenizers.ByteLevel.alphabet(),
+    )
+    tok.train(input_files, trainer)
+    return tok
+
+def check_roundtrip(tok, samples):
+    bad = []
+    for s in samples:
+        ids = tok.encode(s).ids
+        back = tok.decode(ids, skip_special_tokens=False)
+        if back != s:
+            bad.append((s, back))
+    return bad
+```
+
+注意：**分词器的规范化（NFKC、小写、空白）会改变可逆性**；如果模型需要生成原始文本，要在设计时决定是否保留规范化信息，并在评估中检查。
+
+## 分片与打包：正确性优先
+
+分片文件只存 token id 与文档边界；元信息记录来源、许可、分词器哈希、文档长度。打包器把文档流切成定长 $S$ 的序列，并产出：
+
+- `input_ids`：定长 token；
+- `labels`：右移一位的监督目标，pad 与无效位置为 `-100`；
+- `position_ids`：每篇文档从 0 开始；
+- `doc_ids`：每 token 的文档编号，用于块对角注意力掩码。
+
+```python
+import numpy as np
+
+def pack_documents(docs, seq_len, pad_id=0):
+    """docs: list[list[int]]。返回 dict of np.ndarray，形状均为 (N, seq_len)。"""
+    out = {"input_ids": [], "labels": [], "position_ids": [], "doc_ids": []}
+    cur, cur_doc = [], 0
+    seq_docs = []
+
+    def flush():
+        nonlocal cur, cur_doc, seq_docs
+        n = len(cur)
+        pad = seq_len - n
+        ids = cur + [pad_id] * pad
+        labels = cur[1:] + [-100] * (pad + 1)
+        pos = []
+        for d in seq_docs:
+            pos += list(range(len(d)))
+        pos += [0] * pad
+        doc_ids = []
+        for i, d in enumerate(seq_docs):
+            doc_ids += [i] * len(d)
+        doc_ids += [-1] * pad
+        out["input_ids"].append(ids); out["labels"].append(labels)
+        out["position_ids"].append(pos); out["doc_ids"].append(doc_ids)
+        cur, cur_doc, seq_docs = [], 0, []
+
+    for d in docs:
+        while len(d) > seq_len:                 # 超长文档切分
+            piece, d = d[:seq_len], d[seq_len:]
+            flush(); cur, seq_docs = piece, [piece]; flush()
+        if len(cur) + len(d) > seq_len:
+            flush()
+        cur += d; seq_docs.append(d)
+    if cur:
+        flush()
+    return {k: np.asarray(v, dtype=np.int64) for k, v in out.items()}
+```
+
+关键不变量需要在测试中验证：每篇文档的 token 数守恒（不丢不重）；`position_ids` 在每个文档边界重置；`doc_ids` 与注意力掩码一致；pad 位置的 label 为 `-100`。**注意力掩码**可以由 `doc_ids` 现场构造：`mask[b,i,j] = (doc_ids[b,i] == doc_ids[b,j]) & (i >= j)`；或传入变长分段索引给 FlashAttention 的 varlen 接口。
+
+## 采样器与恢复
+
+采样器不应依赖 Python 的全局随机状态。最小设计是：
+
+```python
+class GlobalSampler:
+    def __init__(self, n_docs, seed, epoch):
+        self.n_docs = n_docs
+        self.seed = seed
+        self.epoch = epoch
+        self.rng = np.random.default_rng(seed + epoch)
+
+    def order(self):
+        return self.rng.permutation(self.n_docs)
+
+    def slice_for_rank(self, order, global_step, docs_per_step, dp_rank, dp_size):
+        start = (global_step * docs_per_step) % len(order)
+        idx = np.arange(start, start + docs_per_step) % len(order)
+        return order[idx][dp_rank::dp_size]
+```
+
+实际生产还需处理文档长度不等（按 token 预算而不是按文档数切分）、epoch 边界、分布式 rank 的全局顺序映射、以及 shuffle 缓冲区状态。恢复时保存 `epoch, global_step, docs_consumed` 与 `seed`，并验证重启后的第一批文档 ID 与不中断运行一致。
+
+## 四类验收测试
+
+| 测试 | 输入 | 期望 | 失败意味着 |
+| --- | --- | --- | --- |
+| 分词往返 | 100 条多语言/代码/emoji | decode(encode(x)) == x（规范化后） | 文本生成错乱、评估不可比 |
+| 打包守恒 | 100 篇随机长度文档 | token 总数守恒、位置重置、pad 被掩码 | 跨文档泄漏、损失污染 |
+| 采样确定 | 固定 seed/step/rank | 两次运行索引完全一致 | 不可复现、恢复重复/遗漏 |
+| 恢复一致 | 训练 20 步 vs 10+恢复 10 步 | 消费文档 ID 序列一致 | 断点续训静默改变数据配方 |
+
+<Example title="打包测试中的一个真实陷阱">
+某团队在打包时按文档重置了 `position_ids`，但注意力仍使用全局因果掩码（没有文档掩码）。短文档拼接后，模型可以 attend 到前面无关文档的 token，长程依赖被“免费”提供。验证损失看起来正常甚至更低，但下游长上下文/检索任务表现异常。把 `doc_ids` 掩码加上后，验证损失上升约 0.02，随后继续训练才回到正常轨迹。**这类问题只能通过打包不变量测试提前发现。**
+</Example>
+
+<Warning title="四个实现陷阱">
+
+1. **用全局随机数生成数据顺序。** 多进程/多 rank 下状态不可复现；使用显式 seed 与每步纯函数映射。
+2. **分片元信息缺失。** 没有来源、许可、分词器哈希，后续无法审计与恢复；元信息应与分片一起版本化。
+3. **词表类型溢出。** 词表超过 65,535 时 `uint16` 溢出；根据词表大小选 `uint16/uint32` 并校验最大值。
+4. **只测“能训练”，不测“正确”。** 跨文档掩码、pad 损失、位置重置、恢复序列都需要独立测试，loss 正常不代表数据正确。
+
+</Warning>
+
+<Reflection>
+1. 为什么 `decode(encode(x)) == x` 在做了 NFKC 规范化后可能失败？这对生成式模型意味着什么？
+2. 打包函数中如果文档长于 $S$，不同切分策略（重叠/不重叠/位置重置）会如何影响训练与评估？
+3. 恢复测试为什么要比较“文档 ID 序列”而不只是比较 loss？
+
+</Reflection>
+
+<Exercise title="实现并测试你的数据栈" level="中级" time="45 分钟">
+用任意小语料（如 10MB 文本）实现：
+
+- 训练一个 8K 词表的 BPE 分词器；
+- 写出带元信息的分片与 `pack_documents`；
+- 用 `doc_ids` 构造块对角因果掩码并检查随机位置的注意力是否跨文档；
+- 实现 `GlobalSampler` 并写一个“中断后恢复”的测试。
+
+把四类测试的结果（通过/失败与数值）记录在一页报告里。
+</Exercise>
+
+<FurtherReading>
+- [分词算法](topic:core.token.algorithms)：BPE、Unigram、SentencePiece 与字节级。
+- [分词器训练与评估](topic:core.token.eval)：压缩率、鲁棒性与评估协议。
+- [训练数据管线与打包](topic:sys.train.data)：分片、加载与恢复。
+- [训练样本组织](topic:core.pretrain.batch)：打包、文档掩码与批大小。
+- [Efficient Sequence Packing without Cross-contamination](https://arxiv.org/abs/2107.02027)
+</FurtherReading>

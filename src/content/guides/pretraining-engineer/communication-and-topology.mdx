@@ -1,0 +1,107 @@
+---
+title: 集合通信、拓扑与重叠
+summary: AllReduce、AllGather、ReduceScatter、AllToAll 的流量与时间模型，NVLink/InfiniBand 拓扑，通信桶、重叠与慢卡如何决定可扩展性。
+updated: 2026-12-29
+atoms:
+  - sys.train.communication
+  - sys.hw.accelerators
+  - sys.train.parallel
+  - sys.train.moe
+outcomes:
+  - 估算一次 AllReduce/AllToAll 的通信量与理论时间
+  - 说明并行维度应如何匹配 NVLink/跨节点拓扑
+  - 判断通信是被隐藏、拥塞还是被慢卡拖累
+---
+
+<Insight>
+通信能否被隐藏在计算后面，取决于两个比值：**通信时间 / 可重叠的计算时间**，以及**通信是否落在匹配的带宽域**。把 TP 放进 NVLink、把 DP/PP 放到跨节点、把 AllToAll 限制在可控域内，是并行设计的主要工作；平均带宽不能告诉你尾延迟和慢卡。
+</Insight>
+
+## 四种集合操作与流量
+
+- **AllReduce**：把所有设备的张量求和，所有设备得到结果。Ring 算法分两阶段（ReduceScatter + AllGather），每设备通信量约 $2\frac{N-1}{N} M$，$M$ 是张量字节数；时间近似 $T \approx 2\frac{N-1}{N}\frac{M}{B}$。
+- **AllGather**：每设备 $M/N$，所有设备得到总量 $M$；每设备接收约 $\frac{N-1}{N}M$。
+- **ReduceScatter**：每设备持有 $M$ 的一部分并归约；每设备发送约 $\frac{N-1}{N}M$。
+- **AllToAll**：每设备把自己的 $M/N$ 分片发给其他设备；总流量约 $\frac{N-1}{N}M$，但对路由与拥塞最敏感，MoE 与 CP 常用。
+
+<Example title="梯度 AllReduce 要多久">
+70B 模型 BF16 梯度约 140GB。假设 DP 组 $N=64$，跨节点 InfiniBand 有效带宽 $B=50$ GB/s（双向/有效带宽的口径要确认）：
+
+$$T_{\text{AllReduce}} \approx 2 \times \frac{63}{64} \times \frac{140}{50} \approx 5.5\ \text{s}$$
+
+若这一步计算需要 4 秒（前面 70B 例子的 MFU 40%），AllReduce 根本藏不住——除非用 ZeRO/FSDP 把梯度分片、把通信分散到多个层/桶并与反向计算重叠。
+
+对比节点内 NVLink（约 400–900 GB/s 双向带宽）：TP=8 时每层激活的 AllReduce 量级为 $B \cdot S \cdot d$，放在 NVLink 内只需毫秒级，跨节点则变成数十倍时间。**这就是 TP 必须留在节点内的量化理由。**
+</Example>
+
+## 拓扑：把通信放在哪里
+
+现代 GPU 节点的典型层次：
+
+- **节点内**：NVLink/NVSwitch，GPU 间高带宽、低延迟；通常 8 卡一个高带宽域。
+- **节点间**：InfiniBand/RoCE（或专用网络），带宽比 NVLink 低约一个数量级，延迟更高；拓扑可能是 rail-optimized、fat-tree 等。
+- **跨域**：多区域/多集群，带宽更低，不适合频繁同步通信。
+
+并行维度与拓扑的匹配原则：
+
+- **TP**：需要每层同步，放节点内；
+- **SP/CP**：注意力量级通信，尽量放节点内；长序列时 CP 可跨节点但要用分层/环形通信；
+- **DP/FSDP**：梯度/参数的集合通信可以跨节点，但要用分桶、异步与拓扑感知的 rank 映射；
+- **PP**：阶段间只传激活，跨节点可接受，注意流水线气泡与微批；
+- **EP**：AllToAll 对带宽与拥塞敏感，尽量限制在高带宽域内；跨节点时关注负载均衡与分层 all-to-all。
+
+## 重叠、桶与压缩
+
+**通信桶（bucket）**：把梯度按层/大小分桶，反向计算完一个桶就异步启动 AllReduce，与后续反向计算重叠；桶太小增加启动开销，太大延迟隐藏不足。框架通常自动按 MB 级切桶。
+
+**通信压缩**：BF16/FP8 通信、梯度稀疏化/量化、ZeRO++ 的分层量化等可以减少流量；但会引入误差，需验证对训练的影响，并且要在硬件支持的前提下。
+
+**计算-通信重叠**：TP 的 AllReduce 可与下一层计算重叠；PP 的 P2P 与微批调度；EP 的 dispatch/combine 与专家计算重叠；CP 的 KV 交换与块计算重叠。判断是否重叠成功，要看时间线上通信是否与计算并行，而不是只看通信占比。
+
+**慢卡与尾延迟**：同步集合通信的最慢参与者决定时间。一个 GPU 降频、显存 ECC 错误或网络抖动，会让整个通信组等待；监控应按 rank 记录 step time 与通信时间分布，而不仅是集群平均。第 5 篇的 [实现分片检查点与确定性恢复](/guides/pretraining-engineer/build-checkpoint-resume/) 与第 6 篇的 [训练可观测性](/guides/pretraining-engineer/production-observability/) 会讨论检测与隔离方法。
+
+<Compare caption="带宽受限与延迟受限">
+<CompareSide title="带宽受限">
+
+消息大、传输时间与字节数成正比（如大梯度 AllReduce、长序列激活）。优化方向：减少流量（分片、压缩、低精度）、分层归约、增加重叠。
+
+</CompareSide>
+<CompareSide title="延迟受限">
+
+消息小、每次通信的固定开销占主导（如小批量 TP 的逐层同步、大量小 AllToAll）。优化方向：融合通信、增大微批、减少同步次数、调整并行放置。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **用厂商峰值带宽估算实际时间。** 有效带宽受协议、消息大小、并发与拥塞影响；用实测的 allreduce 基准更可靠。
+2. **忽略拓扑与 rank 映射。** 同样的 TP=8，若 rank 跨节点分布，通信时间可能差数倍；要检查 rank 到物理位置的映射。
+3. **只看平均带宽，不看尾延迟与慢卡。** 同步通信由最慢者决定；平均利用率高台常无法解释周期性抖动。
+4. **认为 AllToAll 与 AllReduce 一样容易隐藏。** AllToAll 的每个对端数据量不同、易拥塞，尤其 MoE 负载不均时；需要单独监控与容量设计。
+
+</Warning>
+
+<Reflection>
+1. 用 Ring AllReduce 公式估算 8 卡、1GB 张量、NVLink 400GB/s 与跨节点 50GB/s 的时间，差多少倍？
+2. 为什么 TP 的通信频率通常高于 DP？请从每层计算量与通信量的比例解释。
+3. 如果 AllToAll 时间占比升高，你会先怀疑负载不均、拓扑还是容量因子？给出验证顺序。
+
+</Reflection>
+
+<Exercise title="为 MoE 设计通信分层" level="中级" time="30 分钟">
+一个 256 专家、top-8 的 MoE 模型，EP=32（4 节点 × 8 卡），每节点 8 卡 NVLink。请设计：
+
+- 专家放置与 EP 组划分（是否跨节点、如何分层 AllToAll）；
+- 每个 MoE 层的通信量估算与重叠方案；
+- 三个监控指标与两个故障场景（专家热点、节点网络抖动）的处置。
+
+</Exercise>
+
+<FurtherReading>
+- [集合通信与拓扑](topic:sys.train.communication)：算法、带宽、重叠与慢卡。
+- [专用加速器与互联](topic:sys.hw.accelerators)：NVLink、InfiniBand 与拓扑。
+- [分布式并行策略](topic:sys.train.parallel)：并行维度与通信域。
+- [MoE 系统与专家并行](topic:sys.train.moe)：AllToAll 与专家放置。
+- [Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism](https://arxiv.org/abs/1909.08053)
+</FurtherReading>

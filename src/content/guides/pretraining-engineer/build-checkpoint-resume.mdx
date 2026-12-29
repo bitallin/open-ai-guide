@@ -1,0 +1,167 @@
+---
+title: 实现分片检查点与确定性恢复
+summary: 检查点是一个一致性快照：模型、优化器、日程、数据游标、随机状态与配置哈希；实现原子写、校验、分片与恢复测试，并注入损坏验证。
+updated: 2026-12-29
+atoms:
+  - sys.train.frameworks
+  - sys.train.cluster
+  - sys.train.data
+  - ev.res.repro
+  - sys.train.efficiency
+outcomes:
+  - 设计检查点的完整内容与原子保存/加载协议
+  - 实现一次可验证的断点续训与数据游标恢复
+  - 通过损坏注入与配置不匹配测试检查点契约
+---
+
+<Insight>
+检查点不是“保存权重”，而是**某个训练步的完整状态快照**。恢复要能回答：模型参数、优化器矩、学习率日程、数据游标、随机状态、配置与版本是否都对得上？任何一项缺失，训练可能继续跑，但已经变成另一个实验。
+</Insight>
+
+## 检查点里有什么
+
+| 类别 | 内容 | 缺失后果 |
+| --- | --- | --- |
+| 模型 | 各层权重（可分片） | 无法继续/加载 |
+| 优化器 | $m$、$v$、主权重、step | 动量重置，曲线漂移 |
+| 日程 | 当前优化器步、总步数、warmup 位置 | 学习率错位 |
+| 数据 | epoch、global_step、采样种子、分片偏移、已消费 token | 重复/跳过数据 |
+| 随机 | RNG 状态（CPU/CUDA/数据采样） | 无法复现 dropout/采样 |
+| 配置 | 模型/优化/并行配置、代码提交、分词器与数据哈希 | 恢复后语义不一致 |
+| 元信息 | 保存时间、校验和、格式版本、全局步 | 损坏/不兼容无法发现 |
+
+## 原子保存与校验
+
+```python
+import hashlib, json, os, shutil, torch
+
+def sha256_file(path, buf=1 << 20):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(buf):
+            h.update(chunk)
+    return h.hexdigest()
+
+def save_checkpoint(path, payload, meta):
+    tmp = path + ".tmp"
+    os.makedirs(tmp, exist_ok=True)
+    torch.save(payload, os.path.join(tmp, "state.pt"))
+    meta = dict(meta)
+    meta["sha256"] = sha256_file(os.path.join(tmp, "state.pt"))
+    with open(os.path.join(tmp, "meta.json"), "w") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=2)
+    if os.path.exists(path):
+        shutil.rmtree(path + ".old", ignore_errors=True)
+        os.replace(path, path + ".old")
+    os.replace(tmp, path)
+    shutil.rmtree(path + ".old", ignore_errors=True)
+
+def load_checkpoint(path):
+    meta = json.load(open(os.path.join(path, "meta.json")))
+    state_path = os.path.join(path, "state.pt")
+    if sha256_file(state_path) != meta["sha256"]:
+        raise RuntimeError("checkpoint checksum mismatch")
+    return torch.load(state_path, map_location="cpu", weights_only=False), meta
+```
+
+原子性的关键是**先写临时目录，完成后重命名**；如果写到一半崩溃，旧检查点仍然可用。大模型分片检查点还需：每个 rank 写自己的分片、汇总 manifest、写完后做全局元数据校验；异步保存时先在 GPU→CPU 拷贝（或显存快照），后台写盘并重试，保存过程不得阻塞训练。
+
+## 恢复流程与数据游标
+
+```python
+def snapshot_state(model, opt, scheduler_step, data_state, rng_state, config_hash):
+    return {
+        "model": model.state_dict(),
+        "optimizer": opt.state_dict(),
+        "scheduler_step": scheduler_step,
+        "data": data_state,
+        "rng": rng_state,
+        "config_hash": config_hash,
+    }
+
+def restore_state(state, model, opt, expected_config_hash, device):
+    assert state["config_hash"] == expected_config_hash, "config mismatch"
+    model.load_state_dict(state["model"])
+    opt.load_state_dict(state["optimizer"])
+    torch.set_rng_state(state["rng"]["cpu"])
+    torch.cuda.set_rng_state_all(state["rng"]["cuda"])
+    return state["scheduler_step"], state["data"]
+```
+
+`data_state` 必须让采样器从**下一个未消费样本**开始：不是简单地 `global_step += 1` 就够，因为一个 step 可能跨多个微批与多个数据分片。实践中把全局样本索引映射写成 `index(global_step, rank, micro_step)` 的纯函数，检查点只保存 `global_step` 与 `seed/epoch`；若使用在线 shuffle，则还要保存 shuffle 缓冲区的状态。
+
+## 确定性恢复测试
+
+```python
+def test_resume_equivalence(make_model, make_batches, tmp_path):
+    a = make_model(seed=0)
+    run_steps(a, make_batches(seed=0), steps=20, checkpoint=None)
+    b = make_model(seed=0)
+    run_steps(b, make_batches(seed=0), steps=10, checkpoint=tmp_path / "ckpt")
+    c = make_model(seed=0)
+    ckpt = load_checkpoint(tmp_path / "ckpt")
+    restore_state(ckpt[0], c, make_opt(c), ckpt[1]["config_hash"], "cpu")
+    run_steps(c, make_batches(seed=0, start=10), steps=10, checkpoint=None)
+    assert torch.allclose(a.head.weight, c.head.weight, atol=1e-5)
+```
+
+在 CPU、固定种子、关闭非确定性算子的情况下，应能逐参数比较；在 GPU/分布式环境下，由于归约顺序与内核非确定性，通常只能比较损失曲线在容差内一致。**测试要明确是哪种级别**（见 [训练报告、复现与检查点移交](/guides/pretraining-engineer/training-report-and-reproducibility/)）。
+
+## 损坏与不匹配注入
+
+- **截断文件**：在写入一半时杀掉进程，旧检查点应仍可加载；
+- **篡改文件**：修改一个字节，校验和必须报错；
+- **配置不匹配**：用不同模型配置加载，必须明确拒绝而不是静默部分加载；
+- **分片缺失**：删掉一个 rank 的分片，应检测到 manifest 不完整；
+- **版本不兼容**：格式版本变更时给出迁移路径或明确拒绝。
+
+<Example title="一次“看起来恢复了”的事故">
+一个任务在第 80,000 步崩溃，从第 70,000 步检查点恢复。代码只保存了模型与优化器，没有保存数据游标；恢复时数据加载器从 epoch 开头重新采样，导致第 70,000 步之后的数据被重复训练了约 3 亿 token。由于数据分布相近，验证损失仍正常下降，直到下游多语言能力评估出现异常才被发现。修复：在检查点中加入 `(epoch, global_sample_index)`，并把“恢复后消费的文档 ID 序列”纳入自动测试。
+</Example>
+
+<Compare caption="同步保存与异步分片保存">
+<CompareSide title="同步保存">
+
+所有 rank 写完后才继续训练；状态一致、实现简单；每次停顿可能数十秒到数分钟，降低 goodput。
+
+</CompareSide>
+<CompareSide title="异步分片保存">
+
+先在设备侧快照/拷贝，后台写盘并上传；训练继续。需要处理内存峰值、写失败重试、manifest 一致性以及“哪些步的检查点是完整的”元数据。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **只保存 `model.state_dict()`。** 优化器动量、日程步数与数据游标全部丢失，恢复后不是原实验。
+2. **直接覆盖原目录。** 写入中途崩溃会损坏唯一检查点；必须临时目录 + 原子重命名 + 保留上一份。
+3. **用检查点的 `step` 当数据游标。** 微批/累积/并行度变化后，步数与样本索引不再一一对应；要保存样本级状态或可重建的纯函数参数。
+4. **不做配置校验。** 用不同并行配置、模型配置或分词器版本加载时，静默部分加载会造成难查的错误；应校验并拒绝。
+
+</Warning>
+
+<Reflection>
+1. 为什么只保存 `global_step` 不足以恢复数据游标？在什么情况下它刚好够用？
+2. 异步保存时，如果训练在写盘完成前崩溃，如何知道哪个检查点是完整的？
+3. 在 GPU 分布式环境中，为什么“逐参数完全一致”很难做到？你会用什么容差与测试替代？
+
+</Reflection>
+
+<Exercise title="注入三个故障验证检查点" level="中级" time="35 分钟">
+基于本页的 `save_checkpoint`/`load_checkpoint`：
+
+- 在保存中途模拟进程被杀，确认旧检查点可用；
+- 篡改 `state.pt` 的一个字节，确认加载失败并给出明确错误；
+- 用不同配置哈希加载，确认拒绝；
+- 用最小模型跑“连续 20 步 vs 10+恢复 10 步”，记录差异并判断是比特级还是统计级。
+
+</Exercise>
+
+<FurtherReading>
+- [训练框架](topic:sys.train.frameworks)：检查点格式与分片。
+- [集群与容错](topic:sys.train.cluster)：故障、恢复与验证。
+- [训练数据管线与打包](topic:sys.train.data)：数据游标与可重放采样。
+- [可复现性与实验管理](topic:ev.res.repro)：确定性、配置与产物。
+- [PyTorch Distributed Checkpoint](https://docs.pytorch.org/docs/stable/distributed.checkpoint.html)
+</FurtherReading>

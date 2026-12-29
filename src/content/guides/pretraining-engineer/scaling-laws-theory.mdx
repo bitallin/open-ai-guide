@@ -1,0 +1,131 @@
+---
+title: Scaling Laws：从 Kaplan 到多目标缩放
+summary: 从 Kaplan 幂律与 Chinchilla 三项拟合出发，推导计算最优分配，并解释固定时长、推理成本、数据受限、词表与精度如何改写结论。
+updated: 2026-12-29
+atoms:
+  - core.pretrain.scaling
+  - ev.res.scaling
+  - core.token.vocab
+  - sys.hw.precision
+  - core.pretrain.scaling.chinchilla
+  - core.pretrain.scaling.horizon
+outcomes:
+  - 写出 Kaplan 与 Chinchilla 的缩放公式并解释各自变量
+  - 由 6ND 约束推导计算最优的模型与数据分配
+  - 说明 20 tokens/param 在推理成本、数据上限与固定时长下为何会偏离
+---
+
+<Insight>
+缩放律把“更大更好”变成可计算的问题：损失随参数、数据与算力呈平滑幂律。Chinchilla 的约 20 tokens/param 只是**固定算力、无推理成本、数据充足**时的一个参考点；真实约束一变，最优分配就变。
+</Insight>
+
+## Kaplan 与 Chinchilla：两次认识修正
+
+**Kaplan 等（2020）** 用大量小规模实验拟合出语言模型损失与参数量 $N$、数据量 $D$ 的关系。一个常用形式是：
+
+$$L(N, D) = \left[\left(\frac{N_c}{N}\right)^{\alpha_N / \alpha_D} + \frac{D_c}{D}\right]^{\alpha_D}$$
+
+作者给出的拟合值约为 $\alpha_N = 0.076$、$\alpha_D = 0.095$、$N_c = 8.8 \times 10^{13}$、$D_c = 5.4 \times 10^{13}$。在这组参数下，同样增加算力时，把资源更多给参数是更划算的——这影响了 GPT-3 一代“先做大模型”的实践。
+
+**Chinchilla（Hoffmann 等，2022）** 用三种方法（固定模型扫 token、IsoFLOPs、参数化拟合）重新估计，得到：
+
+$$L(N, D) = E + \frac{A}{N^{\alpha}} + \frac{B}{D^{\beta}}$$
+
+拟合值约为 $E = 1.69$、$A = 406.4$、$B = 410.7$、$\alpha = 0.34$、$\beta = 0.28$（自然对数，单位为 nats/token）。这组结果说明 Kaplan 的分配偏向过大模型，在同等算力下训练一个更小但见更多 token 的模型更好，也就是 <Term term="计算最优" def="在给定算力或总成本约束下，使训练损失最小的模型规模与数据量分配。" atom="core.pretrain.scaling.chinchilla" /> 的分配。70B 参数、1.4T token 的 Chinchilla 在当时同算力下优于更大的 Gopher，而 1.4T / 70B = 20 tokens/param 就成了广为流传的经验值。
+
+## 从公式推导计算最优
+
+给定总算力 $C \approx 6ND$，要最小化 $L(N, D)$。把 $D = C/(6N)$ 代入并对 $N$ 求导，令导数为零，得到：
+
+$$\alpha \frac{A}{N^{\alpha}} = \beta \frac{B}{D^{\beta}}$$
+
+结合 $6ND = C$，可以解出 $N \propto C^{\beta/(\alpha+\beta)}$、$D \propto C^{\alpha/(\alpha+\beta)}$。代入 $\alpha=0.34$、$\beta=0.28$，指数约为 $N \propto C^{0.45}$、$D \propto C^{0.55}$；Chinchilla 文中不同拟合方法给出的指数在 0.45–0.50 附近，因此“算力增加时模型与数据大致同比例扩大”是一个合理近似。**20:1 不是从天上掉下来的定律，而是这组拟合与约束下的结果。**
+
+<Disclosure title="展开：用拉格朗日乘子得到 N 与 D 的最优指数" hint="只用两步求导">
+把约束 $6ND=C$ 写成 $\ln N+\ln D=\ln(C/6)$，目标为 $E+A N^{-\alpha}+B D^{-\beta}$。在约束下对 $\ln N$ 求导，边际收益相等：
+
+$$\alpha A N^{-\alpha}=\beta B D^{-\beta}$$
+
+两边取对数并结合 $\ln N+\ln D=\text{const}$，解得 $\ln N=\frac{\beta}{\alpha+\beta}\ln C+\text{const}$，即 $N\propto C^{\beta/(\alpha+\beta)}$，$D\propto C^{\alpha/(\alpha+\beta)}$。这说明“同比例扩大”只在 $\alpha\approx\beta$ 时成立；用 Chinchilla 拟合值得到 0.45 与 0.55，即数据增长略快于模型。
+</Disclosure>
+
+<Example title="用 Chinchilla 公式比较两个训练方案">
+设要训练 7B 模型，比较两条数据量路线：$D_1 = 1.4$T 与 $D_2 = 2$T（均在 Chinchilla 拟合范围内做示意，超出范围的外推不可靠）。
+
+- $N^{0.34} \approx (7 \times 10^9)^{0.34} \approx 2{,}229$，$A/N^{0.34} \approx 0.182$；
+- $D_1^{0.28} \approx 2{,}517$，$B/D_1^{0.28} \approx 0.163$，故 $L \approx 1.69 + 0.182 + 0.163 = 2.035$；
+- $D_2^{0.28} \approx 2{,}776$，$B/D_2^{0.28} \approx 0.148$，故 $L \approx 2.020$。
+
+多 43% 的 token 换来约 0.015 nats/token 的损失下降。是否值得，不取决于 loss 本身，而取决于**推理量、数据成本与训练预算**：如果模型要服务海量请求，多训练换更小模型或更低损失通常划算；如果只训练一次、推理很少，Chinchilla 附近的分配更经济。
+</Example>
+
+## 当约束改变：五种常见修正
+
+**1. 推理感知缩放。** “Beyond Chinchilla-Optimal”（2024）把推理成本写进目标函数：在固定总预算（训练 + 推理）下，推理请求越多，最优模型越小、训练 token 越多。这解释了工业界大量“过度训练”的小模型：用更多预训练算力换更低的部署成本。
+
+**2. 固定训练时长与日程。** “Scaling Laws and Compute-Optimal Training Beyond Fixed Training Durations”（2024）指出，若训练时长固定，使用 warmup-stable-decay（WSD）等日程，最优的模型/数据分配会偏离 Chinchilla 的固定预算结论；训练后期只用少量 token 的退火就能换取显著下降，前提是前期稳定训练足够长。这意味着“什么时候停、怎么退火”与“多大模型”是联合决策。
+
+**3. 数据受限与重复训练。** “Scaling Data-Constrained Language Models”（2023）发现，在数据不足时重复训练有价值，但收益递减：前几个 epoch 与等量新数据接近，继续重复的边际收益迅速下降，且模型对重复数据的记忆增强。数据受限时的目标函数需要把“有效数据”而非“总 token”作为变量。
+
+**4. 词表缩放。** 词表大小影响嵌入参数、输出 softmax 计算与序列长度。2024 年的词表缩放研究指出，更大的模型与更多的数据通常值得更大的词表：降低序列长度、改善压缩率，但要注意嵌入/输出层参数与尾部 token 的训练不足。词表从 32K 扩到 128K，不是免费的午餐，而是把计算从序列长度转移到嵌入与 softmax。
+
+**5. 精度缩放。** “Scaling Laws for Precision”（2024）给出一个重要结论：训练数据越多（tokens/参数越高），模型对训练后量化越敏感；低精度训练引入的误差会与数据量相互作用。换句话说，**精度不是独立开关**，它与模型规模、训练 token 数共同决定有效容量。FP8 能进生产，是因为它配合了缩放、主权重精度与数值验证，而不是因为“精度减半没代价”。
+
+## 实践：怎样用缩放律做决策
+
+| 场景 | 目标函数 | 关键约束 | 决策倾向 |
+| --- | --- | --- | --- |
+| 学术 / 单次训练 | 最小化验证损失 | 固定算力、数据充足 | 接近 Chinchilla 比例（约 20 tokens/param） |
+| 大流量服务 | 训练 + 推理总成本 | 推理 QPS、延迟、显存 | 更小模型、更多 token（过度训练） |
+| 数据有限 | 有效数据质量与重复次数 | 唯一高质量 token 上限 | 重复/合成/领域数据与模型规模的联合优化 |
+| 固定上线时间 | 到期时的损失或能力 | 墙钟时间、集群可用性 | WSD 日程、并行与 goodput、学习率退火 |
+| 多模态/新架构 | 新模态数据与 token 效率 | 编码器、序列长度、评估缺口 | 重新拟合，不直接套文本缩放律 |
+
+使用缩放律时请严格遵守三个习惯：**只在拟合范围内外推**；**报告拟合区间与不确定性**；**写出会让结论失效的假设**（数据分布变化、架构改变、精度改变、日程改变）。一篇论文的拟合曲线不能替代你自己的小规模验证。
+
+<Warning title="四个常见误读">
+
+1. **“20 tokens/param 是定律。”** 它是特定目标（固定算力、最小损失）下的拟合结果；推理感知、固定时长、数据受限与精度约束都会改变最优比。
+2. **“参数越多越强。”** 在固定算力下，参数与数据要联合分配；一个 70B 模型只训 100B token 可能远不如 7B 训 1T token。
+3. **“小实验拟合曲线可以直接外推两个数量级。”** 外推误差、数据分布漂移与架构差异会让曲线偏离；外推必须配验证实验与置信区间。
+4. **“loss 预测得了能力。”** 损失是平滑的，下游能力可能因指标阈值、格式或任务分布出现台阶；损失预测不自动等于下游预测。
+
+</Warning>
+
+<Compare caption="两种缩放的提问方式">
+<CompareSide title="固定算力：N 与 D 怎么分？">
+
+给定 $C$，最小化 $L(N, D)$。这是 Chinchilla 问题，答案是模型与数据按约同比例增长；但前提是数据充足、没有推理成本、训练日程固定。
+
+</CompareSide>
+<CompareSide title="固定部署：训练多少、模型多大？">
+
+目标是最小化训练成本 + 推理成本。推理量越大，答案越偏向“更小的 $N$、更大的 $D$”；这正是当前小模型过度训练的合理基础。
+
+</CompareSide>
+</Compare>
+
+<Reflection>
+1. 用 Chinchilla 公式和 $6ND$ 约束，说明为什么 $\alpha > \beta$ 时数据增长的指数大于模型增长的指数。
+2. 如果一个团队只有 1T 高质量 token，却想训 70B 模型，根据缩放律你会给出哪三种方案？分别需要什么证据？
+3. “Scaling Laws for Precision” 的结论对 FP8 训练意味着什么？为什么不能只看平均 loss 判断低精度是否安全？
+
+</Reflection>
+
+<Exercise title="做一次预算分配" level="中级" time="35 分钟">
+设可用算力 $C = 1 \times 10^{23}$ FLOPs，忽略通信与重计算，按 Chinchilla 公式（$E=1.69, A=406.4, B=410.7, \alpha=0.34, \beta=0.28$）估算最优 $N$ 与 $D$。
+
+1. 写出约束 $6ND = C$ 并数值求解（可用迭代或试值）；
+2. 计算 $N=7\text{B}$ 与 $N=30\text{B}$ 两种方案在相同 $C$ 下的 $D$ 与预测损失；
+3. 若推理成本使一个 7B 模型每 token 比 30B 模型便宜 3 倍、且预计推理 10T token，重新讨论你的选择需要哪些额外假设。
+
+</Exercise>
+
+<FurtherReading>
+- [Scaling Laws](topic:core.pretrain.scaling)：Kaplan、Chinchilla 与数据受限/推理感知修正。
+- [小规模实验与规模化外推](topic:ev.res.scaling)：拟合、外推误差与涌现争议。
+- [词表、压缩率与多语言](topic:core.token.vocab)：词表缩放的成本与收益。
+- [混合精度、显存与数值格式](topic:sys.hw.precision)：精度作为缩放维度。
+- [Training Compute-Optimal Large Language Models](https://arxiv.org/abs/2203.15556)
+- [Beyond Chinchilla-Optimal: Accounting for Inference in Language Model Scaling Laws](https://arxiv.org/abs/2401.00448)
+</FurtherReading>

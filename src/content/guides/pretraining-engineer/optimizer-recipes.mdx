@@ -1,0 +1,143 @@
+---
+title: 优化器配方：AdamW、Adafactor 与 Muon
+summary: 三种优化器的更新机制、显存成本与超参迁移：AdamW 的参数分组与衰减、Adafactor 的因子化、Muon 的正交化更新与生产边界。
+updated: 2026-12-29
+atoms:
+  - core.pretrain.optim
+  - fnd.ml.optimization
+  - core.pretrain.batch
+  - core.pretrain.optim.optimizers
+outcomes:
+  - 为 7B 模型写出 AdamW 的参数分组与关键超参
+  - 比较 AdamW、Adafactor 与 Muon 的显存、更新机制与适用参数
+  - 说明更换优化器为何需要重扫学习率与稳定性配方
+---
+
+<Insight>
+优化器不是可插拔的“更先进选项”，而是一套**更新几何 + 显存预算 + 超参约定**。AdamW 是稳定基线；Adafactor 用因子化换显存；Muon 用矩阵正交化改变更新方向，但只适用于隐藏层的二维矩阵，且必须重新验证学习率、权重衰减、精度与稳定性。
+</Insight>
+
+## AdamW：默认基线
+
+AdamW 的更新在 [反向传播、梯度与优化器](/guides/pretraining-engineer/backprop-and-optimization-basics/) 已推导；在预训练配方里，关键不是公式而是**参数分组与约定**：
+
+- **权重衰减**：对矩阵权重施加解耦衰减（常见 0.1），对偏置、归一化缩放参数、嵌入（视情况）通常不施加或单独设置；
+- **超参起点**：$\beta_1 = 0.9$、$\beta_2 = 0.95$（LLM 常用比 0.999 更低，减少对历史梯度的过度平滑）、$\epsilon = 10^{-8}$；
+- **学习率**：7B 级常见峰值在 $1\times10^{-4}$ 到 $3\times10^{-4}$ 量级（示意），与宽度、批大小、日程共同决定；
+- **显存**：每个参数需要主权重 FP32、一阶矩、二阶矩共 12 字节，加上 BF16 权重与梯度共 4 字节，合计约 16 字节/参数。
+
+```python
+# 参数分组：衰减组 vs 不衰减组
+def param_groups(model, weight_decay=0.1):
+    decay, no_decay = [], []
+    for name, p in model.named_parameters():
+        if not p.requires_grad:
+            continue
+        if p.ndim < 2 or name.endswith("norm.weight") or "bias" in name:
+            no_decay.append(p)
+        else:
+            decay.append(p)
+    return [
+        {"params": decay, "weight_decay": weight_decay},
+        {"params": no_decay, "weight_decay": 0.0},
+    ]
+```
+
+嵌入矩阵是否衰减取决于配方；有的团队对嵌入也施加衰减，有的不施加。重要的是**明确写进配方卡**，并在改动时做对照。
+
+## Adafactor：显存受限时的选择
+
+Adafactor 的核心是用**因子化的二阶矩**近似 Adam 的 $v$：对一个 $m \times n$ 的权重矩阵，不存 $m \times n$ 的 $v$，而是存行和列两个向量（$m + n$），显存从 $O(mn)$ 降到 $O(m+n)$；再配合相对步长与更新裁剪：
+
+$$v_{t} \approx r_t c_t^\top \quad\text{(outer-product approx.)}$$
+
+它适合显存紧张或超大模型；代价是实现复杂、超参更敏感、与某些并行/精度组合的交互需要验证。LLM 常见配方中，Adafactor 更多出现在早期或资源受限场景；若有足够显存，AdamW 仍是更可预测的基线。
+
+## Muon：正交化的动量更新
+
+Muon（MomentUm Orthogonalized by Newton-Schulz）对隐藏层的二维权重矩阵做如下更新：
+
+1. 用带动量的梯度更新得到矩阵 $G_t$（类似 SGD 动量）；
+2. 通过若干步 Newton–Schulz 迭代把 $G_t$ 近似投影到正交矩阵（或极分解的酉部分）：
+   $$X_{k+1} = a X_k + \left(b\, X_k X_k^\top + c\,(X_k X_k^\top)^2\right) X_k$$
+   常见系数 $a=3.4445$、$b=-4.7750$、$c=2.0315$，迭代约 5 步（实现细节以原论文/代码为准）；
+3. 按矩阵形状缩放并更新参数。
+
+直觉上，正交化让更新在所有奇异方向上具有更均匀的尺度，避免 Adam 逐坐标归一化带来的“方向扭曲”，在大批量训练中可能更快收敛。
+
+**生产边界**：
+
+- 只用于隐藏层的二维权重矩阵；嵌入、输出头、归一化与一维参数仍用 AdamW；
+- 学习率、动量、权重衰减与缩放需要重新设（不能把 AdamW 的学习率直接搬过来）；
+- 与低精度、张量并行、分布式实现的交互要验证（正交化需要跨分片通信或本地近似）；
+- Kimi K2 的 **MuonClip** 在 Muon 基础上加入 QK-clip 来抑制注意力 logit 爆炸，报告在约 1T 总参数模型上完成 15.5T token 稳定训练——这是作者报告的证据，仍需独立复现与不同规模验证。
+
+<Example title="7B 模型的AdamW与Muon参数分组">
+| 参数类型 | 形状/数量（7B 级） | AdamW 分组 | Muon 分组 |
+| --- | --- | --- | --- |
+| 嵌入 | $V \times d$，约 0.5B | 衰减（可选） | 保持 AdamW |
+| 注意力 Q/K/V/O | 每层 $4d^2$ | 衰减 | Muon |
+| FFN 权重 | 每层 $3d\,d_{\text{ff}}$ | 衰减 | Muon |
+| 归一化缩放 | 每层 $2d$ | 不衰减 | 保持 AdamW |
+| 输出头 | $d \times V$ | 衰减 | 保持 AdamW |
+
+切换优化器时，至少要重新扫描隐藏层权重的学习率、$\beta$ 或动量、权重衰减与 warmup；否则“Muon 不如 AdamW”的结论可能只是超参不匹配。
+</Example>
+
+## 如何选择与迁移
+
+| 优化器 | 每参数状态显存 | 适用 | 主要优势 | 主要风险 |
+| --- | ---: | --- | --- | --- |
+| AdamW | 12 字节（FP32 主权重+$m$+$v$） | 默认基线、全参数 | 成熟、稳定、调参经验多 | 显存大；逐坐标归一化可能改变更新几何 |
+| Adafactor | 因子化状态（远小于 12 字节） | 显存受限、超大模型 | 省显存 | 实现复杂、超参敏感、兼容性 |
+| Muon | 动量 + 主权重（约 8 字节级） | 隐藏层二维矩阵 | 大批量下可能更快到目标损失 | 只适用矩阵、需重扫超参、分布式/精度交互 |
+
+无论换哪种优化器，都要比较**时间到目标验证损失**（而非单步 loss）、在多个尺度和种子上的稳定性，以及数值/长尾表现。优化器带来的收益必须在等算力、等数据预算下计算。
+
+<Compare caption="AdamW 与 Muon 的更新几何">
+<CompareSide title="AdamW">
+
+按坐标自适应缩放梯度，每个坐标的有效步长约由学习率决定；对超参、权重尺度与归一化较稳健，但对矩阵整体几何不敏感。
+
+</CompareSide>
+<CompareSide title="Muon">
+
+在矩阵层面做正交化，更新方向更“各向同性”；可能在批量大、维度高时改善优化效率，但需要重新校准学习率、缩放、精度与稳定性。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **把 AdamW 的学习率直接套到 Muon。** 不同优化器的更新尺度不同；必须重新扫描学习率与动量/缩放。
+2. **对嵌入、归一化参数使用 Muon。** 正交化的前提是二维隐藏层权重；对一维参数或嵌入可能无效甚至有害。
+3. **换优化器但不看稳定性。** 新优化器可能改变梯度/激活分布与对精度、QK-Norm 的需求；必须在目标规模上验证 loss spike 与数值。
+4. **只看训练 loss 或单点吞吐。** 优化器的价值是时间到目标损失与最终能力；要同时报告评估与成本。
+
+</Warning>
+
+<Reflection>
+1. 为什么 AdamW 的 $\beta_2$ 在 LLM 中常设为 0.95 而不是 0.999？这与梯度噪声和批大小有什么关系？
+2. Adafactor 的因子化二阶矩近似在什么矩阵形状下更省显存？它为什么可能影响收敛稳定性？
+3. 如果 Muon 在 1B 上更快，但 7B 上出现 spike，你会优先检查哪些配置？
+
+</Reflection>
+
+<Exercise title="写一份优化器对比实验计划" level="中级" time="35 分钟">
+在 1B 模型、20B token 预算下比较 AdamW 与 Muon：
+
+- 参数分组与各自的学习率/权重衰减扫描范围；
+- 控制变量（数据顺序、批大小、种子数）；
+- 主要指标（时间到目标验证 bpb、稳定性事件、每步耗时、显存）；
+- 判定“更优”的标准；
+- 若只在 1B 成立，7B 上你会如何验证。
+
+</Exercise>
+
+<FurtherReading>
+- [训练优化与稳定性](topic:core.pretrain.optim)：优化器、日程、裁剪与 spike。
+- [优化理论](topic:fnd.ml.optimization)：自适应方法与隐式偏置。
+- [训练样本组织](topic:core.pretrain.batch)：批大小与梯度累积。
+- [Muon is Scalable for LLM Training](https://arxiv.org/abs/2502.16982)
+- [Kimi K2: Open Agentic Intelligence](https://arxiv.org/abs/2507.20534)
+</FurtherReading>

@@ -1,0 +1,139 @@
+---
+title: 推导与估算题：D01–D06
+summary: 六道推导题的公式、代入、单位与边界：交叉熵梯度、PPL/bpb、6ND 与 GPU 天、KV 缓存、流水线气泡、长上下文注意力 FLOPs。
+updated: 2026-12-29
+atoms:
+  - core.pretrain.scaling
+  - core.arch.attention
+  - core.arch.efficient
+  - sys.train.parallel
+  - sys.train.efficiency
+  - core.pretrain.objective
+outcomes:
+  - 独立推导 D01–D06 的公式并正确代入
+  - 说明每个近似的假设、误差来源与数量级
+  - 把计算结果落到工程决策
+---
+
+<Insight>
+推导题考的不是算数，而是**建模**：定义符号与假设 → 写公式 → 代入 → 检查数量级 → 说明近似与敏感参数 → 落到工程含义。只给数字不给假设，或只给公式不代入，都拿不到高分。
+</Insight>
+
+## D01 交叉熵对 logits 的梯度
+
+设 logits $z\in\mathbb{R}^V$，$p_j = e^{z_j}/\sum_k e^{z_k}$，真实标签 $y$，损失 $L = -\log p_y = -z_y + \log\sum_k e^{z_k}$。
+
+对 $z_i$ 求导：$\partial L/\partial z_i = p_i - \mathbb{1}[i=y]$。推导用 $\partial p_k/\partial z_i = p_k(\delta_{ki}-p_i)$ 或直接对 log-sum-exp 求导。
+
+**数值稳定**：$\log\sum e^{z_k} = m + \log\sum e^{z_k-m}$，$m=\max_k z_k$；softmax 同样先减最大值。因为 softmax 对整体平移不变，减常数不改变结果，只避免 $\exp$ 溢出。混合精度下 loss/softmax 常在 FP32 中计算。
+
+**边界**：只适用于 softmax+交叉熵；若用标签平滑、z-loss、多 token 预测，梯度形式会变。
+
+## D02 PPL 与 bits-per-byte
+
+已知平均 token 交叉熵 $\ell = 2.0$ nats，平均每 token 对应 $\bar B = 4$ 个原始字节：
+
+- $\text{PPL} = e^{2.0} \approx 7.389$；
+- $\text{bits/token} = \ell / \ln 2 \approx 2.885$；
+- $\text{bpb} = 2.885 / 4 \approx 0.721$。
+
+**意义**：bpb 是每字节的编码长度，可与不同分词器在同一原始文本上比较；PPL 只在同一分词器下可比较。边界：bpb 衡量平均压缩，不直接代表下游能力；验证集分布、污染、字节计数口径（是否含特殊 token/规范化）都会影响数值。
+
+<Disclosure title="展开：换算的单位链条" hint="nats → bits → byte">
+平均 token NLL $\ell$ 的单位是 nats/token（自然对数）；换成比特要先除以 $\ln 2$（$1\ \text{nat}=1/\ln 2\ \text{bits}\approx1.4427\ \text{bits}$），得到 bits/token；再除以平均每 token 的字节数 $\bar B$ 得到 bits/byte。若词表翻倍使 $\bar B$ 从 3 变 4，同样 bpb 下 PPL 会从 $e^{0.693\cdot 3\cdot \text{bpb}}$ 变为 $e^{0.693\cdot 4\cdot \text{bpb}}$，即变大。面试中写出这条链，比背公式更不易错。
+</Disclosure>
+
+## D03 6ND、训练 FLOPs 与 GPU 天
+
+训练计算量近似 $C \approx 6ND$（前向 $2ND$ + 反向 $4ND$）。7B 参数、1T token：
+
+$$C = 6 \times 7\times10^9 \times 10^{12} = 4.2\times10^{22}\ \text{FLOPs}$$
+
+H100 BF16 稠密峰值约 $9.89\times10^{14}$ FLOP/s，MFU 40% → 有效 $3.956\times10^{14}$ FLOP/s/卡：
+
+$$T = \frac{4.2\times10^{22}}{3.956\times10^{14}} \approx 1.062\times10^8\ \text{GPU}\cdot\text{s} \approx \frac{1.062\times10^8}{86400} \approx 1{,}229\ \text{GPU-days}$$
+
+**假设与边界**：不含注意力 $O(S^2)$ 项、重计算额外 FLOPs、通信/气泡/故障、MoE 总参数（应用激活参数）、低精度对峰值与效率的影响；实际 GPU 天通常更高。若用 64 卡，理想墙钟约 19.2 天，除 goodput/MFU 后可能 25–30 天。
+
+## D04 KV 缓存显存
+
+公式（只算 K/V 本身）：
+
+$$M_{\text{KV}} = 2 \cdot B \cdot S \cdot L \cdot n_{kv} \cdot d_h \cdot b_{\text{bytes}}$$
+
+取 $B=1$、$S=4096$、$L=32$、$n_{kv}=32$、$d_h=128$、BF16（2 字节）：
+
+$$M = 2\times4096\times32\times32\times128\times2 = 2{,}147{,}483{,}648\ \text{bytes} = 2\ \text{GiB}$$
+
+- GQA $n_{kv}=8$：$512$ MiB（MHA 的 1/4）；
+- MQA $n_{kv}=1$：$64$ MiB（MHA 的 1/32）。
+
+**边界**：不含权重、激活、临时缓冲与对齐；批大小与不同长度按实际 token 数计；MLA 按潜向量维数另算。推理显存规划要把 KV 与批/长度一起算。
+
+## D05 流水线气泡与 1F1B
+
+同步流水线（阶段数 $p$、微批数 $m$）的气泡比例近似：
+
+$$\text{bubble} \approx \frac{p-1}{m+p-1},\qquad \text{utilization} \approx \frac{m}{m+p-1}$$
+
+$p=8$、$m=32$：$\text{bubble} = 7/39 \approx 17.9\%$，利用率约 82.1%。
+
+**取舍**：增大 $m$ 降低气泡，但激活显存随微批增加；1F1B 通过交错前向/反向降低峰值显存，代价是调度复杂。TP 每层需要集合通信（激活量级），通常放在节点内；PP 阶段间只传激活，通信量小但存在气泡。两者常组合使用。
+
+**边界**：公式对应理想同步调度与均衡阶段；真实阶段计算量不均、通信与重计算会改变数字。
+
+## 把推导落到决策：三个常用敏感性分析
+
+面试官经常在算出数字后追问“如果条件变了呢”。准备三个随手可算的敏感性：
+
+- **MFU 与 goodput**：D03 中 40% MFU、100% goodput 得到约 1,229 GPU 天；若 MFU 降到 30%，同比增长 33% 到约 1,639 GPU 天；若 goodput 只有 85%，还要再除以 0.85，约 1,928 GPU 天。这说明“低 MFU 加故障”会让预算超支近 60%，比换一个优化器更直接。
+- **序列长度**：D06 中注意力项随 $S$ 线性增长（每 token 计）。把 8K 扩到 128K，注意力从约 10% 的 $6N$ 增长到约 160%；若用滑动窗口或稀疏注意力把有效注意力成本压到常数级，长上下文训练才可能保持可负担。
+- **KV 头数**：D04 中 MHA 的 2 GiB 变为 GQA 的 512 MiB、MQA 的 64 MiB。推理显存规划要同时乘批大小与并发序列数；在 128K 长度下，单条序列的 KV 就足以成为瓶颈，这就是 GQA/MLA/KV 量化进入主流的原因。
+
+这三个分析共同说明：推导题的终点不是公式，而是**指出哪个参数最敏感、工程上该动哪里**。答题时把敏感性写在最后一段，往往比多算一位小数更能体现判断力。
+
+## D06 长上下文注意力 FLOPs
+
+一层注意力每一层每序列的近似 FLOPs：$QK^\top$ 与 $AV$ 各约 $2S^2d$，共 $4S^2d$；Q/K/V/O 投影约 $8Sd^2$。每 token 的注意力项约 $4LSd + 8Ld^2$；FFN（按 $d_{\text{ff}}\approx 4d$ 的两层 MLP）约 $16Sd^2$（SwiGLU 是三矩阵，口径会变）。
+
+令二次项与线性项同量级（取 $4S^2d \approx 16Sd^2$）：$S \approx 4d$。对 $d=4096$，约 $S \approx 16{,}384$；考虑投影/SwiGLU 系数，交叉点在数万 token 量级。
+
+<Example title="把 D06 用到 7B、128K 上">
+取 $L=32$、$d=4096$、$N=7$B（$6N \approx 4.2\times10^{10}$ FLOPs/token）：
+
+- $S=8\text{K}$：$4LSd \approx 4.3\times10^9$，约 $6N$ 的 10%；
+- $S=128\text{K}$：$4LSd \approx 6.9\times10^{10}$，约 $6N$ 的 1.6 倍。
+
+这说明 128K 训练中注意力已是主要计算；稀疏/局部/混合注意力或 CP 优化不是“锦上添花”，而是成本必需项。估算时若忽略这一项，会低估长上下文训练成本 2–3 倍。
+</Example>
+
+<Warning title="推导题的四个失分点">
+
+1. **不写假设与单位。** 如 6ND 是否含重计算、字节数是否含特殊 token、bubble 公式的阶段是否均衡。
+2. **公式记错系数。** KV 缓存漏掉 2（K/V）或层数；bpb 漏掉 $\ln 2$；6ND 与 $6ND/T$ 混用。
+3. **数量级不合理。** 算出 7B 训练 1 天或 10 万天；代入后应做合理性检查。
+4. **不落到工程。** 算完应说明“所以该用 GQA/CP/检查点/更大 batch”，而不是停在数字。
+
+</Warning>
+
+<Reflection>
+1. 遮住答案重算 D01–D06，记录每道题你用了哪些假设；哪条假设最影响结果？
+2. 把 D03 的 MFU 从 40% 改为 25%，GPU 天变化多少？goodput 85% 再加进去呢？
+3. 若 D06 的模型加到 $L=80$，128K 的注意力占比会怎样变化？
+
+</Reflection>
+
+<Exercise title="手算并做敏感性分析" level="中级" time="35 分钟">
+1. 对 13B 模型、2T token、512 张 H100（MFU 35%、goodput 90%）估算墙钟天数与成本（给定单价）。
+2. 对 $L=40$、$n_{kv}=8$、$d_h=128$、BF16、S=32K、B=4 计算 KV 缓存。
+3. 对 $p=16$、$m=64$ 计算流水线气泡；若把 $m$ 减半，气泡与显存如何变化？
+
+</Exercise>
+
+<FurtherReading>
+- [Scaling Laws](topic:core.pretrain.scaling)
+- [注意力机制](topic:core.arch.attention)
+- [分布式并行策略](topic:sys.train.parallel)
+- [训练效率与 goodput](topic:sys.train.efficiency)
+- [预训练理论基础与目标](topic:core.pretrain.objective)
+</FurtherReading>

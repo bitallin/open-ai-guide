@@ -1,0 +1,160 @@
+---
+title: 实现训练循环：优化、混合精度与监控
+summary: 一个可信训练循环的要素：梯度累积、BF16 混合精度、裁剪与日程、损失/梯度/吞吐日志、NaN 早停与恢复钩子，以及对应的等价性测试。
+updated: 2026-12-29
+atoms:
+  - core.pretrain.optim
+  - core.pretrain.batch
+  - fnd.dl.pytorch
+  - sys.hw.precision
+  - core.pretrain.eval
+outcomes:
+  - 实现含梯度累积、混合精度、裁剪与日程的训练循环
+  - 记录一套可诊断的训练指标并设置早停
+  - 用等价性与恢复测试验证训练循环的正确性
+---
+
+<Insight>
+训练循环不是 `loss.backward(); opt.step()` 这么简单。可信的循环必须**显式管理状态**（优化器、日程、数据游标、随机数）、**正确实现计数语义**（微批、累积、优化器步）、**记录可诊断的指标**（损失、梯度、更新比、吞吐），并为 NaN、异常与恢复留下钩子。
+</Insight>
+
+## 循环骨架
+
+```python
+import math, time
+import torch
+import torch.nn.functional as F
+
+def lr_at(step, total, peak, warmup, min_ratio=0.1):
+    if step < warmup:
+        return peak * (step + 1) / warmup
+    progress = (step - warmup) / max(1, total - warmup)
+    return peak * (min_ratio + (1 - min_ratio) * 0.5 * (1 + math.cos(math.pi * progress)))
+
+def train_loop(model, batches, opt, total_steps, accum=4, max_grad_norm=1.0,
+               peak_lr=3e-4, warmup=200, device="cuda", log_every=10,
+               eval_every=1000, eval_fn=None):
+    model.train()
+    opt.zero_grad(set_to_none=True)
+    t0, seen_tokens, loss_accum = time.time(), 0, 0.0
+    for step, micro_batches in enumerate(batches):
+        lr = lr_at(step, total_steps, peak_lr, warmup)
+        for g in opt.param_groups:
+            g["lr"] = lr
+        step_tokens = 0
+        for mb in micro_batches:
+            input_ids = mb["input_ids"].to(device, non_blocking=True)
+            labels = mb["labels"].to(device, non_blocking=True)
+            with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
+                logits = model(input_ids)
+                loss = F.cross_entropy(logits.view(-1, logits.size(-1)),
+                                       labels.view(-1), ignore_index=-100)
+            (loss / accum).backward()
+            loss_accum += loss.item() / accum
+            step_tokens += (labels != -100).sum().item()
+        grad_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), max_grad_norm)
+        if not torch.isfinite(grad_norm):
+            raise RuntimeError(f"non-finite grad at step {step}")
+        opt.step()
+        opt.zero_grad(set_to_none=True)
+        seen_tokens += step_tokens
+        if step % log_every == 0:
+            dt = time.time() - t0
+            record = {"step": step, "lr": lr, "loss": loss_accum / log_every,
+                      "grad_norm": grad_norm.item(),
+                      "tokens_per_s": step_tokens * log_every / max(dt, 1e-9),
+                      "tokens": seen_tokens}
+            print(record)
+            loss_accum, t0 = 0.0, time.time()
+        if eval_fn and step % eval_every == 0:
+            eval_fn(model, step)
+    return model
+```
+
+这段代码刻意简单，但已经包含几个容易做错的语义：`loss / accum` 的加权（假设每个微批 token 数相近；变长时应按有效 token 数加权）、优化器步与学习率按 step 更新、梯度裁剪在累积之后、以及梯度非有限时立即失败。生产循环还需：学习率日程状态随检查点保存、数据游标与 `batches` 可恢复、指标写入结构化日志、`optimizer.step(skip this step)` 或回滚逻辑。
+
+## 混合精度与损失尺度
+
+BF16 与 FP32 的动态范围相同，通常不需要 loss scaling；FP16 需要 GradScaler：放大 loss 防梯度下溢，反向后再 unscaler 优化器并检查 inf。使用 `torch.autocast` 时要注意：
+
+- 交叉熵在 autocast 下是否被提升到 FP32？PyTorch 的 `cross_entropy` 通常内部用 FP32 归约，但自定义损失要显式 cast；
+- 归一化、softmax、损失与主权重保持 FP32；
+- 记录 loss scale（若用 FP16）与溢出跳过次数。
+
+```python
+# FP16 时使用 GradScaler；BF16 可省略
+scaler = torch.amp.GradScaler("cuda", enabled=False)  # BF16 示例
+# 若启用：scaler.scale(loss).backward(); scaler.unscale_(opt); clip; scaler.step(opt); scaler.update()
+```
+
+## 指标：让循环可诊断
+
+| 指标 | 计算 | 异常提示 |
+| --- | --- | --- |
+| loss（训练/验证） | 按 token 加权平均 | 突刺、平台、回升 |
+| 梯度范数 | 全局 L2（裁剪前） | 突增、长期上升 |
+| 更新/参数范数比 | $\lVert \Delta\theta \rVert / \lVert \theta \rVert$ | 持续过大或趋近 0 |
+| 每层激活 RMS / 最大值 | 前向钩子抽样 | 某层放大、离群 |
+| 学习率 | 当前 step | 日程错位 |
+| tokens/s、MFU | tokens / 时间；$6NB/(t P)$ | 吞吐下降 |
+| 数据等待时间 | 加载批次耗时 | 数据供给瓶颈 |
+| 溢出/NaN 计数 | loss scale 回退、非有限数 | 数值问题 |
+
+指标采样本身有开销：逐层激活统计可以每 N 步抽样，避免每次前向都同步 GPU→CPU。**不要在每个微批都 `.item()` 强制同步**，否则训练会被日志拖慢。
+
+## 三类等价性测试
+
+1. **梯度累积等价**：同一个全局批，用 1 个大微批 vs $k$ 个微批累积 $k$ 次（损失按 token 加权），参数更新应在数值容差内一致；这能抓出 loss 归一化、裁剪时机与 opt.zero_grad 的错误。
+2. **单 batch 收敛**：与前页相同，验证训练循环能把模型拟合到接近零损失。
+3. **恢复连续**：训练 20 步 vs 训练 10 步保存后恢复再 10 步（固定种子、CPU 或确定性配置），比较 20 步后的参数/损失；检查学习率日程步数、数据游标与优化器状态是否被正确保存。
+
+<Example title="梯度累积的一个加权错误">
+全局批由两个微批组成：微批 A 有 1,000 个有效 token，微批 B 有 3,000 个有效 token。若代码写成 `loss = loss_A + loss_B` 再除以 2，相当于给 A 的每个 token 权重 3 倍于 B。正确做法是分别计算总交叉熵之和（`reduction='sum'`）再除以总有效 token 数，或按 `loss * valid_tokens` 加权。在固定长度/打包一致的场景差异小，但在变长或 mask 多的数据上会造成系统性偏差。
+</Example>
+
+<Compare caption="训练循环与训练框架">
+<CompareSide title="教学循环（本页）">
+
+单进程、显式状态、可读可控；用于理解语义、写测试与调试数据/损失。不能直接扩展到多卡大模型。
+
+</CompareSide>
+<CompareSide title="生产框架">
+
+Megatron/FSDP/DeepSpeed 等提供并行、分片、重计算、异步检查点与通信重叠；但语义仍要你用测试验证，不能假设“框架不会错”。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **记录 `loss.item()` 每个微批都同步。** 频繁 GPU→CPU 同步会让训练变慢，吞吐数据失真；按步聚合或异步记录。
+2. **在累积前裁剪梯度。** 裁剪应作用于累积后的全局梯度；提前裁剪会改变优化语义。
+3. **学习率日程按微批计数。** 日程按优化器步；混用会让总训练长度与衰减错位。
+4. **没有非有限检查。** NaN/Inf 一旦更新进权重就无法恢复；应在 `opt.step()` 前检查并保留最近健康检查点。
+
+</Warning>
+
+<Reflection>
+1. 为什么在变长/掩码数据上“先算每个微批 mean loss 再平均”会引入偏差？如何用 sum 与有效 token 数修正？
+2. 训练循环中哪些状态必须随检查点保存，才能让恢复后的轨迹与不中断一致？
+3. 日志记录为什么会拖慢训练？你会如何设计采样与异步上报？
+
+</Reflection>
+
+<Exercise title="为训练循环加三个保护" level="中级" time="35 分钟">
+在最小训练循环上加入：
+
+- 梯度非有限时的回滚（恢复到最近检查点并跳过该 batch 或降低学习率）；
+- 按显存/时间节流的指标记录（每 N 步统计激活与吞吐）；
+- 一个“训练 20 步 vs 10+恢复 10 步”的自动化测试。
+
+写出测试结果与一个你发现的边界情况。
+</Exercise>
+
+<FurtherReading>
+- [训练优化与稳定性](topic:core.pretrain.optim)：优化器、学习率日程与裁剪。
+- [训练样本组织](topic:core.pretrain.batch)：批大小、梯度累积与打包。
+- [PyTorch 与自动微分](topic:fnd.dl.pytorch)：autocast、优化器与数据加载。
+- [混合精度、显存与数值格式](topic:sys.hw.precision)：BF16/FP16/FP8 的数值行为。
+- [PyTorch AMP examples](https://pytorch.org/docs/stable/amp.html)
+</FurtherReading>

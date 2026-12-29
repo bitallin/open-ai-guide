@@ -1,0 +1,125 @@
+---
+title: 注意力变体、块结构与稳定性设计
+summary: 从 MHA 到 GQA/MLA，从 Post-LN 到 Pre-RMSNorm/SwiGLU，再到 QK-Norm 与 logit soft-capping：理解每个结构选择在表达力、成本与稳定性之间交换什么。
+updated: 2026-12-29
+atoms:
+  - core.arch.attention
+  - core.arch.block
+  - core.arch.families
+  - core.arch.efficient
+outcomes:
+  - 比较 MHA、MQA、GQA、MLA 的 KV 缓存、质量与实现代价
+  - 解释 Pre-LN、RMSNorm、SwiGLU、QK-Norm 与 soft-capping 的稳定性作用
+  - 设计一个单变量结构消融并说明它的适用边界
+---
+
+<Insight>
+现代 Transformer 配方不是某一个“神奇结构”，而是一组相互配合的选择：**让梯度流稳定（Pre-LN、残差、初始化）、让注意力和 logits 不爆炸（QK-Norm、soft-capping、z-loss）、让每参数更高效（SwiGLU、GQA/MLA）、让深层可训练**。每一次改动都要在表达力、计算/显存与优化稳定性之间做交换。
+</Insight>
+
+## 注意力变体：压缩 KV 的四种路线
+
+标准多头注意力（MHA）为每个头都保存独立的 Key 与 Value。推理时，每个 token 的 KV 缓存大小是 $2 \times L \times h \times d_h \times \text{bytes}$。当上下文变长、批量变大时，KV 缓存既吃显存又吃带宽，于是有了四种压缩思路：
+
+| 变体 | 做法 | KV 缓存 | 质量预期 | 代价 |
+| --- | --- | --- | --- | --- |
+| MHA | 每个头独立 K/V | 最大 | 基线 | 推理成本高 |
+| MQA | 所有头共享一组 K/V | 降为 $1/h$ | 通常略降，需验证 | 写入/读取实现简单 |
+| GQA | 每 $g$ 个查询头共享一组 K/V | 降为 $g/h$ | 接近 MHA，工业常用 | 训练时与 MHA 类似 |
+| MLA | 把 K/V 压缩为低秩潜向量，再上投影 | 按潜维度计，通常远小于 GQA | 需充分训练；可超过 GQA | 训练/推理实现复杂，需吸收矩阵 |
+
+**MLA（Multi-head Latent Attention）** 的核心是：把隐藏状态投影到低维潜向量 $c_t^{KV}$，K/V 由它上投影得到；同时对位置部分保留解耦的 RoPE 键。推理时缓存潜向量与 RoPE 键，而不是完整的 K/V。以 DeepSeek-V2 的配置为例，每层缓存维数约为 512 + 64，相比每头独立缓存大幅缩小。代价是推理引擎需要实现“矩阵吸收”与专门内核，训练时也要处理低秩投影的投影与归一化细节。
+
+<Example title="KV 缓存对比：MHA、GQA 与 MLA">
+设 $L=32$、$d=4096$、$h=32$、$d_h=128$、BF16。
+
+- MHA：每 token KV $= 2 \times 32 \times 32 \times 128 \times 2 = 524{,}288$ 字节 = **512 KiB**；
+- GQA（8 个 KV 头）：$2 \times 32 \times 8 \times 128 \times 2 = 131{,}072$ 字节 = **128 KiB**；
+- MLA（每层潜向量 512 + RoPE 键 64）：$32 \times (512 + 64) \times 2 = 36{,}864$ 字节 = **36 KiB**。
+
+128K 上下文、单条序列的 KV：MHA 约 64 GiB、GQA 约 16 GiB、MLA 约 4.5 GiB（未计批处理与碎片）。这些都是教学示意；真实实现还取决于头数、层数与量化方式。质量方面没有免费午餐：压缩越狠，越需要充分的训练与评估来确认没有损失长程检索能力。
+</Example>
+
+## 归一化与残差：让深层网络可训练
+
+原始 Transformer 把 LayerNorm 放在子层之后（Post-LN）：
+
+$$X' = \mathrm{Norm}(X + \mathrm{Attn}(X))$$
+
+深层 Post-LN 在初始化时残差支路的方差会随深度累积，导致梯度尺度不稳，需要精心 warmup。**Pre-LN** 把归一化移到子层之前：
+
+$$X' = X + \mathrm{Attn}(\mathrm{Norm}(X)),\qquad X'' = X' + \mathrm{MLP}(\mathrm{Norm}(X'))$$
+
+残差路径成为恒等映射，梯度可沿它直接回传；这是大模型普遍采用 Pre-LN 的原因。**RMSNorm** 进一步简化为：
+
+$$\mathrm{RMSNorm}(x) = \frac{x}{\sqrt{\frac{1}{d}\sum_{i=1}^d x_i^2 + \epsilon}} \odot \gamma$$
+
+它去掉了均值中心化，只保留缩放，计算更省且在实践中效果相近。部分模型会在最后再加一个归一化，或调整块内顺序（如 Norm-Attention-Norm-MLP），以改善深度稳定性。
+
+## 前馈网络与残差缩放
+
+**SwiGLU** 用门控机制替代单激活 FFN：
+
+$$\mathrm{MLP}(x) = \left(\mathrm{SiLU}(xW_g) \odot xW_u\right) W_d$$
+
+在相同参数量下通常优于两层 GELU MLP；代价是三个矩阵、实现略复杂。为了保持参数量与 $4d$ 的普通 FFN 可比，常把中间维度设为约 $\frac{8}{3}d$（并向上取整到 128/256 的倍数）。
+
+**残差缩放与初始化**：一些深层模型把残差分支乘以 $1/\sqrt{2L}$，或把输出投影的初始化标准差按 $1/\sqrt{2L}$ 缩小，以控制残差流方差随深度的增长。词嵌入与输出 logits 的缩放（如乘以 $1/\sqrt{d}$ 或使用可学习的温度）也属于同一类控制。
+
+## 稳定性设计：把 logits 关进笼子
+
+即使使用 Pre-LN，深层大模型仍可能因为**注意力 logits 与输出 logits 无界增长**而出现 loss spike。常见对策：
+
+- **QK-Norm / QK-clip**：对 Q、K 做归一化（如 RMSNorm）或对过大的注意力 logit 进行裁剪/缩放。QK-Norm 在 OLMo 2、Gemma 2 等报告中被用于稳定训练；Kimi K2 的 MuonClip 使用 QK-clip 在超过阈值时按比例缩放 Q/K 权重。
+- **Logit soft-capping**：在 softmax 前对注意力 logits 或输出 logits 做平滑压缩，例如 $\text{cap} \cdot \tanh(z/\text{cap})$，Gemma 2 使用了 50 的软上限。
+- **z-loss**：在 softmax 分母上加入 $c \cdot (\log Z)^2$ 的正则（PaLM 使用约 $10^{-4}$），抑制 logits 整体漂移。
+- **输出 logits 归一化/缩放**：把输出层权重或 logits 乘一个常数，避免早期过大的 logits。
+
+这些方法在数学上各有代价：裁剪会改变梯度、软上限会压缩大 logit 的区分度、z-loss 会轻微影响概率分布。它们不是“越强越好”，而是稳定性与表达力之间的折中。
+
+<Compare caption="稳定性技巧与性能技巧不是一回事">
+<CompareSide title="稳定性设计">
+
+QK-Norm、soft-capping、z-loss、Pre-LN、残差缩放、warmup、梯度裁剪。目标是让训练在长时间、大规模下不爆炸；代价可能是轻微质量损失或超参敏感性。
+
+</CompareSide>
+<CompareSide title="效率设计">
+
+GQA/MQA/MLA、FlashAttention、SwiGLU 参数比、稀疏/局部注意力、低精度。目标是降低每 token 的显存/带宽/计算；代价可能是质量、实现复杂度或稳定性变化。
+
+</CompareSide>
+</Compare>
+
+<Warning title="结构消融的四个误区">
+
+1. **只在小模型上消融一次就下结论。** 结构改动常与宽度、深度、学习率和数据规模交互；至少要在两个尺度、多个种子上验证，并报告边界。
+2. **把多个改动一起上。** 同时换归一化、激活、位置编码和精度，出现问题时无法归因；先做单变量或因子设计。
+3. **忽略对并行与吞吐的影响。** 例如 MLA 或稀疏注意力可能改变显存与通信，质量相同但端到端更慢。
+4. **把“更稳定”当作“更好”。** 过度裁剪/过强正则可能让训练从不 spike，却让模型学得更差或需要更久；稳定性的收益要落到时间到目标损失。
+
+</Warning>
+
+<Reflection>
+1. GQA 与 MLA 都压缩 KV 缓存；它们在训练实现、推理内核与质量风险上各有什么不同？在什么场景下你会选哪一个？
+2. 为什么 Pre-LN 比 Post-LN 更容易训练？请用残差路径的 y 雅可比矩阵近似说明。
+3. QK-Norm 与 logit soft-capping 都限制注意力分数，但它们对梯度的影响有何不同？
+
+</Reflection>
+
+<Exercise title="设计一个块结构消融" level="中级" time="30 分钟">
+你想验证“在 1B 模型上，把 Post-LN 换成 Pre-RMSNorm + QK-Norm 能否在不降低质量的前提下减少 loss spike”。
+
+1. 写出至少四组配置（基线、只换 Pre-RMSNorm、只加 QK-Norm、两者都换）；
+2. 说明如何匹配参数量与每 token FLOPs；
+3. 定义“质量不降低”的指标与“减少 spike”的指标（含阈值与统计方法）；
+4. 指出一个可能让结论失效的规模因素。
+
+</Exercise>
+
+<FurtherReading>
+- [注意力机制](topic:core.arch.attention)：QKV、多头、掩码与 KV 变体。
+- [Transformer 块与归一化](topic:core.arch.block)：Pre/Post-LN、RMSNorm、SwiGLU 与 QK-Norm。
+- [高效序列建模与长上下文架构](topic:core.arch.efficient)：线性、稀疏与混合架构。
+- [GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints](https://arxiv.org/abs/2305.13245)
+- [DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model](https://arxiv.org/abs/2405.04434)
+</FurtherReading>

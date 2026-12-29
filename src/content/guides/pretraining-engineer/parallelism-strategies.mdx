@@ -1,0 +1,130 @@
+---
+title: 并行策略组合：DP/FSDP、TP、PP、CP 与 EP
+summary: 把模型与数据放到集群上的系统方法：五种并行的切分对象、通信域与放置原则，三种典型规模的组合示例与配置检查清单。
+updated: 2026-12-29
+atoms:
+  - sys.train.parallel
+  - sys.train.frameworks
+  - sys.train.memory
+  - core.arch.attention
+outcomes:
+  - 为 7B dense、70B dense 与 MoE 设计并行组合并说明理由
+  - 解释 FSDP/ZeRO、TP、PP、CP、EP 的显存收益与通信代价
+  - 检查并行配置中的常见不一致（梯度累积、微批、全局批）
+---
+
+<Insight>
+并行设计的第一原则是**把通信放在匹配的带宽域**：TP 与 SP/CP 的通信最频繁，尽量放节点内 NVLink；PP 与 DP 的通信较少，可跨节点。第二原则是**让每种并行解决它擅长的问题**：显存不够用 FSDP/TP/PP，序列太长用 CP/SP，MoE 用 EP，吞吐不够加 DP。
+</Insight>
+
+## 五种并行的分工
+
+| 并行 | 切分对象 | 主要收益 | 主要成本 | 理想放置 |
+| --- | --- | --- | --- | --- |
+| DP（含 ZeRO/FSDP） | 全局批；优化器/梯度/参数分片 | 吞吐、显存（分片后） | 梯度/参数集合通信 | 跨节点，带宽要求中低 |
+| TP | 单层权重矩阵与激活 | 单层显存与计算 | 每层激活 AllReduce/AllGather | 节点内 NVLink |
+| PP | 层序列切成阶段 | 模型深度方向的显存 | 阶段间 P2P、气泡 | 跨节点 |
+| CP / SP | 序列维度 | 长上下文显存 | 注意力 KV 交换、AllToAll | 节点内优先，可跨节点 |
+| EP | MoE 专家 | 总参数显存 | 路由 AllToAll | 高带宽域、负载均衡 |
+
+**FSDP/ZeRO 细节**：<Term term="激活重计算" def="前向不保存部分中间激活、反向时重新计算，用额外计算换显存的训练技术；全量重计算约增加 33% FLOPs。" atom="sys.train.memory" /> 是另一种显存手段，常与并行组合使用。ZeRO-1 分片优化器状态，ZeRO-2 再分片梯度，ZeRO-3 再分片参数；FSDP 通过 AllGather 参数做前向/反向、ReduceScatter 梯度，实现近似 ZeRO-3 的显存收益。FSDP2 用逐参数分片（DTensor）减少峰值显存与通信碎片，适合与 TP 组合。
+
+## 典型规模的组合示例
+
+<Example title="三种模型的并行方案（教学示意）">
+**7B dense，64 卡（8 节点 × 8 卡），序列 8K，全局批 2M token**
+
+- 静态显存 112GB，单卡 80GB → 需要切分。
+- 方案：TP=4（节点内），DP=16，不切 PP；每卡静态约 112/4 = 28GB，余量给激活与缓冲。
+- 微批 2 条序列、梯度累积补足全局批；CP=1（8K 可由 TP/SP 与重计算处理）。
+
+**70B dense，512 卡（64 节点 × 8 卡）**
+
+- 静态 1.12TB；TP=8 × PP=8 = 64 路模型切分 → 每卡静态约 17.5GB；DP=8（512/64）。
+- TP=8 在节点内；PP=8 跨节点，需要足够多微批把气泡压到 10% 以下；DP=8 的梯度 AllReduce 跨节点，用通信桶与计算重叠。
+
+**70B 总参 / 7B 激活 MoE，2048 卡**
+
+- EP=64 放置专家（每卡若干专家）；TP=4–8 用于注意力/稠密层；PP=8 切层；DP=4–8。
+- 关键：EP 组尽量落在高带宽域内或使用分层 AllToAll；专家负载不均会直接表现为通信尾延迟。
+</Example>
+
+这些组合不是标准答案，而是展示**为什么这样放**：TP 在节点内、PP 跨节点、DP 负责吞吐、EP 跟随专家通信。真实方案还要看模型宽度、层数、序列长度、显存余量与网络拓扑。
+
+## 配置检查清单
+
+一个训练任务启动前，最容易出错的是**计数与切分的一致性**：
+
+- 全局批 token = 微批 token × 梯度累积 × DP ×（流水线微批调度相关的因子）；
+- 学习率日程按优化器步计；微批数、梯度累积与步数三者不要混淆；
+- 每个并行维度的 rank 顺序与拓扑匹配（例如 TP 放在连续 rank、与 NVLink 域对齐）；
+- 序列长度、KV/激活切分与 CP/SP 组一致；注意位置 id 与掩码不因切分而错位；
+- PP 阶段层数尽量均衡；嵌入/输出层与 head 的放置明确；
+- 检查点按分片并行格式保存，恢复时并行度变化要能重映射；
+- MoE 的容量因子、专家放置与 EP 组大小一致。
+
+```yaml
+# 并行配置示意
+model: atlas-7b
+sequence_length: 8192
+global_batch_tokens: 2000000
+parallel:
+  dp: 16
+  tp: 4
+  pp: 1
+  cp: 1
+  ep: 1
+  sequence_parallel: true
+memory:
+  activation_checkpointing: selective   # attention 与 MLP
+optimizer:
+  name: adamw
+  zero_stage: 1                         # 若用 FSDP2 则写 fsdp2
+```
+
+<Compare caption="吞吐优先与显存优先">
+<CompareSide title="吞吐优先">
+
+尽量增大 DP、减少不必要的模型切分与重计算，让每卡计算更满；适合显存余量充足、集群大。风险是模型切分不足导致 OOM 或序列长度受限。
+
+</CompareSide>
+<CompareSide title="显存优先">
+
+用 TP/PP/FSDP、ZeRO-3 与重计算把模型放下，甚至牺牲吞吐换更长序列；适合超大模型或长上下文。风险是通信与气泡吃掉收益，配置更复杂、故障面更大。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **并行度全拉满。** TP 跨节点、PP 阶段过多、EP 过细都会增加通信与气泡；并行度要按带宽域与显存需求选，而不是按“最大可用”。
+2. **忽略全局批与梯度累积的计数。** 改了 DP 或微批却没有重算全局批，导致学习率语义与训练 token 预算错位。
+3. **PP 阶段不均衡。** 前面的阶段层数多、后面的少，会让流水线等待；需要按层数/计算量均衡，并处理嵌入与输出头的放置。
+4. **把 FSDP 与 TP 当互斥或重复切分。** 它们可以组合，但要注意参数/梯度的切分维度与通信顺序，避免同一参数被重复 AllGather 或通信叠加。
+
+</Warning>
+
+<Reflection>
+1. 为什么 TP 通常放在节点内而 PP 可以跨节点？请从通信频率与数据量两方面解释。
+2. 一个 70B dense 模型在 256 卡上训练，TP=8、PP=4、DP=8。每卡静态显存大约多少？全局批与微批如何配？
+3. 在 MoE 训练中，EP 组横跨两个节点会带来什么风险？你会如何监控与缓解？
+
+</Reflection>
+
+<Exercise title="为三种场景画并行 rank 网格" level="中级" time="35 分钟">
+为以下三种场景画出 rank 网格并写理由：
+
+- 3B dense，32 卡，序列 4K；
+- 30B dense，256 卡，序列 32K；
+- 30B 总参 / 3B 激活 MoE，256 卡，序列 8K。
+
+每个场景给出 TP/PP/DP/CP/EP、每卡静态显存估算、主要通信与瓶颈，以及一个需要验证的假设。
+</Exercise>
+
+<FurtherReading>
+- [分布式并行策略](topic:sys.train.parallel)：DP/TP/PP/SP/EP 的实现与组合。
+- [训练框架](topic:sys.train.frameworks)：Megatron、DeepSpeed、FSDP2 与 JAX。
+- [显存管理与重计算](topic:sys.train.memory)：FSDP/ZeRO 与激活重计算。
+- [Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism](https://arxiv.org/abs/1909.08053)
+- [ZeRO: Memory Optimizations Toward Training Trillion Parameter Models](https://arxiv.org/abs/1910.02054)
+</FurtherReading>

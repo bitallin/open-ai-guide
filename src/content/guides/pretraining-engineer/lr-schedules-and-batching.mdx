@@ -1,0 +1,134 @@
+---
+title: 学习率日程、批大小与梯度累积
+summary: warmup、cosine、WSD 与批大小如何耦合：临界批大小、线性缩放、梯度累积的语义、μP 迁移，以及一个 7B 训练的完整日程算例。
+updated: 2026-12-29
+atoms:
+  - core.pretrain.optim
+  - core.pretrain.batch
+  - core.pretrain.scaling
+  - core.pretrain.optim.schedules
+outcomes:
+  - 为一个给定 token 预算写出学习率日程与批大小方案
+  - 解释临界批大小与线性缩放规则的适用条件
+  - 检查梯度累积、微批与优化器步的计数是否一致
+---
+
+<Insight>
+学习率日程、全局批大小、warmup 与梯度裁剪是**一个耦合系统**：批大小改变梯度噪声，学习率要随之缩放；日程按优化器步计，而不是按微批计；warmup 决定早期是否会把随机初始化推进坏区域。改其中一个而不看其余，通常得到无法归因的结果。
+</Insight>
+
+## 常见学习率日程
+
+设总优化器步数为 $T$，峰值学习率为 $\eta_{\max}$，warmup 步数为 $T_w$。
+
+**Warmup + Cosine**：前 $T_w$ 步从 0 线性升到 $\eta_{\max}$，之后按
+
+$$\eta_t = \eta_{\min} + \frac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\frac{\pi (t-T_w)}{T - T_w}\right)$$
+
+下降，常把 $\eta_{\min}$ 设为 $\eta_{\max}$ 的 10% 或降到 0。它是 Llama 等模型报告中的经典默认。
+
+**WSD（Warmup–Stable–Decay）**：warmup 到峰值后保持一段稳定期，最后用较短阶段线性/余弦衰减到接近 0。它的关键收益是**稳定期可以随时分叉做退火实验**：同一检查点配不同退火数据与学习率，只需花少量 token 就能比较方案。MiniCPM 等工作推广了这种日程；后续缩放研究显示在固定训练时长下，常数学习率加末端衰减可以非常高效。
+
+**Inverse sqrt / linear**：早期 Transformer 与部分研究使用反平方根或线性衰减；它们对超参和训练长度更敏感，但在特定设置下有效。
+
+## Warmup 为什么必要
+
+训练初期：
+
+- 参数随机初始化，梯度方向噪声大、方差高；
+- AdamW 的偏差修正让前几步更新量与梯度大小近似无关，容易“一步走太远”；
+- 大模型注意力 logits 与残差激活尚未进入稳定尺度。
+
+线性 warmup 把早期学习率压低，让模型先进入稳定区域。常见 warmup 长度是总步数的 0.5%–2% 或固定几千步；太短可能早期发散，太长浪费算力且可能影响最终收敛。
+
+## 批大小与学习率
+
+**线性缩放规则**：在小批量噪声主导区间，批大小增大 $k$ 倍，学习率可近似增大 $k$ 倍（同时保持训练 token 数或调整日程）。它的直觉是：梯度方差随批大小减小，步长可以更大；但只在一定范围内成立。
+
+**临界批大小 $B_{\text{crit}}$**：超过它之后，继续增大批大小对减少优化步数的收益递减（见 [优化动态、临界批大小与稳定性](/guides/pretraining-engineer/optimization-dynamics-theory/)）。实际配方常见做法：
+
+- 先根据显存与并行确定能承受的最大微批；
+- 用梯度累积把全局批调到目标值（如 2M–16M token）；
+- 在小规模上扫学习率与批大小的组合，确定稳定区间；
+- 大规模上按 token 数固定日程，并报告实际步数与训练的 token。
+
+**μP（Maximal Update Parameterization）** 提供另一种迁移思路：按宽度缩放初始化与学习率，使不同宽度共享同一组最优超参；它能减少从小模型迁移到大模型时的扫参成本，但需要框架与模型实现支持，且对架构变化仍有边界。
+
+<Example title="一个 7B、2T token 的日程算例">
+设全局批为 4M token，训练 2T token，则优化器步数为：
+
+$$T = \frac{2 \times 10^{12}}{4 \times 10^{6}} = 500{,}000\ \text{steps}$$
+
+- Warmup：前 2,000 步线性升到 $3\times10^{-4}$；
+- Cosine：之后 498,000 步余弦下降到 $3\times10^{-5}$（10%）；
+- 梯度裁剪：全局范数 1.0；
+- 若改为 8M token 批，步数降到 250,000；按线性缩放可尝试约 $6\times10^{-4}$ 的峰值学习率，但需验证是否已越过临界批大小；
+- 若用 WSD：保持 $3\times10^{-4}$ 跑 450,000 步，再划出 50,000 步做线性衰减；多个退火实验可共享前 450,000 步的检查点。
+
+以上数字为教学示意；真实最优学习率与 warmup 需要按模型宽度、数据与优化器扫描。
+</Example>
+
+## 梯度累积：语义与常见错误
+
+梯度累积用多个微批计算梯度后相加（或平均）再更新一次，使全局批不受单卡显存限制：
+
+$$\text{global batch tokens} = \text{micro-batch tokens} \times \text{accumulation steps} \times \text{DP size}$$
+
+（若张量/流水线并行在批内切分，还需要把对应维度计入。）三个常见坑：
+
+1. **损失平均口径**：若每个微批分别做 mean loss 再平均，而微批 token 数不同（变长序列/打包），会得到错误的加权；正确做法是按有效 token 数加权或统一微批长度。
+2. **优化器步计数**：学习率日程应按优化器步（累积完成一次）计；若按微批步计，日程会被拉长/缩短 $K$ 倍。
+3. **梯度裁剪时机**：应在累积完整个全局批、更新之前裁剪；每个微批单独裁剪会改变裁剪语义。
+
+## 学习率扫描与日程消融
+
+- 扫描学习率时，至少覆盖峰值与 warmup 长度两个维度；只扫峰值可能把“warmup 不够”误判为“学习率过高”。
+- 比较日程（cosine vs WSD）时，要比较**相同 token 预算下达到的验证损失**，并给 WSD 的退火阶段同样的 token 预算；否则是不公平比较。
+- 任何日程改动都应记录：峰值、$\eta_{\min}$、warmup 步数、总步数、批大小与是否按 token 重新计算。
+
+<Compare caption="Cosine 与 WSD 的适用场景">
+<CompareSide title="Cosine">
+
+经典、可预测、实现简单；需要预先知道总训练步数，后期衰减平滑。适合训练长度固定、一次性完成的项目。
+
+</CompareSide>
+<CompareSide title="WSD">
+
+稳定期可反复分叉退火实验；适合研究迭代与多阶段配方。需要验证稳定阶段长度与退火 token 数，且最终退火阶段通常不可省。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **改批大小不改学习率，或改学习率不改批大小。** 两者耦合；只改一个会导致“新方法不如基线”的假结论。
+2. **按微批或样本数计数日程。** 学习率日程必须按优化器步与总 token 预算对齐；否则训练长度与衰减曲线都会错位。
+3. **把 cosine 衰减到 0 当作默认。** 某些配方保留 10% 的 $\eta_{\min}$ 更稳；衰减到 0 可能让后期梯度过小、浪费 token，需要验证。
+4. **在小规模扫完超参直接放大。** 宽度、批大小、序列长度变化会改变最优学习率；要么使用 μP 类参数化，要么在大规模做小范围确认。
+
+</Warning>
+
+<Reflection>
+1. 为什么 WSD 的稳定阶段适合“分叉实验”？它在算力成本上比从头训练省在哪里？
+2. 梯度累积时若微批长度不同，直接平均每个微批的 mean loss 会引入什么偏差？如何修正？
+3. 一个团队把全局批从 2M 改到 4M，保持学习率不变，结果 loss 变差。你如何判断是批大小问题还是学习率问题？
+
+</Reflection>
+
+<Exercise title="写一份 7B 学习率与批大小实验计划" level="中级" time="35 分钟">
+在 1B 代理模型上为 7B 选择日程：
+
+- 设计一个 3×3 的小网格（峰值学习率 × 批大小），固定 token 预算；
+- 说明每组需要的 warmup 与日程，如何用 3 个种子得到稳健结论；
+- 写出从代理结论外推到 7B 时的假设与验证步骤；
+- 指出两个可能让外推失效的因素。
+
+</Exercise>
+
+<FurtherReading>
+- [训练优化与稳定性](topic:core.pretrain.optim)：优化器、日程与 stability。
+- [训练样本组织](topic:core.pretrain.batch)：批大小、梯度累积与样本组织。
+- [Scaling Laws](topic:core.pretrain.scaling)：固定时长与计算最优。
+- [Scaling Laws and Compute-Optimal Training Beyond Fixed Training Durations](https://arxiv.org/abs/2405.18392)
+- [Tensor Programs V: Tuning Large Neural Networks via Zero-Shot Hyperparameter Transfer](https://arxiv.org/abs/2203.03466)
+</FurtherReading>

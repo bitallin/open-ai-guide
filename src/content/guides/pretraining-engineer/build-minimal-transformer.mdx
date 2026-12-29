@@ -1,0 +1,205 @@
+---
+title: 实现最小 decoder-only Transformer
+summary: 用约 150 行 PyTorch 搭出 RMSNorm、RoPE、因果注意力与 SwiGLU 的 decoder-only 模型：形状、参数计数、因果性测试与一个 batch 的过拟合验证。
+updated: 2026-12-29
+atoms:
+  - core.arch.block
+  - core.arch.attention
+  - core.token.embedding
+  - fnd.dl.pytorch
+  - core.arch.position
+outcomes:
+  - 实现一个可前向、可生成的最小 decoder-only Transformer
+  - 用公式核对参数量与张量形状
+  - 写出因果性、参数计数与过拟合三项测试
+---
+
+<Insight>
+最小模型的价值不是性能，而是**可验证性**：你能手算参数、检查每个张量形状、证明未来 token 不影响过去 logits、并让模型在单个 batch 上过拟合到接近零。这些测试通过后，再换更大的并行/融合实现时，你才有基线判断“哪里错了”。
+</Insight>
+
+## 模型结构
+
+```python
+import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class RMSNorm(nn.Module):
+    def __init__(self, d, eps=1e-6):
+        super().__init__()
+        self.w = nn.Parameter(torch.ones(d)); self.eps = eps
+    def forward(self, x):
+        return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps) * self.w
+
+def apply_rope(x, pos, base=10000.0):
+    # x: (B, H, S, Dh)，pos: (B, S)
+    Dh = x.size(-1)
+    inv = 1.0 / (base ** (torch.arange(0, Dh, 2, device=x.device).float() / Dh))
+    ang = pos.float()[..., None] * inv                     # (B, S, Dh/2)
+    cos, sin = ang.cos()[:, None], ang.sin()[:, None]       # (B, 1, S, Dh/2)
+    x1, x2 = x[..., 0::2], x[..., 1::2]
+    return torch.stack([x1 * cos - x2 * sin, x1 * sin + x2 * cos], dim=-1).flatten(-2)
+
+class Attention(nn.Module):
+    def __init__(self, d, h):
+        super().__init__()
+        assert d % h == 0
+        self.h, self.dh = h, d // h
+        self.qkv = nn.Linear(d, 3 * d, bias=False)
+        self.o = nn.Linear(d, d, bias=False)
+    def forward(self, x, pos):
+        B, S, D = x.shape
+        q, k, v = self.qkv(x).chunk(3, dim=-1)
+        q = apply_rope(q.view(B, S, self.h, self.dh).transpose(1, 2), pos)
+        k = apply_rope(k.view(B, S, self.h, self.dh).transpose(1, 2), pos)
+        v = v.view(B, S, self.h, self.dh).transpose(1, 2)
+        att = (q @ k.transpose(-2, -1)) / math.sqrt(self.dh)
+        mask = torch.triu(torch.ones(S, S, device=x.device, dtype=torch.bool), 1)
+        att = att.masked_fill(mask, float("-inf")).softmax(-1)
+        y = (att @ v).transpose(1, 2).reshape(B, S, D)
+        return self.o(y)
+
+class Block(nn.Module):
+    def __init__(self, d, h, d_ff):
+        super().__init__()
+        self.n1, self.n2 = RMSNorm(d), RMSNorm(d)
+        self.attn = Attention(d, h)
+        self.wg = nn.Linear(d, d_ff, bias=False)
+        self.wu = nn.Linear(d, d_ff, bias=False)
+        self.wd = nn.Linear(d_ff, d, bias=False)
+    def forward(self, x, pos):
+        x = x + self.attn(self.n1(x), pos)
+        h = self.n2(x)
+        return x + self.wd(F.silu(self.wg(h)) * self.wu(h))
+
+class MiniGPT(nn.Module):
+    def __init__(self, vocab, d=256, h=4, layers=4, d_ff=704, max_len=2048):
+        super().__init__()
+        self.embed = nn.Embedding(vocab, d)
+        self.blocks = nn.ModuleList([Block(d, h, d_ff) for _ in range(layers)])
+        self.norm = RMSNorm(d)
+        self.head = nn.Linear(d, vocab, bias=False)
+        self.max_len = max_len
+    def forward(self, ids):
+        B, S = ids.shape
+        pos = torch.arange(S, device=ids.device).expand(B, S)
+        x = self.embed(ids)
+        for b in self.blocks:
+            x = b(x, pos)
+        return self.head(self.norm(x))
+    @torch.no_grad()
+    def generate(self, ids, max_new=32, temperature=1.0):
+        for _ in range(max_new):
+            logits = self(ids[:, -self.max_len:])[:, -1]
+            probs = (logits / temperature).softmax(-1)
+            ids = torch.cat([ids, torch.multinomial(probs, 1)], dim=1)
+        return ids
+```
+
+## 形状与参数量：手算核对
+
+对 $V$、$d$、$h$、$L$、$d_{\text{ff}}$、权重不共享，忽略归一化参数：
+
+- 嵌入：$Vd$；输出头：$Vd$；
+- 每层注意力：QKV $3d^2$ + O $d^2$ = $4d^2$；
+- 每层 FFN：SwiGLU 三个矩阵 $3 d d_{\text{ff}}$；
+- 每层归一化：$2d$；总计 $N \approx 2Vd + L(4d^2 + 3d d_{\text{ff}} + 2d)$。
+
+对上文默认配置（$V=8192, d=256, h=4, L=4, d_{\text{ff}}=704$）：
+
+- 嵌入 + 头：$2 \times 8192 \times 256 \approx 4.19$M；
+- 每层注意力：$4 \times 256^2 = 0.262$M；FFN：$3 \times 256 \times 704 \approx 0.541$M；合计约 0.80M/层，4 层 3.21M；
+- 总计约 **7.4M 参数**。`sum(p.numel() for p in model.parameters())` 应与之吻合（差异来自归一化与偏置项）。
+
+## 三项测试
+
+```python
+def test_shapes_and_params(model, V, d, h, layers, d_ff):
+    ids = torch.randint(0, V, (2, 16))
+    logits = model(ids)
+    assert logits.shape == (2, 16, V)
+    expected = 2 * V * d + layers * (4 * d * d + 3 * d * d_ff + 2 * d)
+    actual = sum(p.numel() for p in model.parameters())
+    assert abs(actual - expected) <= 2 * d * layers + 4 * layers, (actual, expected)
+
+def test_causality(model):
+    ids = torch.randint(0, model.embed.num_embeddings, (1, 12))
+    a = model(ids)[0, :5]
+    ids2 = ids.clone(); ids2[0, 6:] = 0            # 改未来 token
+    b = model(ids2)[0, :5]
+    assert torch.allclose(a, b, atol=1e-6), "future token leaked into past logits"
+
+def test_overfit_one_batch(model, steps=200):
+    ids = torch.randint(0, model.embed.num_embeddings, (4, 32))
+    opt = torch.optim.AdamW(model.parameters(), lr=3e-3)
+    for _ in range(steps):
+        logits = model(ids[:, :-1])
+        loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), ids[:, 1:].reshape(-1))
+        opt.zero_grad(); loss.backward(); opt.step()
+    assert loss.item() < 0.1, loss.item()
+```
+
+**因果性测试**是发射性最强的检查之一：把序列后半段替换成别的 token，前半段 logits 必须完全不变；如果变了，说明掩码、位置或数据泄漏有 bug。**过拟合单 batch** 验证模型容量、损失与优化器连通性；若 200 步后 loss 仍在 3 左右，通常是学习率、初始化、标签对齐或掩码有问题。
+
+<Example title="一个常见 bug：RoPE 作用在错误维度">
+把 `q` 的 reshape 写成 `(B, S, H, Dh)` 后忘记 `transpose(1, 2)` 就直接调用 `apply_rope`，形状仍能广播通过，但旋转被施加在头维与序列维的混合轴上。模型仍能训练、loss 也下降，但位置语义错误，长上下文与长度外推会异常。**形状测试只检查输出 shape，发现不了这种问题；需要专门的 RoPE 等价性测试**：对位置相差 $k$ 的两个 token，内积应与绝对位置无关，或在 $k=0$ 时与未旋转内积一致（数值容差内）。
+</Example>
+
+## 为什么保留最小实现
+
+生产框架里的 Transformer 往往被并行、融合内核与重计算改写，出了问题很难判断是“模型定义”还是“系统实现”。最小实现提供了一个**可逐行对照的参照物**：同一个输入、同一组权重，在小序列、无并行、无重计算的条件下，生产实现的 logits 应与它一致（数值误差范围内）。很多团队会把这项对照写成 nightly 测试：随机取一个小检查点，分别用教学实现与生产实现跑 8 个 token 的前向，比较 top-1 与最大绝对误差。它能快速发现位置编码、掩码、旋转、权重加载布局或精度转换的问题，而且成本极低。
+
+此外，最小实现也是练习“改造”的安全场：把 MHA 换成 GQA（改 KV 的投影维度与广播方式）、加入权重共享（嵌入矩阵与输出头共享同一参数）、实现 KV 缓存（只保留当前 token 的 K/V，验证与全量重算结果一致），这些改动在几十行代码里最容易看清形状与语义，再迁移到生产实现时心里有底。
+
+## 从最小模型到训练模型
+
+把这个模型换成真实训练还需几步：分词器与数据（[实现分词器与数据管线](/guides/pretraining-engineer/build-tokenizer-and-data/)）、训练循环与优化（[实现训练循环](/guides/pretraining-engineer/build-training-loop/)）、KV 缓存（推理）、以及并行/融合实现。每换一个实现，都保留上面的形状、因果性与单 batch 过拟合测试作为回归套件。
+
+<Compare caption="教学实现与生产实现">
+<CompareSide title="教学实现（本页）">
+
+单文件、无并行、无 KV 缓存、无融合算子；可读、可调试、可手算参数。用于理解形状与验证正确性。
+
+</CompareSide>
+<CompareSide title="生产实现">
+
+TP/PP/CP/EP、FlashAttention、重计算、低精度、通信重叠、分片检查点；性能高但调试复杂，必须用教学实现与测试做对照。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **标签没有右移或掩码错误。** 模型会学到复制当前 token 或看见未来；loss 很低但生成一塌糊涂。
+2. **位置编码/掩码顺序不对。** 注意先 reshape/transpose 再旋转；掩码要在 softmax 前加负无穷，且 dtype/设备正确。
+3. **参数计数只看公式。** 权重大小、共享与否、bias 都会造成差异；用代码与公式双向核对。
+4. **不做因果性测试就扩大规模。** 小规模 bug 在放大后更难定位；先把测试固化为 CI。
+
+</Warning>
+
+<Reflection>
+1. 为什么因果性测试能同时检查掩码、位置编码与数据打包中的多种错误？
+2. 如果把 `W_Q` 与 `W_K` 合并成一个矩阵、或共享嵌入与输出头，参数量公式会怎样变化？
+3. 单 batch 过拟合测试通过，能否说明模型实现没有 bug？还需要哪些测试？
+
+</Reflection>
+
+<Exercise title="扩展你的最小模型" level="中级" time="40 分钟">
+在最小模型上完成以下扩展并保持测试通过：
+
+- 加入 GQA（可配置 KV 头数），核对参数量；
+- 加入权重共享（嵌入=输出头）并比较参数量与训练稳定性；
+- 实现简单的 KV 缓存生成，验证与不使用缓存时的输出一致（贪心解码，固定种子）；
+- 记录每项改动的显存与 tokens/s 变化。
+
+</Exercise>
+
+<FurtherReading>
+- [Transformer 块与归一化](topic:core.arch.block)：Pre-RMSNorm、SwiGLU 与 QK-Norm。
+- [注意力机制](topic:core.arch.attention)：QKV、多头与掩码。
+- [嵌入、输出头与权重绑定](topic:core.token.embedding)：嵌入矩阵与共享。
+- [PyTorch 与自动微分](topic:fnd.dl.pytorch)：模块、autograd 与训练循环。
+- [nanoGPT](https://github.com/karpathy/nanoGPT)：最小可运行的 GPT 训练实现，适合与本页结构逐段对照。
+</FurtherReading>

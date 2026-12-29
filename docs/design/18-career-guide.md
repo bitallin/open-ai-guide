@@ -6,6 +6,10 @@
 
 岗位路径（`paths.json`）回答“学哪些主题”；职业指南回答“为什么学、按什么顺序学、学到什么程度、如何证明会用、不同知识如何共同解决专业问题”。首个完整指南面向「大模型预训练工程师」，后续岗位可复用同一模型；第二份「Agent 应用工程师」指南见 [19 号文档](19-agent-app-career-guide.md)，第三份「Agent Harness 工程师」指南见 [20 号文档](20-agent-harness-career-guide.md)，第四份「Agent Infra 工程师」指南见 [21 号文档](21-agent-infra-career-guide.md)，第五份「大模型数据工程师」指南见 [22 号文档](22-data-engineer-career-guide.md)，第六份「大模型后训练工程师」指南见 [23 号文档](23-posttrain-career-guide.md)，第七份「强化学习工程师」指南见 [24 号文档](24-rl-career-guide.md)，第八份「大模型算法研究员」指南见 [25 号文档](25-researcher-career-guide.md)，第九份「多模态算法工程师」指南见 [26 号文档](26-multimodal-career-guide.md)，第十份「AI Infra 工程师」指南见 [27 号文档](27-ai-infra-career-guide.md)，第十一份「推理优化工程师」指南见 [28 号文档](28-inference-career-guide.md)，第十二份「RAG 与搜索算法工程师」指南见 [29 号文档](29-rag-search-career-guide.md)，第十三份「AI 评估与安全工程师」指南见 [30 号文档](30-eval-safety-career-guide.md)，第十四份「对齐与可解释性研究员」指南见 [31 号文档](31-alignment-researcher-career-guide.md)，第十五份「具身智能算法工程师」指南见 [32 号文档](32-embodied-ai-engineer-career-guide.md)，第十六份「数学与 AI 基础理论研究员」指南见 [33 号文档](33-math-ai-foundations-career-guide.md)；通用数据契约已抽到 `src/lib/career-core.ts`。
 
+## 岗位指南（Guide）
+
+在职业指南参考手册之上，2026-12-29 已交付面向读者的完整在线技术书 `/guides/pretraining-engineer/`：10 篇 / 22 章 / 86 页，贯穿案例为 Atlas 基座计划，覆盖 35 项能力、78 个主题、36 道面试题与 10 个研究前沿。课程设计见 [guide-plan.md](../careers/pretraining-engineer/guide-plan.md)，覆盖报告见 [guide-coverage.md](../careers/pretraining-engineer/guide-coverage.md)，验收与四视角审校见 [guide-final-report.md](../careers/pretraining-engineer/guide-final-report.md)。职业指南参考手册保留为能力模型、知识树、面试题库与研究资料资产。
+
 ## 边界
 
 - 不复制知识正文：所有主题链接到全站唯一归属的 `topic` 页面。

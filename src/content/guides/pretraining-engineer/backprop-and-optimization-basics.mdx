@@ -1,0 +1,133 @@
+---
+title: 反向传播、梯度与优化器
+summary: 从计算图与链式法则，到交叉熵梯度、AdamW 的偏差修正与学习率/裁剪的配合，建立预训练优化器的最小知识语言。
+updated: 2026-12-29
+atoms:
+  - fnd.dl.neural
+  - fnd.dl.pytorch
+  - fnd.ml.optimization
+  - fnd.ml.learning
+  - fnd.dl.neural.backprop
+outcomes:
+  - 推导一次线性层与 softmax 交叉熵的反向传播，并解释 6ND 的来源
+  - 写出 AdamW 的更新方程并解释偏差修正与解耦权重衰减
+  - 说明 warmup、梯度裁剪与学习率各自解决的稳定性问题
+---
+
+<Insight>
+反向传播是**链式法则在计算图上的复用**：前向保存中间量，反向按拓扑逆序传播梯度，代价约是前向的两倍。优化器则对梯度做有记忆的变换；预训练的稳定性来自**梯度流、参数尺度、自适应步长与学习率日程**的协同，而不是某一个魔法开关。
+</Insight>
+
+## 计算图与链式法则
+
+任何神经网络都可以看作一个有向无环图：每个节点是一次可微运算，边是张量流。对损失 $\mathcal{L}$，链式法则给出：
+
+$$\frac{\partial \mathcal{L}}{\partial x} = \sum_{y} \frac{\partial \mathcal{L}}{\partial y} \frac{\partial y}{\partial x}$$
+
+反向传播按拓扑逆序计算每个中间量的梯度，并复用这些梯度。对一个矩阵乘 $Y = XW$：
+
+- 对 $X$ 的梯度：$\frac{\partial \mathcal{L}}{\partial X} = \frac{\partial \mathcal{L}}{\partial Y} W^\top$；
+- 对 $W$ 的梯度：$\frac{\partial \mathcal{L}}{\partial W} = X^\top \frac{\partial \mathcal{L}}{\partial Y}$。
+
+一次前向矩阵乘的计算量约为 $2mnk$（乘加各算一次）；反向需要两次矩阵乘，约为前向的两倍。把整层参数与 token 数代入，就得到训练 FLOPs 的经典近似 $C \approx 6ND$：前向约 $2ND$，反向约 $4ND$。注意这是**全量重计算之前的近似**；激活重计算会把前向再算一遍，FLOPs 上升而显存下降。
+
+## 从交叉熵到 logits 梯度
+
+设最后一层输出 logits $z \in \mathbb{R}^{V}$，正确 token 为 $y$。softmax 概率为 $p_j = e^{z_j} / \sum_k e^{z_k}$，交叉熵损失 $-\log p_y$。对 $z_j$ 求导：
+
+$$\frac{\partial \mathcal{L}}{\partial z_j} = p_j - \mathbb{1}[j = y]$$
+
+推导只需注意 softmax 的 Jacobian $\partial p_k / \partial z_j = p_k(\delta_{kj} - p_j)$。这个结果意味着梯度只取决于预测概率与 one-hot 标签之差：无论词表多大，计算都很简单。工程实现通常把 softmax 与交叉熵合并为 `log_softmax + nll_loss`（或融合算子），以避免数值下溢。
+
+## AdamW：有记忆的自适应步长
+
+记第 $t$ 步的梯度为 $g_t$，一阶、二阶矩估计为：
+
+$$m_t = \beta_1 m_{t-1} + (1-\beta_1) g_t,\qquad v_t = \beta_2 v_{t-1} + (1-\beta_2) g_t^2$$
+
+因为初始化 $m_0 = v_0 = 0$，早期估计偏小，所以要做偏差修正：
+
+$$\hat m_t = \frac{m_t}{1-\beta_1^t},\qquad \hat v_t = \frac{v_t}{1-\beta_2^t}$$
+
+更新规则（解耦权重衰减版）为：
+
+$$\theta_t = \theta_{t-1} - \eta\left(\frac{\hat m_t}{\sqrt{\hat v_t} + \epsilon} + \lambda \theta_{t-1}\right)$$
+
+这里有两个容易混淆的点：
+
+- **权重衰减**（$\lambda \theta$）是解耦的，不进入梯度矩估计；而传统的 L2 正则会把 $\lambda \theta$ 加到 $g_t$ 里，被自适应分母缩放。这就是 AdamW 与 Adam + L2 的差别（Loshchilov & Hutter, 2019）。
+- **偏差修正**保证早期步长不被二阶矩的零初始化压得过小。以 $t=1$、$\beta_1=0.9$、$\beta_2=0.95$ 为例：$\hat m_1 = g_1/0.1 = 10 g_1$，$\hat v_1 = g_1^2/0.05 = 20 g_1^2$，更新量约为 $\eta \cdot \frac{10 g_1}{\sqrt{20}|g_1|} \approx 2.24\eta \cdot \mathrm{sign}(g_1)$——第一步几乎与梯度大小无关，因此必须配 warmup，否则会把大的初始梯度直接变成大步长。
+
+LLM 常用的一组起点是 $\beta_1=0.9$、$\beta_2=0.95$、$\epsilon=10^{-8}$、权重衰减 0.1、梯度裁剪 1.0。不同模型会调整这些值，关键是你知道每个参数在做什么。
+
+## 一个最小的 PyTorch 训练步
+
+```python
+import torch
+import torch.nn.functional as F
+
+model = TinyTransformer(vocab=32000, d_model=512, layers=6, heads=8)
+opt = torch.optim.AdamW(model.parameters(), lr=3e-4, betas=(0.9, 0.95),
+                        eps=1e-8, weight_decay=0.1)
+
+x = torch.randint(0, 32000, (4, 512))          # 输入 token
+y = torch.randint(0, 32000, (4, 512))          # 下一个 token
+logits = model(x)                               # (B, S, V)
+loss = F.cross_entropy(logits.view(-1, logits.size(-1)), y.view(-1))
+
+opt.zero_grad(set_to_none=True)
+loss.backward()                                 # 反向传播
+torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+opt.step()
+```
+
+这段代码刻意保留了 `clip_grad_norm_`：全局梯度范数裁剪会在优化器更新前，把所有参数的梯度统一缩放到范数上限以内，防止个别层偶发的大梯度把权重推入不稳定区域。它与 Adam 的逐坐标缩放不同——裁剪作用在**全局**，Adam 的自适应步长作用在**逐坐标**。
+
+<Example title="为什么 warmup 与梯度裁剪要一起看">
+假设峰值学习率为 $3 \times 10^{-4}$，训练共 100,000 步，前 2,000 步线性 warmup。第 1 步时 AdamW 的更新量约为 $2.24\eta \approx 6.7 \times 10^{-4}$（按上节推导），对随机初始化的大矩阵来说并不小。加入 warmup 与全局裁剪后，早期有效步长被压低，模型先“对齐”梯度方向，再逐步加速。
+
+这就是为什么诊断“学习率过大”时不能只看学习率数值：还要看 warmup 步数、批大小、梯度裁剪阈值与初始化尺度。它们共同决定了早期每一步实际走多远。
+</Example>
+
+## 泛化：过参数化与隐式偏置
+
+经典学习理论用容量刻画泛化，但 LLM 的参数量远大于训练 token 数，仍能泛化。关键解释包括：
+
+- **隐式正则**：SGD/Adam 的更新轨迹偏好某些解（如低范数、平坦方向），不是只找最小训练损失；
+- **双下降**：在过参数化区间，测试误差随模型增大先升后降；
+- **数据与优化共同作用**：数据分布、学习率、批大小都会改变泛化，单看参数量不够。
+
+因此，预训练中“模型越大越好”或“训练越久越好”都不是无条件结论；需要结合验证分布、算力预算与评估协议判断。
+
+<Warning title="优化器使用的四个误区">
+
+1. **把 AdamW 当黑盒。** 不理解偏差修正、解耦衰减与 $\beta_2$ 的作用，就无法解释为什么 loss scale、梯度裁剪与学习率相互作用。
+2. **混淆 L2 与权重衰减。** Adam + L2 不等价于 AdamW；前者被自适应分母缩放，后者直接作用于参数。
+3. **频繁同时改多个超参。** 同时改学习率、批大小、warmup 与裁剪，无法归因；每次改动应写清假设与对照。
+4. **只看损失不看梯度统计。** 梯度范数、更新/参数范数比、各层激活 RMS 的异常往往先于 loss 恶化出现，是更早的信号。
+
+</Warning>
+
+<Reflection>
+1. 为什么 AdamW 的前几步几乎与梯度大小无关？如果去掉偏差修正，第一步会发生什么？
+2. 梯度裁剪作用在全局范数，而 Adam 的自适应缩放作用在逐坐标；两者在什么情况下会“打架”？
+3. 6ND 的推导忽略了哪些计算？在什么情况下这些被忽略的项会变得重要？
+
+</Reflection>
+
+<Exercise title="手算 AdamW 的前三步" level="初级" time="25 分钟">
+设一维参数 $\theta_0 = 1$，学习率 $\eta = 0.1$，$\beta_1 = 0.9$，$\beta_2 = 0.95$，$\epsilon = 0$，权重衰减 $\lambda = 0$，三步梯度分别为 $g = [1, -1, 0.5]$。
+
+1. 写出每一步的 $m_t$、$v_t$、$\hat m_t$、$\hat v_t$ 与更新量；
+2. 分别计算带偏差修正与不带偏差修正的三步结果；
+3. 加入 $\lambda = 0.1$，比较解耦权重衰减与把 $\lambda\theta$ 加进梯度再做 Adam 的差别。
+
+</Exercise>
+
+<FurtherReading>
+- [神经网络与反向传播](topic:fnd.dl.neural)：MLP、激活、初始化与梯度流。
+- [PyTorch 与自动微分](topic:fnd.dl.pytorch)：计算图、autograd 与训练循环。
+- [优化理论](topic:fnd.ml.optimization)：随机梯度、动量与自适应方法。
+- [Decoupled Weight Decay Regularization](https://arxiv.org/abs/1711.05101)：AdamW 原始论文。
+- [Adam: A Method for Stochastic Optimization](https://arxiv.org/abs/1412.6980)：Adam 与其偏差修正。
+</FurtherReading>

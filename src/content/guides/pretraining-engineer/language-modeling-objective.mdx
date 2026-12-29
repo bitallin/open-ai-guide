@@ -1,0 +1,132 @@
+---
+title: 语言建模目标：交叉熵、困惑度与 bits-per-byte
+summary: 从条件概率分解到交叉熵梯度，再到 PPL 与 bits-per-byte 的换算，解释为什么跨分词器比较必须归一化到字节。
+updated: 2026-12-29
+atoms:
+  - fnd.math.information
+  - fnd.nlp.lm
+  - core.pretrain.objective
+  - core.pretrain.eval
+  - fnd.math.information.entropy-coding
+outcomes:
+  - 从条件概率分解推导自回归语言建模的负对数似然与交叉熵
+  - 手算 PPL、bits-per-token 与 bits-per-byte 的换算
+  - 解释不同词表/分词器下的 PPL 为什么不可直接比较
+---
+
+<Insight>
+自回归语言建模的本质是**在给定上下文下，用模型分布逼近真实文本分布的交叉熵**。困惑度（PPL）是 token 级平均负对数似然的指数；**bits-per-byte（bpb）** 把同一损失按字节归一，是跨分词器比较唯一公平的常用尺度。
+</Insight>
+
+## 从“预测下一个词”到概率分解
+
+给定一段 token 序列 $x_1, \dots, x_T$，链式法则给出它的联合概率：
+
+$$p_\theta(x_1, \dots, x_T) = \prod_{t=1}^{T} p_\theta(x_t \mid x_{<t})$$
+
+训练目标是最小化真实数据分布 $p_{\text{data}}$ 与模型分布 $p_\theta$ 之间的交叉熵。对单个序列，负对数似然（NLL）为：
+
+$$\mathcal{L}(\theta) = -\frac{1}{T}\sum_{t=1}^{T} \log p_\theta(x_t \mid x_{<t})$$
+
+在自然对数下，它的单位是 **nats/token**；除以 $\ln 2$ 就得到 **bits/token**。交叉熵总可以写成“真实分布的熵 + KL 散度”：$H(p_{\text{data}}, p_\theta) = H(p_{\text{data}}) + D_{\mathrm{KL}}(p_{\text{data}} \Vert p_\theta)$。第一部分是不可约的数据熵，模型能降低的只有第二部分。这就是为什么“把 loss 压到 0”意味着记住了数据而不是理解了语言。
+
+## 一个 4-token 的最小例子
+
+假设词表只有四个 token，真实下一个 token 是 `B`，模型输出 logits 为 $[1.0, 2.0, 0.0, -1.0]$。
+
+1. softmax 得到概率：$p = [0.232,\ 0.632,\ 0.0855,\ 0.0315]$（近似值）；
+2. 该 token 的损失是 $-\log 0.632 \approx 0.459$ nats；
+3. 若整个序列 4 个 token 的平均 NLL 为 0.459，则 $\text{PPL} = e^{0.459} \approx 1.58$。
+
+softmax 加交叉熵对 logits 的梯度有一个非常干净的形式：
+
+$$\frac{\partial \mathcal{L}}{\partial z_j} = p_\theta(j) - \mathbb{1}[j = y]$$
+
+也就是说，梯度就是“预测概率减真实标签”。预测正确时梯度小，预测离谱时梯度大。这一形式在数值实现中通常与 log-softmax 融合，避免先算概率再取对数的下溢。完整推导见 [交叉熵对 logits 的梯度](unit:fnd.dl.neural.backprop) 所属主题。
+
+## PPL 与 bpb：为什么换分词器就不能比
+
+<Term term="困惑度" def="平均 token 负对数似然的指数，表示模型每一步平均在多少个等概率候选里犹豫；只在同一分词器下可直接比较。" atom="core.pretrain.eval.loss" /> 定义为平均 NLL 的指数：
+
+$$\text{PPL} = \exp\left(-\frac{1}{T}\sum_{t=1}^{T} \log p_\theta(x_t \mid x_{<t})\right)$$
+
+它有一个直观解释：模型在每一步平均“在多少个等概率候选里犹豫”。但 token 的长度取决于分词器：同一个句子，128K 词表可能切成 900 个 token，32K 词表可能切成 1,200 个 token。**分词越碎，每 token 的预测越容易，PPL 天然更低**，所以不同分词器的 PPL 不可直接比较。
+
+把损失按字节归一即可消除这个自由度。设每个 token 平均对应 $c$ 个 UTF-8 字节，token 级 NLL 为 $\ell$（nats/token），则：
+
+$$\text{bpb} = \frac{\ell \cdot T}{B \cdot \ln 2} = \frac{\ell \cdot T}{c \cdot T \cdot \ln 2} = \frac{\ell}{c \ln 2}$$
+
+其中 $B = cT$ 是总字节数。同理，bits-per-character 用字符数 $N_{\text{char}}$ 替代 $B$。bpb 的分母与分词器无关，只要在**同一份字节序列**上计算，就能公平比较不同词表、不同分词算法的模型。
+
+<Example title="同一 bpb，不同 PPL">
+假设两个模型在相同文本上达到 bpb = 0.95（即每字节 0.95 bit）：
+
+| 分词器 | 平均字节/token $c$ | token NLL（nats） | PPL |
+| --- | ---: | ---: | ---: |
+| 32K 词表 | 3.2 | $0.95 \times 0.693 \times 3.2 = 2.11$ | $e^{2.11} \approx 8.2$ |
+| 128K 词表 | 4.2 | $0.95 \times 0.693 \times 4.2 = 2.77$ | $e^{2.77} \approx 15.9$ |
+
+两者压缩性能完全相同，PPL 却相差近一倍。报告里只写“PPL 降到 15.9”而不写词表与字节数，读者无法判断模型是否更好。
+</Example>
+
+## 训练目标的其他选择
+
+自回归 next-token 是当前主流，但不是唯一目标：
+
+- **掩码语言模型（MLM）**：随机遮盖部分 token，从双向上下文恢复，代表是 BERT 系；适合理解类任务，但生成需要额外设计。
+- **Span corruption / 去噪**：遮盖连续片段并重建，T5 系采用；训练输入与生成目标更接近，但推理范式不如 decoder-only 直接。
+- **填充中间（FIM）**：把“前缀—后缀—中间”重排后训练，让模型学会代码补全等中间填充任务，常用于代码模型的后段训练。
+- **多 token 预测**：同一步预测未来多个 token，可提高训练信号密度；它的收益与开销仍在不同规模下被验证。
+
+这些目标改变的是“条件分布如何分解”，而不是“交叉熵”这个度量本身。无论选择哪种目标，评估时都必须明确：**用哪个分布、哪种归一化、在哪份文本上计算**。
+
+<Compare caption="两个常被混用的“损失”概念">
+<CompareSide title="训练损失（training loss）">
+
+在当前策略采样的批次上计算的损失。它混合了优化噪声、数据顺序、学习率与正则化；适合诊断“优化是否正常”，不适合直接用来比较模型能力。
+
+</CompareSide>
+<CompareSide title="验证损失（validation loss）">
+
+固定、去污染、与目标分布对齐的验证集上的交叉熵，通常以 nats/token 或 bpb 报告。它衡量泛化，但只在你关心的分布上有意义；对“格式遵从”“推理长度”等能力仍可能无感。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **跨词表比较 PPL。** 词表大小、字节级/字符级或带空格规则都会改变 token 粒度；必须换算到 bpb 或在同一字节序列上比较，并报告字节数。
+2. **把 token 级平均与样本级平均混用。** 长样本包含更多 token，先算每条样本的损失再平均，与把所有 token 合在一起平均，结果不同；报告要写明口径。
+3. **在验证集上学超参。** 反复用同一验证集挑学习率、配比或早停，会让它变成训练集；需要独立测试集或交叉验证式的留出。
+4. **只看平均损失。** 平均损失会被高频 token 主导；代码、数学、稀有语言和长尾事实的退化可能在均值上被掩盖，必须分域、分语言报告。
+
+</Warning>
+
+## 记住这一页
+
+- 语言建模目标是最小化条件交叉熵；梯度是 $p - y$。
+- PPL = $\exp$(平均 token NLL)；bpb 按字节归一，是跨分词器比较的基准。
+- 报告损失时，永远附上：**数据集版本、验证集构成、token 数/字节数、平均口径、是否去污染**。
+
+<Reflection>
+1. 同一个模型在两种分词器上 PPL 分别是 9 和 14，能否断定前者更好？需要什么数据才能判断？
+2. 若验证集的平均 NLL 下降 0.05 nats/token，但代码子集上升 0.03，你会怎样向团队描述这个结果？
+3. 交叉熵的“不可约熵”部分对模型意味着什么？它为什么不是“模型不够大”的证据？
+
+</Reflection>
+
+<Exercise title="手算一次 bpb 与梯度" level="入门" time="25 分钟">
+1. 给定一段 200 个 UTF-8 字节的文本，某分词器切成 50 个 token，平均 NLL 为 2.2 nats/token，求 bpb（保留两位小数）。
+2. 若另一个分词器把同一文本切成 40 个 token，要达到相同的 bpb，它的平均 token NLL 应是多少？
+3. 对一个 3 类 softmax，logits 为 $[0, 0, 0]$，真实标签为第 2 类，写出交叉熵与对 logits 的梯度。
+
+完成后再读 [量化、统计与评估](topic:ev.eval.stats)，理解为什么要报告区间而不是单点。
+</Exercise>
+
+<FurtherReading>
+- [信息论与熵](topic:fnd.math.information)：熵、KL 散度与率失真。
+- [统计语言模型与序列标注](topic:fnd.nlp.lm)：n-gram、平滑与困惑度的历史来源。
+- [预训练理论基础与目标](topic:core.pretrain.objective)：MLM、span corruption、FIM 与多 token 预测。
+- [预训练评估与科学方法](topic:core.pretrain.eval)：跨分词器比较与评估方法。
+- [Language Models are Unsupervised Multitask Learners](https://openai.com/index/better-language-models/)：GPT-2 对 bpb 与困惑度的使用。
+</FurtherReading>

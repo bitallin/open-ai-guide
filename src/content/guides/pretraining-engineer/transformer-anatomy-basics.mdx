@@ -1,0 +1,131 @@
+---
+title: Transformer 解剖：注意力、残差与归一化
+summary: 从 QKV 到残差流，拆解 decoder-only Transformer 的每一块；用 Llama 3 8B 同构配置手算参数量与每 token 的 FLOPs。
+updated: 2026-12-29
+atoms:
+  - core.arch.attention
+  - core.arch.block
+  - fnd.dl.architecture
+  - core.arch.families
+outcomes:
+  - 写出因果自注意力与前馈块的公式，说明每个张量的形状
+  - 从超参数手算 Transformer 的参数量与 KV 缓存
+  - 解释残差、归一化与位置编码各自解决的问题
+---
+
+<Insight>
+一个 decoder-only Transformer 的核心是一个**残差流**：每层读入隐藏状态，先用注意力从上下文中取信息，再用前馈网络做逐 token 变换，两次都把结果加回残差流。归一化放在子层之前（Pre-LN）让深层训练稳定；位置编码与因果掩码决定“谁看见谁”。
+</Insight>
+
+## 从 token 到隐藏状态
+
+输入是一串 token id $x_1, \dots, x_S$。嵌入矩阵 $E \in \mathbb{R}^{V \times d}$ 把 id 映射为 $d$ 维向量；再叠加或旋转注入位置信息，得到初始隐藏状态 $H^{(0)} \in \mathbb{R}^{S \times d}$。随后经过 $L$ 层同样的 Transformer 块，最后经归一化与输出头 $E_{\text{out}} \in \mathbb{R}^{d \times V}$ 得到每个位置的 logits。
+
+层数 $L$、宽度 $d$、头数 $h$、头维度 $d_h = d/h$、FFN 中间维度 $d_{\text{ff}}$、词表 $V$ 与上下文长度 $S$ 是定义一个模型的主要超参数。
+
+## 注意力：在上下文中取信息
+
+对输入 $X$，注意力先做三个线性投影：
+
+$$Q = XW_Q,\quad K = XW_K,\quad V = XW_V$$
+
+缩放点积注意力为：
+
+$$\mathrm{Attn}(Q, K, V) = \mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_h}} + M\right)V$$
+
+其中 $M$ 是掩码：$M_{ij} = 0$ 表示位置 $i$ 可以看见 $j$，$-\infty$ 表示不可见。**因果掩码**让 $i$ 只能看 $j \le i$，从而保证训练时一次前向可并行计算所有位置的 next-token 预测。除以 $\sqrt{d_h}$ 是为了让点积的方差保持稳定：若 $q, k$ 各分量方差为 1，点积方差约为 $d_h$，不缩放会让 softmax 进入饱和区、梯度变小。
+
+多头注意力把 $d$ 维投影到 $h$ 个头，每个头在 $d_h$ 维空间独立计算，再拼接并做输出投影 $W_O$：
+
+$$\mathrm{MHA}(X) = \mathrm{Concat}(\mathrm{head}_1, \dots, \mathrm{head}_h) W_O$$
+
+直觉上，不同头可以学习不同的关系模式（前一个 token、括号匹配、复制、长距离共指等）。训练无需显式指定每个头负责什么；但 $QK^\top$ 的 $S \times S$ 计算量与显存占用是长上下文的根源成本。
+
+## 块结构：残差、归一化与前馈
+
+一个 Pre-LN 块写作：
+
+$$X' = X + \mathrm{Attn}(\mathrm{Norm}(X)),\qquad X'' = X' + \mathrm{MLP}(\mathrm{Norm}(X'))$$
+
+**残差连接**让梯度可以沿恒等路径直接回传，缓解深层网络的梯度消失；它也让每层只需学习对隐藏状态的“增量”。**RMSNorm** 只做均方根归一化并乘可学习缩放，省去均值中心化，计算更便宜；相比原始 Post-LN，Pre-LN 的残差路径在初始化时保持恒等，是深层模型更容易训练的重要原因。
+
+**前馈网络**通常用 SwiGLU：
+
+$$\mathrm{MLP}(x) = \left(\mathrm{SiLU}(xW_g) \odot xW_u\right) W_d$$
+
+它有三个矩阵 $W_g, W_u \in \mathbb{R}^{d \times d_{\text{ff}}}$、$W_d \in \mathbb{R}^{d_{\text{ff}} \times d}$。为了与两层 MLP（$d \to 4d \to d$）的参数量相近，通常取 $d_{\text{ff}} \approx \frac{8}{3}d$ 并对齐到 256 的倍数。
+
+## 手算：一个 8B 模型的参数分布
+
+以 Llama 3 8B 的同构配置为例：$L=32$，$d=4096$，$h=32$，$d_h=128$，GQA 的 KV 头数 $h_{kv}=8$，$d_{\text{ff}}=14336$，$V=128{,}256$，权重不共享。
+
+| 组成部分 | 公式 | 参数量 |
+| --- | --- | ---: |
+| 输入嵌入 + 输出头 | $2 \times V \times d$ | 1.051B |
+| 每层 Q / O 投影 | $2 \times d^2$ | 33.55M |
+| 每层 K / V 投影（GQA） | $2 \times d \times h_{kv} d_h$ | 8.39M |
+| 每层 SwiGLU | $3 \times d \times d_{\text{ff}}$ | 176.16M |
+| 每层合计（含归一化） | 约 218.1M | 6.979B（32 层） |
+| **总计** | | **约 8.03B** |
+
+这个分解告诉我们：**FFN 占了参数的大头（约 80%）**，注意力中 Q/O 与 K/V 的比例由 GQA 改变。参数分布直接影响优化器状态（每个参数约 16 字节）、显存与 TP 的切分方式。
+
+<Example title="KV 缓存为什么是长上下文推理的主要成本">
+每生成一个 token，需要缓存每层每个 KV 头的 Key 与 Value。缓存大小（BF16）为：
+
+$$\text{KV bytes/token} = 2 \times L \times h_{kv} \times d_h \times 2$$
+
+对上面的 8B 模型：$2 \times 32 \times 8 \times 128 \times 2 = 131{,}072$ 字节，即 **128 KiB/token**；8K 上下文约 1 GiB，128K 约 16 GiB（单条序列）。若换成 MHA（$h_{kv}=32$），则为 512 KiB/token，128K 需要 64 GiB——这就是 GQA/MLA 的动机。注意这只是 KV 缓存，还不含权重、激活与批内其他序列。
+</Example>
+
+## 三种主干家族的差别
+
+| 家族 | 代表 | 注意力方式 | 预训练目标 | 擅长 |
+| --- | --- | --- | --- | --- |
+| encoder-only | BERT | 双向 | 掩码语言模型 | 理解、分类、检索表征 |
+| encoder-decoder | T5、BART | 编码器双向 + 解码器因果 | span corruption、去噪 | 翻译、摘要等序列到序列 |
+| decoder-only | GPT、Llama、Qwen | 因果 | 自回归 next-token | 通用生成、上下文学习、统一接口 |
+
+2020 年代中后期，decoder-only 在通用生成与扩展性上逐步成为主流；但 encoder 仍广泛用于检索嵌入、分类与多模态编码器。**选择主干不是“谁更先进”，而是任务接口、训练目标与生态的匹配。**
+
+## 一次前向要多少计算
+
+忽略注意力中与序列长度相关的项，每个 token 的前向 FLOPs 约为 $2N$（每个参数一次乘加），反向约为 $4N$，因此训练一个 token 约 $6N$。对 8B 模型，每 token 约 $4.8 \times 10^{10}$ FLOPs；训练 2T token 约 $9.6 \times 10^{22}$ FLOPs。注意力本身的额外项约为 $4LSd$ 每层每序列（QK 与 AV 各 $2S^2d_h \times h = 2S^2d$），当 $S$ 增大到与 $d$ 可比时不可忽略：
+
+$$\text{Attn FLOPs per layer} \approx 4 S^2 d$$
+
+对 $S=8K$、$d=4096$，约 $1.1 \times 10^{12}$ FLOPs/层/序列，平均到每 token 约 $1.3 \times 10^8$，相对 $6N$ 仍小；当 $S=128K$ 时增长 256 倍，成为主要项之一。
+
+<Warning title="四个初学误区">
+
+1. **把“注意力”当成模型理解语言的地方。** 注意力只是信息混合算子；MLP 存储了大量知识，残差流承载中间表示；把某一层或某个头当作“理解模块”会误导消融设计。
+2. **忽略位置编码与掩码。** 没有位置信息，模型对顺序不敏感；没有因果掩码，训练会看见未来 token，损失虚假下降。
+3. **忘记嵌入与输出头的参数。** 词表 128K 时嵌入与输出头可达 1B，占 8B 模型的 13%；词表决策会显著改变参数量与推理成本。
+4. **把所有 FLOPs 都算成 $6ND$。** 长上下文注意力、重计算、MoE 与被激活的专家比例都会改变实际 FLOPs；$6ND$ 是估算的起点，不是精确账本。
+
+</Warning>
+
+<Reflection>
+1. 为什么 Pre-LN 比 Post-LN 更容易训练深层模型？请从残差路径与梯度流的角度解释。
+2. 把 GQA 的 KV 头数从 8 降到 4，KV 缓存与模型质量可能如何变化？需要什么实验验证？
+3. 在 8B 模型里 FFN 占了约 80% 的参数；改变 $d_{\text{ff}}$ 与增加层数，对参数量、每 token FLOPs 和推理延迟的影响分别是什么？
+
+</Reflection>
+
+<Exercise title="手算一个小 Transformer" level="入门" time="30 分钟">
+设 $L=12$，$d=768$，$h=12$，MHA（$h_{kv}=12$），$d_{\text{ff}}=3072$，$V=50{,}257$，权重共享嵌入与输出头（$V \times d$ 只算一次）。
+
+1. 计算总参数量（忽略归一化与偏置）；
+2. 计算 BF16 权重、梯度与 AdamW 状态合计的显存（按 16 字节/参数估算）；
+3. 计算 4K 上下文的 KV 缓存（单序列、BF16）；
+4. 若训练 100B token，估算总训练 FLOPs。
+
+</Exercise>
+
+<FurtherReading>
+- [注意力机制](topic:core.arch.attention)：QKV、多头、掩码与 MHA/GQA/MLA 变体。
+- [Transformer 块与归一化](topic:core.arch.block)：Pre/Post-LN、RMSNorm、SwiGLU 与 QK-Norm。
+- [模型家族与结构设计](topic:core.arch.families)：三类主干与开源配方。
+- [Attention Is All You Need](https://arxiv.org/abs/1706.03762)：Transformer 原始论文。
+- [The Llama 3 Herd of Models](https://arxiv.org/abs/2407.21783)：现代 decoder-only 配方的详细描述。
+</FurtherReading>

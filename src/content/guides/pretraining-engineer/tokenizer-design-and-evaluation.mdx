@@ -1,0 +1,160 @@
+---
+title: 分词器设计、词表与评估
+summary: 从 BPE/WordPiece/Unigram/SentencePiece 到字节级与词表规模：分词器如何改变序列长度、嵌入参数、多语言公平与检查点兼容，以及如何评估。
+updated: 2026-12-29
+atoms:
+  - core.token.algorithms
+  - core.token.vocab
+  - core.token.embedding
+  - core.token.eval
+  - core.token.algorithms.bpe
+outcomes:
+  - 比较 BPE、WordPiece、Unigram 与字节级分词的机制与取舍
+  - 计算词表大小对嵌入参数、输出 softmax 与序列长度的影响
+  - 设计一个多语言分词器评估与词表扩展方案
+---
+
+<Insight>
+分词器是**模型架构的一部分**：它决定同样的文本要多少 token、嵌入与输出头有多大、多语言是否被公平切分、长度外推如何计费。词表越大，序列越短、信息密度越高，但嵌入/softmax 参数与尾部 token 训练成本上升；分词器一旦更换，检查点与评估基线的可比性都会被打断。
+</Insight>
+
+## 四种主流算法
+
+| 算法 | 机制 | 代表 | 优点 | 局限 |
+| --- | --- | --- | --- | --- |
+| BPE | 从字符/字节开始，反复合并最高频相邻对 | GPT 系、Llama、Qwen | 简单、可逆、压缩率好 | 合并顺序依赖语料；多语言可能碎片化 |
+| WordPiece | 基于似然增益选择合并（类似 BPE 但用概率目标） | BERT | 对语言模型目标更直接 | 实现与规范化更复杂 |
+| Unigram | 从大词表出发，按语言模型概率剪枝；推理可采样子词 | SentencePiece Unigram | 概率可解释、支持子词正则 | 训练更复杂；多解 |
+| SentencePiece | 统一框架：把空格当符号、支持 BPE/Unigram、语言无关 | T5、Gemma 等 | 无语言依赖、可逆、支持 byte fallback | 仍是子词框架，非万能 |
+
+**字节级 BPE** 从 256 个字节开始合并，保证任何文本都能编码（无 OOV）；代价是序列更长、罕见字节组合需要更多合并。**无分词器路线**（字节模型、动态分块）则直接以字节或学到的块为单位，试图消除词表偏差。
+
+## BPE 的最小实现
+
+```python
+from collections import Counter
+
+def learn_bpe(words, vocab_size=3000):
+    """words: List[List[str]]，每行是带空格标记的字符序列。返回合并列表。"""
+    merges = []
+    while True:
+        pairs = Counter()
+        for w in words:
+            for a, b in zip(w, w[1:]):
+                pairs[(a, b)] += 1
+        if not pairs:
+            break
+        best = max(pairs, key=pairs.get)
+        if pairs[best] < 2:
+            break
+        merges.append(best)
+        # 合并所有相邻出现
+        new_words = []
+        for w in words:
+            out, i = [], 0
+            while i < len(w):
+                if i + 1 < len(w) and (w[i], w[i+1]) == best:
+                    out.append(w[i] + w[i+1]); i += 2
+                else:
+                    out.append(w[i]); i += 1
+            new_words.append(out)
+        words = new_words
+        if len(merges) >= vocab_size:
+            break
+    return merges
+```
+
+真实分词器（SentencePiece/tiktoken/HuggingFace tokenizers）会做规范化、预分词、并行化、byte fallback 与特殊 token 管理；这个最小实现只是让你看到“合并频次最高的相邻对”这一核心循环。
+
+## 词表的成本账
+
+词表大小 $V$ 同时影响四本账：
+
+1. **嵌入与输出头参数**：若输入嵌入与输出头共享，占 $V \times d$；不共享则 $2Vd$。$V=128\text{K}$、$d=4096$ 时，共享为 524M、不共享约 1.05B。
+2. **输出 softmax 计算**：每个 token 的 logits 为 $V$ 维；前向/反向需要与 $V$ 相关的矩阵乘，大词表在长序列与小批量下可能成为瓶颈。
+3. **序列长度**：词表越大，平均每个 token 覆盖的字节越多，同样文本的序列越短；注意力的 $S^2$ 成本与此直接相关。
+4. **尾部 token 的数据量**：词表越大，稀有 token 在训练中出现的频次越低，嵌入可能训练不足。
+
+<Example title="32K 与 128K 词表的粗略对比">
+同一段多语言文本，假设 32K 词表平均 3.2 字节/token、128K 词表平均 4.2 字节/token；模型 $d=4096$、共享嵌入/输出头。
+
+| 项目 | 32K 词表 | 128K 词表 |
+| --- | ---: | ---: |
+| 同样 1GB 文本的 token 数 | 约 312M | 约 238M |
+| 嵌入参数（共享） | 134M | 524M |
+| 输出 softmax 的 logits 维度 | 32K | 128K |
+| 典型压缩率（字节/token） | 3.2 | 4.2 |
+
+序列缩短约 24%，注意力计算随之下降；代价是嵌入参数增加约 390M、输出层更宽。若模型本身是 7B 级，这个参数增量约 5.6%；若模型只有 400M，增量就非常显著。**词表大小应与模型规模、数据量与多语言需求一起缩放**，而不是固定 32K 或盲追 128K。
+</Example>
+
+## 评估：不只看压缩率
+
+分词器评估应覆盖：
+
+- **压缩效率**：bytes/token、chars/token、fertility（每词切成的 token 数，适合多语言比较）、bits-per-byte（在模型训练后）；
+- **语言覆盖与公平**：按语言/文字系统分别统计 fertility 与序列长度；检查低资源语言是否被切得过碎；
+- **鲁棒性**：大小写、空白、Unicode 规范化、emoji、罕见字符、代码缩进与数字；是否存在故障 token 或不可逆序列；
+- **下游影响**：在固定算力与数据下比较不同词表训练出的验证 bpb 与下游分数；
+- **工程约束**：词表大小对嵌入参数、输出层吞吐、检查点大小与推理延迟的影响。
+
+**关键原则**：比较不同分词器的模型时，只能用 bits-per-byte 或同一字节序列上的损失；PPL 不能跨词表直接比。同时要报告 tokenizer 版本与哈希，因为即使是同一词表大小，规范化与合并规则也可能不同。
+
+## 词表扩展与检查点兼容
+
+在已有模型上扩展词表（增加多语言、代码或领域 token）是常见需求，但会牵动整个检查点：
+
+1. 重新训练分词器并固定新词表版本；
+2. 调整嵌入矩阵与输出头形状，新行初始化（可用旧词表均值、随机小方差或语义相近 token 的均值）；
+3. 新 token 对应的行需要更高的学习率或单独的学习率组，避免被旧数据淹没；
+4. 重新划分验证集与评估脚本（tokenizer 变了，序列长度与 bpb 需要重算）；
+5. 保存新旧 tokenizer 映射与版本号，避免下游加载错配。
+
+**风险**：新增特殊 token、改变空白/数字规则、词表大小改变都会影响已有能力。扩展后必须做短任务回归与长尾语言评估，而不只是看新增语言的分数。
+
+<Compare caption="压缩优先与覆盖优先">
+<CompareSide title="压缩优先">
+
+更大的词表、更强的合并，追求更短的序列与更低的每字节损失。适合单语言、大规模、推理成本敏感的场景；风险是多语言碎片化与尾部 token 欠训练。
+
+</CompareSide>
+<CompareSide title="覆盖优先">
+
+更小的子词单元、byte fallback，保证任何文本都能稳定编码。适合多语言、代码、噪声文本；代价是序列更长、注意力成本更高。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见错误">
+
+1. **用 PPL 跨分词器比较模型。** 词表越大 PPL 天然越低；必须用 bpb 或同一字节序列上的损失。
+2. **只比较词表大小不看分词质量。** 32K 与 128K 的差异取决于语料、语言覆盖与合并规则；要实际训练与评估。
+3. **忽略特殊 token 与规范化。** BOS/EOS/PAD、空格、大小写、Unicode 规范化与数字切分都会影响模型行为；细节错误会在评测与生成时暴露。
+4. **训练中途更换分词器。** 词表、嵌入与输出头必须与分词器版本绑定；中途更换会让检查点无法直接恢复，等同于重启训练。
+
+</Warning>
+
+<Reflection>
+1. 为什么词表从 32K 扩到 128K 会降低注意力成本却增加嵌入参数？在什么模型规模下这笔交换更划算？
+2. 多语言语料中，一种语言在词表里只占少量 token，会出现什么问题？你会如何评估与缓解？
+3. 如果下游团队想给已有模型加一种新语言的 token，你会要求哪些回归测试？
+
+</Reflection>
+
+<Exercise title="为一个多语言+代码语料选词表" level="中级" time="35 分钟">
+语料：英文 50%、中文 20%、代码 20%、其他 10%；目标模型 3B，$d=2560$，嵌入与输出共享。
+
+1. 比较 32K、64K、128K 三种词表在嵌入参数、平均序列长度与输出 softmax 上的影响；
+2. 设计一个分词器评估集：至少覆盖三种语言、代码与数字；
+3. 写出你会采用的决策规则（什么指标达到什么条件选大词表）；
+4. 说明词表扩展时如何初始化新嵌入并验证不退化。
+
+</Exercise>
+
+<FurtherReading>
+- [分词算法](topic:core.token.algorithms)：BPE、WordPiece、Unigram、SentencePiece 与字节级。
+- [词表、压缩率与多语言](topic:core.token.vocab)：词表规模、压缩率与公平性。
+- [嵌入、输出头与权重绑定](topic:core.token.embedding)：嵌入矩阵与 softmax 的成本。
+- [分词器训练与评估](topic:core.token.eval)：内在指标、下游影响与协议。
+- [SentencePiece: A simple and language independent subword tokenizer and detokenizer](https://arxiv.org/abs/1808.06226)
+</FurtherReading>

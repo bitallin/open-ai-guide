@@ -1,0 +1,179 @@
+---
+title: 集成蓝图：组装 Atlas v1 训练栈
+summary: 把分词与数据、模型、训练循环、检查点、缩放实验与评估六个部件装成可复现的 7B 训练配方：配置 schema、里程碑、验收清单与反模式。
+updated: 2026-12-29
+atoms:
+  - core.pretrain.objective
+  - core.pretrain.scaling
+  - sys.train.parallel
+  - core.pretrain.reports
+  - sys.train.frameworks
+outcomes:
+  - 把六个部件组装成端到端训练栈并写出接口契约
+  - 设计从 120M 到 7B 的里程碑与每步验收标准
+  - 识别集成阶段最常见的反模式并提前规避
+---
+
+<Insight>
+集成不是“把脚本串起来”，而是**用一份配置 schema 和一组契约把六个部件固定在同一版本空间里**：数据与分词器版本、模型配置、优化与并行配置、检查点格式、评估协议都进入同一个哈希；任何改动都能追溯到配方版本。先让 120M 端到端可复现，再放大到 7B。
+</Insight>
+
+## 六个部件的契约
+
+<AtomRef id="core.pretrain.scaling.chinchilla" /> 建议先读，确认你对“为什么是这个 $N$ 与 $D$”有可复核的依据，再往下写配置。
+
+<Tip>
+把所有会改变语义的配置写成一份不可变的“配方快照”，启动时校验其哈希；命令行只允许覆盖少量已列入白名单的实验参数，并强制写入报告。
+</Tip>
+
+```mermaid
+flowchart LR
+  A["分词器 + 数据管线<br/>版本化分片"] --> B["模型<br/>config hash"]
+  B --> C["训练循环<br/>优化 / 精度 / 并行"]
+  C --> D["检查点<br/>状态完备"]
+  D --> E["缩放实验<br/>消融 / 拟合"]
+  D --> F["评估仪器<br/>协议 / 区间 / 污染"]
+  E --> G["配方决策<br/>7B 配置"]
+  F --> G
+```
+
+- **分词器/数据**：输出带版本与哈希的分片、`pack_documents`、确定性采样器；
+- **模型**：纯函数式配置（层数、宽度、头数、KV 头、位置、FFN、词表、上下文）与参数计数；
+- **训练循环**：接受数据迭代器与配置，输出指标日志与检查点；
+- **检查点**：状态完备、原子写、可校验、可恢复；
+- **缩放实验**：读取配置网格、跑小规模、产出配对表与拟合报告；
+- **评估仪器**：固定协议、输出报告 JSON、污染检查、可配对比较。
+
+## 一份 7B 配方配置
+
+```yaml
+recipe: atlas-v1-7b
+version: 2026-12-01
+tokenizer: {name: atlas-spm-128k, sha256: ab12...}
+data:
+  pool: atlas-pool-2026.10
+  total_tokens: 2.0e12
+  mix: {web: 0.45, code: 0.18, math: 0.06, multilingual: 0.12,
+        books_papers: 0.09, other: 0.10}
+  packing: {seq_len: 8192, document_mask: true, reset_position: true}
+model:
+  arch: decoder_only
+  layers: 32
+  d_model: 4096
+  heads: 32
+  kv_heads: 8
+  d_ff: 14336
+  activation: swiglu
+  norm: rmsnorm
+  position: rope
+  vocab_size: 128256
+  context_len: 8192
+optim:
+  name: adamw
+  peak_lr: 3.0e-4
+  min_lr_ratio: 0.1
+  schedule: cosine
+  warmup_steps: 2000
+  global_batch_tokens: 4000000
+  grad_accum: 8
+  grad_clip: 1.0
+  weight_decay: 0.1
+  precision: bf16
+system:
+  gpus: 64
+  parallel: {dp: 16, tp: 4, pp: 1, cp: 1}
+  recompute: selective
+  checkpoint: {every_steps: 5000, async: true, keep: 3}
+eval:
+  val_every_steps: 2000
+  downstream_every_steps: 20000
+  harness_version: eval-v2.3
+  contamination: {ngram: 13}
+report:
+  template: training-report-v1
+  owner: pretraining-team
+```
+
+配置里没有“隐含默认值”：所有会改变语义的字段都显式写出，并由代码校验（例如 token 总数必须等于各域权重 × 总量、并行维度乘积与 GPU 数一致、warmup 小于总步数）。
+
+## 里程碑：从 120M 到 7B
+
+| 里程碑 | 规模 | 核心目标 | 验收（可观察） |
+| --- | --- | --- | --- |
+| M0 数据/分词闭环 | 120M、2B token、单卡/8 卡 | 分词、打包、训练、评估跑通 | 单 batch 过拟合、打包不变量、复现测试通过 |
+| M1 缩放实验 | 50M–400M、多配比 | 验证小规模配比与优化器选择 | 配对差有区间、排名在 3B 仍稳定 |
+| M2 7B 短跑 | 7B、20B token、64 卡 | 验证显存、吞吐、恢复、稳定性 | MFU/显存/恢复测试达基线、无未解释 spike |
+| M3 7B 主训练 | 7B、2T token | 完成主训练与阶段性评估 | 验证曲线符合预算、评估区间稳定 |
+| M4 退火/交付 | 7B、退火 + 评估 | 产物可移交 | 报告、检查点包、模型卡、下游加载验收 |
+
+每个里程碑都有“进入下一阶段的门禁”；门禁不通过时先修根因，不用“继续跑着看”掩盖。
+
+## 集成验收清单
+
+- [ ] 配置哈希唯一标识一次训练；数据、分词器、代码提交、框架版本均可追溯；
+- [ ] 从检查点恢复后，消费的文档 ID 序列与不中断运行一致（或有解释的容差）；
+- [ ] 单 batch 过拟合与因果性测试在最小模型与生产模型上都通过；
+- [ ] 验证集按文档/来源划分、去污染、版本固定、分域报告；
+- [ ] 评估报告含协议、样本量、区间与污染检查；
+- [ ] 训练报告含失败/回滚/跳过记录与复现容差；
+- [ ] 检查点包能在下游环境加载并跑通基线评估；
+- [ ] 监控、告警、回滚与值班手册经过一次演练。
+
+## 反模式：集成阶段最常见的坑
+
+- **影子配置**：启动脚本里又覆盖了几个超参，导致配置哈希与真实运行不一致；
+- **版本漂移**：数据更新了但分词器没更新，或评估脚本换了提示没记录；
+- **单点脚本**：数据、训练、评估各自一套随机数，无法整体复现；
+- **提前放大**：M0/M1 没过就直接上 7B，最后所有 bug 都在大尺度上暴露；
+- **报告靠人记**：没有自动生成报告，交接时靠口头说明；
+- **把门禁当形式**：门禁失败后改阈值而不是查原因。
+
+<Compare caption="先小后大与直接放大">
+<CompareSide title="先小后大（推荐）">
+
+用 120M/1B 代理验证数据、模型、恢复与评估，再逐级放大；每一步的错误成本低、反馈快。代价是需要耐心与额外的小实验。
+
+</CompareSide>
+<CompareSide title="直接放大">
+
+跳过小规模验证，直接跑 7B；可能省事，但一个打包/掩码/恢复 bug 会在数周后才暴露，且难以定位。仅在配方已高度复用、门禁完整时可接受。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个集成错误">
+
+1. **启动时覆盖配置。** 命令行的临时参数没有进入哈希与报告，复现时对不上。
+2. **数据与分词器版本不匹配。** 分片由旧分词器生成、模型用新词表，token id 错位却不会报错。
+3. **评估与训练用不同打包规则。** 训练用文档掩码、评估不用，会高估长上下文能力；反过来会低估。
+4. **没有从失败中恢复的演练。** 检查点、恢复脚本与门禁在真故障时才发现不可用；每个里程碑都做一次恢复演练。
+
+</Warning>
+
+<Reflection>
+1. 为什么配置里要显式写出所有会改变语义的字段？隐式默认值会造成什么问题？
+2. 如果 M1 的代理实验排名与 3B 验证不一致，你会停止放大还是调整配方？依据是什么？
+3. 集成验收清单中哪一项最容易被跳过？跳过的代价是什么？
+
+</Reflection>
+
+<Exercise title="把六个部件合成一个可运行栈" level="高级" time="60 分钟">
+用你偏好的框架/语言完成一个最小 Atlas v1 栈：
+
+- 数据：小语料 → 分词器 → 分片 → 打包（含文档掩码）；
+- 模型：decoder-only + RMSNorm + RoPE + SwiGLU；
+- 训练循环：AdamW + 余弦日程 + BF16/FP32 + 梯度累积；
+- 检查点：原子保存 + 配置校验 + 恢复测试；
+- 评估：一个验证损失 + 一个有区间的下游任务 + 重叠检查；
+- 报告：输出一份 JSON 与一页训练报告。
+
+按本页验收清单逐项打勾，并记录未满足项。
+</Exercise>
+
+<FurtherReading>
+- [预训练理论基础与目标](topic:core.pretrain.objective)：目标与数据形态。
+- [Scaling Laws](topic:core.pretrain.scaling)：预算与分配。
+- [分布式并行策略](topic:sys.train.parallel)：并行配置与放置。
+- [经典模型与技术报告](topic:core.pretrain.reports)：配方卡与训练报告。
+- [Stanford CS336: Language Modeling from Scratch](https://cs336.stanford.edu/)
+</FurtherReading>
