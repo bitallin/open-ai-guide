@@ -29,7 +29,7 @@ outcomes:
 - 模型连续两次提出同一个动作，明显在原地打转；
 - 预算耗尽，但任务还没完成。
 
-如果这些分叉都留给模型“自由发挥”，你得到的是一个概率性的控制流。Harness 工程师的第一步，是把它们变成**显式的状态和转移**——也就是一个 <Term term="状态机" def="由有限状态、事件与转移条件组成的控制模型：给定当前状态与输入，下一步去向是确定且可审计的。" atom="agt.harness.loop.state-machine" />。
+如果这些分叉都留给模型“自由发挥”，你得到的是一个概率性的控制流。Harness 工程师的第一步，是把它们变成**显式的状态和转移**——也就是一个 <Term term="状态机" def="由有限状态、事件与转移条件组成的控制模型：给定当前状态与输入，下一步去向是确定且可审计的。" atom="agt.harness.loop.state-machine" />。这套状态机的输入来自[任务契约](/guides/agent-harness-engineer/task-contract/)：没有可验证的终态断言和预算，状态机就不知道该在“完成”与“升级”之间如何选择。
 
 ```mermaid
 stateDiagram-v2
@@ -204,4 +204,5 @@ $\sum_{k=1}^{K} k q^{k-1} p$。利用恒等式 $\sum_{k=0}^{K-1} q^k = \frac{1-q
 - [工具定义与函数调用](topic:agt.harness.tools)：契约、错误分类与执行语义。
 - [持久化、幂等与故障恢复](topic:agt.harness.recovery)：检查点、幂等键与未决动作对账。
 - [验证器、测试与反馈](topic:agt.harness.verification)：终态验证与反馈闭环。
+- [模型—Harness 协同与过时脚手架](topic:agt.harness.loop)：当模型升级时，这些控制规则如何重审。
 </FurtherReading>

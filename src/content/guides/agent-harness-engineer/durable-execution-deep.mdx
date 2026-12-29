@@ -1,0 +1,130 @@
+---
+title: 持久执行深水区：exactly-once 边界与分布式语义
+summary: 拆解持久执行的硬边界：至少一次投递加幂等才有有效一次，用 fencing token 挡住陈旧 worker，以 outbox 与 saga 连接外部世界，并处理确定性重放、事件 schema 演进与双层持久化。
+updated: 2026-12-28
+atoms:
+  - agt.harness.recovery.checkpoint
+  - agt.harness.recovery.pending-actions
+  - agt.infra.scheduling.fencing
+  - agt.infra.persistence.consistency-recovery
+outcomes:
+  - 说明有效一次的成立条件以及去重窗口与任务生命周期的冲突
+  - 设计租约加 fencing token 防止陈旧 worker 写入
+  - 分析 outbox、saga、确定性重放与事件 schema 演进的恢复语义
+---
+
+<Insight>
+网络层只能做到至少一次投递。**有效一次（effective-once）是“至少一次 + 稳定幂等键 + 原子去重 + 足够长的保留窗口”共同推出的效果语义**，不是工作流引擎赠送的协议属性。
+</Insight>
+
+## 有效一次的四个条件
+
+设有 $N$ 次尝试，同一个逻辑动作的幂等键为 $k$。如果处理端把“检查 $k$ 是否已执行”和“执行副作用”放在同一原子边界内，且记录保留到所有重试结束，则
+
+$$
+\mathrm{effects}(N) = 1 \quad \text{if } N \ge 1
+$$
+
+但只要下列任一条件失效，重复就会出现：幂等键在恢复后重新生成；去重表与副作用写入不在同一事务；保留窗口短于最迟重试时间；多个处理端并发越过检查。条件可写成窗口约束
+
+$$
+W \ge T_{\text{retry,max}} + T_{\text{resume}} + \Delta_{\text{clock}}
+$$
+
+其中 $W$ 是去重记录保留时间，$T_{\text{retry,max}}$ 是最大重试间隔，$T_{\text{resume}}$ 是任务最迟恢复延迟，$\Delta_{\text{clock}}$ 是时钟与调度误差。基础语义见 [至少一次、幂等与未知结果](/guides/agent-harness-engineer/idempotency-and-delivery/)，机制总览见 [持久执行](/guides/agent-harness-engineer/durable-execution/)。
+
+<AtomRef id="agt.harness.recovery.pending-actions" /> 要求动作意图先于调用落盘：只有先持久化动作身份，崩溃后才有资格进入“结果未知—对账”分支，而不是凭模型记忆重发。
+
+## Fencing token：让旧 worker 写不进去
+
+租约（lease）会过期，但旧 worker 不一定已经停下：它可能经历长 GC 停顿、网络分区或调度暂停，醒来后仍以为自己持有租约。若新 worker 已接管，两者会同时写入。**fencing token** 是随每次接管单调递增的令牌；被保护的存储必须在写入时原子检查令牌：
+
+```sql
+UPDATE task_state
+SET payload = $2, fencing_token = $3
+WHERE task_id = $1 AND fencing_token < $3;
+```
+
+只有影响一行才算成功；影响零行说明令牌已过期，旧 worker 必须停止并丢弃结果。下面是一个**示意**时序：worker A 持令牌 7 被暂停，租约过期后 worker B 取得令牌 8 并写入；A 恢复后提交令牌 7，被存储拒绝。令牌必须由**受保护资源的写入路径**校验，若只在 worker 本地比较，等于没有 fencing。Kubernetes Lease 等对象解决的是选主，不自动等于存储层 fencing token。
+
+## Outbox 与 saga：连接两层持久化
+
+Harness 的事件日志与外部支付、邮件、工单系统无法共享一个事务。**双层持久化**意味着两层各自提交，中间必然存在不一致窗口。常用两种桥接方式：
+
+| 模式 | 做法 | 失败时 | 边界 |
+| --- | --- | --- | --- |
+| Outbox | 状态变更与待发送记录同事务写入本地库，中继器异步投递，带同一幂等键 | 崩溃后重发，由下游按幂等键去重 | 要求下游支持去重；中继器至少一次 |
+| Saga | 把流程拆成局部事务，失败时执行补偿动作 | 调用语义补偿（撤销预留、退款、撤回草稿） | 补偿不是回滚；不可逆动作应尽量排后 |
+
+例如退款流程可以“先写任务状态与 outbox 行，再由中继器调用支付 API”，而不是在模型回合里直接调用。Saga 的补偿动作自身也必须幂等；已发送的邮件无法真正撤销，所以应把不可逆步骤放在最后，并在其前设置验证与审批。
+
+## 确定性重放约束
+
+持久执行引擎通过重放事件历史重建工作流状态。重放要求工作流代码对同一历史产生相同决策，因此时间、随机数、UUID、网络调用与无序集合遍历都必须通过引擎命令记录：首次执行产生事件，重放时读回事件而不重做副作用。对 Agent 而言，**模型调用是非确定性外部调用**，必须作为记录事件保存，重放时不能再次采样。
+
+<Compare caption="重放时的两个位置">
+
+<CompareSide title="再调用一次模型">
+
+重放时重新请求模型。成本高、结果可能不同，状态与历史分叉；同一轨迹无法解释，实验也无法复现。
+
+</CompareSide>
+
+<CompareSide title="重放记录事件">
+
+模型响应、工具结果、审批决定都从事件日志读回；只有新的决策点才调用模型。重放可复现，但要求事件完整、schema 稳定，且代码变更不能改变旧历史的解释。
+
+</CompareSide>
+
+</Compare>
+
+由引擎托管的持久执行（如 Temporal 一类产品文档）通常要求工作流代码保持确定性，并用版本 API 或补丁标记处理变更；这类产品文档属于 2025–2026 的工程实践，不是数学保证。
+
+## 事件 schema 演进与旧任务恢复
+
+旧任务可能在数天后恢复，读到的仍是旧事件；因此事件一旦写入就视为**不可变事实**。兼容演进遵循 expand-contract：
+
+| 变更 | 兼容性 | 做法 |
+| --- | --- | --- |
+| 新增可选字段 | 通常向后兼容 | 提供默认值，旧事件仍可读 |
+| 字段改名或改语义 | 破坏性 | 新事件类型或版本，读时适配（upcaster），旧路径并行 |
+| 删除字段 | 破坏性 | 先停止读取，drain 旧任务后再删 |
+| 收紧校验 | 可能破坏 | 只对新写入启用，旧事件走兼容读取 |
+
+此外，工作流定义要按任务版本固定：新代码不能假设所有在途任务都能理解新分支。上线前用真实旧事件样本做重放回归，确认新代码能恢复旧任务；变更期间保留旧版本执行器，直到旧任务全部结束。
+
+## 去重窗口与任务生命周期
+
+个人支付接口的去重窗口可能只有小时级，而长时 Agent 可能运行数天并跨多个会话恢复。若在去重记录过期后重试同一动作，下游已无法识别重复。解决办法不是假设窗口无限，而是：把动作账本持久化到自己的存储；恢复时优先查询外部状态（若 API 支持）；为每条动作记录过期时间并在重试前检查；无法确认时升级给人审。这正是“先对账再重试”的含义，详见 [幂等与对账](/guides/agent-harness-engineer/idempotency-and-reconciliation/) 与 [状态、事件与转移](/guides/agent-harness-engineer/state-and-events/)。
+
+<Warning title="引擎语义不等于副作用语义">
+
+- **“用了持久执行引擎就 exactly-once”。** 引擎保证的是工作流状态与重放，外部 API 的重复副作用仍要靠幂等键、去重窗口或查询对账。
+- **重启后沿用旧 worker 的锁。** 没有单调令牌的锁在暂停与分区下会产生脑裂写。
+- **把 saga 补偿当数据库回滚。** 补偿是业务动作，可能失败、需要审批，也可能不完整。
+- **事件字段原地改名。** 旧历史无法解释，重放会分叉。
+
+</Warning>
+
+<Reflection>
+1. 一个任务的去重窗口是 24 小时，但最长恢复延迟是 72 小时。你会如何重设计动作账本与恢复流程？
+2. 为什么 fencing token 必须由数据存储校验，而不能只在 worker 启动时检查一次？
+3. 当工作流代码新增一个分支时，如何验证在途旧任务不会在重放时走错路径？
+</Reflection>
+
+<Exercise title="给持久执行器补上 fencing 与 outbox" level="专家" time="50 分钟">
+为一个“创建退款并发送通知”的持久任务写设计说明：
+
+- 画出事件日志、outbox 表、中继器与外部支付系统的边界，标出每一处可能的崩溃窗口；
+- 写出 fencing 写入的 SQL 条件与旧 worker 被拒绝后的处理分支；
+- 定义两条事件 schema 的兼容变更并给出旧事件重放测试样例；
+- 说明当支付去重窗口过期而任务恢复时，如何查询、补偿或升级。
+</Exercise>
+
+<FurtherReading>
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：检查点、未决动作与重试租约。
+- [检查点与事件日志](unit:agt.harness.recovery.checkpoint)：事件溯源、重放与版本迁移。
+- [并发控制、一致性边界与恢复](unit:agt.infra.persistence.consistency-recovery)：事务边界与恢复语义。
+- [How to do distributed locking](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)：fencing token 的经典论证。
+- [Temporal Documentation](https://docs.temporal.io/)：持久执行、工作流历史与版本化实践。
+</FurtherReading>

@@ -1,0 +1,147 @@
+---
+title: 稳定的 Harness 平台契约：会话、事件、环境与凭证
+summary: Harness 平台真正需要长期稳定的是原语与语义，而不是某个模型或框架：以 agent、session、environment、vault、approval 与 event stream 为中心，设计幂等、可续流、可取消、可版本化与多租户的 API 契约。
+updated: 2026-12-28
+atoms:
+  - app.product.api.agent-events
+  - app.product.api.protocol
+  - agt.harness.eval.cost-observability
+  - agt.infra.observability.audit
+outcomes:
+  - 定义 Agent 平台的核心资源、状态机与不变量
+  - 设计幂等命令、事件续流、取消与恢复的 API 语义
+  - 制定版本兼容、弃用与多租户审计策略
+---
+
+<Insight>
+模型、提示词、工具和框架都会变。**平台契约要稳定的是资源、状态机与保证**：会话如何创建、事件如何续传、取消意味着什么、凭证以何种引用出现、审批如何留痕。把这些定义清楚，底层模型或编排框架更换时，调用方无需重写。
+</Insight>
+
+## 什么应该稳定，什么可以变化
+
+Harness 产品里，“agent 定义、会话、环境、凭证、审批、事件流”是用户可以理解与组合的对象；模型快照、路由器、队列、worker、框架版本都是实现细节。稳定的契约应把这两层分开：
+
+| 原语 | 作用 | 核心不变量 |
+| --- | --- | --- |
+| Agent 定义 | 可版本化的配置：提示、工具、模型策略、限额 | 发布后不可变，旧会话固定到旧版本 |
+| Session | 一次任务或对话的执行实例 | 状态机合法、终态不可逆、事件单调递增 |
+| Environment | 沙箱/工作区/文件系统 | 隔离、租户归属、可快照或重置 |
+| Vault | 凭证与密钥引用 | API 只返回引用，不返回明文 |
+| Approval | 高风险动作的人工决定 | 有范围、有期限、可审计、可撤销 |
+| Event stream | 状态变化的追加式日志 | 有序、可重放、可续传、带版本 |
+
+<AtomRef id="app.product.api.agent-events" /> 的核心不是“发消息接口”，而是**异步任务的事件日志与恢复语义**。调用方订阅事件获取进度，也可在断线后按游标续传；模型与工具调用只是产生事件的原因。
+
+## 状态机就是 API
+
+资源状态必须可枚举、转移受约束，并与事件一一对应。下面是一个简化的会话状态机（**示意**）：
+
+```mermaid
+stateDiagram-v2
+    [*] --> queued
+    queued --> running
+    running --> waiting_approval
+    waiting_approval --> running
+    running --> paused
+    paused --> running
+    running --> cancelling
+    cancelling --> cancelled
+    running --> succeeded
+    running --> failed
+```
+
+外部只通过命令触发转移：`create`、`send_input`、`approve`、`reject`、`pause`、`resume`、`cancel`。命令的对象是资源 ID 加幂等键；查询返回当前状态、版本号与最后事件序号。**不要把“内部 worker 状态”直接暴露成 API**，也不要允许从终态复活一个会话；新的用户输入应创建新会话或显式的新尝试。状态机设计原则见 [Agentic Loop](/guides/agent-harness-engineer/agentic-loop/)。
+
+## 幂等、流式与续传
+
+创建、发送、取消、审批都要幂等。调用方生成幂等键，服务端把它与结果绑定：
+
+```http
+POST /v1/sessions
+Idempotency-Key: 3f6a1c2e-8d4b-4f0e-9a11-7c2b5e9d
+Content-Type: application/json
+
+{"agent": "refund-agent@2026-12-01", "input": {"ticket_id": "T-1024"}}
+```
+
+同一键重复提交返回同一会话 ID 与同一结果；不同请求体复用同一键则应报冲突。HTTP 方法语义可参考 [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html)，其幂等性约定与支付 API 的幂等键实践（如 Stripe 文档）是成熟基础；幂等键与崩溃窗口见 [至少一次、幂等与未知结果](/guides/agent-harness-engineer/idempotency-and-delivery/)。
+
+事件流建议使用 SSE 或 WebSocket，事件带单调序号、类型、schema 版本与时间戳；客户端以 `after` 游标或标准 `Last-Event-ID` 续传：
+
+```http
+GET /v1/sessions/ses_123/events?after=41
+Accept: text/event-stream
+```
+
+传输是至少一次投递，客户端按事件 ID 去重；服务端可从事件日志重放，必要时用快照加速新订阅者。**事件类型只会新增，不会改变旧类型的语义**；客户端遇到未知类型应忽略而不是崩溃。大产物放对象存储，事件中只放引用与校验和。
+
+## 取消语义：请求不是结果
+
+取消是异步命令：服务端返回 `202 Accepted` 与 `cancelling` 状态，随后传播到子 Agent、工具与沙箱，最终落到 `cancelled`。已经发出的外部副作用无法被“取消”，必须进入结果未知—对账流程；取消本身也应幂等，重复调用不会产生第二次清理。
+
+<Compare caption="断开连接与取消任务">
+
+<CompareSide title="断开事件流">
+
+客户端停止接收或网络中断。任务默认应继续运行，调用方可稍后按游标续传；只有显式的取消命令才改变任务状态。
+
+</CompareSide>
+
+<CompareSide title="调用取消命令">
+
+进入 `cancelling`，停止调度新步骤，取消未开始的工具调用，处理已发出的未决动作，并在清理完成后进入终态。取消是否成功需要查询事件确认。
+
+</CompareSide>
+
+</Compare>
+
+## 版本、兼容与弃用
+
+兼容策略应写成制度而不是口头约定：
+
+1. **只做加法**：新增可选字段、事件类型、能力；不重命名字段，不复用旧字段表达新含义。
+2. **显式版本**：API 用日期或主版本标识；事件带 `schema_version`；Agent 定义与模型快照固定版本，支持旧会话按原配置恢复。
+3. **读取宽容、写入严格**：读端忽略未知字段，写端按 schema 校验；用 expand-contract 迁移。
+4. **可预告的弃用**：提前公布时间表，在响应头与文档标出弃用与截止日期，保留至少一个迁移窗口并监控旧客户端占比。
+5. **兼容矩阵与契约测试**：维护 SDK、协议版本、事件版本与模型快照的组合测试，防止“次要升级”破坏旧调用方。
+
+## 多租户、审计与成本
+
+每个资源、事件、幂等键与日志都必须带租户作用域；授权检查在服务器端完成，不能依赖调用方传入的 tenant 字段。事件应携带成本与追踪字段（token 用量、工具费用、沙箱时长、trace ID），让 [可观测性与成本](/guides/agent-harness-engineer/cost-and-capacity/) 可以在会话、租户与任务类型上聚合。审批、凭证引用、权限拒绝与取消都应写入不可篡改审计日志，并支持按租户留存与删除策略。
+
+<Warning>
+
+- **把 worker、队列、模型名暴露为资源 ID。** 实现一换，客户端全部失效。
+- **断线即取消。** 移动网络抖动会杀掉长任务；取消必须是显式且幂等的命令。
+- **事件字段原地改义。** 老客户端与重放都会解释错，应按新事件类型或版本演进。
+- **在多租户间复用幂等键或缓存。** 必须按租户隔离键空间并做越权校验。
+- **把长期密钥放进会话输入。** Vault 只应返回短期引用，明文永不进入模型上下文或事件日志。
+
+</Warning>
+
+契约的稳定性最终服务于 [版本与灰度发布](/guides/agent-harness-engineer/versioning-and-rollout/) 与 [生产可观测性](/guides/agent-harness-engineer/production-observability/)：只有当状态、事件与资源语义不变，模型升级和框架替换才是一次可回滚的内部改动。
+
+<Reflection>
+1. 为什么“会话状态机”和“事件流”比“模型调用接口”更值得作为长期契约固定下来？
+2. 客户端断线后重连，如何区分“继续接收已有任务”和“重新提交一次输入”？API 需要哪些字段？
+3. 一个字段需要改变含义时，你会如何设计新旧版本共存、迁移和旧会话恢复？
+
+</Reflection>
+
+<Exercise title="设计会话与事件 API 的最小契约" level="专家" time="45 分钟">
+为托管 Agent 平台写一页 API 契约草案：
+
+- 定义 Agent、Session、Environment、Vault、Approval、Event 六个资源的字段与不变量；
+- 画出 Session 状态机，并列出每个命令的幂等键作用域与返回语义；
+- 设计事件续传（游标、去重、重放）与取消传播的协议；
+- 列出 3 个向后兼容变更与 2 个必须升主版本的破坏性变更，并写出弃用流程。
+</Exercise>
+
+<FurtherReading>
+- [Agent 任务事件流、取消与异步恢复](unit:app.product.api.agent-events)：会话事件、取消与续传语义。
+- [消息、工具与多模态请求协议](unit:app.product.api.protocol)：请求与消息结构设计。
+- [成本、追踪与可观测性](unit:agt.harness.eval.cost-observability)：会话与事件中的成本归集。
+- [审计日志、脱敏与合规留存](unit:agt.infra.observability.audit)：不可篡改审计与留存。
+- [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110.html)：方法幂等性与 HTTP 语义。
+- [Idempotent requests](https://docs.stripe.com/api/idempotent_requests)：幂等键的 API 设计实践。
+</FurtherReading>

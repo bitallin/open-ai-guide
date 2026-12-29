@@ -1,0 +1,152 @@
+---
+title: 状态、事件与转移：状态机的最小语言
+summary: 用状态、事件、守卫与不变量描述 Agent 的执行；理解事件日志为什么能支撑审计、重放与恢复，以及“消息数组”为什么不是状态。
+updated: 2026-12-28
+atoms:
+  - agt.harness.loop.state-machine
+  - agt.infra.persistence.event-log
+  - agt.infra.persistence.state-model
+outcomes:
+  - 写出带事件、守卫与不变量的状态转移表
+  - 解释事件日志与状态快照的关系，以及确定性重放成立的条件
+  - 识别“消息数组当状态”带来的审计与恢复问题
+---
+
+<Insight>
+**状态是“系统现在处于哪里”，事件是“发生过什么”，转移是“给定当前状态与事件，下一步去哪里”。** 把这三者分开，执行过程才能被审计、测试与恢复。
+</Insight>
+
+## 为什么不是“消息数组”
+
+一个直观的 Agent 实现把对话历史 `messages = [...]` 当作全部状态：每次把整个数组发给模型，模型输出下一步。演示阶段它足够好用，但在长任务中会同时丢失三样东西：
+
+1. **当前阶段不可见**：你无法回答“任务是在等待审批、等待重试，还是已经验证完成？”
+2. **非法转移不受约束**：模型可以在“等待审批”时直接再次调用工具，也可以刚失败就回到初始状态。
+3. **状态无法独立恢复与测试**：状态躲在几十条消息的语义里，恢复要靠重放整段对话，测试要靠重跑模型。
+
+状态机把这些问题显式化。<Term term="状态机" def="由有限状态、事件、守卫条件与转移组成的控制模型；给定当前状态与事件，合法的下一步是确定且可审计的。" atom="agt.harness.loop.state-machine" /> 不要求系统变得死板，而是要求**所有可能的分支都被命名**。
+
+```mermaid
+stateDiagram-v2
+    [*] --> Ready
+    Ready --> CallingModel: 组装上下文
+    CallingModel --> Routing: 收到模型响应
+    Routing --> Executing: 合法工具调用
+    Routing --> Verifying: 无工具调用
+    Routing --> Ready: 参数非法（回填错误）
+    Executing --> Ready: 观测已记录
+    Executing --> WaitingApproval: 高风险动作
+    WaitingApproval --> Executing: 批准
+    WaitingApproval --> Ready: 拒绝
+    Executing --> Reconciling: 结果未知
+    Reconciling --> Ready: 已确认
+    Verifying --> Done: 验证通过
+    Verifying --> Ready: 可修正失败
+    Verifying --> Escalated: 无法验证或预算耗尽
+    Done --> [*]
+    Escalated --> [*]
+```
+
+## 状态机最小的五件套
+
+| 构件 | 回答的问题 | 例子 |
+| --- | --- | --- |
+| 状态（State） | 系统现在在哪 | `Ready`、`WaitingApproval`、`Reconciling` |
+| 事件（Event） | 刚刚发生了什么 | `model_responded`、`approval_granted`、`tool_timeout` |
+| 守卫（Guard） | 这个转移在什么条件下允许 | `budget_remaining > 0 and schema_valid` |
+| 动作（Action） | 转移时系统做什么 | 写日志、发工具请求、记录检查点 |
+| 不变量（Invariant） | 任何合法状态都必须满足什么 | “同一动作 ID 最多产生一次副作用” |
+
+守卫与不变量特别容易被忽略。守卫约束**单次转移**；不变量约束**所有状态**。例如“未审批的动作不能执行”是一个守卫，“已确认成功的动作不会被再次提交”是一条跨状态的不变量。
+
+<Example title="退款任务的转移表">
+| 当前状态 | 事件 | 守卫 | 下一状态 | 动作 |
+| --- | --- | --- | --- | --- |
+| Ready | 模型返回工具调用 | schema 合法且已授权 | Executing | 记录动作意图 |
+| Ready | 模型返回工具调用 | 未授权或高风险 | WaitingApproval | 写审批请求 |
+| Executing | 工具成功 | 返回状态明确为成功 | Ready | 追加结果事件 |
+| Executing | 工具超时 / 连接中断 | 动作可能有副作用 | Reconciling | 生成对账任务 |
+| Executing | 可重试失败 | 重试预算未用完 | Ready | 记录退避时间 |
+| WaitingApproval | 人工拒绝 | — | Ready | 回填拒绝原因 |
+| Verifying | 终态断言通过 | 订单已退款且次数为 1 | Done | 写验证证据 |
+
+这张表可以直接变成代码与测试用例：每一行都应该有一个测试，说明“给定状态与事件，转移去哪里，以及哪些条件会阻止转移”。
+</Example>
+
+## 事件：发生过的事实
+
+<AtomRef id="agt.infra.persistence.event-log" /> 把系统记录为一组只追加的事件，而不是不断覆盖的“当前状态”。在 Agent 场景中，事件通常包括：
+
+- `context_built`：本次装配了哪些区块、token 数、被省略了什么；
+- `model_called`：模型版本、输入输出 token、响应摘要；
+- `action_intent` / `action_result`：动作 ID、参数、幂等键、结果或未知状态；
+- `approval_requested` / `approval_decided`：审批人、理由、展示内容；
+- `verification_passed` / `verification_failed`：验证器与证据。
+
+<AtomRef id="agt.infra.persistence.state-model" /> 给出一个实用关系：
+
+$$
+\text{State}_t = \text{fold}(\text{Checkpoint}_c,\ e_{c+1}, \dots, e_t)
+$$
+
+也就是说，当前状态由最近的检查点和之后的事件折叠得出。检查点让恢复不必从零开始，事件让每次状态变化有据可查。**事件是事实，状态是推导结果**——如果把事件日志写成“状态快照”，你就失去了追溯“为什么变成这样”的能力。
+
+一个最小的事件结构只需要字段清晰、可演进：
+
+```python
+from dataclasses import dataclass
+
+@dataclass
+class Event:
+    seq: int                 # 单调递增序号，审计与对账的锚点
+    type: str                # action_intent / action_result / ...
+    task_id: str
+    ts: str                  # ISO-8601 时间
+    schema_version: int      # 事件结构版本，支持迁移
+    payload: dict            # 事件特有字段
+    trace_id: str            # 关联到轨迹与 span
+```
+
+<Note>
+事件日志的写入必须是**只追加**的：进程只能追加新事件，不能改写历史。修正错误要通过新事件（例如 `action_corrected`）表达，否则审计与重放都会失去可信度。
+</Note>
+
+## 确定性重放与它的前提
+
+“重放”不是“再调用一次模型”。真正可用的重放依赖两个条件：
+
+1. **外部调用被记录为事件**：模型响应、工具结果、审批决定都是已发生的事件；重放时读取记录，而不是重新请求外部世界。
+2. **状态转换函数确定**：除事件负载外，不读取会变化的时钟、随机数或外部状态；必要时把它们作为事件的一部分记录下来。
+
+满足这两条，重放就能复现同样的状态轨迹，用于测试、审计与故障定位。副作用则必须通过幂等与对账保护：**重放可以重新计算状态，但不能重新产生真实副作用**。
+
+<Warning title="三个常见混淆">
+- **把“状态存进数据库”当事件溯源。** 如果只保存最后一行状态、没有事件与序号，就无法回答“何时、因何变化”，也无法增量恢复。
+- **在事件里保存敏感明文。** 事件会被长期保留、复制到可观测系统；凭证、完整个人数据应引用外部存储或脱敏。
+- **让事件结构永久不变。** 事件日志一旦写入就要长期可读，必须带 `schema_version` 与迁移策略；否则一次字段改名就会让旧任务无法恢复。
+</Warning>
+
+<Reflection>
+1. 把“等待审批”只记录成一条对话消息，会失去哪些能力？请从测试、恢复与审计三个角度回答。
+2. 为什么“重放”不能重新调用模型和工具？如果确实需要重新调用，应该怎样与重放区分？
+3. 设计一条针对“同一动作最多一次副作用”的不变量，并说明它需要在哪个数据存储上做原子检查。
+</Reflection>
+
+<Exercise title="为一个任务画出状态与事件" level="入门" time="30 分钟">
+选一个包含“只读查询 → 人工审批 → 写操作 → 验证”的任务，完成：
+
+- 一张转移表（状态、事件、守卫、动作、下一状态）；
+- 至少三条不变量；
+- 三类事件的最小 payload 设计（意图、结果、验证）；
+- 一个测试用例清单：每个非法转移各一条。
+
+不需要写完整代码；重点是把隐含在消息里的状态全部显式化。
+</Exercise>
+
+<FurtherReading>
+- [Agent Loop 与状态机](topic:agt.harness.loop)：循环、状态转移、副作用与预算控制。
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：事件日志、检查点与幂等恢复。
+- [事件日志与状态模型](unit:agt.infra.persistence.event-log)：事件溯源、快照与重放的工程细节。
+- [LangGraph Persistence](https://docs.langchain.com/oss/python/langgraph/persistence)：用图与检查点表达带环控制流。
+- [Temporal Documentation](https://docs.temporal.io/)：持久执行引擎如何管理工作流状态。
+</FurtherReading>

@@ -1,0 +1,156 @@
+---
+title: 幂等键、未决动作与对账
+summary: 结果未知是恢复里最难的状态。设计动作意图日志、未决动作状态机、查询/补偿/升级路径与周期性对账，让“可能已经发生”的副作用有确定答案。
+updated: 2026-12-28
+atoms:
+  - agt.harness.recovery.idempotency
+  - agt.harness.recovery.pending-actions
+  - agt.harness.recovery.retry-lease
+outcomes:
+  - 设计动作意图日志与未决动作状态机
+  - 为“无查询接口”的下游选择幂等重试、补偿或升级
+  - 建立对账任务与可观测指标
+---
+
+<Insight>
+对于可能已经生效的写操作，**唯一安全的默认是“先查清楚”，而不是“再试一次”**。对账不是异常处理，而是持久执行系统的一等公民：它把“不知道”变成“已确认”。
+</Insight>
+
+## 动作账本：恢复所需的最小事实
+
+“至少一次投递 + 幂等”在工程上需要一个地方记录意图与结果。这个账本通常与事件日志一起，但需要可查询的状态视角：
+
+```text
+action_id: rf_812
+idempotency_key: tenant_t42:issue_refund:ord_1024:rf_812
+tool: issue_refund
+args_digest: sha256:...
+args_ref: artifact://actions/rf_812/args.json   # 完整参数，受控访问
+side_effect: irreversible
+status: outcome_unknown
+attempts: 1
+dispatched_at: 2026-12-28T10:03:17Z
+last_query_at: 2026-12-28T10:03:48Z
+lease: worker-7 / fencing: 41
+trace_id: tr_...
+```
+
+<AtomRef id="agt.harness.recovery.pending-actions" /> 把“意图已记录但结果未确认”的动作称为**未决动作（pending action）**。它不是错误，而是恢复流程必须处理的状态。
+
+| 字段 | 为什么必须有 |
+| --- | --- |
+| 稳定 `action_id` | 跨重试、崩溃、恢复识别同一逻辑动作 |
+| 幂等键 | 让下游或网关能去重并返回一致结果 |
+| 参数摘要与引用 | 审计与对账；不必把敏感明文放进高频查询 |
+| 副作用等级 | 决定是否允许自动重试、是否需要审批/补偿 |
+| 状态与尝试次数 | 恢复时知道走到了哪里 |
+| 租约/fencing | 防止两个 worker 并发推进同一动作 |
+| 查询/补偿接口信息 | 对账时知道调用哪个工具 |
+
+## 未决动作状态机
+
+```mermaid
+stateDiagram-v2
+    [*] --> Intended: 校验通过，写入意图
+    Intended --> Dispatched: 发出请求（带幂等键）
+    Dispatched --> ConfirmedSuccess: 明确成功
+    Dispatched --> ConfirmedFailure: 明确失败且未生效
+    Dispatched --> Unknown: 超时 / 断连 / 崩溃
+    Unknown --> Querying: 调用查询接口
+    Querying --> ConfirmedSuccess: 查到已执行
+    Querying --> ConfirmedFailure: 查到未执行
+    Querying --> Escalated: 查询不可用/仍不确定
+    ConfirmedFailure --> Retrying: 可重试且预算允许
+    Retrying --> Dispatched: 同一幂等键重发
+    ConfirmedSuccess --> Compensating: 任务需要回滚
+    Compensating --> Closed: 补偿确认
+    ConfirmedFailure --> Closed
+    Escalated --> Closed: 人工处理
+```
+
+这张状态机里有两个容易做错的地方：
+
+1. **`Unknown → Querying` 之前不能重发。** 只有确认“未执行”或“下游幂等保证同一键只执行一次”时，才能回到 `Dispatched`。
+2. **`ConfirmedSuccess → Compensating` 也有风险。** 补偿动作本身可能失败或重复，需要独立的幂等键与确认。
+
+## 当下游既不幂等也不可查询
+
+这是最棘手的现实情况。可按代价从低到高选择：
+
+<Compare caption="下游能力不足时的分层策略">
+<CompareSide title="尽力而为的工程手段">
+
+- 在网关层用业务唯一约束（如 `order_id + action_type + 尝试周期`）做 insert-if-absent；
+- 用查询类 API 间接判断（订单状态、通知记录、流水）；
+- 把动作拆分：先写一个可唯一识别的“操作记录”，再触发外部副作用，并让下游读取该记录；
+- 设计可逆路径：保留短窗口内的撤销/退款接口，超时后转人工。
+
+</CompareSide>
+<CompareSide title="明确升级，而不是继续猜">
+
+如果确实无法查询、无法去重、无法补偿，就把这类动作标为“高风险不可自动恢复”。执行前必须审批，超时后一律进入人工对账；**禁止自动重试**。这不是失败，而是诚实的设计。
+</CompareSide>
+</Compare>
+
+<Example title="对账函数做什么">
+```python
+def reconcile_action(action, gateway):
+    """返回新的动作状态；只做只读查询，不产生副作用。"""
+    if action.tool not in gateway.supports_query:
+        return "escalated" if action.status == "unknown" else action.status
+
+    result = gateway.query(action.action_id, timeout=5)
+    if result.state == "succeeded":
+        return "confirmed_success"
+    if result.state == "not_found":
+        # 下游保证：查询语义是强一致的，未找到即未执行
+        return "confirmed_failure" if action.attempts < MAX_ATTEMPTS else "escalated"
+    if result.state == "failed":
+        return "confirmed_failure"
+    return "unknown"  # 查询本身超时/不可用：不要重发，下次再查或升级
+```
+对账任务由恢复入口、定时清扫器（sweeper）与超时回调触发；每次只做只读查询，结果写成 `reconciliation_result` 事件，并关联原来的 `action_id`。
+</Example>
+
+## 周期性对账与指标
+
+长时系统里，未决动作可能来自多个来源：超时、进程崩溃、人工审批超时、下游失去响应。一个持续运行的对账器（sweeper）定期扫描超过阈值的未决动作：
+
+- **按年龄分层**：5 分钟内重查、1 小时后升级、24 小时人工处理；
+- **只读与限速**：对账查询本身不给下游造成二次压力；
+- **指标**：未决动作数量、最老未决年龄、自动对账成功率、自动重试避免的重复次数、人工升级率；
+- **审计**：每次查询结果与决策都要可追溯。
+
+<Warning title="五个对账陷阱">
+- **重试时换幂等键。** 这会把“同一次动作”变成“新动作”，幂等失效；键必须来自意图并持久化。
+- **把查询超时当成“未执行”。** 查询本身也可能超时；把它当作确定失败会导致重复副作用。
+- **补偿动作没有幂等保护。** 补偿同样可能重复或部分失败；需要独立意图与确认。
+- **把“结果未知”当异常日志。** 它应该进入持久状态并有人/任务负责处理，而不是只打一条 error。
+- **超时设置过短导致制造未知。** 下游本来 20 秒正常完成，你把超时设成 5 秒，等于主动制造大量未决动作。
+</Warning>
+
+<Reflection>
+1. 为什么“未知 → 查询 → 确认未执行 → 重试”必须比“未知 → 直接重试”更安全？如果查询接口也不可用呢？
+2. 补偿动作如何避免自己成为新的重复副作用来源？
+3. 未决动作积压会怎样影响成本与用户体验？你会设计哪些指标发现它？
+
+</Reflection>
+
+<Exercise title="为批量通知设计部分成功恢复" level="进阶" time="40 分钟">
+一个工具向 100 个收件人发送通知，接口只支持单个发送，且没有查询接口。
+
+请设计：
+
+- 批次与每个收件人的动作 ID、幂等键；
+- 部分成功（已发 37 人）后崩溃的恢复流程；
+- 下游没有查询接口时，如何避免给已发送的人再发一次；
+- 补偿/撤回策略与“未发的人”的重试策略；
+- 4 个指标与 2 条故障注入测试。
+</Exercise>
+
+<FurtherReading>
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：幂等、未决动作、租约与持久故障。
+- [至少一次、幂等与未知结果](/guides/agent-harness-engineer/idempotency-and-delivery/)：投递语义与崩溃窗口。
+- [Idempotent requests（Stripe API）](https://docs.stripe.com/api/idempotent_requests)：幂等键接口实践。
+- [Temporal Documentation](https://docs.temporal.io/)：活动重试与工作流恢复。
+</FurtherReading>

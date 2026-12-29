@@ -1,0 +1,133 @@
+---
+title: 轨迹、Trace 与遥测语义
+summary: 为 Agent 的运行建立可检索、可重放、可归因的证据结构：任务、尝试、span、事件与工件如何关联，记录哪些字段，如何采样、脱敏与控制成本。
+updated: 2026-12-28
+atoms:
+  - agt.harness.eval.cost-observability
+  - agt.harness.eval.trajectory
+  - agt.infra.observability.tracing
+  - agt.infra.observability.genai-telemetry
+outcomes:
+  - 设计一个覆盖模型、工具、沙箱、审批与子代理的 trace 结构
+  - 决定哪些字段必须记录、哪些必须脱敏或只存引用
+  - 在采样、隐私与归因需求之间做取舍
+---
+
+<Insight>
+一次 Agent 运行的证据不是一个最终答案，而是**一条从输入到终态的因果链**。Trace 是这条链的骨架：没有它，你只能看到症状；有了它，才能定位首错、比较版本、复现问题。
+</Insight>
+
+## Trace 的结构：任务、尝试与 span
+
+<AtomRef id="agt.infra.observability.tracing" /> 通常把一次请求表示为一棵 span 树：根 span 覆盖整个任务，子 span 表示模型调用、工具调用、检索、沙箱执行、审批等待、验证与子代理。Agent 场景需要在标准结构上再加两个层次：
+
+- **任务（task）**：一个用户目标及其契约；可能跨多次尝试与多个会话；
+- **尝试（attempt）**：同一任务的第 k 次执行；有独立的模型版本、预算与轨迹。
+
+```text
+trace: task_id=refund-2026-0412, attempt=1
+├─ span: context.build         tokens=18,420  blocks=6  dropped=["old_log"]
+├─ span: model.call            model=m3.2@sha  in=18,420 out=312  cost=...
+├─ span: tool.call             tool=get_order  status=ok  latency=180ms
+├─ span: tool.call             tool=issue_refund  status=outcome_unknown
+│   └─ event: action_intent    action_id=rf_812  idem_key=...
+├─ span: reconcile             action_id=rf_812  result=succeeded
+├─ span: model.call            ...
+├─ span: verifier.run          checks=3  ok=true  evidence=artifact://...
+└─ outcome: done               cost_total=...  latency_ms=...
+```
+
+<AtomRef id="agt.harness.eval.trajectory" /> 讲的<strong>轨迹</strong>更强调“模型看到了什么、决定了什么、动作与观察是什么”的顺序；<strong>trace</strong> 是承载它的可观测结构；<strong>事件日志</strong>是持久化的事实来源。三者应通过 `trace_id`、`task_id`、`seq`、`action_id` 关联，而不是各存一份互相对不上的副本。
+
+## 每个 span 记录什么
+
+以模型调用 span 与工具调用 span 为例：
+
+| 字段组 | 模型调用 | 工具调用 | 备注 |
+| --- | --- | --- | --- |
+| 标识 | `span_id`、`parent_id`、`trace_id` | 同左 + `action_id` | 因果链与对账锚点 |
+| 版本 | 模型快照、提示版本、Harness 版本 | 工具版本、schema 哈希 | 否则无法比较与回放 |
+| 输入 | 上下文摘要、token 数、区块清单 | 参数摘要或引用、幂等键 | 不默认存原文中的敏感内容 |
+| 输出 | 响应摘要/引用、工具调用列表 | 结果摘要/引用、错误码 | 大对象存工件，存引用 |
+| 指标 | 输入/输出/缓存 token、成本、延迟 | 延迟、重试次数、是否截断 | 支持成本归因 |
+| 安全 | 策略决定、taint 标记 | 权限范围、审批 ID、沙箱配置 | 安全审计与回归 |
+| 结果 | 成功/失败/未知、重试序号 | success / retryable / outcome_unknown | 恢复与归因 |
+
+<AtomRef id="agt.infra.observability.genai-telemetry" /> 提供了生成式 AI 的语义约定，例如模型请求与响应的标准属性、token 用量、操作名等（具体属性名随规范演进，应以所用版本的 OpenTelemetry 约定为准）。使用标准约定的好处是能与既有 APM/追踪系统对接；Harness 还需要自定义少量属性（如 `harness.version`、`action_id`、`approval_id`、`budget.remaining`）来补齐 Agent 特有的语义。
+
+<Example title="一个工具 span 的最小 JSON">
+```json
+{
+  "trace_id": "tr_8f2a",
+  "span_id": "sp_91",
+  "parent_id": "sp_00",
+  "name": "tool.issue_refund",
+  "start_time": "2026-12-28T10:03:17.412Z",
+  "duration_ms": 15012,
+  "attributes": {
+    "task.id": "refund-2026-0412",
+    "action.id": "rf_812",
+    "tool.name": "issue_refund",
+    "tool.version": "1.4.0",
+    "tool.side_effect": "irreversible",
+    "policy.decision": "approved",
+    "approval.id": "apr_778",
+    "idempotency.key_hash": "sha256:ab12...",
+    "result.status": "outcome_unknown",
+    "error.code": "timeout",
+    "retry.attempt": 1,
+    "harness.version": "h-2.7.1",
+    "model.snapshot": "m3.2@sha256:..."
+  },
+  "links": [{ "trace_id": "tr_8f2a", "span_id": "sp_70", "relation": "action_intent" }]
+}
+```
+这段记录说明：哪个任务、哪个动作、用了什么工具版本、有没有审批、结果为什么是未知。它不需要保存完整参数或模型原文——那些由 `action_id` 指向受控存储。
+</Example>
+
+## 从“记录什么”到“怎么采、存多久”
+
+可观测数据量与成本很快会失控，尤其当 prompt/context 很长时。策略要点：
+
+- **默认不存完整上下文与原始输出**：存摘要、哈希、token 统计与工件引用；需要调试时按权限从受控存储读取。
+- **失败全采、成功采样**：用尾采样（tail-based sampling）保留所有失败、安全事件与未知结果；成功样本按比例采样，但保留统计口径所需的计数。
+- **脱敏优先于存储**：邮箱、手机号、身份证、卡号在进入任何日志/追踪前脱敏或哈希；凭证一律不记录。
+- **分层保留**：已发布任务的事件日志按合规策略长期保留（摘要/元数据），调试级上下文只保留短周期。
+- **权限隔离**：trace 查询有访问控制；租户间隔离；导出需审批。
+
+<Callout type="important" title="Trace 是证据，不是仪表盘截图">
+一个可用的 trace 必须能回答：模型当时看到什么、调用了什么、授权/审批如何、外部结果是什么、谁执行了验证。缺少任何一项，归因就只能靠猜。
+</Callout>
+
+<Warning title="五个遥测陷阱">
+- **把完整 prompt 与工具输出全量落盘。** 其中可能包含用户隐私、凭证、恶意内容；日志系统成为新的泄露面。
+- **只对成功请求采样。** 失败与未知结果才是最需要证据的，却最容易被采样丢弃。
+- **没有版本信息。** 不知道模型快照、提示/Harness 版本、工具版本，就无法复现和比较。
+- **高基数标签爆炸。** 把完整 URL、文件路径、用户输入当作指标标签会让可观测系统崩溃；高基数放 trace/日志，指标用受控枚举。
+- **依赖模型生成事件摘要。** 摘要可以辅助阅读，但原始事件与确定性字段才是证据。
+</Warning>
+
+<Reflection>
+1. 一个“任务—尝试—span”结构里，为什么任务与尝试要分开？没有这个区分会丢什么信息？
+2. 哪些字段适合存在 trace 中，哪些只应存哈希或引用？请各举两例。
+3. 尾采样如何做到“失败全采”又不至于让存储成本失控？
+
+</Reflection>
+
+<Exercise title="为退款任务设计 trace schema" level="进阶" time="35 分钟">
+为退款工单 Agent 设计一页 trace schema：
+
+- 列出 span 类型（至少包括 context、model、tool、approval、reconcile、verifier）；
+- 为每类 span 指定 4–6 个属性，并标明必填/可选；
+- 定义与事件日志、工件的关联字段；
+- 写出采样策略与脱敏规则；
+- 用一个失败场景（重复退款）写出完整的 span 树与关键属性。
+</Exercise>
+
+<FurtherReading>
+- [Harness 评估与可观测性](topic:agt.harness.eval)：成本、追踪、回归与归因。
+- [可观测性基础设施](/learn/agents/infra/observability/)：追踪、审计与成本。
+- [Semantic Conventions for Generative AI Systems (GenAI)](https://opentelemetry.io/docs/specs/semconv/gen-ai/)：OpenTelemetry 的生成式 AI 语义约定。
+- [LangSmith Observability](https://docs.langchain.com/langsmith/observability)：LLM 应用追踪的产品实践。
+- [TRAIL: Trace Reasoning and Agentic Issue Localization](https://arxiv.org/abs/2505.08638)：轨迹级错误定位研究。
+</FurtherReading>

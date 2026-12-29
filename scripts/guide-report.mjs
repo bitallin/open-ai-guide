@@ -1,0 +1,223 @@
+// Book-level report & quality gate for the Agent Harness Engineer Guide.
+// Usage:
+//   node scripts/guide-report.mjs            # print summary
+//   node scripts/guide-report.mjs --write    # also write output/guide-report.json + guide-coverage.md
+//   node scripts/guide-report.mjs --strict   # exit 1 when structural or content checks fail
+import { readFileSync, writeFileSync, mkdirSync, globSync, existsSync, readdirSync } from 'node:fs'
+import { parse as parseYaml } from 'yaml'
+import {
+  guideBooks,
+  resolveGuideBook,
+  validateGuideManifest,
+  resolveAtom,
+} from '../src/lib/guides.ts'
+
+const ROLE = 'agent-harness-engineer'
+const args = new Set(process.argv.slice(2))
+const write = args.has('--write')
+const strict = args.has('--strict')
+
+const files = globSync(`src/content/guides/${ROLE}/*.mdx`)
+const entries = new Map()
+for (const file of files) {
+  const raw = readFileSync(file, 'utf8')
+  const m = raw.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
+  if (!m) throw new Error('Missing frontmatter: ' + file)
+  const data = parseYaml(m[1])
+  const slug = file.split('/').pop().replace(/\.mdx$/, '')
+  entries.set(slug, {
+    slug,
+    file,
+    data: {
+      title: data.title,
+      summary: data.summary,
+      updated: data.updated instanceof Date ? data.updated.toISOString().slice(0, 10) : String(data.updated),
+      atoms: data.atoms ?? [],
+      outcomes: data.outcomes ?? [],
+      draft: data.draft ?? false,
+    },
+    body: m[2],
+  })
+}
+
+const book = guideBooks.find((b) => b.role === ROLE)
+if (!book) throw new Error('Guide book not found: ' + ROLE)
+const manifestReport = validateGuideManifest([book], new Map([...entries].map(([slug, e]) => [ROLE + '/' + slug, e])))
+const resolved = resolveGuideBook(book, new Map([...entries].map(([slug, e]) => [ROLE + '/' + slug, e])))
+
+const slugSet = new Set(resolved.pages.map((p) => p.slug))
+const requiredComponents = ['Insight', 'Reflection', 'Exercise', 'FurtherReading']
+const componentNames = [
+  'Insight', 'Callout', 'Note', 'Tip', 'Warning', 'Example', 'Compare', 'CompareSide',
+  'Disclosure', 'Reflection', 'Exercise', 'Quote', 'Figure', 'FurtherReading', 'Term', 'AtomRef',
+]
+
+const issues = []
+const warnings = []
+const pages = []
+let totalHan = 0
+let totalText = 0
+const totals = Object.fromEntries(
+  [...componentNames, 'mermaid', 'code', 'table', 'math'].map((k) => [k, 0]),
+)
+
+for (const page of resolved.pages) {
+  const entry = entries.get(page.slug)
+  if (!entry) continue
+  const body = entry.body
+  const han = (body.match(/[一-鿿]/g) || []).length
+  totalHan += han
+  const text = body
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, '')
+  totalText += text.length
+  const counts = {}
+  for (const name of componentNames) {
+    counts[name] = (body.match(new RegExp('<' + name + '(?=[\\s>])', 'g')) || []).length
+    totals[name] += counts[name]
+  }
+  counts.mermaid = (body.match(/```mermaid/g) || []).length
+  counts.code = (body.match(/```(?!mermaid)/g) || []).length
+  counts.table = (body.match(/\n\|[^\n]+\|\n\|\s*---/g) || []).length
+  counts.math = (body.match(/\$\$/g) || []).length / 2
+  for (const k of ['mermaid', 'code', 'table', 'math']) totals[k] += counts[k]
+
+  const pageIssues = []
+  if (entry.data.atoms.length < 2) pageIssues.push('atoms<2')
+  if (entry.data.outcomes.length < 2) pageIssues.push('outcomes<2')
+  if (entry.data.summary.length < 20) pageIssues.push('summary<20')
+  for (const c of requiredComponents) if (counts[c] < 1) pageIssues.push('missing ' + c)
+  if (counts.Warning + counts.Compare < 1) pageIssues.push('missing Warning/Compare')
+  if (han < 1100) pageIssues.push('too short: ' + han)
+  if (counts.Insight > 1) pageIssues.push('multiple Insight')
+  if (han > 2600) warnings.push(`${page.slug}: long page (${han} Han chars)`)
+  for (const a of entry.data.atoms) if (!resolveAtom(a)) pageIssues.push('unknown atom ' + a)
+  for (const m of body.matchAll(/atom="([^"]+)"/g)) if (!resolveAtom(m[1])) pageIssues.push('unknown Term atom ' + m[1])
+  for (const m of body.matchAll(/<AtomRef\s+id="([^"]+)"/g)) if (!resolveAtom(m[1])) pageIssues.push('unknown AtomRef ' + m[1])
+  for (const m of body.matchAll(/\/guides\/agent-harness-engineer\/([a-z0-9-]+)\//g)) {
+    if (!slugSet.has(m[1])) pageIssues.push('broken page link ' + m[1])
+  }
+  for (const m of body.matchAll(/\]\((topic|unit):([a-z0-9.\-]+)/g)) {
+    if (!resolveAtom(m[2])) pageIssues.push('broken atom link ' + m[2])
+  }
+  if (/TODO|TBD|待补正文|Lorem ipsum/.test(body)) pageIssues.push('placeholder text')
+  if (pageIssues.length) issues.push(`${page.slug}: ${pageIssues.join(', ')}`)
+  pages.push({
+    slug: page.slug,
+    part: page.part.title,
+    chapter: page.chapter.title,
+    title: page.title,
+    han,
+    text: text.length,
+    minutes: page.minutes,
+    atoms: page.atoms,
+    outcomes: page.outcomes.length,
+    counts,
+  })
+}
+
+// Capability coverage via atoms → career capability topics
+const model = JSON.parse(readFileSync('src/data/careers/harness-model.json', 'utf8'))
+const capabilityPages = {}
+for (const domain of model.domains) {
+  for (const mod of domain.modules) {
+    for (const cap of mod.capabilities) {
+      const hit = pages
+        .filter((p) => p.atoms.some((a) => cap.topics.some((t) => a === t || a.startsWith(t + '.'))))
+        .map((p) => p.slug)
+      capabilityPages[cap.id] = { title: cap.title, domain: domain.title, pages: hit }
+      if (!hit.length) issues.push(`capability uncovered: ${cap.id} ${cap.title}`)
+    }
+  }
+}
+const careerTopics = [...new Set(model.domains.flatMap((d) => d.modules.flatMap((m) => m.capabilities.flatMap((c) => c.topics))))]
+const coveredTopics = careerTopics.filter((t) =>
+  pages.some((p) => p.atoms.some((a) => a === t || a.startsWith(t + '.'))),
+)
+const interviewDir = 'src/data/careers/harness-interview'
+const interviewQuestions = readdirSync(interviewDir)
+  .filter((f) => f.endsWith('.json') && f !== 'meta.json')
+  .flatMap((f) => JSON.parse(readFileSync(`${interviewDir}/${f}`, 'utf8')).questions ?? [])
+const coveredQuestions = interviewQuestions.filter((q) =>
+  (q.topics ?? []).some(
+    (t) => t && pages.some((p) => p.atoms.some((a) => a === t || a.startsWith(t + '.'))),
+  ),
+)
+const frontier = JSON.parse(readFileSync('src/data/careers/harness-frontier.json', 'utf8'))
+const frontierPages = frontier.frontier.map((rf) => ({
+  id: rf.id,
+  title: rf.title,
+  status: rf.status,
+  pages: pages
+    .filter((p) => p.atoms.some((a) => rf.topics.some((t) => a === t || a.startsWith(t + '.'))))
+    .map((p) => p.slug),
+}))
+for (const rf of frontierPages) if (!rf.pages.length) issues.push(`frontier uncovered: ${rf.id}`)
+
+const summary = {
+  role: ROLE,
+  updated: book.updated,
+  parts: resolved.parts.length,
+  chapters: resolved.parts.reduce((n, p) => n + p.chapters.length, 0),
+  pages: resolved.pages.length,
+  totalHan,
+  totalText,
+  avgHan: Math.round(totalHan / resolved.pages.length),
+  minutes: resolved.pages.reduce((n, p) => n + p.minutes, 0),
+  totals,
+  manifest: manifestReport,
+  capabilities: { total: Object.keys(capabilityPages).length, covered: Object.values(capabilityPages).filter((c) => c.pages.length).length },
+  careerTopics: { total: careerTopics.length, covered: coveredTopics.length },
+  interviewQuestions: { total: interviewQuestions.length, covered: coveredQuestions.length },
+  frontier: { total: frontierPages.length, covered: frontierPages.filter((f) => f.pages.length).length },
+  issues,
+  warnings,
+}
+
+if (write) {
+  mkdirSync('output', { recursive: true })
+  writeFileSync('output/guide-report.json', JSON.stringify({ summary, pages, capabilityPages, frontierPages }, null, 2))
+  const lines = [
+    '# Agent Harness 工程师指南 · 覆盖与质量报告',
+    '',
+    `- 生成时间：${book.updated}`,
+    `- 规模：${summary.parts} 篇 / ${summary.chapters} 章 / ${summary.pages} 页；正文 ${summary.totalHan.toLocaleString()} 个汉字（约 ${summary.minutes} 分钟）`,
+    `- 平均每页：${summary.avgHan} 个汉字`,
+    `- 能力覆盖：${summary.capabilities.covered}/${summary.capabilities.total}（按页面 atoms 与能力主题映射）`,
+    `- 职业主题覆盖：${summary.careerTopics.covered}/${summary.careerTopics.total}（63 个能力主题）`,
+    `- 面试题覆盖：${summary.interviewQuestions.covered}/${summary.interviewQuestions.total}（按题目主题映射到页面 atoms）`,
+    `- 前沿覆盖：${summary.frontier.covered}/${summary.frontier.total}`,
+    `- 结构问题：${issues.length}；提示：${warnings.length}`,
+    '',
+    '## 逐页清单',
+    '',
+    '| # | 篇 | 章 | 页 | slug | 汉字 | atoms | 图 | 代码 | 表 | 公式 |',
+    '| ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+    ...pages.map((p, i) => `| ${i + 1} | ${p.part} | ${p.chapter} | ${p.title} | \`${p.slug}\` | ${p.han} | ${p.atoms.length} | ${p.counts.mermaid} | ${p.counts.code} | ${p.counts.table} | ${p.counts.math} |`),
+    '',
+    '## 40 项能力覆盖',
+    '',
+    '| 能力 | 标题 | 领域 | 覆盖页面数 | 代表页面 |',
+    '| --- | --- | --- | ---: | --- |',
+    ...Object.entries(capabilityPages).map(([id, c]) => `| ${id} | ${c.title} | ${c.domain} | ${c.pages.length} | ${c.pages.slice(0, 3).map((s) => '`' + s + '`').join(' ')} |`),
+    '',
+    '## 10 个研究前沿覆盖',
+    '',
+    '| 编号 | 专题 | 状态 | 覆盖页面数 | 代表页面 |',
+    '| --- | --- | --- | ---: | --- |',
+    ...frontierPages.map((f) => `| ${f.id} | ${f.title} | ${f.status} | ${f.pages.length} | ${f.pages.slice(0, 3).map((s) => '`' + s + '`').join(' ')} |`),
+    '',
+    '## 结构问题与提示',
+    '',
+    ...(issues.length ? issues.map((i) => '- 问题：' + i) : ['- 无结构问题']),
+    ...warnings.map((w) => '- 提示：' + w),
+    '',
+    '> 本报告由 `node scripts/guide-report.mjs --write` 生成；逐页明细、组件计数与能力映射见 `output/guide-report.json`。',
+    '',
+  ]
+  writeFileSync(`docs/careers/${ROLE}/guide-coverage.md`, lines.join('\n'))
+}
+
+console.log(JSON.stringify(summary, null, 2))
+if (strict && (issues.length || manifestReport.errors.length || manifestReport.warnings.length)) process.exit(1)

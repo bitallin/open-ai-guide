@@ -22,6 +22,7 @@ if (manifest && manifest.status === 'published') {
 const firstPage = book?.pages[0]
 const pageData = book ? JSON.stringify(book.pages.map((p) => ({ slug: p.slug, href: p.href, title: p.title }))) : ''
 const totalMinutes = book ? book.pages.reduce((n, p) => n + p.minutes, 0) : 0
+const totalChapters = book ? book.parts.reduce((n, p) => n + p.chapters.length, 0) : 0
 const references = role.sections.filter((s) => s.slug)
 const mainRef = role.sections.find((s) => !s.slug)
 const referenceLinks = [
@@ -54,7 +55,7 @@ const description = book ? book.book.description : role.summary
               <p class="guide-book-subtitle">{book.book.subtitle}</p>
               <p class="guide-book-description">{book.book.description}</p>
               <dl class="guide-book-meta">
-                <div><dt>篇章</dt><dd>{book.parts.length} 篇 · {book.pages.length} 章</dd></div>
+                <div><dt>篇章</dt><dd>{book.parts.length} 篇 · {totalChapters} 章 · {book.pages.length} 页</dd></div>
                 <div><dt>预计阅读</dt><dd>约 {totalMinutes} 分钟</dd></div>
                 <div><dt>更新</dt><dd><time datetime={book.book.updated}>{book.book.updated}</time></dd></div>
               </dl>

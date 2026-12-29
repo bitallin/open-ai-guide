@@ -1,0 +1,107 @@
+---
+title: 协议与互操作：MCP、A2A、Skills 与 function calling
+summary: 四种常被混着说的机制各自解决什么：API 层的工具调用、标准化的工具/资源接入、智能体之间的任务委派，以及可版本化的技能工件；以及“能连上”之后的信任与故障问题。
+updated: 2026-12-28
+atoms:
+  - agt.harness.protocols
+  - agt.harness.protocols.mcp
+  - agt.harness.protocols.mcp-trust
+  - agt.harness.protocols.a2a
+  - agt.harness.protocols.skills
+  - agt.multi.protocols
+outcomes:
+  - 区分 function calling、MCP、A2A 与 Agent Skills 的层次与用途
+  - 为协议接入设计能力协商、版本与故障处理
+  - 识别协议带来的信任边界与安全风险
+---
+
+<Insight>
+协议标准化的是**连接与消息格式**，不是语义与信任。无论工具来自本地函数、MCP Server 还是另一个 Agent，**校验、权限、幂等、超时与验证仍然必须在 Harness 里做**。
+</Insight>
+
+## 四个层次，别混为一谈
+
+<Example title="一句话分清">
+- **function calling**：模型 API 层的约定——你声明工具 schema，模型返回调用请求。
+- **MCP（Model Context Protocol）**：让 host 应用以统一方式接入外部 server 的工具、资源与提示。
+- **A2A（Agent2Agent）**：让不同 Agent 之间发现彼此、委派任务并交换更新。
+- **Agent Skills**：一种可版本化的技能封装（说明、脚本、资源），让模型按需加载并执行。
+</Example>
+
+| 维度 | function calling | MCP | A2A | Agent Skills |
+| --- | --- | --- | --- | --- |
+| 解决什么 | 模型如何表达工具调用 | 工具/资源/提示的标准化接入 | 异构 Agent 的任务委派 | 领域流程的可复用封装 |
+| 典型拓扑 | 模型 ↔ 应用 | Host（客户端）↔ 多个 Server | Client Agent ↔ Remote Agent | 模型按需读取文件/脚本 |
+| 核心原语 | tool schema、tool call | tools、resources、prompts | Agent Card、Task、Message | `SKILL.md`、脚本、资源 |
+| 主要信任问题 | 调用参数不可信 | 第三方 server 与工具描述 | 远端 Agent 的身份与产出 | 脚本执行权限与内容注入 |
+| 是否需要 Harness 网关 | 是 | 是 | 是 | 是 |
+
+## function calling 与结构化输出
+
+<AtomRef id="agt.harness.protocols.function-calling" /> 是大多数模型 API 的基线能力：应用传入工具名称、描述与 JSON Schema，模型输出结构化的调用请求。结构化输出（constrained decoding）进一步保证响应符合 schema。
+
+它解决的是“解析层”的可靠性，不负责执行：参数是否合法、对象是否存在、权限是否允许、是否重复，仍然由 Harness 的工具网关检查。很多团队把“模型支持 function calling”误当成“已经有工具系统”，实际上只是拿到了调用请求。
+
+## MCP：统一接入，也统一风险
+
+<AtomRef id="agt.harness.protocols.mcp" /> 的核心架构是 **host 应用内运行 client，client 连接多个 server**。Server 可以暴露三类能力：
+
+- **Tools**：可被模型调用的操作（可能有副作用）；
+- **Resources**：可被读取的数据（文件、数据库记录、文档）；
+- **Prompts**：可复用的提示模板。
+
+协议负责会话初始化、能力协商、JSON-RPC 消息与生命周期。2025-11-25 规范还包括对授权、用户同意与安全实践的更新。它让“接入一个工具”从 N 套私有接口变成统一的协议适配，但也带来三个新的 Harness 职责：
+
+1. **能力与版本协商**：server 声明的能力与版本可能和客户端不匹配；缺失、过期或部分实现都需要降级处理。
+2. **故障语义**：超时、畸形响应、断连、工具错误必须映射到工具网关的统一错误分类；不能把协议异常直接抛给模型。
+3. **信任边界**：MCP server 是第三方代码，工具描述、资源内容都可能包含恶意指令；授权与用户同意不能由 server 自行声称。
+
+<Term term="MCP 安全边界" def="MCP 把外部 server 的工具与资源接入模型上下文，因此 server 身份、授权范围、工具描述与返回内容都必须被当作不可信输入，并由 host 侧策略强制。" atom="agt.harness.protocols.mcp-trust" /> 关键原则是：**host 侧执行最小权限与工具白名单**；连接时进行认证与授权，按用户明确同意；记录 server 版本与工具变更；对返回内容做来源标签与隔离。
+
+## A2A 与 Agent Skills
+
+<AtomRef id="agt.harness.protocols.a2a" /> 面向“Agent 调用另一个 Agent”：远端 Agent 通过 Agent Card 描述自身能力、端点与认证要求；任务有生命周期（提交、进行、完成/失败/取消），支持流式更新或推送。它适合跨团队、跨厂商的能力组合，但引入了新的不可信面：远端 Agent 的输出是**不可信数据**，不能直接当成高权限动作的依据；任务委派要带预算、截止时间与权限边界，否则会形成委派链失控。
+
+<AtomRef id="agt.harness.protocols.skills" /> 是一种**渐进式披露**的封装：一个 Skill 是包含 `SKILL.md`（名称、描述、使用条件与流程）、脚本与资源的文件夹；模型先看到元数据，需要时再读取完整说明和文件。它把领域流程做成可版本化、可审查的工件，减少“把长提示词复制到每个任务”。风险在于脚本执行：Skill 中的可执行内容必须受沙箱、权限与依赖审查约束。
+
+<Warning title="四个“能连上”的误区">
+- **“协议会自动保证安全。”** 协议规定消息与授权流程，但权限范围、工具白名单与数据流仍由 Harness 决定。
+- **“工具越多，能力越强。”** 工具规模扩大后，选择准确率下降，协议故障也未因规模而自动消失；需要检索、分组与故障隔离。
+- **“远端 Agent 说的就是事实。”** A2A 返回的结果与普通工具返回一样不可信，必须验证；尤其不能让其决定审批或资金动作。
+- **“连接一次就永远兼容。”** server 的角色、描述、schema 与版本会漂移；变更需要检测、回归与再审批。
+</Warning>
+
+## 协议适配的几条工程规则
+
+1. **所有协议都汇入同一个工具网关**：统一参数校验、权限、幂等、超时、输出截断与审计；不要在业务代码里直接调用 MCP client。
+2. **显式建模能力与版本**：记录 server 版本、工具列表 hash 与 schema；变化时触发验证与提示。
+3. **故障可分类**：协议超时、能力不匹配、鉴权失败、限流、server 内部错误应分别映射；对带副作用的调用，超时按“结果未知”处理。
+4. **外部内容打标签**：来自 resource、工具返回、远端 Agent 消息的内容标记为不可信；对需要高权限参数的动作启用数据流检查。
+5. **使用最少权限的传输与凭证**：短期令牌/委托身份，按任务最小授权；凭证不进入模型上下文。
+
+<Reflection>
+1. 同一个外部 API，用 function calling 直接调用和通过 MCP server 接入，Harness 需要多考虑哪些问题？
+2. 为什么说 A2A 的返回结果和普通工具返回一样是不可信数据？这对验证与审批意味着什么？
+3. 如果一个 Skill 的脚本需要访问网络，你会在哪几层加限制？
+
+</Reflection>
+
+<Exercise title="为一个 MCP 工具写接入清单" level="进阶" time="30 分钟">
+假设要接入一个提供“查询并修改工单状态”的第三方 MCP server。写出接入检查清单，至少覆盖：
+
+- 启动时如何确认 server 身份、版本与能力；
+- 工具列表变更时如何检测并通知；
+- 读工具与写工具如何分别授权、是否需要审批；
+- 协议超时/畸形响应如何映射到工具网关的错误分类；
+- 返回内容如何打标签并防止其诱导高权限调用；
+- 一条安全回归测试与其断言。
+</Exercise>
+
+<FurtherReading>
+- [工具协议与互操作](topic:agt.harness.protocols)：MCP 架构、安全与信任、A2A、Skills 与 function calling。
+- [Model Context Protocol Specification (2025-11-25)](https://modelcontextprotocol.io/specification/2025-11-25)：MCP 当前规范。
+- [Agent2Agent (A2A) Protocol Specification](https://a2a-protocol.org/latest/specification/)：A2A 规范。
+- [Equipping agents for the real world with Agent Skills](https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills)：Agent Skills 的设计动机。
+- [Model Context Protocol (MCP): Landscape, Security Threats, and Future Research Directions](https://arxiv.org/abs/2503.23278v3)：MCP 安全综述（2025 预印本）。
+- [Tool-Calling LLM Agents Under Realistic MCP Faults](https://arxiv.org/abs/2610.32555)：协议故障的实证研究（2026 预印本）。
+</FurtherReading>

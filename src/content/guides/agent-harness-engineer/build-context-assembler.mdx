@@ -1,0 +1,177 @@
+---
+title: 实现上下文组装器：预算、压缩与工件
+summary: 构建一个预算驱动的上下文组装器：用 token 账本分配固定层与弹性层，在超限时压缩或外置工件，并用快照测试与保真回归守住关键信息。
+updated: 2026-12-28
+atoms:
+  - agt.harness.context.budget
+  - agt.harness.context.compaction
+  - agt.harness.context.artifacts
+  - agt.harness.context.cache
+outcomes:
+  - 实现带优先级与硬预算的 token 账本
+  - 在超限时选择压缩或外置工件并保持引用可追溯
+  - 布局稳定前缀并审计缓存命中
+  - 用快照测试与保真回归验证上下文策略变更
+---
+
+<Insight>
+组装器不是把字符串拼起来，而是一个**带硬预算的装箱器**：它按块决定留下、压缩、外置或丢弃，并为每个决定留下账本；没有账本的上下文优化，既无法解释失败，也无法安全回归。
+</Insight>
+
+## 组装器要回答什么
+
+把系统提示、工具 schema、历史消息和工具观察拼成一个字符串，是上下文工程里最容易被低估的一步。难点不在拼接，而在预算不够时：谁必须完整保留，谁可以压缩成摘要，谁应该写进工件后用指针引用，谁可以干脆省略并在状态里记一笔。输入不是字符串列表，而是带来源、优先级、可压缩性与版本号的块；输出也不只是 prompt，还包括一份账本，记录每块占了多少 token、以哪种形式进入、为什么被丢弃。分层原则与记忆、工件的总体关系见[上下文组装与记忆](/guides/agent-harness-engineer/context-and-memory/)。
+
+很多“上下文超了”事故的根因不是窗口太小，而是组装器只会按时间截断最早的消息。原始任务、硬约束和未决动作往往就在最早的位置，被截掉后模型仍然自信地继续执行，因为它不知道自己没看到什么。组装器的第一职责就是让这类静默丢失不可能发生。
+
+## 预算账本与优先级
+
+窗口标称值不等于可用的输入预算，先扣掉输出预留与安全余量：
+
+$$
+B_{\text{in}} = B_{\text{window}} - R_{\text{out}} - M_{\text{safety}}
+$$
+
+其中 $B_{\text{window}}$ 是模型上下文窗口，$R_{\text{out}}$ 为回答预留的最大输出，$M_{\text{safety}}$ 为防止 tokenizer 误差与估算偏差留出的余量。剩下的 $B_{\text{in}}$ 才是组装器的硬上限，所有块必须在加总不超过它的前提下装箱。
+
+| 区块 | 优先级 | 保留策略 | 超预算时的动作 | 可缓存 |
+| --- | ---: | --- | --- | --- |
+| 系统指令与安全策略 | P0 | must-keep | 报错，不允许省略 | 是 |
+| 任务契约与目标 | P0 | must-keep | 报错或要求调用方缩短契约 | 是 |
+| 工具定义与 schema | P1 | 弹性 | 裁剪低频工具或改为按需检索 | 是 |
+| 当前状态与未决动作 | P1 | must-keep | 报错；调用方可先压缩为结构化摘要 | 否 |
+| 检索片段与工具观察 | P2 | 弹性 | 先压缩，再外置工件 | 否 |
+| 历史对话 | P3 | 弹性 | 滚动摘要，保留时间线与出处 | 否 |
+
+把 must-keep 与弹性分开的关键是：**预算不足是一个需要显式处理的异常，而不是悄悄删内容的理由。** must-keep 放不下时，调用方应当缩小任务范围、减少工具或升级，而不是让组装器偷偷丢一条安全策略。
+
+## 最小实现：按块装配
+
+下面的实现先为 must-keep 预留预算，再按“完整、压缩、外置、丢弃”的顺序尝试弹性块；最终输出顺序按缓存友好的稳定键排列，因此记账顺序与渲染顺序互不干扰。
+
+```python
+from dataclasses import dataclass, field
+
+@dataclass
+class Block:
+    id: str
+    text: str
+    priority: int
+    must_keep: bool = False
+    compressible: bool = False
+    externalizable: bool = False
+    cacheable: bool = False
+
+@dataclass
+class Ledger:
+    limit: int
+    used: int = 0
+    entries: list = field(default_factory=list)
+
+    def try_add(self, block: Block, text: str, form: str) -> bool:
+        cost = count_tokens(block.id, text)
+        if self.used + cost > self.limit:
+            return False
+        self.used += cost
+        self.entries.append({"id": block.id, "tokens": cost, "form": form})
+        return True
+
+def assemble(blocks, budget, *, compress, externalize):
+    ledger = Ledger(budget)
+    key = lambda b: (not b.cacheable, -b.priority, b.id)
+    chosen: dict[str, str] = {}
+
+    for b in sorted((b for b in blocks if b.must_keep), key=key):
+        if not ledger.try_add(b, b.text, "full"):
+            raise ValueError(f"must-keep block exceeds budget: {b.id}")
+        chosen[b.id] = b.text
+
+    for b in sorted((b for b in blocks if not b.must_keep), key=key):
+        if ledger.try_add(b, b.text, "full"):
+            chosen[b.id] = b.text
+            continue
+        for form, make in (("compressed", compress if b.compressible else None),
+                           ("artifact", externalize if b.externalizable else None)):
+            if make is None:
+                continue
+            text = make(b)
+            if ledger.try_add(b, text, form):
+                chosen[b.id] = text
+                break
+        else:
+            ledger.entries.append({"id": b.id, "tokens": 0, "form": "dropped"})
+
+    packed = [(b.id, chosen[b.id]) for b in sorted(blocks, key=key) if b.id in chosen]
+    return packed, ledger
+```
+
+`count_tokens` 应使用目标模型的 tokenizer 或与之校准过的估算器，并在块边界加上分隔符与元数据的开销。账本里的 `form` 字段是后续快照测试的断言依据：同一个块从 `full` 变成 `dropped` 必须能被测试发现。
+
+## 压缩还是外置
+
+压缩是把内容变短后留在上下文里，外置是把完整内容移到工件存储、只把指针和摘要放进上下文。两者不是替代关系，而是服务于不同的信息类型。
+
+<Compare caption="压缩与外置的取舍">
+<CompareSide title="压缩 / 摘要">
+
+适合历史对话、已完成的观察、重复的背景说明。优点是模型无需额外动作就能读到脉络；缺点是会丢失精确数字、条件与出处，所以金额、ID、路径、版本号和失败用例名必须原样保留，并记录摘要来自哪段事件、由哪个模型生成。
+
+</CompareSide>
+<CompareSide title="外置工件">
+
+适合长日志、完整文件、大表格、完整 diff。优点是上下文只付出指针成本且信息保真；代价是模型需要主动读取，引用必须可解析、带版本号，读取本身也消耗步数与预算，并且要防止指针失效。
+
+</CompareSide>
+</Compare>
+
+压缩规则应写明“必须保留什么”：任务目标、已确认事实、未决动作、失败过的方案，以及可供核对的出处。外置工件则要满足三个断言：引用可解析、内容有摘要、版本可追踪；如果任务结束前模型从未读取关键工件，验证器应把它当作证据缺口而不是通过。
+
+## 稳定前缀与缓存
+
+前缀缓存按 token 前缀匹配，前部任何一个字节变化都会让后面全部失效。因此渲染顺序应固定为：系统指令与安全策略、工具定义、任务模板、当前状态、最近的观察与历史。不要把当前时间、随机请求 ID、会话 ID 或每轮重新排序的 JSON 键放进前缀；这些易变内容应移到尾部，或干脆不进上下文。
+
+缓存的输入成本可以粗略写成：
+
+$$
+C_{\text{in}} = c_{\text{cached}} \cdot T_{\text{prefix}} + c_{\text{full}} \cdot T_{\text{new}}
+$$
+
+其中 $T_{\text{prefix}}$ 是命中缓存的 token 数，$T_{\text{new}}$ 是新增部分，$c_{\text{cached}}$ 与 $c_{\text{full}}$ 分别是对应单价。审计缓存时看两项指标：命中 token 占比，以及前缀哈希的变化频率。若前缀频繁抖动，先查是不是组装器把动态字段排到了前面，而不是急着调整缓存策略；前缀布局与失效原因见[上下文缓存](/guides/agent-harness-engineer/context-caching/)。
+
+## 快照测试与保真回归
+
+上下文策略的变更必须像代码一样测试，否则一次“顺手压缩”就可能悄悄丢掉约束。
+
+- **快照测试**：固定输入块，序列化每块的 `id`、输出顺序、token 数、`form`（`full`、`compressed`、`artifact`、`dropped`）以及渲染结果哈希。快照变化需要显式审查，不能自动覆盖。
+- **结构断言**：所有 must-keep 块都在输出里；`dropped` 块都有原因；总 token 不超过预算；固定前缀在相同输入下哈希稳定；每个 `artifact_ref` 都能解析。
+- **保真回归**：在固定任务集上比较新旧策略，观察终态成功率、关键事实保留率与步数。检查压缩摘要是否保留了退款工单的订单号与金额、代码修复的文件路径与失败测试名等必须原样传递的实体，并对比压缩前后是否引入新的失败。评估接口与终态判定分别见[实现轨迹与评估流水线](/guides/agent-harness-engineer/build-trace-eval/)与[实现验证器与反馈闭环](/guides/agent-harness-engineer/build-verifier/)。
+
+<Warning title="上下文组装的四个坏习惯">
+- **把摘要当原文。** 精确数字、ID 与条件被改写后，模型会在错误事实上继续推理。
+- **全局硬截断。** 一刀切掉尾部会把 must-keep 或正在读取的工件指针截断，应按块决策。
+- **前缀顺序抖动。** 动态字段排在前面，缓存永远命中不了。
+- **只测 token 数量，不测任务成功率。** 省了 token 却多跑了五步，成本反而更高。
+</Warning>
+
+<Reflection>
+1. 为什么 must-keep 块超出预算时应该报错，而不是自动降级为压缩或删除？什么情况下可以有例外？
+2. 一个工具返回了 40 000 token 的测试日志，但其中只有 200 token 的失败摘要与两条堆栈相关。你会如何组合压缩与外置？
+3. 前缀缓存命中率突然从 70% 掉到 10%，但模型和任务都没变。你会先检查组装器里的哪些字段？
+</Reflection>
+
+<Exercise title="为代码修复 Agent 组装一次上下文" level="进阶" time="45 分钟">
+给定一个修改仓库的 Agent：系统指令与测试命令固定，工具定义有 8 个，任务描述包含 issue 与复现步骤，最近一次测试输出为 12 000 行日志。
+
+- 为每类内容定义 `Block` 的属性（优先级、must-keep、可压缩、可外置、可缓存）；
+- 设定 $B_{\text{in}}$ 并把预算分给各层，写出超限时的处理顺序；
+- 实现快照测试：至少断言 must-keep 保留、前缀哈希稳定、工件引用可解析；
+- 设计一个保真回归：当压缩摘要丢失失败测试名时，哪条断言会失败？
+</Exercise>
+
+<FurtherReading>
+- [上下文管理、压缩与工件](topic:agt.harness.context)：预算、压缩、工件、记忆交接与缓存。
+- [上下文压缩与保留策略](unit:agt.harness.context.compaction)：摘要触发条件与关键事实保留。
+- [工件外置与引用](unit:agt.harness.context.artifacts)：大对象存储、指针与版本。
+- [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)：上下文预算、压缩与工具结果设计的工程经验。
+- [Prompt caching](https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching)：前缀缓存机制与稳定前缀布局建议。
+</FurtherReading>

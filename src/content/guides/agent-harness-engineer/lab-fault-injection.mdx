@@ -1,0 +1,169 @@
+---
+title: 故障注入实验：崩溃窗口、重复响应、租约过期与取消
+summary: 用手工故障注入验证恢复逻辑：依次在崩溃窗口、重复响应、租约过期与取消传播四个实验中，断言外部副作用恰好一次、终态正确且任务真正停下。
+updated: 2026-12-28
+atoms:
+  - agt.harness.recovery.durable-failure
+  - agt.harness.recovery.pending-actions
+  - agt.harness.loop.budget-control
+outcomes:
+  - 搭建可控故障点与幂等假服务等公共测试夹具
+  - 在四个故障实验中编写外部副作用次数与终态断言
+  - 用观察表记录证据并识别常见测试陷阱
+---
+
+<Insight>
+恢复逻辑只有经过故障注入才算成立。每个实验都只盯两件事：**外部世界的真实副作用是否恰好一次，以及终态验证是否通过**；程序没抛异常、接口返回 200、日志看起来正常，都不能替代这两条断言。
+</Insight>
+
+## 实验设计与公共夹具
+
+前面几页搭出的日志、对账与验证器，需要被故意打断才能证明有效。本页安排四个可以在本地反复运行的小实验：崩溃窗口、重复响应、租约过期、取消传播。
+
+测试夹具包括按 `action_id` 幂等并记录真实副作用的假退款服务、可在指定点抛异常或丢弃响应的故障钩子、能从同一份事件日志重建实例的执行器（实现见[实现持久执行器](/guides/agent-harness-engineer/build-durable-executor/)与[最小可恢复 Harness](/guides/agent-harness-engineer/build-a-resumable-harness/)），以及终态验证器；假服务本身必须实现幂等与查询语义，否则测的是假服务的漏洞。代码修复 Agent 把假服务换成补丁写入与测试运行即可复用全部实验。
+
+```python
+class InjectedFault(RuntimeError):
+    pass
+
+class FaultHooks:
+    def __init__(self, *points: str):
+        self.points = set(points)
+    def hit(self, point: str):
+        if point in self.points:
+            raise InjectedFault(point)
+
+class FlakyRefundService:
+    def __init__(self):
+        self.effects: list[dict] = []          # 每条代表一次真实退款
+        self.by_action: dict[str, dict] = {}
+        self.last_fencing = 0
+
+    def refund(self, action_id: str, order_id: str, amount: float, fencing: int):
+        if fencing < self.last_fencing:
+            raise PermissionError("stale fencing token")
+        self.last_fencing = max(self.last_fencing, fencing)
+        if action_id in self.by_action:        # 幂等重放返回同一结果
+            return self.by_action[action_id]
+        record = {"refund_id": f"rf_{len(self.effects) + 1}",
+                  "action_id": action_id, "order_id": order_id, "amount": amount}
+        self.effects.append(record)
+        self.by_action[action_id] = record
+        return record
+
+    def get_action(self, action_id: str) -> str:
+        return "succeeded" if action_id in self.by_action else "unknown"
+```
+
+| 实验 | 注入点 | 核心断言 | 主要观察项 |
+| --- | --- | --- | --- |
+| 1 崩溃窗口 | intent 后、调用前后、写结果前 | 副作用恰好 1，终态通过 | 副作用次数、日志序列、恢复状态 |
+| 2 重复响应 | 响应丢失、同键并发或重复到达 | 同一 `action_id` 只退款一次 | 副作用次数、`refund_id`、错误码 |
+| 3 租约过期 | 旧持有者过期后继续写入 | 只有新 fencing 的写入生效 | `owner`、`fencing`、被拒次数 |
+| 4 取消与预算 | 工具执行中取消、预算耗尽 | 取消传播、不再新调模型 | 取消确认、模型调用次数、退出状态 |
+
+## 实验一：崩溃窗口
+
+1. 在 `after_intent_before_call` 注入故障：执行器写入 `action_intent` 后崩溃。此时假服务没有任何退款记录，日志里有 `pending` 意图。重启后对账，查询结果为 `unknown`，可按策略安全执行一次，断言副作用次数变为 1。
+2. 在 `after_call_before_result` 注入故障：假服务已退款成功，但执行器在写 `action_result` 前崩溃。重启后必须查询到 `succeeded` 并补写结果，**不能再次调用退款**。断言副作用次数仍为 1，且只有一个 `refund_id`。
+3. 在 `before_intent` 注入故障：日志里没有任何记录。重启后重新生成动作并执行，断言副作用次数恰好为 1。
+4. 在写结果之后、生成检查点之前再崩溃一次，断言恢复时直接重放事件，不产生新的外部调用。
+
+```mermaid
+sequenceDiagram
+    participant H as 执行器
+    participant L as 事件日志
+    participant S as 退款服务
+    H->>L: append(action_intent)
+    H->>S: refund(action_id, fencing)
+    S-->>H: refund_id
+    Note over H,L: 注入崩溃：写 action_result 前退出
+    H->>L: 重启读取日志，发现 pending
+    H->>S: get_action(action_id)
+    S-->>H: succeeded
+    H->>L: append(action_result, source=reconcile)
+```
+
+三个场景共用一组断言：外部真实退款次数等于 1；同一个 `action_id` 只出现一次成功结果；终态验证器报告通过且证据里包含唯一的 `refund_id`。任一崩溃点让这组断言失败，就说明日志顺序或对账逻辑存在漏洞。
+
+## 实验二：重复响应与幂等
+
+重复响应有两个来源：响应在返回途中丢失导致客户端超时重试，以及同一请求真的到达两次。两种情况都要求下游或网关按 `action_id` 去重，并返回相同结果，而不是只保证“第二次也返回成功”。
+
+1. 让假服务执行成功后模拟响应丢失，执行器收到超时或未知结果。断言它没有立刻重发写请求，而是进入对账；恢复后查询到 `succeeded` 并补写结果，副作用次数为 1。
+2. 直接用同一个 `action_id` 向假服务调用两次，断言 `effects` 长度仍为 1，两次返回的 `refund_id` 完全相同。
+3. 换一个 `action_id`、保持其他参数相同再调用，副作用次数应变为 2；这提醒我们幂等键的粒度是“逻辑动作”，不是业务字段去重。
+4. 用同一个 `action_id` 但修改金额调用。网关层应依据参数摘要返回 `conflict`；如果直接落到服务端，断言记录金额与请求不一致，从而暴露缺少参数一致性校验的漏洞。
+5. 两个客户端并发使用同一个 `action_id`，断言只有一个请求产生新退款，另一个回放同一结果。
+
+核心断言是“外部副作用次数等于 1”，而不是“第二次没有报错”。状态码相同、响应体相似，都不能证明效果只发生了一次；必须检查假服务里真实追加了多少条记录。
+
+## 实验三：租约过期与 fencing
+
+租约过期实验验证的是 fencing token，而不是“过期时间到了就会自动安全”。过期只说明别人可以接管，不代表旧持有者已经停下。
+
+1. worker A 获取任务租约，得到 `fencing=1`；用可注入时钟把 TTL 设为 1 秒，不要依赖真实长睡眠。
+2. 推进时钟超过 TTL，worker B 尝试接管；条件更新成功后 `fencing=2`。断言 A 无法续租，B 成为唯一 owner。
+3. 让 A 在不知情的情况下继续用 `fencing=1` 调用退款服务。假服务必须拒绝这个旧 token，副作用次数不增加。
+4. 让 B 用 `fencing=2` 写入。断言副作用恰好增加一次，终态验证通过，日志里只有一条成功 `action_result`。
+5. 重启恢复实例，确认它先检查租约与未决动作，而不是看到日志里有 `pending` 就重复执行。
+
+通过标准不只是“只有一个退款”：旧持有者请求被拒并留痕、租约表 `fencing` 单调递增、恢复日志能解释为何接受 B 的结果；只测过期时间不测 fencing，会漏掉最危险的双写窗口。
+
+## 实验四：取消传播与预算
+
+取消与预算实验检查“任务真的会停下来”，并且停得干净。
+
+1. 启动多步任务，让某个工具执行较长时间并监听取消信号；在工具开始之后触发取消。断言取消信号到达工具（工具记录已取消并释放临时资源），循环不再发起模型调用，终态为 `cancelled`。
+2. 若工具已经写入 `action_intent` 但尚未返回结果，断言收尾流程会查询或标记这个未决动作，而不是把它留在日志里无人处理。
+3. 预算实验：设置 `max_steps` 或 token 预算，让循环在任务完成前耗尽。断言检查发生在下一次模型调用之前，退出状态为 `budget_exhausted` 或升级，且没有新的工具副作用。
+4. 超时传播实验：父任务截止时间很短时调用子任务，断言它拿到缩短后的剩余截止时间而非重新获得完整超时；到点后取消继续向下传播。
+
+取消不是改界面状态，而是沿调用链传到模型、工具、沙箱与子代理，并留下对账证据；取消传播与活锁控制见[取消与活锁](/guides/agent-harness-engineer/cancellation-and-livelock/)，超时语义见[超时、取消、重试与背压](/guides/agent-harness-engineer/timeouts-and-retries/)。只检查最终状态字符串会漏掉后台继续写世界的风险。
+
+## 观察表与常见陷阱
+
+每次实验都按下表记录实际观察到的序列、ID 与耗时，而不是只记“通过”：
+
+| 实验 | 注入点 | 副作用次数 | 终态 | 关键观察 | 判定 |
+| --- | --- | ---: | --- | --- | --- |
+| 崩溃窗口 | 调用后写结果前 | 1 | `done` | 恢复补写 `action_result`，未再次调用退款 | 通过 |
+| 重复响应 | 响应丢失后重试 | 1 | `done` | 两次返回同一 `refund_id` | 通过 |
+| 租约过期 | 旧持有者写入 | 1 | `done` | 旧 fencing 被拒，新持有者写入生效 | 通过 |
+| 取消传播 | 工具执行中取消 | 0 或 1 | `cancelled` | 无新模型调用，未决动作已收尾 | 通过 |
+| 预算耗尽 | 下一次模型调用前 | 0 | `budget_exhausted` | 没有新增工具调用 | 通过 |
+
+<Warning title="故障注入的常见陷阱">
+- 只在调用前注入崩溃，不测调用成功但写日志前崩溃的窗口。
+- 假服务不实现幂等或查询，测试验证的是假服务而不是真实语义。
+- 用真实睡眠等待租约过期，测试慢且不稳定；应使用可注入时钟。
+- 断言“没有抛异常”或只看进程退出码，从不断言外部副作用次数。
+- 取消只改本地状态，不传播到工具子进程与沙箱。
+- 忽略已写 `action_intent` 但无结果的未决动作，任其留在日志里。
+- 把重试成功当成实验通过，不检查是否多产生了副作用。
+</Warning>
+
+<Reflection>
+1. 为什么“调用后、写结果前”的崩溃窗口最危险？如果只测调用前崩溃，会漏掉哪类重复副作用？
+2. 封闭式租约过期测试里，如果下游不校验 fencing token，只靠租约数据库能否阻止旧持有者写入？为什么？
+3. 取消发生后，一个已经发出但结果未知的写操作应该怎样收尾？直接丢弃记录会带来什么后果？
+
+</Reflection>
+
+<Exercise title="把四个实验写成自动化测试" level="进阶" time="60 分钟">
+以本页的 `FaultHooks` 与 `FlakyRefundService` 为基础，使用 pytest 或 unittest 实现四个可重复运行的测试：
+
+- 每个实验至少覆盖两个注入点，并断言副作用次数、日志中 `action_intent` 与 `action_result` 的配对、终态验证结果；
+- 用可注入时钟控制租约过期，断言旧 fencing 被拒绝；
+- 为取消实验加一个监听取消信号的慢工具，断言取消到达且没有新的模型或工具调用；
+- 输出一份观察表 CSV，至少包含实验名、注入点、副作用次数、终态、耗时与判定。
+</Exercise>
+
+<FurtherReading>
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：检查点、幂等、租约与未决动作。
+- [持久故障与恢复验证](unit:agt.harness.recovery.durable-failure)：故障注入与恢复正确性的判定。
+- [未决动作与崩溃一致性](unit:agt.harness.recovery.pending-actions)：in-flight 动作如何对账与升级。
+- [预算控制与终止语义](unit:agt.harness.loop.budget-control)：截止时间、取消传播与预算检查。
+- [Hypothesis Documentation](https://hypothesis.readthedocs.io/en/latest/)：属性测试与生成可控输入，可用于补充故障场景。
+- [Idempotent requests（Stripe API）](https://docs.stripe.com/api/idempotent_requests)：幂等键、重放结果与冲突处理的工业参考。
+</FurtherReading>

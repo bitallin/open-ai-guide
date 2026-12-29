@@ -1,0 +1,118 @@
+---
+title: 模型如何“行动”：上下文、采样与工具调用
+summary: 从一次模型调用的输入输出讲起：自回归采样、上下文窗口、结构化输出与工具调用的真实边界，理解为什么必须由外部执行层把“生成”变成“行动”。
+updated: 2026-12-28
+atoms:
+  - agt.found.llm
+  - core.reasoning.tools
+  - agt.harness.tools.schema
+  - agt.harness.protocols.function-calling
+  - app.prompt.structured
+outcomes:
+  - 说清一次模型调用中模型能决定什么、不能决定什么
+  - 解释为什么工具调用只是“结构化文本”，不是执行
+  - 从采样与上下文机制推导出 Harness 必须存在的理由
+---
+
+<Insight>
+模型每一步只做一件事：**根据当前上下文预测下一段 token**。所谓“调用工具”，只是它写出了符合约定的结构化文本；把这段文本变成真实动作的，永远是外面的执行层。
+</Insight>
+
+## 一次模型调用里发生了什么
+
+把一个 LLM 调用看成函数可能更准确：
+
+$$
+\text{response} = f(\text{context},\ \text{tool schemas},\ \text{sampling params})
+$$
+
+它接收的 `context` 包括系统指令、对话历史、工具结果和当前任务描述；输出的是一段 token 序列，可能是自然语言，也可能是一个结构化的工具调用。模型**没有**跨调用的记忆，**没有**运行环境，**没有**权限，也**不知道**上一次工具调用是否真的执行了——除非你把结果写回了本次上下文。
+
+一个最小的工具循环只有四步，但它已经展示了所有权的划分：
+
+```python
+def step(model, context, tools, gateway):
+    response = model.call(context, tools=[t.schema for t in tools])
+    context.append(response.message)             # 模型输出只是文本 / 结构化 JSON
+
+    for call in response.tool_calls:             # 可能是 0 个、1 个或多个
+        args = gateway.validate(call.name, call.arguments)   # 语法与业务校验
+        observation = gateway.execute(call.name, args)       # 执行与权限外部决定
+        context.append({"role": "tool", "content": observation})
+    return response
+```
+
+模型看到的是工具的名称、描述与参数 schema，以及你回填的 observation；它看不到数据库、沙箱、权限系统。**模型提出意图，Harness 决定意图能否成为动作。**
+
+## 生成过程为什么天然不稳定
+
+自回归模型在每一步根据当前上下文计算下一个 token 的概率分布，再按采样策略选择。温度、top-p 等参数改变分布的尖锐程度；即使参数完全固定，分词边界、长上下文的位置、无关内容的干扰也会让输出漂移。
+
+这意味着三件对工程设计至关重要的事：
+
+1. **同一个提示不一定给出同一个动作。** 任务成功是一个随机变量，需要用多次尝试估计其分布，而不是相信一次演示。
+2. **模型对上下文高度敏感。** 关键约束被挤掉、顺序改变、格式噪声增加，都会影响行为——上下文工程不是“锦上添花”。
+3. **模型无法可靠地自我验证。** 它可能自信地说“已完成”，也可能在长上下文中忘记早先的约束。验证必须由外部可执行检查承担。
+
+<Term term="上下文窗口" def="一次模型调用能接收与生成的 token 总上限；输入（系统指令、工具、历史、观测、检索）与输出预留共享这个上限。" atom="agt.harness.context.budget" /> 决定了模型此刻能“看到”的全部世界。注意区分两种“知道”：参数里学过的事实和当前上下文里出现的信息。对于任务状态、订单金额、文件内容这类会变化的事实，模型只有在上下文里看到它才算知道。
+
+## 工具调用与结构化输出：它们保证什么
+
+<AtomRef id="agt.harness.protocols.function-calling" /> 把工具调用标准化为：调用方用 JSON Schema 声明工具，模型返回调用名与参数，调用方负责执行并回填结果。结构化输出则约束模型响应符合某个 schema。
+
+这些机制显著降低了**解析失败**的概率，但它们不提供业务语义、权限或副作用保证。把边界写清楚：
+
+| 层 | 它保证什么 | 它不保证什么 |
+| --- | --- | --- |
+| 模型生成 | 参数在语法上像 JSON，可能符合声明的 schema | 参数是否符合业务约束、是否该调用 |
+| Schema 校验 | 必填、类型、枚举、范围（若 schema 写了） | 对象存在、余额足够、未被授权 |
+| 工具执行 | 真正发出请求 | 幂等、超时语义、并发安全 |
+| 权限与审批 | 该动作被允许在什么范围发生 | 模型不犯错、不被注入 |
+| 终态验证 | 结果满足任务目标 | 过程没有不必要的风险 |
+
+<Example title="模型说“我已退款”，系统实际发生了什么">
+假设模型输出了 `issue_refund(order_id="ord_1024", amount=99)`。在执行前，Harness 至少要检查：`ord_1024` 是否存在且属于当前租户、订单是否可退、金额是否超过上限、是否已有成功的退款记录、调用是否被授权、是否需要审批。任何一项都不能因为“模型看起来很有把握”而跳过。执行后，还需要查询订单终态确认“退款成功且仅一次”。
+</Example>
+
+## 模型能决定与不能决定的清单
+
+| 模型擅长（可以交给它） | 模型不可靠（必须由 Harness 兜底） |
+| --- | --- |
+| 理解模糊目标、提出下一步方案 | 记住跨调用的状态与约束 |
+| 在给定候选工具中选择并构造参数 | 判断自己是否真的完成了任务 |
+| 阅读长材料、生成文本与代码 | 保证副作用不发生两次 |
+| 根据 observation 调整策略 | 抵抗工具返回中的恶意指令 |
+| 解释选择、总结证据 | 精确计算、执行确定性检查、控制预算 |
+
+<Warning title="三句不能写进设计文档的话">
+- **“模型会记得。”** 不在上下文里的信息，它就没有；跨会话的信息需要显式持久化与交接。
+- **“模型已经调用了工具。”** 模型只输出了调用请求；执行成功与否要看工具结果与外部状态。
+- **“让模型自己检查一下。”** 自我检查可以作为辅助信号，不能替代可执行验证器；尤其在长上下文与高风险任务中。
+</Warning>
+
+<Reflection>
+1. 如果你的模型在一次调用中被要求“调用工具并确认结果”，它在同一个响应里可能做到哪一步、不可能做到哪一步？
+2. 为什么说“同一个提示运行两次结果不同”不是模型 bug，而是 Harness 必须面对的系统属性？
+3. 结构化输出把 JSON 解析成功率提高到接近 100%，为什么仍需要 Harness 做参数校验与业务检查？
+</Reflection>
+
+<Exercise title="给一次模型响应做“执行前检查”" level="入门" time="20 分钟">
+选一个模型可能返回的工具调用（例如 `send_email(to, subject, body)`），列出在“把参数交给真实邮件服务之前”需要完成的全部检查，并标注每项检查失败的返回类型：
+
+- 语法 / schema 校验；
+- 业务约束（收件人是否在允许域、是否超过发送频率）；
+- 权限与审批；
+- 幂等与去重；
+- 参数中是否混入了来自不可信文本的内容。
+
+最后回答：哪些检查模型可能在生成时“替你做”，哪些永远不能交给模型？
+</Exercise>
+
+<FurtherReading>
+- [LLM Agent 架构范式](topic:agt.found.llm)：Profile、Memory、Planning、Action 四模块与架构谱系。
+- [程序执行与工具增强推理](topic:core.reasoning.tools)：ReAct、Toolformer 与工具增强推理。
+- [Tool 系统与工具契约](topic:agt.harness.tools)：从模型输出到受控能力的完整设计。
+- [Writing effective tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents)：面向 Agent 的工具设计实践。
+- [Function calling guide](https://platform.openai.com/docs/guides/function-calling)：function calling 的接口约定。
+- [ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629)：推理—行动交错范式的原始论文。
+</FurtherReading>

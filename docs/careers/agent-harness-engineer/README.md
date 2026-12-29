@@ -18,6 +18,10 @@
 | [qa-log.md](qa-log.md) | 数据、理论审计、构建、链接、渲染、无障碍与浏览器验收记录 |
 | [final-report.md](final-report.md) | 最终提交：成果、验收证据、残余缺口与维护建议 |
 | [设计文档 20](../../design/20-agent-harness-career-guide.md) | 数据模型、页面结构、校验与设计取舍 |
+| [guide-plan.md](guide-plan.md) | 岗位指南（10 篇 / 27 章 / 73 页）的逆向教学设计、逐页课程地图与验收约定 |
+| [guide-progress.md](guide-progress.md) | 指南建设进度、章节清单与自动验收快照 |
+| [guide-coverage.md](guide-coverage.md) | 73 页逐页统计、40 项能力 / 63 主题 / 36 面试题 / 10 前沿覆盖报告（脚本生成） |
+| [guide-final-report.md](guide-final-report.md) | 岗位指南最终报告：交付摘要、四视角审校、验收证据、残余缺口与维护规则 |
 | [机器报告 ../../output/career-harness-report.json](../../../output/career-harness-report.json) | 校验脚本生成的覆盖与统计 JSON |
 
 ## 站点入口

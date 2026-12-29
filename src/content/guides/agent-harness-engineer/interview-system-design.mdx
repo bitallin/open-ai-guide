@@ -1,0 +1,158 @@
+---
+title: 系统设计面试：50 分钟设计一个可恢复 Harness
+summary: 以 SD02“托管长时 Agent 运行时 API”为题，完整走一遍 50 分钟系统设计面试：澄清约束、API 原语、工具契约、状态机、恢复、权限、评估与演进，并给出评分清单与常见陷阱。
+updated: 2026-12-28
+atoms:
+  - agt.harness.loop
+  - agt.harness.recovery
+  - agt.harness.permissions
+  - agt.harness.eval
+outcomes:
+  - 用 5 分钟把模糊的“托管 Agent 平台”问成可设计的约束与 SLO
+  - 画出会话、运行、事件、审批与恢复的主链路，并说明工具契约
+  - 说明多租户、凭证、计费与版本演进的取舍并接受追问
+---
+
+<Insight>
+系统设计面试考的不是把组件画全，而是在 50 分钟里把一条主链路讲成**可运行、可恢复、可治理、可演进**的契约，并主动说出失败窗口与代价。
+</Insight>
+
+## 0–5 分钟：把题目问成约束
+
+题目来自[参考面试库](/careers/agent-harness-engineer/interview/)的 SD02：
+
+> 请设计一个托管长时 Agent 运行时 API：客户通过 API/SDK 创建 Agent 任务，任务可运行数小时/天、暂停等待审批、断线续传、取消与流式观察，支持多租户隔离、凭证、计费与可观测。
+
+先问清：租户数、并发、任务时长分布与峰值流量；运行环境由平台托管还是客户自托管；数据驻留、合规与 trace 保留期；SLA 的创建延迟、事件延迟、恢复 RTO 与 RPO；计费按 token、沙箱秒、工具调用还是成功任务；客户能否自定义预算与成功标准。明确不在范围：模型训练、底层集群调度、客户业务成功标准。
+
+把假设写成数字。沿用题库 D04 的量级：日均 50,000 任务、峰值 3 倍、平均占会话 4 分钟，则峰值到达率 $\lambda = 50000 \times 3 / 86400 \approx 1.736$ 任务每秒，平均并发 $L = \lambda W \approx 417$。worker 池 600 时平均利用率 $\rho = L / c \approx 69.4\%$；p95 与审批等待会拉长尾，仍需按分位数规划。
+
+## 5–15 分钟：API 原语、分层与工具契约
+
+先定原语，再谈实现。不要把会话、运行、事件、审批与凭证混成一个任务对象。
+
+| 原语 | 作用与关键约束 |
+| --- | --- |
+| Agent 版本与配置 | 固定模型、提示、工具集与预算；任务创建时记录版本 |
+| Session / Run | 长期上下文与一次推进；状态持久化，可暂停恢复 |
+| Event | 追加式事件流与游标；单调序号、可重放、有保留策略 |
+| Environment / Sandbox | 运行环境、快照、配额与网络隔离 |
+| Artifact / Vault | 工件引用可授权；凭证短期注入，明文不进事件 |
+| Approval / Trace | 审批绑定步骤、参数哈希与版本；trace 归属租户 |
+
+API 覆盖创建与启动、输入或信号、游标订阅事件、批准拒绝、暂停恢复、取消、查询状态与 trace、webhook；写接口支持幂等键与乐观并发。
+
+架构分控制面与数据面：控制面管身份、状态机、事件与审批；数据面管执行器、沙箱、模型与工具网关。
+
+工具契约在此定清：参数 schema、错误分类（参数错、权限拒绝、可重试失败、结果未知）、超时、幂等键、输出截断与审批标记；调用必须经工具网关。
+
+```mermaid
+flowchart LR
+  C["Client SDK"] --> G["API Gateway / Auth"]
+  G --> S["Run State Machine"]
+  S --> E["Event Log"]
+  S --> W["Worker / Sandbox"]
+  W --> M["Model Gateway"]
+  W --> T["Tool Gateway"]
+  S --> A["Approval Service"]
+  E --> X["Stream / Trace / Billing"]
+```
+
+## 15–30 分钟：状态机、事件与恢复
+
+至少给出这些状态：Queued、Running、AwaitingApproval、Suspended、Reconciling、Succeeded、Failed、Cancelled、Escalated；转移由控制层判断，模型只提出动作。三条不变量决定系统是否真可恢复：
+
+1. **先写意图，再执行写操作。** 意图、步骤号与稳定幂等键先入事件日志，结果追加为事件；恢复时先对账未决动作，再决定重试、补偿或升级。
+2. **事件是事实来源。** 客户端凭游标重连并重放；事件流要有背压、重放窗口与保留。执行器崩溃后从检查点恢复，检查点保存状态、预算、审批、工件引用与未决动作 ID。
+3. **审批与取消都是持久事件。** 审批绑定 run、步骤、参数哈希与版本，服务端校验主体与状态；模型不能伪造批准，参数变更重审。取消传播到模型、工具、沙箱与子代理，并回收资源。状态机细节见 [Agentic Loop](/guides/agent-harness-engineer/agentic-loop/)，幂等与对账见[幂等与投递](/guides/agent-harness-engineer/idempotency-and-delivery/)。
+
+```python
+def submit_action(run_id, step_id, action, idem_key, expected_version):
+    with db.transaction():
+        if idem_store.get(idem_key):
+            return idem_store.get(idem_key).result
+        append_event(run_id, "ActionIntent",
+                     {"step": step_id, "action": action, "key": idem_key},
+                     expected_version)
+        idem_store.put(idem_key, status="pending")
+    result = tools.execute(action, idem_key=idem_key)
+    append_event(run_id, "ActionResult",
+                 {"step": step_id, "status": result.status, "key": idem_key})
+    return result
+```
+
+顺序是：状态检查与意图写入在事务内，执行在事务外，结果再追加；真实实现还要处理两步之间崩溃、响应丢失与租约过期。
+
+<Compare caption="为什么不能只提供同步 run 接口">
+<CompareSide title="同步返回最终结果">
+
+实现简单，但长任务占住连接；审批、取消、断线与进度无处表达；出问题只能重跑。
+
+</CompareSide>
+<CompareSide title="追加事件流加游标">
+
+状态变化、审批、取消与恢复都可重放；客户端断线续传，执行器按游标与检查点恢复。代价是 schema、保留、幂等消费与背压。
+
+</CompareSide>
+</Compare>
+
+## 30–38 分钟：权限、多租户、计费与审计
+
+多租户不是加一个 tenant_id。租户身份、命名空间、并发与 QPS 配额、预算上限、缓存与索引隔离都要在控制层强制；共享缓存无隔离，一次越权读取就是跨租户事故。
+
+凭证由 Vault 代理按任务短期注入，只给所需资源与动作，不进入事件和日志；沙箱默认拒绝出网或使用域名白名单。审计记录谁请求、谁批准、工具版本、参数摘要、结果与模型版本。计费按租户、会话与步骤归因 token、沙箱秒、工具调用与人工审批，支持预算熔断。
+
+区分平台 SLO 与任务成功率：模型能力不足导致的失败不算平台可用性违约；恢复失败、事件丢失、重复副作用与越权才是平台问题。
+
+## 38–45 分钟：评估、容量与演进
+
+平台指标至少包括：任务终态成功率（客户验证器判定）、恢复成功率与 RTO、重复副作用率、事件延迟 p95、每成功成本、审批等待与取消传播延迟。演进上，API 版本化并保留合理默认值与逃生口；事件与状态 schema 用 expand-contract 迁移，旧 run 在新代码下仍可恢复；模型、Harness 与执行引擎经网关可替换。灰度按租户或任务类型分批，配备 kill switch、回滚与模型版本固定。容量用 Little 定律估算并预留审批与恢复余量；上线前用故障注入验证 RTO 与重复副作用率。
+
+## 45–50 分钟：追问、评分清单与陷阱
+
+**追问一：为什么用事件流而不是只返回最终结果？** 长任务需要进度、审批、取消、断线恢复与可观测；最终结果只是终态事件，流还要有 schema、游标、保留与幂等消费。
+
+**追问二：审批 API 如何防止绕过与重放？** 审批绑定 run、步骤、参数哈希与版本；服务端校验主体、有效期与状态；批准后写入持久事件，执行器只接受审批服务的凭证；参数变更重审。
+
+| 评分检查项 | 合格信号 |
+| --- | --- |
+| 澄清范围 | 租户、并发、时长、SLO 与计费写成假设 |
+| 原语与契约 | 会话、运行、事件、环境、工件、凭证、审批、trace 清楚；工具含错误分类 |
+| 状态与恢复 | 意图先落盘、游标重放、租约接管、未决动作对账、取消传播 |
+| 安全与多租户 | 配额隔离、短期凭证、沙箱、审批绑定与审计 |
+| 评估与演进 | 任务终态、恢复与重复副作用；版本化、灰度回滚、模型可替换 |
+
+<Warning title="五个常见陷阱">
+
+- 只提供同步 run 接口，长任务、审批与续传无法表达。
+- 事件流没有游标、重放与保留策略，断线即丢状态。
+- 多租户共享缓存或索引却没有隔离，配额形同虚设。
+- 凭证写进事件或日志，审计反成泄露渠道。
+- 破坏性变更没有迁移方案，旧 run 无法恢复。
+
+</Warning>
+
+<Reflection>
+1. 如果事件日志只保留 24 小时，断线两天的客户如何恢复？影响哪些 API 与 SLO 承诺？
+2. 执行器在“下游已成功、结果未写入事件”时崩溃，恢复路径查什么、写什么，如何证明副作用只发生一次？
+3. 平台如何区分“客户模型配置导致的失败”与“平台恢复机制失败”？请给出至少两个指标。
+
+</Reflection>
+
+<Exercise title="50 分钟白板演练：托管运行时 API" level="进阶" time="50 分钟">
+找同伴扮演面试官，按时间盒完成 SD02 演练，并请对方按上表打分：
+
+1. 0–5 分钟：只提问与写假设，确认范围、SLO 与计费口径。
+2. 5–20 分钟：画 API 原语、分层图与创建任务到完成的主链路，补工具契约。
+3. 20–35 分钟：讲状态机、事件游标、意图日志、检查点、租约与对账，回答“执行器崩溃在哪一步”。
+4. 35–45 分钟：讲多租户隔离、凭证代理、审批绑定、计量与 SLO，再讲版本化与回滚。
+5. 45–50 分钟：记录两个最弱的检查项，写进下一周的阅读与练习计划。
+</Exercise>
+
+<FurtherReading>
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：事件日志、检查点、未决动作与对账。
+- [Agent Loop 与状态机](topic:agt.harness.loop)：显式状态、预算、终止与升级语义。
+- [权限、审批与安全边界](topic:agt.harness.permissions)：最小权限、审批、沙箱与审计。
+- [Temporal Documentation](https://docs.temporal.io/)：持久执行、工作流重放与活动调用的参考。
+- [Building agents with the Claude Agent SDK](https://www.anthropic.com/engineering/building-agents-with-the-claude-agent-sdk)：Agent 运行时、会话与工具集成的实践。
+</FurtherReading>

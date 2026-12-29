@@ -1,0 +1,157 @@
+---
+title: 执行语义：超时、取消、并行与部分失败
+summary: 工具契约不只定义参数，还要定义执行时的行为：超时后结果是未知还是失败、哪些调用可以并行、取消如何传播、部分失败与超长输出如何返回。
+updated: 2026-12-28
+atoms:
+  - agt.harness.tools.errors
+  - agt.harness.tools.call-parse
+  - agt.harness.loop.side-effects
+  - agt.harness.recovery.pending-actions
+outcomes:
+  - 为工具补充超时、取消、并行与部分失败的契约字段
+  - 设计多次并行调用的结果聚合与错误处理
+  - 分辨何时必须串行、何时可以安全并行
+---
+
+<Insight>
+一次工具调用不是“函数调用”，而是一个**有生命周期的分布式操作**：它可能成功、明确失败、超时、被取消，或在返回后才发现只成功了一半。把这些语义写进契约，循环才不会靠猜来收尾。
+</Insight>
+
+## 一次调用的生命周期
+
+```mermaid
+sequenceDiagram
+    participant C as Agentic Loop
+    participant G as 工具网关
+    participant S as 沙箱/外部服务
+    C->>G: validate + authorize + execute(action_id)
+    G->>G: 参数校验 / 权限 / 幂等检查
+    G->>S: 调用（带超时、截止时间、取消令牌）
+    alt 正常返回
+        S-->>G: result
+        G-->>C: success（截断/结构化后的观测）
+    else 超时或连接中断
+        G-->>C: outcome_unknown(action_id)
+        Note over C,G: 必须对账，不允许自动重试
+    else 明确失败
+        G-->>C: failure(code, retryable)
+    end
+    C->>G: 可选 cancel(action_id)
+    G->>S: 传播取消 / 清理临时资源
+```
+
+<AtomRef id="agt.harness.tools.errors" /> 给出了错误分类的骨架；真正决定恢复行为的是**每类错误对应什么执行语义**。下面这几项应该像参数 schema 一样被写进工具注册表：
+
+| 语义字段 | 取值示例 | 对循环的影响 |
+| --- | --- | --- |
+| `timeout_s` / `on_timeout` | 15；`outcome_unknown` | 超时后进入对账分支，而不是重试 |
+| `idempotent` | `true` / `false`（附幂等键） | 只对幂等操作开放自动重试 |
+| `concurrency` | `read_parallel` / `exclusive` | 是否允许与其他调用并行 |
+| `cancel_mode` | `cooperative` / `none` | 取消后能否安全中止，残留副作用如何处理 |
+| `partial_failure` | `never` / `possible` | 多子操作工具是否可能返回部分成功 |
+| `output_limit` | 8 KB 或 2,000 token | 超限时外置完整结果并返回摘要 |
+| `rate_limit` | 每租户 10 req/s | 是否排队或拒绝 |
+
+## 并行调用：先分类，再并发
+
+现代模型可以在一条响应里发出多个工具调用。这看起来只是性能优化，实际上引入了一个新的状态问题：**多个动作的结果如何组合、部分失败如何表达、顺序是否重要。**
+
+<Compare caption="两类并行，规则完全不同">
+<CompareSide title="独立只读调用（可并行）">
+
+例如同时查询订单、物流、用户资料。彼此无依赖、无副作用，可以并发执行；结果为每个调用独立的 `success/failure`，整体结果如实呈现部分失败。
+
+</CompareSide>
+<CompareSide title="有依赖或写操作（默认串行）">
+
+例如先创建草稿再发布、先扣减库存再支付、对同一账户的两笔写操作。顺序影响结果，并行可能违反不变量；除非工具显式声明可并行且幂等，否则串行执行或在状态机里表达依赖。
+
+</CompareSide>
+</Compare>
+
+一个容易忽略的细节：**不要用一个总 error 覆盖多个调用的结果。** 假设模型一次发出三个查询，其中一个 404、两个成功。如果网关只回一句“tool call failed”，模型会丢失两个已经拿到的事实，可能重新发三个请求。正确的 observational 结构是：
+
+```json
+{
+  "calls": [
+    { "name": "get_order", "status": "success", "result": { "id": "ord_1024", "status": "paid" } },
+    { "name": "get_shipment", "status": "success", "result": { "carrier": "SF", "state": "delivered" } },
+    { "name": "get_coupon", "status": "not_found", "retryable": false, "message": "no coupon for order" }
+  ],
+  "summary": "2/3 succeeded"
+}
+```
+
+<AtomRef id="agt.harness.loop.side-effects" /> 提醒：副作用等级决定并发规则。只读工具可以在同一响应内并行；写工具若可并行，必须满足两个条件——不同目标、显式幂等键——并以**每个调用独立**的身份记录意图与结果。对同一对象、同一幂等键的重复调用，应合并而不是并发发送。
+
+## 取消：从“停止等待”到“停止工作”
+
+用户取消、上层超时或预算耗尽时，取消必须沿调用链传播：
+
+1. **停止发起新调用**：循环在调用模型/工具之前检查取消标记与截止时间。
+2. **向在途操作传播取消**：HTTP 客户端、沙箱命令、子代理都应收到取消信号并释放资源。
+3. **处理不可取消的窗口**：工具已经发出写请求且无法撤回时，不能假装任务已停止；应记录未决动作并进入对账。
+4. **清理临时资源**：临时目录、租约、锁、流式连接都要释放；清理失败要记录，而不是静默吞掉。
+
+<Callout type="important" title="取消不是回滚">
+取消只表示“不再继续推进”，并不自动撤销已经发生的副作用。若任务在写操作之后被取消，系统仍需按恢复语义对账；把“已取消”当作“什么都没发生”是常见的事故来源。
+</Callout>
+
+## 输出截断：信息不能既不丢又全塞
+
+工具输出往往远大于模型需要的内容：几 MB 的 JSON、完整日志、整个网页 HTML。直接把原始结果塞进上下文会挤掉其他关键事实；粗暴截断又可能切掉关键字段（错误码、金额、ID）。
+
+一个稳妥的策略是**双层输出**：
+
+- **观测层（给模型）**：稳定字段、必要摘要、明确的数量（“另有 234 条未显示”）、以及完整结果的引用 ID；控制在约定的 token 上限内。
+- **工件层（给系统与按需读取）**：完整结果写入工件存储，带版本和检索方式；模型需要细节时再调用读取工具。
+
+```python
+def shape_tool_result(raw, limit_tokens=1500):
+    text = normalize(raw)                      # 去掉 HTML、堆栈、控制字符
+    if tokens(text) <= limit_tokens:
+        return {"observation": text, "truncated": False}
+    artifact_id = artifacts.put(text, ttl="7d")
+    head = keep_stable_fields(raw)             # status, id, amount, error_code
+    return {
+        "observation": summarize(head, max_tokens=limit_tokens - 200),
+        "truncated": True,
+        "artifact_id": artifact_id,
+        "how_to_read": f"read_artifact({artifact_id!r}, query=...)",
+    }
+```
+
+<AtomRef id="agt.harness.tools.call-parse" /> 还提醒一点：解析模型发来的调用时，不要把“模型输出的 JSON 合法”误认为“调用可以执行”。执行前还需要规范化（大小写、数字类型）、业务校验（对象存在、状态允许）与参数来源检查（是否被不可信内容污染）。
+
+<Warning title="四个执行语义陷阱">
+- **把 write 工具并行化。** 一次响应里的两个写调用可能互相依赖；没有显式规则时默认串行。
+- **吞掉部分失败。** 多子操作工具返回“成功”，实际只有一部分生效；契约必须声明 `partial_failure` 语义并返回明细。
+- **超时后立刻取消下游。** 取消可能让服务端留下不确定状态；记录 `action_id` 并进入对账，而不是假设取消等于未执行。
+- **截断在错误字段上。** 截断前先保留 ID、状态、金额与错误码等稳定字段；完整内容外置。
+</Warning>
+
+<Reflection>
+1. 模型一次返回三个工具调用：查订单、查用户、修改地址。你会怎样安排执行顺序与并行？如果修改地址依赖查到的用户 ID 呢？
+2. 一个多文件写入工具只成功了两个文件，应该返回 `failure` 还是 `partial_success`？对状态机和幂等各有什么影响？
+3. 为什么“取消”不能简单等价于“回滚”？取消之后未决动作应该处于什么状态？
+
+</Reflection>
+
+<Exercise title="补全一个上传工具的契约" level="进阶" time="30 分钟">
+为“批量上传 50 个文件到对象存储”的工具写完整执行语义：
+
+- `timeout_s` 与 `on_timeout`；超时后如何处理“部分文件已上传”；
+- `partial_failure` 的返回结构（成功文件列表、失败文件与原因、可重试性）；
+- 是否为每个文件生成独立幂等键，还是整个批次一个键，并说明理由；
+- 输出截断策略与工件引用；
+- 取消时如何清理已上传的临时对象；
+- 画出重试/对账状态机的最小转移。
+</Exercise>
+
+<FurtherReading>
+- [Tool 系统与工具契约](topic:agt.harness.tools)：schema、错误分类与输出设计。
+- [工具定义与函数调用](unit:agt.harness.tools.errors)：错误语义与模型可纠正反馈。
+- [超时、取消、重试与背压](/guides/agent-harness-engineer/timeouts-and-retries/)：截止时间传播与重试预算。
+- [Writing effective tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents)：面向 Agent 的工具接口设计实践。
+- [Tool-Calling LLM Agents Under Realistic MCP Faults](https://arxiv.org/abs/2610.32555)：协议层故障对工具调用的影响（2026 预印本）。
+</FurtherReading>

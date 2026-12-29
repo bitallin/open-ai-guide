@@ -1,0 +1,212 @@
+---
+title: 实现轨迹与评估流水线
+summary: 把一次运行变成可审计的轨迹，再把固定任务集上的多次运行变成带不确定性的回归评估：span schema、pass@1与pass^k、Wilson 区间、成本延迟与报告门禁。
+updated: 2026-12-28
+atoms:
+  - agt.harness.eval.trajectory
+  - agt.harness.eval.regression
+  - agt.harness.eval.reliability
+outcomes:
+  - 设计 trace 与 span 结构并关联模型、工具、审批与工件证据
+  - 在固定任务集上运行多次评估并计算 pass@1、pass^k 与 Wilson 区间
+  - 生成可比较的 JSON 报告并实现回归门禁
+---
+
+<Insight>
+评估不是“跑一遍看看成不成”，而是**在固定任务集、固定预算与固定配置下收集可关联的轨迹证据，再用带样本量和不确定性的指标与新基线比较**；轨迹不可关联，报告就只能是无法归因的分数。
+</Insight>
+
+## 轨迹先于指标
+
+一次评估要回答的不只是“这次成功了吗”，而是“在相同任务集与预算下，这个 Harness 的成功率、可靠性和成本是否比基线更好，失败发生在哪一层”。轨迹是回答这些问题的原始证据：它把一次运行拆成模型、工具、审批、验证与子代理的 span，并把事件日志与工件引用关联进来。只有成败一个布尔值时，你既无法复现一次失败，也无法判断问题出在模型、工具网关、上下文还是验证器；失败归因的层级划分见[失败分类与责任定位](/guides/agent-harness-engineer/failure-taxonomy/)。
+
+本页接续[评估与归因](/guides/agent-harness-engineer/evaluation-and-attribution/)与[读懂指标](/guides/agent-harness-engineer/measures-and-uncertainty/)，把“该记什么、怎么算、怎样卡住回归”写成可运行的流水线。
+
+## trace 与 span：可关联的证据
+
+用 trace 表示一次任务运行，用 span 表示其中一段有开始与结束的工作。每个 span 带父指针、类型、状态、耗时、结构化属性与产物引用；大内容放工件存储，span 只留哈希与引用。
+
+| 字段 | 说明 | 示例 |
+| --- | --- | --- |
+| `trace_id` | 一次任务运行 | `tr_f3a1` |
+| `span_id` / `parent_id` | 层级与因果 | `s2`、`s1` |
+| `kind` | 阶段类型 | `llm`、`tool`、`approval`、`verifier`、`subagent` |
+| `status` | 结束状态 | `ok`、`error`、`cancelled`、`denied` |
+| `start_ms` / `end_ms` | 起止时间 | 毫秒时间戳 |
+| `attrs` | 可筛选的小字段 | 模型名、token 数、`action_id`、错误码 |
+| `artifact_refs` | 关联的大对象 | 上下文快照、验证报告、补丁 |
+| `cost_usd` / `tokens` | 成本归属 | 输入、输出与缓存 token |
+
+span 属性只放结构化且已脱敏的小字段：不要写提示原文、用户隐私或凭证。跨进程与服务调用时传递 trace 上下文，让事件日志、模型调用与外部工具记录挂在同一个 `trace_id` 下；工件用内容哈希去重，避免同一份日志复制多份。采样、脱敏与更完整的 span 约定见[轨迹与遥测](/guides/agent-harness-engineer/traces-and-telemetry/)。
+
+```python
+import json, time, uuid
+from contextlib import contextmanager
+from pathlib import Path
+
+class Tracer:
+    def __init__(self, path: Path, trace_id: str | None = None):
+        self.path = path
+        self.trace_id = trace_id or uuid.uuid4().hex
+        self.seq = 0
+
+    @contextmanager
+    def span(self, kind: str, name: str, **attrs):
+        self.seq += 1
+        span = {"trace_id": self.trace_id, "span_id": f"s{self.seq}",
+                "parent_id": attrs.pop("parent_id", None), "kind": kind,
+                "name": name, "start_ms": int(time.time() * 1000),
+                "attrs": attrs, "status": "ok"}
+        try:
+            yield span
+        except Exception as exc:
+            span["status"] = "error"
+            span["attrs"]["error_type"] = type(exc).__name__
+            raise
+        finally:
+            span["end_ms"] = int(time.time() * 1000)
+            with self.path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(span, ensure_ascii=False) + "\n")
+```
+
+## 评估运行器
+
+运行器在固定任务集上重复执行 Harness，每次运行产出一个 `TaskResult`：任务 ID、是否通过（来自[实现验证器与反馈闭环](/guides/agent-harness-engineer/build-verifier/)的终态报告，而不是模型自述）、成本、延迟、trace 与产物。任务集要版本化：任务 ID、环境镜像、判定器版本的哈希写入报告；模型快照、预算、Harness 配置同样写入，否则结果不可比较。代码修复 Agent 同理，固定仓库任务集上的每个任务都关联补丁、测试报告与 trace。
+
+```python
+import math, statistics
+from dataclasses import dataclass
+
+@dataclass
+class TaskResult:
+    task_id: str
+    passed: bool
+    cost_usd: float
+    latency_ms: int
+    trace_id: str
+
+def wilson(c: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    if n == 0:
+        return (0.0, 1.0)
+    p = c / n
+    d = 1 + z * z / n
+    center = (p + z * z / (2 * n)) / d
+    half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / d
+    return (center - half, center + half)
+
+def pass_pow_k(runs: list[TaskResult], k: int) -> float | None:
+    n, c = len(runs), sum(r.passed for r in runs)
+    if n < k:
+        return None
+    return math.comb(c, k) / math.comb(n, k) if c >= k else 0.0
+
+def run_eval(tasks, run_one, n_trials: int = 5) -> dict:
+    results = [run_one(task, trial=i) for task in tasks for i in range(n_trials)]
+    by_task: dict[str, list[TaskResult]] = {}
+    for r in results:
+        by_task.setdefault(r.task_id, []).append(r)
+    n, c = len(results), sum(r.passed for r in results)
+    per_task_k = [pass_pow_k(runs, 3) for runs in by_task.values()]
+    per_task_k = [v for v in per_task_k if v is not None]
+    latencies = sorted(r.latency_ms for r in results)
+    total_cost = sum(r.cost_usd for r in results)
+    return {
+        "n_tasks": len(by_task), "n_trials": n_trials, "n_runs": n,
+        "pass@1": c / n if n else 0.0,
+        "wilson_95": list(wilson(c, n)),
+        "pass^3": statistics.mean(per_task_k) if per_task_k else None,
+        "cost_per_success_usd": total_cost / c if c else None,
+        "latency_ms_p50": latencies[len(latencies) // 2] if latencies else None,
+        "latency_ms_p95": latencies[min(len(latencies) - 1,
+                                       math.ceil(0.95 * len(latencies)) - 1)]
+            if latencies else None,
+        "results": [r.__dict__ for r in results],
+    }
+```
+
+## 指标：成功、可靠与代价
+
+对单次尝试，设运行总数为 $n$、成功数为 $c$，则 $\hat p = c/n$，其区间用 Wilson 公式：
+
+$$
+\frac{\hat p + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat p(1-\hat p)}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}
+$$
+
+其中 $z=1.96$ 对应约 95% 覆盖概率。小样本或接近 0、1 的比例下，Wilson 区间比正态近似更稳。
+
+对任务 $t$，若跑了 $n_t$ 次、成功 $c_t$ 次，要估计“连续 $k$ 次全部成功”的概率，可用：
+
+$$
+\widehat{\mathrm{pass}^k} = \frac{1}{T}\sum_{t=1}^{T}\frac{\binom{c_t}{k}}{\binom{n_t}{k}}
+$$
+
+要求每个任务满足 $n_t \ge k$。这个估计要求同一任务的多次运行可交换（顺序无关）；若存在学习效应或缓存污染，需要随机化顺序或更换独立环境。注意区分 `pass@k` 与 `pass^k`：前者回答“k 次里至少成功一次”的能力上限，后者回答“连续 k 次都成功”的可靠性，上线应该看后者。
+
+成本与延迟必须一起报告：`cost_per_success_usd` 应把失败运行的成本计入分子，只算成功样本会让失败越多的方案看起来越便宜；延迟至少给出 p50 与 p95，长尾往往比均值更能解释用户体感。
+
+## 报告 JSON 与回归门禁
+
+每次评估输出一份带版本字段的 JSON 报告。下面的结构示意中数值只是占位，不代表任何真实测量：
+
+```json
+{
+  "schema": "harness-eval/v1",
+  "harness": {"git_sha": "9c1d2e4", "config_hash": "sha256:ab12"},
+  "model": {"name": "example-model", "snapshot": "2026-12-01"},
+  "task_set": {"name": "refund-regression", "version": "v3",
+               "hash": "sha256:7f0c", "n_tasks": 40},
+  "budget": {"max_steps": 12, "max_tokens": 50000},
+  "n_trials": 5,
+  "metrics": {
+    "n_runs": 200, "successes": 156,
+    "pass@1": 0.78, "wilson_95": [0.717, 0.832],
+    "pass^3": 0.61, "cost_per_success_usd": 0.43,
+    "latency_ms_p50": 4200, "latency_ms_p95": 12800
+  },
+  "comparable": true
+}
+```
+
+门禁只在 `comparable` 为真时比较：任务集哈希、模型快照、预算、判定器版本一致；否则拒绝比较或明确标记为探索性结果。门禁通常叠三层：
+
+1. **硬约束**：安全不变量、越权或重复副作用检查中出现一次违反就失败。
+2. **可靠性**：`pass^k` 或 `pass@1` 不得低于基线；小样本时比较配对差异的区间或预先声明的非劣界，而不是看单点数字。
+3. **成本与延迟**：每成功成本、p95 延迟超出配置阈值时告警或阻断。
+
+报告保留逐任务结果，便于定位是哪些任务退化、是否集中在某个切片；切片样本少时只做定性描述，避免在大量切片里挑出偶然的“显著差异”。回归报告作为门禁接入完整 Harness 的方式，见[从零搭一个最小可恢复 Harness](/guides/agent-harness-engineer/build-a-resumable-harness/)。
+
+## 常见错误
+
+<Warning title="评估流水线最容易骗自己的地方">
+- **跨版本比较。** 任务集、模型快照、预算或判定器有一个不同，分差就不能归因给 Harness。
+- **把 `pass@k` 当可靠性。** 多次尝试总能撞上一次成功，但对单次上线体验没有证明力。
+- **把同一任务的多次运行当独立任务。** 置信区间会严重偏窄；任务才是抽样单位，必要时按任务聚类或用
+  bootstrap 估计。
+- **只记成功运行的成本与平均延迟。** 失败运行同样花钱，长尾延迟决定用户体感。
+- **在轨迹属性里泄露原文与凭证。** 采样与脱敏要在导出前完成，而不是事后清理。
+</Warning>
+
+<Reflection>
+1. 为什么同一个任务跑 5 次的结果不能直接当作 5 个独立任务来估计任务级成功率？这对报告样本量有什么要求？
+2. 新 Harness 的 `pass@1` 从 0.70 升到 0.76，但 `pass^3` 从 0.55 降到 0.42。你会怎样解读并做上线决策？
+3. 如果一次评估的任务集哈希不同但其他配置相同，报告里应该怎样标注？门禁应该通过还是拒绝？
+
+</Reflection>
+
+<Exercise title="搭一条最小评估与门禁流水线" level="进阶" time="60 分钟">
+基于本页的 `Tracer` 与 `run_eval`：
+
+- 为一个退款任务集（至少 10 个任务、每任务 5 次尝试）接入评估运行器；
+- 记录 `pass@1`、`pass^3`、Wilson 区间、每成功成本与 p50/p95 延迟；
+- 输出带 `harness`、`model`、`task_set`、`budget` 与 `comparable` 字段的 JSON 报告；
+- 实现一个门禁脚本：安全违反为零、`pass^3` 不低于基线且差值用配对任务统计判断、成本不超阈值；
+- 故意修改任务集哈希，验证门禁拒绝比较。
+</Exercise>
+
+<FurtherReading>
+- [评估与可观测性](topic:agt.harness.eval)：终态成功、可靠性、成本、轨迹与归因。
+- [轨迹与遥测](unit:agt.harness.eval.trajectory)：trace、span 与工件关联。
+- [可靠性与区间估计](unit:agt.harness.eval.reliability)：pass^k、Wilson 区间与样本量。
+- [OpenTelemetry Semantic Conventions for GenAI](https://opentelemetry.io/docs/specs/semconv/gen-ai/)：模型调用与工具 span 的字段约定参考。
+- [AI Agents That Matter](https://arxiv.org/abs/2407.01502)：为什么 Agent 评估需要更严格的对照、成本口径与统计报告。
+</FurtherReading>

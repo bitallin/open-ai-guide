@@ -1,0 +1,121 @@
+---
+title: ACI 与动作空间：从工具调用到代码行动
+summary: 模型的表现不仅取决于它多聪明，也取决于你给它的动作接口好不好用。理解 SWE-agent 提出的 ACI 设计原则、JSON 工具与代码行动的取舍，以及大规模工具集的检索与按需加载。
+updated: 2026-12-28
+atoms:
+  - agt.harness.loop.code-action
+  - agt.harness.tools.retrieval
+  - agt.harness.coding.aci
+  - agt.harness.tools.schema
+outcomes:
+  - 用 ACI 原则设计一组面向模型的动作原语
+  - 比较结构化工具调用与代码行动的适用边界
+  - 为大规模工具集设计分组、检索与按需暴露
+---
+
+<Insight>
+工具不是给工程师用的 API，而是给模型用的**用户体验**。同一个“读文件并改代码”的能力，用裸 shell 暴露和用精心设计的动作接口暴露，成功率可能天差地别。
+</Insight>
+
+## ACI：为模型设计的接口
+
+SWE-agent 在 2024 年提出 <Term term="Agent-Computer Interface（ACI）" def="为模型设计的动作接口：用受约束、反馈明确的查看/搜索/编辑/运行原语，替代把真实系统原样暴露给模型。" atom="agt.harness.coding.aci" />。它发现，把原始 bash 直接交给模型，模型会在编辑语法、路径、命令输出上反复犯错；换成几个专门设计的命令后，同样的模型在真实仓库任务上表现显著更好。
+
+ACI 的设计原则可以压缩成五条：
+
+1. **动作可预测**：命令语义单一、参数明确、不依赖隐藏状态；
+2. **反馈紧凑且完整**：输出带行号、截断有提示、错误说明“如何改”；
+3. **状态可见**：模型能知道当前文件、工作目录、最近一次命令的结果；
+4. **误操作受保护**：禁止无意义或破坏性动作（空编辑、越界行号、危险删除），在动作发出前就拒绝；
+5. **动作可组合**：搜索 → 查看 → 编辑 → 运行测试形成自然流程。
+
+<Example title="“改一个函数”的两种接口">
+裸 shell 下，模型可能要拼出：
+
+```bash
+sed -i 's/old_line/new_line/' src/app.py
+```
+
+它必须猜引号、转义与行号，一旦改错还难以察觉。
+
+ACI 下，工具可以提供：
+
+```text
+search_file(query="def retry(", path="src/") → 12 matches with file:line
+open_file(path="src/retry.py", lines="40-80") → numbered lines
+edit_file(path="src/retry.py", start=52, end=55, new_text="...") → diff + lint error if any
+run_tests(cmd="pytest -q tests/test_retry.py") → exit code + last 20 lines + log artifact id
+```
+
+每个动作只做一件事，输出告诉模型“现在状态如何、下一步能做什么”。这不是把模型当婴儿，而是减少与控制流无关的语法噪声。
+</Example>
+
+## 结构化工具 vs 代码行动
+
+<AtomRef id="agt.harness.loop.code-action" /> 指另一条路线：让模型直接写一段可执行代码（通常是 Python）作为动作，Harness 在沙箱里执行并回填 stdout 与异常。两种方式各有适用边界：
+
+| 维度 | 结构化工具调用（JSON） | 代码行动（CodeAct） |
+| --- | --- | --- |
+| 表达能力 | 每个动作一个 schema，组合靠多次调用 | 一个代码块里可循环、分支、组合多个工具 |
+| 可审计性 | 参数逐字段明确，易做权限与审计 | 代码本身需要理解，副作用可能藏在循环里 |
+| 权限控制 | 按工具与参数授予 | 需要更严格的沙箱与导入限制 |
+| 错误语义 | 可精细分类与重试 | 异常类型与堆栈需规范化 |
+| 适用场景 | 业务动作、审批、不可逆操作 | 数据分析、批量转换、复杂检索与计算 |
+
+实践中最常见的是**混合模式**：读写业务系统、不可逆或需要审批的动作走结构化工具；只读查询与数据加工可以放进沙箱代码中组合。无论选哪种，沙箱、超时、资源配额与输出截断都是前提。
+
+<Warning title="“代码行动”不是免隔离通行证">
+让模型生成并执行代码，等于给它一个通用执行环境。没有文件系统/网络/资源限制、没有超时与输出上限、没有依赖控制，一次错误或注入就可能读写宿主环境。代码行动要求**更强的**沙箱，而不是更弱。
+</Warning>
+
+## 工具太多：选择本身是个上下文问题
+
+<AtomRef id="agt.harness.tools.retrieval" /> 的核心观察是：当工具目录增长到几十上百个时，把所有 schema 放进上下文既昂贵又降低选择准确率。可以按代价从低到高采用：
+
+1. **分组与命名空间**：按领域/权限边界分组，每次只暴露当前任务相关的组；
+2. **静态路由**：先用一个小分类器或规则判断任务类型，再加载对应的工具集；
+3. **按需检索**：把工具描述做成可搜索目录，模型先搜再用（工具检索/延迟加载）；
+4. **代码/技能封装**：把多步操作封装成脚本或 Skill，模型只需调用一个高层入口。
+
+| 方案 | 额外延迟 | 选择准确性 | 维护成本 | 适用规模 |
+| --- | --- | --- | --- | --- |
+| 全量暴露 | 无 | 低（干扰多） | 低 | 小于约 20 个 |
+| 分组暴露 | 低 | 中 | 中 | 20–50 个 |
+| 工具检索 | 中（多一轮） | 较高 | 中 | 50–200 个 |
+| Skill 封装 | 低 | 高（接口更少） | 高 | 有稳定流程时 |
+
+<Note>
+工具描述本身就是提示工程：名称要动词化、描述要说清“何时使用/何时不要使用”、参数要有示例与约束、错误消息要可行动。一个名字含糊的工具（如 `process`、`handle`）会让模型在所有任务里犹豫。
+</Note>
+
+## ACI 与权限：动作设计也是安全设计
+
+动作空间的设计直接决定攻击面。例如，一个 `read_file(path)` 工具如果允许任意绝对路径，就等于把宿主文件系统暴露给模型；改成只能读取工作区内的相对路径，并拒绝符号链接穿越，风险会低一个数量级。同理：
+
+- `run_command` 不应该默认获得宿主 shell、环境变量与网络；应限制在沙箱工作区并提供白名单/审批；
+- `edit_file` 应返回 diff 并要求模型确认关键改动，防止“改一行”变成删除测试；
+- `send_email` 的收件人应从允许域内选择，或对域外地址触发审批。
+
+<Reflection>
+1. 为什么 SWE-agent 认为“给模型一个专门设计的动作接口”比“让模型自由使用 bash”更有效？请从反馈质量与错误预防两个角度回答。
+2. 在什么任务上你会选择代码行动而不是结构化工具？需要哪些额外的隔离措施？
+3. 如果你的工具目录有 80 个工具，你会如何组合分组、检索与 Skill 封装？给出一个具体方案。
+
+</Reflection>
+
+<Exercise title="重设计一个 CLI 的 Agent 接口" level="进阶" time="35 分钟">
+选一个你熟悉的命令行工具（如 `git`、`kubectl` 或数据库客户端），为 Coding Agent 设计 3–5 个 ACI 风格的动作原语：
+
+- 每个原语的名称、参数、返回格式（包含错误与截断约定）；
+- 说明相比直接跑原生命令，它减少了哪些模型常见错误；
+- 哪些原语需要沙箱、审批或只读限制；
+- 写一个失败示例：模型发出非法/危险动作时，你的接口如何拒绝并给出可行动反馈。
+</Exercise>
+
+<FurtherReading>
+- [SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering](https://arxiv.org/abs/2405.15793)：ACI 的原始论文。
+- [Executable Code Actions Elicit Better LLM Agents](https://arxiv.org/abs/2402.01030v4)：CodeAct 的动机与实验。
+- [Writing effective tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents)：工具描述、命名与返回设计。
+- [工具定义与函数调用](topic:agt.harness.tools)：schema、错误与工具检索。
+- [Coding Agent](topic:agt.harness.coding)：仓库级任务、ACI 与评测。
+</FurtherReading>

@@ -1,0 +1,144 @@
+---
+title: 自建、框架还是托管：选型、TCO 与退出条件
+summary: 自建循环、编排框架、Agent SDK、托管 Harness 与沙箱平台各提供什么？用六个维度、TCO、稳定契约与退出条件做可回退的选型决策。
+updated: 2026-12-28
+atoms:
+  - agt.harness.patterns.langgraph-orchestration
+  - agt.harness.patterns.workflow-vs-agent
+  - agt.infra.deployment
+  - agt.harness.eval
+outcomes:
+  - 比较自建、编排框架、Agent SDK、托管 Harness 与沙箱平台的能力边界
+  - 用 TCO、锁定与退出成本评估选型，并写出试点与退出标准
+  - 设计稳定的内部 API 契约与可迁移的事件模型
+---
+
+<Insight>
+选型不是“哪个最强”，而是**在可控性、交付速度、运维责任与退出成本之间选一个可回退的组合**。先把 Harness 的稳定契约定义出来，再决定哪些层自建、哪些层采购。
+</Insight>
+
+## 五类方案的实际边界
+
+| 方案 | 代表 | 主要提供 | 通常不提供 | 适合 |
+| --- | --- | --- | --- | --- |
+| 自建循环 | 自研运行时 | 完全控制状态、预算、权限与工具 | 现成的持久化、沙箱与运维体系 | 核心差异化、强合规、团队有平台经验 |
+| 编排框架 | LangGraph、Temporal | 有状态图、持久执行、检查点、人工介入 | 模型、工具网关、沙箱与策略 | 已有执行层，需要可靠编排与恢复 |
+| Agent SDK | OpenAI Agents SDK、Claude Agent SDK | Agent 循环、handoff、护栏与追踪 | 多租户、配额、审计、沙箱生命周期 | 快速构建应用、单团队交付 |
+| 托管 Harness | Claude Managed Agents | Agent、环境、会话、事件、凭证与预算等原语 | 你的业务策略与最终责任 | 想缩短上线周期、接受供应商边界 |
+| 沙箱平台 | E2B、Daytona | 隔离执行环境、模板、快照、网络与配额 | 任务规划、上下文与终态验证 | 需要安全执行代码或 Computer-Use |
+
+<AtomRef id="agt.harness.patterns.langgraph-orchestration" />：LangGraph 这类框架擅长把状态机与检查点落到图上（含人工介入与持久化）；Temporal 则以持久执行、工作流历史和重试见长。它们解决的是**编排与恢复**，不会自动替你做好工具契约、上下文压缩、权限审批与评估。
+
+<Compare caption="Workflow 还是 Agent，再谈框架">
+<CompareSide title="先用确定性 workflow">
+
+流程可枚举、每步可检查、错误代价高时，优先固定工作流或图编排；模型只在少数节点判断或生成。
+
+</CompareSide>
+<CompareSide title="再考虑自主 Agent">
+
+步骤数量不可预知、需要根据环境反馈改计划，且有可执行终态验证时，才让模型在受控循环中自主选择动作。
+
+</CompareSide>
+</Compare>
+
+## 六个选型维度
+
+| 维度 | 关键问题 | 需要的证据 |
+| --- | --- | --- |
+| 关键性 | 失败影响多大？是否需要审批、审计与回滚？ | 业务影响分析、合规要求 |
+| 可定制性 | 是否需要自定义模型路由、工具网关与策略？ | 扩展点清单、源码或配置能力 |
+| SLA 与支持 | 延迟、可用性、故障响应是否写进契约？ | SLA 文本、状态页、故障复盘 |
+| 团队 | 有没有平台运维与值班能力？ | 当前 on-call、发布与排障流程 |
+| 锁定 | 状态、轨迹、提示与评估集能否导出？ | 数据导出格式、协议与模型选择 |
+| 退出成本 | 换供应商要多久？能否并行运行与回退？ | 迁移演练、适配层与评估基线 |
+
+关键性与可定制性决定要不要自建；团队规模决定运维能否持续；锁定与退出成本决定采购后是否还保有议价权。**不要只比较功能清单与单价。** 团队没有值班能力时，自建省下的授权费会以事故与招人成本还回去；数据无法导出时，低价托管会在续约时变成高价。
+
+## TCO 怎么算
+
+总拥有成本（TCO）要把建设、运行、运维、变更、风险与退出放在一起：
+
+$$
+TCO = C_{\text{build}} + C_{\text{run}} + C_{\text{ops}} + C_{\text{change}} + C_{\text{risk}} + C_{\text{exit}}
+$$
+
+其中 $C_{\text{build}}$ 按摊销年限计入；$C_{\text{run}}$ 含模型 token、工具、沙箱与存储；$C_{\text{ops}}$ 是值班、升级与故障处理的人力；$C_{\text{change}}$ 是模型换代、协议与 schema 演进的成本；$C_{\text{risk}}$ 是事故、合规与安全损失；$C_{\text{exit}}$ 是迁移、重写与停机。评估周期建议覆盖至少一次模型换代与一次续约谈判。
+
+<Example title="三种路线的年度 TCO（示意，仅展示算法）">
+| 成本项 | 自建 | 框架加沙箱 | 托管 Harness |
+| --- | ---: | ---: | ---: |
+| 初始建设 | 4 人月 | 2.5 人月 | 1 人月 |
+| 年度运行 | 6 万元 | 8 万元 | 12 万元 |
+| 运维人力 | 1.0 FTE | 0.6 FTE | 0.3 FTE |
+| 退出成本 | 0.5 人月 | 2 人月 | 4 人月 |
+
+假设人力年成本为 60 万元，第一年自建约为 $4/12 \times 60 + 6 + 60$ 万，框架方案约为 $2.5/12 \times 60 + 8 + 36$ 万，托管方案约为 $1/12 \times 60 + 12 + 18$ 万；这些数字均为示意。自建把授权费换成了人力与运行成本，只有在业务量足够大、闲置人力可复用且团队能值守时才划算；托管短期最省，但退出成本与数据边界必须提前算清。
+</Example>
+
+## 稳定 API 契约与退出成本
+
+<AtomRef id="agt.infra.deployment" />：无论自建还是采购，都应在业务代码与供应商之间放一层**稳定契约**，把会话、事件、工件与取消/恢复做成自己的接口，而不是让领域逻辑散落在某个 SDK 的类型里：
+
+```ts
+interface HarnessBackend {
+  createSession(input: SessionSpec): Promise<SessionId>;
+  appendEvents(id: SessionId, events: AgentEvent[]): Promise<void>;
+  streamEvents(id: SessionId, fromSeq: number): AsyncIterable<AgentEvent>;
+  cancel(id: SessionId, reason: string): Promise<void>;
+  resume(id: SessionId, checkpoint: CheckpointRef): Promise<void>;
+}
+```
+
+配套做法包括：在自己的存储里保留规范事件日志、轨迹与工件；工具层优先用 MCP 等开放协议隔离供应商；供应商适配器只做翻译，不让其类型泄漏到领域层；定期用同一评估集对两个后端做影子对比。这样退出成本就从“重写整个系统”降为“实现一个新适配器并迁移状态”。契约设计与迁移策略见[稳定 API 契约](/guides/agent-harness-engineer/stable-api-contracts/)与[版本与发布](/guides/agent-harness-engineer/versioning-and-rollout/)。
+
+## 试点设计与退出条件
+
+试点应在代表性任务上预注册门槛，而不是先上生产再补指标。建议用 2 到 4 周、20 到 50 个代表任务（示意）比较两到三个候选，固定模型、工具、预算与评估方法：
+
+| 试点指标 | 观测方式 | 示意门槛 |
+| --- | --- | --- |
+| 终态成功率与 `pass^k` | 可执行验收 + 多次尝试 | 不低于现行基线的 95% |
+| 每成功任务成本 | 模型、工具、沙箱与人工合计 | 不超过预算上限 |
+| 尾延迟与超时率 | p95 延迟、超时与取消次数 | 满足产品 SLA |
+| 故障定位与恢复 | 故障注入、未决动作对账演练 | 能给出可复现证据 |
+| 运维负担 | 值班工时、升级次数 | 团队可长期承担 |
+| 数据与退出 | 导出轨迹与状态、迁移演练 | 能在约定周期内切换 |
+
+退出条件要在开始前写死：关键控制缺失（审批、审计、数据驻留）、成本连续超限、SLA 不达标、无法导出状态与轨迹、供应商路线图与需求背离，或团队无力承担运维。选定后仍保留退出演练：每季度用同一评估集在备选后端跑一次，确保切换不是纸面方案。
+
+## 常见误区
+
+<Warning title="选型中的五个误区">
+- **把编排框架当完整 Harness。** LangGraph、Temporal 解决编排与恢复，不解决工具契约、权限、上下文与验证。
+- **把 Agent SDK 当生产平台。** SDK 提供循环、handoff、护栏与追踪；多租户、配额、审计与沙箱生命周期仍要自己补。
+- **以为托管就转移了责任。** 供应商托管运行环境，但业务策略、终态验证与事故响应仍由你负责。
+- **只算单价不算退出。** 最有价值的资产往往是轨迹、评估集与状态数据；不能导出就是高锁定。
+- **自建忽略长期运维。** 模型升级、安全补丁、值班与容量规划都是持续成本，不是一次性开发。
+</Warning>
+
+<AtomRef id="agt.harness.eval" />：选型的最终证据来自你自己的任务评估，而不是别人的排行榜。先在[评估与归因](/guides/agent-harness-engineer/evaluation-and-attribution/)里把基线、成本与可靠性口径定好，再结合[成本与容量](/guides/agent-harness-engineer/cost-and-capacity/)与[事故响应](/guides/agent-harness-engineer/incident-response/)判断哪种路线让你们团队长期跑得稳。
+
+<Reflection>
+1. 什么时候“编排框架 + 自建沙箱”比“直接采购托管 Harness”更合适？请用关键性与退出成本回答。
+2. 为什么稳定 API 契约要在选型前定义，而不是等换供应商时才抽象？不这样做的代价是什么？
+3. 如果试点里托管方案成功率更高但导出状态受限，你会如何设置退出条件与缓解措施？
+</Reflection>
+
+<Exercise title="为一个新 Agent 项目写选型备忘录" level="进阶" time="45 分钟">
+假设你要为一个客服或研发团队上线 Agent，在自建、编排框架、Agent SDK、托管 Harness 与沙箱平台之间选择：
+
+1. 用一个 5 列 6 行的表，比较六个维度在三个候选上的表现与证据缺口；
+2. 列出 TCO 公式的每一项，并用示意数字估算第一年与第三年成本；
+3. 写出你自己的 `HarnessBackend` 风格接口与事件 schema 的最小字段；
+4. 设计 2 到 4 周的试点任务集、指标阈值与至少三条退出条件；
+5. 说明如果上线三个月后供应商涨价或模型不可用，你的切换路径与回滚方案。
+</Exercise>
+
+<FurtherReading>
+- [编排模式与设计模式](topic:agt.harness.patterns)：workflow、编排与自主循环的边界。
+- [平台部署与运维](topic:agt.infra.deployment)：SLO、渐进发布与事故响应。
+- [Harness 评估与可观测性](topic:agt.harness.eval)：终态成功、成本与回归评估。
+- [Claude Managed Agents Documentation](https://platform.claude.com/docs/en/managed-agents/overview)：Agent、Session、Environment 等托管原语。
+- [LangGraph Documentation](https://docs.langchain.com/oss/python/langgraph/overview)：有状态图编排、检查点与人工介入。
+</FurtherReading>

@@ -1,0 +1,138 @@
+---
+title: 任务契约：把目标写成可验证的终态
+summary: 用终态断言、不变量、预算、五类退出状态与证据要求，把一句模糊目标变成 Harness 与模型都能对齐的契约；这是所有控制流、验证与评估的起点。
+updated: 2026-12-28
+atoms:
+  - agt.harness.verification.terminal
+  - agt.harness.loop.budget-control
+  - agt.harness.loop
+  - agt.found.decision
+outcomes:
+  - 为任务写出可执行的终态断言与不变量
+  - 定义预算与五类退出状态，避免“悄悄失败”
+  - 判断一个目标是否需要缩小范围或引入人工验收
+---
+
+<Insight>
+任务契约不是需求文档的缩写，而是一份**可验证的成功定义**：什么状态算完成、什么绝不能发生、最多花多少、无法完成时去哪里。没有它，Harness 只是在替模型猜“什么时候停”。
+</Insight>
+
+## 从“帮我处理一下退款”到契约
+
+“帮我处理一下退款”这句话里至少有五处空白：哪笔订单、退多少、什么条件下可以退、退失败怎么办、怎样算处理完。模型可能自己补出一种解释，但 Harness 需要在这些空白上做**确定性判定**。任务契约就是把它们写进可检查的结构：
+
+| 契约要素 | 要回答的问题 | 退款示例 |
+| --- | --- | --- |
+| 目标与范围 | 对什么对象、允许做什么 | 订单 `ord_1024`，已完成支付且 24 小时内 |
+| 终态断言（postcondition） | 完成后世界必须满足什么 | 订单状态为 `refunded`，退款金额 = 99 元，次数 = 1 |
+| 不变量（invariant） | 过程中任何时刻都不能违反什么 | 不退款到其他账户、不超过 99 元、不重复退款 |
+| 预算 | 最多消耗多少资源 | 12 步、60 秒、50k token、最多 2 次写调用 |
+| 退出状态 | 所有结束方式 | `done` / `needs_clarification` / `degraded` / `escalated` / `rejected` |
+| 证据 | 凭什么相信结果 | 验证器结果、对账记录、操作日志 |
+
+<Term term="终态断言" def="任务结束时必须为真的可执行条件；由验证器通过查询、测试或检查外部世界状态来判定，而不是听模型自述。" atom="agt.harness.verification.terminal" /> 是整个契约的核心。它必须能被代码或人实际检查：查询数据库、运行测试、检查文件内容、调用 API。如果一条断言无法执行，它就不是断言，而是愿望。
+
+```yaml
+task_contract:
+  id: refund-2026-0412
+  goal: 处理用户对订单 ord_1024 的退款请求
+  preconditions:
+    - order.exists
+    - order.status == paid
+    - now - order.paid_at < 24h
+  terminal_assertions:
+    - refund.count(order_id=ord_1024) == 1
+    - refund.amount(order_id=ord_1024) == order.amount
+    - order.status == refunded
+  invariants:
+    - refund.target_account == order.payment_account
+    - refund.amount <= 99.00
+    - no_refund_for_other_orders
+  budgets:
+    max_steps: 12
+    max_wall_time_s: 60
+    max_tokens: 50000
+    max_write_calls: 2
+  exits:
+    done: 所有终态断言通过且不变量未被违反
+    needs_clarification: 缺少订单号、金额或原因
+    degraded: 仅完成查询与草稿，未产生写副作用
+    escalated: 结果未知、审批超时或验证器无法判定
+    rejected: 前置条件不满足或政策拒绝
+  evidence:
+    - verifier.report
+    - action_ledger
+    - trace_id
+```
+
+## 五类退出状态：别让失败只有一种结尾
+
+很多实现只有 `success` 与 `error` 两种出口，于是“需要用户补充信息”“结果未知”和“权限拒绝”都被塞进 `error`，后续的重试与通知也跟着出错。把退出状态展开成五类，才能让上层系统做出不同反应：
+
+<Compare caption="“失败”其实是不同的业务状态">
+<CompareSide title="完成 / 澄清 / 降级">
+
+- `done`：断言通过，证据齐全。
+- `needs_clarification`：缺少关键信息，需要向用户提问，而不是继续猜。
+- `degraded`：完成了安全的部分（如查询和草稿），但没有产生不可逆副作用。
+
+</CompareSide>
+<CompareSide title="升级 / 拒绝 / 取消">
+
+- `escalated`：结果未知、预算耗尽、审批超时，需要人工接管；必须附带未决动作与状态。
+- `rejected`：前置条件或策略明确拒绝，重试无意义。
+- `cancelled`：用户取消或截止时间到期，返回清理结果。
+
+</CompareSide>
+</Compare>
+
+<AtomRef id="agt.harness.loop.budget-control" /> 规定预算必须覆盖“最坏情况下再调一次”的成本。预算不只是防穷，它同时定义了**何时停止尝试、进入升级**。把预算写进契约，模型与 Harness 看到的是同一个上限；否则模型会以为还可以继续，而控制层已经在准备终止。
+
+## 不可验证的目标怎么办
+
+现实任务里，很多成功标准无法直接用代码断言：“写一份有说服力的方案”“做一个好用的页面”“给用户一个满意的答复”。这时的做法不是放弃验证，而是**缩小承诺**：
+
+1. **拆出可验证子目标**：结构完整性（必填章节齐全）、引用可追溯、页面可加载、无控制台错误、关键指标阈值。
+2. **用可执行代理指标 + 人审**：自动检查格式与事实引用，人工评审质量；把“人审通过”作为一种证据并记录评审人。
+3. **明确降级出口**：模型只能产出草稿（`degraded`），不能宣称完成；写操作保留给审批后的步骤。
+
+<Warning title="三种契约缺陷">
+- **只有目标，没有断言。** “帮我把代码修好”不包含可执行条件；至少要写清测试通过、无回归、补丁范围限制。
+- **只有后置条件，没有不变量。** 结果看起来对了，但过程中可能越权、重复或泄露；不变量约束过程的“不能发生”。
+- **把预算留给模型自觉遵守。** 预算必须由确定性代码检查，且在下一次模型调用之前检查。
+</Warning>
+
+<Example title="契约怎样改变评估">
+两份实现都可以“成功处理退款”，但只有把“退款次数等于 1”写成终态断言、把“不重复调用写工具”写成不变量、把“60 秒与 2 次写调用”写成预算之后，评估才能区分：
+
+- 模型自己说成功但外部状态没变；
+- 退款成功但执行了两次（一个未决动作重试）；
+- 退款正确但花了 6 分钟。
+
+契约让这些失败分别在断言、不变量与预算的维度上暴露出来。
+</Example>
+
+<Reflection>
+1. 请把一个你熟悉的任务翻译成“目标 + 终态断言 + 不变量 + 预算 + 退出状态 + 证据”的契约，哪一项最难写？
+2. 没有不变量时，一个“结果正确”的执行仍可能造成哪些不可接受的后果？
+3. 如果一个任务的终态断言只能由人工判断，你会如何设计退出状态与证据要求，避免模型自称完成？
+
+</Reflection>
+
+<Exercise title="写一份任务契约并找出验证缺口" level="入门" time="30 分钟">
+为“修复一个开源仓库中的 bug 并提交可审阅的 PR”写一份任务契约，要求：
+
+- 至少 4 条终态断言（其中至少 2 条由测试或 git 状态判定）；
+- 至少 3 条不变量（涉及分支、文件范围、权限或预算）；
+- 明确预算与五类退出状态；
+- 标出哪些断言目前没有可靠的自动验证方式，并写出替代方案。
+
+完成后与下一篇《Agentic Loop》的状态机对照：每个退出状态是否都能由控制流到达？
+</Exercise>
+
+<FurtherReading>
+- [验证器、测试与反馈](topic:agt.harness.verification)：终态断言、测试与反馈闭环。
+- [Agent Loop 与状态机](topic:agt.harness.loop)：把契约接入状态机的终止条件。
+- [Harness 评估与可观测性](topic:agt.harness.eval)：任务级评估设计。
+- [AI Agents That Matter](https://arxiv.org/abs/2407.01502)：为什么需要可执行的任务定义与成本口径。
+</FurtherReading>

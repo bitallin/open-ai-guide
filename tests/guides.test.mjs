@@ -47,11 +47,15 @@ test('guide manifest and content files are valid and complete', () => {
   assert.ok(harness, 'Agent Harness pilot book')
   assert.equal(harness.status, 'published')
   const resolved = resolveGuideBook(harness, entries)
-  assert.equal(resolved.parts.length, 3)
-  assert.equal(resolved.pages.length, 8)
-  assert.ok(resolved.pages.length >= 5 && resolved.pages.length <= 8)
+  assert.equal(resolved.parts.length, 10)
+  assert.equal(resolved.pages.length, 73)
+  assert.deepEqual(
+    resolved.parts.map((p) => p.chapters.length),
+    [2, 3, 2, 5, 2, 2, 3, 3, 3, 2],
+  )
   for (const page of resolved.pages) {
     assert.ok(page.atoms.length >= 2, page.slug + ' atoms')
+    assert.ok(page.outcomes.length >= 2, page.slug + ' outcomes')
     assert.ok(page.summary.length >= 20, page.slug + ' summary')
     assert.ok(page.href.startsWith(guideHref('agent-harness-engineer')), page.slug + ' href')
     const entry = entries.get(page.entryId)
@@ -82,18 +86,23 @@ test('guide validation rejects missing pages, unknown atoms and drafts', () => {
   assert.ok(atomErrors.errors.some((e) => e.includes('unknown atom')))
 })
 
-test('pilot articles cover the required authoring primitives', () => {
+test('the full book covers the required authoring primitives', () => {
   const harnessEntries = [...entries.entries()].filter(([id]) => id.startsWith('agent-harness-engineer/'))
-  assert.equal(harnessEntries.length, 8)
+  assert.equal(harnessEntries.length, 73)
   const all = harnessEntries.map(([, e]) => e)
   const bodies = all.map((e) => e.body)
   assert.ok(bodies.some((b) => /\$\$[\s\S]+\$\$/.test(b)), 'display math')
   assert.ok(bodies.some((b) => /```mermaid/.test(b)), 'mermaid diagram')
   assert.ok(bodies.some((b) => /```(python|ts|yaml)/.test(b)), 'code blocks')
   assert.ok(bodies.some((b) => /\n\|[^\n]+\|\n\|\s*---/.test(b)), 'table')
-  for (const body of bodies) {
-    assert.ok(body.length > 900, 'substantive article')
-    assert.ok(/^## /m.test(body), 'article section')
+  for (const [id, entry] of harnessEntries) {
+    const body = entry.body
+    assert.ok(body.length > 1200, 'substantive article: ' + id)
+    assert.ok(/^## /m.test(body), 'article section: ' + id)
+    for (const tag of ['Insight', 'Reflection', 'Exercise', 'FurtherReading'])
+      assert.ok(body.includes('<' + tag), `${id} uses <${tag}>`)
+    assert.ok(body.includes('<Warning') || body.includes('<Compare'), `${id} has boundary note`)
+    assert.ok(entry.data.outcomes.length >= 2, `${id} outcomes`)
   }
   for (const component of ['Insight', 'Compare', 'Disclosure', 'Reflection', 'Exercise', 'FurtherReading', 'Figure', 'Quote'])
     assert.ok(bodies.some((b) => b.includes('<' + component)), component + ' used')
@@ -125,11 +134,11 @@ test('guide landing and article pages are built, complete and navigable', (t) =>
   const resolved = resolveGuideBook(manifest, entries)
   const landing = load(readFileSync('dist/guides/agent-harness-engineer/index.html', 'utf8'))
   assert.equal(landing('h1').length, 1)
-  assert.equal(landing('.guide-page-list li').length, 8)
+  assert.equal(landing('.guide-page-list li').length, 73)
   assert.equal(landing('.guide-sidebar').length, 1)
-  assert.equal(landing('.guide-sidebar a[data-guide-link]').length, 8)
+  assert.equal(landing('.guide-sidebar a[data-guide-link]').length, 73)
   assert.equal(landing('[data-guide-continue]').length, 1)
-  assert.equal(landing('.guide-book-contents .guide-part-block').length, 3)
+  assert.equal(landing('.guide-book-contents .guide-part-block').length, 10)
 
   const totals = {
     insight: 0, callout: 0, compare: 0, disclosure: 0, reflection: 0, exercise: 0,
@@ -174,19 +183,19 @@ test('guide landing and article pages are built, complete and navigable', (t) =>
     totals.table += $('.guide-prose table').length
     totals.katex += $('.katex').length
   }
-  assert.ok(totals.insight >= 8)
+  assert.ok(totals.insight >= 73)
   assert.ok(totals.callout >= 8)
   assert.ok(totals.compare >= 1)
   assert.ok(totals.disclosure >= 1)
-  assert.ok(totals.reflection >= 8)
-  assert.ok(totals.exercise >= 8)
-  assert.ok(totals.further >= 8)
+  assert.ok(totals.reflection >= 73)
+  assert.ok(totals.exercise >= 73)
+  assert.ok(totals.further >= 73)
   assert.ok(totals.figure >= 1)
   assert.ok(totals.quote >= 1)
   assert.ok(totals.term >= 1)
   assert.ok(totals.atom >= 1)
-  assert.ok(totals.related >= 16)
-  assert.equal(totals.pager, 16)
+  assert.ok(totals.related >= 146)
+  assert.equal(totals.pager, 146)
   assert.ok(totals.mermaidPre >= 1)
   assert.ok(totals.code >= 4)
   assert.ok(totals.table >= 2)
@@ -199,7 +208,7 @@ test('guide entries are indexed in the catalog and old hub redirects to guides',
   const book = catalog.find((e) => e.uid === guideBookUid('agent-harness-engineer'))
   assert.ok(book)
   assert.equal(book.kind, '岗位指南')
-  assert.equal(book.pages, 8)
+  assert.equal(book.pages, 73)
   assert.equal(book.href, builtBase + guideHref('agent-harness-engineer'))
   const harness = resolveGuideBook(guideBooks.find((b) => b.role === 'agent-harness-engineer'), entries)
   for (const page of harness.pages) {

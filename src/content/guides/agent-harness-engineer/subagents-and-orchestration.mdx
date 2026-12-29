@@ -1,0 +1,179 @@
+---
+title: 子代理与编排：隔离、委派与失败传播
+summary: 子代理不是免费的并行。用上下文隔离、任务契约、预算递减与失败传播规则，判断何时拆分、如何收口、何时不该用多代理。
+updated: 2026-12-28
+atoms:
+  - agt.harness.subagent
+  - agt.harness.subagent.context-isolation
+  - agt.harness.subagent.parallel-delegation
+  - agt.harness.subagent.failure-propagation
+  - agt.harness.subagent.when-not
+  - agt.multi.topology
+  - agt.multi.coordination
+outcomes:
+  - 用单代理基线判断一个任务是否值得拆成子代理
+  - 为子代理写出带结果 schema、权限与预算边界的任务契约
+  - 设计高扇出的汇总与失败传播规则，并识别委派活锁
+---
+
+<Insight>
+子代理的收益是**上下文隔离**，代价是**信息丢失与协调开销**。先用单代理基线证明必要，再用任务契约、预算递减与显式失败传播控制风险。
+</Insight>
+
+## 先证明单代理不够
+
+Cognition 在《Don't Build Multi-Agents》里给两条原则：子代理需要共享完整上下文，因为一个分支的行动隐含了它对他分支的假设；并行子代理各自做隐含决策，汇总时会冲突。他们因此建议优先单线程 Agent，只在子任务真正独立、不需共享判断时拆分。Anthropic 的多代理研究系统给出另一面：对需要广度并行搜索的任务，orchestrator-workers 能扩展覆盖面，但 token 消耗远高于单代理，且 token 使用量本身解释了大部分性能差异（工程博客，2025）。
+
+两者并不矛盾：**多代理适合“宽度换深度”，不适合需要持续共享同一份推理链的任务。** 先建单代理基线：同一模型快照、工具、预算与评估集；如果拆分只是把 token 翻数倍才换来小幅提升，就不值得引入协调成本。相关权衡见[编排模式](/guides/agent-harness-engineer/orchestration-patterns/)与[评估与归因](/guides/agent-harness-engineer/evaluation-and-attribution/)。
+
+<Compare caption="什么时候拆分">
+<CompareSide title="更适合单代理">
+
+- 顺序依赖或共享假设；
+- 频繁读写同一工作区。
+
+</CompareSide>
+<CompareSide title="可以考虑子代理">
+
+- 子任务独立，可并行探查；
+- 保护主代理上下文不被长日志挤占；
+- 子任务有可验证产出；
+- 成本可承受，父代理能汇总并做终态验证。
+
+</CompareSide>
+</Compare>
+
+## 上下文隔离与任务契约
+
+<AtomRef id="agt.harness.subagent.context-isolation" />：每个子代理拥有独立的上下文窗口、系统提示与工具集。因此**父代理知道的事情子代理默认不知道**，必须写进委派输入；**子代理的输出对父代理是不可信输入**，需要 schema 校验与审查。Claude 子代理文档还说明，嵌套委派有深度上限（默认 3 层），既控制成本，也防递归失控。
+
+委派不能只丢一句“帮我看看”，而要写任务契约：
+
+| 字段 | 要回答的问题 | 示例 |
+| --- | --- | --- |
+| `objective` | 单一目标 | 定位登录超时的根因并给出最小修复 |
+| `scope` | 允许读写的范围 | 仅 `src/auth/`，禁止改测试与配置 |
+| `inputs` | 必要上下文与工件引用 | issue、复现日志、相关 commit |
+| `output_schema` | 结果如何结构化返回 | 状态、摘要、证据、改动、未决问题 |
+| `permissions` | 继承自父代理的能力子集 | 只读检索；写操作需审批 |
+| `budget` | token、步数与时间上限 | 20k token、30 步、10 分钟 |
+| `done_criteria` | 什么算完成 | 可复现测试通过，且未触碰测试 |
+| `escalation` | 何时停下并交还父代理 | 需要跨范围修改或预算耗尽 |
+
+```json
+{
+  "status": "done | partial | blocked | failed",
+  "summary": "一段可核对的结论，不复述全文",
+  "evidence": [{"claim": "根因是令牌过期未刷新", "ref": "artifact://logs/run-42#L18"}],
+  "artifacts": [{"path": "patches/fix-token.patch", "sha256": "..."}],
+  "unresolved": ["是否影响移动端尚未验证"],
+  "usage": {"tokens": 18420, "steps": 17, "tool_calls": 23}
+}
+```
+
+`status` 区分四种状态，比自由文本更利于父代理做确定性分支；否则父代理还要重读输出，隔离省下的上下文又烧回去。
+
+## 权限、预算的继承与递减
+
+<AtomRef id="agt.harness.subagent.parallel-delegation" /> 的第一条纪律是：**子代理权限是父代理权限的子集，绝不能是超集。** 实现上对能力集合取交集，对高风险动作保留升级路径；预算按树形分配，父代理预留汇总、验证与应急份额：
+
+$$
+B_{\text{parent}} \ge R_{\text{parent}} + \sum_{i=1}^{n} B_i,\qquad B_i \le B_{\text{parent}} - R_{\text{parent}}
+$$
+
+$R_{\text{parent}}$ 是父代理保留的合成与校验预算，避免最后一轮无钱汇总。截止时间同理：子代理 deadline 不能晚于父任务剩余时间减汇总余量；取消信号沿委派树向下传播，避免父任务已终止、子代理仍消耗配额。
+
+| 角色 | 可读范围 | 可写范围 | 预算 | 高风险动作 |
+| --- | --- | --- | --- | --- |
+| 父代理 | 全部 | 仅工作树与合并 | 120k token | 提交、合并需审批 |
+| 检索子代理 | 文档与日志 | 无 | 20k token | 禁止导出外部数据 |
+| 修复子代理 | 目标模块 | 独立 worktree | 40k token | 不访问测试与密钥 |
+| 评审子代理 | diff 与测试结果 | 仅评审意见 | 20k token | 不执行写工具 |
+
+<Example title="一次高扇出的预算账（示意）">
+总预算 120k token，父代理保留 40k，80k 分给 4 个子代理，每个 20k。若平均消耗 15k，余量为 $120 - 4 \times 15 = 60$k。**预算必须派发时封顶，不能事后统计。**
+</Example>
+
+## 高扇出、汇总与失败传播
+
+高扇出不是目的，**可收口的高扇出**才是。
+
+```mermaid
+flowchart TD
+  P["父代理"] -->|"契约 + 子预算"| A["子代理 A"]
+  P -->|"契约 + 子预算"| B["子代理 B"]
+  P -->|"契约 + 子预算"| C["子代理 C"]
+  A --> V{"schema 校验"}
+  B --> V
+  C --> V
+  V -->|"status=done"| M["汇总、去重与冲突检查"]
+  V -->|"partial / failed / blocked"| F["失败分类与升级"]
+  F -->|"可重试且幂等"| P
+  F -->|"不可重试或预算耗尽"| E["保留部分结果并向人升级"]
+  M --> T["父代理终态验证"]
+  T -->|"通过"| D["交付"]
+  T -->|"不通过"| P
+```
+
+失败传播要回答三个问题：**一个子代理失败是否让整批失败？失败信息如何进入父代理？谁负责重试？** 常见规则是：
+
+- **分类传播**：参数错误、权限拒绝、环境故障、预算耗尽分开记录，不统一写成 `error`；
+- **部分结果可用**：独立子任务失败不丢弃其他结果，父代理在 `status=partial` 中说明缺口；
+- **重试归属**：有副作用的动作由父代理用幂等键决定是否重试，子代理不得自行重放写操作；
+- **最坏状态聚合**：父代理最终状态不能比未解决子任务更乐观；
+- **取消回收**：父任务结束时，子任务、沙箱与租约都要取消或回收。
+
+多代理失败研究 MAST（Why Do Multi-Agent LLM Systems Fail，NeurIPS 2025）把失败归为规格与系统设计、代理间失配、任务验证与终止三类。它们大多不是“模型不够聪明”，而是**契约没写清、冲突没人裁决、完成条件没人验证**。父代理不能把子代理的 `done` 当终态，仍要自己做终态验证与对账。
+
+## 活锁：委派也会不终止
+
+2026 年预印本《Livelock in the Agent Harness》讨论了委派诱导的活锁（livelock）：系统没崩溃、也没死锁，各代理持续活动，却没有实质进展。典型形态是父代理派活，子代理以“需要更多信息”退回，父代理换个措辞再派发；或两个子代理互相等待。
+
+| 活锁信号 | 含义 | 控制点 |
+| --- | --- | --- |
+| 同一任务签名重复出现 | 没有新动作 | 去重委派键，拒绝重复派发 |
+| 多轮没有新工件或证据 | 原地打转 | 进度账本：每轮须有可验证增量 |
+| 深度或活跃子代理数超限 | 递归放大 | 深度上限、全局并发上限 |
+| 父子代理互相阻塞 | 等待环 | 唯一负责人、超时收回控制权 |
+
+<Warning title="多代理的四个常见反模式">
+- **把并行当免费。** 每个子代理都是完整模型调用，高扇出同时放大成本、延迟与配额。
+- **不传上下文就派活。** 子代理不知道父代理的约束与既有判断，只能重复踩坑或给出冲突方案。
+- **只给任务不给结果契约。** 父代理无法用确定性代码判断完成，只能再读自由文本。
+- **让子代理输出直接进入父上下文。** 子代理可能读过网页或工具输出，其总结可能携带注入指令；必须经过校验、引用检查与信任标签。
+</Warning>
+
+## 选择清单
+
+引入子代理前，逐条回答：
+
+1. 单代理基线跑过吗？成功率、每成功成本与延迟是多少？
+2. 子任务能否独立完成？共享上下文能否写成工件？
+3. 子代理权限是否是父代理的子集？预算与截止时间是否递减？
+4. 结果是否有 schema？父代理是否有验证、去重与冲突裁决规则？
+5. 失败、部分成功、取消、活锁如何处理，谁来兜底？
+
+答不上第 3 到第 5 条，先别急着上多代理；先补好单代理的[任务契约](/guides/agent-harness-engineer/task-contract/)与[信任边界](/guides/agent-harness-engineer/trust-boundaries/)，再用[事故响应](/guides/agent-harness-engineer/incident-response/)与评估集验证拆分确有净收益。
+
+<Reflection>
+1. 为什么“父代理知道但没写进契约”的信息，对子代理等于不存在？
+2. 三个子代理结论互相矛盾，父代理应凭什么证据裁决，而不是投票？
+3. 委派活锁与死锁、重试风暴有何区别？各举一个日志信号。
+</Reflection>
+
+<Exercise title="把单代理任务拆成可收口的子代理" level="进阶" time="45 分钟">
+选一个熟悉的代码或研究任务：
+
+1. 记录单代理基线的成功率、token 与失败原因（可估算，标注示意）；
+2. 判断是否需要拆分并写出委派树；
+3. 为每个子代理写任务契约与结果 schema；
+4. 画出预算分配、失败传播与取消路径，标出活锁检测点；
+5. 给出“拆分后更差就回退”的判定标准。
+</Exercise>
+
+<FurtherReading>
+- [子代理与任务委派](topic:agt.harness.subagent)：上下文隔离与失败传播。
+- [编排模式](topic:agt.harness.patterns)：workflow 与自主循环。
+- [Don't Build Multi-Agents](https://cognition.ai/blog/dont-build-multi-agents)：上下文共享与隐含决策冲突。
+- [How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system)：orchestrator-workers 的经验与成本。
+</FurtherReading>

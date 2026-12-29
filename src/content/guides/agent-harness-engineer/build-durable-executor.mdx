@@ -1,0 +1,218 @@
+---
+title: 实现持久执行器：事件日志、检查点与对账
+summary: 实现一个由追加式事件日志驱动的持久执行器：意图先于调用、检查点与确定性重放、租约与 fencing token，以及启动时的未决动作对账。
+updated: 2026-12-28
+atoms:
+  - agt.harness.recovery.checkpoint
+  - agt.harness.recovery.idempotency
+  - agt.harness.recovery.pending-actions
+  - agt.harness.recovery.retry-lease
+outcomes:
+  - 实现带 fsync 与哈希链校验的追加式事件日志
+  - 设计检查点与确定性重放流程并覆盖崩溃窗口
+  - 用租约与 fencing token 防止双执行
+  - 编写未决动作对账逻辑与故障注入测试
+---
+
+<Insight>
+持久执行器的核心不是“把状态存起来”，而是建立一条**可重放的因果记录**：动作意图先落盘，外部结果随后补写，检查点绑定事件序号，恢复时先对账再继续；只有这样，崩溃后的重试才不会变成第二次副作用。
+</Insight>
+
+## 恢复不是重跑
+
+普通 Agent 循环把状态放在内存：消息列表、步数、当前计划。进程一崩，这些状态全没了。重新跑一遍看起来能恢复，但对有副作用的调用很危险——退款可能已经发出，代码修复的分支与补丁可能已经写入，通知可能已经送达。持久执行器要把“执行到哪里、已经做过什么、结果是否确认”变成可重放的事实，让恢复从日志推导，而不是让模型重新猜。
+
+它依赖三个约定：所有状态变化都由事件驱动并追加写入；写操作必须先记录意图、再调用外部世界；恢复入口在启动时先检查租约与未决动作，再决定重放、对账还是升级。状态、事件与转移的基础语言见[状态、事件与转移](/guides/agent-harness-engineer/state-and-events/)，执行引擎的取舍见[持久执行](/guides/agent-harness-engineer/durable-execution/)。相关概念在[持久化、幂等与故障恢复](topic:agt.harness.recovery)中有完整背景，这一页把它们落成可运行的代码。
+
+## 事件日志：只追加与可校验
+
+事件日志只追加，每条事件携带单调递增序号、类型、负载、前一条摘要与自身摘要，形成哈希链。追加后必须 `flush` 并 `fsync`，确认落盘才能把事件视为已发生；批量异步刷盘会重新打开崩溃窗口。一个够用的最小事件集合如下：
+
+| 事件类型 | 关键字段 | 作用 |
+| --- | --- | --- |
+| `task_started` | task_id、contract_hash、budget | 固定任务契约与预算，重放时不再变化 |
+| `model_call` | step、request_hash、response_ref、tokens | 记录模型输入输出，便于审计与归因 |
+| `action_intent` | action_id、tool、args_hash、args | 在调用前持久化动作身份与参数 |
+| `action_result` | action_id、status、response_ref、source | 记录确认结果或对账结果 |
+| `checkpoint` | last_seq、state_digest、state | 绑定序号的已确认状态快照 |
+| `verification` | passed、failures、evidence_ref | 终态验证报告 |
+
+```python
+import hashlib, json, os
+from dataclasses import dataclass, asdict
+from pathlib import Path
+
+@dataclass(frozen=True)
+class Event:
+    seq: int
+    type: str
+    data: dict
+    prev_digest: str
+    digest: str
+
+def _digest(seq, type_, data, prev):
+    raw = json.dumps([seq, type_, data, prev], sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+def sha256_json(value) -> str:
+    raw = json.dumps(value, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+class EventLog:
+    def __init__(self, path: Path):
+        self.path = path
+        self.events: list[Event] = []
+        if path.exists():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                self.events.append(Event(**json.loads(line)))
+            self._verify_chain()
+
+    def append(self, type_: str, **data) -> Event:
+        prev = self.events[-1].digest if self.events else "genesis"
+        seq = len(self.events) + 1
+        ev = Event(seq, type_, data, prev, _digest(seq, type_, data, prev))
+        with self.path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(asdict(ev), ensure_ascii=False) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        self.events.append(ev)
+        return ev
+
+    def _verify_chain(self):
+        prev = "genesis"
+        for i, ev in enumerate(self.events, start=1):
+            if (ev.seq != i or ev.prev_digest != prev
+                    or ev.digest != _digest(ev.seq, ev.type, ev.data, ev.prev_digest)):
+                raise ValueError(f"event log corrupted at seq {ev.seq}")
+            prev = ev.digest
+```
+
+`action_intent` 必须包含足以对账的信息：工具名、参数摘要、完整参数或工件引用、幂等键 `action_id`，以及生成它的步骤。缺了这些，恢复时既无法重放，也无法向外部服务查询结果。
+
+## 检查点与确定性重放
+
+检查点不是随手拍一张完整快照，它必须绑定事件序号与状态摘要：恢复时加载最后检查点，只重放序号更大的事件，并先校验状态摘要是否与快照一致。reducer 必须是确定性的：相同事件序列一定得到相同状态，不能在里面读取当前时间、随机数或调用外部接口，否则重放会漂移。
+
+```python
+def recover(log: EventLog, reduce, initial):
+    cp = next((e for e in reversed(log.events) if e.type == "checkpoint"), None)
+    state = cp.data["state"] if cp else initial
+    start = cp.seq if cp else 0          # 索引 start 对应序号 start + 1
+    if cp and sha256_json(state) != cp.data["state_digest"]:
+        raise ValueError("checkpoint digest mismatch")
+    for ev in log.events[start:]:
+        if ev.type != "checkpoint":
+            state = reduce(state, ev)
+    return state
+```
+
+`reduce` 应返回新的状态对象而不是原地修改，方便测试与比较。检查点可以按事件数或时间触发，也应在长动作完成并通过验证后强制生成；太频繁会放大写放大与暂停时间，太久不写则恢复时要重放大量事件。检查点本身也要遵守“先写临时文件、fsync、再原子重命名”的落盘流程。
+
+## 租约与 fencing token
+
+多个 worker 可能同时恢复同一个任务，需要租约保证同一时刻只有一个执行者。获取租约必须用一条条件更新完成，避免先读后写的竞争：
+
+```sql
+UPDATE leases
+SET owner = :worker, fencing = fencing + 1, expires_at = :now + :ttl
+WHERE task_id = :task AND (owner IS NULL OR expires_at <= :now);
+-- 受影响行数为 1 才算拿到租约；每次换主 fencing 单调递增
+```
+
+租约行应在任务创建时初始化，否则首次条件更新可能匹配不到任何行。租约本身有一个经典漏洞：worker A 的租约过期后，A 仍以为自己持有租约并向下游发出写请求，而此时 worker B 已经拿到新租约。解决办法是把 fencing token 一路传到外部写入：下游记录见过的最大 token，拒绝更小的值；A 的旧请求因此无法生效。持有者的写入被下游接受，需要同时满足租约未过期且 fencing 不低于下游已见的最大值：
+
+$$
+\text{valid} \iff \text{now} \lt \text{expiresAt} \land \text{fencing} \ge \text{lastFencing}
+$$
+
+不要只依赖本地时钟判断“应该还没过期”。推进状态前重新校验租约，长步骤应续租或拆成带检查点的短步骤；新持有者接管后第一件事是对账未决动作，而不是立刻重放。
+
+```mermaid
+stateDiagram-v2
+    [*] --> IntentLogged: 追加 action_intent
+    IntentLogged --> Dispatched: 携带 action_id 调用
+    Dispatched --> Recorded: 收到结果并追加 action_result
+    Dispatched --> Unknown: 超时 / 崩溃 / 断连
+    Unknown --> Recorded: 对账确认 succeeded 或 failed
+    Unknown --> Retryable: 对账确认未执行且可重试
+    Retryable --> Dispatched: 复用同一 action_id
+    Unknown --> Escalated: 长时间 pending 或无法查询
+    Recorded --> [*]
+    Escalated --> [*]
+```
+
+## 未决动作对账
+
+未决动作是写了 `action_intent` 却没有 `action_result` 的动作。它可能从未发出，可能已经成功，也可能仍在外部系统中处理。恢复时逐条查询，并把确认结果补写为事件：
+
+```python
+def reconcile(log: EventLog, gateway) -> list[dict]:
+    intents = {e.data["action_id"]: e for e in log.events if e.type == "action_intent"}
+    done = {e.data["action_id"] for e in log.events if e.type == "action_result"}
+    resolved = []
+    for action_id, ev in intents.items():
+        if action_id in done:
+            continue
+        status = gateway.get_action(ev.data["tool"], action_id)
+        if status["status"] == "succeeded":
+            log.append("action_result", action_id=action_id, status="succeeded",
+                       response_ref=status["response_ref"], source="reconcile")
+            resolved.append({"action_id": action_id, "status": "succeeded"})
+        elif status["status"] == "failed":
+            log.append("action_result", action_id=action_id, status="failed",
+                       retryable=status.get("retryable", False), source="reconcile")
+            resolved.append({"action_id": action_id, "status": "failed"})
+        else:
+            resolved.append({"action_id": action_id, "status": "escalate"})
+    return resolved
+```
+
+查询结果为未知或 `pending` 时，不能默认“没执行”就直接重试。按工具契约分情况：支持幂等键且明确可重试的，复用同一 `action_id`；不支持幂等也不支持查询的不可逆动作，必须升级人工或进入补偿流程。对账结果标注 `source="reconcile"`，这样重放与正常路径产生的事件结构一致。
+
+## 崩溃窗口与测试矩阵
+
+把每个可能崩溃的位置都列出来，是验证持久执行器最快的方法：
+
+| 崩溃位置 | 日志里有什么 | 恢复动作 | 断言 |
+| --- | --- | --- | --- |
+| 追加 intent 前 | 无动作记录 | 视为未发生，可生成新动作 | 无外部副作用 |
+| intent 后、调用前 | `pending` intent | 查询外部状态；不存在则标记取消或重试 | 至多一次执行 |
+| 调用后、写结果前 | `pending` intent，外部可能已生效 | 对账查询，补写 `action_result` | 副作用恰好一次 |
+| 写结果后、检查点前 | intent 与 result 齐全 | 重放事件即可，不重复调用 | 结果一致且不重复调用 |
+| 租约过期后旧 worker 写入 | 日志不体现 | 下游拒绝旧 fencing token | 只接受新持有者写入 |
+
+测试时用故障注入在关键位置抛出异常，再创建新的执行器实例读取同一份日志，断言外部副作用次数、事件序列与终态验证结果。要测试的不只是“程序能重新启动”，而是**外部世界的效果恰好一次、日志能解释每一次状态转移、重放结果与首次执行一致**。把这套执行器与网关、验证器组装成完整系统见[从零搭一个最小可恢复 Harness](/guides/agent-harness-engineer/build-a-resumable-harness/)，四个可直接动手的故障实验见[故障注入实验](/guides/agent-harness-engineer/lab-fault-injection/)。
+
+<Warning title="持久执行的六个漏洞">
+- 先调用外部服务再写日志，崩溃时丢失“可能已发生”的事实。
+- 检查点不记录事件序号，恢复时要么漏事件，要么重复应用。
+- 只靠租约过期时间，不向下游传 fencing token，旧持有者仍能写入。
+- reducer 里读取当前时间或随机数，导致重放状态漂移。
+- `fsync` 之前就向调用方返回成功，掉电后双方对结果认知不同。
+- 恢复时直接重跑，忽略日志里已有的 `pending` 意图。
+</Warning>
+
+<Reflection>
+1. 为什么事件日志需要哈希链？它能发现哪类损坏，又不能防止哪类篡改？
+2. 如果检查点里存的状态与重放结果不一致，你会拒绝启动还是选择从更早的检查点重放？为什么？
+3. 对账时发现一个动作外部状态仍是 `pending`，而任务的截止时间只剩两分钟，你会怎样处理？
+
+</Reflection>
+
+<Exercise title="实现最小持久执行器" level="进阶" time="60 分钟">
+基于本页的 `EventLog` 与 `reconcile`，实现一个带租约的执行器：
+
+- `append` 使用临时文件或直接追加加 `fsync`，并在加载时校验哈希链；
+- 每 5 个事件生成一次检查点，检查点包含 `last_seq` 与 `state_digest`；
+- 用条件更新获取租约并生成单调递增的 fencing token，传给假的退款服务；
+- 在调用前、调用后、写结果前各注入一次崩溃，验证外部副作用次数始终为 1；
+- 写一个测试：两个 worker 同时恢复同一任务，只有一个能成功推进状态。
+</Exercise>
+
+<FurtherReading>
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：检查点、幂等、租约与未决动作。
+- [检查点语义](unit:agt.harness.recovery.checkpoint)：检查点与重放的一致性要求。
+- [未决动作与崩溃一致性](unit:agt.harness.recovery.pending-actions)：in-flight 动作的状态机。
+- [Temporal Documentation](https://docs.temporal.io/)：持久执行如何组织事件历史、活动重试与结果回放。
+- [SQLite Write-Ahead Logging](https://www.sqlite.org/wal.html)：追加日志、落盘与恢复的工程参考。
+</FurtherReading>

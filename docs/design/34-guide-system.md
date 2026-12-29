@@ -2,7 +2,7 @@
 
 评审入口：[README](../../README.md) · 维护契约：[CONTRIBUTING](../../CONTRIBUTING.md) · 内容规范：[src/content/guides/README.md](../../src/content/guides/README.md)
 
-更新于 2026-12-28 · 状态：通用系统完成，Agent Harness 工程师样板上线（8 篇）
+更新于 2026-12-28 · 状态：通用系统完成，Agent Harness 工程师完整技术书上线（10 篇 / 27 章 / 73 页）
 
 ## 1. 目标与问题
 
@@ -198,36 +198,46 @@ outcomes:
 | `src/pages/guides/[role]/index.astro` | 岗位落地页（已发布书籍 / 参考版） |
 | `src/pages/guides/[role]/[...page].astro` | 文章页静态生成与渲染 |
 | `src/styles/guide.css` | 独立 Guide 设计系统与响应式样式 |
-| `public/guides/harness-boundaries.svg` | 样板文章使用的自制示意图 |
+| `public/guides/harness-boundaries.svg` | 指南文章使用的自制示意图 |
+| `scripts/guide-report.mjs` | 全书质量与覆盖报告：逐页统计、组件检查、40 能力与 10 前沿映射、章节一致性门禁 |
 
 清理内容：移除了旧 `/careers/` 岗位聚合大屏页面（改为重定向）；保留旧参考页面及其 `CareerNav/CareerMeta` 等组件，为参考手册服务，并在其顶部加入新版指南入口。
 
-## 9. 样板与验收
+## 9. 完整书内容与验收
 
-### 9.1 Agent Harness 工程师样板（8 篇）
+### 9.1 Agent Harness 工程师完整技术书（73 页）
 
-| 篇 | 章 | 页 | 验证要点 |
-| --- | --- | --- | --- |
-| 入门 | 认识这个岗位 | 什么是 Agent Harness 工程师 | Insight、Figure(SVG)、Compare、Disclosure、AtomRef/Term |
-|  |  | 一个真实交付物与一天的工作流 | 真实事故叙事、指标表、Example |
-| 核心概念 | 控制循环与工具 | Agentic Loop 与控制语义 | 复杂 Mermaid 状态图、代码、2 组数学公式、推导 Disclosure |
-|  |  | Tool 系统与工具契约 | Mermaid 时序图、TS/YAML 代码、错误分类 Compare、可靠性公式 |
-|  | 上下文与安全边界 | 上下文组装与记忆 | Mermaid 流水线、预算表格、Python 代码、通信/公式 |
-|  |  | Sandbox 与权限护栏 | 威胁表、信任边界 Mermaid、能力集合公式、策略代码 |
-| 实战 | 评估与恢复 | 评测、可观测性与归因 | pass@k / Wilson 公式、轨迹 JSON、归因 Mermaid、核算练习 |
-|  |  | 从零搭一个最小可恢复 Harness | 恢复时序 Mermaid、事件日志/幂等/Python 实现、Quote、生产清单 |
+在原 8 篇样板的基础上，按逆向教学设计重构为 10 篇 / 27 章 / 73 页：
+
+| 篇 | 主题 | 页数 | 对应能力阶段 |
+| --- | --- | ---: | --- |
+| 1 入门 · 岗位认知 | 岗位定义、一天工作流、六阶段演进、第一性原理、阅读地图 | 5 | 定位与边界 |
+| 2 基础 · 必要基础 | 模型行动、Harness 假设、状态与事件、幂等、超时、信任边界、统计 | 7 | 先修 |
+| 3 核心理论 | 任务契约、Agentic Loop、编排模式、验证闭环、模型—Harness 协同、失效全景 | 6 | S0–S1 |
+| 4 关键技术 | 工具/协议、上下文/记忆/缓存、权限/注入/沙箱、持久恢复、评估/轨迹/基准 | 19 | S1–S4 |
+| 5 工程实现 | 工具网关、上下文组装器、持久执行器、验证器、轨迹评估、故障实验、可恢复 Harness | 7 | S3–S4 |
+| 6 生产实践 | 可观测性、事故响应、成本容量、版本灰度、安全运营 | 5 | S4–S5 |
+| 7 高级进阶 | 子代理与长时运行、Coding/Computer-Use/深度研究/实时语音、平台选型 | 7 | S5 |
+| 8 专家专题 | 实验设计、持久执行深水区、对抗安全、协议供应链、稳定契约、可验证性边界 | 6 | S5 |
+| 9 研究前沿 | 前沿地图、四个前沿专题组、开放问题与研究路线 | 6 | RF1–RF10 |
+| 10 面试与综合挑战 | 面试地图、系统设计、推导题、六个综合挑战、成长路线 | 5 | 全能力 |
+
+内容规模（`node scripts/guide-report.mjs`）：73 页、正文约 141,000 汉字（平均 1,937 字/页）、预计阅读 509 分钟；40 项能力 40/40 被页面 atoms 覆盖（每项 ≥ 4 页）；10 个研究前沿 10/10 覆盖；36 道面试题六类与 6 个综合剧本全部对应到书内页面。
+
+写作原语统计：Insight 73、Warning 73、Reflection 73、Exercise 73、FurtherReading 73、Compare 42（84 个 CompareSide）、Example 44、Callout 10、Disclosure 5、Term 21、AtomRef 95、Mermaid 30、代码块 168、表格 132、公式 57。
 
 ### 9.2 自动化与浏览器验收
 
-- `tests/guides.test.mjs`：manifest 完整性与损坏检测、frontmatter/原子校验、8 篇样板覆盖的写作原语、构建页面的 h1/目录/上下篇/无未渲染数学/组件计数、`catalog.json` 索引、`/careers/` 重定向。
+- `tests/guides.test.mjs`：manifest 完整性与损坏检测、frontmatter/原子校验、73 页章节结构、每页必需组件（Insight / Warning 或 Compare / Reflection / Exercise / FurtherReading）与 2+ outcomes、构建页面的 h1/目录/上下篇/无未渲染数学/组件计数、`catalog.json` 索引、`/careers/` 重定向。
+- `scripts/guide-report.mjs`：逐页统计、AtomRef/Term 原子校验、站内链接校验、40 能力覆盖、10 前沿覆盖；`--strict` 作为收紧门禁。
 - `tests/catalog.test.mjs`：全站内部链接与锚点在根路径和项目路径下解析；Pagefind 页数、公式与代码、目录链接可达；JS 初始预算。
 - `tests/career*.test.mjs`：旧参考页面继续完整构建（不再要求旧 `/careers/` 聚合页）。
-- `tests/browser.mjs`：补充指南库、落地页、文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；原有学习记录、路径、参考页回归继续执行。
+- `tests/browser.mjs`：指南库、落地页、文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；73 页目录读数与进度总数；原有学习记录、路径、参考页回归继续执行。
 - 视觉检查：1440px 桌面浅/深色、390×844 移动端浅/深色（截图保存在忽略目录 `output/playwright/guides/`）。
 
 ## 10. 已知边界与后续
 
-1. 本次只完成通用 Guide 系统与 Agent Harness 一份样板；其余 15 个岗位的正文按同一规范后续编写，当前落地页明确标记「本书正在编写」并提供参考手册。
+1. Agent Harness 工程师已完成 73 页完整书；其余 15 个岗位仍为「本书正在编写」参考版落地页，正文按同一规范与逆向设计流程后续编写。
 2. 阅读进度保存在浏览器本地，不跨设备同步；继续沿用导出/导入 JSON 方案。
 3. 代码复制由 Expressive Code 提供，在非安全上下文自动回退 `execCommand('copy')`；Mermaid 依赖浏览器端渲染，禁用 JS 时仍保留源码文本可读（容器可见），渲染后的 SVG 自动补充 `role="img"` 与基于图类型/图注的 `aria-label`。
 4. 后续可为每本书增加术语索引页、能力与章节映射视图、以及基于 Pagefind 的“本书内搜索”；不改变现有内容模型。

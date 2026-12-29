@@ -1,0 +1,128 @@
+---
+title: 持久执行：事件日志、检查点与确定性重放
+summary: 恢复不是从头重跑。理解事件日志、检查点、确定性重放与租约如何组成持久执行语义，以及为什么模型调用和工具副作用必须被记录为“已发生的事实”。
+updated: 2026-12-28
+atoms:
+  - agt.harness.recovery.checkpoint
+  - agt.infra.persistence.durable-exec
+  - agt.infra.persistence.checkpoint-idempotency
+  - agt.harness.recovery.pending-actions
+outcomes:
+  - 设计事件日志与检查点的状态模型
+  - 解释确定性重放成立的条件与边界
+  - 为中断后的恢复选择正确的动作（重放、对账或升级）
+---
+
+<Insight>
+恢复 = **恢复已确认的状态 + 解决不确定的副作用 + 继续未完成的步骤**。事件日志是事实来源，检查点只是加速器，重放是用来重新计算状态，而不是重新打一遍电话。
+</Insight>
+
+## 状态模型：事件、快照与检查点
+
+<AtomRef id="agt.harness.recovery.checkpoint" /> 把一个任务的生命周期记录为只追加事件流；当前状态由快照/检查点加上后续事件折叠得出。检查点需要满足三个性质：
+
+1. **一致性**：对应一个明确的事件序号，记录“这个序号之前的事件都已经应用”；
+2. **完整性**：包含恢复所需的全部状态（任务阶段、预算消耗、待办、未决动作、工件引用）；
+3. **可验证**：带版本/哈希，恢复时可以检测损坏或与事件日志不一致。
+
+```text
+seq 1  task_created        {task_id, contract_version}
+seq 2  model_called        {step:1, tokens_in:.., tokens_out:..}
+seq 3  action_intent       {action_id:"rf_812", tool:"issue_refund", args_digest, idem_key}
+seq 4  checkpoint          {upto:3, state_digest, budget_left:{...}}
+seq 5  action_result       {action_id:"rf_812", status:"succeeded", refund_id:"r_1"}
+seq 6  verification        {checks:[...], ok:true}
+seq 7  task_completed      {outcome:"done", evidence}
+```
+
+<AtomRef id="agt.infra.persistence.durable-exec" /> 描述的持久执行引擎（如 Temporal、Restate、DBOS 等）把这件事做成框架：工作流代码可以像普通函数一样写，但每个外部调用都被记录，工作流可从任意点恢复；活动（activity）可以重试、超时与心跳；定时器、信号与查询有明确语义。Agent Harness 不必自己造一个通用引擎，但必须理解并落实其中的三个区分：
+
+- **工作流编排逻辑**（确定性、可重放）；
+- **活动/外部调用**（有副作用、需要幂等与重试策略）；
+- **事件/信号**（外部输入，如审批结果、取消、超时）。
+
+## 确定性重放：重算，不是重做
+
+重放的前提是把所有“非确定性输入”变成已发生的事件：
+
+| 非确定性来源 | 重放时如何处理 |
+| --- | --- |
+| 模型响应 | 记录响应原文/引用，重放时读取，不重新调用 |
+| 工具结果 | 记录 `action_result`（或未决状态），不重新执行 |
+| 时间、随机数 | 作为事件参数记录（`now`, `seed`） |
+| 人工审批 | 记录决定与理由；等待中的审批在恢复后继续等待 |
+| 外部环境状态 | 通过查询接口重新获取并记录，或作为事件输入 |
+
+只有满足这些条件，重放才能复现同样的状态轨迹。**如果重放时重新调用模型或工具，那叫“重跑”，不是“恢复”。** 重跑会改变随机结果、重复副作用，也可能让原本已完成的步骤重新开始。
+
+<Example title="崩溃在调用工具的那一毫秒">
+事件日志停在 `seq 3 action_intent`，检查点还在 `seq 2`，外部支付服务可能：
+
+- 根本没收到请求（恢复后可安全执行）；
+- 已执行成功但响应丢失（恢复后不能再次执行）；
+- 仍在处理中（应等待或查询）。
+
+恢复程序不能猜。它读取 `pending` 动作 `rf_812`，调用 `get_action(rf_812)`：已成功则补写 `action_result` 并继续；确定失败且可重试才重试；仍 `pending` 则设置等待/超时升级。若服务不支持查询，则必须使用幂等键重试或人工对账。
+</Example>
+
+## 检查点放多密
+
+检查点太稀，崩溃会丢失大量进度；太密，序列化与写入开销会拖慢任务。可以做一个粗略估算：设每步成本 $c$，检查点写入成本 $s$，每 $k$ 步写一次，单步崩溃概率为 $f$（独立近似），崩溃后平均丢失 $(k-1)/2$ 步。
+
+单次尝试的期望额外成本约为：
+
+$$
+\mathbb{E}[\text{额外}] \approx \underbrace{\frac{s}{k}}_{\text{检查点开销}} + \underbrace{\text{崩溃概率} \times \frac{k-1}{2} \times c}_{\text{重做工作}}
+$$
+
+对固定指标求最优 $k$ 可得一个经典结论：最优间隔与 $\sqrt{2s/(f c)}$ 成正比。工程上更常用的是按**事件类型**决定是否写检查点：写完 `action_result`、完成审批、完成压缩后写一次；不要在每个只读步骤后都写。
+
+<AtomRef id="agt.infra.persistence.checkpoint-idempotency" /> 强调检查点必须与幂等配合：**检查点保证“状态记得住”，幂等保证“副作用不重复”**。两者都缺一不可。
+
+## 恢复流程与租约
+
+多个 worker 可能同时发现同一个 “pending” 任务。为了避免重复推进，恢复必须是**带租约的**：
+
+1. 用原子操作获取任务租约（带过期时间与 fencing token）；
+2. 读取检查点与后续事件，重建状态；
+3. 处理所有未决动作（查询/确认/补偿/升级）；
+4. 从最后一个已确认步骤继续；
+5. 每完成一个阶段续租；租约过期后其他 worker 才能接管，且接管前必须先对账。
+
+<Warning title="四个持久执行误区">
+- **“重放就是再跑一遍工作流。”** 如果工作流里包含模型调用与工具写操作，重放会制造新随机性与重复副作用。
+- **“有了检查点就不用事件日志。”** 检查点之间发生的事（尤其是未决动作）会丢失，无法审计与精确恢复。
+- **“检查点写入是原子的，所以和外部系统也一致。”** 你无法用本地事务包住外部服务；必须通过意图日志、幂等与对账处理跨系统一致性。
+- **“恢复后直接继续下一步。”** 必须先把未决动作解决掉，否则下一步可能基于错误前提执行。
+</Warning>
+
+<Note>
+时间线与版本同样重要：恢复旧任务时，事件 schema 与状态机可能已经升级。事件需要带版本号，升级时提供向后兼容的读取与迁移；否则“能恢复的任务”会随着版本发布逐步变成“无法恢复的历史”。
+</Note>
+
+<Reflection>
+1. 为什么“重放时重新调用模型”会破坏恢复语义？如果确实想在新模型上重跑任务，应该如何与原任务区分？
+2. 检查点应该写哪些内容？哪些可以从事件日志推导、不必重复存储？
+3. 两个 worker 同时接管同一个过期租约会带来什么风险？fencing token 如何阻止旧 worker 继续写？
+
+</Reflection>
+
+<Exercise title="给一个 60 步任务设计恢复模型" level="进阶" time="40 分钟">
+一个代码修复任务包含：读文件（约 40 次）、模型决策（约 15 次）、运行测试（约 5 次）、一次 `git push`（写操作）。
+
+请给出：
+
+- 事件类型清单与最小字段；
+- 检查点位置与频率，说明依据（可用上面的期望成本公式估算）；
+- 崩溃发生在 `git push` 发出后、结果记录前时的恢复步骤；
+- 租约与 fencing 方案；
+- 两条故障注入测试的名称与断言。
+</Exercise>
+
+<FurtherReading>
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：检查点、幂等、租约与未决动作。
+- [状态存储与事件日志](topic:agt.infra.persistence)：状态模型、事件日志与持久执行。
+- [Temporal Documentation](https://docs.temporal.io/)：持久执行引擎的工作流/活动/定时器语义。
+- [Restate Documentation](https://docs.restate.dev/)：轻量持久执行的另一种实现。
+- [LangGraph Persistence](https://docs.langchain.com/oss/python/langgraph/persistence)：图执行与检查点概念。
+</FurtherReading>

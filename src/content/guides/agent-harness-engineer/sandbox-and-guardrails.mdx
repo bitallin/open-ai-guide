@@ -19,6 +19,10 @@ outcomes:
 安全边界不能写在提示词里。**只有运行时强制点——工具网关、权限检查、审批与沙箱——才是真正的护栏。**
 </Insight>
 
+<Note>
+本页是安全边界的总览。本章后续三页分别深入：检测与阻断注入的数据流设计（[不可信输入、提示注入与数据流隔离](/guides/agent-harness-engineer/untrusted-input/)）、隔离等级与代价（[沙箱工程](/guides/agent-harness-engineer/sandbox-engineering/)）、以及凭证代理、审计与工具供应链（[凭证、审计与工具供应链](/guides/agent-harness-engineer/credentials-and-audit/)）。
+</Note>
+
 ## 先看威胁：Agent 能做多少，攻击面就有多大
 
 Agent 与普通聊天模型最大的区别是它会**行动**。一旦接入仓库、Shell、浏览器、邮件和支付接口，攻击者可以借助文件内容、网页、工单留言、工具返回值等不可信输入影响模型行为。
@@ -142,7 +146,7 @@ def authorize(action, ctx):
 
 ## 沙箱：限制最坏情况发生后的范围
 
-即使模型被注入、策略判错，沙箱也应该把损失限制在可控范围：
+即使模型被注入、策略判错，沙箱也应该把损失限制在可控范围（隔离等级、启动延迟与验证清单见[沙箱工程](/guides/agent-harness-engineer/sandbox-engineering/)）：
 
 - **文件系统**：任务工作区独立挂载；宿主目录默认不可见；敏感路径只读或屏蔽；
 - **进程**：禁止提权，限制 CPU/内存/时间；必要时使用容器、microVM 或 gVisor 等更强隔离；
@@ -186,4 +190,7 @@ def authorize(action, ctx):
 - [工具定义与函数调用](topic:agt.harness.tools)：工具契约与错误分类。
 - [持久化、幂等与故障恢复](topic:agt.harness.recovery)：不可逆动作的对账与补偿。
 - [评估与可观测性](topic:agt.harness.eval)：安全回归与失败归因。
+- [不可信输入、提示注入与数据流隔离](/guides/agent-harness-engineer/untrusted-input/)：从来源标签到数据流控制。
+- [沙箱工程：隔离等级、启动延迟与经济学](/guides/agent-harness-engineer/sandbox-engineering/)：隔离方案的可比较选择。
+- [凭证、审计与工具供应链](/guides/agent-harness-engineer/credentials-and-audit/)：短期凭证、不可篡改审计与供应链准入。
 </FurtherReading>

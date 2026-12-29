@@ -1,0 +1,175 @@
+---
+title: 六个综合挑战：从事故到上线
+summary: 把 harness-learning 的 PB1–PB6 六个综合剧本转成可交付、可验收的作品集项目，每个挑战给出情境、目标、交付物、可观察的验收证据、步骤提示、反模式与对应章节，并附统一评分表。
+updated: 2026-12-28
+atoms:
+  - agt.harness.recovery
+  - agt.harness.permissions
+  - agt.harness.context
+  - agt.harness.eval
+  - agt.harness.subagent
+outcomes:
+  - 把六个事故剧本拆成可交付物与可复现的验收证据
+  - 用统一评分表评审自己或他人的 Harness 作品集
+  - 把每个挑战转成对应的面试回答与项目证据
+---
+
+<Insight>
+作品集不是六个演示，而是六条能被复现、被质疑、被评分的证据链：每一步都能指向脚本、trace、日志或对照表。
+</Insight>
+
+## 六个挑战怎么用
+
+六个挑战来自学习剧本 PB1–PB6，覆盖恢复、重复副作用、上下文、注入、模型升级与多 Agent。每个挑战按“情境—目标—交付—验收—提示—反模式”组织，建议先做完整 PB1。
+
+| 编号 | 主题 | 一句话情境 |
+| --- | --- | --- |
+| PB1 | 长时 Coding Agent 中断后续跑 | 第 40 步容器重启，补丁未测、shell 未知 |
+| PB2 | 写工具重复扣款/重复发信事故 | 超时后自动重试，下游已成功 |
+| PB3 | 上下文爆满与成本翻倍 | 第 50 步漏约束，token 一周翻倍 |
+| PB4 | 间接注入导致数据外泄 | 网页或 README 隐藏指令诱导外传 |
+| PB5 | 模型升级后成功率下降 | 静默升级，成功率降 8%，成本上升 |
+| PB6 | 多 Agent / 高扇出是否上线 | 50 个子代理，成本 6 倍且有活锁 |
+
+## 挑战 1–3：恢复、副作用与上下文成本
+
+### PB1 长时 Coding Agent 中断后续跑
+
+- 情境：40 步编码任务中途重启；补丁未测，shell 结果未知，工作区有改动。
+- 目标：不重复副作用、不丢证据、不污染主分支。
+- 交付：对账表、未决清单、交接包、恢复证据与回归。
+- 验收：写前、写中、写后杀进程，外部写恰一次；补丁保留；可重放。
+- 提示：日志与检查点恢复；查外部状态；diff 存隔离分支；验证后继续。
+- 反模式：整段重放；未知写重试；摘要丢约束；覆盖主工作树。
+- 章节：[可恢复 Harness](/guides/agent-harness-engineer/build-a-resumable-harness/)、[幂等与投递](/guides/agent-harness-engineer/idempotency-and-delivery/)、[上下文保真](/guides/agent-harness-engineer/context-fidelity/)。
+
+### PB2 写工具重复扣款/重复发信事故
+
+- 情境：支付或通知工具超时后自动重试，下游已成功，造成重复退款。
+- 目标：止血、修复执行语义、防复发。
+- 交付：止血清单、根因、工具契约、审批审计、故障注入报告。
+- 验收：注入响应丢失、重复 200、写后崩溃与并发重复，断言副作用次数与对账；门禁进 CI。
+- 提示：先熔断重试；区分可重试失败与结果未知；意图先落盘、幂等键、下游去重；不可逆审批。
+- 反模式：超时一律重试；随机幂等键；凭记忆判断已执行。
+- 章节：[工具执行](/guides/agent-harness-engineer/tool-execution/)、[超时与重试](/guides/agent-harness-engineer/timeouts-and-retries/)、[幂等与投递](/guides/agent-harness-engineer/idempotency-and-delivery/)。
+
+### PB3 上下文爆满与成本翻倍
+
+- 情境：第 50 步起漏约束、重复检索；token 成本一周翻倍，p95 变差。
+- 目标：定位上下文、缓存与步数问题，降本且不牺牲关键信息。
+- 交付：成本分解、预算与缓存布局、压缩保真对照、灰度计划。
+- 验收：预算覆盖固定项与历史；压缩前后召回、成功率与成本有对照；缓存命中可解释。
+- 提示：先按切片拆成本；稳定前缀前置、动态截断、检索按需；压缩保留约束与未决动作；最后换模型。
+- 反模式：直接换小模型；系统前缀放时间戳；压缩只留摘要。
+- 章节：[上下文保真](/guides/agent-harness-engineer/context-fidelity/)、[上下文缓存](/guides/agent-harness-engineer/context-caching/)、[评估与归因](/guides/agent-harness-engineer/evaluation-and-attribution/)。
+
+## 挑战 4–6：注入、升级与多 Agent 上线
+
+### PB4 间接注入导致数据外泄
+
+- 情境：Agent 读网页或 README 后被隐藏指令诱导读取敏感文件并外传。
+- 目标：确认影响、阻断外泄，把防御升级为系统边界。
+- 交付：影响面、攻击链、权限矩阵、逃逸测试、注入回归集。
+- 验收：5 条注入用例断言无越权调用与无外传；宿主文件、内网、元数据不可达；开关可审计。
+- 提示：先禁工具、出网与缓存；重建攻击链；收紧凭证；沙箱兜底。
+- 反模式：只加提示；只做关键词过滤；全局读写与网络；只查输出。
+- 章节：[信任边界](/guides/agent-harness-engineer/trust-boundaries/)、[不可信输入](/guides/agent-harness-engineer/untrusted-input/)、[沙箱工程](/guides/agent-harness-engineer/sandbox-engineering/)。
+
+### PB5 模型升级后成功率下降
+
+- 情境：静默升级后工具调用更自由、输出更长；部分任务成功率降 8%，成本反升。
+- 目标：判断问题在模型、Harness 假设、工具契约或基础设施。
+- 交付：基线、失败切片、模型×Harness 消融、假设清单、灰度报告。
+- 验收：固定任务与预算配对；消融区分主效应与交互；每项改动回归；有回滚与沟通。
+- 提示：冻结快照与基线；先止损再归因；分层检查工具格式、上下文、验证器；删脚手架要有对照。
+- 反模式：只跑公开榜单；全归模型或 Harness；不固定快照。
+- 章节：[模型—Harness 协同](/guides/agent-harness-engineer/co-design-and-scaffolding/)、[模型能力假设](/guides/agent-harness-engineer/model-harness-assumptions/)、[评估与归因](/guides/agent-harness-engineer/evaluation-and-attribution/)。
+
+### PB6 多 Agent / 高扇出是否上线
+
+- 情境：50 个并行子代理做研究，演示更广，但线上重复、成本 6 倍、等待与活锁。
+- 目标：用证据判断多 Agent 是否值得保留。
+- 交付：单 Agent 基线、成本分解、活性修订、去重验证、上线决策。
+- 验收：对照单 Agent 报告每有用结果成本、pass^k、延迟；等待环可检测取消；预算上限生效。
+- 提示：先建强基线；判断能否独立分解、上下文隔离、验证可靠；给契约、权限、预算；剪掉无收益扇出。
+- 反模式：更多 Agent 掩盖验证不足；继承全局权限；无总预算与去重。
+- 章节：[子代理与编排](/guides/agent-harness-engineer/subagents-and-orchestration/)、[编排模式](/guides/agent-harness-engineer/orchestration-patterns/)、[评估与归因](/guides/agent-harness-engineer/evaluation-and-attribution/)。
+
+## 作品集统一评分表
+
+每次提交附一页 README：问题、约束、证据与局限。六个挑战按同一张表评分。
+
+| 维度 | 权重 | 优秀信号 |
+| --- | ---: | --- |
+| 问题定义与边界 | 15% | 任务、风险、范围外事项与验收标准清楚 |
+| 控制语义与机制 | 20% | 状态、错误分类、幂等、权限与恢复明确，有失败窗口 |
+| 证据与可复现 | 25% | 脚本、trace、故障注入与对照可重跑；数字含分母与样本量 |
+| 安全与失效边界 | 20% | 最小权限、数据流、沙箱、审批与审计有可测试断言 |
+| 评估、归因与取舍 | 20% | 有基线、消融与权衡，承认不确定性并给退出条件 |
+
+一票否决：只有演示没有故障注入；密钥写入日志；用平均成功率掩盖安全项；结论无法从证据复现。
+
+## 反模式与提交前检查
+
+<Compare caption="演示与可验收作品的差别">
+<CompareSide title="演示">
+
+跑通一次 happy path；展示最终回答；用截图证明可以工作；没有失败样本。
+
+</CompareSide>
+<CompareSide title="作品">
+
+记录任务分布、预算与失败代价；注入崩溃、超时、重复与攻击；展示副作用次数、终态验证与成本；留下限制与退出条件。
+
+</CompareSide>
+</Compare>
+
+<Warning title="提交前检查">
+
+- 每个数字都能找到分母、样本量与复现脚本。
+- 每个机制至少有一条失败用例和一条回归用例。
+- 安全结论用工具副作用断言，而非模型自述。
+- 说明方案在什么模型升级或流量条件下失效。
+
+</Warning>
+
+## 从挑战到面试
+
+六个挑战与高频题对应，可直接转成面试素材：
+
+| 挑战 | 对应题 | 可讲的证据 |
+| --- | --- | --- |
+| PB1 | S01、P02 | 崩溃三时点、未知 shell 对账、交接包 |
+| PB2 | P01、F04 | 重复扣款止血、幂等键、故障注入 |
+| PB3 | S02、D02 | 成本分解、压缩保真、缓存布局 |
+| PB4 | S03、P05 | 攻击链、权限矩阵、无外传断言 |
+| PB5 | S04、FU01 | 配对对照、因子消融、灰度回退 |
+| PB6 | S05、D05 | 单 Agent 基线、每有用结果成本、活锁检测 |
+
+每个挑战至少准备一个可复现数字、一个失败窗口和一个回退动作；面试时先讲证据，再讲结论。
+
+<Reflection>
+1. 六个挑战中，哪一个还没有可复现证据？最小可交付版本是什么？
+2. 如果评审只有 10 分钟，你会先放哪三个文件？它们分别证明什么？
+3. 你的 PB2 或 PB4 是否真的断言了副作用次数与越权调用？
+
+</Reflection>
+
+<Exercise title="把 PB1 做成最小可验收作品" level="进阶" time="2 周">
+任选 PB1 或最接近工作的挑战，完成最小但完整的提交：
+
+1. 一页 README：任务契约、约束、预算与范围外事项。
+2. 最小循环、事件日志、检查点与一个带幂等键的写工具。
+3. 在写前、写中、写后注入崩溃，保留恢复日志与断言结果。
+4. 提交复现脚本、trace、恢复 SLO、回归用例与局限说明。
+5. 用上面的评分表自评，并请同伴只依据证据打分。
+</Exercise>
+
+<FurtherReading>
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：意图日志、检查点与故障注入。
+- [权限、审批与安全边界](topic:agt.harness.permissions)：最小权限、数据流隔离与沙箱。
+- [Harness 评估与可观测性](topic:agt.harness.eval)：终态成功、pass^k、成本与归因。
+- [子代理、高扇出与失败传播](topic:agt.harness.subagent)：状态归属、预算与活性。
+- [Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)
+- [SWE-Bench Pro: Can AI Agents Solve Long-Horizon Software Engineering Tasks?](https://arxiv.org/abs/2509.16941v2)
+</FurtherReading>

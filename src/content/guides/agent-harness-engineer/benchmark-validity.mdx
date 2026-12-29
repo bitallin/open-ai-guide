@@ -1,0 +1,112 @@
+---
+title: 基准有效性、Harness 披露与持续评估
+summary: 一个 Agent 分数是模型、Harness、环境、预算与判定器共同作用的结果。理解构念效度、披露清单、排行榜审计、污染与持续基准，才能读懂并设计可信的 Agent 评测。
+updated: 2026-12-28
+atoms:
+  - agt.harness.eval.terminal-success
+  - agt.harness.eval.regression
+  - agt.harness.eval.disclosure
+  - ev.eval.benchmarks
+  - ev.eval.dynamic
+  - ev.res.repro
+outcomes:
+  - 判断一个 Agent 基准分数是否支撑结论
+  - 写出可复现的 Harness 披露清单
+  - 识别污染、模型特定优势与榜单设计缺陷
+---
+
+<Insight>
+Agent 的分数不是模型的属性，而是**模型 × Harness × 环境 × 预算 × 判定器**的函数。没有披露 Harness 的比较，既无法复现，也无法知道提升来自哪一层。
+</Insight>
+
+## 一个分数背后有哪些变量
+
+<AtomRef id="agt.harness.eval.terminal-success" /> 把评估建立在“最终状态是否满足目标”上，但要让这个分数可解释，需要把全部变量写清楚：
+
+$$
+\underbrace{\text{score}}_{\text{观测}} = f(\underbrace{\text{model}}_{\text{权重+采样}},\ \underbrace{\text{harness}}_{\text{提示+工具+上下文+恢复}},\ \underbrace{\text{environment}}_{\text{OS/网络/沙箱}},\ \underbrace{\text{budget}}_{\text{步数/token/时间}},\ \underbrace{\text{scorer}}_{\text{测试/判定器}},\ \underbrace{\text{task set}}_{\text{版本/分布}})
+$$
+
+只报告 `score`，等于把一个高维实验压成一个数。2026 年的《Stop Comparing LLM Agents Without Disclosing the Harness》进一步指出：在长时任务上，Harness 的影响往往不小于模型本身；不披露 Harness，就可能把 Harness 的改进错误归因于模型。
+
+## 效度：这个基准测的是你想知道的东西吗
+
+| 效度类型 | 要问的问题 | 反例 |
+| --- | --- | --- |
+| 构念效度（construct） | 任务与评分真的代表“能完成这类工作”吗？ | 用单轮问答代替多步操作；用关键字匹配代替功能验证 |
+| 内部效度（internal） | 差异是否只来自被比较的变量？ | A 多跑了 5 次、B 只跑 1 次；提示与工具版本不同 |
+| 外部效度（external） | 结果能推广到真实任务分布吗？ | 只在公开仓库的旧 issue 上有效，换到私有仓库就失效 |
+| 统计效度（statistical） | 样本与区间是否支撑结论？ | 20 个任务、单次尝试就宣布提升 10 个百分点 |
+| 评分效度（scorer） | 判定器是否可靠、是否可被绕过？ | 测试可被 Agent 修改；LLM 评审偏爱冗长回答 |
+
+## 最小 Harness 披露清单
+
+<AtomRef id="agt.harness.eval.disclosure" /> 讨论最低披露向量。实践中，一份可复现的 Agent 评测至少应包含：
+
+```text
+1. 模型：名称、快照/版本、采样参数（温度、top-p）、推理模式
+2. Harness：名称、版本、代码/配置可得性、系统提示与工具定义（或获取方式）
+3. 工具与 ACI：工具集、版本、调用格式、并行/重试策略
+4. 上下文策略：预算、压缩/摘要、记忆与检索是否启用
+5. 预算：最大步数、token、墙钟时间、费用上限、是否允许重试
+6. 环境：操作系统、沙箱/隔离等级、网络策略、依赖版本
+7. 判定器：终态验证器、测试、LLM 评审提示与校准
+8. 任务集：来源、版本/日期、去污染方式、私有/公开
+9. 尝试与聚合：每个任务跑几次、如何取平均、pass@k/pass^k 定义
+10. 选择规则：是否按评测集调参、是否多次挑选最好结果
+```
+
+缺少其中任意一项，读者都无法判断“同样的分数”是否可比。尤其是第 4、5、9 项，是排行榜上最常被省略、也最容易放大差异的地方。
+
+<Example title="排行榜审计告诉了我们什么">
+一项 2026 年的审计检查了编码 Agent 榜单能否证明“某个 Harness 的优势是模型特定的”：要在同一模型上比较两个 Harness、并在两个不同模型上重复这一比较，需要完整的 2×2 方格。审计发现，进入 top-20 的单模型条目中，能构成完整方格的很少；即便有完整方格，也往往不满足 30 天时间窗口与 harness 版本一致的要求。作者估算，要让比较更干净，需要为 Terminal-Bench 补跑至少 28 次完整评测、为 SWE-bench 补跑约 20 次（具体数字见原文）。结论：**公开榜单目前不足以支撑“换模型就一定更好/换 Harness 就一定更好”的强结论。**
+</Example>
+
+## 污染与基准生命周期
+
+<AtomRef id="agt.harness.eval.regression" /> 之外，基准本身也需要防“过拟合”与污染：
+
+- **数据污染**：训练语料包含测试题、issue 与答案；SWE-rebench 等通过时间窗口与新任务抽取降低污染；Benchleaking 等研究报告污染随时间上升。
+- **基准过拟合**：团队针对公开测试集调提示/工具；分数上升但不迁移到新任务。
+- **判定器漂移**：环境依赖更新、测试修补、评委提示变化都会改变分数。
+- **静态基准的过期**：任务被模型“刷熟”，不再代表真实需求。
+
+因此出现了**持续基准**的思路（“Benchmarks as Software”，2026）：把基准当作有版本、可更新、可回滚的软件；定期加入新任务、下线被污染任务、固定环境镜像，并用私有留出集与时间窗口验证。设计自家评估套件时可以借鉴：
+
+- 每次线上失败都转成一条回归用例（带环境快照与终态断言）；
+- 保留一个**私有留出集**，不参与日常调参；
+- 定期重跑并记录 harness 版本；任务集与评分器都有版本号；
+- 对新增任务做人工抽检与难度标定。
+
+<Warning title="看到榜单分数时先问五件事">
+- 模型快照与采样参数固定了吗？有没有多次尝试、择优报告？
+- Harness 的提示、工具、预算披露了吗？不同 Harness 预算一样吗？
+- 任务集有没有可能被训练数据污染？评测环境是否可复现？
+- 分数区间/方差多大？是不是单次运行的偶然结果？
+- 判定器是否可被绕过（改测试、删断言、格式取巧）？
+</Warning>
+
+<Reflection>
+1. 同一个模型在两个 Harness 下分数差 10 个百分点，你会怎样判断这个差异是真实的还是预算/尝试次数不同造成的？
+2. 为什么“排行榜 top-1”不能直接用于生产选型？你还需要做哪些本地评估？
+3. 如果公开基准已经被污染，你会如何建立一个可持续更新的内部任务集？
+
+</Reflection>
+
+<Exercise title="为一份评测报告写披露清单" level="进阶" time="30 分钟">
+找一个你读过的 Agent 评测报告或博客（或使用本书的评估案例），按上面的 10 项披露清单逐条核对：
+
+- 哪些项缺失？缺失会影响什么结论？
+- 试着联系作者可能采用的做法，指出两种最可能造成分数偏差的因素；
+- 写出你会补充的 3 个实验或披露项；
+- 设计一个 2×2 的“模型 × Harness”小方格（2 个模型、2 个 Harness），说明如何用配对任务减少方差。
+</Exercise>
+
+<FurtherReading>
+- [Harness 评估与可观测性](topic:agt.harness.eval)：评估、披露与回归。
+- [Stop Comparing LLM Agents Without Disclosing the Harness](https://arxiv.org/abs/2605.23950v1)：Harness 披露与方差分解（2026 预印本）。
+- [Can Coding-Agent Leaderboards Tell Whether a Harness Advantage Is Model-Specific?](https://arxiv.org/abs/2612.00693v1)：排行榜审计（2026 预印本）。
+- [Benchmarks as Software: Terminal-Bench and the Case for Continuous Benchmarks](https://arxiv.org/abs/2611.08417v1)：持续基准的提出。
+- [SWE-rebench: An Automated Pipeline for Task Collection and Decontaminated Evaluation](https://arxiv.org/abs/2505.20411v2)：去污染评估流水线。
+- [BetterBench: Assessing AI Benchmarks, Uncovering Issues, and Establishing Best Practices](https://arxiv.org/abs/2411.12990v1)：基准质量评估。
+</FurtherReading>

@@ -98,3 +98,10 @@ outcomes:
 6. **事实可追溯**：提到论文、协议版本、数据或外部事实时链接原始来源；不编造引文、不把个人观点写成定论。
 7. **保持连贯**：按 manifest 顺序阅读时，上一篇的概念应能支撑下一篇；结尾自然承接下一篇。
 8. **排版克制**：少用装饰性 emoji/大段粗体，标题层级清晰（`##` 为主要小节，`###` 为子节），段落避免过长。
+
+## 验证
+
+- `npm run guide:check`：清单、frontmatter、原子与构建页结构。
+- `node scripts/guide-report.mjs --strict`：整书质量门禁——逐页长度与组件（Insight / Warning 或 Compare / Reflection / Exercise / FurtherReading）、Term/AtomRef 原子、站内与原子链接、40 项能力 / 63 个职业主题 / 36 道面试题 / 10 个前沿的覆盖；`--write` 生成 `docs/careers/<role>/guide-coverage.md` 与 `output/guide-report.json`。
+- 全书完成后同步更新 `src/data/guides/books.json`、`tests/guides.test.mjs` 的页数与章节断言、`tests/browser.mjs` 的目录/进度读数，并运行 `npm run check && npm run build && npm test && npm run test:browser`。
+- 写完整本书时，用 `guide-plan.md` 式的逆向设计文档记录能力 → 知识 → 页面 → 验收映射，并用 `guide-progress.md` 持久化跨阶段的进度、术语与一致性约定。

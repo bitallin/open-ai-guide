@@ -1,0 +1,189 @@
+---
+title: 实现验证器与反馈闭环
+summary: 把验证器写成可测试的组件：用可执行终态断言与不变量判定任务，输出包含期望、实际与证据的结构化失败反馈，并用有界重试状态机和自测防止验证器被讨好。
+updated: 2026-12-28
+atoms:
+  - agt.harness.verification.tests
+  - agt.harness.verification.terminal
+  - agt.harness.verification.feedback-loop
+outcomes:
+  - 定义验证器接口并实现终态断言与不变量检查
+  - 把失败转换为包含期望、实际与证据的结构化反馈
+  - 实现带无进展检测的有界重试状态机
+  - 为验证器编写自测、正反例与防篡改检查
+---
+
+<Insight>
+验证器不是给模型答案打分的评委，而是控制回路的传感器：**它只读地检查任务契约中的终态断言与不变量是否成立，输出可执行的证据，并把失败转成模型能据此修复的结构化输入。**
+</Insight>
+
+## 验证器是控制回路的传感器
+
+一个 Agent 循环什么时候停、往哪里改，全看验证器给出的信号。如果信号来自模型“我做完了”的自述，循环就被一个概率性输出控制；如果信号来自验证器查询外部世界后的报告，循环才有确定的终止条件。验证器要满足三条工程约束：无副作用，只读查询或纯计算；可重复，相同状态给出相同结论；输出可解释，失败时给出期望、实际与证据。
+
+这也是为什么验证器接口必须与模型调用分离。模型可以提出修复，但不能决定验证规则，也不能修改测试来让自己通过。终态断言与预算的契约定义见[任务契约](/guides/agent-harness-engineer/task-contract/)，分层讨论见[验证与反馈闭环](/guides/agent-harness-engineer/verification-and-feedback/)；本页给出可以直接落地的接口、反馈结构与防篡改做法。
+
+## 接口：报告、失败与证据
+
+接口越小，越容易测试和复用。一个验证器接收任务上下文，返回一份报告；报告要么通过，要么带着一组 `Failure`，每条失败都包含检查名、期望、实际和最小证据。验证器自身抛出异常时必须转成失败而不是默认通过。
+
+```python
+from dataclasses import dataclass, field
+from typing import Protocol
+
+@dataclass
+class Failure:
+    check: str          # 哪条断言或不变量
+    expected: str
+    actual: str
+    evidence: str       # 查询结果、日志行或 diff 位置
+
+@dataclass
+class Report:
+    passed: bool
+    failures: list[Failure] = field(default_factory=list)
+    evidence: dict = field(default_factory=dict)
+
+class Verifier(Protocol):
+    name: str
+    def check(self, ctx) -> Report: ...
+    def self_test(self) -> Report: ...
+
+def run_checks(ctx, checks) -> Report:
+    failures, evidence = [], {}
+    for check in checks:
+        try:
+            report = check(ctx)
+        except Exception as exc:
+            failures.append(Failure(check.__name__, "check completes",
+                                    type(exc).__name__, "verifier_exception"))
+            continue
+        failures.extend(report.failures)
+        evidence.update(report.evidence)
+    return Report(not failures, failures, evidence)
+```
+
+`expected` 与 `actual` 要尽量用稳定的字符串或结构化字段，便于比较与去重。`evidence` 只保留能定位问题的片段：查询到的记录 ID、失败测试名、diff 路径与行号；不要把几万行日志整个塞进报告，完整内容应外置到工件，报告里放引用。
+
+## 终态断言、不变量与测试
+
+一个任务的验证器通常由多种检查组成，它们各有分工：
+
+| 检查类别 | 退款工单示例 | 代码修复示例 | 证据形式 |
+| --- | --- | --- | --- |
+| 终态断言 | 订单状态为 `refunded` 且退款次数等于 1 | 指定测试通过且补丁已应用 | 查询结果、测试退出码 |
+| 不变量 | 金额不超过原订单且退到原账户 | 未修改测试、CI 配置与无关目录 | 账本记录、变更路径列表 |
+| 测试执行 | 幂等回归测试通过 | 仓库测试套件与新增回归测试通过 | 失败用例名与堆栈摘要 |
+| 防篡改 | 退款记录未被手工改写 | 测试文件哈希与基线一致 | 哈希清单、基线对比 |
+| 预算与审批 | 写调用次数与审批记录合规 | 步数与命令白名单合规 | 事件日志片段 |
+
+终态断言必须可执行，例如写成“查询 `order_id=ord_1024` 的退款记录数等于 1”，而不是“退款看起来正确”。每条断言至少配一个已知反例；没有反例的断言往往会在边界上放行错误。检查之间保持独立：一个检查失败不应阻止其他检查继续收集证据，否则反馈里只剩第一个错误，模型修完一个又撞下一个。
+
+## 结构化反馈与有界重试
+
+原始测试日志不是好反馈：信息密度低、噪声多，还可能被模型误读成新的指令。把报告转换成像下面这样的反馈：明确指出失败的检查、期望与实际的差异、最小证据、本轮不能触碰的约束，以及当前是第几次尝试。
+
+```json
+{
+  "passed": false,
+  "attempt": 2,
+  "max_attempts": 3,
+  "failures": [
+    {"check": "refund.count", "expected": "1", "actual": "2",
+     "evidence": "refunds=[rf_812, rf_815]"}
+  ],
+  "constraints": ["不要修改测试文件", "只修改 src/refund/ 下的实现"],
+  "next_action": "用 action_id 对账后再决定是否重试"
+}
+```
+
+重试必须是有界状态机，而不是“再想想”：
+
+```mermaid
+stateDiagram-v2
+    [*] --> Verify
+    Verify --> Done: 全部通过
+    Verify --> Repair: 失败且仍有预算
+    Repair --> Verify: 新候选与结构化反馈
+    Verify --> Escalated: 达到尝试上限
+    Verify --> Escalated: 同一失败签名重复出现
+```
+
+```python
+def repair_loop(task, model, verifier, max_attempts=3):
+    feedback, seen = None, set()
+    for attempt in range(1, max_attempts + 1):
+        proposal = model.repair(task, feedback) if feedback else model.solve(task)
+        report = verifier.check(task.with_candidate(proposal))
+        if report.passed:
+            return {"status": "done", "attempt": attempt, "evidence": report.evidence}
+        signature = tuple(sorted((f.check, f.expected, f.actual) for f in report.failures))
+        if signature in seen:
+            return {"status": "escalated", "reason": "no_progress", "report": report}
+        seen.add(signature)
+        feedback = build_feedback(report, attempt, max_attempts)
+    return {"status": "escalated", "reason": "retry_budget_exhausted", "report": report}
+```
+
+失败签名完全相同说明模型在原地打转；即使签名不同，如果失败检查数不减少或连续两轮没有产生新证据，也应视为无进展并提前升级。`build_feedback` 要带上剩余尝试次数与可操作的约束，避免模型为了通过而改测试或扩大修改范围。循环层的预算与终止语义见[Agentic Loop 与控制语义](/guides/agent-harness-engineer/agentic-loop/)。
+
+## 验证器自测与防篡改
+
+验证器本身是代码，也会有假阳性与假阴性。上线前给每条规则准备正例与反例：已知正确的终态必须通过，已知错误的状态必须失败；新增规则时同时提交反例。还可以做变异测试：临时删掉一条断言或把期望值改错，自测必须报错，否则说明测试没有真正覆盖该规则。
+
+防篡改是代码修复场景的重点。Agent 可能删掉失败用例、添加跳过标记、修改 `conftest.py`、替换测试运行器，或者只改测试不改实现，让报告“通过”。验证器应从受信任基线读取测试清单与哈希，检查相对任务起点的变更路径，确认基线测试没有被删除或弱化，并且不采纳 Agent 改写过的测试副本。
+
+```python
+def check_integrity(repo, baseline) -> Report:
+    touched = [p for p in changed_files(repo)
+               if p.startswith("tests/") or p.endswith("conftest.py")]
+    missing = [p for p in baseline.test_files if not (repo / p).exists()]
+    failures = []
+    if touched:
+        failures.append(Failure("tests.unchanged", "no test edits",
+                                f"{len(touched)} changed", ", ".join(touched[:5])))
+    if missing:
+        failures.append(Failure("tests.complete", "all baseline tests present",
+                                f"{len(missing)} missing", ", ".join(missing[:5])))
+    return Report(not failures, failures)
+
+def run_self_tests(verifiers, good_fixture, bad_fixture):
+    for v in verifiers:
+        assert v.check(good_fixture).passed, f"{v.name} false negative"
+        assert not v.check(bad_fixture).passed, f"{v.name} false positive"
+```
+
+验证器的运行环境也要隔离：用只读挂载或独立进程执行检查，验证规则来自版本库而不是工作区里可被 Agent 修改的文件。报告最终应连同轨迹一起留档，作为“为什么判定完成”的证据；验证报告写入事件日志的方式见[实现持久执行器](/guides/agent-harness-engineer/build-durable-executor/)，进入回归评估的方式见[实现轨迹与评估流水线](/guides/agent-harness-engineer/build-trace-eval/)。
+
+<Warning title="让验证器失效的五种方式">
+- 让模型自评或让 critic 覆盖可执行测试的失败结论。
+- 验证器自己写外部状态，失败重试时污染待检查的世界。
+- 把验证器异常吞掉或当成通过，结果在检查器崩溃时误判成功。
+- 反馈只有一句“测试失败”，模型只能盲改；或者把整份日志塞进上下文。
+- 相信 Agent 修改后的测试文件，不校验基线完整性。
+</Warning>
+
+<Reflection>
+1. 为什么验证器要无副作用？如果验证器需要“准备测试数据”，应该由谁来做、放在哪一步？
+2. 失败签名相同与失败签名不同但检查数没有减少，这两种“无进展”信号分别代表什么问题？
+3. 如果测试文件确实需要随修复一起合法更新，验证器应如何区分“合理修改测试”和“篡改测试”？
+
+</Reflection>
+
+<Exercise title="为退款工单写一个可自测的验证器" level="进阶" time="45 分钟">
+为退款任务实现一个 `Verifier`：
+
+- 至少三条终态断言与两条不变量，每条失败都返回 `expected`、`actual`、`evidence`；
+- 实现 `repair_loop`，连续两次相同失败签名或达到三次尝试时升级；
+- 准备一组已知正确与已知错误的夹具，编写正例与反例自测；
+- 增加一条防篡改检查：当 Agent 修改测试文件或添加跳过标记时，验证器必须判定失败；
+- 写出三条你会放进回归集的失败样例，说明各自对应哪条断言的假阳性。
+</Exercise>
+
+<FurtherReading>
+- [验证器、测试与反馈](topic:agt.harness.verification)：测试、终态检查、critic 与反馈闭环。
+- [可执行测试与终态断言](unit:agt.harness.verification.terminal)：如何查询外部世界判定完成。
+- [反馈闭环与有界重试](unit:agt.harness.verification.feedback-loop)：结构化失败反馈与升级。
+- [pytest Documentation](https://docs.pytest.org/en/stable/)：组织测试、夹具与失败报告的常用工具。
+- [SWE-bench: Can Language Models Resolve Real-World GitHub Issues?](https://arxiv.org/abs/2310.06770)：用可执行测试作为代码任务终态验证的代表性工作。
+</FurtherReading>

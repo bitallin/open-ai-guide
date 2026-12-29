@@ -1,0 +1,132 @@
+---
+title: 版本、兼容与灰度：升级不破坏契约
+summary: 为模型快照、提示、工具与状态 Schema、追踪格式建立版本契约；用 expand-contract 迁移、兼容矩阵、灰度指标与自动回滚，让升级和长任务续跑都不破坏旧契约。
+updated: 2026-12-28
+atoms:
+  - agt.harness.tools.schema
+  - agt.harness.loop.co-design
+  - agt.harness.eval.regression
+  - agt.harness.loop.state-machine
+outcomes:
+  - 列出生产 Harness 中需要版本化的对象并写入执行清单
+  - 用 expand-contract 与兼容矩阵设计事件、状态和工具 Schema 迁移
+  - 设计带指标门禁、自动回滚和旧任务兼容的灰度发布方案
+---
+
+<Insight>
+生产 Harness 是一组相互引用的契约：模型快照、提示、工具 Schema、状态与事件、追踪格式、验证器。升级不是简单换一个更强的模型或更短的提示；只要旧任务仍可能被恢复、旧轨迹仍需要被解释，就必须按兼容性工程来做版本化、灰度与回滚。
+</Insight>
+
+## 需要版本化的对象
+
+一次任务从创建到恢复可能跨越数天，期间模型、提示或工具都可能变化。没有版本标识，就无法解释旧任务为何走上某条路径，也无法复现评估结果。
+
+| 对象 | 版本标识示例 | 变更影响 | 必须记录在 |
+| --- | --- | --- | --- |
+| 模型快照 | provider/model@快照日期或权重哈希 | 工具选择、token 分布、能力边界 | 任务、轨迹、评估报告 |
+| 提示与工具描述 | prompt_set@v7、tool_schema@2.1.0 | 模型行为与工具契约 | 任务、发布记录 |
+| 状态与事件 Schema | event_schema@6 | 重放、旧任务续跑、监控 | 事件日志、检查点 |
+| 追踪 Schema | trace_schema@3 | 看板、告警、回放 | span 与导出管道 |
+| Harness 与策略 | harness@1.8.0、policy@2026-12 | 控制流、审批与预算 | 部署清单、任务 |
+| 验证器 | verifier@1.4.2 | 成功判定、回归可比性 | 轨迹、评估报告 |
+
+一份随任务保存的执行清单（示意）应把这些引用固定下来：
+
+```yaml
+harness: harness@1.8.0
+model: provider/model-x@2026-09-01
+prompt_set: refund-prompt@v7
+tool_schema: refund-tools@2.1.0
+event_schema: 6
+trace_schema: 3
+verifier: refund-verifier@1.4.2
+budget: { max_model_calls: 12, max_cost_cny: 2.00, deadline_s: 120 }
+```
+
+模型快照尤其关键：即使供应商声称 latest 行为等价，价格、限流与上下文限制仍可能变化；任务重放时必须知道当时用的是哪个快照。对代码修复 Agent，还要固定沙箱镜像摘要、测试集与验证器版本。相关假设账本与升级后的复核方法见 [协同设计与脚手架](/guides/agent-harness-engineer/co-design-and-scaffolding/)。
+
+## 兼容性矩阵与 expand-contract
+
+兼容性要分别检查两个方向：新读者能否读旧数据（向前兼容），旧读者能否读新数据（向后兼容）。事件与状态 Schema 的规则通常是只做加法：新增可选字段或新增事件类型；新读者读旧数据时补默认值，旧读者遇到未知字段或未知事件必须显式忽略并记录，而不是崩溃。删除、改名、改类型必须走 expand-contract：
+
+| 变更 | 旧读者读新数据 | 新读者读旧数据 | 迁移策略 |
+| --- | --- | --- | --- |
+| 新增可选字段 | 可以 | 可以，补默认值 | 直接发布并验证 |
+| 新增必填字段 | 不可以 | 不适用 | 禁止；先改为可选再升级 |
+| 改名或删除字段 | 不可以 | 不可以 | expand-contract，跨至少一个发布周期 |
+| 新增事件类型 | 取决于是否忽略未知事件 | 可以 | 旧 worker 必须显式忽略并计数 |
+| 工具参数删除或改类型 | 不可以 | 不可以 | 新工具版本加网关双版本路由 |
+| 仅修改工具描述 | Schema 可以 | 行为不一定 | 需要回归评估与灰度 |
+
+迁移分三步：expand 阶段双写新旧字段并让新代码兼容读取旧数据；migrate 阶段回填历史事件并在途任务逐步切换；contract 阶段确认没有旧读者、旧任务窗口结束后才删除旧字段。事件读取器可以配合 upcaster 把旧版本事件转换成当前结构：
+
+```python
+def upcast_event(event):
+    if event["schema"] == 5:
+        event.setdefault("refund_reason", "unknown")
+        event["schema"] = 6
+    if event["schema"] != 6:
+        raise ValueError("unsupported event schema")
+    return event
+```
+
+旧任务可恢复性依赖两点：每个任务记录它启动时的 Harness 与 Schema 版本；旧版本读取代码至少保留到最长任务寿命加事件保留期结束。否则一次“干净的 Schema 升级”会让三天前暂停的任务无法恢复。实现细节见 [构建可恢复执行器](/guides/agent-harness-engineer/build-durable-executor/) 与 [状态与事件](/guides/agent-harness-engineer/state-and-events/)。
+
+## 灰度：影子、金丝雀与自动回滚
+
+发布顺序通常是离线回归、影子流量、小流量金丝雀、扩大比例、全量。影子阶段工具走 mock 或 dry-run，不产生真实副作用；金丝雀按 task_id 哈希分桶并保持同一任务粘性，避免同一任务在不同版本间跳变。每一阶段都要设置观察窗口，并对比实验组与对照组在相同任务构成下的表现。
+
+灰度指标至少包括：终态成功率、固定任务集上的 pass^k、重复副作用（硬性要求为 0）、结果未知与未决动作率、p95 延迟、每成功成本、审批率与人工改判率、安全拦截率。任何重复副作用都立即触发回滚与 kill switch；成功率下降或成本上升超过阈值时先暂停扩量，结合样本量与置信区间判断，避免被小样本噪声误导。
+
+<Compare caption="固定快照与跟随最新版本">
+<CompareSide title="跟随 latest">
+
+减少手工升级，但模型行为、价格与限流可能在任意时刻变化；回滚困难，评估结果也不可复现。
+
+</CompareSide>
+<CompareSide title="固定快照并显式升级">
+
+升级成为一次可评估、可灰度、可回滚的变更；代价是需要维护快照清单与升级节奏。
+
+</CompareSide>
+</Compare>
+
+回滚也有边界：expand 阶段的数据通常可以回滚到旧代码；contract 阶段删除旧字段后，回滚就需要额外恢复方案。因此“能否回滚”应在变更评审时按当前 Schema 阶段回答，而不是默认回滚总是安全。
+
+## 兼容性风险清单
+
+Schema 兼容不等于行为兼容。工具描述措辞改变可能改变模型的工具选择，新增可选参数可能诱导模型传值，模型快照升级会改变工具调用率与 token 用量，验证器阈值变化会改变“成功”的判定，追踪字段改名会让看板与告警静默失效，沙箱镜像更新也可能改变工具行为。这些变化都应视为行为变更，进入同一套回归评估与灰度流程。
+
+<Warning title="三个容易漏掉的破坏性变更">
+
+- 在事件 Schema 中新增必填字段，导致回放旧事件失败。
+- 修改工具或参数的描述文字，Schema 未变但模型行为漂移。
+- 升级验证器后直接比较新旧成功率，却没有重新跑同一批回归任务。
+
+</Warning>
+
+## 版本披露与回滚演练
+
+评估报告、任务轨迹与对外报告都应披露版本向量：Harness 版本、模型快照、提示版本、工具 Schema、预算与重试策略。只有披露一致，两个成功率数字才可比；否则“提升”可能来自换了模型或放宽了预算。面向用户的变更说明也应写清行为变化、适用范围与回滚方式。
+
+回滚需要演练：定期在预发或小流量环境模拟坏版本，记录从发现到停流、从停流到恢复的耗时，验证旧任务仍能恢复、看板与告警仍可用。演练结果与发现记录到 [事故响应与无责复盘](/guides/agent-harness-engineer/incident-response/)，并与 [生产可观测性](/guides/agent-harness-engineer/production-observability/) 的告警联动。
+
+<Reflection>
+1. 为什么“新增可选字段”通常兼容，而“修改工具描述”却可能需要灰度？请从模型行为与 Schema 契约两个角度回答。
+2. 一个任务在 expand 阶段暂停了三天，期间 Schema 从 5 升到 6。恢复时你需要哪些版本信息，才能保证重放正确？
+3. 灰度期间成功率从 94% 降到 92%，但样本只有 200 个任务。你会立即回滚、继续观察还是扩量？请说明还需要哪些指标。
+
+</Reflection>
+
+<Exercise title="设计一次事件 Schema 升级" level="进阶" time="35 分钟">
+假设退款工单事件从 schema 5 升级到 schema 6，需要新增可选字段 refund_reason，并新增 event_type refund_reconciled。请写出：（1）兼容性矩阵中相关行的判断；（2）expand、migrate、contract 三阶段的发布与回滚步骤；（3）一个 upcaster 或读取层默认值处理片段；（4）金丝雀阶段至少五个观察指标和自动回滚条件。
+</Exercise>
+
+<FurtherReading>
+- [Agent Loop 与状态机](topic:agt.harness.loop)：显式状态、控制流与模型—Harness 协同设计。
+- [模型—Harness 协同设计](unit:agt.harness.loop.co-design)：假设账本、消融与升级复核。
+- [工具契约与 Schema](unit:agt.harness.tools.schema)：工具参数、校验与契约版本。
+- [Harness 评估与回归](topic:agt.harness.eval)：终态成功率、回归测试与发布门禁。
+- [Argo Rollouts Documentation](https://argo-rollouts.readthedocs.io/en/stable/)：金丝雀、蓝绿与渐进式交付。
+- [JSON Schema](https://json-schema.org/)：结构化数据与工具参数的 Schema 规范。
+</FurtherReading>

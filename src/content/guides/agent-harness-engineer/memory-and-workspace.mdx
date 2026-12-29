@@ -1,0 +1,142 @@
+---
+title: 记忆、工作区与跨会话交接
+summary: 对话历史不是记忆，文件系统也不是工作区。区分工作记忆、长期记忆、工件与工作区，设计写入、检索、遗忘与交接协议，让任务跨窗口、跨会话继续而不丢失或污染状态。
+updated: 2026-12-28
+atoms:
+  - agt.harness.context.memory-handoff
+  - agt.harness.context.artifacts
+  - agt.found.memory
+  - agt.infra.workspace
+  - app.product.memory
+outcomes:
+  - 为 Agent 设计分层记忆与写入/遗忘策略
+  - 写出可验证的跨会话交接包
+  - 识别记忆中毒、陈旧信息与工作区污染风险
+---
+
+<Insight>
+记忆不是把聊天记录存起来，而是**经过选择、带来源、可更新、可遗忘的状态**；工作区也不是一个临时目录，而是任务在外部世界中**可编辑、可回滚、可交接**的真实状态。
+</Insight>
+
+## 把“记忆”拆成四层
+
+<AtomRef id="agt.found.memory" /> 通常区分工作记忆、情景记忆、语义记忆与程序性记忆。落到 Harness，可以整理成一张更工程化的表：
+
+| 层 | 生命周期 | 存在哪里 | 典型内容 | 失败方式 |
+| --- | --- | --- | --- | --- |
+| 上下文（工作记忆） | 单次或单轮模型调用 | 提示组装结果 | 当前目标、最近观测、任务状态 | 被挤掉、位置效应 |
+| 任务状态 | 单任务、跨步骤 | 事件日志 / 状态存储 | 已确认事实、未决动作、验证结果 | 状态与外部世界不一致 |
+| 长期记忆 | 跨会话、跨任务 | 记忆库（按用户/租户分区） | 偏好、已确认结论、历史决策 | 过期、污染、越权读取 |
+| 工件与工作区 | 可跨会话，按任务授权 | 对象存储 / 文件系统 / git | 文件、diff、日志、生成产物 | 引用失效、并发修改 |
+
+**对话历史不是长期记忆。** 它只是上一次上下文组装留下的文本；把整段历史当记忆存储，既会包含噪声和敏感信息，也会在检索时把过期内容带入新任务。
+
+## 写什么、何时写、如何忘
+
+记忆的质量主要由写入策略决定。对每条候选记忆回答四个问题：
+
+1. **来源是什么？** 来自工具确认、用户明确陈述，还是模型推测？推测不能直接写成事实。
+2. **作用域多大？** 仅本任务、某用户、某团队，还是全局？跨租户共享必须显式禁止。
+3. **何时过期？** 偏好会变，订单状态会变；为每条记忆设置 TTL 或复核条件。
+4. **冲突时谁赢？** 用户最新明确指令应覆盖旧偏好；工具返回的实时事实应覆盖历史记录。
+
+```json
+{
+  "id": "mem_7f3a",
+  "scope": "user:u_1024",
+  "kind": "preference",
+  "key": "refund.destination",
+  "value": "原支付账户",
+  "source": "user_message:turn-14",
+  "confidence": "explicit",
+  "created_at": "2026-12-28T10:02:11Z",
+  "expires_at": "2027-03-28",
+  "supersedes": null
+}
+```
+
+<AtomRef id="agt.harness.context.memory-handoff" /> 更关心任务内的“记忆交接”：当上下文将满或任务跨窗口继续时，需要一个结构化的交接包，而不是让新窗口重新读一遍所有历史。
+
+<Example title="跨窗口交接包">
+```yaml
+handoff:
+  task_id: fix-issue-42
+  goal: 修复 issue #42 的解析崩溃并提交 PR
+  hard_constraints: [不得修改公共 API, 不得删除现有测试, 只改 src/parser/]
+  status: in_progress
+  completed: [复现问题, 定位到 lexer.py:118, 已通过 tests/test_lexer.py 中的 2 个新测试]
+  pending_actions: []
+  open_questions: [是否需要对 Windows 路径做兼容]
+  verified_evidence: [pytest output, git diff digest]
+  artifacts: [artifact:diff-42, artifact:log-42]
+  workspace: {branch: fix/issue-42, worktree: .worktrees/42, head_sha: 9c31a2}
+  next_step: 修复 EOF 处理并运行全量测试
+```
+交接包必须能满足三项检查：**新窗口只看它 + 工具**就能继续；关键约束与未决动作没有丢失；引用（工件、提交、工作区）可解析且一致。做不到就说明交接不完整。
+</Example>
+
+## 工作区：外部状态的编辑与隔离
+
+<AtomRef id="agt.infra.workspace" /> 的工作区不是“一个目录”这么简单。对 Coding Agent 而言，它至少包括文件树、版本控制状态、依赖与构建产物。好的工作区设计提供：
+
+- **隔离**：每个任务在独立工作树/快照中执行，不污染主分支或其他任务；
+- **可回滚**：修改前有快照或分支指针，失败时可回到已知状态；
+- **可比较**：用 diff、状态摘要与文件哈希判断实际改了什么；
+- **可交接**：路径、分支、commit 与工件引用写进交接包，新执行者能直接解析；
+- **并发控制**：多个子任务/子代理不能无协调地改同一文件；需要锁、分区或合并策略。
+
+<Compare caption="“记忆”和“工作区”分别负责什么">
+<CompareSide title="记忆">
+
+回答“过去发生了什么、用户偏好是什么、哪些结论已确认”。它是**只读的事实与状态索引**，写入要谨慎、带来源。
+
+</CompareSide>
+<CompareSide title="工作区">
+
+回答“当前的外部对象长什么样、改了哪些内容”。它是**可变的真实状态**，需要版本、快照与冲突控制，不能只靠摘要描述。
+
+</CompareSide>
+</Compare>
+
+## 记忆的检索与安全
+
+把长期记忆注入上下文时，要做预算与相关性过滤：检索到的每条记忆应携带来源与时间，冲突或过期的条目不应静默进入。更关键的是安全：记忆库是**间接提示注入**的一条路径——不可信内容一旦被写入记忆，就会在之后的会话中被当作上下文。因此：
+
+- 只有经过验证或用户明确确认的内容才可写入长期记忆；
+- 来自工具/网页的内容写入时要标记来源与不可信级别；
+- 记忆读取按租户、用户与会话隔离，绝不跨租户；
+- 支持用户查看、修正与删除自己的记忆（遗忘权）；
+- 敏感凭证与完整个人数据不入记忆。
+
+<Warning title="四个记忆陷阱">
+- **把模型摘要当事实写入。** 模型在总结中可能把猜测写成结论；记忆写入应引用可验证的来源。
+- **只增不删。** 过期偏好、已解决的订单与旧版本规则会持续污染后续任务。
+- **把整段对话当记忆检索。** 噪声大、成本高、容易带入无关或敏感信息；应先提取结构化记忆再存储。
+- **工作区共享、记忆隔离做反了。** 多任务共享同一工作目录会互相覆盖；反过来，把用户记忆混入其他租户则是数据泄露。
+</Warning>
+
+<Reflection>
+1. 一条“用户喜欢简短回复”的记忆，作用域、TTL 与冲突规则应该怎么定？
+2. 为什么跨窗口交接包不能只包含一段自然语言总结？至少还需要哪些字段？
+3. 如果一个不可信网页的内容被写进长期记忆，会在哪个环节造成风险？你会在哪里阻止它？
+
+</Reflection>
+
+<Exercise title="为一个助手设计记忆与交接协议" level="进阶" time="35 分钟">
+为一个“跨多天处理客户工单”的助手设计：
+
+- 记忆 schema（字段、作用域、TTL、来源、冲突规则）；
+- 写入规则：哪些事件触发写入，哪些只记在任务状态里；
+- 交接包模板与三项可验证检查；
+- 工作区/工件布局（哪些文件放哪里、如何版本化）；
+- 三条安全约束（防注入、防越权、防敏感信息）。
+</Exercise>
+
+<FurtherReading>
+- [上下文管理、压缩与工件](topic:agt.harness.context)：工件、缓存与记忆交接。
+- [记忆机制](topic:agt.found.memory)：记忆类型、反思写入与遗忘。
+- [Workspace](/learn/agents/infra/workspace/)：文件系统、工作区与版本。
+- [MemGPT: Towards LLMs as Operating Systems](https://arxiv.org/abs/2310.08560)：分页式记忆管理的早期代表工作。
+- [Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)：外部状态文件与跨会话交接的工程实践。
+- [AgentPoison: Red-teaming LLM Agents via Poisoning Memory or Knowledge Bases](https://arxiv.org/abs/2407.12784v1)：记忆投毒的攻防。
+</FurtherReading>

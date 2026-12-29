@@ -1,0 +1,226 @@
+---
+title: 实现工具网关：校验、权限、幂等与截断
+summary: 用一个最小可运行的工具网关把 schema 校验、最小权限、幂等去重、输出截断与错误映射串成单一路径，并给出可测试的失败边界。
+updated: 2026-12-28
+atoms:
+  - agt.harness.tools.call-parse
+  - agt.harness.tools.errors
+  - agt.harness.recovery.idempotency
+  - agt.harness.permissions.least-privilege
+outcomes:
+  - 实现带 schema 校验、权限检查与错误映射的网关入口
+  - 为写工具实现持久化幂等存储并处理并发重复请求
+  - 设计确定性的输出截断与工件外置策略
+  - 写出覆盖拒绝路径与重复调用的单元测试
+---
+
+<Insight>
+工具网关不是转发函数调用的胶水，而是模型与真实世界之间唯一的强制点：**参数在这里被校验，权限在这里被授予，幂等键在这里被占用，超长输出在这里被裁剪，所有异常都在这里被翻译成稳定的错误码。**
+</Insight>
+
+## 网关是唯一的强制点
+
+很多团队把工具注册成 `name` 加 `handler`，让模型输出的 JSON 直接走进业务函数。演示时很顺畅，上线后每一次调用都像一次未经检查的远程过程调用：模型可能传错类型、编造不存在的工具、在重试时换一个幂等键，或者把几千行 JSON 塞回上下文。模型输出属于不可信输入，所以校验、授权与副作用约束不能依赖每个 handler 自觉补齐，必须收口到同一个网关入口。工具契约与执行语义的完整讨论见[工具系统与工具契约](/guides/agent-harness-engineer/tool-system/)与[执行语义](/guides/agent-harness-engineer/tool-execution/)，授权背后的信任模型见[信任边界与最小权限](/guides/agent-harness-engineer/trust-boundaries/)。
+
+网关的处理顺序是固定的五道关卡：解析并规范化调用、校验 schema 与业务约束、检查能力与审批、处理幂等后执行、裁剪结果并映射错误。顺序本身就是设计的一部分——参数不合法时不触碰外部世界；权限检查必须早于幂等占位，避免被拒绝的请求污染幂等表；对写操作，幂等占位又必须早于外部调用，否则崩溃窗口会留下无法判断的副作用。
+
+## 处理顺序与错误映射
+
+```mermaid
+flowchart LR
+  A["解析调用"] --> B{"schema 合法?"}
+  B -- 否 --> E1["validation_error"]
+  B -- 是 --> C{"能力允许?"}
+  C -- 否 --> E2["permission_denied / approval_required"]
+  C -- 是 --> D{"是否写操作?"}
+  D -- 否 --> X["执行并裁剪"]
+  D -- 是 --> I{"幂等键命中?"}
+  I -- 是 --> R["回放缓存结果"]
+  I -- 否 --> P["原子占位 pending"]
+  P --> X
+  X --> O["结果或错误映射"]
+```
+
+错误码不只是日志分类，它直接决定循环下一步往哪里走。建议对外只暴露下表这组稳定错误码，它们与 HTTP 状态码、内部异常类解耦，下游换了实现也不会改变模型看到的行为。
+
+| 错误码 | 典型场景 | 可重试 | 网关与循环的动作 |
+| --- | --- | --- | --- |
+| `validation_error` | 缺字段、类型错误、参数越界 | 否 | 指出字段与约束，让模型修正参数 |
+| `permission_denied` | 任务能力不覆盖该工具或资源 | 否 | 记录审计，不执行，不重试 |
+| `approval_required` | 高风险参数或不可逆动作 | 视审批结果 | 挂起为待审批，批准后再执行 |
+| `conflict` | 同一幂等键被不同参数复用，或动作仍在执行 | 否 | 重新读取状态或升级，不盲目重试 |
+| `rate_limited` | 下游限流 | 是 | 退避重试，消耗重试预算 |
+| `transient_unavailable` | 网络抖动、临时不可用 | 是 | 有限次重试，仍失败则升级 |
+| `outcome_unknown` | 写调用超时或连接中断 | 否，先对账 | 用 `action_id` 查询真实结果 |
+| `permanent_error` | 业务规则拒绝、对象不存在 | 否 | 返回业务原因或升级人工 |
+
+## 最小实现：校验、权限与错误翻译
+
+下面的 Python 版本省略了模型与沙箱，只保留网关最关键的骨架。每个工具注册 schema、能力范围、副作用标记与输出上限；`authorize` 检查的是本次任务持有的能力，而不是用户账户角色，高风险参数可以在这里转成待审批。
+
+```python
+import json
+from dataclasses import dataclass
+from jsonschema import Draft202012Validator
+
+@dataclass
+class ToolSpec:
+    name: str
+    schema: dict
+    scope: str                 # 例: "refund:issue"
+    side_effect: bool          # 是否修改外部状态
+    max_output_chars: int = 4000
+
+def classify(exc: Exception) -> tuple[str, bool]:
+    if isinstance(exc, TimeoutError):
+        return "outcome_unknown", False      # 先对账，不能自动重试
+    if isinstance(exc, PermissionError):
+        return "permission_denied", False
+    if isinstance(exc, ConnectionError):
+        return "transient_unavailable", True
+    return "permanent_error", False
+
+class ToolGateway:
+    def __init__(self, tools, authorize, idem, execute, externalize):
+        self.tools, self.authorize, self.idem = tools, authorize, idem
+        self.execute, self.externalize = execute, externalize
+
+    def handle(self, call: dict, ctx: dict) -> dict:
+        spec = self.tools.get(call.get("name"))
+        if not spec:
+            return self._err("validation_error", f"未知工具: {call.get('name')}")
+        errors = sorted(
+            Draft202012Validator(spec.schema).iter_errors(call.get("arguments", {})),
+            key=lambda e: list(e.path))
+        if errors:
+            return self._err("validation_error", "; ".join(e.message for e in errors[:3]))
+        if not self.authorize(ctx, spec, call.get("arguments", {})):
+            return self._err("permission_denied", f"缺少能力 {spec.scope}")
+        args = call.get("arguments", {})
+        if not spec.side_effect:
+            return self._ok(spec, self.execute(spec, args, ctx))
+        action_id = call.get("action_id")
+        if not action_id:
+            return self._err("validation_error", "写操作必须携带 action_id")
+        key = (ctx["tenant"], spec.name, action_id)
+        cached = self.idem.get(key)
+        if cached:
+            return cached
+        if not self.idem.reserve(key, args):       # 唯一约束插入 pending
+            return self._err("conflict", "同一动作正在执行或参数不一致")
+        try:
+            result = self.execute(spec, args, ctx)
+        except Exception as exc:
+            code, retryable = classify(exc)
+            return self._err(code, str(exc), retryable, {"action_id": action_id})
+        out = self._ok(spec, result, action_id)
+        self.idem.complete(key, out)
+        return out
+
+    def _ok(self, spec, result, action_id=None):
+        body = {"ok": True, "result": self._truncate(spec, result)}
+        return {**body, **({"action_id": action_id} if action_id else {})}
+
+    def _truncate(self, spec, result):
+        text = json.dumps(result, ensure_ascii=False)
+        if len(text) <= spec.max_output_chars:
+            return result
+        head = text[: spec.max_output_chars // 2]
+        ref = self.externalize(spec.name, result)   # 完整结果写入工件存储
+        return {"summary": head, "truncated": True, "artifact_ref": ref,
+                "omitted_chars": len(text) - len(head)}
+
+    @staticmethod
+    def _err(code, message, retryable=False, details=None):
+        return {"ok": False, "error": {"code": code, "message": message,
+                "retryable": retryable, "details": details or {}}}
+```
+
+`classify` 把下游异常映射为上面的错误码表：超时与连接中断映射为 `outcome_unknown`，限流映射为 `rate_limited`，其余未识别异常一律映射为 `permanent_error` 并记录原始类型供排查。不要把异常堆栈直接放进 `message`，它既浪费上下文，也可能泄露内部主机名与路径；面向模型的文本应说明“哪个参数、哪里不对、可以怎么改”。
+
+## 幂等存储：占位、缓存与并发
+
+内存字典在进程重启后就消失，不能承担幂等职责。一个够用的实现是在关系库里用 `(tenant, tool, action_id)` 做联合主键，先用一次原子插入占位 `pending`，只有插入成功的请求才能调用下游；完成后把响应写入同一行。`args_hash` 用于发现“同一个键却换了参数”的编程错误，这种情况返回 `conflict`，不能静默复用旧结果。
+
+```python
+import hashlib, json, sqlite3
+
+def args_hash(args: dict) -> str:
+    raw = json.dumps(args, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+class IdempotencyStore:
+    def __init__(self, path="./idem.db"):
+        self.db = sqlite3.connect(path, isolation_level=None)
+        self.db.execute("""CREATE TABLE IF NOT EXISTS actions (
+            tenant TEXT, tool TEXT, action_id TEXT, args_hash TEXT,
+            state TEXT CHECK (state IN ('pending','done')),
+            response TEXT, PRIMARY KEY (tenant, tool, action_id))""")
+
+    def reserve(self, key, args) -> bool:
+        try:
+            self.db.execute("INSERT INTO actions VALUES (?,?,?,?,'pending',NULL)",
+                            (*key, args_hash(args)))
+            return True
+        except sqlite3.IntegrityError:
+            row = self.db.execute(
+                "SELECT args_hash FROM actions WHERE tenant=? AND tool=? AND action_id=?",
+                key).fetchone()
+            if row and row[0] != args_hash(args):
+                raise ValueError("action_id reused with different arguments")
+            return False
+
+    def get(self, key):
+        row = self.db.execute(
+            "SELECT state, response FROM actions WHERE tenant=? AND tool=? AND action_id=?",
+            key).fetchone()
+        return json.loads(row[1]) if row and row[0] == "done" else None
+
+    def complete(self, key, response):
+        self.db.execute(
+            "UPDATE actions SET state='done', response=? WHERE tenant=? AND tool=? AND action_id=?",
+            (json.dumps(response, ensure_ascii=False), *key))
+```
+
+保留窗口要覆盖最长恢复时间与人工审批等待时间，否则过期清理后旧键会被当成新动作。若外部服务已执行但网关超时，网关只返回 `outcome_unknown`，恢复流程通过查询接口确认结果并补写记录，而不是再次发起写请求；幂等与投递语义见[至少一次、幂等与未知结果](/guides/agent-harness-engineer/idempotency-and-delivery/)，对账循环在[实现持久执行器](/guides/agent-harness-engineer/build-durable-executor/)里展开。
+
+## 输出截断：摘要、计数与工件
+
+模型看到的是 observation，不是数据库。完整结果超过上限时，网关应先把原始对象写入工件存储，再返回固定的投影：保留主键、状态、金额等关键字段，截断列表并给出总数与省略数量，附带 `artifact_ref`。不要在 JSON 字符串中间硬切，否则模型拿到的是无法解析的半截对象；也不要把整页 HTML 或完整 diff 直接塞进上下文。
+
+截断是信息丢失，必须可审计。日志里记录原始大小、返回大小与工件引用，便于事后抽样判断模型是否因为看不到关键内容而走错方向。截断策略由工具契约声明，同一份配置同时驱动网关与文档，避免散落在各个 handler 里。
+
+## 测试清单与常见误区
+
+至少覆盖四类单测：参数非法时返回 `validation_error` 且下游调用次数为零；权限拒绝时既无副作用也不写幂等表；同一 `action_id` 顺序调用两次、并发调用两次都只产生一次副作用并返回相同的 `refund_id`；输出超限时返回 `artifact_ref` 且工件可读。再加一条超时测试，断言网关返回 `outcome_unknown` 而不是自动重试。
+
+<Warning title="网关一旦写错，后面所有层都救不回来">
+- 让模型自己生成 `action_id`，导致每次重试都成了新动作。
+- 把所有异常都标成 `retryable=true`，让循环对权限拒绝和参数错误重试到预算耗尽。
+- 在鉴权之前写幂等占位，被拒绝的请求永久占住键。
+- 截断后不告诉模型省略了多少内容，模型误以为列表已经完整。
+- 单测只断言“没有抛异常”，从不断言外部副作用次数与错误码。
+</Warning>
+
+<Reflection>
+1. 如果权限检查放在幂等占位之后，被拒绝的请求会留下什么状态？恢复时会把它误判成什么？
+2. 为什么超时不能和网络瞬断一样直接重试？网关与循环各自应承担哪一半责任？
+3. 截断输出时，哪些字段必须保留，哪些可以外置到工件？请用退款和代码修复两个场景各举一例。
+</Reflection>
+
+<Exercise title="给网关补一个批量写工具" level="进阶" time="40 分钟">
+为“批量发送通知”扩展上面的 `ToolGateway`：
+
+- 在 schema 中限制收件人数与单次总量，超过阈值转成 `approval_required`；
+- 为每个子动作生成可追踪的 `sub_action_id`，要求整批只产生一次副作用；
+- 设计部分成功时的返回结构，说明哪些字段进上下文、哪些进工件；
+- 补充至少三条单测，覆盖重复调用、部分失败与输出超限。
+</Exercise>
+
+<FurtherReading>
+- [工具定义与函数调用](topic:agt.harness.tools)：schema、解析、错误分类与调用契约。
+- [工具协议与互操作](topic:agt.harness.protocols)：MCP、A2A 与 function calling 的边界。
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：未决动作、幂等键与对账。
+- [Idempotent requests（Stripe API）](https://docs.stripe.com/api/idempotent_requests)：工业界幂等键接口的经典设计。
+- [Writing effective tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents)：面向模型的工具输入输出设计经验。
+</FurtherReading>

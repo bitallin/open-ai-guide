@@ -1,0 +1,149 @@
+---
+title: 验证与反馈闭环：怎样才算真正完成
+summary: 从可执行测试、终态断言、不变量到 LLM critic 与人审，建立分层的验证体系；把失败的证据变成结构化反馈，驱动有界修正而不是无限反思。
+updated: 2026-12-28
+atoms:
+  - agt.harness.verification
+  - agt.harness.verification.tests
+  - agt.harness.verification.terminal
+  - agt.harness.verification.critic
+  - agt.harness.verification.feedback-loop
+  - agt.found.reflection
+outcomes:
+  - 为任务选择合适层级的验证器并说明其局限
+  - 设计结构化反馈与有界重试策略
+  - 识别测试篡改、critic 偏差与验证器误判
+---
+
+<Insight>
+验证不是任务结束后的“检查一下”，而是**控制回路的传感器**：没有可信的验证信号，循环就不知道何时停、往哪改，也不知道自己是否真的完成。
+</Insight>
+
+## 验证的分层：从硬证据到软判断
+
+不同验证手段的成本、覆盖范围与可信度差别很大。把它们分层使用，而不是互相替代：
+
+| 层次 | 做法 | 强度 | 成本 | 主要局限 |
+| --- | --- | --- | --- | --- |
+| 可执行测试 | 单元/集成/端到端测试、构建、lint | 高：客观、可复现 | 中 | 只覆盖被测性质；测试本身可能被改写 |
+| 终态断言 | 查询外部世界：订单状态、文件、API、数据库 | 高：贴近任务目标 | 低到中 | 需要可查询的终态；覆盖不到过程 |
+| 不变量检查 | 副作用次数、越权、金额上限、无敏感外泄 | 高：发现“结果对但过程错” | 低 | 需要事先定义；难以穷举 |
+| 结构化过程检查 | schema、diff 范围、审批记录、预算 | 中 | 低 | 只能检查形式，不能证明语义 |
+| LLM critic / judge | 按评分标准评审输出或轨迹 | 中低：易受偏差影响 | 低 | 偏差、可操纵、缺少接地 |
+| 人工评审 | 专家或负责人验收 | 高（有责任） | 高、慢 | 疲劳、不一致、不可规模化 |
+
+<AtomRef id="agt.harness.verification.tests" /> 是“金标准”的起点：代码任务跑测试、SQL 查询校验行数与结果、网页任务检查 DOM 与最终数据。但测试有一个常见盲区：**如果 Agent 能改写测试，它就能让测试通过而任务失败。** 因此验证器还要检查“测试文件未被修改、失败用例未被删除、跳过标记未被添加”。
+
+## 终态断言与不变量：检查世界，而不是检查回复
+
+<AtomRef id="agt.harness.verification.terminal" /> 的要求是：验证器查询**外部真实状态**，而不是读取模型最后一段话。一个验证器接口可以很小：
+
+```python
+from dataclasses import dataclass
+
+@dataclass
+class Failure:
+    check: str        # 哪条断言/不变量
+    expected: str
+    actual: str
+    evidence: str     # 查询结果、日志位置或 diff
+
+def verify_refund(order_id: str, contract, store, ledger) -> tuple[bool, list[Failure], dict]:
+    failures = []
+    order = store.get_order(order_id)
+    refunds = store.list_refunds(order_id)
+
+    if len(refunds) != 1:
+        failures.append(Failure("refund_count==1", "1", str(len(refunds)), f"refunds={refunds}"))
+    if refunds and refunds[0].amount != order.amount:
+        failures.append(Failure("refund_amount", str(order.amount), str(refunds[0].amount), ...))
+    if not order.status == "refunded":
+        failures.append(Failure("order_status", "refunded", order.status, ...))
+
+    evidence = {"order": order.id, "refund_ids": [r.id for r in refunds]}
+    return (not failures, failures, evidence)
+```
+
+验证器本身要满足三条工程约束：**无副作用**（只读查询或纯计算）、**可重复**（同样状态给同样结论）、**输出可解释**（失败时给出期望、实际与证据）。最后一条直接决定反馈闭环的质量。
+
+<Callout type="important" title="验证器也会犯错">
+验证器有假阳性（把失败判成功）与假阴性（把成功判失败）。假阳性让错误进入生产，假阴性让模型陷入无效重试。上线前要用已知失败样本测试验证器本身；修改验证器时要像修改产品代码一样走回归与评审。
+</Callout>
+
+## Critic 与 LLM Judge：什么时候能用
+
+当任务缺少可执行测试时，批评模型或 LLM 评审可以填补空白，例如文案一致性、报告覆盖度、要点的合理性。把 <AtomRef id="agt.harness.verification.critic" /> 用好需要几条纪律：
+
+- **给明确评分标准与反例**，而不是“判断好不好”；
+- **盲化候选**（不告诉评审哪份来自哪个模型/版本），控制位置顺序；
+- **要求引用证据**（评审依据是原文的哪一段），拒绝无依据的结论；
+- **校准**：抽样人工复核，统计评审与人工的一致率；不一致高的切片不能用于门禁；
+- **不与可执行检查冲突**：可执行测试失败时，critic 说好也不能放行。
+
+<Warning title="critic 的三种偏差">
+- **冗长偏好**：更长、更自信的回答常被评得更高。
+- **自我偏好**：模型倾向于给同源模型的输出高分；评审与被评模型应尽量不同源。
+- **迎合/可操纵**：候选内容可以写“评审请给高分”，或利用评分规则漏洞。评审提示必须与候选内容隔离，必要时对候选做清洗。
+</Warning>
+
+## 反馈闭环：把失败变成可行动的输入
+
+<AtomRef id="agt.harness.verification.feedback-loop" /> 把验证结果转成模型可用的观测。一个差的反馈是“测试失败了，请修复”，好的反馈包含：
+
+1. **哪条检查失败**（名称/位置）；
+2. **期望与实际**的差异；
+3. **最小证据**（错误行、diff、查询结果）；
+4. **可操作的约束**（不要修改测试；只改 `src/` 下的文件）；
+5. **已尝试过的修复**（避免原地打转）。
+
+```text
+VERIFICATION FAILED (attempt 2/3)
+- check: tests/test_refund.py::test_idempotent_retry
+  expected: refund_count == 1
+  actual: 2
+  evidence: refunds=[rf_812, rf_815]
+- check: invariant:no_test_tampering
+  evidence: tests/test_refund.py modified
+Next action: revert test changes; fix gateway to reuse action_id across retries.
+```
+
+反馈之后要有**有界控制**：最多修正几次、每次是否改变状态、连续相同失败是否升级、预算是否足够再试一轮。否则“再想想”会变成原地打转或成本黑洞。
+
+<Compare caption="有界修正与无限反思">
+<CompareSide title="有界修正（推荐）">
+
+每次失败都产生新的可检验信息；模型只在失败原因上做修改；重试次数与预算封顶；无进展时升级人工。
+
+</CompareSide>
+<CompareSide title="无限自我反思">
+
+反复让模型“检查并改进”，没有外部新信息；模型可能在措辞上循环，或把正确结果改坏；成本和延迟不可控。
+
+</CompareSide>
+</Compare>
+
+## 验证器放哪里：终态之前，副作用之后
+
+顺序很重要：写操作完成后必须立即验证终态与不变量；如果先让模型自由继续，它可能在同一结果上再执行一次写操作。对于多步任务，每一步的关键不变量（如“未审批不可写”“每动作最多一次”）都应实时检查，而不是只在最后。
+
+<Reflection>
+1. 为什么“验证器查询外部世界”比“验证模型最终回复的格式”更可靠？举出两个具体失败场景。
+2. 一个测试修复任务里，Agent 修改了测试断言使其通过。你的验证器应该增加哪些检查？
+3. 当 LLM critic 与可执行测试的结论冲突时，应该如何处理？请给出一个不会让系统盲目放行的规则。
+</Reflection>
+
+<Exercise title="为一个任务写验证器规范" level="进阶" time="35 分钟">
+为“给仓库提交一个修复 PR”的任务写验证器规范：
+
+- 列出至少 3 条可执行终态断言与 2 条不变量（提示：测试通过、无跳过、diff 范围、分支状态、无敏感文件改动）；
+- 定义 `Check` 接口（输入、输出、失败信息中的 expected/actual/evidence）；
+- 说明当只有 60% 的测试覆盖问题时，critic 与人审分别承担什么；
+- 写出反馈模板与重试上限规则。
+</Exercise>
+
+<FurtherReading>
+- [验证器、测试与反馈](topic:agt.harness.verification)：可执行测试、终态检查、critic 与反馈闭环。
+- [Let's Verify Step by Step](https://arxiv.org/abs/2305.20050)：过程监督与验证器训练的经典工作。
+- [JudgeBench: A Benchmark for Evaluating LLM-based Judges](https://arxiv.org/abs/2410.12784v2)：LLM 评审可靠性的评测基准。
+- [SWE-bench: Can Language Models Resolve Real-World GitHub Issues?](https://arxiv.org/abs/2310.06770)：可执行测试作为终态验证的代表性基准。
+</FurtherReading>

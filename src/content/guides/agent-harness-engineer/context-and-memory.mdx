@@ -9,6 +9,7 @@ atoms:
   - agt.harness.context.artifacts
   - agt.harness.context.memory-handoff
   - agt.harness.loop.budget-control
+  - app.prompt.context
 outcomes:
   - 用预算公式规划一次模型调用的上下文
   - 判断何时压缩、何时外置工件、何时检索记忆
@@ -18,6 +19,10 @@ outcomes:
 <Insight>
 模型只能依据**当前上下文里的内容**推理。上下文不是“把历史全塞进去”，而是一个带硬预算的**选择与打包问题**。
 </Insight>
+
+<Note>
+本页给出上下文工程的整体框架。本章后续三页分别深入：压缩后的信息保真与失效评估（[上下文保真](/guides/agent-harness-engineer/context-fidelity/)）、跨会话记忆与工作区（[记忆、工作区与交接](/guides/agent-harness-engineer/memory-and-workspace/)）、以及缓存布局与成本（[缓存布局、前缀稳定与成本](/guides/agent-harness-engineer/context-caching/)）。
+</Note>
 
 ## 模型能看到什么，由你决定
 
@@ -197,4 +202,7 @@ def build_context(task, state, tools, memory, *, budget=24_000):
 - [Agent Loop 与状态机](topic:agt.harness.loop)：把上下文预算接入循环终止条件。
 - [评估与可观测性](topic:agt.harness.eval)：如何验证上下文策略没有损害成功率。
 - [上下文压缩与工件](unit:agt.harness.context.compaction)：压缩策略与回归测试。
+- [上下文保真：压缩、位置效应与失效评估](/guides/agent-harness-engineer/context-fidelity/)：为什么长窗口也会“失忆”，如何验证压缩没有丢关键信息。
+- [记忆、工作区与跨会话交接](/guides/agent-harness-engineer/memory-and-workspace/)：长期记忆、工作区与交接包。
+- [缓存布局、前缀稳定与成本](/guides/agent-harness-engineer/context-caching/)：让稳定前缀真正命中缓存。
 </FurtherReading>
