@@ -1,0 +1,154 @@
+---
+title: 结构化输出与可靠接口
+summary: 用 JSON Schema、枚举、函数调用与受限解码让模型输出可被程序消费，并通过校验、修复与重试保证契约不漂移。
+updated: 2026-12-29
+atoms:
+  - app.prompt.structured
+  - app.prompt.structured.schema
+  - app.prompt.structured.decoding
+  - app.prompt.structured.tools
+  - app.prompt.structured.validation
+  - agt.harness.tools.call-parse
+outcomes:
+  - 设计一个兼顾模型可填与程序可验的输出 schema
+  - 区分结构化输出、函数调用与普通 JSON 提示
+  - 设计解析失败时的修复、重试与降级路径
+---
+
+<Insight>
+结构化输出不是“请用 JSON 回答”，而是**模型与程序之间的一份可验证数据契约**。schema 负责限制形状，语义校验负责限制含义，重试与降级负责处理剩余的不确定性。
+</Insight>
+
+## 三种常见做法
+
+<AtomRef id="app.prompt.structured" /> 区分三种层次：
+
+| 方式 | 机制 | 优点 | 风险 |
+| --- | --- | --- | --- |
+| 提示要求 JSON | 在提示里描述格式 | 实现简单、模型无关 | 格式漂移、缺字段、多余文本 |
+| 原生结构化输出 | 提供商按 JSON Schema 约束解码/校验 | 形状稳定、可解析 | 语义仍可能错；模型/版本限制 |
+| 函数调用（tool calling） | 模型输出调用名与参数，由应用执行 | 与动作直接衔接 | 参数语义、权限与执行仍需校验 |
+
+<AtomRef id="app.prompt.structured.decoding" /> 的受限解码能在生成时屏蔽不符合语法的 token，显著减少格式错误，但它只保证“语法合法”，不保证“字段含义正确”。例如 `refund_amount` 是合法数字，却可能是未经计算猜出来的。
+
+## 设计 schema 的七个原则
+
+1. **字段少而必要**：只让模型输出它真正能判断的字段；订单状态、金额计算应从工具或规则取。
+2. **枚举优先于自由文本**：`intent: "return" | "exchange" | "complaint" | "other"` 比让模型写一句话稳定。
+3. **必填项明确**：不要用大量可选字段逼模型猜；需要“未知”就显式加 `unknown` 或 `needs_human`。
+4. **描述写给模型看**：字段 description 说明含义、单位、格式与何时填 `null`。
+5. **扁平优先**：深层嵌套增加错误率；必要时拆成多个调用。
+6. **可验证的标识**：订单号带 pattern，金额用整数分，日期用 ISO 格式。
+7. **保留理由**：分类任务加 `reason_codes` 数组，便于审计与调试，但不要让模型写长解释。
+
+```json
+{
+  "name": "return_assessment",
+  "strict": true,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "order_id": {"type": "string", "pattern": "^NS-[0-9]{4}$"},
+      "eligible": {"type": "boolean"},
+      "reason_code": {
+        "type": "string",
+        "enum": ["within_window", "expired", "not_delivered", "custom_item", "insufficient_info"]
+      },
+      "needs_human": {"type": "boolean"},
+      "policy_ref": {"type": "string", "description": "引用的政策条款编号；无依据时为空字符串"}
+    },
+    "required": ["order_id", "eligible", "reason_code", "needs_human", "policy_ref"],
+    "additionalProperties": false
+  }
+}
+```
+
+<AtomRef id="app.prompt.structured.schema" /> 建议：如果某个字段必须由程序计算（如退款金额、到期日），不要把它交给模型填。让模型输出所需参数或选择，程序计算并回填，既降低错误率也便于审计。
+
+## 校验与修复：语法之后还有语义
+
+<AtomRef id="app.prompt.structured.validation" /> 给出三层校验：
+
+```python
+def validate_assessment(obj, order, policy):
+    errors = []
+    if obj["eligible"] and obj["reason_code"] != "within_window":
+        errors.append("eligible=true requires reason_code=within_window")
+    if obj["eligible"] and order["status"] != "delivered":
+        errors.append("order not delivered; cannot be eligible")
+    if obj["eligible"] and order["days_since_delivery"] > policy["window_days"]:
+        errors.append("outside return window")
+    if obj["policy_ref"] and obj["policy_ref"] not in policy["clause_ids"]:
+        errors.append("policy_ref does not exist")
+    if obj["reason_code"] == "expired" and obj["eligible"]:
+        errors.append("expired cannot be eligible")
+    return errors
+```
+
+解析或校验失败时，按成本从低到高处理：
+
+1. **修复**：去掉多余文本、补默认值（仅对安全字段）、规范化日期/金额；
+2. **重试一次**：把具体错误（字段与原因）返回给模型，要求只修正该字段；
+3. **降级**：转为人工或保守结果（如 `needs_human=true`），不要无限重试。
+
+重试要有次数与预算上限，并且同一输入最多尝试两次；否则模型持续输出同一种错误会浪费成本并延迟用户。
+
+## 函数调用 vs 最终结构化输出
+
+<AtomRef id="app.prompt.structured.tools" /> 区分两类结构化输出：
+
+- **动作类**：`draft_refund(order_id, amount_cents, reason_code)`，由工具网关校验并执行；
+- **结果类**：`return_assessment`，作为模型对任务的判断返回给编排层。
+
+两者可以同时存在，但不要用一个“大而全”的 JSON 同时承载判断、工具参数与自然语言回复。拆成“决策结构 + 可选工具调用 + 面向用户的渲染文本”更清晰，也更容易测试。最终回复最好由模板根据结构化字段渲染，减少模型自由发挥带来的数字/条款错误。
+
+<Example title="让程序算钱，让模型做判断">
+模型输出：
+```json
+{"intent": "partial_refund", "claimed_reason": "damaged", "requested_amount_cents": 3500}
+```
+程序校验 `requested_amount_cents <= paid_amount` 后，按政策计算 `approved_amount_cents`，再让模型基于结构化结果生成 60 字回复。模型不参与金额计算，避免“看起来对”的算术错误，也便于财务审计。
+
+</Example>
+
+## 契约测试与版本演进
+
+把 schema 当成 API 管理：
+
+- 每次改 schema 都跑固定样本的结构测试与语义测试；
+- 字段含义变更（例如 `eligible` 从“满足条件”改为“已批准”）必须换字段名或版本，不能静默修改；
+- 保存模型原始输出以便复现解析失败；
+- 监控字段缺失率、重试率、降级率与各枚举分布。
+
+<Warning title="结构化输出的四个陷阱">
+
+- **以为 `strict`/受限解码保证语义。** 语法合法但逻辑矛盾（`eligible=true` 且 `reason_code=expired`）仍需校验。
+- **字段描述含糊。** 模型不知道“金额用元还是分”“未知填 null 还是空字符串”，就会随机选。
+- **给模型枚举之外的输入。** 收到新政策类型时枚举值缺失，模型只能乱选；要有 `other` + `needs_human` 兜底。
+- **重试无上限。** 解析失败时反复请求同一模型，可能永远失败并放大成本。
+
+</Warning>
+
+<Reflection>
+1. 哪些字段应该由模型输出，哪些必须由程序计算或查库？用“出错代价”和“可验证性”说明。
+2. 受限解码已经保证 JSON 合法，为什么还需要语义校验？举两个反例。
+3. 当模型连续两次输出错误枚举值，你会怎样处理？如何避免用户等待过久？
+
+</Reflection>
+
+<Exercise title="为一个分类任务设计输出契约" level="入门" time="25 分钟">
+为 Northstar 的“用户消息意图 + 是否需要转人工”设计 JSON Schema：
+
+- 不超过 6 个字段，至少 2 个枚举与 1 个 pattern；
+- 写出 3 条语义校验规则；
+- 模拟两种情况（缺字段、逻辑矛盾），写出修复、重试与降级路径；
+- 说明最终给用户的文本由模型生成还是模板渲染，为什么。
+</Exercise>
+
+<FurtherReading>
+- [结构化输出与约束](topic:app.prompt.structured)：Schema、函数调用、解析与校验。
+- [工具定义与函数调用](topic:agt.harness.tools)：调用解析与错误处理。
+- [Anthropic: Structured outputs](https://docs.anthropic.com/en/docs/build-with-claude/structured-outputs)：原生结构化输出能力。
+- [OpenAI: Function calling](https://platform.openai.com/docs/guides/function-calling)：工具调用与参数 schema。
+- [JSON Schema](https://json-schema.org/)：schema 规范与校验生态。
+</FurtherReading>

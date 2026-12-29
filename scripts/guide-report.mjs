@@ -1,9 +1,9 @@
-// Book-level report & quality gate for the Agent Harness Engineer Guide.
+// Book-level report & quality gate for a role Guide.
 // Usage:
-//   node scripts/guide-report.mjs            # print summary
-//   node scripts/guide-report.mjs --write    # also write output/guide-report.json + guide-coverage.md
-//   node scripts/guide-report.mjs --strict   # exit 1 when structural or content checks fail
-import { readFileSync, writeFileSync, mkdirSync, globSync, existsSync, readdirSync } from 'node:fs'
+//   node scripts/guide-report.mjs --role agent-app-engineer
+//   node scripts/guide-report.mjs --role agent-app-engineer --write --strict
+//   node scripts/guide-report.mjs            # defaults to agent-harness-engineer
+import { readFileSync, writeFileSync, mkdirSync, globSync, readdirSync } from 'node:fs'
 import { parse as parseYaml } from 'yaml'
 import {
   guideBooks,
@@ -12,8 +12,34 @@ import {
   resolveAtom,
 } from '../src/lib/guides.ts'
 
-const ROLE = 'agent-harness-engineer'
-const args = new Set(process.argv.slice(2))
+const CONFIG = {
+  'agent-harness-engineer': {
+    title: 'Agent Harness 工程师',
+    model: 'src/data/careers/harness-model.json',
+    interviewDir: 'src/data/careers/harness-interview',
+    frontier: 'src/data/careers/harness-frontier.json',
+    report: 'output/guide-report.json',
+    coverage: 'docs/careers/agent-harness-engineer/guide-coverage.md',
+  },
+  'agent-app-engineer': {
+    title: 'Agent 应用工程师',
+    model: 'src/data/careers/agent-model.json',
+    interviewDir: 'src/data/careers/agent-interview',
+    frontier: 'src/data/careers/agent-frontier.json',
+    report: 'output/guide-report-agent-app.json',
+    coverage: 'docs/careers/agent-app-engineer/guide-coverage.md',
+  },
+}
+
+const argv = process.argv.slice(2)
+const roleIdx = argv.indexOf('--role')
+const ROLE = roleIdx >= 0 ? argv[roleIdx + 1] : 'agent-harness-engineer'
+const config = CONFIG[ROLE]
+if (!config) {
+  console.error(`Unknown guide role: ${ROLE}. Expected one of: ${Object.keys(CONFIG).join(', ')}`)
+  process.exit(2)
+}
+const args = new Set(argv)
 const write = args.has('--write')
 const strict = args.has('--strict')
 
@@ -95,7 +121,8 @@ for (const page of resolved.pages) {
   for (const a of entry.data.atoms) if (!resolveAtom(a)) pageIssues.push('unknown atom ' + a)
   for (const m of body.matchAll(/atom="([^"]+)"/g)) if (!resolveAtom(m[1])) pageIssues.push('unknown Term atom ' + m[1])
   for (const m of body.matchAll(/<AtomRef\s+id="([^"]+)"/g)) if (!resolveAtom(m[1])) pageIssues.push('unknown AtomRef ' + m[1])
-  for (const m of body.matchAll(/\/guides\/agent-harness-engineer\/([a-z0-9-]+)\//g)) {
+  const linkRe = new RegExp(`/guides/${ROLE}/([a-z0-9-]+)/`, 'g')
+  for (const m of body.matchAll(linkRe)) {
     if (!slugSet.has(m[1])) pageIssues.push('broken page link ' + m[1])
   }
   for (const m of body.matchAll(/\]\((topic|unit):([a-z0-9.\-]+)/g)) {
@@ -118,7 +145,7 @@ for (const page of resolved.pages) {
 }
 
 // Capability coverage via atoms → career capability topics
-const model = JSON.parse(readFileSync('src/data/careers/harness-model.json', 'utf8'))
+const model = JSON.parse(readFileSync(config.model, 'utf8'))
 const capabilityPages = {}
 for (const domain of model.domains) {
   for (const mod of domain.modules) {
@@ -135,16 +162,15 @@ const careerTopics = [...new Set(model.domains.flatMap((d) => d.modules.flatMap(
 const coveredTopics = careerTopics.filter((t) =>
   pages.some((p) => p.atoms.some((a) => a === t || a.startsWith(t + '.'))),
 )
-const interviewDir = 'src/data/careers/harness-interview'
-const interviewQuestions = readdirSync(interviewDir)
+const interviewQuestions = readdirSync(config.interviewDir)
   .filter((f) => f.endsWith('.json') && f !== 'meta.json')
-  .flatMap((f) => JSON.parse(readFileSync(`${interviewDir}/${f}`, 'utf8')).questions ?? [])
+  .flatMap((f) => JSON.parse(readFileSync(`${config.interviewDir}/${f}`, 'utf8')).questions ?? [])
 const coveredQuestions = interviewQuestions.filter((q) =>
   (q.topics ?? []).some(
     (t) => t && pages.some((p) => p.atoms.some((a) => a === t || a.startsWith(t + '.'))),
   ),
 )
-const frontier = JSON.parse(readFileSync('src/data/careers/harness-frontier.json', 'utf8'))
+const frontier = JSON.parse(readFileSync(config.frontier, 'utf8'))
 const frontierPages = frontier.frontier.map((rf) => ({
   id: rf.id,
   title: rf.title,
@@ -157,6 +183,7 @@ for (const rf of frontierPages) if (!rf.pages.length) issues.push(`frontier unco
 
 const summary = {
   role: ROLE,
+  title: config.title,
   updated: book.updated,
   parts: resolved.parts.length,
   chapters: resolved.parts.reduce((n, p) => n + p.chapters.length, 0),
@@ -177,15 +204,15 @@ const summary = {
 
 if (write) {
   mkdirSync('output', { recursive: true })
-  writeFileSync('output/guide-report.json', JSON.stringify({ summary, pages, capabilityPages, frontierPages }, null, 2))
+  writeFileSync(config.report, JSON.stringify({ summary, pages, capabilityPages, frontierPages }, null, 2))
   const lines = [
-    '# Agent Harness 工程师指南 · 覆盖与质量报告',
+    `# ${config.title}指南 · 覆盖与质量报告`,
     '',
     `- 生成时间：${book.updated}`,
     `- 规模：${summary.parts} 篇 / ${summary.chapters} 章 / ${summary.pages} 页；正文 ${summary.totalHan.toLocaleString()} 个汉字（约 ${summary.minutes} 分钟）`,
     `- 平均每页：${summary.avgHan} 个汉字`,
     `- 能力覆盖：${summary.capabilities.covered}/${summary.capabilities.total}（按页面 atoms 与能力主题映射）`,
-    `- 职业主题覆盖：${summary.careerTopics.covered}/${summary.careerTopics.total}（63 个能力主题）`,
+    `- 职业主题覆盖：${summary.careerTopics.covered}/${summary.careerTopics.total}（${summary.careerTopics.total} 个能力主题）`,
     `- 面试题覆盖：${summary.interviewQuestions.covered}/${summary.interviewQuestions.total}（按题目主题映射到页面 atoms）`,
     `- 前沿覆盖：${summary.frontier.covered}/${summary.frontier.total}`,
     `- 结构问题：${issues.length}；提示：${warnings.length}`,
@@ -196,13 +223,13 @@ if (write) {
     '| ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |',
     ...pages.map((p, i) => `| ${i + 1} | ${p.part} | ${p.chapter} | ${p.title} | \`${p.slug}\` | ${p.han} | ${p.atoms.length} | ${p.counts.mermaid} | ${p.counts.code} | ${p.counts.table} | ${p.counts.math} |`),
     '',
-    '## 40 项能力覆盖',
+    `## ${Object.keys(capabilityPages).length} 项能力覆盖`,
     '',
     '| 能力 | 标题 | 领域 | 覆盖页面数 | 代表页面 |',
     '| --- | --- | --- | ---: | --- |',
     ...Object.entries(capabilityPages).map(([id, c]) => `| ${id} | ${c.title} | ${c.domain} | ${c.pages.length} | ${c.pages.slice(0, 3).map((s) => '`' + s + '`').join(' ')} |`),
     '',
-    '## 10 个研究前沿覆盖',
+    `## ${frontierPages.length} 个研究前沿覆盖`,
     '',
     '| 编号 | 专题 | 状态 | 覆盖页面数 | 代表页面 |',
     '| --- | --- | --- | ---: | --- |',
@@ -213,11 +240,11 @@ if (write) {
     ...(issues.length ? issues.map((i) => '- 问题：' + i) : ['- 无结构问题']),
     ...warnings.map((w) => '- 提示：' + w),
     '',
-    '> 本报告由 `node scripts/guide-report.mjs --write` 生成；逐页明细、组件计数与能力映射见 `output/guide-report.json`。',
+    `> 本报告由 \`node scripts/guide-report.mjs --role ${ROLE} --write\` 生成；逐页明细、组件计数与能力映射见 \`${config.report}\`。`,
     '',
   ]
-  writeFileSync(`docs/careers/${ROLE}/guide-coverage.md`, lines.join('\n'))
+  writeFileSync(config.coverage, lines.join('\n'))
 }
 
 console.log(JSON.stringify(summary, null, 2))
-if (strict && (issues.length || manifestReport.errors.length || manifestReport.warnings.length)) process.exit(1)
+if (strict && (issues.length || manifestReport.errors.length || manifestReport.warnings.length || coveredTopics.length !== careerTopics.length || coveredQuestions.length !== interviewQuestions.length)) process.exit(1)

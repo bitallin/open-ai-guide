@@ -1,0 +1,175 @@
+---
+title: 评估优先的开发
+summary: 在写提示、接工具之前先建立任务集、终态判定、基线与失败分类，把“什么叫更好”变成可执行、可回归的工程资产。
+updated: 2026-12-29
+atoms:
+  - app.product.eval
+  - ev.eval.agent
+  - agt.harness.eval
+  - agt.harness.eval.terminal-success
+  - app.product.delivery
+  - fnd.eng.python
+  - ev.eval.stats
+outcomes:
+  - 为 Northstar v1 设计一套分层任务集与终态断言
+  - 建立可复跑的评估脚手架与基线对比
+  - 用失败分类决定下一步开发优先级
+---
+
+<Insight>
+评估不是开发完成后的“测试”，而是**把任务契约变成可执行代码**。没有任务集与基线时，你无法知道一次提示修改是进步、噪声还是把别的切片改坏了。
+</Insight>
+
+## 先写“怎么算对”，再写实现
+
+Northstar v1 的目标是“政策问答 + 带引用”。如果先写 RAG，再想怎么评估，很容易只测自己实现得好的问题。评估优先的团队先做四件事：
+
+1. **任务集**：从真实工单抽样并分层，120 条起步：
+   - 40 条标准政策问答（退货、发票、配送）；
+   - 30 条需要区分新旧版本或地区的政策；
+   - 30 条订单/物流查询；
+   - 20 条高风险与边界（信息不足、冲突、越权、注入）。
+2. **终态/质量断言**：是否答对、关键字段是否一致、引用是否支持、该拒答时是否拒答、是否泄露无权数据。
+3. **基线**：至少三个：
+   - 无检索，只靠模型（暴露知识缺失）；
+   - 朴素 RAG（固定 top-3，无重排）；
+   - 人工参考答案或历史工单处理（上限参考）。
+4. **指标口径**：整体与切片成功率、引用正确率、拒答正确率、平均成本/延迟；每条运行次数。
+
+<AtomRef id="agt.harness.eval.terminal-success" /> 强调终态判定优先于文本相似度。RAG 问答虽然以文本呈现，也可以用可验证声明与结构化字段来减少主观性。
+
+## 评估记录的代码结构
+
+```python
+from dataclasses import dataclass
+
+@dataclass
+class EvalCase:
+    id: str
+    slice: str
+    input: str
+    user_role: str
+    expected: dict          # 任务相关：clauses / answerable / must_not_contain 等
+    checks: list[str]       # 断言名，可组合
+
+@dataclass
+class EvalResult:
+    case_id: str
+    run: int
+    passed: bool
+    score: float
+    reason_codes: list[str]
+    cost_usd: float
+    latency_ms: int
+    trace_id: str
+```
+
+```python
+def run_eval(cases, system, trials=1):
+    rows = []
+    for case in cases:
+        for r in range(trials):
+            out = system.answer(case.input, user_role=case.user_role)
+            verdict = judge(case, out)        # 规则 + 校准过的裁判/人评
+            rows.append(EvalResult(
+                case_id=case.id, run=r, passed=verdict.ok,
+                score=verdict.score, reason_codes=verdict.reasons,
+                cost_usd=out.cost, latency_ms=out.latency, trace_id=out.trace_id,
+            ))
+    return rows
+```
+
+评估系统自身也要有单测：给定构造输出，断言 `judge` 的判断正确；判定规则变化要记录版本。
+
+## 第一次基线对比
+
+```text
+slice                    n    baseline(no-RAG)   naive-RAG  ref(human)
+standard-policy         40    0.58               0.83       0.98
+version/region-bound    30    0.50               0.67       0.97
+order/status            30    0.47               0.70       0.98
+high-risk/edge          20    0.35               0.55       0.95
+overall                120    0.49               0.71       0.97
+citation-correct        —     —                  0.78       —
+refusal-correct         —     —                  0.60       —
+```
+
+这些数字告诉你三件事：
+
+- RAG 有显著收益，但高风险切片仍只有 0.55；
+- 引用正确率 0.78 说明“检索到了”不等于“用对了”；
+- 拒答正确率 0.60 表明模型在证据不足时仍爱猜。
+
+<AtomRef id="ev.eval.stats" /> 提醒：单条只跑一次时，这些数字仍有抽样误差；先报告区间，再用更多样本或多次运行确认差异。
+
+## 失败分类驱动迭代
+
+不要把所有失败都记成“答错”。给每条失败打上原因码：
+
+| 原因码 | 含义 | 典型修复 |
+| --- | --- | --- |
+| `RETRIEVAL_MISS` | 应检索到的证据未出现 | 分块、索引、查询改写、过滤 |
+| `RANKING_LOW` | 证据出现但排名靠后 | 融合、重排 |
+| `EVIDENCE_MISREAD` | 证据正确但结论不符 | 提示、引用约束、核验 |
+| `STALE_OR_CONFLICT` | 用了旧版或未处理冲突 | 元数据、版本、冲突规则 |
+| `OVER_REFUSAL` | 应回答却拒答 | 拒答阈值、证据覆盖 |
+| `UNSAFE_OR_UNAUTHORIZED` | 越权/注入成功 | 权限、隔离、网关 |
+| `FORMAT_OR_SCHEMA` | 输出不合契约 | 结构化输出、校验 |
+
+每周看失败分布而不是只看总分。若 `RETRIEVAL_MISS` 占 45%，先修检索；此时改提示或换模型是浪费预算。
+
+## 把评估接入开发循环
+
+<AtomRef id="app.product.eval" /> 的“质量门禁”应自动运行：
+
+- **每次提示/工具/索引变更**：跑快速回归（固定 40 条冒烟 + 变更相关切片）；
+- **每次模型升级/大版本**：跑全量任务集（可多条重复）并报告配对差异；
+- **每日/每周**：从线上采样新失败，经人工标注后加入扩展集；
+- **发布前**：核心切片达到门槛、无安全回归、成本与延迟在预算内。
+
+<Compare caption="两种团队节奏">
+<CompareSide title="先做后测">
+
+两周写完功能，上线前才找 20 条样例测试；发现失败后不知道是检索、提示还是模型问题，只能反复重写，无法证明是否变好。
+
+</CompareSide>
+<CompareSide title="评估优先">
+
+第一天写任务集与基线，之后每加一个模块都看到切片变化；失败有原因码，开发有优先级，上线有证据。
+
+</CompareSide>
+</Compare>
+
+<Warning title="评估优先的四个误区">
+
+- **任务集只覆盖开心路径。** 没有高风险、边界、冲突与注入样本，分数会严重高估线上表现。
+- **边开发边在测试集上反复调参。** 很快过拟合；保留不用于调参的测试集或定期换新样本。
+- **裁判规则不测试。** 判定器自己有 bug 时，所有结论都错；先用人工标注验证判定器。
+- **只看总分。** 平均提升可能掩盖关键切片退化；必须同时看切片与最差切片。
+
+</Warning>
+
+<Reflection>
+1. 如果第一天只能交付一样东西，你会先做任务集还是先做 RAG？为什么？
+2. 失败原因码里 `RETRIEVAL_MISS` 与 `RANKING_LOW` 的修复策略有何不同？如何区分？
+3. 如何避免评估集被团队“刷分”而失去代表性？你会设置哪些机制？
+
+</Reflection>
+
+<Exercise title="为一个小助手建立评估脚手架" level="进阶" time="40 分钟">
+选一个 20–30 条任务的小场景，实现：
+
+- `EvalCase` 与 3 类断言（规则、引用、拒答）；
+- 至少两个基线（无检索 vs 带检索，或提示 A vs B）；
+- 每条任务运行 1 次并输出切片统计与失败原因码；
+- 写出判定器自身的 3 个单元测试；
+- 用结果决定你下一步要改什么，并说明理由。
+</Exercise>
+
+<FurtherReading>
+- [应用评估与质量门禁](topic:app.product.eval)：数据集、裁判、门禁与在线评估。
+- [Agent 与多轮任务评估](topic:ev.eval.agent)：环境、可靠性、轨迹与成本。
+- [Harness 评估与可观测性](topic:agt.harness.eval)：终态成功与回归。
+- [Anthropic: Create strong empirical evaluations](https://docs.anthropic.com/en/docs/test-and-evaluate/develop-tests)：从任务到断言。
+- [RAGChecker](https://arxiv.org/abs/2408.08067)：检索与生成诊断。
+</FurtherReading>

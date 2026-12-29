@@ -16,14 +16,19 @@
 | [gap-audit.md](gap-audit.md) | 36 项能力 × 87 个知识主题覆盖审计；3 个新增知识单元记录 |
 | [coverage.md](coverage.md) | 自动生成的逐能力、逐主题覆盖清单 |
 | [qa-log.md](qa-log.md) | 数据、构建、链接、渲染、无障碍与浏览器验收记录 |
-| [final-report.md](final-report.md) | 最终提交：成果、验收证据、残余缺口与维护建议 |
+| [final-report.md](final-report.md) | 参考手册阶段最终提交：成果、验收证据、残余缺口与维护建议 |
+| [guide-plan.md](guide-plan.md) | 岗位指南逆向教学设计、10 篇 30 章 69 页课程地图、贯穿案例与验收约定 |
+| [guide-progress.md](guide-progress.md) | 逐页建设进度与阶段验收快照 |
+| [guide-coverage.md](guide-coverage.md) | 自动生成的 Guide 覆盖与质量报告（69 页、36 能力、87 主题、36 题、10 前沿） |
+| [guide-final-report.md](guide-final-report.md) | 岗位指南最终报告：四视角审校、验收证据、残余缺口与维护规则 |
 | [设计文档 19](../../design/19-agent-app-career-guide.md) | 数据模型、页面结构、校验与设计取舍 |
 | [机器报告 ../../output/career-agent-report.json](../../../output/career-agent-report.json) | 校验脚本生成的覆盖与统计 JSON |
 
 ## 站点入口
 
 - `/careers/`：岗位职业指南入口（含预训练、Agent 应用与 Agent Harness 三份指南）
-- `/careers/agent-app-engineer/`：岗位全景
+- `/guides/agent-app-engineer/`：从入门到专家的完整在线技术书（10 篇 / 30 章 / 69 页）
+- `/careers/agent-app-engineer/`：岗位全景（参考手册）
 - `/careers/agent-app-engineer/{competency,knowledge-tree,evolution,prerequisites,roadmap,matrix,outcomes,interview,frontier,sources}/`：十个专题章节
 - `/paths/agent-app/`：升级后的岗位路径卡（6 个核心阶段 / 16 道面试重点 / 进阶与前沿主题，覆盖职业指南全部 87 个主题）
 - `/learn/`、`/storylines/`：唯一知识正文与演进主线

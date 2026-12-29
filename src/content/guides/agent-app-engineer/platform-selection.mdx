@@ -1,0 +1,161 @@
+---
+title: 自建、框架与托管平台选型
+summary: 用能力契约、总拥有成本、可退出性与证据化试点，在自研、开源框架与托管 Agent 平台之间做选择，避免被演示与锁定绑架。
+updated: 2026-12-29
+atoms:
+  - app.product.architecture
+  - agt.infra.deployment
+  - agt.harness.protocols
+  - agt.multi.frameworks
+  - agt.harness.recovery
+  - agt.harness.eval
+  - app.product.delivery
+  - ev.res.method
+outcomes:
+  - 用统一清单比较自建、框架与托管平台
+  - 估算总拥有成本与退出成本
+  - 设计一个两周可证伪的试点与决策备忘录
+---
+
+<Insight>
+选型不是比较功能列表，而是比较**你愿意把哪些保障交给别人、为此付多少钱、以及将来撤出的代价**。框架与托管能加速，但无法替你定义任务与质量；锁定最深的往往不是代码，而是状态、数据和评测资产。
+</Insight>
+
+## 三种路线
+
+<AtomRef id="agt.harness.patterns" /> 与 <AtomRef id="agt.multi.frameworks" />：
+
+| 路线 | 你得到 | 你承担 | 适合 |
+| --- | --- | --- | --- |
+| 自建（直接调模型 API） | 完全控制、可裁剪 | 循环、上下文、恢复、观测、安全都要自己做 | 核心差异化、强合规、长任务 |
+| 编排框架/SDK | 图编排、状态、工具抽象、检查点 | 框架升级/迁移、抽象泄漏、学习成本 | 团队需要快速搭建复杂工作流 |
+| 托管 Agent 平台 | 会话、循环、沙箱、托管工具、内置评测 | 供应商依赖、价格、功能边界、数据出域 | 快速上线、标准化任务、VM 支持 |
+| 混合 | 业务逻辑自持 + 通用能力用平台 | 集成复杂度 | 多数企业现实选择 |
+
+## 选型清单：先写你的保证需求
+
+<AtomRef id="app.product.architecture" /> 在比较产品之前，先写出你的需求：
+
+```yaml
+requirements:
+  execution:
+    max_task_duration: 2h
+    resumability: checkpoint + idempotent tools
+    concurrency: 500 tasks/min
+  data:
+    residency: EU
+    pii: no external training; redact logs
+    retention_days: trace 30, audit 365
+  tools:
+    protocols: [function_calling, mcp]
+    custom_auth: oauth2 + tenant scoped
+  quality:
+    evals: custom datasets + LLM judge + human review
+    regression_gates: blocking
+  security:
+    sandbox: network egress allowlist
+    approval: human-in-the-loop for irreversible actions
+  ops:
+    observability: OpenTelemetry / trace export
+    rollback: versioned prompts/tools/index
+  exit:
+    export_state: yes
+    logic_portability: business logic outside vendor
+```
+
+然后让每个候选方案**用证据回答**每一条，而不是听销售演示。
+
+## 评估维度
+
+1. **能力匹配**：是否满足长任务、恢复、审批、多租户、工具协议、流式等需求？有没有必须绕过平台才能做的部分？
+2. **可观测与评测**：能否导出 trace、接入自有评测集、在 CI 里运行回归？能否看到真实 token/工具/检索成本？
+3. **状态与数据可迁移**：任务状态、会话、记忆、索引、评测集能否导出？格式是否开放？
+4. **安全与合规**：数据驻留、隔离、凭证管理、审计、供应商保留/训练政策、SOC2/ISO 等。
+5. **扩展与定制**：自定义工具、模型路由、检索、权限、UI 的能力边界；是否需要 fork。
+6. **稳定性与路线**：版本节奏、破坏性变更、社区/厂商支持、锁定风险。
+7. **总拥有成本（TCO）**：平台费 + 模型费 + 工程接入 + 迁移 + 运维 + 机会成本。
+
+<AtomRef id="agt.infra.deployment" /> 的 SLO 与运维能力要纳入：平台的故障是否可降级？能否多区域？配额与限流如何？出故障谁负责一线？
+
+## 可退出性：比功能更重要
+
+<AtomRef id="agt.harness.recovery" /> 与状态迁移：
+
+- 业务状态与规则放在你自己的存储/代码里，平台只负责执行；
+- 通过接口适配器封装模型、工具、检索，不让业务代码直接依赖平台 SDK 类型；
+- 评测集、失败 trace 与标注数据自持；
+- 定期导出并验证可迁移性（至少一次“迁移演练”）；
+- 合同层面确认数据删除、导出与终止协助。
+
+一个检查：如果明天平台涨价 3 倍或限流，你多久能把 80% 流量切回自建/另一家？
+
+## 用两周试点代替一年押注
+
+<AtomRef id="ev.res.method" />：用可证伪试点比较候选：
+
+- **同一任务集**（30–50 条代表性任务 + 高风险切片）；
+- **同一预算**（最大步数/成本/超时）；
+- **同一环境**（相同工具/数据/模型档位，若可）；
+- 产出：成功率、`pass^k`、每成功成本、延迟、故障恢复、接入工作量、安全评审结果；
+- 记录“放弃条件”，例如“若 2 周内无法做到审批 + 幂等 + trace 导出，则淘汰”。
+
+```python
+# 选型试点的统一评测记录（示意）
+candidates = ["build", "framework", "managed"]
+for c in candidates:
+    result = run_same_benchmark(c, tasks=50, budget={"steps": 6, "usd": 0.50})
+    report(c, success=result.terminal_success, pass3=result.pass3,
+           cpts=result.cost_per_success, p95=result.p95_ms,
+           integration_days=result.effort_days, gaps=result.requirement_gaps)
+```
+
+## 决策备忘录模板
+
+```text
+问题：为 Northstar 退款 Agent 选择运行时路线
+需求：2 小时任务、可恢复、审批、EU 数据驻留、MCP 工具、自有评测
+候选：A 自建（模型 API + 自研状态机）、B 开源框架（自托管）、C 托管平台
+证据：
+  - 试点 50 任务 x 3 次：成功率 A 0.84 / B 0.82 / C 0.85
+  - 每成功成本：A 0.47 / B 0.52 / C 0.61
+  - 接入工作量：A 12 人日 / B 7 / C 4
+  - 需求缺口：A 无 / B 审计需自建 / C 状态导出不完整
+判断：选择 A + 自托管框架组件，托管平台用于低风险 FAQ 试点
+退出条件：若 A 在 6 周内未达到 0.85 成功率或维护超过 1 人，重新评估 C
+待验证假设：自建审批与恢复工作量是否被低估
+```
+
+<Warning title="选型中的四个误区">
+
+- **用 Demo 比较生产。** 演示环境无并发、无故障、无数据治理；必须用同一任务集与故障场景试点。
+- **只看模型价格。** 框架/托管的接入、运维、迁移、锁定与人工复核成本常更高。
+- **把业务逻辑写进框架。** 状态与规则绑定供应商，迁移成本指数级上升。
+- **忽视“撤出”路径。** 数据与评测不能导出，议价权与合规都会受损。
+
+</Warning>
+
+<Reflection>
+1. 一个平台功能很全但状态无法导出，你会如何评估它的锁定风险？有没有可缓解架构？
+2. 什么情况下自建明显优于托管？反之呢？请用具体需求说明。
+3. 两周试点应包含哪些指标与“放弃条件”，才能避免变成销售演示？
+
+</Reflection>
+
+<Exercise title="写一份选型决策备忘录" level="进阶" time="35 分钟">
+为一个有长任务、审批、多租户与 EU 数据驻留要求的客服 Agent，比较自建、开源框架与托管平台：
+
+- 列出你的 8 条硬需求与 3 条加分项；
+- 设计 2 周试点的任务集、预算、指标与故障场景；
+- 估算三者的 TCO 组成（可给区间与假设）；
+- 写出退出/迁移方案与验证方法；
+- 给出带退出条件的决策备忘录。
+</Exercise>
+
+<FurtherReading>
+- [应用架构与路由](topic:app.product.architecture)：分层、降级与运行时。
+- [平台部署与运维](topic:agt.infra.deployment)：SLO 与运维。
+- [设计模式与编排](topic:agt.harness.patterns)：框架能力与模式。
+- [多 Agent 框架](topic:agt.multi.frameworks)：框架比较。
+- [Anthropic: Building agents with the Claude Agent SDK](https://www.anthropic.com/engineering/building-agents-with-the-claude-agent-sdk)：托管/自定义运行时模式。
+- [LangGraph Documentation](https://docs.langchain.com/oss/python/langgraph/overview)：开源编排与持久化能力参考。
+</FurtherReading>

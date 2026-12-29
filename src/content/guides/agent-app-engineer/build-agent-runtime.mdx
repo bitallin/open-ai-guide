@@ -1,0 +1,200 @@
+---
+title: 构建应用运行时
+summary: 用 task/run/event 模型、显式状态机、流式事件、取消、检查点与人工审批构建一个可恢复、可观测的 Agent 应用运行时。
+updated: 2026-12-29
+atoms:
+  - app.product.architecture
+  - app.product.api
+  - app.product.api.agent-events
+  - agt.harness.loop
+  - agt.harness.loop.state-machine
+  - agt.harness.recovery
+  - agt.harness.permissions.approval
+outcomes:
+  - 设计 task/run/event 数据模型与状态机
+  - 实现流式输出、取消、检查点与人工审批恢复
+  - 区分逻辑任务状态与执行尝试（run）的重试语义
+---
+
+<Insight>
+Agent 应用运行时不是“包一层 HTTP 调模型”，而是把一次用户目标表示为**可追踪、可暂停、可恢复的任务**：模型调用只是其中一种步骤，状态、事件、审批与恢复才是骨架。
+</Insight>
+
+## 三个对象：Task、Run、Event
+
+<AtomRef id="app.product.api.agent-events" /> 建议把长任务拆成：
+
+- **Task**：用户意图与业务结果，有稳定 `task_id`、类型、终态与幂等键；
+- **Run**：一次执行尝试（模型/提示/工具版本固定），可失败重试或被新 Run 取代；
+- **Event**：只追加的事件流：状态变化、模型输出片段、工具调用、审批、错误、指标。
+
+```sql
+CREATE TABLE tasks (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  status TEXT NOT NULL,        -- queued|running|waiting_approval|done|escalated|failed|cancelled
+  input JSONB NOT NULL,
+  terminal_result JSONB,
+  idempotency_key TEXT UNIQUE,
+  created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ
+);
+CREATE TABLE runs (
+  id TEXT PRIMARY KEY,
+  task_id TEXT REFERENCES tasks(id),
+  status TEXT NOT NULL,
+  prompt_version TEXT, model_version TEXT, index_snapshot TEXT,
+  started_at TIMESTAMPTZ, ended_at TIMESTAMPTZ
+);
+CREATE TABLE events (
+  id BIGSERIAL PRIMARY KEY,
+  task_id TEXT, run_id TEXT,
+  seq INT NOT NULL,
+  type TEXT NOT NULL,          -- token|tool_call|tool_result|state|approval|error|metric
+  payload JSONB NOT NULL,
+  created_at TIMESTAMPTZ,
+  UNIQUE (task_id, seq)
+);
+```
+
+<AtomRef id="app.product.api" /> 的价值在于：客户端可以通过 SSE/WebSocket/轮询按游标续传事件，而不是依赖一条长连接；断线后根据 `task_id + last_seq` 恢复。
+
+## 显式状态机
+
+<AtomRef id="agt.harness.loop.state-machine" /> 的状态至少包括：
+
+```text
+queued → running → {waiting_approval → running} → done
+                 ↘ waiting_input → running
+                 ↘ escalated | failed | cancelled
+```
+
+每个转移由代码执行，并写入事件：
+
+```python
+def transition(task, new_status, *, reason=None):
+    old = task.status
+    allowed = TRANSITIONS[old]
+    if new_status not in allowed:
+        raise InvalidTransition(old, new_status)
+    task.status = new_status
+    db.update_task(task.id, status=new_status)
+    append_event(task.id, "state", {"from": old, "to": new_status, "reason": reason})
+```
+
+客户端只展示后端认可的状态；不要用模型输出“已完成”直接驱动 UI 成功态，必须由终态断言确认后置为 `done`。
+
+## 执行循环与检查点
+
+<AtomRef id="agt.harness.loop" /> 的最小运行时：
+
+```python
+def run_task(task, run):
+    state = load_checkpoint(task.id) or initial_state(task)
+    while state.status == "running":
+        if cancelled(task.id):
+            finish(task, "cancelled"); break
+        if budget.exceeded(state):
+            finish(task, "escalated", reason="budget"); break
+
+        step = state.next_step
+        if step == "model":
+            out = call_model(build_context(state), trace=run)
+            save_checkpoint(task.id, state)
+            if out.tool_calls:
+                state.pending = out.tool_calls
+                state.next_step = "tools"
+            else:
+                ok, reason = verify_terminal(task, out)
+                if ok: finish(task, "done", out); break
+                state.feedback = reason
+        elif step == "tools":
+            results = execute_all(state.pending, task, run)
+            state.observe(results)
+            if any(r.requires_approval for r in results):
+                state.next_step = "await_approval"
+                transition(task, "waiting_approval")
+                return
+            state.next_step = "model"
+        save_checkpoint(task.id, state)
+    emit_metrics(task, run)
+```
+
+检查点保存的是**可恢复所需的最小状态**：步骤、任务状态、未决动作、幂等键、已确认事实、预算使用量。不要把整个模型对话历史当唯一状态。
+
+## 审批：暂停而不是阻塞
+
+<AtomRef id="agt.harness.permissions.approval" />：审批本质上是“任务暂停 + 人做决定 + 事件驱动恢复”。
+
+- 工具请求审批时，任务进入 `waiting_approval`，写入审批单（动作快照、证据、参数、过期时间）；
+- 审批服务回调/轮询得到批准或拒绝，追加 `approval` 事件；
+- 批准后恢复执行时校验参数快照未被修改；拒绝则进入 `escalated` 或重新规划；
+- 超时按策略 fail closed，不自动执行；
+- 审批期间保留幂等键，避免恢复后重复创建。
+
+<AtomRef id="agt.harness.recovery" /> 还要求恢复处理两类情况：进程崩溃时未完成的步骤，以及“已调用但结果未知”的副作用。对后者先用幂等键查询，再决定继续、重试或转人工。
+
+## 取消、超时与背压
+
+取消需要传播到所有层：队列中的任务标记取消；运行中的模型请求中止；工具调用若未开始则不执行；已执行的副作用登记为“已发生”，由业务补偿/对账。取消不是删除记录，而是追加 `cancelled` 事件并保留审计。
+
+```python
+class Cancelled(Exception): pass
+
+def call_model_checked(ctx, token):
+    if token.cancelled: raise Cancelled()
+    stream = client.stream(ctx, cancel_token=token)
+    for delta in stream:
+        if token.cancelled: stream.cancel(); raise Cancelled()
+        yield delta
+```
+
+背压同样重要：当等待审批或排队任务过多时，限制新任务进入，返回明确的等待时间或人工入口，而不是无限堆积上下文与 token 预算。
+
+## 最小可恢复性测试
+
+- 运行到工具调用前杀进程，重启后从检查点继续，不重复模型/工具调用；
+- 工具超时后重启，先查幂等状态，不重复副作用；
+- 审批批准前进程重启，任务仍在 `waiting_approval`；
+- 用户取消后，后续模型/工具调用不再发生；
+- 同一条事件被客户端重复消费，UI 状态不重复/不跳变。
+
+<Example title="一次“断线后继续”的体验">
+用户提交退款任务，连接在等待审批时断开。后端任务处于 `waiting_approval`，审批事件到达后继续执行。用户重新打开页面，前端按 `last_seq=17` 拉取事件，看到“已审批→退款处理中→完成”，无需重新提交。
+
+这正是 task/run/event 与**只追加事件流**带来的好处：用户体验不依赖单次连接，故障可恢复，审计天然完整。
+
+</Example>
+
+<Warning title="运行时的四个陷阱">
+
+- **把对话历史当任务状态。** 重启后无法知道哪些动作已执行、哪些在等待；必须显式状态 + 检查点。
+- **审批阻塞在 HTTP 请求里。** 连接断开就丢失等待；审批应是持久化状态与事件。
+- **取消只改 UI。** 后端继续跑并产生副作用；取消必须传播并有明确的补偿语义。
+- **没有幂等的自动重试。** 崩溃恢复/租约超时后重放会重复调用工具；写操作必须幂等或对账。
+
+</Warning>
+
+<Reflection>
+1. 为什么要把 Task 与 Run 分开？模型供应商超时后重试，是新的 Run 还是同一 Run 的步骤？
+2. 审批期间用户修改需求怎么办？任务状态机需要增加什么转移？
+3. 取消一个已经调用了退款工具的任务，系统应该怎样记录与处理？
+
+</Reflection>
+
+<Exercise title="实现一个最小任务运行时" level="进阶" time="45 分钟">
+实现内存或 SQLite 版本的运行时，支持：
+
+- `tasks/runs/events` 三张表与 `submit/get/cancel/approve` 四个接口；
+- 一个需要审批的工具步骤，以及审批后来恢复执行；
+- 检查点：在第 2 步后崩溃，重启不重复第 1 步副作用；
+- 事件游标：客户端从 `last_seq` 续传；
+- 3 个测试：取消传播、审批恢复、重复事件幂等。
+</Exercise>
+
+<FurtherReading>
+- [应用架构与路由](topic:app.product.architecture)：分层、路由、降级与运行时。
+- [模型 API、流式与成本](topic:app.product.api)：任务事件、流式与成本。
+- [Agent Loop 与状态机](topic:agt.harness.loop)：循环、状态与预算。
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：检查点、幂等与未决动作。
+- [LangGraph: Persistence](https://docs.langchain.com/oss/python/langgraph/persistence)：检查点与恢复的实现参考。
+</FurtherReading>

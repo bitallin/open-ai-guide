@@ -1,0 +1,140 @@
+---
+title: 上下文保真：压缩、位置与失效
+summary: 压缩与长上下文会悄悄丢条件、否定与数字；用关键事实清单、保真回归与位置实验验证上下文策略没有伤害任务。
+updated: 2026-12-29
+atoms:
+  - app.prompt.context
+  - app.prompt.context.position
+  - app.prompt.context.compression
+  - agt.harness.context
+  - agt.harness.context.compaction
+  - agt.found.limits
+  - ev.eval.context
+outcomes:
+  - 识别压缩中最容易丢失的信息类型
+  - 设计关键事实清单与压缩保真回归
+  - 验证位置与长度变化对任务成功率的影响
+---
+
+<Insight>
+上下文策略的失败很少表现为“模型完全不知道”，而是**丢掉一个否定词、一个生效日期、一个例外条件**，然后稳定地给出看似合理的错误答案。保真度必须被定义、被测试，而不是假设摘要保留了所有重要内容。
+</Insight>
+
+## 压缩会丢什么
+
+<AtomRef id="app.prompt.context.compression" /> 与 <AtomRef id="agt.harness.context.compaction" /> 的常见损失：
+
+| 信息类型 | 例子 | 为什么易丢 |
+| --- | --- | --- |
+| 否定与例外 | “除定制商品外”“不适用于企业客户” | 摘要倾向保留主干，删掉限定 |
+| 精确数值 | 129.00、30 天、NS-2048 | 自然语言摘要容易概括/改写 |
+| 条件依赖 | “如果已发货则…，否则…” | 摘要压成一句结论，丢分支 |
+| 时间与版本 | 2026-12-01 生效、旧版作废 | 时间信息被当作背景 |
+| 未决状态 | 某个动作结果未知 | 摘要写“已处理”，掩盖 pending |
+| 来源与权限 | 哪个文档、哪级权限 | 压缩后变成无来源陈述 |
+
+<AtomRef id="agt.found.limits" /> 的上下文退化还叠加位置效应：即使信息没被删，放在长上下文中部也可能被忽略。
+
+## 保真设计：结构化事实 + 原文指针
+
+三个实践：
+
+1. **关键事实清单（must-keep ledger）**：每类任务预先定义不可丢字段（金额、日期、订单号、权限、未决动作），压缩时从状态生成，不靠模型摘；
+2. **原文指针**：摘要保留证据 ID/工件路径，需要时可回读核验；关键结论附引用；
+3. **压缩前后差异检测**：压缩后运行校验器，检查关键事实是否仍在、是否与状态一致。
+
+```yaml
+must_keep:
+  - field: order_id
+    value: NS-2048
+  - field: amount_cents
+    value: 12900
+  - field: return_deadline
+    value: 2027-01-19
+  - field: exclusions
+    value: ["custom_items", "gift_cards"]
+  - field: pending_action
+    value: "refund status unknown; idempotency_key=rma-2048-1"
+```
+
+任何摘要若无法满足这份清单，就应带着原文指针而不是硬压。
+
+## 位置与长度：用实验而不是直觉
+
+<AtomRef id="app.prompt.context.position" /> 与 <AtomRef id="ev.eval.context" /> 建议做三类回归：
+
+- **位置实验**：把关键证据放在开头、中部、结尾，比较成功率；如果中部明显下降，调整组装顺序或在决策前重复关键约束；
+- **长度实验**：固定证据，加入无关但相关的文档到 4K/16K/64K，观察成功率、延迟、成本；确定“有效上下文预算”而不是标称窗口；
+- **压缩实验**：同一任务集比较无压缩、滚动摘要、结构化状态+摘要，测整体与关键切片。
+
+```python
+def fidelity_suite(cases, system, variants):
+    for name, build_ctx in variants.items():
+        rows = []
+        for c in cases:
+            ctx = build_ctx(c)
+            out = system.answer_with(c.input, ctx)
+            rows.append({
+                "case": c.id,
+                "ok": judge(c, out),
+                "key_facts_present": check_facts(ctx, c.must_keep),
+                "tokens": count_tokens(ctx),
+            })
+        report(name, rows)
+```
+
+`key_facts_present` 很关键：压缩后模型失败，有时不是模型不用，而是事实已经不在上下文里。
+
+<Example title="一次丢失限定条件的压缩">
+原始对话：“这批货只有标准椅可以退，定制椅不行，而且要在 30 天内。”
+
+错误摘要：“用户想退椅，30 天内可以退。”
+
+结果：模型对定制椅也回答“可以退”。
+
+修复：状态中把限定条件结构化保存为 `exclusions: ["custom_items"]`，生成时以明确字段注入；并加入“定制椅是否可退”回归样本。压缩后回答恢复正常。
+
+</Example>
+
+## 何时压缩、何时外置、何时不压
+
+- **不压**：任务目标、硬约束、安全规则、当前未决动作、关键数字/日期；
+- **摘要**：已完成子任务过程、重复对话、长解释；
+- **外置**：完整日志、文件、检索原文、历史附件（保留指针与摘要）；
+- **重取**：需要细节时通过工具读取，且工具调用有预算与缓存。
+
+<AtomRef id="agt.harness.context" /> 的实践提醒：压缩触发应可观测（何时、压缩了哪段、版本、token 变化），并可通过回放比较；否则线上质量下降时无法判断是压缩策略导致。
+
+<Warning title="上下文保真的四个陷阱">
+
+- **把摘要当原文。** 条件、否定、数字必须来自结构化状态或原文，不靠模型改写。
+- **只看 token 下降，不看任务成功率。** 压缩到很小但成功率下降是负优化。
+- **只在短对话测试。** 长对话/多窗口才暴露丢失与漂移；需要跨窗口任务集。
+- **压缩后不保留来源。** 无法核验、无法回读，出问题时只能猜。
+
+</Warning>
+
+<Reflection>
+1. 对 Northstar 的退货任务，列出 5 个“必须原样保留”的字段。你的摘要策略如何保证它们？
+2. 如果中部证据利用率低，你会调整证据顺序、拆分调用，还是重复关键约束？如何验证？
+3. 怎样证明线上一次失败是“压缩丢信息”而不是“模型变差”？
+
+</Reflection>
+
+<Exercise title="做一次压缩保真回归" level="进阶" time="35 分钟">
+用 15–20 条包含否定/数字/条件的任务，构造三种上下文：
+
+- 全量历史；
+- 自然语言摘要；
+- 结构化状态 + 摘要 + 原文指针。
+
+比较任务成功率、关键事实保留率、token 数，并找出至少一个“摘要丢失条件”的案例，写出修复后的字段与测试。
+</Exercise>
+
+<FurtherReading>
+- [上下文工程](topic:app.prompt.context)：窗口、位置与压缩。
+- [上下文管理、压缩与工件](topic:agt.harness.context)：压缩、工件与记忆交接。
+- [长上下文评估](topic:ev.eval.context)：位置、长度与测量。
+- [Lost in the Middle](https://arxiv.org/abs/2307.03172)：位置效应。
+- [Context Rot](https://research.trychroma.com/context-rot)：长输入的利用退化。
+</FurtherReading>

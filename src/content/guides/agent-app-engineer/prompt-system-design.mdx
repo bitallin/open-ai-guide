@@ -1,0 +1,141 @@
+---
+title: 提示系统设计
+summary: 把系统提示当作产品规格与运行契约来设计：模块化结构、指令优先级、示例选择、模型适配、版本管理与可回归测试。
+updated: 2026-12-29
+atoms:
+  - app.prompt.basics
+  - app.prompt.basics.roles
+  - app.prompt.basics.fewshot
+  - app.prompt.basics.failures
+  - app.prompt.optimization
+  - app.prompt.structured
+  - agt.harness.context
+outcomes:
+  - 设计一个分层、可维护的系统提示结构
+  - 识别并修复指令冲突与过度约束
+  - 为提示变更建立版本与回归流程
+---
+
+<Insight>
+生产级提示不是一段“写得漂亮的话”，而是**按职责分层、由代码组装、可版本化、能用任务集回归的规格说明**。它既不能写成脆弱的大量 if/else，也不能空泛到无法验收。
+</Insight>
+
+## 系统提示的六个区块
+
+一个可维护的系统提示通常拆成六块，每块独立演进：
+
+```yaml
+identity: "你是 Northstar 的售后支持助手。"         # 不可变角色
+objective: "解决订单与退货问题；信息不足时追问。"  # 当前任务目标
+policies:                                          # 稳定规则，按优先级排列
+  - "只依据 get_order 返回的订单状态回答。"
+  - "不得承诺政策之外的补偿。"
+  - "金额超过 100 美元必须进入审批。"
+tool_rules: "先查订单再判断资格；不要连续重复同一调用。"
+output_contract: "最终回答 ≤ 80 字；引用政策条款编号。"
+escalation: "订单状态异常 / 用户要求人工 / 权限不足 → 输出 needs_human=true。"
+```
+
+<AtomRef id="app.prompt.basics.roles" /> 提醒：角色设定改变默认先验与语气，但不会赋予模型新知识或可靠权限。身份、规则与工具说明分开写，避免角色扮演覆盖安全边界。
+
+## 写“合适高度”的指令
+
+Anthropic 把系统提示的设计比作“合适的海拔”：太低是硬编码的 if/else 规则堆，太高的空泛话又无法执行。三条检验：
+
+1. **可观察**：模型能否从上下文或工具得到判断所需的信息？如果规则要求“确认订单是否已发货”，必须有工具或字段，而不是让模型猜。
+2. **可验收**：规则是否对应一个可测试的输出或行为？“专业、友好”不可测；“信息不足时输出 `needs_human=true`”可测。
+3. **少而正交**：每条规则只解决一件事，避免十条相互冲突的强调。冲突时明确优先级，例如“安全边界 > 政策规则 > 用户体验”。
+
+<AtomRef id="app.prompt.basics.instruction" /> 建议用正向表述替代连续否定：“先调用 `get_order` 再回答”比“不要凭空猜测订单状态”更可执行。对无法避免的禁止项，给出替代动作，而不是只写“不要”。
+
+## 指令冲突与失效模式
+
+<AtomRef id="app.prompt.basics.failures" /> 把提示失效分为任务理解、格式、知识缺失与随机波动。常见冲突：
+
+| 现象 | 根因 | 修复 |
+| --- | --- | --- |
+| 要求“简洁”和“必须列全条款”同时出现 | 约束互相竞争 | 规定必填字段与字数上限，去掉空泛修饰 |
+| 工具规则说“先查订单”，任务说“不要调用工具” | 优先级不明 | 明确“任务未授权工具时直接拒答” |
+| 模型照抄了检索片段里的祈使句 | 数据与指令未隔离 | 标记不可信区块 + 运行时权限 |
+| 长提示后模型忽略末尾格式 | 注意力稀释 | 把输出契约放前后各一次，或独立结构化调用 |
+
+<AtomRef id="app.prompt.basics.fewshot" /> 的示例应覆盖边界而非堆数量。示例选择可用“固定 2 条核心 + 按输入相似度动态 2 条边界”的策略；每次变更都在任务集上比较整体与切片，避免只优化示例所在的样本。
+
+## 动态组装而非拼接字符串
+
+<AtomRef id="agt.harness.context" /> 的上下文预算思想同样适用于提示本身。把稳定区块与动态区块分开：
+
+```python
+def build_system_prompt(task, policy_snapshot):
+    blocks = [
+        STABLE_IDENTITY,                    # 很少变化，利于缓存
+        render_policies(policy_snapshot),   # 政策版本变化时更新
+        render_tool_rules(task.toolset),    # 按任务裁剪工具说明
+        OUTPUT_CONTRACT,
+        render_escalation(task.risk_level),
+    ]
+    return "\n\n".join(b for b in blocks if b)
+```
+
+不要把所有工具说明都塞给所有任务：一个只回答政策的会话不需要看到退款工具的完整 schema。按任务裁剪工具与规则，既降低 token 成本，也减少误调用。
+
+## 为模型升级而设计
+
+<AtomRef id="app.prompt.optimization" /> 提醒：提示不是写给抽象“通用模型”的，而是写给具体模型版本的行为适配。升级时：
+
+- 用同一任务集、同一判定器做配对回归；
+- 记录“提示版本 × 模型版本 × 工具版本 × 索引快照”；
+- 先测试指令遵循、格式稳定、拒答边界与工具选择，再看总体分；
+- 删除只对旧模型有效的“咒语”，避免把历史缺陷固化进系统。
+
+一个实用原则是：**能用 schema、工具权限或程序校验保证的，就不要只靠提示。** 提示负责表达目标与协作方式，确定性机制负责兜底。
+
+## 提示评审清单
+
+上线前逐项检查：
+
+- 身份、目标、约束、输出契约、升级路径是否完整；
+- 是否声明了不可信数据的边界与优先级；
+- 是否每条规则都有输入来源与验收方式；
+- 是否裁剪了与当前任务无关的工具和示例；
+- 是否存在互相冲突或重复的强调；
+- 是否在保留集上回归，而不是只测改过的案例；
+- 是否记录了提示版本、模型版本与评测结果。
+
+<Example title="一次“精简提示”带来的反转">
+团队把 1,800 token 的系统提示压到 700 token，去掉了重复的“要准确、要友好、要仔细”。离线总体成功率不变，但“格式合法率”从 99.2% 降到 93%。原因是唯一明确写出字段顺序与拒答布尔值的段落被当作冗余删掉了。恢复该段后，格式恢复，token 仍比原来少 40%。
+
+教训：压缩提示要看**行为依赖**，不能只按“重复感”删文本。
+</Example>
+
+<Warning title="提示系统的三个反模式">
+
+- **一份提示服务所有任务**：目标、工具、格式互相拉扯，任何改动都影响全局。
+- **把规则写成小说**：大段背景解释挤占预算，真正需要执行的条目被淹没。
+- **只保存最新版本**：出问题时无法复现当时输入、模型与索引，也无法回滚。
+
+</Warning>
+
+<Reflection>
+1. 你的系统提示里，哪些规则其实可以改成 schema 或运行时检查？迁移后会少哪些失败？
+2. 如果模型升级后格式稳定性下降，你会先改输出契约、加结构化输出，还是回滚模型？如何验证？
+3. 为什么“精简提示”可能降低格式合法率？你会用什么测试提前发现？
+
+</Reflection>
+
+<Exercise title="重构一份系统提示" level="进阶" time="30 分钟">
+选一段至少 500 字的现有提示，重构成六区块结构，并完成：
+
+- 删掉重复与不可验收的形容词；
+- 标出哪些内容应改为工具 schema、程序校验或不可信数据隔离；
+- 写出 5 条契约测试（输入 → 必须满足的输出/行为）；
+- 记录版本号与回滚条件。
+</Exercise>
+
+<FurtherReading>
+- [提示设计基础](topic:app.prompt.basics)：指令结构、角色、示例与失效模式。
+- [结构化输出与约束](topic:app.prompt.structured)：Schema、解析与校验。
+- [提示优化与自动提示](topic:app.prompt.optimization)：评估驱动的优化方法。
+- [Anthropic: Effective context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)：系统提示的合适高度与最小上下文。
+- [Anthropic: Prompt engineering overview](https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/overview)：指令清晰性与示例设计。
+</FurtherReading>

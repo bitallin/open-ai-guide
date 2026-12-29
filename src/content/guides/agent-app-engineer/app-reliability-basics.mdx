@@ -1,0 +1,166 @@
+---
+title: 应用系统可靠性基础
+summary: 用请求生命周期、超时预算、至少一次语义、幂等键、队列背压与优雅降级，建立 Agent 应用可靠的系统骨架。
+updated: 2026-12-29
+atoms:
+  - fnd.eng.networks
+  - sys.inf.reliability
+  - app.product.api
+  - agt.harness.recovery
+  - agt.harness.recovery.idempotency
+  - agt.harness.recovery.retry-lease
+  - app.product.architecture
+outcomes:
+  - 为一个 Agent 任务计算端到端超时预算并设计重试策略
+  - 解释至少一次投递下幂等键如何避免重复副作用
+  - 画出队列、背压与降级路径
+---
+
+<Insight>
+Agent 应用运行在不可靠的网络、API 与模型上。可靠性不是“让失败不发生”，而是让每次失败都有**有限的等待、可预测的后果、可恢复的状态**。
+</Insight>
+
+## 一次任务的生命周期
+
+把 Northstar 处理一次退款请求拆成一次分布式请求：
+
+```mermaid
+sequenceDiagram
+  participant U as 用户/工单
+  participant A as 应用 API
+  participant Q as 任务队列
+  participant W as Agent Worker
+  participant L as 模型 API
+  participant T as 企业系统
+  U->>A: 提交任务（idempotency_key）
+  A->>Q: 入队，返回 task_id
+  Q->>W: 领取任务（lease）
+  W->>L: 调用模型（timeout）
+  W->>T: 调用工具（timeout + 幂等键）
+  T-->>W: 结果 / 未知
+  W->>A: 写入事件与终态
+  A-->>U: 流式事件 / 通知 / 查询结果
+```
+
+<AtomRef id="app.product.api" /> 强调：HTTP 请求结束不等于任务结束。长任务要有独立的任务对象、状态与事件流，否则连接断开就会丢掉进度与结果。
+
+## 超时要有预算，而不是随手写 30 秒
+
+端到端超时不是每个组件各自设置，而是从用户可接受的完成时间倒推：
+
+$$
+T_{\text{total}} \ge T_{\text{queue}} + N_{\text{steps}}(T_{\text{model}} + T_{\text{tools}}) + T_{\text{verify}}
+$$
+
+例如目标 P95 在 20 秒内完成，排队预算 2 秒，最多 4 步，验证 1 秒，每步模型 2.5 秒、工具 0.8 秒，则最坏约 2 + 4×3.3 + 1 = 16.2 秒，给重试留 3.8 秒余量。如果某一步工具经常耗时 6 秒，这个预算就会破产，应改为异步任务或缩小工具范围。
+
+超时必须可取消：模型请求、工具调用与队列等待都要支持取消，避免用户已放弃而后台继续花 token、发起副作用。
+
+## 至少一次、幂等键与未知结果
+
+<AtomRef id="agt.harness.recovery.idempotency" />：网络超时最常见的结果不是“失败”，而是**未知**——请求可能已经成功，只是响应丢了。重试会把一次调用变成至少一次投递，因此有副作用的操作必须幂等。
+
+幂等键应该由业务意图确定，而不是随机生成：
+
+```python
+def refund_key(ticket_id, order_id, amount_cents, policy_version):
+    raw = f"{ticket_id}|{order_id}|{amount_cents}|{policy_version}"
+    return "refund:" + hashlib.sha256(raw.encode()).hexdigest()[:24]
+```
+
+- 同一意图重试 → 同一个键 → 服务端返回已有结果；
+- 用户明确发起第二次退款 → 意图不同（新的 ticket 或 attempt），生成新键；
+- 键必须与副作用写入在同一事务中，或由下游服务原生支持幂等。
+
+<Example title="超时后的正确恢复路径">
+`draft_refund` 超时。系统先写入 `pending_action`，然后用同一个幂等键查询退款单状态：
+
+| 查询结果 | 处理 |
+| --- | --- |
+| 已成功 | 标记完成，不再重复调用 |
+| 不存在 | 允许一次有界重试（指数退避 + 抖动） |
+| 仍未知 | 标记 `needs_reconciliation`，通知人工/后台对账，不阻塞用户 |
+
+绝不能让模型看到“超时”后自行决定“再退一次”；模型可以建议重试，但最终由确定性恢复流程决定。
+</Example>
+
+## 重试、退避与熔断
+
+<AtomRef id="agt.harness.recovery.retry-lease" /> 的工程要点：
+
+- 只重试**可重试错误**：超时、429、5xx；业务拒绝（订单已取消）不重试；
+- 有界次数与总时长，使用指数退避加随机抖动，避免重试风暴；
+- 遵守 `Retry-After` 与服务端限流信号；
+- 连续失败触发熔断，快速降级，而不是继续拖垮依赖；
+- 每次重试仍消耗预算，重试次数应计入任务成本与终止条件。
+
+```python
+def with_retry(fn, *, attempts=3, base=0.4, cap=5.0, timeout=8.0):
+    deadline = time.monotonic() + timeout
+    for i in range(attempts):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("retry budget exhausted")
+        try:
+            return fn(timeout=remaining)
+        except RetryableError as e:
+            if i == attempts - 1:
+                raise
+            delay = min(cap, base * 2**i) * random.uniform(0.5, 1.2)
+            time.sleep(min(delay, max(0, deadline - time.monotonic())))
+```
+
+## 队列、租约与背压
+
+当流量超过处理能力时，继续接收只会让所有请求都变慢、超时、重试，形成雪崩。<AtomRef id="sys.inf.reliability" /> 的常规手段包括：
+
+- **队列**：削峰、重试、优先级（例如退款 > 一般咨询）；
+- **租约（lease）**：Worker 领取任务后有截止时间，失败可被其他 Worker 接管；需要 fencing token 防止旧 Worker 恢复后写入；
+- **背压**：队列长度、在途请求数或 token 预算达到阈值时拒绝新任务或降级为人工；
+- **隔离**：不同租户/任务类型使用独立并发池，避免大客户占满资源。
+
+<AtomRef id="app.product.architecture" /> 提醒把同步交互与异步任务分开：用户等待 2 秒内能完成的走同步/流式；需要多步、长时间或依赖人工的走异步任务，并通过事件/通知回到界面。
+
+## 优雅降级：每一层都要有“次优但可用”
+
+| 依赖故障 | 不可接受 | 可接受降级 |
+| --- | --- | --- |
+| 向量检索超时 | 整站 500 | 退回 BM25 结果，并标注证据可能不完整 |
+| 主模型限流 | 无限重试 | 切换到备用模型/排队，或返回可操作的人工入口 |
+| 订单工具不可用 | 编造订单状态 | 明确告知无法查询，提供稍后重试/人工入口 |
+| 审批服务不可用 | 自动放行 | 一律进入人工队列（fail closed） |
+| 记忆服务不可用 | 报错阻塞对话 | 使用当前会话上下文，不写入记忆 |
+
+降级不是“随便返回错误”，而是提前设计好的、可监控的次优路径。
+
+<Warning title="三个可靠性反模式">
+
+- **把所有组件超时都设成一样长。** 没有端到端预算，重试会叠加，尾延迟迅速失控。
+- **重试有副作用的调用。** 没幂等键就重试，等于主动制造重复退款/重复发信。
+- **队列无上限。** 背压缺失时，积压任务会消耗旧上下文、过期数据与更多成本，最后一起失败。
+
+</Warning>
+
+<Reflection>
+1. 一次工具超时为什么通常应视为“未知”而非“失败”？这对幂等键设计有什么要求？
+2. 目标任务 P95 为 15 秒，你会如何把预算分给排队、模型、工具与验证？哪一项超支时改为异步？
+3. 如果审批服务不可用，为什么应该 fail closed？有例外吗？
+</Reflection>
+
+<Exercise title="为退款流程画可靠性边界" level="进阶" time="30 分钟">
+Northstar 的 `draft_refund` 平均 1.2 秒、P99 6 秒，限额 100 美元以下自动、以上人工。请写出：
+
+- 端到端时间预算与超时设置；
+- 哪些调用可重试、哪些绝不自动重试；
+- 幂等键字段与存储位置；
+- 队列满、模型限流、审批服务宕机三种情况的降级路径；
+- 你会注入哪三个故障验证这些路径。
+</Exercise>
+
+<FurtherReading>
+- [模型 API、流式与成本](topic:app.product.api)：流式、弹性与成本。
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：检查点、幂等键、重试租约与未决动作。
+- [可靠性、容错与多租户](topic:sys.inf.reliability)：服务可靠性基础。
+- [应用架构与路由](topic:app.product.architecture)：分层、路由、缓存、降级与运行时。
+- [NIST SP 800-61r3](https://csrc.nist.gov/pubs/sp/800/61/r3/final)：事件响应与恢复参考。
+</FurtherReading>

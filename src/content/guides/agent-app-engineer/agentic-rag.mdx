@@ -1,0 +1,167 @@
+---
+title: Agentic RAG 与证据账本
+summary: 当单次检索无法解决多跳、比较或覆盖面问题时，用受控的多步检索与证据账本完成推理，同时避免循环、漂移与成本失控。
+updated: 2026-12-29
+atoms:
+  - app.rag.agentic
+  - app.rag.agentic.loop
+  - app.rag.agentic.multihop
+  - app.rag.agentic.orchestration
+  - agt.found.search
+  - agt.harness.loop
+  - app.rag.eval
+  - ev.eval.agent
+outcomes:
+  - 判断一个问题是否需要 Agentic RAG，还是单次检索/固定工作流足够
+  - 设计带证据账本、充分性检查与停止条件的多步检索
+  - 评估多跳检索的质量、引用与成本
+---
+
+<Insight>
+Agentic RAG 适合**一次检索无法回答**的问题，但它的核心不是“让模型多查几次”，而是用一个受控循环维护**问题分解、证据账本与停止条件**；否则只会更贵、更慢、更容易漂移。
+</Insight>
+
+## 什么时候需要多步检索
+
+<AtomRef id="app.rag.agentic" /> 总结了 Agentic RAG 的常见模式：路由、多跳、迭代检索、自适应查询与多代理编排。先判断问题类型：
+
+| 问题类型 | 例子 | 推荐 |
+| --- | --- | --- |
+| 单跳事实 | “标准退货多少天？” | 单次混合检索 + 引用 |
+| 多条件过滤 | “上海的 30 天内、非定制商品” | 结构化元数据/查询过滤，通常不需要循环 |
+| 多跳 | “A 政策提到的审批人，其权限由哪份文件规定？” | 受控多步检索 |
+| 比较/综合 | “两版政策的差异及其影响” | 固定工作流：分别检索 → 对齐 → 综合 |
+| 探索/覆盖 | “找出所有禁止退货的商品类别” | 迭代检索 + 覆盖检查 |
+| 数据计算 | “我过去 3 个月退了多少单？” | 工具/SQL，不要检索文档 |
+
+<AtomRef id="app.rag.agentic.multihop" /> 的关键是：第二跳的查询依赖第一跳的结果。不是简单多查几个近义词，而是“查到政策条款 → 条款引用另一份审批规则 → 再查审批规则”。
+
+## 一个受控的循环
+
+<AtomRef id="app.rag.agentic.loop" /> 把循环写成状态机，而不是自由对话：
+
+```mermaid
+flowchart TD
+  Q["原问题 + 任务状态"] --> P["分解子问题 / 首次查询"]
+  P --> R["检索（带权限与元数据过滤）"]
+  R --> L["写入证据账本"]
+  L --> S{"子问题是否都有证据？"}
+  S -->|"是，且无冲突"| A["综合回答 + 引用"]
+  S -->|"否，有明确缺口"| N["生成下一跳查询（≤预算）"]
+  N --> R
+  S -->|"证据冲突/预算耗尽"| E["部分回答或转人工"]
+  S -->|"无进展"| E
+```
+
+<AtomRef id="agt.harness.loop" /> 的预算与终止规则同样适用：
+
+- **最大轮数**：例如 3 轮，每轮最多 3 条查询；
+- **总检索/模型成本预算**：超过即返回已有证据与缺口说明；
+- **充分性检查**：按子问题逐项检查“有支持证据 / 无证据 / 冲突”；
+- **无进展检测**：相同查询不重复执行，新增证据为零则停止；
+- **冲突退出**：关键子问题证据冲突且无法用权威性/时效解决时升级。
+
+```python
+def run_agentic_rag(question, retriever, budget=3):
+    subqs = decompose(question)
+    ledger = EvidenceLedger()
+    for round in range(budget):
+        for q in next_queries(subqs, ledger):
+            for hit in retriever.search(q, filters=context.filters)[:5]:
+                ledger.add(subq=q, evidence=hit)
+        status = sufficiency_check(subqs, ledger)
+        if status.complete and not status.conflicts:
+            return synthesize(question, ledger)
+        if not status.progress or ledger.cost_exceeded:
+            break
+    return synthesize_partial(question, ledger)  # 标注缺口，或转人工
+```
+
+<AtomRef id="app.rag.agentic.orchestration" /> 提醒：如果多跳模式是固定的（例如每次都“政策→审批规则”），**用确定性工作流实现**比让模型自由规划更可靠；把 Agentic 循环留给真正需要动态决定下一跳的任务。
+
+## 证据账本：多跳任务的核心数据结构
+
+多步检索最容易出的问题是“证据越查越乱”：第二轮的结果与第一轮冲突，模型忘了出处，或者把不同问题的证据拼在一起。一个<Term term="证据账本" def="记录每个子问题、查询、检索结果、支持/冲突判断与来源版本的显式结构，用于多步检索的合成与审计。" atom="app.rag.grounded" /> 至少包含：
+
+```json
+{
+  "question": "企业客户退货是否必须经过财务审批？",
+  "subquestions": [
+    {"id": "sq1", "text": "企业客户退货政策", "status": "supported"},
+    {"id": "sq2", "text": "该政策引用的审批规则", "status": "supported"}
+  ],
+  "evidence": [
+    {
+      "id": "ev1", "subq": "sq1", "source": "returns-2026-12#3.4",
+      "quote": "企业客户退货超过 1000 元需引用审批规则 R-7……",
+      "status": "supports"
+    },
+    {
+      "id": "ev2", "subq": "sq2", "source": "approval-r7#2",
+      "quote": "R-7：财务经理需在发货前确认……",
+      "status": "supports"
+    }
+  ],
+  "open_gaps": [],
+  "conflicts": []
+}
+```
+
+合成阶段只允许使用账本中的证据，并要求每个声明映射到 `evidence.id`；这样评估可以逐条检查，而不是只看最终文本。
+
+## 评估：多跳、引用与成本一起看
+
+<AtomRef id="app.rag.eval" /> 与 <AtomRef id="ev.eval.agent" /> 建议：
+
+- **分解质量**：子问题是否覆盖原问题，是否遗漏关键条件；
+- **检索充分性**：每个子问题是否有证据、召回率如何；
+- **跳数效率**：平均查询轮数与每轮新增有效证据；
+- **引用与忠实性**：关键声明是否被账本证据支持；
+- **成本与延迟**：每成功回答的 token、检索与延迟；
+- **失败分类**：问题分解错、漏检索、证据冲突未处理、过度推断、循环未收敛。
+
+<Example title="Northstar 的一个多跳问题">
+用户问：“我这次退款为什么还要财务审批？”
+
+- 子问题 1：退款审批规则是什么？→ 检索到 `approval-policy#2.1`：超过 100 美元需财务审批。
+- 子问题 2：订单金额与退款类型？→ 工具查询得 129 美元。
+- 子问题 3：是否有例外？→ 检索 `approval-policy#2.1` 例外条款，确认不适用。
+
+证据账本把工具结果与政策证据分开记录；最终回答引用审批条款并给出金额。如果没有子问题 3，模型可能漏掉“企业客户例外”，给出错误结论。
+
+</Example>
+
+<Warning title="Agentic RAG 的四个失败模式">
+
+- **为简单问题启动循环。** 单跳问答也跑三轮，延迟与成本翻倍、噪声增加。
+- **查询漂移。** 下一跳改成模型感兴趣的旁支问题，偏离用户目标；需要子问题与账本约束。
+- **证据污染。** 把低可信来源或注入内容写入账本，后续合成持续引用。
+- **不检查充分性就回答。** 缺少一个子问题的证据仍给出确定结论；应部分回答或转人工。
+
+</Warning>
+
+<Reflection>
+1. 哪些问题适合确定性工作流实现多步检索，哪些必须让模型动态决定下一跳？
+2. 证据账本里为什么要把工具结果与文档证据分开记录？
+3. 如果多轮检索后仍缺少一个子问题的证据，你会怎样输出“部分回答”？怎样衡量它比强行回答更好？
+
+</Reflection>
+
+<Exercise title="设计一个多跳检索流程" level="进阶" time="30 分钟">
+为问题“我买的办公椅能否退货，退款多久到账？”设计 Agentic RAG：
+
+- 分解子问题，标出哪些需要文档检索、哪些需要工具查询；
+- 定义证据账本字段与充分性检查规则；
+- 设定轮数、查询数与成本预算，以及无进展退出条件；
+- 写两个失败样例（漏子问题、证据冲突）及预期输出；
+- 列出评估所用的三个指标。
+</Exercise>
+
+<FurtherReading>
+- [Agentic RAG](topic:app.rag.agentic)：循环、多跳、学习与编排。
+- [证据核验、引用与幻觉](topic:app.rag.grounded)：引用、冲突与拒答。
+- [检索与 RAG 评估](topic:app.rag.eval)：检索与生成评估。
+- [Agentic Retrieval-Augmented Generation: A Survey](https://arxiv.org/abs/2501.09136)：Agentic RAG 综述。
+- [Self-RAG](https://arxiv.org/abs/2310.11511)：按需检索与自我批评。
+- [MultiHop-RAG](https://arxiv.org/abs/2401.15391)：多跳检索基准。
+</FurtherReading>

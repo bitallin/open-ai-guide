@@ -151,4 +151,4 @@
 
 - 无结构问题
 
-> 本报告由 `node scripts/guide-report.mjs --write` 生成；逐页明细、组件计数与能力映射见 `output/guide-report.json`。
+> 本报告由 `node scripts/guide-report.mjs --role agent-harness-engineer --write` 生成；逐页明细、组件计数与能力映射见 `output/guide-report.json`。

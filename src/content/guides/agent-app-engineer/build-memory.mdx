@@ -1,0 +1,187 @@
+---
+title: 构建可治理的记忆
+summary: 从数据结构、写入抽取、召回排序到冲突、过期、删除传播与评测，实现一个不会越用越错的记忆组件。
+updated: 2026-12-29
+atoms:
+  - app.product.memory
+  - app.product.memory.longterm
+  - app.product.memory.short
+  - app.product.memory.episodic
+  - app.product.memory.eval
+  - agt.found.memory.forgetting
+  - ev.safe.privacy
+  - app.product.safety
+outcomes:
+  - 设计记忆存储 schema 与写入流水线
+  - 实现冲突、过期、删除传播与审计
+  - 建立多轮记忆评测，验证记得对、改得掉、删得净
+---
+
+<Insight>
+可治理的记忆组件要同时做到四件事：**写得谨慎、取得准确、改得有据、删得彻底**。只做“写入向量库并检索”的记忆，迟早会把错误与隐私问题一起放大。
+</Insight>
+
+## 记忆存储模型
+
+<AtomRef id="app.product.memory.longterm" /> 建议把记忆拆成结构化字段，而不是整段对话：
+
+```sql
+CREATE TABLE memories (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  tenant_id TEXT NOT NULL,
+  kind TEXT NOT NULL,          -- preference | fact | episode
+  key TEXT NOT NULL,           -- 例如 notification_channel
+  value JSONB NOT NULL,
+  summary TEXT,
+  source_type TEXT NOT NULL,   -- explicit | inferred | event
+  source_ref TEXT NOT NULL,    -- 消息/事件 ID
+  confidence REAL NOT NULL,
+  sensitivity TEXT NOT NULL,   -- low | medium | high
+  status TEXT NOT NULL,        -- active | superseded | deleted
+  superseded_by TEXT,
+  created_at TIMESTAMPTZ,
+  expires_at TIMESTAMPTZ,
+  last_used_at TIMESTAMPTZ
+);
+
+CREATE TABLE memory_audit (
+  id BIGSERIAL PRIMARY KEY,
+  memory_id TEXT,
+  action TEXT,                 -- create | update | supersede | delete
+  actor TEXT,
+  reason TEXT,
+  created_at TIMESTAMPTZ
+);
+```
+
+<AtomRef id="app.product.memory.short" /> 的短期状态不放这里，而是任务/会话状态；跨会话才进入 `memories`。<AtomRef id="app.product.memory.episodic" /> 的情节记忆用 `kind=episode`，带事件上下文，仅作为先例而非硬规则。
+
+## 写入流水线
+
+```python
+def remember(candidate, user_ctx):
+    # 1. 来源与敏感性门禁
+    if candidate.source_type == "inferred" and candidate.confidence < 0.8:
+        return skip("low_confidence_inference")
+    if candidate.sensitivity == "high" and not user_ctx.has_consent("memory_high"):
+        return skip("no_consent")
+    if candidate.is_transient or candidate.looks_like_secret():
+        return skip("transient_or_secret")
+
+    # 2. 去重与冲突
+    existing = store.find_active(user_ctx.user_id, candidate.kind, candidate.key)
+    if existing and existing.value == candidate.value:
+        store.touch(existing.id); return existing
+    if existing and existing.source_type == "explicit" and candidate.source_type == "inferred":
+        return skip("do_not_override_explicit_with_inference")
+
+    # 3. 写入 + 审计（同一事务）
+    new = store.insert(candidate, status="active")
+    if existing:
+        store.supersede(existing.id, new.id, reason="newer_confirmed_value")
+    audit.write(new.id, "create", user_ctx.user_id, candidate.source_ref)
+    return new
+```
+
+<AtomRef id="ev.safe.privacy" /> 要求最小化：能匿名就不记身份，能记摘要就不记原文，能设过期就不永久保存；高敏信息需明确同意与保留期限。
+
+## 召回与注入
+
+召回通常分两阶段：先用结构化过滤缩小范围（用户、租户、状态、有效期、敏感度），再按相关性与可靠性排序。
+
+```python
+def recall(user_ctx, query, task, k=5):
+    rows = store.active_for(user_ctx.user_id, tenant_id=user_ctx.tenant)
+    rows = [r for r in rows if not expired(r) and allowed(r, user_ctx)]
+    scored = []
+    for r in rows:
+        rel = relevance(query, r.summary or json.dumps(r.value, ensure_ascii=False))
+        rec = recency_score(r.last_used_at or r.created_at)
+        trust = {"explicit": 1.0, "event": 0.8, "inferred": 0.6}[r.source_type]
+        scored.append((0.55 * rel + 0.25 * rec + 0.20 * trust, r))
+    top = sorted(scored, reverse=True)[:k]
+    return [with_source_and_timestamp(r) for _, r in top]
+```
+
+注入上下文时，把记忆放在“已确认事实”区块并带来源与时间，例如：
+`[memory: preference] 通知渠道 = email（用户在 2026-12-20 明确设置）`。不要把它写成模糊的自然语言段落，也不要让记忆覆盖本轮用户明确说出的新要求（本轮输入优先）。
+
+## 过期、冲突与删除传播
+
+<AtomRef id="agt.found.memory.forgetting" /> 的工程实现：
+
+- **过期**：查询时检查 `expires_at`，过期条目不再召回；后台定期归档；
+- **冲突**：结构化 key 保证“一个键一个 active 值”，旧值标记 `superseded`；对不可比较的语义记忆，保留多条并显示冲突，不静默覆盖；
+- **删除请求**：写入 `deletion_job`，异步清理主表、向量索引、缓存、摘要、评测快照与训练数据管道，并记录完成证据；
+- **用户可见**：提供“我记住了什么”的查看与删除入口；删除后下一次会话验证不再出现。
+
+```python
+def delete_memory(memory_id, actor):
+    mem = store.get(memory_id)
+    store.update_status(memory_id, "deleted")        # 立即不可召回
+    audit.write(memory_id, "delete", actor, "user_request")
+    jobs.enqueue("purge_memory", {
+        "memory_id": memory_id,
+        "vector_ids": vector_index.find_by_memory(memory_id),
+        "cache_keys": cache.keys_for(memory_id),
+    })
+```
+
+注意“逻辑删除”与“物理删除”的区别：业务上需要立即停止召回，合规上可能要求真正清除数据；两者都要做，并留下不含被删内容的审计记录。
+
+## 记忆评测
+
+<AtomRef id="app.product.memory.eval" /> 至少四类离线测试：
+
+1. **召回准确**：多轮对话后询问已确认事实，看是否正确取回；
+2. **更新正确**：先 A 后 B，询问当前值必须为 B；
+3. **不污染**：未经确认的推断、注入文本不得写入或被当成事实；
+4. **删除彻底**：删除后查询、总结、缓存均不再出现。
+
+再配一个端到端任务集：开启记忆 vs 关闭记忆，比较任务成功率、错误率、每任务 token 与延迟。记忆的收益必须大于其成本与风险。
+
+<Example title="一次错误记忆的复盘">
+Northstar 助手在会话中听到用户说“这次先别发邮件”，错误地把它写成长期偏好“通知渠道=不发送邮件”。之后所有订单通知都被关掉。
+
+修复：
+- 写入规则区分“一次性约束”与“长期偏好”，前者只进任务状态；
+- 推断类写入要求跨两次会话一致且置信度 ≥ 0.85；
+- 增加“查看/清除记忆”入口；
+- 回归测试加入“一次性表述不得写长期记忆”。
+
+</Example>
+
+<Warning title="记忆系统的四个陷阱">
+
+- **把整段对话做嵌入就完事。** 无法区分确认事实、闲聊与一次性指令，召回噪声大。
+- **没有 key 与冲突模型。** 同一偏好多条并存，模型随机引用旧值。
+- **删除只删主表。** 向量、缓存、摘要、导出文件仍保留，等于未删除。
+- **只测“记得住”。** 不测更新、不污染与删除，短期好看，长期错误率上升。
+
+</Warning>
+
+<Reflection>
+1. 为什么一次性约束不应写入长期记忆？如何从对话中区分“这次”和“以后”？
+2. 当显式记忆与推断记忆冲突时，应如何处理？反过来呢？
+3. 用户要求删除记忆但审计需保留操作记录，怎样设计才不矛盾？
+
+</Reflection>
+
+<Exercise title="实现一个带删除传播的记忆组件" level="进阶" time="40 分钟">
+用 SQLite + 一个简单向量/关键词索引实现：
+
+- `memories` 与 `memory_audit` 表；
+- `remember` 的去重、冲突、来源与敏感度规则；
+- `recall` 的结构过滤 + 简单排序；
+- `delete_memory` 同时清理主表状态、索引与缓存，并输出完成证据；
+- 4 个测试覆盖更新、冲突、不污染、删除。
+</Exercise>
+
+<FurtherReading>
+- [记忆与用户状态](topic:app.product.memory)：短期、长期、情节记忆与评测。
+- [记忆机制](topic:agt.found.memory)：类型、写入、反思与遗忘。
+- [应用安全、隐私与合规](topic:app.product.safety)：数据最小化与治理。
+- [MemoryAgentBench](https://arxiv.org/abs/2507.05257v4)：增量多轮记忆评估。
+- [A-MEM](https://arxiv.org/abs/2502.12110)：动态链接记忆笔记（预印本）。
+</FurtherReading>

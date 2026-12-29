@@ -1,0 +1,147 @@
+---
+title: 提示优化与程序化提示
+summary: 把提示优化当作有训练/验证/测试划分的经验优化问题：理解自动提示搜索、DSPy/GEPA 思路、过拟合风险与上线门禁。
+updated: 2026-12-29
+atoms:
+  - app.prompt.optimization
+  - app.prompt.optimization.search
+  - app.prompt.optimization.dspy
+  - app.prompt.optimization.gepa
+  - app.prompt.optimization.eval
+  - ev.eval.stats
+  - ev.res.experiment
+outcomes:
+  - 判断何时值得使用自动提示优化
+  - 设计可防止过拟合的训练/验证/测试流程
+  - 把优化后的提示安全地接入版本与发布门禁
+---
+
+<Insight>
+提示优化是**在离散文本空间里做经验风险最小化**：目标函数是你选的评测指标，训练数据是你给的样本。它和训练模型一样会过拟合、会利用指标漏洞，也必须划分数据、报告区间并经过独立验证。
+</Insight>
+
+## 手动优化 vs 自动优化
+
+<AtomRef id="app.prompt.optimization" /> 的自动优化手段包括离散搜索、遗传/进化、文本梯度、反思式提示进化以及声明式程序编译（DSPy/GEPA）。它们适合：
+
+- 指标明确、可自动评估（分类、抽取、结构化输出、固定 rubric）；
+- 有 50–200+ 条带标注样本，可划分训练/验证/测试；
+- 优化的是指令/示例选择/少量提示结构，而不是整个产品；
+- 愿意承担优化运行成本与结果可解释性下降。
+
+不适合：
+
+- 没有可靠评估，或评估只有“看起来不错”；
+- 任务需要精细业务规则与合规审批（应先写确定性规则）；
+- 只有 10–20 条样本（会严重过拟合）；
+- 需要逐字控制法律/安全措辞。
+
+<AtomRef id="app.prompt.optimization.search" /> 的搜索/反思方法会在候选提示上反复试错，很容易针对评测集的措辞“打补丁”；<AtomRef id="app.prompt.optimization.dspy" /> 把 LLM 程序写成模块（签名 + 示例），再用优化器选示例/指令；<AtomRef id="app.prompt.optimization.gepa" /> 用反思与帕累托搜索改进多目标提示。理解它们的共同点比记 API 更重要：**都是在数据上搜索，都以指标为目标，都需要防过拟合**。
+
+## 数据划分与指标
+
+<AtomRef id="ev.res.experiment" /> 的最小纪律：
+
+```text
+train/dev   用于优化器搜索指令、选示例、调参数（60–70%）
+valid       用于选择候选/早停；可多轮使用但记录
+test        冻结，只用于最终评估与发布决策（20–30%）
+slice test  关键高风险切片，单独设硬门槛
+```
+
+如果数据太少，不要做自动优化；优先扩充标注与写确定性规则。
+
+## 一个最小自动优化流程
+
+```python
+def optimize_prompt(train, dev, test, metric, optimizer):
+    best = None
+    for step in range(8):
+        candidates = optimizer.propose(best, train_failures() if best else train)
+        scored = []
+        for c in candidates:
+            s = evaluate(c, dev, metric, trials=2)
+            scored.append((s.mean, s.lower_ci, c))
+        best = max(scored, key=lambda x: x[0])[0]
+        # 早停：连续两轮 dev 不再提升，或提升小于最小实用差异
+    test_result = evaluate(best, test, metric, trials=3)
+    return best, test_result   # 同时报告区间与切片
+```
+
+<AtomRef id="ev.eval.stats" /> 提醒：优化器看的是 dev 分数，最终必须报告 test 的区间与样本量；如果 test 提升很小或只在单个切片上，不能直接宣称成功。
+
+## 过拟合的信号
+
+- train/dev 分数接近满分，test 明显下降；
+- 提示里出现大量针对具体样本的硬编码句子（“如果用户说 X 则 Y”）；
+- 不同随机种子/数据切分下结果差异大；
+- 可读性变差，规则互相冲突，维护者无法解释为何有效；
+- 只优化了平均分，长尾/高风险切片退化。
+
+<Disclosure title="展开：一个 DSPy 风格的声明式程序长什么样？" hint="概念示例，不绑定具体版本 API">
+```python
+class ReturnAssessment(dspy.Signature):
+    """根据订单与政策片段判断退货资格，并引用了哪些条款。"""
+    order: dict = dspy.InputField(desc="订单状态、金额、天数")
+    evidence: list[str] = dspy.InputField(desc="政策片段与条款编号")
+    eligible: bool = dspy.OutputField()
+    reason_code: str = dspy.OutputField(desc="within_window|expired|...|insufficient_info")
+    citations: list[str] = dspy.OutputField(desc="支持结论的条款编号")
+
+program = dspy.ChainOfThought(ReturnAssessment)
+# 用训练集编译/优化示例与指令；用冻结测试集评估
+optimized = optimizer.compile(program, trainset=train, metric=task_metric)
+```
+声明式程序把“做什么”与“怎么做”分开，便于自动优化；但它依然需要业务规则校验与独立测试，不能替代确定性约束。
+</Disclosure>
+
+## 可维护性与安全边界
+
+自动优化出的提示往往更长、更神秘。上线前检查：
+
+- **安全不变量**未被优化掉（不能处理敏感数据、不能越过审批）；
+- 提示仍在预算内，且不破坏缓存前缀；
+- 明确版本与数据来源；保留优化报告（数据、指标、候选、测试结果）；
+- 关键业务规则用代码/校验器表达，不交给提示优化；
+- 模型升级后重新验证，别把旧模型的提示补丁永久保留。
+
+<Example title="一次“提升 8 个点”的消失">
+团队用 60 条数据自动优化提示，dev 从 0.72 升到 0.86；在 120 条冻结 test 上只从 0.74 升到 0.76（区间重叠）。查看差异：优化后的提示加入了大量针对 dev 样本的模式匹配。
+
+结论：不采用；把 dev 中发现的通用失败模式（如“日期格式需标准化”“金额单位统一为分”）写成 2 条清晰规则和 4 个示例，重新在 test 上评估，得到 +3pp 且可解释。
+
+</Example>
+
+<Warning title="提示优化的四个陷阱">
+
+- **把测试集交给优化器。** 指标会虚高，且再也无法知道真实泛化。
+- **只看平均分。** 优化器可能牺牲高风险切片换总体提升；关键切片要设硬约束。
+- **让优化器改安全规则。** 安全边界必须由代码与人工评审固定，不能成为搜索变量。
+- **保留不可解释的巨型提示。** 维护成本与模型升级风险高；能写成规则的不要靠神秘提示。
+
+</Warning>
+
+<Reflection>
+1. 什么情况下自动提示优化比手工迭代更划算？什么情况下它只是在浪费算力？
+2. 如果优化后的提示在 test 上只提升 2pp 且区间跨 0，你会怎么决策？
+3. 怎样把安全与合规约束从“可优化文本”里拿出来，放到不可变代码中？
+
+</Reflection>
+
+<Exercise title="设计一次提示优化实验" level="进阶" time="35 分钟">
+选一个有 80+ 标注样本的任务（或构造），设计：
+
+- train/dev/test 划分与防泄漏规则；
+- 指标（总体 + 两个关键切片）与最小实用提升；
+- 一个手工基线 vs 一个自动优化基线；
+- 如何检测过拟合与安全回归；
+- 决策表：什么结果采用、什么结果放弃、什么结果需要更多数据。
+</Exercise>
+
+<FurtherReading>
+- [提示优化与自动提示](topic:app.prompt.optimization)：搜索、DSPy、文本梯度、评估与 GEPA。
+- [评估理论](topic:ev.eval.theory)：指标与构念效度。
+- [统计显著性与不确定性](topic:ev.eval.stats)：区间与样本量。
+- [DSPy](https://arxiv.org/abs/2310.03714)：声明式 LM 程序与编译。
+- [GEPA](https://arxiv.org/abs/2507.19457v2)：反思式提示进化（预印本）。
+</FurtherReading>

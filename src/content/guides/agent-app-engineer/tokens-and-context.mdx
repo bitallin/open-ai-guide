@@ -1,0 +1,158 @@
+---
+title: Token、上下文窗口与成本直觉
+summary: 用预算公式理解输入、输出、缓存与长上下文的成本，学会为一次模型调用分配上下文并避免位置与噪声陷阱。
+updated: 2026-12-29
+atoms:
+  - app.prompt.context
+  - app.prompt.context.window
+  - app.prompt.context.position
+  - app.prompt.context.compression
+  - agt.harness.context
+  - app.product.api
+  - sys.inf.serving
+outcomes:
+  - 计算一次调用的输入预算、输出预留与成本
+  - 解释长上下文为什么不一定优于检索
+  - 设计一个按优先级分配上下文的方案
+---
+
+<Insight>
+上下文窗口是**有上限、按 token 计费、且利用率随长度下降**的工作台。工程上应把它当作预算来分配，而不是当作仓库来堆放。
+</Insight>
+
+## 先算清三笔账：窗口、预算与费用
+
+一次模型调用有三个容易混淆的约束：
+
+1. **上下文窗口** $W$：单次请求中模型能看到的输入与输出 token 总数上限。
+2. **可用输入预算** $B_{\text{in}}$：扣除输出预留与安全余量后的输入空间：
+
+$$
+B_{\text{in}} = W - R_{\text{out}} - E_{\text{margin}}
+$$
+
+其中 $R_{\text{out}}$ 是希望模型最多生成的 token，$E_{\text{margin}}$ 覆盖 tokenizer 误差、工具 schema 变化与重试。
+
+3. **费用**：通常按输入、输出（以及缓存命中/未命中）分别计价：
+
+$$
+C_{\text{call}} = p_{\text{in}} \cdot n_{\text{in,uncached}} + p_{\text{cache}} \cdot n_{\text{in,cached}} + p_{\text{out}} \cdot n_{\text{out}}
+$$
+
+实际账单还包含重试、多步调用、检索与工具费用，计算“每任务成本”时必须全部计入。
+
+<Example title="一个 32K 窗口的预算表">
+假设窗口 32,000 token，希望最多输出 2,000 token，留 2,000 余量，则 $B_{\text{in}} = 28{,}000$。
+
+| 区块 | 预算 | 理由 |
+| --- | ---: | --- |
+| 系统规则与输出契约 | 1,500 | 稳定、不可丢，利于缓存 |
+| 工具定义 | 3,000 | 只加载当前任务可用工具 |
+| 当前任务状态 | 1,000 | 目标、已确认事实、未决动作 |
+| 检索证据 | 10,000 | 3–6 段高相关片段，带来源 |
+| 历史摘要 | 4,000 | 滚动摘要，保留关键时刻与出处 |
+| 长期记忆 | 2,000 | 只取与当前任务相关的条目 |
+| 余量 | 6,500 | 工具返回变长、重试与误差 |
+
+如果检索证据需要 14,000，必须从低优先级区块腾出空间，或把部分证据外置为可查询工件，而不是挤占输出预留。
+</Example>
+
+## 为什么“窗口够大”仍然需要检索
+
+<AtomRef id="app.prompt.context.position" /> 指出：模型对长上下文中间部分的信息利用较弱（Lost in the Middle），而 <AtomRef id="agt.found.limits" /> 与 [Context Rot](https://research.trychroma.com/context-rot) 报告进一步显示：输入变长、重复或含噪声时，模型定位与推理关键信息的能力会下降。
+
+长上下文与 RAG 不是二选一，而是不同的成本结构：
+
+| 维度 | 全量长上下文 | 检索后放入 | 混合（检索 + 长文按需读取） |
+| --- | --- | --- | --- |
+| 覆盖面 | 全，但噪声多 | 依赖召回，可能漏 | 先定位再展开 |
+| 单次成本 | 高，随输入线性增长 | 低 | 可控 |
+| 延迟 | 通常更高 | 更低 | 中等 |
+| 新鲜度/权限 | 需自己塞入最新且有权内容 | 索引时处理 | 索引 + 工具读取 |
+| 失败模式 | 位置效应、忽略关键段 | 漏召回、切块割裂 | 路由与停止条件复杂 |
+
+一个务实策略是：**默认检索，长文档按需展开**。先把文档的元数据、摘要与小片段放进上下文，模型需要时再调用 `read_section` 之类的工具读取全文；这既节省 token，也符合人类查阅资料的方式。
+
+<AtomRef id="app.prompt.context.compression" /> 把压缩分为四类：
+
+- **裁剪**：删掉与当前目标无关的整块内容；
+- **摘要**：把长历史压成短文本，但要保留精确事实（金额、ID、日期、来源）的原样；
+- **结构化**：把自由文本转为字段或表格（例如把 20 条工具返回变成 5 行状态表）；
+- **外置**：把大对象放入工件存储，上下文只留指针、摘要与版本号。
+
+## 一个最小预算器
+
+```python
+def plan_context(limit, sections):
+    # sections: list of dict(name, tokens, priority, kind)
+    fixed = [s for s in sections if s["kind"] == "fixed"]
+    used = sum(s["tokens"] for s in fixed)
+    if used > limit:
+        raise ValueError(f"fixed context {used} exceeds limit {limit}")
+
+    packed, dropped, remaining = list(fixed), [], limit - used
+    for s in sorted(sections, key=lambda x: x["priority"], reverse=True):
+        if s["kind"] == "fixed":
+            continue
+        if s["tokens"] <= remaining:
+            packed.append(s); remaining -= s["tokens"]
+        elif s["kind"] == "elastic":
+            stub = {"name": s["name"], "tokens": s["stub_tokens"], "kind": "stub"}
+            if stub["tokens"] <= remaining:
+                packed.append(stub); remaining -= stub["tokens"]
+                dropped.append((s["name"], "externalized"))
+            else:
+                dropped.append((s["name"], "omitted"))
+        else:
+            dropped.append((s["name"], "omitted"))
+    return packed, dropped, remaining
+```
+
+这段代码的重点不是实现，而是三个设计决定：**固定层超预算直接失败**（不静默丢安全规则）、**弹性层可外置**、**每次丢弃都留下原因**，供监控与归因使用。
+
+## 成本直觉：便宜的单步不等于便宜的任务
+
+<AtomRef id="app.product.api" /> 提醒必须把 token 价格放回完整任务链路。举例（数字仅为教学示意）：
+
+- 模型 A 单次输入/输出便宜 40%，但平均需要 4.2 步、成功率 78%；
+- 模型 B 贵 30%，平均 2.1 步、成功率 86%；
+- 用“每成功任务成本”比较：
+
+$$
+\text{CPTS} = \frac{\text{全部调用、检索、工具与人工成本}}{\text{成功任务数}}
+$$
+
+模型 A 的“便宜”可能被更多步数与失败重试完全吃掉。相反，一个更贵但一次成功率高的模型，或一个能省掉两轮调用的好检索，往往更经济。
+
+缓存会改变成本结构：稳定的系统指令、工具定义与长文档前缀命中缓存后，边际输入成本下降；但如果前缀频繁变化（例如把当前时间或随机 ID 放最前），缓存命中率会暴跌。把**稳定内容放前、动态内容放后**，既是提示设计，也是成本设计。
+
+<Warning title="三个与 token 有关的陷阱">
+
+- **按字符数估 token。** 中文、代码、JSON、不同 tokenizer 的差异很大，生产必须用对应模型的 tokenizer 或保守上界。
+- **忽略输出与重试。** 上下文预算只算输入、不预留输出，工具返回变长时会触发截断或报错。
+- **把摘要当无损压缩。** 摘要很容易丢掉条件、否定与精确数字；金额、日期、订单号、政策版本应保留原文或结构化字段，并通过回归测试验证。
+
+</Warning>
+
+<Reflection>
+1. 当检索结果超过预算时，你会先压缩历史、减少工具定义，还是外置证据？依据是什么？
+2. 为什么把“当前时间”放在系统提示最前面可能损害缓存收益？你会如何组织稳定与动态区块？
+3. 用每成功成本比较两个模型时，需要控制哪些变量才公平？
+</Reflection>
+
+<Exercise title="为 Northstar 做一张上下文预算表" level="入门" time="25 分钟">
+Northstar 的退货判断需要：系统规则、5 个工具定义、当前订单摘要、3–8 条政策片段、最近 10 轮对话、用户长期偏好与输出 schema。给定 24K 窗口、最多 1.5K 输出、1K 余量：
+
+- 分配各区块预算，标出固定/弹性；
+- 超预算时的压缩或外置顺序；
+- 哪三个事实绝不能被摘要丢失；
+- 你会用什么测试验证压缩没有伤害成功率。
+</Exercise>
+
+<FurtherReading>
+- [上下文工程](topic:app.prompt.context)：窗口、位置效应、压缩与长上下文取舍。
+- [上下文管理、压缩与工件](topic:agt.harness.context)：预算、压缩、工件与跨会话交接。
+- [模型 API、流式与成本](topic:app.product.api)：计费、流式、事件与弹性。
+- [Lost in the Middle](https://arxiv.org/abs/2307.03172)：位置效应。
+- [Context Rot](https://research.trychroma.com/context-rot)：长输入的利用退化。
+</FurtherReading>

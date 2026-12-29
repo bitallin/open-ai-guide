@@ -1,0 +1,166 @@
+---
+title: 构建发布门禁与灰度
+summary: 把提示、模型、工具、索引的每次变更接入离线回归、影子流量、金丝雀、护栏指标与可回滚发布流程。
+updated: 2026-12-29
+atoms:
+  - app.product.eval
+  - app.product.eval.gates
+  - app.product.eval.online
+  - agt.infra.deployment
+  - agt.infra.deployment.rollout
+  - agt.infra.deployment.slo
+  - app.product.delivery
+outcomes:
+  - 设计一条包含离线门禁、影子与金丝雀的发布流水线
+  - 定义护栏指标、回滚条件与版本冻结
+  - 防止多组件变更混杂导致无法归因
+---
+
+<Insight>
+Agent 应用的发布不是“部署代码”一次动作，而是**提示、模型、工具、索引与策略的组合变更**。没有版本化与灰度，你既不能证明变更有效，也不能在 10 分钟内止损。
+</Insight>
+
+## 五类变更，一个版本包
+
+<AtomRef id="app.product.eval.gates" /> 的发布门禁首先要求可复现的版本标识：
+
+```yaml
+release: northstar-agent-2026.12.29-3
+components:
+  app_code: git:9f2c1a7
+  prompt: return-v7
+  model: vendor-x-2026-09
+  tools: [get_order@v3, draft_refund@v2, search_policy@v1]
+  index_snapshot: policies-2026-12-28
+  policy_rules: refund-rules-2026-12-01
+```
+
+任何组件变化都生成新的 release，并记录到每条 trace。不要把“只改了一个提示”当作不需要发布评审的例外——提示变化可以改变工具调用与安全行为。
+
+## 流水线：离线 → 影子 → 金丝雀 → 全量
+
+```mermaid
+flowchart LR
+  C["提交变更"] --> V["版本打包 + 静态检查"]
+  V --> O["离线回归：任务集 x 多次"]
+  O --> G{"门禁通过？"}
+  G -->|否| R["阻止 / 回到开发"]
+  G -->|是| S["影子流量：只观察不对外"]
+  S --> K["5% 金丝雀"]
+  K --> M{"护栏指标正常？"}
+  M -->|否| RB["自动回滚"]
+  M -->|是| P["25% → 100%"]
+  P --> MON["持续监控与抽检"]
+```
+
+<AtomRef id="agt.infra.deployment.rollout" /> 的灰度控制要绑定业务维度（租户、地区、任务类型），避免只在随机用户上试导致高风险切片永远没覆盖。
+
+### 离线门禁
+
+设置“硬门槛 + 软门槛”：
+
+- **硬门槛**：安全不变量（越权/重复副作用为 0）、关键切片不低于基线、格式合法率、禁止回归的已知缺陷；
+- **软门槛**：整体成功率、成本、延迟；允许小幅波动，但需记录原因与人工批准；
+- **统计意识**：样本量小时不要被 +2 个点说服；用配对比较与区间判断。
+
+### 影子流量
+
+<AtomRef id="app.product.eval.online" /> 的影子模式把真实输入复制给新版本运行，但不影响用户、不执行副作用（或写 dry-run 状态）：
+
+- 比较新旧版本的判断差异，抽样人工审核；
+- 验证工具调用计划是否合理、是否触发审批；
+- 发现新版本在真实分布上的异常，而不冒实际风险。
+
+影子不能完全替代在线：真实用户反馈、延迟与副作用路径只有在灰度中才能验证。
+
+### 金丝雀与护栏指标
+
+<AtomRef id="agt.infra.deployment.slo" />：定义护栏（guardrail）与目标（SLO）：
+
+| 指标 | 护栏阈值（示意） | 触发动作 |
+| --- | --- | --- |
+| 任务成功率（滚动 15 分钟） | 低于基线 5 个百分点 | 暂停放量 |
+| 越权/未授权动作 | > 0 | 立即回滚并告警 |
+| 重复退款/重复副作用 | > 0 | 立即暂停并人工对账 |
+| P95 首次响应 | > 2.5 秒 | 暂停放量，查延迟 |
+| 每成功成本 | > 预算 130% | 暂停放量 |
+| 人工接管率 | 超出基线 +10pp | 暂停并检查 |
+
+护栏指标必须由**后端事件与审计**计算，而不是只看用户“点赞”。
+
+## 回滚：不仅回滚代码
+
+<AtomRef id="app.product.delivery" />：回滚要同时处理五类状态：
+
+1. **流量**：切回上一版本 release 的权重；
+2. **提示/模型**：恢复旧版本组合；
+3. **索引**：回到旧快照（如果新索引有问题）；
+4. **未完成任务**：按任务状态决定继续用旧版本、人工接管或对账；
+5. **副作用**：已执行的写操作不能“回滚软件”，需要业务补偿/撤销流程。
+
+```python
+def rollback(release_id, reason):
+    release = releases.get(release_id)
+    previous = release.previous_stable
+    traffic.switch(previous.id, drain_seconds=30)
+    tasks_with_new_release_running().forEach(t => mark_needs_review(t, reason))
+    audit.record("rollback", release_id, previous.id, reason)
+    alert.notify("rollback_completed", release_id, reason)
+```
+
+回滚演练至少每季度做一次；没演练过的回滚不能算可用。
+
+## 多组件变更的归因
+
+一次发布里同时改提示与模型，会让线上差异无法归因。控制方法：
+
+- 一次发布只做一类变更，或明确声明组合并准备消融；
+- 对组合变更，先在离线任务集做 2×2 对照（旧提示/新提示 × 旧模型/新模型）；
+- 线上通过影子或分层灰度分别观察；
+- 记录每个组件的版本标签，支持按版本切片。
+
+<Example title="一次“新模型 + 新提示”的灰度">
+团队同时升级模型与提示，离线整体 +4pp，但成本 +25%。他们先拆开在离线做 2×2：
+
+- 仅换模型：+5pp，成本 +20%；
+- 仅换提示：−1pp，成本 +2%；
+- 两者一起：+4pp，成本 +25%。
+
+结论：新提示没有增益，先只上模型并谈价格/缓存优化；避免把失败组合直接推全量。
+
+</Example>
+
+<Warning title="发布流程的四个陷阱">
+
+- **只对最终回答看指标。** 副作用、延迟、成本、人工接管同样是护栏；审计事件必须进入发布决策。
+- **灰度只随机分桶。** 高风险/长尾切片占比小，可能在 5% 流量里样本不足；按任务类型/租户分层灰度。
+- **回滚只回代码。** 索引、提示、未完成任务与副作用没有处理，问题会继续。
+- **无版本标签的 trace。** 出问题后无法判断是哪个组件；版本包必须贯穿日志与评测。
+
+</Warning>
+
+<Reflection>
+1. 哪些变更必须走完整门禁，哪些可以走快速通道？快速通道的最低安全要求是什么？
+2. 影子流量能发现什么问题，不能发现什么问题？为什么还要金丝雀？
+3. 如果回滚后仍有用户受影响，你会如何设计补偿与沟通？
+
+</Reflection>
+
+<Exercise title="写一份发布计划" level="进阶" time="35 分钟">
+为一个“新增退款工具 + 提示 v8 + 索引快照更新”的发布写计划：
+
+- release 版本包应包含哪些组件与哈希；
+- 离线门禁的硬/软指标与阈值；
+- 影子阶段观察什么、如何抽样；
+- 5% 金丝雀的护栏与自动回滚触发条件；
+- 回滚时索引、未完成任务与已执行副作用的处理；
+- 一个 2×2 归因实验设计，防止多组件混杂。
+</Exercise>
+
+<FurtherReading>
+- [应用评估与质量门禁](topic:app.product.eval)：数据集、裁判、门禁与在线评估。
+- [平台部署与运维](topic:agt.infra.deployment)：SLO、发布与灾备。
+- [需求、交付与体验](topic:app.product.delivery)：迭代、运营与可观测。
+- [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/)：护栏与发布。
+- [NIST AI RMF](https://www.nist.gov/itl/ai-risk-management-framework)：风险管理与治理框架。
+</FurtherReading>

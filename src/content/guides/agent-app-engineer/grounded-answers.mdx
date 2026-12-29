@@ -1,0 +1,151 @@
+---
+title: 有据可查：引用、冲突与拒答
+summary: 让每个关键声明都能回到证据：设计引用粒度、声明核验、冲突与版本处理、信息不足时的拒答与部分回答。
+updated: 2026-12-29
+atoms:
+  - app.rag.grounded
+  - app.rag.grounded.citation
+  - app.rag.grounded.verify
+  - app.rag.grounded.conflict
+  - app.rag.grounded.halluc
+  - ev.eval.generation
+  - core.reasoning.verifier
+  - core.reasoning.limits
+outcomes:
+  - 区分答案正确性与有据性，并用指标分别衡量
+  - 设计可核验的引用格式与声明级验证流程
+  - 处理证据冲突、过期与不足，给出可信的拒答或部分回答
+---
+
+<Insight>
+有据可查不是“在回答后面贴几个链接”，而是**每个关键声明都能找到支持它的原文片段，且证据的版本、权限与冲突关系是清楚的**。流畅但无据的回答，在审计与高风险场景中等于错误。
+</Insight>
+
+## 正确性、忠实性与引用
+
+<AtomRef id="app.rag.grounded" /> 把“有据”拆成三个可分开评估的维度：
+
+- **事实正确性**：答案是否符合真实世界/数据库；
+- **忠实性（faithfulness）**：答案中的声明是否由给定证据支持，而非模型参数记忆补充；
+- **引用质量**：引用是否指向真正支持该声明的片段，粒度是否足以核验。
+
+一个答案可能“碰巧正确但引用错”“引用对但结论过度推断”“引用覆盖了部分声明、其余部分是编造”。因此评测要分别看：
+
+| 指标 | 定义 | 常见问题 |
+| --- | --- | --- |
+| 引用精确率 | 引用的片段确实支持对应声明的比例 | 引用装饰、张冠李戴 |
+| 引用覆盖率 | 关键声明中有引用的比例 | 核心结论无出处 |
+| 忠实性 | 声明可由证据蕴含/支持的比例 | 过度概括、遗漏条件 |
+| 拒答正确率 | 证据不足时正确拒答/转人 | 编造或过度自信 |
+
+<AtomRef id="ev.eval.generation" /> 提醒：生成质量还包括有用性、完整性与格式；但高风险任务应优先保证忠实性，再优化表达。
+
+## 引用粒度与格式
+
+<AtomRef id="app.rag.grounded.citation" /> 的核心是让读者与程序都能核对：
+
+- **声明级而非整段级**：一句结论对应 1–2 个片段；不要整篇末尾统一放 5 个来源；
+- **定位到片段/章节**：`policy-2026-12#3.2` 比“官方文档”有用；
+- **保留原文摘录**：对关键数字、条件与否定句，引用中保留原句；
+- **区分来源类型**：官方政策 > 内部手册 > 用户说法 > 模型推断；
+- **结构化输出**：让模型输出 `claims: [{text, evidence_ids}]`，再由程序渲染引用，减少“引用与句子对不上”。
+
+```json
+{
+  "answer": "该订单在 30 天退货窗口内，可申请退货；但退款金额超过 100 美元，需要人工审批。",
+  "claims": [
+    {"text": "订单在 30 天退货窗口内", "evidence_ids": ["returns-2026-12#3.2"]},
+    {"text": "退款超过 100 美元需要审批", "evidence_ids": ["approval-policy#2.1"]}
+  ],
+  "insufficient": false
+}
+```
+
+## 声明核验：生成之后的第二道关
+
+<AtomRef id="core.reasoning.verifier" /> 与 <AtomRef id="app.rag.grounded.verify" /> 建议把“生成”和“核验”分开：
+
+```python
+def verify_claims(answer, evidence):
+    claims = extract_claims(answer)              # 句级或声明级拆分
+    results = []
+    for claim in claims:
+        support = best_support(claim, evidence)  # 检索/匹配原文
+        verdict = judge_support(claim, support)  # 支持 / 部分支持 / 不支持
+        results.append((claim, verdict))
+    return results
+
+def gate(answer, results, policy):
+    unsupported = [c for c, v in results if v == "unsupported"]
+    if unsupported and policy == "strict":
+        return refuse_or_escalate(unsupported)
+    if unsupported:
+        return add_uncertainty_notice(answer, unsupported)
+    return answer
+```
+
+核验器可以是规则 + 引用切片的精确匹配（数字/日期），也可以是小模型或人工抽检。关键是**核验对象是声明对证据的关系**，不是让同一个模型“再检查一遍自己写得对不对”。独立验证器、原文匹配与人工校准更可靠。
+
+<AtomRef id="core.reasoning.limits" /> 提醒：模型可能生成看似合理但证据不支持的推断，尤其是跨条款组合。对“组合规则”类问题（如两个政策叠加），需要把规则显式化或由人复核。
+
+## 冲突、过期与地区差异
+
+<AtomRef id="app.rag.grounded.conflict" />：真实知识库很少完全一致。处理顺序可以是：
+
+1. **过滤无效证据**：过期、草稿、无权限、地区不匹配；
+2. **优先级规则**：官方最新政策 > 官方旧政策 > 内部解读 > 用户转述；
+3. **检测冲突**：同一问题存在互相矛盾的片段时，不要静默选择；输出冲突摘要并请求确认；
+4. **时效标注**：明确回答基于哪个版本/生效日期；若无法确认当前有效版本，转人工；
+5. **审计**：记录采用了哪条证据、为什么，便于事后复盘。
+
+<Example title="冲突不是错误，掩盖冲突才是">
+用户问“退货期限多久”。系统检索到：
+- `returns-2026-12#3.2`：标准办公家具 30 天；
+- `returns-2024-06#2.1`：标准家具 14 天（已于 2026-12-01 失效）。
+
+正确流程：元数据过滤掉失效版本 → 只向模型提供 2026-12 版 → 回答 30 天并注明版本。如果两个版本都有效但适用地区不同，则进入冲突处理：先问清用户所在地区，或并列说明差异，而不是让模型随便选一个。
+
+</Example>
+
+## 拒答与部分回答：把“不知道”设计成产品能力
+
+<AtomRef id="app.rag.grounded.halluc" /> 强调：模型面对缺失证据时倾向于补全。系统需要明确的输出状态：
+
+- **完全拒答**：无相关证据或风险过高 → “我找不到支持这一结论的政策依据，已为你转人工”；
+- **部分回答**：能回答一部分 → 明确已确认与未确认的部分，不把猜测混进确定语气；
+- **追问**：缺少关键条件（地区、订单类型）→ 先问一个最小问题；
+- **引用不足**：有答案但证据弱 → 标注“基于 X 版本，建议核实”。
+
+拒答率不是越低越好：把该拒答的答了，短期提升“解决率”，长期增加错误与合规风险。评估时应把**错误回答的代价**纳入，而不是只追求少拒答。
+
+<Warning title="“引用装饰”的四个信号">
+
+- **引用与声明无关**：链接存在，但原文不支持结论；
+- **把来源当结论**：引用一篇泛泛介绍，却给出具体数字；
+- **过度推断**：原文说“通常 30 天”，回答成“一定可以退”；
+- **隐藏冲突**：检索到不同版本，只展示支持结论的一条。
+
+</Warning>
+
+<Reflection>
+1. 为什么“答案正确”不能替代“忠实性”评估？举一个两者分离的例子。
+2. 如果引用正确但结论过度概括，核验流程应在哪一步拦住它？
+3. 哪些场景应选择部分回答而不是完全拒答？如何向用户表达不确定性？
+
+</Reflection>
+
+<Exercise title="给一个答案做声明级核验" level="进阶" time="30 分钟">
+写一个 3–4 句的政策回答（可基于你熟悉的规则），为每句标注支持它的证据片段 ID。然后：
+
+- 找出至少一个“过度推断”或缺少条件的句子并改写；
+- 写出引用精确率与覆盖率的计算方式；
+- 设计一个证据冲突样例（新旧政策或地区差异），给出系统应输出的结构与话术。
+</Exercise>
+
+<FurtherReading>
+- [证据核验、引用与幻觉](topic:app.rag.grounded)：引用、核验、冲突与幻觉。
+- [生成质量评估](topic:ev.eval.generation)：忠实性、事实性与有用性。
+- [验证器与自我修正](topic:core.reasoning.verifier)：外部验证与反馈。
+- [RAGTruth](https://arxiv.org/abs/2401.00396)：RAG 幻觉语料与评估。
+- [RAGChecker](https://arxiv.org/abs/2408.08067)：声明级检索与生成诊断。
+</FurtherReading>

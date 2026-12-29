@@ -1,0 +1,198 @@
+---
+title: 从零搭一条可评估的 RAG 管线
+summary: 用清晰接口把摄取、分块、索引、检索、重排、证据包与生成串起来，保留更新、权限与逐层评估能力。
+updated: 2026-12-29
+atoms:
+  - app.rag.arch
+  - app.rag.index
+  - app.rag.hybrid
+  - app.rag.rerank
+  - app.rag.grounded
+  - app.rag.production
+  - app.rag.eval
+outcomes:
+  - 定义 RAG 各阶段最小接口与数据结构
+  - 实现可增量更新、带权限过滤的最小管线
+  - 为每一层建立可定位失败的评估
+---
+
+<Insight>
+一条可评估的 RAG 管线不是“一个向量库 + 一个提示”，而是**若干可替换、可单独测量的阶段**：先保证数据与元数据正确，再优化召回与排序，最后约束生成与证据。
+</Insight>
+
+## 最小接口设计
+
+```python
+from dataclasses import dataclass, field
+
+@dataclass
+class Chunk:
+    id: str
+    doc_id: str
+    version: str
+    text: str
+    section: str
+    metadata: dict          # tenant, acl, effective_from/to, region...
+    embedding: list[float] | None = None
+
+@dataclass
+class Evidence:
+    chunk: Chunk
+    score: float
+    source: str             # 可核验 URI
+
+class Pipeline:
+    def __init__(self, stores, retriever, reranker, generator):
+        self.stores = stores
+        self.retriever = retriever
+        self.reranker = reranker
+        self.generator = generator
+
+    def answer(self, query, ctx):
+        candidates = self.retriever.search(query, ctx)       # 含过滤
+        ranked = self.reranker.rerank(query, candidates, k=5)
+        evidence = build_evidence_pack(ranked, ctx)
+        return self.generator.answer(query, evidence, ctx)
+```
+
+接口分离带来三个好处：可以替换单个组件；可以冻结其他组件只测一个变化；线上每步都能记录 trace。
+
+## 第一步：摄取与索引
+
+<AtomRef id="app.rag.index" /> 从文档模型开始：
+
+```python
+def ingest(doc, store, parser, splitter):
+    parsed = parser.parse(doc.uri, version=doc.version)    # 保留结构
+    chunks = splitter.split(parsed, max_tokens=600, overlap=60)
+    for c in chunks:
+        c.metadata.update({
+            "tenant": doc.tenant, "acl": doc.acl,
+            "effective_from": doc.effective_from,
+            "effective_to": doc.effective_to,
+        })
+    store.upsert(chunks)                 # 同时写词法与向量索引
+    store.mark_superseded(doc.doc_id, keep_versions=[doc.version])
+    return len(chunks)
+
+def delete_doc(doc_id, store):
+    store.tombstone(doc_id)              # 主索引立即停止返回
+    store.enqueue_purge(doc_id)          # 异步清理向量/缓存/摘要
+```
+
+摄取的验收不是“跑完不报错”，而是：
+
+- 条目数、空块率、平均块长分布合理；
+- 抽样检查表格/标题/页码是否保留；
+- 每条块有完整元数据与稳定 ID；
+- 更新与删除后，旧版本不再被检索到。
+
+## 第二步：检索与重排
+
+<AtomRef id="app.rag.hybrid" /> 的最小实现是词法 + 向量 + RRF：
+
+```python
+def rrf(rank_lists, k=60):
+    scores = {}
+    for ranks in rank_lists:
+        for pos, item in enumerate(ranks, start=1):
+            scores[item.id] = scores.get(item.id, 0.0) + 1.0 / (k + pos)
+    return sorted(scores.items(), key=lambda x: x[1], reverse=True)
+
+def search(query, ctx, k=30):
+    lexical = bm25(query, filters=ctx.filters, limit=50)
+    dense = vector(query, filters=ctx.filters, limit=50)
+    fused = [cid for cid, _ in rrf([lexical, dense])][:k]
+    # 权限与时间在召回阶段已作为 filters 传入，这里不做事后删除
+    return hydrate(fused)
+```
+
+<AtomRef id="app.rag.rerank" /> 的重排器输入 `(query, candidate)` 输出分数；小规模可用交叉编码器，复杂条件可用受控 LLM 重排。重排后做去重与多样性选择，保留来源、版本与分数。
+
+## 第三步：证据包与生成
+
+<AtomRef id="app.rag.grounded" /> 强调证据包要能被程序与模型共同理解：
+
+```json
+{
+  "query": "办公椅退货运费谁承担？",
+  "evidence": [
+    {"id": "returns-2026-12#4.1", "title": "退货政策", "version": "2026-12",
+     "effective_from": "2026-12-01", "text": "……", "score": 0.91,
+     "source": "internal://policies/returns/2026-12#4.1"}
+  ],
+  "conflicts": [],
+  "coverage": {"sufficient": true, "missing": []}
+}
+```
+
+生成器只看到必要的证据与输出契约，输出结构化声明 + 引用 ID；程序再渲染最终回复。这样非法引用、无据声明更容易被发现，也便于 A/B 测试不同提示。
+
+## 第四步：逐层评估
+
+<AtomRef id="app.rag.eval" /> 的评估要按层拆开：
+
+| 层 | 最小指标 | 输入 |
+| --- | --- | --- |
+| 解析/分块 | 抽样准确率、空块率、章节保留率 | 源文档 + 块 |
+| 检索 | Recall@k、MRR、nDCG@k | 查询 + 标注证据 ID |
+| 重排 | 重排前后 nDCG@k、重复率 | 同一候选集 |
+| 证据包 | 覆盖充分率、冲突标记正确率 | 人工/规则 |
+| 生成 | 忠实性、引用精确率、拒答正确率 | 证据包 + 输出 |
+| 端到端 | 终态成功率、成本、延迟 | 任务集 |
+
+如果端到端掉分，逐层实验能快速定位：冻结上游，换一个重排器；或给生成器黄金证据，看它能否答对。前者测排序，后者测生成，不要一起改。
+
+## 更新、权限与失败处理
+
+<AtomRef id="app.rag.production" />：生产 RAG 的复杂度不在首次构建，而在持续运行：
+
+- **增量更新**：文档变更触发重新解析、分块与索引；旧块 `superseded`，缓存失效；
+- **权限变更**：角色/租户变更需在检索时即时过滤，关键数据可短 TTL 缓存；
+- **降级**：向量服务超时退回 BM25，并标注证据可能不全；重排超时使用融合分数；
+- **空结果**：明确返回“未找到依据”，触发追问或转人工；
+- **可观测**：每步记录候选数、过滤掉的数量、分数、耗时与最终引用。
+
+<Example title="一次管线验收的最小报告">
+- 摄取：1,240 份文档 → 18,632 块；空块 0；抽样 30 块解析准确 28；
+- 检索：120 条查询，Recall@20 = 0.91，nDCG@5 = 0.74（重排后 0.86）；
+- 生成：引用精确率 0.88，忠实性 0.90，拒答正确率 0.83；
+- 端到端：成功率 0.79（标准 0.92，版本/地区 0.71，高风险 0.58）；
+- 决策：先修版本过滤（影响最大的切片），再考虑升级生成模型。
+
+</Example>
+
+<Warning title="构建 RAG 的四个反模式">
+
+- **先买向量数据库，再想数据模型。** 元数据、权限与更新设计缺失，后期重构成本更高。
+- **只测端到端。** 端到端掉分时无法定位是检索还是生成；必须能单独跑各层。
+- **索引与源库双写无校验。** 文档更新后索引未跟上，系统稳定返回旧政策。
+- **把权限当后处理。** 检索后删除会让无权内容进入日志与上下文；过滤必须前置。
+
+</Warning>
+
+<Reflection>
+1. 如果端到端成功率下降，但检索 Recall 不变，你会先检查重排还是生成？如何用黄金证据实验区分？
+2. 文档删除后，除了主索引，还有哪些地方可能残留内容？如何验证清理完成？
+3. 为什么证据包要包含 `version` 与 `effective_from`？缺少它们会导致什么失败？
+
+</Reflection>
+
+<Exercise title="搭一条最小可评估 RAG" level="进阶" time="45 分钟">
+用 20 份文档与 25 条问题实现（可只用本地内存/BM25，不必上向量库）：
+
+- `Chunk` 与元数据（租户、版本、权限角色）；
+- 简单分块 + BM25 检索 + 一个重排器（规则或交叉编码器）；
+- 证据包与带引用的回答输出；
+- 逐层评估脚本：Recall@5、引用正确率、拒答正确率；
+- 至少一条更新与一条删除测试。
+</Exercise>
+
+<FurtherReading>
+- [RAG 架构演进](topic:app.rag.arch)：从朴素到模块化。
+- [文档解析、分块与索引](topic:app.rag.index)：解析、分块与元数据。
+- [混合检索与查询理解](topic:app.rag.hybrid)：召回与融合。
+- [RAG 生产化与治理](topic:app.rag.production)：权限、生命周期与成本。
+- [LlamaIndex: Production RAG guide](https://docs.llamaindex.ai/en/stable/optimizing/production_rag/)：生产 RAG 清单。
+- [RAGChecker](https://arxiv.org/abs/2408.08067)：逐层诊断。
+</FurtherReading>

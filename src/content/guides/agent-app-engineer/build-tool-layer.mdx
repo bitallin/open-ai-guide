@@ -1,0 +1,199 @@
+---
+title: 构建工具层与权限网关
+summary: 把企业 API 包装成模型可用、系统可控的工具：注册与 schema、校验、授权、审批、幂等、审计与契约测试的最小实现。
+updated: 2026-12-29
+atoms:
+  - agt.harness.tools
+  - agt.infra.tools
+  - agt.harness.permissions
+  - agt.harness.recovery
+  - agt.harness.recovery.idempotency
+  - app.product.api
+outcomes:
+  - 设计工具注册表与统一网关接口
+  - 实现参数校验、权限、审批、幂等与审计的最小链路
+  - 用契约测试与故障注入验证工具层
+---
+
+<Insight>
+工具层的价值是把“模型可能提出任何调用”变成“系统只执行被允许、可解释、可恢复的调用”。它既是能力层，也是安全层；两者不能分开建设。
+</Insight>
+
+## 组件清单
+
+```text
+ToolSpec（声明） → Registry（检索/加载） → Gateway（执行闸门） → Adapter（企业 API）
+                                      ↘ Policy / Approval
+                                      ↘ Idempotency Store
+                                      ↘ Audit Log
+```
+
+<AtomRef id="agt.infra.tools" /> 的注册中心与权限网关把工具元数据、凭证代理与策略检查集中管理；<AtomRef id="agt.harness.tools" /> 则强调调用解析与错误处理。
+
+## 工具声明与注册
+
+```python
+@dataclass
+class ToolSpec:
+    name: str
+    description: str
+    schema: dict
+    side_effect: str          # none | reversible | irreversible
+    requires_approval: Callable[[dict, Context], bool]
+    idempotent: bool
+    scopes: list[str]         # 所需权限
+    timeout_s: float = 8.0
+    max_retries: int = 2
+
+REGISTRY = {
+    "get_order": ToolSpec(
+        name="get_order",
+        description="按订单号查询状态、金额与配送信息。用户询问订单时使用。",
+        schema=ORDER_SCHEMA,
+        side_effect="none",
+        requires_approval=lambda args, ctx: False,
+        idempotent=True,
+        scopes=["orders:read"],
+    ),
+    "draft_refund": ToolSpec(
+        name="draft_refund",
+        description="为已支付订单创建退款草稿。超过 100 美元需人工审批。",
+        schema=REFUND_SCHEMA,
+        side_effect="irreversible",
+        requires_approval=lambda args, ctx: args["amount_cents"] > 10_000,
+        idempotent=True,
+        scopes=["refunds:write"],
+    ),
+}
+```
+
+工具可以按任务加载：`load_tools(task)` 只返回相关子集，减少误选与 token 消耗。
+
+## 网关执行链路
+
+<AtomRef id="agt.harness.permissions" /> 与 <AtomRef id="agt.harness.recovery.idempotency" /> 落到代码：
+
+```python
+def call_tool(name, raw_args, ctx):
+    spec = REGISTRY.get(name)
+    if not spec:
+        return err("UNKNOWN_TOOL", "工具不存在", retryable=False)
+
+    args = validate(raw_args, spec.schema)             # 参数校验
+    if not args.ok:
+        return err("INVALID_ARGS", args.message, retryable=False)
+
+    if not ctx.has_scopes(spec.scopes) or not ctx.may_access(args):
+        return err("FORBIDDEN", "权限不足", retryable=False)
+
+    if spec.requires_approval(args, ctx):
+        approval = approvals.create(name, args, ctx)
+        return pending(approval.id, "需要审批")
+
+    key = ctx.idempotency_key if spec.idempotent else None
+    if key and (hit := idem.get(key)):
+        return hit                                     # 幂等命中
+
+    try:
+        result = adapter(name).invoke(args, timeout=spec.timeout_s)
+        safe = redact(result, ctx)
+        audit.append(ctx, name, args, safe, key)
+        if key: idem.put(key, safe)
+        return safe
+    except RetryableError as e:
+        return err("UPSTREAM_UNAVAILABLE", str(e), retryable=True)
+    except BusinessError as e:
+        return err(e.code, e.message, retryable=False)
+    except TimeoutError:
+        return err("TIMEOUT_UNKNOWN", "结果未知，请先查询幂等状态", retryable=False)
+```
+
+注意最后一条：**超时不等于失败**。对于有副作用的工具，超时应返回 `UNKNOWN` 并触发幂等状态查询或对账，而不是简单 `retryable=True`。
+
+## 幂等存储与并发
+
+<AtomRef id="agt.harness.recovery" /> 要求幂等键与副作用写入具有原子性。实现方式：
+
+- 下游服务原生支持幂等键：网关生成稳定的业务键并传入；
+- 下游不支持时：本地表与业务写入同事务，或使用“先创建幂等记录（pending）→ 执行 → 更新结果”的两阶段；
+- 并发重复请求：用唯一约束/锁让只有一个执行，其他等待或返回已有结果；
+- 键要包含业务意图（ticket、order、amount、policy_version），不能随机生成。
+
+```sql
+CREATE UNIQUE INDEX ON idempotency (key);
+-- 执行前 INSERT ... ON CONFLICT DO NOTHING;
+-- 若插入失败，读取已有记录；若已有成功结果直接返回；
+-- 若为 pending，等待短时间或返回处理中。
+```
+
+## 审批与凭证
+
+- 审批请求保存**完整动作 + 证据 + 参数快照**，审批通过后执行时再次校验参数未被修改；
+- 审批通过使用短期、最小权限凭证（scoped token），而非共享主账号；
+- 审批超时 fail closed：不自动执行，进入人工队列；
+- 所有执行记录包含 `approval_id`、审批人、时间与 trace。
+
+<AtomRef id="app.product.api" /> 的流式/任务接口可将“等待审批”作为任务状态暴露给前端，而不是阻塞 HTTP 连接。
+
+## 契约测试与故障注入
+
+工具层必须有四类测试：
+
+1. **Schema/校验测试**：缺字段、类型错误、边界值、多余字段；
+2. **权限测试**：不同角色/租户调用，验证数据访问与动作范围；
+3. **幂等与恢复测试**：重复调用、超时后重试、并发重复、结果未知；
+4. **模型可用性测试**：给定任务集，模型是否选对工具、填对参数、错误后恢复。
+
+```python
+def test_refund_timeout_is_not_retried_blindly():
+    adapter = FakeAdapter(mode="timeout_then_success")
+    res1 = gateway.call("draft_refund", args, ctx_with_key("k1"))
+    assert res1.code == "TIMEOUT_UNKNOWN"
+    # 重试必须带同一 key，并且先查状态，不得生成新 key
+    res2 = gateway.recover("draft_refund", args, ctx_with_key("k1"))
+    assert res2.ok and adapter.calls == 2
+    assert adapter.keys_seen == ["k1", "k1"]
+```
+
+<Example title="给 Northstar 的 `draft_refund` 加闸门">
+- 金额从模型输出传入，但由网关重新按订单与政策计算可退上限；模型不能抬高金额；
+- 金额 ≤ 100 美元 且证据状态为 `verified` 自动执行；否则创建审批；
+- 幂等键 `refund:{ticket}:{order}:{amount}:{policy_version}`；
+- 超时返回 `TIMEOUT_UNKNOWN`，前端显示“处理中”，后台按幂等键对账；
+- 审计记录模型版本、提示版本、原始参数、最终参数与结果。
+
+</Example>
+
+<Warning title="工具层的四个反模式">
+
+- **让模型直接调企业 API。** 跳过网关的校验、权限、幂等与审计，等于把内部系统暴露给概率输出。
+- **审批通过后重新让模型生成参数。** 审批的是快照；执行前重新生成可能变成另一个动作。应固定参数或做差异校验。
+- **超时即重试。** 对写操作没有幂等键的重试会造成重复副作用。
+- **错误返回内部细节。** 堆栈、表名、密钥片段会泄露给模型与日志；错误应结构化、脱敏、可操作。
+
+</Warning>
+
+<Reflection>
+1. 为什么“模型生成金额，网关重新计算”比只在提示里写“不要超过订单金额”可靠？
+2. 幂等键应该包含哪些字段？如果用户在同一工单里要求两次不同金额的退款，键如何区分？
+3. 审批通过后执行失败，系统应该自动重试、重新审批还是进入对账？为什么？
+
+</Reflection>
+
+<Exercise title="实现一个最小工具网关" level="进阶" time="45 分钟">
+实现一个内存版工具网关，至少支持：
+
+- 两个工具（一个只读、一个写/需审批）；
+- schema 校验、角色权限、审批状态、幂等存储；
+- 超时与业务错误的结构化返回；
+- 审计日志与 trace id；
+- 5 个测试：越权、参数错误、审批触发、重复幂等、超时未知。
+</Exercise>
+
+<FurtherReading>
+- [工具定义与函数调用](topic:agt.harness.tools)：schema、解析与错误。
+- [工具注册中心与权限网关](topic:agt.infra.tools)：注册表、MCP 网关与凭证代理。
+- [权限、审批与安全边界](topic:agt.harness.permissions)：最小权限与审批。
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：幂等键、重试与未决动作。
+- [Anthropic: Writing effective tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents)：工具设计。
+</FurtherReading>

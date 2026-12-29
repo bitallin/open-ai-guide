@@ -1,0 +1,168 @@
+---
+title: 构建追踪、回放与诊断
+summary: 用 trace/span、GenAI 语义约定、脱敏日志、回放评估与切片分析，把线上失败定位到具体步骤与版本。
+updated: 2026-12-29
+atoms:
+  - agt.infra.observability
+  - agt.infra.observability.tracing
+  - agt.infra.observability.genai-telemetry
+  - agt.infra.observability.audit
+  - agt.infra.observability.cost
+  - agt.harness.eval
+  - app.product.delivery
+  - ev.eval.agent
+outcomes:
+  - 设计一次 Agent 任务的 trace/span 结构与字段
+  - 实现脱敏、采样与回放评估流程
+  - 用切片与版本标签把失败定位到组件
+---
+
+<Insight>
+“模型变差了”几乎从来不是一个可行动的诊断。可观测性的目标，是让每个失败都能回答：**哪一步、用了哪个版本、看到了什么证据、花了多少成本、为什么没有通过终态断言。**
+</Insight>
+
+## Trace 的最小结构
+
+<AtomRef id="agt.infra.observability.tracing" /> 与 <AtomRef id="agt.infra.observability.genai-telemetry" /> 建议用 OpenTelemetry 风格的 trace/span：
+
+```text
+trace: task t-2048 (return_request)
+├─ span: classify_intent            intent=return, conf=0.93
+├─ span: retrieve_policy            k=5, top=returns-2026-12#3.2, ms=180
+├─ span: model.generate             model=..., prompt_v=7, in=4120, out=210, usd=0.006
+├─ span: tool.get_order             status=ok, ms=240, idem=none
+├─ span: tool.draft_refund          status=timeout, ms=8000, idem=rma-2048-1
+├─ span: verify_terminal            passed=false, reason=refund_unknown
+└─ span: escalate                   target=human, reason=tool_timeout
+```
+
+每个 span 至少带：
+
+| 字段 | 用途 |
+| --- | --- |
+| `trace_id` / `span_id` / `parent_id` | 串起任务与调用链 |
+| `task_id` / `run_id` | 关联业务对象与重试 |
+| 版本标签 | 模型、提示、工具、索引快照、代码版本 |
+| 输入/输出引用 | 脱敏摘要或加密存储指针，不直接存敏感原文 |
+| 状态与错误码 | 成功/失败/未知/拒绝，而非只有异常 |
+| 用量 | token、成本、延迟、重试次数 |
+| 版本与采样标记 | 支持对比与回放 |
+
+## 记录“决策所需的证据”，而不是全部原文
+
+可观测性最大的误区是记录海量原始 prompt 与用户数据，既昂贵又违反隐私。建议分层：
+
+- **热存储（7–30 天）**：结构化摘要、哈希、关键字段、错误、引用 ID；
+- **加密/受限存储**：必要的原文片段，按角色访问，带审计；
+- **冷存储/归档**：完整 trace，用于事故复盘与合规，定期删除；
+- **PII 处理**：在采集前脱敏；订单号、邮箱、电话可做 tokenization，保留可关联性但不暴露明文。
+
+<AtomRef id="agt.infra.observability.audit" /> 的审计日志与调试 trace 不同：审计需要不可篡改、长期保留“谁在何时批准/执行了什么”；调试 trace 可采样、可脱敏、可短期。两者关联同一 `task_id`/`trace_id`。
+
+## 从 trace 到可回放样本
+
+<AtomRef id="agt.harness.eval" /> 的回放不是简单重跑模型（输出会变），而是**重放输入与版本，复现评估条件**：
+
+```python
+def snapshot_case(trace):
+    return {
+        "case_id": trace.task_id,
+        "input": trace.redacted_input(),
+        "context_snapshot": trace.evidence_pack,
+        "versions": {
+            "model": trace.model_version,
+            "prompt": trace.prompt_version,
+            "tools": trace.tool_versions,
+            "index": trace.index_snapshot,
+        },
+        "terminal": trace.terminal_state,
+        "failure_code": trace.failure_code,
+    }
+```
+
+回放用途：
+
+1. **事故复盘**：还原当时证据，确认是数据错、检索错还是模型错；
+2. **回归集扩充**：把真实失败转成 `EvalCase`，补充判定与切片；
+3. **变更对比**：同一快照跑新旧版本，配对比较；
+4. **人工抽检**：按失败切片抽样标注，校准自动指标。
+
+没有保存证据包与版本的 trace，只能看到“模型回了什么”，无法复现推理条件，诊断价值有限。
+
+## 切片分析：从“成功率掉了”到“哪类任务掉了”
+
+单看整体指标会掩盖问题。将 trace 按维度聚合：
+
+- **任务切片**：意图、金额、地区、文档类型、复杂度；
+- **系统切片**：模型版本、提示版本、工具版本、索引快照、租户；
+- **过程切片**：步数、是否重试、是否触发审批、是否降级；
+- **失败原因码**：检索未命中、排序低、工具超时、证据冲突、格式错误、拒答等。
+
+```sql
+SELECT slice, model_version, prompt_version,
+       COUNT(*) FILTER (WHERE passed) * 1.0 / COUNT(*) AS success_rate,
+       AVG(cost_usd) AS avg_cost
+FROM eval_results
+WHERE created_at >= now() - interval '7 days'
+GROUP BY 1, 2, 3
+ORDER BY success_rate ASC;
+```
+
+这类切片能立刻暴露“新提示只在优惠券切片退化”或“某租户索引版本未更新”。
+
+## 告警与采样
+
+<AtomRef id="app.product.delivery" /> 强调观测服务运营，而不是堆看板：
+
+- **告警**：以用户/任务结果为中心（错误退款、注入成功、成功率跌破阈值、P95 延迟、成本异常），避免只告警 CPU；
+- **采样**：高频成功的任务低比例采样，失败/高风险/新模型 100% 记录；
+- **主动评估**：离线任务集定期在生产流量快照上评估（固定版本回放），发现“未被投诉但已经变差”的问题；
+- **成本拆分**：按任务、租户、模型、工具统计，定位最贵的步骤（见 <AtomRef id="agt.infra.observability.cost" />）。
+
+<Example title="一次告警的定位过程">
+告警：退款切片成功率 1 小时内从 88% 降到 72%。
+
+1. 看切片：失败集中在 `amount > 100` 与 `region=SG`；
+2. 看版本：`index_snapshot=policies-2026-12-28` 刚更新；
+3. 抽 trace：检索到的 SG 政策条目缺 `effective_from`，被旧版覆盖；
+4. 回放：用同一证据包重跑，确认不是模型变化；
+5. 止血：回滚索引快照，补元数据后灰度；
+6. 回归：把 6 条失败加入版本/地区切片，增加“缺少生效日期不得索引”的校验。
+
+没有 trace 与版本标签，这条链路至少要查两天；有了它们，30 分钟能定位。
+
+</Example>
+
+<Warning title="可观测性的四个误区">
+
+- **只记录模型的输入输出。** 看不到检索候选、工具参数、审批与终态断言，无法定位。
+- **记录所有原文。** 成本高、泄露风险大；应按敏感度脱敏、分层存储与保留期限管理。
+- **没有版本标签。** 无法知道失败来自提示、模型、工具还是索引更新。
+- **告警只看基础设施。** GPU/CPU 正常但错误退款已经发生；必须监控任务结果与安全不变量。
+
+</Warning>
+
+<Reflection>
+1. 你的 trace 现在缺少哪个字段，导致某个故障无法定位？请补上并说明怎么验证。
+2. 调试 trace 与审计日志的保留、权限与内容有什么区别？为什么不能合成一份？
+3. 如果只能对 1% 的成功任务采样，你会如何选择样本，避免系统性偏差？
+
+</Reflection>
+
+<Exercise title="设计一张 trace schema 与一个诊断视图" level="进阶" time="35 分钟">
+为 Northstar 的任务设计：
+
+- 至少 6 类 span 与必填字段（含版本标签、状态、成本）；
+- PII 分级与脱敏规则（哪些字段哈希、哪些加密存储、哪些不记录）；
+- 一个按切片与版本的失败诊断查询或聚合视图；
+- 一条告警规则与对应止血动作；
+- 一个把 trace 转成 `EvalCase` 的函数签名。
+</Exercise>
+
+<FurtherReading>
+- [追踪、审计与成本](topic:agt.infra.observability)：tracing、GenAI 遥测、审计与成本。
+- [Harness 评估与可观测性](topic:agt.harness.eval)：终态成功、轨迹与归因。
+- [Agent 与多轮任务评估](topic:ev.eval.agent)：环境、轨迹与成本。
+- [OpenTelemetry GenAI Semantic Conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/)：GenAI 遥测字段约定。
+- [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/)：可观测与护栏。
+</FurtherReading>

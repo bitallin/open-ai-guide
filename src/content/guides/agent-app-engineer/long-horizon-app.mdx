@@ -1,0 +1,168 @@
+---
+title: 长任务应用：小时级到天级
+summary: 当任务持续数小时甚至跨天，需要重新设计任务模型、异步体验、检查点、上下文交接、幂等与人工接管。
+updated: 2026-12-29
+atoms:
+  - agt.harness.loop
+  - agt.harness.loop.state-machine
+  - agt.harness.recovery
+  - agt.harness.context
+  - agt.harness.context.memory-handoff
+  - app.product.architecture
+  - app.product.delivery
+  - agt.harness.eval
+outcomes:
+  - 设计支持跨小时/天的任务状态与检查点
+  - 写出不丢关键信息的上下文交接包
+  - 为长任务设计异步体验、通知、取消与人工接管
+---
+
+<Insight>
+长任务失败的头号原因不是“模型忘记”，而是**系统没有把任务状态、已完成动作与下一步交给下一次执行**。当任务跨越多个上下文窗口、进程重启与人工等待，你需要的是一套可恢复的任务协议，而不是更大的窗口。
+</Insight>
+
+## 长任务与短任务的结构差异
+
+| 维度 | 单轮/短任务 | 长任务（小时–天） |
+| --- | --- | --- |
+| 状态生命周期 | 一次请求内 | 跨请求、跨进程、跨天 |
+| 执行方式 | 同步/流式 | 队列 + Worker + 检查点 |
+| 上下文 | 一次组装 | 多窗口交接，需外置状态 |
+| 失败模式 | 单步错误 | 部分完成、重复副作用、过期信息、无人接管 |
+| 体验 | 等待结果 | 进度、里程碑、通知、可中断/续跑 |
+| 评估 | 终态 + 延迟 | 终态 + 时间/成本 + 中途恢复正确性 |
+
+<AtomRef id="app.product.architecture" /> 与 <AtomRef id="agt.harness.loop.state-machine" /> 要求把长任务建模为持久状态机：`queued → planning → executing(subtasks) → waiting_external → waiting_approval → verifying → done/escalated`，每一步都有事件与检查点。
+
+## 上下文交接包：跨窗口不丢事
+
+<AtomRef id="agt.harness.context.memory-handoff" /> 的关键是“最小充分交接状态”，而不是把完整历史带到下一个窗口。一个长任务交接包：
+
+```yaml
+task_id: mig-2026-001
+goal: 将 billing 服务从旧认证迁移到新网关
+status: executing
+constraints:
+  - 不能中断生产流量
+  - 需要保留回滚开关至少 48 小时
+confirmed_facts:
+  - staging 验证已通过（run-42）
+  - 新网关证书有效期至 2027-06
+completed:
+  - step-1: 依赖盘点（artifact://mig/deps.json）
+  - step-2: 灰度 1% 通过（metrics: error 0.01%）
+in_progress:
+  - step-3: 灰度 10%（run-51，检查点 cp-7）
+open_questions:
+  - 企业租户的私有证书是否已导入？
+failed_attempts:
+  - 直接切换 10% 导致 502（原因：DNS TTL），已改为分步刷新
+next_action:
+  - 等待 cp-7 验证结果，若通过进入 step-4
+artifacts:
+  - log://mig/run-51/last-5000
+  - diff://mig/patch-v3
+```
+
+<AtomRef id="agt.harness.context" /> 提醒：金额、日期、版本、开关状态等精确事实必须结构化保留；不要把交接包写成一段“进展顺利”的摘要。
+
+## 检查点与幂等：崩溃和重试是常态
+
+<AtomRef id="agt.harness.recovery" /> 在长任务里更重要：
+
+- **每个步骤开始/结束写检查点**：记录输入、输出、幂等键与下一状态；
+- **外部副作用幂等**：发邮件、扣款、部署、创建工单都带幂等键；未知结果先查再重试；
+- **租约与心跳**：Worker 失联后租约过期，其他 Worker 可接管；用 fencing token 阻止旧 Worker 写入；
+- **恢复验证**：接管后先读外部状态，不能只信本地检查点（本地可能落后）；
+- **重放安全**：从检查点恢复时，已完成的工具调用不得重新执行。
+
+```python
+def step_once(task, step_name, fn, idempotency_key):
+    cp = load_checkpoint(task.id, step_name)
+    if cp and cp.status == "done":
+        return cp.result
+    save_checkpoint(task.id, step_name, status="started")
+    result = fn(idempotency_key=idempotency_key)      # 内部保证幂等
+    save_checkpoint(task.id, step_name, status="done", result=result)
+    return result
+```
+
+## 异步体验：让用户知道“还在跑”
+
+<AtomRef id="app.product.delivery" />：长任务的患者（用户）体验不是“转圈”，而是：
+
+- 立即返回 `task_id`、预计阶段与完成时间；
+- 通过 SSE/WebSocket/推送展示**里程碑**（已收集 3/8 份资料、等待审批、正在验证）；
+- 断线/重开可恢复进度；
+- 可暂停/取消，明确取消会撤销什么、不撤销什么；
+- 需要人处理时主动通知（邮件/应用内），不要在聊天窗口静默等待；
+- 完成后给可核验的结果摘要与产物链接。
+
+## 人工接管与外部等待
+
+长任务常在等待外部系统或人：
+
+- **外部事件**：webhook/回调到达后恢复；要有超时与重试；
+- **审批**：进入 `waiting_approval`，审批事件驱动恢复；超时 fail closed；
+- **人工接管**：交接包 + 当前未决动作 + 幂等状态，让人能继续而不是重做；
+- **用户改需求**：记录变更事件，修订计划与约束，而不是让旧计划继续跑。
+
+## 长任务评估
+
+<AtomRef id="agt.harness.eval" /> 的长任务评估除了终态成功率，还要看：
+
+- **恢复成功率**：在步骤中途杀进程/断网后，能否从检查点完成且无重复副作用；
+- **进度可观测**：里程碑是否真实反映完成度；
+- **超时/放弃率**：多少任务卡在等待或循环；
+- **时间与成本分布**：P50/P95 完成时间、每成功成本；
+- **交接保真**：跨窗口/跨人后是否丢关键约束或重复已完成步骤。
+
+<Example title="一个跨天任务的恢复测试">
+任务：迁移 20 个租户的认证配置，每个租户需要备份→切换→验证→回滚开关。
+
+测试：在第 7 个租户的“切换”调用超时后杀死 Worker。恢复后：
+
+1. 从检查点读取第 7 个租户处于 `switching/pending`；
+2. 先用幂等键查询网关状态，确认切换已成功；
+3. 标记完成，继续验证，而不是再次切换；
+4. 第 8 个租户尚未开始，不受影响。
+
+若没有幂等查询，恢复会造成“重复切换/配置冲突”。
+
+</Example>
+
+<Warning title="长任务的四个陷阱">
+
+- **把全部历史带进每个新窗口。** 上下文很快溢出且噪声大；应维护结构化交接包 + 工件。
+- **检查点只保存对话摘要。** 不知道哪些步骤已执行、幂等键是什么，恢复时会重复或漏做。
+- **取消即停止进程。** 已完成的外部动作仍在，必须记录并补偿。
+- **同步等待外部审批。** 连接一断任务丢；审批是持久状态 + 事件。
+
+</Warning>
+
+<Reflection>
+1. 长任务中，哪三类信息必须进入交接包而不能只靠摘要？为什么？
+2. 为什么恢复后不能只信本地检查点，还要查外部状态？
+3. 用户取消一个正在进行的长任务，哪些动作需要补偿，哪些只需停止后续步骤？
+
+</Reflection>
+
+<Exercise title="设计一个跨天长任务" level="进阶" time="35 分钟">
+场景：自动为 30 个客户生成季度合规报告并发送（需要收集数据、生成、审核、发送）。
+
+写出：
+
+- 任务状态机与里程碑；
+- 检查点字段与一个步骤的幂等实现；
+- 跨窗口交接包 YAML；
+- 审批与发送失败的恢复路径；
+- 三个评估指标与一个故障注入测试。
+</Exercise>
+
+<FurtherReading>
+- [Agent Loop 与状态机](topic:agt.harness.loop)：循环、状态与预算。
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：检查点、幂等与未决动作。
+- [上下文管理与压缩](topic:agt.harness.context)：预算、压缩与工件。
+- [Anthropic: Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)：长时任务的交接与验证。
+- [LangGraph: Persistence](https://docs.langchain.com/oss/python/langgraph/persistence)：检查点与恢复。
+</FurtherReading>

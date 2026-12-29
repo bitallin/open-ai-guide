@@ -1,0 +1,161 @@
+---
+title: 编排模式：把控制流放回代码
+summary: 用风格清晰的五种编排模式（链式、路由、并行、协调者—工人、评估—优化）替代“一个大 Agent”，并明确何时才需要自主循环。
+updated: 2026-12-29
+atoms:
+  - agt.harness.patterns
+  - agt.harness.patterns.workflow-vs-agent
+  - agt.harness.patterns.chaining-routing
+  - agt.harness.patterns.parallel-orch
+  - agt.harness.patterns.evaluator-optimizer
+  - app.prompt.workflow
+  - agt.harness.loop
+  - app.product.architecture
+outcomes:
+  - 为任务选择并画出合适的编排模式
+  - 区分哪些控制流应写成代码、哪些交给模型
+  - 设计错误路径、状态与人工节点
+---
+
+<Insight>
+编排的核心问题是：**这段控制流的不确定性是否大到需要模型来决定？** 如果下一步可以提前写清，就用代码；模型只在需要理解、判断或选择时参与。工作流不是“低级 Agent”，而是大多数生产系统的正确形态。
+</Insight>
+
+## 五种基本编排模式
+
+<AtomRef id="agt.harness.patterns" /> 与 Anthropic 的工程实践总结了五类常用模式：
+
+| 模式 | 结构 | 适用 | 典型失败 |
+| --- | --- | --- | --- |
+| 链式（chaining） | A → B → C，上一步输出是下一步输入 | 任务可稳定分解为顺序子任务 | 早期错误向后传播；缺乏检查点 |
+| 路由（routing） | 先分类，再进不同处理路径 | 输入类型差异大、专用处理更有效 | 分类错误；路由后缺少回退 |
+| 并行（parallelization） | 多路独立处理，再聚合/投票 | 子任务独立、需要速度或多数意见 | 成本翻倍；合并冲突；重复副作用 |
+| 协调者—工人（orchestrator-workers） | 协调者拆分任务，工人执行，协调者汇总 | 子任务数量/类型无法预先确定 | 拆分不清、工人上下文不足、汇总丢信息 |
+| 评估—优化（evaluator-optimizer） | 生成 → 评估 → 修订循环 | 有明确评价标准、可迭代改进的产出 | 评估器偏差；循环不收敛；成本失控 |
+
+<AtomRef id="agt.harness.patterns.chaining-routing" /> 的链式与路由是最便宜、最可预测的起点。例如 Northstar 的退货处理：
+
+```text
+抽取意图与订单号 → 路由：
+  ├─ 政策问答 → RAG 回答（带引用）
+  ├─ 订单查询 → 工具查询 + 模板回复
+  ├─ 退款申请 → 规则校验 → 阈值判断 → 自动执行/审批
+  └─ 无法识别 → 追问或转人工
+```
+
+这里的每一步都是确定性代码或单次模型调用，控制流完全由代码掌握。与“让一个 Agent 自己决定接下来做什么”相比，它更容易测试、监控和定位失败。
+
+## 协调者—工人与并行：先证明可分解
+
+<AtomRef id="agt.harness.patterns.parallel-orch" /> 提醒：并行适合**独立子任务**，不是“多跑几个 Agent 听起来更聪明”。使用前检查：
+
+- 子任务之间是否真的无依赖？如果有共享状态或顺序依赖，并行会制造冲突；
+- 合并规则是否明确？两个工人的结论冲突时谁裁决？
+- 成本是否可接受？N 路并行意味着 N 倍 token 与工具调用；
+- 失败是否可隔离？一个工人失败时是重试、降级还是整体失败？
+
+```python
+def handle_research(request):
+    facets = plan_facets(request)                    # 固定维度：政策、订单、历史
+    results = parallel_map(facets, worker, max_concurrency=3, timeout=20)
+    # 明确合并：冲突暴露，不静默覆盖
+    evidence = merge_evidence(results, order=["policy", "order", "history"])
+    if evidence.conflicts:
+        return escalate_with_conflicts(evidence)
+    return synthesize(evidence)
+```
+
+<AtomRef id="agt.harness.patterns.evaluator-optimizer" /> 的评估—优化循环需要一个**独立且可校准的评估器**。如果评估器和生成器是同一个模型、同一段提示，它很容易“认可自己”。更可靠的是：规则检查（格式、事实、引用）、检索验证、独立小模型或人工抽检。循环必须有最大轮数与“无改进则停止”的条件。
+
+## 把编排写成显式状态机
+
+<AtomRef id="app.prompt.workflow" /> 的工程实现通常是一个带状态机的编排器，而不是嵌套回调：
+
+```python
+STATES = {
+    "classify": classify_intent,
+    "verify_order": verify_order,
+    "retrieve_policy": retrieve_policy,
+    "decide": decide_eligibility,
+    "approve": request_approval,
+    "execute": execute_refund,
+    "respond": render_response,
+    "escalate": handoff_to_human,
+}
+
+def run(task):
+    state = "classify"
+    ctx = TaskContext(task)
+    while state not in {"done", "escalated", "failed"}:
+        handler = STATES[state]
+        try:
+            state = handler(ctx)          # 显式返回下一状态
+        except RetryableError as e:
+            state = handle_retry(ctx, e)   # 有界重试
+        except BusinessReject as e:
+            ctx.reason = e.reason
+            state = "respond"
+        except NeedsHuman as e:
+            ctx.reason = e.reason
+            state = "escalate"
+        ctx.checkpoint(state)
+    return ctx.result
+```
+
+状态机的价值：每个状态可单独测试、替换、观测；崩溃可从检查点恢复；每个转移条件可审计。用框架的图也能实现，但**图只是表达方式**，关键是把状态、预算、错误路径和人工节点设计清楚。
+
+## 什么时候需要自主循环
+
+<AtomRef id="agt.harness.patterns.workflow-vs-agent" /> 与 <AtomRef id="agt.harness.loop" />：只有当路径无法预先枚举、下一步强依赖观察、且失败可验证/可回退时，自主循环才有净收益。常见判断：
+
+- 例行的订单查询、退款、改址：**工作流**；
+- 需要在多份材料间探索、决定下一步查什么：**有界 Agent**；
+- 开放研究、低风险代码修复、一次性数据探索：可试点**更自主的 Agent**；
+- 多个独立子任务可并行、需要不同专长且可独立验证：先并行工作流，再评估多 Agent。
+
+<Compare caption="两个真实项目的架构差异">
+<CompareSide title="客服退款">
+
+步骤清楚、失败代价高、必须审计。选择：工作流 + 单次模型分类/抽取 + 规则校验 + 审批。模型只在理解用户意图和生成解释时出现。
+
+</CompareSide>
+<CompareSide title="供应商风险尽调">
+
+需要根据初步资料决定下一步查什么、查多少、证据是否足够，路径开放。选择：有界 Agent（多工具、最多 8 步、证据账本、人工复核），并记录每步成本与证据。
+
+</CompareSide>
+</Compare>
+
+<Warning title="编排的四个反模式">
+
+- **用框架图代替架构思考。** 画了 30 个节点却没有定义失败路径、预算与验收，图越复杂越难维护。
+- **把确定性步骤交给模型。** 金额阈值、权限检查、字段映射应写成代码；让模型决定会增加不可预测性。
+- **过度并行。** 为所有事都开多路，成本与冲突处理复杂度上升，收益不明显。
+- **没人负责的控制流。** 路由错了、合并冲突没人管；每个分支要有 owner、指标与升级路径。
+
+</Warning>
+
+<Reflection>
+1. 你当前系统里，哪些控制流其实可以写成状态机而不是让模型决定？改后会少哪些失败？
+2. 并行处理在什么条件下值得？合并冲突时你会如何设计？
+3. 评估—优化循环如何避免“自己评自己总是通过”？你需要什么独立检查？
+
+</Reflection>
+
+<Exercise title="把一个“大 Agent”拆成工作流" level="进阶" time="30 分钟">
+找一个你现在用自主循环实现的任务，画出它的状态转移图：
+
+- 哪些节点可以用一次模型调用 + 规则完成；
+- 哪些节点必须保留模型判断；
+- 失败、超时、低置信度、超阈值分别去哪个状态；
+- 哪些步骤可以并行，合并冲突如何处理；
+- 给每个状态写一个可观测指标。
+</Exercise>
+
+<FurtherReading>
+- [设计模式与编排](topic:agt.harness.patterns)：workflow/agent 模式与编排。
+- [从提示到工作流](topic:app.prompt.workflow)：链式、路由、回退与人工。
+- [Agent Loop 与状态机](topic:agt.harness.loop)：循环、状态与预算。
+- [Anthropic: Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)：五种工作流模式。
+- [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/)：编排与护栏。
+</FurtherReading>

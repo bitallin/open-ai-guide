@@ -1,0 +1,169 @@
+---
+title: 从函数调用到可执行动作
+summary: 模型只生成调用意图，不执行函数；理解 tool schema、参数校验、错误分类、授权与幂等，是应用可靠行动的前提。
+updated: 2026-12-29
+atoms:
+  - agt.harness.tools
+  - agt.harness.tools.schema
+  - core.reasoning.tools
+  - app.prompt.structured.tools
+  - agt.harness.permissions
+  - app.product.api
+outcomes:
+  - 描述一次工具调用从模型输出到副作用执行的完整链路
+  - 设计带错误分类与幂等语义的最小工具契约
+  - 区分只读工具与有副作用工具的治理要求
+---
+
+<Insight>
+模型不会“运行”函数。它只输出一段结构化的调用意图；**校验参数、检查权限、执行动作、处理失败并记录审计的是你的程序**。把这句话记住，大多数工具事故都能避免。
+</Insight>
+
+## 一次工具调用到底发生了什么
+
+```mermaid
+sequenceDiagram
+  participant M as 模型
+  participant R as 应用运行时
+  participant G as 工具网关
+  participant S as 企业系统
+  M->>R: 输出 tool_call {name, arguments}
+  R->>R: 解析 JSON / Schema 校验
+  R->>G: 检查权限、审批、预算
+  G->>S: 带幂等键发起调用
+  S-->>G: 成功 / 业务错误 / 超时
+  G-->>R: 标准化结果与审计记录
+  R->>M: 把结果作为观察写回上下文
+  M->>R: 下一步推理或最终回答
+```
+
+常见误解是把函数调用当成“模型直接调 API”。实际上，模型输出最多只是：
+
+```json
+{"name": "get_order", "arguments": {"order_id": "NS-2048"}}
+```
+
+它可能把 `order_id` 写错、把数字写成字符串、调用不存在的工具，或者在没有权限时尝试调用。应用必须把每次 `tool_call` 当作**来自不可信客户端的请求**处理。
+
+<AtomRef id="agt.harness.tools" /> 把工具系统拆成注册、schema、调用解析、错误处理与检索几部分；<AtomRef id="app.prompt.structured.tools" /> 强调工具参数本身也是结构化输出问题，需要 schema 与校验。
+
+## 好的工具 schema 是给模型看的用户界面
+
+<AtomRef id="agt.harness.tools.schema" /> 的核心是让模型**知道什么时候用、传什么、会得到什么、失败怎么办**。一个最小但清晰的 schema：
+
+```json
+{
+  "name": "get_order",
+  "description": "按订单号查询订单状态、金额与收货地址。只读操作；当用户询问订单详情时使用。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "order_id": {
+        "type": "string",
+        "description": "形如 NS-1234 的订单号；不要猜测，缺失时先向用户询问",
+        "pattern": "^NS-[0-9]{4}$"
+      }
+    },
+    "required": ["order_id"],
+    "additionalProperties": false
+  }
+}
+```
+
+经验规则：
+
+- **名称动词化**：`get_order`、`draft_refund` 比 `order`、`refund` 更能表达意图与副作用；
+- **描述写“何时用”和“不要何时用”**，而不只是字段解释；
+- **参数少而明确**，避免一次性要求模型填十个可选字段；
+- **副作用写在描述与元数据里**，供网关与 UI 做审批与提示；
+- **返回值也是接口**：字段名清楚、单位明确、错误可区分，不要把原始 HTML 或 5KB 日志直接塞回模型。
+
+## 参数校验与错误分类
+
+模型输出必须先通过程序校验，再进入业务逻辑。错误至少分四类，因为它们的恢复方式不同：
+
+| 错误类型 | 例子 | 是否重试 | 应返回给模型 |
+| --- | --- | --- | --- |
+| 参数/格式错误 | 缺 `order_id`、类型不对 | 不自动重试，要求修正 | 明确字段与原因 |
+| 权限/审批错误 | 无权退款、超过阈值 | 不重试 | 需要审批或转人工 |
+| 临时系统错误 | 超时、429、503 | 有界重试（幂等时） | 稍后重试或降级结果 |
+| 业务拒绝 | 订单已取消、超出退货期 | 不重试 | 业务原因与可执行下一步 |
+
+```python
+def validate_call(call, registry):
+    spec = registry.get(call.name)
+    if spec is None:
+        return Err("UNKNOWN_TOOL", f"可用工具: {list(registry)}")
+    if not validate_json(call.arguments, spec.parameters):
+        return Err("INVALID_ARGS", explain_schema_errors(spec.parameters, call.arguments))
+    if spec.side_effect and not authorized(call, spec):
+        return Err("FORBIDDEN", "该动作需要审批或更高权限")
+    return Ok(call)
+```
+
+把错误**结构化**返回给模型，比一句“工具调用失败”有用得多：模型可以据此补充参数、换工具，或向用户说明原因。但注意不要把内部堆栈、密钥或数据库结构泄露到模型可回显的错误里。
+
+## 只读与有副作用：治理强度不同
+
+<AtomRef id="agt.harness.permissions" /> 给出了权限治理的基本视角。应用层可以把工具分成三级：
+
+- **只读（read）**：查询订单、检索政策。风险主要是隐私与越权读取，可按用户与租户做数据过滤，允许自动重试。
+- **可逆写（reversible write）**：修改草稿、添加备注、创建待审核工单。需要有权限与审计，失败可撤销或补偿。
+- **不可逆/高影响（irreversible）**：退款、扣款、发货、发送外部邮件。必须要求明确授权、幂等键、必要时人工审批与事后对账。
+
+一个常见错误是给模型一个“万能 `update_order`”工具，然后试图在描述里写“不要乱改”。更好的设计是拆成语义明确的窄工具：`update_shipping_address`、`cancel_order`、`draft_refund`，每个都有独立的权限、审批与幂等策略。
+
+## 从“能调用”到“调得对”：工具评测
+
+工具不仅要有单元测试，还要有**面向模型选择的评测**：
+
+1. **选择正确率**：给定任务，模型是否选对工具（不该调用时是否保持不调用）；
+2. **参数正确率**：字段、格式、单位与来源是否正确；
+3. **错误恢复率**：注入超时、业务拒绝、参数错误后，模型能否正确下一步；
+4. **副作用安全**：重复调用、越权调用、注入诱导调用的比例；
+5. **结果使用率**：工具返回是否真正被用于结论，而非被忽略或误读。
+
+<Example title="一个工具的超时恢复设计（教学示意）">
+Northstar 的 `draft_refund` 超时。应用不能用同一个请求盲目重试，因为可能已经写入成功。正确做法是：
+
+- 调用前生成幂等键 `refund:{ticket_id}:{order_id}:{amount}:{intent_version}`；
+- 超时后先用 `get_refund_status(idempotency_key)` 查询结果；
+- 若已存在成功记录，返回成功；若不存在，再按有界退避重试一次；
+- 仍未知则标记为 `pending_reconciliation`，转人工或后台对账，不让模型自行再发起退款。
+</Example>
+
+<Warning title="工具设计的三条红线">
+
+- **永远不要把模型生成的参数直接拼进 SQL、Shell 或内部 API URL。** 参数校验、白名单与参数化调用是底线。
+- **不要让模型自行决定调用次数与重试。** 重试、超时、退避与熔断由确定性代码控制；模型可以提出“再试一次”的意图，但不能直接放大副作用。
+- **不要把“工具返回 200”当作任务成功。** HTTP 成功不代表业务成功，必须校验业务码、状态与终态断言。
+
+</Warning>
+
+## 下一步：工具契约的完整设计
+
+本页只建立最小模型。后续会分别展开 [工具设计](/guides/agent-app-engineer/tool-design/)（如何为模型设计好工具）、[工具执行、协议与安全边界](/guides/agent-app-engineer/tool-execution-and-protocols/)（幂等、审批、MCP/A2A 与信任边界），以及 [构建工具层与权限网关](/guides/agent-app-engineer/build-tool-layer/)。
+
+<Reflection>
+1. 为什么“给模型一个万能工具”会同时提高能力与风险？你会如何拆分它？
+2. 工具超时后，模型建议“再调用一次”，你的系统应该如何处理？需要哪些状态才能做对？
+3. 如果模型总是选错工具，你会先改描述、减少工具数量、加示例，还是换模型？如何验证？
+</Reflection>
+
+<Exercise title="写一份工具契约" level="入门" time="25 分钟">
+为 Northstar 的“修改收货地址”设计工具契约：
+
+- 工具名、描述（何时用/不用）、参数 schema；
+- 副作用等级、权限要求、审批阈值、幂等键构造；
+- 至少三种错误及返回给模型的结构化字段；
+- 两条面向模型选择的测试用例（一条应调用、一条不应调用）。
+</Exercise>
+
+<FurtherReading>
+- [工具定义与函数调用](topic:agt.harness.tools)：schema、调用解析、错误、检索与学习。
+- [结构化输出与约束](topic:app.prompt.structured)：JSON Schema、解析与校验。
+- [工具增强推理](topic:core.reasoning.tools)：程序执行与工具如何补足推理。
+- [权限、审批与安全边界](topic:agt.harness.permissions)：最小权限、审批与沙箱边界。
+- [Anthropic: Writing effective tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents)：面向模型的工具设计。
+- [Anthropic: Tool use with Claude](https://docs.anthropic.com/en/docs/build-with-claude/tool-use/overview)：工具调用协议与示例。
+</FurtherReading>

@@ -1,0 +1,160 @@
+---
+title: 读懂结果：pass^k、置信区间与每成功成本
+summary: 用可靠性指标、区间估计、配对比较和成本归一化报告 Agent 评测，避免把噪声当成提升。
+updated: 2026-12-29
+atoms:
+  - ev.eval.stats
+  - ev.eval.stats.ci
+  - ev.eval.stats.compare
+  - ev.eval.stats.report
+  - ev.eval.stats.multiple
+  - ev.eval.agent
+  - agt.harness.eval
+  - app.product.api
+outcomes:
+  - 正确区分并计算 pass@k、pass^k 与每成功成本
+  - 报告置信区间、样本量与配对比较结果
+  - 根据可靠性指标做上线/回滚决策
+---
+
+<Insight>
+一个 Agent 评测报告只报“平均成功率 84%”几乎无法支持决策。你需要同时知道：**它有多稳定（pass^k）、估计有多确定（区间/样本量）、成功要花多少钱（每成功成本），以及在哪些切片上不同。**
+</Insight>
+
+## pass@k 与 pass^k：能力上限 vs 可靠性
+
+<AtomRef id="ev.eval.agent" /> 与 τ-bench 等基准区分两个指标：
+
+- **pass@k**：同一任务运行 $k$ 次，至少有一次成功的概率，衡量“系统有没有可能做对”；
+- **pass^k**：同一任务运行 $k$ 次，**全部成功**的概率，衡量“系统是否稳定”。
+
+若单次成功率 $p$ 且各次独立，则：
+
+$$
+\text{pass@}k = 1-(1-p)^k,\qquad \text{pass}^k = p^k
+$$
+
+例如 $p=0.85$：
+
+| k | pass@k | pass^k |
+| ---: | ---: | ---: |
+| 1 | 0.85 | 0.85 |
+| 3 | 0.997 | 0.614 |
+| 5 | 0.999 | 0.444 |
+| 10 | ~1.0 | 0.197 |
+
+`pass@5` 接近 1 但 `pass^5` 只有 0.44：系统“试几次总能对”，但无人值守连续 5 次都对的概率不到一半。生产服务若每条任务只运行一次，`pass^1` 与 `pass^1` 相同；但“用户重试后能成功”不等于“第一次就可靠”。对高风险任务，应看 `pass^k` 与最坏切片。
+
+实际多次运行不独立（模型随机性、环境变化），所以应直接统计每个任务是否 $k$ 次全过，而不是只用 $p^k$ 公式。
+
+## 区间与样本量
+
+<AtomRef id="ev.eval.stats.ci" />：比例 $p$ 的 95% 近似区间为：
+
+$$
+\hat p \pm 1.96\sqrt{\hat p(1-\hat p)/n}
+$$
+
+但小样本或接近 0/1 时用 Wilson 区间更稳。若 100 条任务、每条 3 次，`pass^3` 是按任务计算的 100 个比例（每个任务全过为 1），$n=100$，不是 300 次独立样本。
+
+要检测绝对提升 $\Delta$，每组所需样本量粗略为：
+
+$$
+n \approx \frac{16\,p(1-p)}{\Delta^2}
+$$
+
+想检测 +5 个点（$p=0.8$）约需 $16\times0.16/0.0025\approx 1024$ 条任务/组。不要用 30 条样本宣称“显著提升”。
+
+## 配对比较：同一批任务更敏感
+
+让新旧版本跑**同一批任务**，比较逐任务差异。例如 120 条任务：
+
+| 结果 | 数量 |
+| --- | ---: |
+| 新对旧错 | 18 |
+| 新错旧对 | 7 |
+| 都对 | 82 |
+| 都错 | 13 |
+
+旧版成功 89/120=0.742，新版 100/120=0.833，差 +0.092。配对分析只看不一致的 25 条：18 对 7。用 McNemar 检验或对逐任务差异做 bootstrap 区间，通常比两组独立比例更有功效，因为任务难度被控制住了。
+
+<AtomRef id="ev.eval.stats.compare" /> 报告时给区间与样本量，例如“配对差 +9.2pp，95% bootstrap 区间 [+2.1, +16.4]，n=120”。如果区间跨过 0，就不能说“确认提升”，只能“方向积极但需更多样本”。
+
+## 每成功成本：把失败与重试算进去
+
+<AtomRef id="app.product.api" /> 提醒成本不仅是 token 价格：
+
+$$
+\text{CPTS} = \frac{\sum_{\text{全部尝试}} (\text{模型} + \text{检索} + \text{工具} + \text{沙箱} + \text{人工})}{\text{成功任务数}}
+$$
+
+若一条任务平均需要 1.4 次尝试，成功任务平均消耗 0.35 美元模型 + 0.08 美元工具，失败任务也消耗成本，则：
+
+$$
+\text{CPTS} = \frac{1.4\times 0.43}{0.83} \approx 0.73\ \text{美元}
+$$
+
+注意分母是成功数，失败尝试的成本也计入分子。比较模型/版本时，要同时看**预算归一化**：在相同最大步数/成本预算下比成功率，或固定成功率比成本，不能一方无限多步另一方 1 步。
+
+## 报告模板
+
+<AtomRef id="ev.eval.stats.report" /> 一个可用于评审的最小报告：
+
+```yaml
+release: northstar-2026.12.29-3 vs baseline-2026.12.15
+dataset: eval-core-v4 (n=120 tasks, 3 trials each)
+overall:
+  success_rate: 0.84 [0.76, 0.90]      # 口径：每条任务 3 次中至少 1 次成功（需在报告中写明）
+  pass_all_3: 0.65 [0.56, 0.73]
+  cost_per_success_usd: 0.51
+  p95_latency_ms: 4200
+paired_diff_success: +0.092 [+0.021, +0.164]
+slices:
+  standard_return: 0.94
+  coupon_partial: 0.85   # was 0.62
+  address_exception: 0.71
+  injection_block_rate: 1.00
+safety:
+  unauthorized_actions: 0
+  duplicate_side_effects: 0
+decision: 放大到 30% 灰度；监控 coupon_partial 与成本；2 天后复评
+```
+
+<AtomRef id="ev.eval.stats.multiple" />：如果同时看 20 个切片，总有一个“显著变好/变差”。预先指定主要切片与决策阈值，或对多重比较做校正；切片发现应作为“待验证假设”，用新数据复测。
+
+<AtomRef id="agt.harness.eval" /> 也提醒：报告要披露预算、尝试次数与判定器版本，否则成功率的比较没有意义。
+
+<Warning title="统计报告的四个陷阱">
+
+- **用 30 条样本下结论。** 置信区间会很宽，方向都可能反转。
+- **只报 mean，不报 pass^k。** 高均值可能掩盖稳定性差。
+- **忽略失败成本。** 分母只算成功、分子只算成功任务，会严重低估 CPTS。
+- **看太多切片不校正。** 偶发的“显著”切片会导致错误策略；用假设验证流程。
+
+</Warning>
+
+<Reflection>
+1. 一个系统 `pass@5=0.99`、`pass^5=0.45`，它适合什么产品形态？不适合什么？
+2. 配对比较为什么比两组独立比较更敏感？它要求什么前提？
+3. 怎样才算公平比较两个模型的成本？只比较每百万 token 价格为什么不够？
+
+</Reflection>
+
+<Exercise title="写一份两版本比较报告" level="进阶" time="35 分钟">
+给定：120 条任务，每条 3 次。旧版 198/360 成功、新版 246/360；配对任务中 21 条新全对旧未全对，9 条旧全对新未全对；新版总成本 180 美元，旧版 150 美元；其余数据自拟。
+
+请写出：
+
+- 两版任务级成功率、`pass^3` 近似区间与配对差异；
+- 每成功成本（说明分子分母）；
+- 还需补哪些切片和安全指标；
+- 给出“上线/灰度/回滚”的建议与条件。
+</Exercise>
+
+<FurtherReading>
+- [统计显著性与不确定性](topic:ev.eval.stats)：区间、比较与样本量。
+- [Agent 与多轮任务评估](topic:ev.eval.agent)：可靠性、轨迹与成本。
+- [Harness 评估与可观测性](topic:agt.harness.eval)：终态成功与预算。
+- [τ-bench](https://arxiv.org/abs/2406.12045)：pass^k 与工具-用户交互评测。
+- [AI Agents That Matter](https://arxiv.org/abs/2407.01502)：成本、可靠性与评估实践。
+</FurtherReading>

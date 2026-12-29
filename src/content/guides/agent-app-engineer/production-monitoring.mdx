@@ -1,0 +1,127 @@
+---
+title: 生产可观测性与告警
+summary: 以任务结果为中心建立质量、可靠性、成本与安全指标，配合主动抽样、漂移检测与可执行告警，让线上问题在投诉前被发现。
+updated: 2026-12-29
+atoms:
+  - agt.infra.observability
+  - agt.infra.observability.tracing
+  - agt.infra.observability.cost
+  - agt.infra.observability.audit
+  - app.product.delivery.observability
+  - app.product.eval.online
+  - ev.eval.agent
+outcomes:
+  - 为一个 Agent 应用定义四类生产指标与阈值
+  - 设计主动抽样评估与分布漂移监控
+  - 写出有 runbook 的可执行告警
+---
+
+<Insight>
+只看 QPS、错误率和延迟，你会在错误退款已经发生、用户已经投诉时才发现问题。Agent 应用的生产监控必须以**任务结果与副作用**为中心，基础设施指标只是辅助。
+</Insight>
+
+## 四类指标
+
+<AtomRef id="app.product.delivery.observability" /> 与 <AtomRef id="ev.eval.agent" />：
+
+| 类别 | 核心指标 | 说明 |
+| --- | --- | --- |
+| 质量 | 任务终态成功率、切片成功率、`pass^k` 代理（抽样重跑）、拒答正确率、引用正确率 | 需要主动评估，单靠日志无法知道 |
+| 可靠性 | P95 首响/完成延迟、工具错误率、超时率、重试率、队列深度、人工接管率 | 发现体验与稳定性问题 |
+| 成本 | 每任务/每成功成本、token 用量、缓存命中率、工具/检索费用、模型/租户拆分 | 发现成本异常与异常租户 |
+| 安全 | 越权拦截、注入命中、敏感数据外发尝试、审批绕过、重复副作用 | 必须以 0 或严格阈值告警 |
+
+<AtomRef id="agt.infra.observability.cost" /> 强调成本要按任务、模型、工具分到具体元素，否则“这个月模型账单涨了”无法定位是哪一步。
+
+## 主动评估：不要等用户投诉
+
+很多失败不会产生错误日志：答案错了但格式合法、语气礼貌。因此生产监控需要**主动抽样**：
+
+- 每小时/每天从线上按切片随机抽 30–100 条，对终态、引用、安全做规则检查 + LLM 裁判 + 人工抽检；
+- 对高风险任务 100% 检查关键不变量（如金额是否在授权范围）；
+- 把未转人工、无投诉的会话也纳入抽样，避免只看到“灾难案例”；
+- 记录抽样覆盖率与偏差，不能把样本比例当总体比例。
+
+```python
+def monitor_batch(window):
+    sample = stratified_sample(window.traces, strata=["task_type", "risk"], n=80)
+    results = [evaluate_trace(t, rubric_version="v3") for t in sample]
+    emit_gauge("quality.success_rate", mean(r.passed for r in results), labels=window.slice_labels)
+    for r in results:
+        if r.failure_code in CRITICAL:
+            alert("critical_failure", trace=r.trace)
+```
+
+<AtomRef id="app.product.eval.online" /> 提醒：在线抽样评估要固定 rubric 版本并定期与人工校准；否则监控分数本身会漂移。
+
+## 分布漂移与早期信号
+
+输入与系统环境会变，提前监控“过程指标”比等终态成功率掉更早：
+
+- **输入分布**：新意图、新措辞、长度分布、语言比例、附件类型突增；
+- **检索**：无结果率、top-1 分数分布、命中旧版本文档比例、召回数量；
+- **工具**：错误率与超时率上升、参数校验失败、某接口返回结构变化；
+- **模型/供应商**：首 token 延迟、限流率、输出长度、格式失败率（静默升级）；
+- **用户行为**：重试率、转人工率、放弃率、负面反馈关键词。
+
+<Example title="一个“没有报错”的退化">
+监控显示系统没有 5xx、延迟正常，但“首轮拒答率”从 6% 升到 15%，同时“空检索结果率”从 3% 升到 12%。继续抽样发现：新一批工单里出现了新的产品型号，知识库还没同步。修复不是改提示或换模型，而是更新索引与同义词表。
+
+如果只看错误率和满意度，可能要等一周后投诉增加才发现。
+</Example>
+
+## 告警：可执行、有 runbook
+
+<AtomRef id="agt.infra.observability.tracing" /> 建议每个告警绑定：触发条件、影响、第一检查项、止血动作、升级对象。
+
+| 告警 | 触发（示意） | 第一步 | 止血 |
+| --- | --- | --- | --- |
+| 质量骤降 | 滚动 15 分钟成功率低于基线 8pp 且样本 ≥ 50 | 按切片/版本查 trace | 回滚最近 release 或关闭新路径 |
+| 越权/重复副作用 | 任意一例 | 冻结相关工具/审批 | 立即人工对账与补偿 |
+| 成本异常 | 每小时成本 > 预算 2 倍 | 按租户/模型/工具拆分 | 限流、切备用模型、排查循环 |
+| 延迟退化 | P95 完成 > SLO | 看工具/模型/队列分位 | 降级重排/关闭并行/扩容 |
+| 分布漂移 | 新意图占比 > 10% 或空检索 > 阈值 | 抽 20 条会话人工看 | 更新知识/提示/路由规则 |
+
+<AtomRef id="agt.infra.observability.audit" /> 的审计事件是安全告警的事实来源；不要只依赖模型自述或前端日志。
+
+## 看板服务三类人
+
+- **值班工程师**：实时错误、延迟、工具健康、当前 release、一键止血入口；
+- **产品/业务**：任务成功率、转人工率、用户反馈、切片趋势、成本；
+- **安全/合规**：审批与越权、敏感数据访问、异常模式、审计导出。
+
+指标要少而可行动；几十个漂亮曲线不如五条有阈值、有 owner、有 runbook 的指标。
+
+<Warning title="监控的四个陷阱">
+
+- **只监控模型 API 健康。** 模型正常但检索错、工具超时、索引陈旧，业务仍然坏。
+- **把日志当监控。** 日志只有被查询时才有用；关键指标需要聚合、告警与趋势。
+- **只监控已反馈样本。** 没投诉的错误不会被看到；必须主动抽样。
+- **告警没有 runbook 和 owner。** 触发后没人知道先做什么，等于没有告警。
+
+</Warning>
+
+<Reflection>
+1. 你的系统里哪个指标最早能预示质量下降？为什么它比最终成功率更早？
+2. 为什么线上抽样评估不能用“用户点赞/投诉”替代？如何设计分层抽样？
+3. 为一个质量告警写出 5 行 runbook，并说明哪些动作可以自动执行、哪些必须人工确认。
+
+</Reflection>
+
+<Exercise title="定义你的监控面板与告警" level="进阶" time="30 分钟">
+为 Northstar 上线后的第一版写监控方案：
+
+- 质量、可靠性、成本、安全各 2 个指标，写明分子/分母与数据来源；
+- 主动抽样：抽多少、怎么分层、谁复核；
+- 3 条告警：阈值、窗口、runbook、自动/人工动作；
+- 一个输入分布漂移的检测方法；
+- 你明确不监控的两个“虚荣指标”及原因。
+</Exercise>
+
+<FurtherReading>
+- [追踪、审计与成本](topic:agt.infra.observability)：tracing、GenAI 遥测、审计与成本。
+- [需求、交付与体验](topic:app.product.delivery)：可观测与运营。
+- [Agent 与多轮任务评估](topic:ev.eval.agent)：在线评估与可靠性。
+- [OpenTelemetry GenAI Semantic Conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/)：遥测字段。
+- [NIST AI RMF](https://www.nist.gov/itl/ai-risk-management-framework)：风险监控与治理。
+</FurtherReading>

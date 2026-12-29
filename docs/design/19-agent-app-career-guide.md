@@ -2,6 +2,8 @@
 
 [返回文档索引](../../README.md) · [岗位指南入口](../../src/pages/careers/index.astro) · [预训练指南设计](18-career-guide.md)
 
+> 在线阅读主线：2026-12-29 起，该岗位指南已重构为 10 篇 / 30 章 / 69 页的完整技术书，见 [Guide 系统设计 34](34-guide-system.md) 与 `src/content/guides/agent-app-engineer/`；本文件描述的参考手册（能力模型、知识树、面试、前沿）继续作为 Reference 层保留。
+
 ## 目标
 
 岗位路径（`paths.json`）回答“学哪些主题”；职业指南回答“为什么学、按什么顺序学、学到什么程度、如何证明会用、不同知识如何共同解决专业问题”。本设计在 18 号文档的预训练指南之外，新增面向「Agent 应用工程师」的第二份完整指南，并抽取可复用 `career-core.ts` 数据契约。

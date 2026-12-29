@@ -2,7 +2,7 @@
 
 评审入口：[README](../../README.md) · 维护契约：[CONTRIBUTING](../../CONTRIBUTING.md) · 内容规范：[src/content/guides/README.md](../../src/content/guides/README.md)
 
-更新于 2026-12-28 · 状态：通用系统完成，Agent Harness 工程师完整技术书上线（10 篇 / 27 章 / 73 页）
+更新于 2026-12-29 · 状态：通用系统完成，Agent Harness 工程师（10 篇 / 27 章 / 73 页）与 Agent 应用工程师（10 篇 / 30 章 / 69 页）两本完整技术书上线
 
 ## 1. 目标与问题
 
@@ -199,11 +199,13 @@ outcomes:
 | `src/pages/guides/[role]/[...page].astro` | 文章页静态生成与渲染 |
 | `src/styles/guide.css` | 独立 Guide 设计系统与响应式样式 |
 | `public/guides/harness-boundaries.svg` | 指南文章使用的自制示意图 |
-| `scripts/guide-report.mjs` | 全书质量与覆盖报告：逐页统计、组件检查、40 能力与 10 前沿映射、章节一致性门禁 |
+| `scripts/guide-report.mjs` | 全书质量与覆盖报告（`--role` 选择书籍）：逐页统计、组件检查、能力/主题/面试/前沿覆盖映射、章节一致性门禁 |
 
 清理内容：移除了旧 `/careers/` 岗位聚合大屏页面（改为重定向）；保留旧参考页面及其 `CareerNav/CareerMeta` 等组件，为参考手册服务，并在其顶部加入新版指南入口。
 
 ## 9. 完整书内容与验收
+
+> 2026-12-29 增补：Agent 应用工程师技术书 10 篇 / 30 章 / 69 页已上线（约 110,000 汉字，36/36 能力、87/87 主题、36/36 面试题、10/10 前沿覆盖），结构为岗位认知 → 必要基础 → 核心理论 → 关键技术 → 工程实现 → 生产实践 → 高级进阶 → 专家专题 → 研究前沿 → 面试与综合挑战，贯穿案例为 Northstar 售后支持 Agent。`node scripts/guide-report.mjs --role agent-app-engineer --strict` 通过，详见 [docs/careers/agent-app-engineer/guide-final-report.md](../careers/agent-app-engineer/guide-final-report.md)。两本书共用同一套 Guide 页面、组件、测试与报告机制，无岗位专属页面硬编码。
 
 ### 9.1 Agent Harness 工程师完整技术书（73 页）
 

@@ -1,0 +1,155 @@
+---
+title: 上下文组装、压缩与缓存
+summary: 把上下文当作可编排的资源：按优先级分配预算、滚动摘要保留精确事实、外置大对象、用稳定前缀提高缓存命中。
+updated: 2026-12-29
+atoms:
+  - app.prompt.context
+  - app.prompt.context.compression
+  - app.prompt.context.position
+  - agt.harness.context.budget
+  - agt.harness.context.compaction
+  - agt.harness.context.artifacts
+  - agt.harness.context.cache
+  - agt.harness.context
+outcomes:
+  - 实现一个按优先级与预算裁剪的上下文组装器
+  - 设计保留关键事实的压缩与工件外置策略
+  - 解释前缀缓存命中条件并避免常见失效
+---
+
+<Insight>
+上下文组装器的职责不是“把所有可用信息拼起来”，而是每一步执行一次**有依据的取舍**：保住不可丢的约束，压缩可概括的历史，外置可检索的大对象，并让稳定前缀尽量复用缓存。
+</Insight>
+
+## 组装流水线
+
+<AtomRef id="agt.harness.context" /> 把上下文管理拆成预算、压缩、工件、记忆交接与缓存。实现上可以写成五步：
+
+```mermaid
+flowchart LR
+  S["收集候选：规则、任务状态、工具、证据、历史、记忆"] --> N["规范化：去重、裁剪、标记来源"]
+  N --> P["分配优先级与预算"]
+  P --> C{"固定层是否超预算？"}
+  C -->|是| E["报错 / 减少工具或规则"]
+  C -->|否| K["弹性层填充：按分排序"]
+  K --> X["超限块：摘要 / 外置 / 省略"]
+  X --> F["稳定前缀在前，动态内容在后"]
+  F --> T["token 计数与最终校验"]
+```
+
+<AtomRef id="agt.harness.context.budget" /> 的核心公式仍是 $B_{\text{in}} = W - R_{\text{out}} - E_{\text{margin}}$，外加每个调用点自己的任务预算（例如最多 20K 输入 token）。预算要写进代码，不是写在文档里。
+
+## 一个可运行的预算分配器
+
+```python
+def assemble(sections, limit_tokens):
+    """sections: name, text, kind(fixed|elastic), priority, tokens"""
+    packed, fixed = [], [s for s in sections if s.kind == "fixed"]
+    used = sum(s.tokens for s in fixed)
+    if used > limit_tokens:
+        raise BudgetError(f"fixed={used} > limit={limit_tokens}")
+    packed.extend(fixed)
+    remaining = limit_tokens - used
+
+    for s in sorted((x for x in sections if x.kind == "elastic"), key=lambda x: x.priority, reverse=True):
+        if s.tokens <= remaining:
+            packed.append(s); remaining -= s.tokens
+        elif s.allow_externalize and s.stub_tokens <= remaining:
+            packed.append(replace_with_stub(s))  # 指针 + 摘要 + 版本
+            remaining -= s.stub_tokens
+        # 否则记录 omitted 原因，供监控与回放
+    return packed, remaining
+```
+
+固定层通常包括：系统规则、输出契约、当前任务目标与安全边界。它们超预算时应当失败而非静默裁剪。弹性层包括：工具定义（可按任务筛选）、检索证据、历史摘要、记忆、最近观察。
+
+## 压缩：保结构，不保文采
+
+<AtomRef id="agt.harness.context.compaction" /> 提醒压缩要保留决策所需结构。两种互补做法：
+
+1. **状态外置**：维护一份结构化 `task_state`（目标、已确认事实、约束、未决问题、已尝试动作），每轮由应用更新，不依赖模型重读历史。
+2. **滚动摘要**：对更早的对话生成短摘要，强制包含：用户最终目标、关键数字/ID/日期、未解决冲突、用户明确拒绝的选项。
+
+一个有效的压缩触发条件是：当历史区或观察区超过其预算的 60%，或任务切换阶段时触发；每次压缩记录来源事件范围与压缩版本，便于回放。
+
+```yaml
+# 压缩产物示例（同时保留原文工件指针）
+summary_version: 3
+source_events: [e12, e13, e14, e15, e16, e17]
+must_keep:
+  order_id: NS-2048
+  amount_cents: 12900
+  deadline: 2027-01-19
+  refused_option: exchange
+  unresolved: "地址是否已变更尚未确认"
+open_actions:
+  - check_address: idempotency_key=addr-2048-1
+artifact_ref: art://tickets/t-2048/history/v3
+```
+
+<AtomRef id="agt.harness.context.artifacts" /> 的工件是“可按需读回的完整对象”。工件要有不可变版本与稳定 ID；上下文只放 `artifact_id + 摘要 + 读取工具`。当模型引用工件中的事实时，摘要不能用概括性语言替代精确值。
+
+## 缓存：省的是重复前缀，不是重复思考
+
+<AtomRef id="agt.harness.context.cache" /> 与提示缓存的一般规则是：缓存通常以**相同的前缀**为命中条件，从开头连续匹配到某个断点。因此：
+
+- 把所有稳定内容（身份、政策快照、工具 schema、输出契约）放前面；
+- 动态内容（时间、任务状态、用户输入、检索结果）放后面；
+- 不要在稳定前缀里插入当前时间戳、随机请求 ID 或会频繁变的计数器；
+- 检索证据如果需要缓存，先缓存稳定文档片段，再拼接动态查询，不指望整段命中；
+- 记录缓存命中率、节省 token 与失效原因，而不是只看供应商账单。
+
+<Example title="缓存失效的一次事故">
+团队把“当前活跃工单数”放进了系统提示第一段，导致每个请求的前缀都不同，缓存命中率接近 0，成本比预期高 2.8 倍。把该字段移到用户消息前的动态区块后，前缀恢复稳定，成本回落到预算内。注意：**缓存布局是架构决策，不是供应商配置细节。**
+
+</Example>
+
+## 位置、密度与可验证性
+
+<AtomRef id="app.prompt.context.position" /> 与 <AtomRef id="app.prompt.context.compression" /> 的实践结论：
+
+- 关键约束出现在开头与临近决策处，避免只埋在中间；
+- 证据按相关性排序，去掉重复与低质片段，控制总密度；
+- 不要为“多给一点参考”塞入大量无关文本；
+- 压缩或裁剪策略必须做回归：同一任务集对比压缩前后成功率、关键事实命中与成本。
+
+一个简单的回归测试矩阵：
+
+| 变体 | 观察指标 |
+| --- | --- |
+| 无压缩（短会话） | 基线成功率与 token |
+| 滚动摘要 | 长任务成功率、关键事实保留率 |
+| 外置 + 按需读取 | 成功率、工具调用次数、延迟 |
+| 改变证据顺序 | 对位置偏置的敏感性 |
+
+<Warning title="上下文组装的四个常见错误">
+
+- **固定层静默截断。** 把安全规则或输出契约裁掉，模型行为会以难以定位的方式漂移。
+- **摘要替代原值。** “用户想退大约一百多块”不能替代 `12900` 分；金额、日期、ID、版本必须结构化保留。
+- **每次全量重建导致缓存失效。** 动态字段放前面、稳定字段放后面，才能享受前缀缓存。
+- **工件只存不读。** 没有读取工具或工具描述不清，外置信息等于丢失。
+
+</Warning>
+
+<Reflection>
+1. 你的系统中，哪些内容属于固定层？如果固定层超预算，应该报错还是裁剪？为什么？
+2. 滚动摘要中哪三类信息绝不能丢？你会怎样用测试证明它们没丢？
+3. 为什么“把当前时间放最前”会破坏缓存？如果业务确实需要当前时间，怎么布局？
+
+</Reflection>
+
+<Exercise title="实现一个最小上下文组装器" level="进阶" time="35 分钟">
+用你熟悉的语言实现 `assemble(sections, limit)`：
+
+- 支持 fixed/elastic 两类、优先级、外置 stub 与丢弃原因记录；
+- 增加一个 `validate_required`，确保任务目标与输出契约存在；
+- 写 4 个单元测试：固定层超预算、弹性层外置、优先级排序、缓存前缀稳定性（同一稳定输入产生相同前缀）；
+- 记录每种情况的 token 账本。
+</Exercise>
+
+<FurtherReading>
+- [上下文工程](topic:app.prompt.context)：窗口、位置与压缩。
+- [上下文管理、压缩与工件](topic:agt.harness.context)：预算、压缩、工件、记忆交接与缓存。
+- [Anthropic: Effective context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)：最小高信号 token、压缩与按需检索。
+- [Anthropic: Prompt caching](https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching)：前缀缓存与布局。
+</FurtherReading>

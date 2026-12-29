@@ -1,0 +1,158 @@
+---
+title: 人机协作与信任边界
+summary: 把人工介入设计成可执行的审批、接管与恢复机制，而不是“出问题再找人”；掌握自动化分级、审批防疲劳与可信体验。
+updated: 2026-12-29
+atoms:
+  - agt.found.decision
+  - agt.harness.permissions
+  - agt.harness.permissions.approval
+  - agt.harness.permissions.least-privilege
+  - app.prompt.workflow.hitl
+  - ev.safe.agent
+  - app.product.delivery
+outcomes:
+  - 按可逆性、不确定性与代价选择人工介入级别
+  - 设计不流于形式的审批界面与证据包
+  - 定义人机交接所需的最小状态与恢复动作
+---
+
+<Insight>
+人工介入不是“模型不行时的补丁”，而是系统设计的一种**控制机制**。好的 HITL 让该自动的事快速通过、该停的事有充分证据地停下，并让人的决定能被记录、执行与撤销。
+</Insight>
+
+## 先决定“人在哪一环”
+
+<AtomRef id="app.prompt.workflow.hitl" /> 把 human-in-the-loop 视为工作流中的一等节点。可以用三级自动化来划分：
+
+| 级别 | 行为 | 适合 | 代价 |
+| --- | --- | --- | --- |
+| 建议（suggest） | 模型给建议，人决定并执行 | 高风险、低可逆、需要专业判断 | 效率提升有限 |
+| 审批后执行（approve） | 模型准备动作，人确认后执行 | 中高风险、有明确审批人 | 延迟与审批疲劳 |
+| 执行后通知（notify） | 自动执行，人可查看与撤销 | 中低风险、可回滚 | 需要撤销/补偿机制 |
+| 自主（autonomous） | 自动完成，仅异常升级 | 低风险、可验证、可恢复 | 依赖监控与兜底 |
+
+决定级别的不是“模型有多聪明”，而是三件事：
+
+1. **可逆性**：发一封邮件不可逆；保存草稿可逆。可逆性越低，越需要事前确认。
+2. **不确定性**：模型置信度低、证据冲突、参数缺失时，应升级而不是猜。
+3. **失败后果**：金额、隐私、法律与人身安全。金额阈值只是显性化风险的一种方式，不是唯一。
+
+<AtomRef id="agt.found.decision" /> 的期望效用语言可以帮忙：自动执行的价值是节省的时间与成本，代价是错误概率乘以损失。当 $P(\text{error}) \times L > C_{\text{review}}$ 时，审批在经济上就是合理的。
+
+## 审批不是点一下“同意”
+
+很多“人工审批”最后变成橡皮图章：审批人看到一大段模型生成文本，没有原始证据、没有对比、没有风险提示，只能凭感觉点同意。<AtomRef id="agt.harness.permissions.approval" /> 要求审批包含可判断的信息：
+
+- **动作摘要**：要做什么、对谁、金额/范围、是否可撤销；
+- **证据**：订单状态、政策条款、用户原话、检索片段与版本；
+- **不确定性**：哪些字段是推断的、哪些信息缺失、模型为何建议这样做；
+- **差异**：如果是修改类动作，展示 before/after diff；
+- **风险与时限**：超时会怎样、拒绝后的替代路径是什么。
+
+```json
+{
+  "approval_id": "apr-8831",
+  "action": "draft_refund",
+  "order_id": "NS-2048",
+  "amount_cents": 12900,
+  "reversible": false,
+  "reason": "商品破损，符合 30 天退货政策 §3.2",
+  "evidence": [
+    {"type": "order", "status": "paid", "delivered_at": "2026-12-20"},
+    {"type": "policy", "id": "returns-2026-12#3.2", "quote": "..."},
+    {"type": "user_claim", "text": "收到时椅背断裂，有照片"}
+  ],
+  "model_confidence": 0.82,
+  "missing": ["未自动核验照片真实性"],
+  "expires_at": "2026-12-29T12:00:00Z"
+}
+```
+
+审批界面应把“证据”与“模型结论”分开显示，避免模型摘要替代原始材料；对高风险动作，默认不预选“同意”，并要求审批人确认关键数字。
+
+<AtomRef id="agt.harness.permissions.least-privilege" /> 还要求：审批通过后执行的动作应使用**最小权限的短期凭证**，而不是让审批人把自己的全部权限借给 Agent。审批记录要包含谁、何时、看了什么、批了什么、执行结果如何。
+
+## 接管：给人一个能继续工作的现场
+
+当 Agent 失败并把任务转给人工时，最糟的交接是：“用户说退款，你处理一下。” 人工需要从零重读对话、重查订单、猜 Agent 做了什么。
+
+一个合格的<Term term="接管包" def="Agent 转人工时附带的最小上下文：目标、已确认事实、已执行动作、未决问题、证据与幂等信息。" atom="app.prompt.workflow.hitl" /> 应包含：
+
+```yaml
+task_id: t-2048
+goal: 为订单 NS-2048 办理破损退货
+user_intent: 退货退款，不接受换货
+confirmed_facts:
+  order_status: paid
+  delivered_at: 2026-12-20
+  item: 人体工学椅
+actions_taken:
+  - get_order: ok (trace: evt-11)
+  - draft_refund: timeout (idempotency_key: rma-2048-1, status: unknown)
+open_questions:
+  - 退款是否已创建？需先按幂等键查询
+  - 破损照片是否符合理赔标准
+escalation_reason: amount_over_threshold_and_tool_timeout
+```
+
+<AtomRef id="ev.safe.agent" /> 提醒：接管不是把风险简单转移给人，还要避免“自动化偏见”——人倾向于相信看起来自信的 Agent 输出。因此界面应突出不确定信息与未核验项，而不是只显示 Agent 的结论。
+
+## 信任校准：既不盲信，也不拒绝
+
+<AtomRef id="app.product.delivery" /> 讨论体验时强调：用户对 Agent 的信任应该与系统真实能力匹配。
+
+- **过度信任**：用户不看引用就接受政策、不核对金额就确认退款，错误被放大；
+- **信任不足**：即使证据充分，用户仍反复确认，自动化失去价值。
+
+可操作的设计包括：
+
+- **展示依据**：引用、订单状态、计算过程，让用户能快速核对；
+- **表达不确定性**：用具体语言“我没有找到 2026 年 12 月之后的政策，以下基于旧版本，是否继续？”而不是笼统“可能”；
+- **确认关键动作**：只对不可逆或高风险动作要求确认，不要每步都弹窗；
+- **可撤销**：能撤销的动作提供短时间窗口与清晰入口；
+- **可接管**：任何时刻能转人工，且人工能看到上下文。
+
+## 审批疲劳与流程设计
+
+审批太多会让人机械点同意，审批太少又失去控制。常用做法：
+
+1. **分级审批**：金额、风险、权限分开设阈值；低风险批量批准，高风险逐单；
+2. **抽样复核**：对自动通过的中风险任务按比例抽检，而非全部阻断；
+3. **异常升级**：只在置信度低、证据冲突、参数缺失或触发规则时转人；
+4. **SLA 与兜底**：审批超时不能默认放行（fail closed），应告知用户并进入人工队列；
+5. **审计与反馈**：审批人的拒绝/修改是高质量标注，回流到评测集与规则。
+
+<Warning title="HITL 的四个反模式">
+
+- **橡皮图章**：没有证据与差异的“确认”按钮，只是把责任形式化。
+- **所有事都问人**：高频低风险动作也审批，导致疲劳与延迟，最终人们不再认真看。
+- **转人工即失忆**：没有接管包，人工重做一遍，体验与成本双输。
+- **审批后无凭证**：通过后由高权限主账号执行，无法证明是谁批准了什么。
+
+</Warning>
+
+<Reflection>
+1. 为什么“金额超过 100 美元就审批”比“模型不确定就审批”更可控？但只按金额够吗？
+2. 设计一个审批界面时，哪三类信息缺一不可？为什么模型摘要不能替代原始证据？
+3. 如果审批人连续批准了 50 条，你会如何调整流程以避免橡皮图章？
+
+</Reflection>
+
+<Exercise title="设计一个 HITL 流程" level="进阶" time="30 分钟">
+为 Northstar 的“地址修改 + 部分退款”设计人工介入：
+
+- 哪些情况自动执行、通知后执行、审批后执行、必须人工处理；
+- 审批卡片的字段与展示结构；
+- 审批拒绝或超时的系统行为；
+- 转人工接管包的最小字段；
+- 两个衡量 HITL 是否有效的指标（不要只看“审批通过率”）。
+</Exercise>
+
+<FurtherReading>
+- [权限、审批与安全边界](topic:agt.harness.permissions)：最小权限、审批与不可信输入。
+- [从提示到工作流](topic:app.prompt.workflow)：工作流中的 HITL 节点。
+- [Agent 安全与权限滥用](topic:ev.safe.agent)：威胁、权限与控制。
+- [需求、交付与体验](topic:app.product.delivery)：体验、迭代与运营。
+- [Anthropic: Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)：何时引入人工检查点。
+- [LangGraph: Human-in-the-loop / Interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts)：中断与恢复的实现模式。
+</FurtherReading>
