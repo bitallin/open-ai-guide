@@ -1,0 +1,136 @@
+---
+title: 实现凭证代理与工具/MCP 网关
+summary: 把鉴权、策略、审批、短期凭证、MCP 代理、输出治理与审计放在同一条请求路径上：一个最小可测试的工具网关实现。
+updated: 2026-12-29
+atoms:
+  - agt.infra.tools
+  - agt.infra.security
+  - agt.harness.protocols
+outcomes:
+  - 实现工具网关的统一请求管线
+  - 实现策略评估、审批与短期凭证签发
+  - 用越权、过权、输出注入等测试验证
+---
+
+<Insight>
+网关先做“**一个执行点**”：把鉴权、策略、审批、凭证签发、MCP 代理、输出治理与审计放在同一条请求路径上，再谈多协议支持。散落在 SDK 与各个 Agent 里的权限检查，一定会出现遗漏。
+</Insight>
+
+## 请求管线
+
+```mermaid
+flowchart LR
+  R["tools/call 请求"] --> A["认证：会话/用户/工作负载身份"]
+  A --> P["解析 tool_id 与版本（注册中心）"]
+  P --> Z["策略评估：租户/角色/参数/额度"]
+  Z -->|"require_approval"| H["审批流"]
+  Z -->|"allow"| C["短期凭证签发或代理调用"]
+  H -->|"approved"| C
+  C --> S["执行：HTTP/MCP 代理"]
+  S --> O["输出校验、截断、脱敏、标记不可信"]
+  O --> L["审计事件"]
+  O --> RR["返回调用方"]
+```
+
+请求管线必须是**默认拒绝**的：未知工具、未登记版本、缺失身份、参数越界、超额调用都拒绝；每一步都产生结构化审计事件（允许/拒绝/需审批及原因）。
+
+```python
+def handle_call(ctx, req):
+    identity = auth.verify(ctx.headers)              # 会话/用户/工作负载
+    tool = registry.get(req.tool_id, req.version)    # 未登记 -> 404/deny
+    if not policy.allows_tenant(tool, identity.tenant):
+        raise Forbidden("tool_not_visible")
+    args = schema.validate(tool.input_schema, req.args)   # 参数校验
+    pre = policy.evaluate(identity, tool, args)          # allow/deny/approval
+    if pre.decision == "deny":
+        audit.record(identity, tool, args, "deny", pre.reason); raise Forbidden(pre.reason)
+    if pre.decision == "require_approval":
+        ticket = approval.request(identity, tool, args, args_hash=hash_args(args))
+        audit.record(identity, tool, args, "pending_approval", ticket.id)
+        return {"status": "pending_approval", "ticket": ticket.id}
+    cred = broker.issue(identity, tool, ttl_s=300)       # 最小权限短期凭据
+    raw = executor.call(tool, args, cred)                # HTTP 或 MCP 代理
+    out = sanitize(raw, tool.output_schema, max_bytes=64_000)  # 校验/截断/脱敏
+    audit.record(identity, tool, args_hash=hash_args(args), result="ok",
+                 credential_id=cred.id, bytes_out=out.bytes)
+    return out
+```
+
+## 策略与审批的绑定
+
+审批票必须绑定 `identity`、`tool_id`、`version`、`args_hash` 与过期时间；执行时再次校验这些字段，防止“批了 A 执行了 B”。审批流本身要可查询、可撤回，并写入同一条审计链。
+
+```python
+@dataclass
+class ApprovalTicket:
+    ticket_id: str
+    tenant_id: str
+    actor: str
+    tool_id: str
+    tool_version: str
+    args_hash: str
+    status: str        # pending/approved/denied/expired
+    expires_at: datetime
+```
+
+## 凭证代理与 MCP 代理
+
+- `broker.issue` 按 `identity + tool + scope` 签发短期令牌（不返回长期密钥），并记录 `credential_id` 供审计；
+- 高风险工具使用代理调用（密钥不出网关），低敏感工具可以下发短时令牌；
+- MCP 代理层负责连接管理、能力协商、工具名映射、超时与熔断；服务器返回的工具描述**不直接透传给模型**，以注册中心审核后的描述为准；
+- 输出治理：按 schema 校验、截断到上限、去除不可见控制字符、对 PII 脱敏、标记 `untrusted: true` 交给 Harness 决定如何使用。
+
+## 必须通过的测试
+
+| 测试 | 场景 | 期望 |
+| --- | --- | --- |
+| 未认证 | 缺失/过期会话令牌 | 401，无凭证签发 |
+| 未登记工具 | `tool_id` 不在目录 | 403/404，审计拒绝 |
+| 参数越界 | 金额超上限、字段缺失 | 422，不调用下游 |
+| 需审批 | 金融/破坏性动作 | 返回 pending，不执行；批准后校验参数哈希 |
+| 过权/换壳 | 工具版本摘要变化 | 拒绝并要求重新审核 |
+| 输出注入 | 返回内容含隐藏指令 | 标记不可信、截断、告警 |
+| 凭证最小 | 检查签发令牌的 scope/TTL | 仅当前工具所需，TTL 分钟级 |
+| 审计完整 | 每次调用 | 允许/拒绝/审批/凭证/结果均可查 |
+
+## 策略版本与降级
+
+策略本身也要版本化：每次评估记录 `policy_version`，变更走评审与灰度；出现误拦截时可以回滚到上一版。审批流与网关解耦成异步服务，避免长时间等待阻塞调用线程；待审批请求保留短 TTL，过期自动拒绝并通知请求方。
+
+网关必须是“默认拒绝、失败关闭”的：策略引擎不可用时拒绝调用而不是放行；外部工具超时按工具风险决定重试或返回可重试错误；连续失败触发熔断，防止一个故障服务器拖垮整个租户。网关自身做成无状态多副本，审计事件先写本地队列再做异步持久化，保证主路径延迟不被审计存储拖慢，同时不丢审计。
+
+<Warning title="网关实现的四个反模式">
+
+1. **把策略写在 SDK/Agent 里。** 每个调用方自己检查权限，迟早遗漏；网关必须统一执行。
+2. **审批只看按钮不看参数。** 批准的是“动作”而非具体参数；必须绑定 `args_hash` 与工具版本。
+3. **把 MCP 服务器的描述直接给模型。** 描述是攻击面；使用审核过的注册中心文本。
+4. **审计字段太少。** 只写“成功/失败”无法追责；至少包含主体、代表谁、工具版本、参数摘要、凭证 ID、结果与拒绝原因。
+
+</Warning>
+
+<Reflection>
+1. 为什么网关要把“参数校验”放在策略评估之前？顺序反了会有什么问题？
+2. 如果一个工具需要同时访问两个外部系统，凭证代理应签发几个令牌？如何限制范围？
+3. 输出治理中的“标记不可信”具体应该怎么影响 Harness 的后续行为？
+
+</Reflection>
+
+<Exercise title="写一个可测试的工具网关" level="进阶" time="60 分钟">
+实现一个最小网关（FastAPI/Go 均可）：
+
+1. 工具注册表 JSON + schema 校验；
+2. 策略函数支持 `allow/deny/require_approval`；
+3. 审批票与参数哈希校验；
+4. 短期凭证签发与代理调用（可用 mock 外部服务）；
+5. 五条测试：未认证、未登记、参数越界、审批、输出截断。
+
+完成后对照 [MCP 与工具协议网关](/guides/agent-infra-engineer/mcp-gateway/)，考虑接入一个真实 MCP 服务器需要补哪些连接与能力协商逻辑。
+</Exercise>
+
+<FurtherReading>
+- [工具注册中心与权限网关](topic:agt.infra.tools)：目录、MCP 网关与凭证代理。
+- [密钥管理与运行时注入](unit:agt.infra.security.secrets)：密钥生命周期。
+- [工具协议与互操作](topic:agt.harness.protocols)：MCP 协议原语。
+- [Model Context Protocol Specification](https://modelcontextprotocol.io/specification/2025-11-25)：协议规范。
+- [Open Policy Agent](https://www.openpolicyagent.org/docs/latest/)：策略引擎与决策日志。
+</FurtherReading>

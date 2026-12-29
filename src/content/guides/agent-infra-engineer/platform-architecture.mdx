@@ -1,0 +1,117 @@
+---
+title: 控制面、数据面与平台原语
+summary: 用“期望状态 vs 实际状态”理解 Agent 平台的双层结构：控制面保存意图，数据面执行并回报，稳定原语把二者连接成可演进的契约。
+updated: 2026-12-29
+atoms:
+  - agt.infra.runtime
+  - agt.infra.deployment
+  - agt.harness.loop
+  - agt.infra.persistence
+  - agt.harness.patterns
+outcomes:
+  - 区分控制面与数据面的职责边界
+  - 解释声明式对账循环与核心平台对象
+  - 说明稳定 API 为什么必须独立于引擎与云
+---
+
+<Insight>
+平台把“**期望状态**”和“**实际状态**”分开：控制面保存租户、策略、配额与意图，数据面创建沙箱、执行命令并回报事实；二者靠一小套稳定原语与持续对账连接，而不是靠某个框架或某朵云。
+</Insight>
+
+## 两层结构
+
+```mermaid
+flowchart TD
+  API["租户 / Harness 通过 API 提交意图"] --> CP["控制面：租户、配额、策略、状态机、调度意图"]
+  CP -->|"声明式期望（环境、会话、租约）"| DP["数据面：沙箱、工作区、网络、存储、代理"]
+  DP -->|"观测状态 / 事件 / 用量 / 证据"| CP
+  DP --> ENV["真实世界：HTTP、文件、工具、模型 API"]
+```
+
+**控制面** 保存的对象：租户与项目、Environment 模板、Session 元数据与状态、配额与预算、路由与策略、审计索引。它不执行不可信代码，也不应把大块用户数据作为业务真相存放。
+
+**数据面** 的组件：宿主机运行时与沙箱引擎、工作区与卷、对象存储、出网代理、沙箱内采集代理、本地镜像/快照缓存。它决定代码在哪里跑、文件落在哪里、流量怎么走。
+
+控制面与数据面分离的直接收益是**演进速度与故障隔离**：模型、Harness、控制面 API 可以独立灰度；数据面可以按池、按区域、按引擎分批升级；控制面故障不会让已运行的沙箱立刻停下，数据面故障也不会污染全局策略。
+
+<Figure src="/guides/infra-platform.svg" alt="Agent Infra 平台的控制面、数据面与租户边界" caption="图 1：Harness 与应用通过稳定 API 访问平台；控制面保存意图，数据面执行并回报事件与证据。" />
+
+## 九个平台原语
+
+| 原语 | 回答的问题 | 归属 | 关键属性 |
+| --- | --- | --- | --- |
+| **Tenant / Project** | 谁在用，数据边界在哪？ | 控制面 | 命名空间、配额、隔离等级、保留策略 |
+| **Environment** | 会话在哪里、用什么配置运行？ | 控制面（模板）+ 数据面（实例） | 引擎、镜像摘要、规格、网络、凭证引用、能力矩阵 |
+| **Session** | 这次有状态运行是什么？ | 控制面 | 租户、环境版本、状态机、预算、事件流、生命周期 |
+| **Run / Step** | 一次执行与其中一步是什么？ | 控制面 | 父会话、输入/输出引用、状态、重试、取消 |
+| **Event** | 发生了什么？ | 控制面 + 日志 | 单调序号、类型、载荷、schema 版本、时间 |
+| **Lease** | 当前谁有权处理？ | 控制面 | 持有者、到期时间、fencing epoch、续约 |
+| **Quota** | 能用多少、如何共享？ | 控制面 | 层级、预留/上限/权重、并发、成本预算 |
+| **Artifact** | 产物和证据存在哪？ | 数据面 + 对象存储 | 内容哈希、大小、生命周期、访问控制 |
+| **Policy** | 哪些动作被允许？ | 控制面 + 执行点 | 规则、版本、审计、拒绝原因 |
+
+这些原语的设计原则是**语义稳定、实现可换**：换 Firecracker 为 gVisor、换 Kubernetes 为自研调度器、换云厂商，Session 的状态机与 Event 的 schema 不应改变。
+
+## 声明式对账
+
+控制面不直接“命令”数据面做每一步，而是维护期望状态并不断对账：
+
+```python
+def reconcile(session):
+    observed = dataplane.inspect(session.id)          # 读取实际状态
+    desired = state_machine.desired(session)          # 由会话状态推导期望
+    if observed == desired:
+        return
+    for action in diff(desired, observed):            # 幂等的动作
+        dataplane.apply(action)                       # 失败则下轮重试
+    control.update_status(session.id, observed, generation=session.generation)
+```
+
+对账循环带来三个性质：**幂等**（同一期望重复执行无副作用）、**可恢复**（控制面重启后继续对账）、**可观测**（状态差异本身就是信号）。Kubernetes 的控制器模式（[Operator 模式](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/)）是这种思路的工业实现：对象有 `spec`（期望）、`status`（观测）、`generation`（变更代次）与 `conditions`。
+
+## API 风格：表达力与复杂度
+
+| 风格 | 擅长 | 不擅长 | 典型场景 |
+| --- | --- | --- | --- |
+| 资源式 REST | 创建/查询/删除有明确对象 | 长时、流式、可暂停的运行 | Environment、Session 元数据 |
+| 事件流（SSE/WebSocket） | 增量事件、断线续传 | 强一致查询与事务 | Session 事件、日志、进度 |
+| 工作流式接口 | 多步、可重试、有状态 | 简单 CRUD、低延迟同步 | 长时任务编排、审批流 |
+| 声明式对象 + 对账 | 幂等、可恢复、集群自治 | 立即返回结果的交互 | 调度、配额、数据面资源 |
+
+实际平台通常组合三种：创建会话是资源式 API（返回 202 和 operation id），随后通过事件流读取进度，后台由声明式对账驱动数据面。
+
+<Warning title="把平台做成“云资源 CRUD 包装”">
+
+只把容器、存储、网络包装成 CRUD API，不定义状态机、幂等、取消与恢复语义，结果就是：每个 Harness 自己实现一套重试与状态，平台无法对账，故障时谁都不清楚会话该不该继续。**原语不是资源清单，而是带语义保证的契约。**
+
+</Warning>
+
+## 契约长于实现
+
+判断一个平台设计是否成熟，可以问：如果明天把沙箱引擎换成另一个、把云厂商换成另一个、把模型供应商换成另一个，哪些代码与文档必须改？答案应该只落在实现层与能力矩阵，而不是租户、Harness 或 API 契约。后面的 [会话生命周期与 API 语义](/guides/agent-infra-engineer/session-lifecycle-api/) 会把这种稳定性落到状态机和错误码上。
+
+<Reflection>
+1. 控制面与数据面分离后，最可能出现哪两类一致性/可用性问题？如何缓解？
+2. 为什么 Session 的状态机应该放在控制面，而沙箱内进程状态属于数据面？二者的“真相”如何对齐？
+3. 声明式对账循环为什么要求动作幂等？如果某个动作不幂等，循环会出什么问题？
+
+</Reflection>
+
+<Exercise title="画出你的平台原语表" level="入门" time="25 分钟">
+为一个你熟悉的 Agent 系统列出五个核心对象（可以不是本页的九个），分别写出：
+
+- 对象的主键与租户归属；
+- 它属于控制面还是数据面；
+- 它的状态字段与状态转移；
+- 如果对象被重复创建，如何保证幂等？
+
+写完后检查：有没有对象同时承担“策略”和“数据”两种角色？把它们拆开会怎样？
+</Exercise>
+
+<FurtherReading>
+- [托管执行环境：会话、环境与自托管数据面](unit:agt.infra.runtime.managed-environments)：托管平台对象模型与控制面/数据面。
+- [控制面、声明式对账与多云端可移植性](unit:agt.infra.deployment.control-plane)：Operator、Lease 与可移植性。
+- [Agent Loop 与状态机](topic:agt.harness.loop)：Harness 侧的状态与循环。
+- [Kubernetes Operator 模式](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/)：声明式对账的参考实现。
+- [Claude Managed Agents 文档](https://platform.claude.com/docs/en/managed-agents/overview)：Environment、Session、Events 的公开对象模型。
+</FurtherReading>

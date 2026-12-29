@@ -1,0 +1,136 @@
+---
+title: 会话状态存储与事件日志设计
+summary: 存储层不是“选一个数据库”，而是把状态、事件与幂等三件事放进同一事务边界：表结构、条件更新、事件追加与游标、快照压缩与归档。
+updated: 2026-12-29
+atoms:
+  - agt.infra.persistence
+  - fnd.eng.networks
+  - agt.infra.observability
+outcomes:
+  - 设计会话、运行、事件与幂等表及索引
+  - 用条件更新和事件追加实现并发安全的写路径
+  - 规划分区、快照压缩、保留与归档
+---
+
+<Insight>
+存储层不是“选一个数据库”，而是把**状态、事件与幂等**放进同一事务边界：状态表回答现在是什么，事件日志回答怎么变成这样，幂等表保证同一次意图不会被重复执行。三者分开写，迟早会在故障时对不上。
+</Insight>
+
+## 一个够用的核心表结构
+
+下面是一个 PostgreSQL 风格的最小 schema（教学示意）：
+
+```sql
+CREATE TABLE sessions (
+  id            text PRIMARY KEY,
+  tenant_id     text NOT NULL,
+  env_version   text NOT NULL,
+  state         text NOT NULL,          -- creating/provisioning/running/paused/...
+  generation    bigint NOT NULL DEFAULT 0,
+  pause_epoch   bigint NOT NULL DEFAULT 0,  -- 并发写与租约的 fencing 代次
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  updated_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE events (
+  session_id    text NOT NULL,
+  seq           bigint NOT NULL,
+  event_id      text NOT NULL UNIQUE,
+  tenant_id     text NOT NULL,
+  type          text NOT NULL,
+  schema_version int NOT NULL,
+  payload       jsonb NOT NULL,
+  occurred_at   timestamptz NOT NULL,
+  PRIMARY KEY (session_id, seq)
+);
+
+CREATE TABLE idempotency (
+  tenant_id     text NOT NULL,
+  key           text NOT NULL,
+  request_hash  text NOT NULL,
+  response_ref  text,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, key)
+);
+
+CREATE TABLE outbox (
+  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  topic         text NOT NULL,
+  payload       jsonb NOT NULL,
+  published_at  timestamptz
+);
+```
+
+索引围绕查询模式建：`sessions(tenant_id, state)`、`sessions(state, updated_at)` 用于回收与调度；`events(session_id, seq)` 已由主键覆盖；`events(tenant_id, occurred_at)` 用于审计查询与归档。大表按租户或时间分区，避免单表无限增长。
+
+## 并发写：条件更新与事件追加
+
+认领/状态转移用条件更新，并让**期望的状态变化与事件追加处于同一事务**：
+
+```sql
+BEGIN;
+UPDATE sessions
+SET state = 'paused', pause_epoch = pause_epoch + 1, updated_at = now()
+WHERE id = $1 AND tenant_id = $2 AND state = 'running' AND pause_epoch = $3;
+-- 受影响行数为 1 才继续；为 0 则回滚并返回 409
+INSERT INTO events(session_id, seq, event_id, tenant_id, type, schema_version, payload, occurred_at)
+VALUES ($1,
+        COALESCE((SELECT max(seq) + 1 FROM events WHERE session_id = $1), 0),
+        $4, $2, 'session.paused', 1, $5, now());
+COMMIT;
+```
+
+`seq` 的分配在单会话串行写的前提下是安全的；如果同一会话允许并发写，用会话级锁（`SELECT ... FOR UPDATE` 或 advisory lock）或让事件追加以 `(session_id, expected_seq)` 做乐观校验并重试。不要用数据库时间戳排序事件。
+
+## 事件读取：游标与快照
+
+- **游标**：客户端订阅 `(session_id, after_seq)`，服务端按 `seq` 升序返回；`Last-Event-ID` 映射到最近的 `seq`。
+- **快照压缩**：定期把状态快照写入 `session_snapshots(session_id, seq, state_json, schema_version)`；回放时读最新快照再从 `seq+1` 重放尾部。快照与事件在同一事务中生成，避免“快照领先于事件”。
+- **归档**：超过热保留期的事件迁移到对象存储（按租户/日期分区），保留索引以便按需取回；归档不改变不可变性。
+- **消费者偏移**：下游消费者在 `consumer_offsets(consumer_id, partition, offset)` 记录位置，按事件 ID 去重。
+
+<Example title="事件表会涨多大">
+若平台每天新建 5 万个会话，平均每个会话产生 200 条事件、每条事件 1.5 KiB（含索引与 JSON 开销），日均事件约 1000 万条、数据约 15 GiB；按月保留热数据就是约 450 GiB，再加副本、索引与 WAL，存储要在 1 TiB 量级规划。若保留期是 30 天，归档到对象存储再保留 180 天，还需按压缩后约 3–5 倍的比例估算冷存储。这个数字决定了你是否需要按天分区、预聚合与分级存储，而不是等表膨胀后再补救。
+</Example>
+
+## 隔离级别与事务边界
+
+- 单行状态转移依赖 `UPDATE ... WHERE` 的原子性，**Read Committed** 通常足够；
+- 跨多行不变量（例如配额扣减与任务认领同时成立）需要 `SERIALIZABLE` 或显式行锁，并准备好重试；
+- 事务保持短小：不要在事务里做网络调用、等待用户审批或生成大文件；用 outbox 把外部通知移出事务；
+- 大规模租户场景下，任何查询都必须带 `tenant_id`，并通过行级安全或独立 schema 做纵深隔离。
+
+<Warning title="存储设计的四个反模式">
+
+1. **双写两张表却不用事务。** 先写状态再写事件，中间崩溃就会丢事件；必须同事务或 outbox。
+2. **把大对象塞进状态行。** 上下文、快照与文件会让行膨胀、复制延迟、备份变慢；只存引用与哈希，对象进对象存储。
+3. **用数据库轮询当高吞吐队列。** 几十万每秒的任务认领需要专门的队列/分区与批量操作，或使用 `FOR UPDATE SKIP LOCKED` 并压测。
+4. **忘记保留与删除。** 事件与快照会无限增长；必须按租户政策做 TTL、归档与可证明的删除。
+
+</Warning>
+
+<Reflection>
+1. 为什么事件追加必须与状态更新在同一个事务里？如果只保证最终一致，恢复会看到什么不一致？
+2. `seq` 的分配在并发写下如何保证不重复？`max(seq)+1` 在并发下为什么不够？
+3. 快照与事件在同一事务里生成，会不会遇到“快照特别大导致长事务”的问题？你会怎样拆分？
+
+</Reflection>
+
+<Exercise title="写出状态转移与事件追加" level="进阶" time="35 分钟">
+为 Beacon 的“暂停会话”写完整存储层设计：
+
+1. 给出涉及的表、索引与一条条件更新 + 事件追加 SQL；
+2. 处理并发暂停请求：两个客户端同时发暂停，如何只生效一次并返回相同结果？
+3. 设计快照表与从 `seq=500` 的恢复路径；
+4. 说明事件保留 7 天、归档 180 天时，第 8 天的查询如何取到旧事件。
+
+完成后对照 [事件日志设计](/guides/agent-infra-engineer/state-event-log/) 的 schema 字段，检查你是否遗漏了因果与追踪字段。
+</Exercise>
+
+<FurtherReading>
+- [状态存储与核心数据模型](unit:agt.infra.persistence.state-model)：实体建模与事务边界。
+- [事件日志与事件溯源](unit:agt.infra.persistence.event-log)：事件 schema、重放与压缩。
+- [PostgreSQL 事务隔离](https://www.postgresql.org/docs/current/transaction-iso.html)：隔离级别与异常。
+- [PostgreSQL 并发控制](https://www.postgresql.org/docs/current/mvcc.html)：MVCC 与锁。
+- [Kubernetes API 约定](https://kubernetes.io/docs/concepts/overview/working-with-objects/)：资源版本与条件语义。
+</FurtherReading>

@@ -1,0 +1,160 @@
+---
+title: 实现租约调度器与 Worker 池
+summary: 认领原子、租约续约、epoch 校验、重试退避与取消传播：写出一个能被并发、停顿与分区测试验证的最小调度器。
+updated: 2026-12-29
+atoms:
+  - agt.infra.scheduling
+  - fnd.eng.networks
+  - agt.harness.recovery
+outcomes:
+  - 实现带 fencing 的队列认领与续约
+  - 实现有界 worker 池与取消传播
+  - 写并发/脑裂/取消的自动化测试
+---
+
+<Insight>
+调度器的最小正确性是五件事：**认领是原子的、租约能续约、过期持有者的写会被拒绝、失败按类别退避、取消能传播到进程**。每一条都必须有可重复的测试，而不是靠代码审查相信它。
+</Insight>
+
+## 队列与租约表
+
+```sql
+CREATE TABLE tasks (
+  id           text PRIMARY KEY,
+  tenant_id    text NOT NULL,
+  payload      jsonb NOT NULL,
+  state        text NOT NULL DEFAULT 'queued',   -- queued/leased/done/dead
+  priority     int  NOT NULL DEFAULT 0,
+  available_at timestamptz NOT NULL DEFAULT now(),
+  attempts     int  NOT NULL DEFAULT 0,
+  owner        text,
+  lease_until  timestamptz,
+  epoch        bigint NOT NULL DEFAULT 0,
+  result       jsonb
+);
+CREATE INDEX tasks_ready ON tasks (state, available_at, priority DESC);
+```
+
+```python
+def claim(worker_id, ttl_s=30):
+    with db.transaction():
+        row = db.fetch_one("""
+            SELECT id, epoch FROM tasks
+            WHERE state='queued' AND available_at <= now()
+            ORDER BY priority DESC, available_at ASC
+            FOR UPDATE SKIP LOCKED LIMIT 1""")
+        if not row:
+            return None
+        epoch = row.epoch + 1
+        db.execute("""
+            UPDATE tasks SET state='leased', owner=%s, epoch=%s,
+                   lease_until=now() + make_interval(secs => %s), attempts=attempts+1
+            WHERE id=%s""", worker_id, epoch, ttl_s, row.id)
+        return {"id": row.id, "epoch": epoch}
+
+def complete(task, epoch, result):
+    n = db.execute("""
+        UPDATE tasks SET state='done', result=%s, lease_until=NULL
+        WHERE id=%s AND state='leased' AND epoch=%s""", result, task, epoch).rowcount
+    if n == 0:
+        raise LeaseLost("stale epoch or not leased")
+```
+
+`complete` 的条件更新就是 fencing 的落地点：旧 worker 在租约被别人接管后带旧 `epoch` 提交，受影响行数为 0。
+
+## 续约与回收
+
+续约必须由独立计时器发出，且不能依赖 worker 正在执行的任务：
+
+```python
+async def lease_keeper(task, epoch, stop, ttl_s=30, every_s=10):
+    while not stop.is_set():
+        await asyncio.sleep(every_s)
+        n = db.execute(
+            "UPDATE tasks SET lease_until=now() + make_interval(secs => %s) "
+            "WHERE id=%s AND epoch=%s AND state='leased'", ttl_s, task, epoch).rowcount
+        if n == 0:
+            stop.set()
+            raise LeaseLost("renewed by another worker")
+```
+
+回收器周期扫描 `state='leased' AND lease_until < now()`，把任务改回 `queued`（或按最大尝试次数进入 `dead`），并让 `epoch` 保持单调。
+
+## 有界 Worker 池与取消
+
+```python
+class WorkerPool:
+    def __init__(self, n, handler):
+        self.sem = asyncio.Semaphore(n)
+        self.handler = handler
+        self.cancel_events = {}
+
+    async def submit(self, task, epoch):
+        async with self.sem:                       # 有界并发
+            ev = asyncio.Event()
+            self.cancel_events[task] = ev
+            try:
+                await self.handler(task, epoch, ev)
+            finally:
+                self.cancel_events.pop(task, None)
+
+    def cancel(self, task):
+        self.cancel_events.get(task, None) and self.cancel_events[task].set()
+```
+
+`handler` 需要把 `ev`（或截止时间）传给沙箱、工具与模型调用；对不可中断的阻塞调用，用进程组强杀兜底。取消后仍要调用 `complete/fail` 释放租约并记录最终状态。
+
+## 测试矩阵
+
+| 测试 | 注入 | 断言 |
+| --- | --- | --- |
+| 双 worker 认领 | 两个并发 `claim` | 只有一个拿到 epoch，另一个返回 None |
+| 过期 worker 写入 | A 持有 epoch 5，B 接管 epoch 6，A 再 `complete` | A 抛 `LeaseLost`，结果只写一次 |
+| GC 停顿 | 暂停 A 的心跳线程 40 秒 | 任务被 B 接管，A 醒来不能覆盖 |
+| 取消传播 | 取消后检查沙箱进程组与工具请求 | 进程组全部退出，事件记录 cancelled |
+| 重试退避 | 持续失败的暂时错误 | 重试间隔递增且有抖动，达到上限进入 dead |
+| 孤儿恢复 | worker 崩溃不确认 | 租约到期后重新入队，无任务丢失 |
+
+## 与平台其他部分的交接
+
+调度器不决定任务值不值得做，也不决定租户配额是否批准；它只负责把已准入的任务可靠地交给 worker。准入、配额与优先级由控制面写入任务字段，调度器按字段执行。这样公平策略可以独立演进，不需要改调度器核心代码。
+
+失败处理要分层：暂时性外部错误留在 worker 内做有界重试；需要退回队列的错误调用 `fail` 并设置 `available_at`；达到最大尝试次数后写入 `dead` 并保留最后错误，供告警与人工重放。不要用 `sleep` 在 worker 里等待退避，它会占用并发槽位；退避应体现在下一次可领取时间上。
+
+时钟问题上，租约到期判断以数据库时间为准，不使用 worker 本机时间；worker 与数据库的时间偏差只影响日志展示。所有这些行为都要在 CI 里自动执行：并发测试、脑裂测试、取消测试与 reaper 测试缺一不可，否则一次看似无害的重构就可能破坏 fencing 条件。指标方面至少暴露队列深度、最老等待任务年龄、租约过期与重认领次数、死信数量；当租约过期率突然上升时，先检查心跳与数据库延迟，而不是直接放宽超时。
+
+<Warning title="调度器实现的四个坑">
+
+1. **心跳与任务在同一线程。** 长任务阻塞工作线程时心跳也停，租约被误判过期；用独立任务/线程发心跳。
+2. **`complete` 不带 epoch。** 过期 worker 的提交覆盖新结果；条件必须有 `epoch` 与 `state`。
+3. **取消只设置 flag 不等清理。** 进程与连接仍在运行；取消后要等待清理完成再释放租约。
+4. **重试不区分错误类别。** 永久错误无限重试浪费资源；在 `fail` 里映射错误类别与退避策略。
+
+</Warning>
+
+<Reflection>
+1. 为什么 `SELECT ... FOR UPDATE SKIP LOCKED` 比“先查再改”更适合并发认领？它有什么代价？
+2. 如果 worker 在续约请求发出后网络分区，续约失败但任务实际上完成了，应该如何处理结果？
+3. 取消一个正在调用外部支付 API 的任务时，调度器与对账系统各负什么责任？
+
+</Reflection>
+
+<Exercise title="写并跑通调度器测试" level="进阶" time="60 分钟">
+用上面的表与函数实现调度器，并补齐：
+
+1. `claim/complete/fail/reclaim` 四个函数与独立心跳；
+2. 一个并发测试：两个 worker 同时认领 100 个任务，统计重复执行次数（应为 0）；
+3. 一个脑裂测试：模拟 A 停顿后 B 接管，断言 A 的完成被拒绝；
+4. 一个取消测试：取消后检查进程与租约释放；
+5. 三个指标：队列深度、等待时间、租约过期次数。
+
+完成后对照 [实现故障注入与恢复演练](/guides/agent-infra-engineer/build-fault-lab/)，把这些测试接入可重复的故障实验。
+</Exercise>
+
+<FurtherReading>
+- [任务队列与租约语义](unit:agt.infra.scheduling.queue-leases)：队列与租约。
+- [分布式锁、fencing token 与脑裂](unit:agt.infra.scheduling.fencing)：fencing 校验。
+- [Worker pool、并发上限与抢占取消](unit:agt.infra.scheduling.worker-pool)：worker 池。
+- [PostgreSQL `FOR UPDATE` 文档](https://www.postgresql.org/docs/current/sql-select.html#SQL-FOR-UPDATE-SHARE)：行锁与跳过锁定。
+- [Temporal 文档](https://docs.temporal.io/)：活动心跳与重试语义。
+</FurtherReading>

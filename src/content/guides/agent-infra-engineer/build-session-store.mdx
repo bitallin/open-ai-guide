@@ -1,0 +1,138 @@
+---
+title: 实现会话状态与事件存储
+summary: 先写测试再写表：并发认领、幂等创建、事件顺序与崩溃恢复是四条必须自动化的测试；用条件更新、outbox、游标与快照实现存储层。
+updated: 2026-12-29
+atoms:
+  - agt.infra.persistence
+  - agt.infra.scheduling
+  - agt.infra.observability
+outcomes:
+  - 实现事务化的会话创建与事件追加
+  - 实现幂等表、outbox 中继与游标读取
+  - 用并发与崩溃测试验证正确性
+---
+
+<Insight>
+存储层的正确性来自四条可自动化测试：**并发认领只有一个赢家、重复创建只产生一个对象、事件序号连续且可重放、在任意两条语句之间崩溃后可恢复**。先写这四条测试，再写实现。
+</Insight>
+
+## 事务化写入
+
+创建会话时，状态、事件与幂等记录必须在同一个事务里：
+
+```python
+def create_session(req, idem_key):
+    with db.transaction():                       # READ COMMITTED + 唯一约束
+        row = db.fetch_one(
+            "SELECT id, state FROM sessions WHERE tenant_id=%s AND idem_key=%s",
+            req.tenant_id, idem_key)
+        if row:
+            return row                            # 幂等重放
+        sid = new_id("ses")
+        db.execute(
+            "INSERT INTO sessions(id, tenant_id, env_version, state, idem_key) "
+            "VALUES (%s, %s, %s, 'provisioning', %s)",
+            sid, req.tenant_id, req.environment, idem_key)
+        seq = db.fetch_val(
+            "SELECT COALESCE(MAX(seq) + 1, 0) FROM events WHERE session_id=%s FOR UPDATE", sid)
+        db.execute(
+            "INSERT INTO events(session_id, seq, event_id, tenant_id, type, schema_version, payload, occurred_at) "
+            "VALUES (%s, %s, %s, %s, 'session.created', 1, %s, now())",
+            sid, seq, new_id("evt"), req.tenant_id, json.dumps(req.payload))
+        db.execute(
+            "INSERT INTO outbox(topic, payload) VALUES ('session.created', %s)",
+            json.dumps({"session_id": sid}))
+    return {"id": sid, "state": "provisioning"}
+```
+
+`SELECT ... FOR UPDATE` 或唯一约束冲突重试是两条常见的并发兜底：前者用于同会话的串行事件分配，后者用于跨客户端重复创建。
+
+## 事件追加与游标读取
+
+```python
+def append_event(session_id, event_type, payload, expected_seq=None):
+    with db.transaction():
+        sn = db.fetch_val(
+            "SELECT COALESCE(MAX(seq) + 1, 0) FROM events WHERE session_id=%s FOR UPDATE",
+            session_id)
+        if expected_seq is not None and sn != expected_seq:
+            raise Conflict("event sequence moved")
+        db.execute("INSERT INTO events(session_id, seq, event_id, tenant_id, type, schema_version, payload, occurred_at) "
+                   "VALUES (%s, %s, %s, %s, %s, 2, %s, now())", ...)
+
+def read_events(session_id, after_seq=0, limit=200):
+    return db.fetch_all(
+        "SELECT seq, event_id, type, payload, occurred_at FROM events "
+        "WHERE session_id=%s AND seq > %s ORDER BY seq ASC LIMIT %s",
+        session_id, after_seq, limit)
+```
+
+游标用 `seq`，不用时间戳；消费者按 `event_id` 去重；如果读的时候已有快照，先加载快照再从 `snapshot.seq + 1` 读尾事件。
+
+## outbox 中继
+
+```python
+def relay_once(batch=100):
+    rows = db.fetch_all(
+        "SELECT id, topic, payload FROM outbox WHERE published_at IS NULL "
+        "ORDER BY id LIMIT %s FOR UPDATE SKIP LOCKED", batch)
+    for r in rows:
+        bus.publish(r.topic, r.payload)             # 至少一次
+        db.execute("UPDATE outbox SET published_at=now() WHERE id=%s", r.id)
+```
+
+中继崩溃或重发会导致重复消息，下游必须按事件 ID 幂等消费。不要在中继里调用需要强一致的下游逻辑。
+
+## 测试矩阵
+
+| 测试 | 做法 | 断言 |
+| --- | --- | --- |
+| 并发创建 | 两个连接同时用同一 `Idempotency-Key` 创建 | 只插入一行，两个响应返回同一 ID |
+| 并发事件追加 | 两个连接同时 append | `seq` 连续无重复，或一个收到 409 后重试 |
+| 认领竞争 | 两个 worker 同时 `claim` | 只有一个更新成功（受影响行数为 1） |
+| 崩溃窗口 | 在状态更新后、事件插入前抛异常 | 事务回滚，无“有状态无事件”的行 |
+| 游标重放 | 从 `seq=100` 读事件并重放 | 状态与快照一致，事件不丢不重 |
+| outbox 重发 | 发布后人为不更新 `published_at` | 消费者重复收到同一事件仍幂等 |
+
+## 数据归属与演进
+
+这张表现在应该被一个服务“拥有”：控制面、调度器或观测组件不能直接写它的行，只能通过接口。数据归属清楚有两个好处：第一，schema 变更只有一个负责人；第二，审计时能回答“这条事件是谁写的”。如果暂时只有一个进程，也建议把表访问封装在 repository 层，未来拆服务时改动最小。
+
+schema 演进采用 expand-contract：先加新列/新表并双写，回填旧数据，读路径切换后再删除旧列。事件 schema 只增不改，读取时用 `schema_version` 选择解析器，旧事件永远可重放。大表按 `tenant_id` 或时间分区，热数据保留在数据库，冷数据归档到对象存储；归档必须保留按 `session_id` 与 `seq` 取回的能力，否则恢复与审计都不完整。
+
+费用与增长也要早做打算：事件表通常比会话表大两个数量级。你可以先设一个简单的预算——每会话事件数上限、每租户每日事件量上限与保留期——当租户触顶时给出明确错误，而不是让单租户写爆共享数据库。指标至少包括事件写入延迟、事务冲突率、outbox 积压与最老未发布事件年龄。快照策略也要用数据说话：记录快照大小、生成耗时与恢复耗时，据此决定每隔多少事件做一次快照，而不是拍脑袋定一个固定频率。
+
+<Warning title="存储实现的四个常见错误">
+
+1. **在应用层做“先查后插”。** 并发下两个请求都查不到，然后都插入；用唯一约束或条件插入兜底。
+2. **状态与事件分两个事务写。** 中间崩溃会让两者不一致；同一事务或 outbox。
+3. **用 `MAX(seq)+1` 但不加锁。** 同一会话并发追加会产生重复 `seq`；加行锁或使用 `expected_seq` 乐观重试。
+4. **消费端没有去重表。** outbox 与事件流是至少一次投递，重复是常态；按 `event_id` 幂等。
+
+</Warning>
+
+<Reflection>
+1. 为什么唯一约束比应用层“先查后插”更可靠？冲突异常应该如何转换成幂等返回？
+2. 事件追加的 `expected_seq` 乐观校验与 `FOR UPDATE` 行锁各适合什么场景？
+3. 如果 outbox 中继在发布成功后崩溃，没有更新 `published_at`，下游会看到什么？它应如何保证不出错？
+
+</Reflection>
+
+<Exercise title="实现并测试存储层" level="进阶" time="60 分钟">
+用 PostgreSQL（或 SQLite + 文件锁）实现：
+
+1. 四张表：sessions、events、idempotency、outbox；
+2. 三个函数：`create_session`、`append_event`、`read_events`；
+3. 四条测试：幂等创建、并发认领、并发事件序号、崩溃回滚；
+4. 写一个 20 行的 outbox 中继与幂等消费者。
+
+完成后对照 [实现租约调度器与 Worker 池](/guides/agent-infra-engineer/build-lease-scheduler/)，把认领逻辑升级为带租约与 fencing 的版本。
+</Exercise>
+
+<FurtherReading>
+- [状态存储与核心数据模型](unit:agt.infra.persistence.state-model)：表结构与事务边界。
+- [事件日志与事件溯源](unit:agt.infra.persistence.event-log)：事件 schema 与重放。
+- [PostgreSQL 事务隔离](https://www.postgresql.org/docs/current/transaction-iso.html)：隔离级别。
+- [PostgreSQL 并发控制](https://www.postgresql.org/docs/current/mvcc.html)：MVCC 与行锁。
+- [Transactional Outbox](https://microservices.io/patterns/data/transactional-outbox.html)：事务性 outbox 模式。
+</FurtherReading>

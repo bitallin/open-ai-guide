@@ -1,0 +1,96 @@
+---
+title: 事件日志与持久执行的 Schema 迁移与重放兼容
+summary: 升级事件格式或工作流代码后，旧会话仍必须能重放：事件不可变、读取时升级、工作流版本固定与 continue-as-new；任何“原地改历史”都会让恢复与审计失效。
+updated: 2026-12-29
+atoms:
+  - agt.infra.persistence
+  - agt.harness.recovery
+  - agt.infra.deployment
+outcomes:
+  - 设计事件 schema 版本与 upcaster 链
+  - 保持工作流重放的确定性并处理版本差异
+  - 用黄金历史测试验证兼容与回滚
+---
+
+<Insight>
+升级事件格式或工作流代码后，旧会话仍必须能重放。原则只有三句话：**事件不可变、读取时升级（upcaster）、工作流版本固定**。任何“原地改历史”或“改动确定性代码”的做法，都会在某次恢复时变成无法解释的分叉。
+</Insight>
+
+## 会破坏重放的四种变更
+
+| 变更 | 风险 | 正确做法 |
+| --- | --- | --- |
+| 修改旧事件字段/语义 | 历史被改写，审计与重放分叉 | 追加新事件类型或新 `schema_version`，读取时升级 |
+| 工作流代码改变步骤顺序/结果 | 重放产生不同决策 | 版本固定、补丁 API、continue-as-new |
+| 活动签名/序列化格式变更 | 旧历史无法反序列化 | 向前兼容字段，upcaster 转换 |
+| 删除中间事件/压缩过度 | 无法重建状态 | 快照 + 尾事件，保留重放所需最小历史 |
+
+## 事件升级：upcaster 链
+
+```python
+def upgrade(event):
+    v = event["schema_version"]
+    if v == 1:
+        event = to_v2(event)      # 例如 status -> state, 增加 actor 字段
+        v = 2
+    if v == 2:
+        event = to_v3(event)      # 例如 payload.result -> payload.result_ref
+        v = 3
+    event["schema_version"] = v
+    return event
+
+def replay(session_id):
+    state = Snapshot.load_latest(session_id) or State.initial()
+    for raw in events.read(session_id, after_seq=state.seq):
+        state = apply(state, upgrade(raw))
+    return state
+```
+
+upcaster 是纯函数、幂等（同一个 v1 事件永远升到同一 v3）、与时间无关；不要依赖当前配置或外部数据来升级历史。旧事件保留原文，便于审计；新的读写路径统一走 canonical 版本。
+
+## 工作流版本与 continue-as-new
+
+对于持久执行工作流，代码变更要按“长期运行的 API”管理：每个实例绑定创建时的版本；新增逻辑用补丁标记只影响新实例；当历史过长或需要切换版本时，把当前状态作为输入启动新实例（continue-as-new），并保留旧实例的完成记录。不要在重放路径中调用 `now()`、随机数或读取可变配置。
+
+## 黄金历史测试
+
+迁移与升级前，准备一组**黄金历史**（真实脱敏事件流与快照），用旧代码与新代码分别重放，断言得到的 canonical 状态与关键决策一致。黄金历史要覆盖：旧版本事件、边界状态、失败/重试/补偿路径与长历史压缩后的快照。每次事件 schema 或工作流改动都把黄金历史测试加入 CI；回滚旧代码时也用它检查能否读取新历史（或者明确声明不能读取的部分按降级处理）。
+
+<Example title="一次字段重命名">
+退款事件 v1 的载荷是 `{"status": "ok", "amount": 100}`；v2 想改成 `{"outcome": "confirmed", "amount_cents": 100}`。做法不是批量 UPDATE 旧事件，而是保留 v1 事件并在 `upgrade()` 中映射到 v2：`ok -> confirmed`、`amount -> amount_cents`。新代码只读 v2 结构；旧事件原文仍在审计中。灰度期间新代码写 v2，旧代码读 v1 时会忽略未知字段（前提是字段只增不删）。回滚到旧代码时，v2 事件中的 `outcome` 字段会被忽略，需要把关键状态投影回 v1 字段直到旧代码退场。
+</Example>
+
+<Warning title="迁移与重放的四个陷阱">
+
+1. **直接修改历史事件。** 审计链被破坏，重放结果依赖“哪次迁移先跑”；永远只追加与读取时升级。
+2. **在确定性工作流里读可变配置。** 配置变更后重放会做出与首次不同的决策；配置也应版本化或放进活动结果。
+3. **删除中间事件“节省空间”。** 压缩成快照是可以的，但必须有能重建状态的最小信息；删除会让恢复依赖错误的假设。
+4. **没有黄金历史测试。** 迁移脚本只在开发环境跑过，生产旧历史一重放就崩；黄金历史必须包含真实边界样本。
+
+</Warning>
+
+<Reflection>
+1. 为什么 upcaster 必须是纯函数且幂等？如果它读取当前时间或配置，会发生什么？
+2. 一个工作流新增了“先发通知再退款”的步骤，已经在途的旧实例重放时会发生什么？你会怎样版本化？
+3. 回滚到旧版本时，新版本写入的事件旧代码不认识，平台有哪三种处理策略？各自代价是什么？
+
+</Reflection>
+
+<Exercise title="写一个事件升级与重放测试" level="进阶" time="40 分钟">
+构造 3 条 v1 事件与 1 个快照，写一个 v1→v2 的 upcaster 与重放函数：
+
+1. 保持旧事件原文不变，读取时升级；
+2. 对照 `replay()` 在新旧代码下的输出，写 3 条断言；
+3. 模拟一个工作流代码变更，设计版本固定与 continue-as-new；
+4. 写一个回滚检查：旧代码面对新事件时应如何安全忽略或降级。
+
+完成后对照 [灰度发布、Schema 演进与回滚](/guides/agent-infra-engineer/release-rollout/)，把这次迁移的 expand-contract 步骤写进发布计划。
+</Exercise>
+
+<FurtherReading>
+- [事件日志与事件溯源](unit:agt.infra.persistence.event-log)：schema 版本与重放。
+- [持久执行引擎与确定性重放](unit:agt.infra.persistence.durable-exec)：工作流版本与重放。
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：检查点与恢复。
+- [Temporal: Versioning](https://docs.temporal.io/workflow-execution/versioning)：工作流版本化实践。
+- [Event Sourcing](https://martinfowler.com/eaaDev/EventSourcing.html)：事件溯源模式。
+</FurtherReading>

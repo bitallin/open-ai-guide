@@ -1,0 +1,118 @@
+---
+title: Worker 池、取消传播与抢占
+summary: 有界并发、背压、取消树与抢占前检查点：Worker 池的质量由“过载时不崩溃、取消时真正停下、清理不留下僵尸”决定。
+updated: 2026-12-29
+atoms:
+  - agt.infra.scheduling
+  - agt.harness.loop
+  - agt.harness.recovery
+outcomes:
+  - 设计有界 worker 池与背压策略
+  - 设计取消树、截止时间与强制终止
+  - 处理抢占前检查点与资源清理
+---
+
+<Insight>
+Worker 池的质量不由“并发数”决定，而由三件事决定：**有界并发与背压**（过载时优雅拒绝而不是把内存撑爆）、**可传播的取消**（取消请求真正到达进程与工具）、**清理与回收**（不留僵尸进程、孤儿沙箱与泄漏租约）。
+</Insight>
+
+## 有界并发与背压
+
+Worker 池的容量由三类资源共同限制：进程/线程数、内存、外部配额（模型 QPS、工具调用限额）。常见设计：
+
+- 每节点一个 worker 池，按任务类别分池（交互式短任务与长任务分开，避免队头阻塞）；
+- 用信号量限制 in-flight 数，而不是无限 spawn 协程；
+- 队列深度与 in-flight 数一起做背压：超过阈值返回 429 或延迟入队；
+- 慢消费者/慢工具要有独立池与熔断，防止拖垮所有任务；
+- 任务预期时长差异大时，长任务不应占满所有 worker 槽位（预留槽或独立池）。
+
+## 取消是一场传播，不是一个布尔值
+
+取消请求从 API 进入后，要沿调用链逐层传播：
+
+```mermaid
+sequenceDiagram
+  participant U as 用户/调度器
+  participant W as Worker
+  participant S as 沙箱运行时
+  participant T as 工具/模型调用
+  U->>W: cancel(reason, deadline)
+  W->>W: 标记取消，停止发起新步骤
+  W->>T: 取消在途 HTTP/模型请求（超时）
+  W->>S: 终止进程组（SIGTERM→宽限→SIGKILL）
+  S-->>W: 已退出/已清理
+  W->>W: 写取消事件，释放租约与配额
+  W-->>U: 最终状态（cancelled/failed）
+```
+
+关键点：
+
+- **截止时间预算**：每个步骤有一个 deadline，取消时先给宽限期（例如 5 秒）让进程清理，再强制 SIGKILL 整个进程组；不能只杀父进程，要处理子进程与进程组。
+- **异步取消的语义**：`cancel()` 返回只表示“已接受”，最终状态要通过事件或查询确认；API 应是幂等的。
+- **协作式取消**：工具、模型请求与沙箱命令都要能响应取消；对不可中断的库调用，用进程隔离与强制终止兜底。
+- **取消与完成的竞态**：任务可能刚好完成；最终状态取“取消是否生效”的可判定结果，并给出一致的返回码。
+
+```python
+async def run_step(step, timeout_s, pool):
+    async with pool.slot():
+        try:
+            async with asyncio.timeout(timeout_s):
+                return await execute(step, cancel_event)
+        except TimeoutError:
+            await sandbox.kill_process_group(step.session_id)
+            raise StepCancelled("deadline_exceeded")
+```
+
+## 抢占与检查点
+
+当高优先级任务需要资源、或节点需要排空时，低优先级任务会被抢占：
+
+- 抢占前先发“准备让出”信号，让 worker 在安全点保存检查点；
+- 检查点成功后释放租约与资源，任务回到队列（或标记为已暂停）；
+- 无法在宽限期内保存检查点的任务要能被强制终止并记录损失；
+- 抢占次数与恢复延迟要进指标，避免高频抖动。
+
+## 清理与回收
+
+Worker 崩溃、取消、超时都可能留下“半死不活”的资源：
+
+- **僵尸进程**：容器 PID 1 必须能回收孤儿进程（tini/init）；
+- **孤儿沙箱**：控制面对账（期望 vs 实际）发现没有租约的沙箱并回收；
+- **孤儿网络/卷/快照**：按资源标签与元数据对账清理；
+- **泄漏租约**：租约到期自动回收；持有者死亡后任务可被重新认领；
+- **半关闭连接**：关闭 socket、取消订阅、释放配额与连接池。
+
+<Warning title="取消与回收的四个陷阱">
+
+1. **取消只停调度，不停执行。** API 层标记取消，但 sandbox 里的进程还在跑并调用外部 API；必须传播到运行时并强杀进程组。
+2. **只杀父进程。** 子进程继续持有文件锁、监听端口或发起网络请求；应杀死整个进程组/会话。
+3. **抢占时不等检查点。** 直接杀掉会丢失进度；至少在步骤边界与外部副作用前提供检查点机会。
+4. **把清理交给“下次创建时顺便做”。** 孤儿会积累到磁盘/内存耗尽；要有独立 reaper 与对账任务。
+
+</Warning>
+
+<Reflection>
+1. 为什么长任务与短任务要分开 worker 池？不分开时会发生什么具体的队头阻塞？
+2. `asyncio` 或 Go context 的取消为什么不一定能停下所有工作？哪些操作需要进程级兜底？
+3. 抢占一个正在调用外部 API 的任务时，检查点应该记录什么，才能让恢复后不重复副作用？
+
+</Reflection>
+
+<Exercise title="设计取消传播与 reaper" level="进阶" time="35 分钟">
+为 Beacon 的一个长任务（运行测试并上传报告）设计：
+
+1. 从收到取消到最终状态的事件序列与每步超时；
+2. 进程组终止策略（优雅退出、宽限、强杀）与沙箱侧检查；
+3. 一个 reaper 任务：如何发现并清理孤儿沙箱、孤儿卷与过期租约；
+4. 三条测试：取消传播、取消与完成竞态、worker 崩溃后的清理。
+
+完成后对照 [队列、租约与重试协议](/guides/agent-infra-engineer/queue-lease-protocol/)，检查你的取消路径是否会留下仍有效的租约。
+</Exercise>
+
+<FurtherReading>
+- [Worker pool、并发上限与抢占取消](unit:agt.infra.scheduling.worker-pool)：worker 池与取消语义。
+- [Agent Loop 与状态机](topic:agt.harness.loop)：Harness 的循环与终止。
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：检查点与恢复。
+- [KEDA 文档](https://keda.sh/docs/2.17/)：队列驱动的弹性与背压思路。
+- [Kubernetes Pod 终止与宽限期](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/)：优雅终止的工业实践。
+</FurtherReading>

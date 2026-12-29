@@ -1,0 +1,110 @@
+---
+title: 供应链信任：镜像、依赖、SBOM 与签名
+summary: 供应链安全的目标是证明“跑起来的字节 = 审过的字节”：摘要固定、SBOM、来源证明、签名、准入控制与补丁节奏，以及工具/MCP 服务器的供应链治理。
+updated: 2026-12-29
+atoms:
+  - agt.infra.security
+  - agt.infra.runtime
+  - ev.safe.control
+outcomes:
+  - 设计镜像与依赖的摘要固定、SBOM 与签名
+  - 设计准入控制与 CVE 补丁节奏
+  - 治理工具与 MCP 服务器的供应链风险
+---
+
+<Insight>
+供应链安全的目标是回答两个问题：**跑起来的字节是否就是审过的字节**？**新漏洞出现时，哪些节点与会话受影响、多久能修完**？没有 SBOM、来源证明和签名，这两个问题只能靠猜。
+</Insight>
+
+## 供应链的范围
+
+- 基础镜像与操作系统包；
+- 运行时：容器运行时、用户态内核、microVM、宿主内核；
+- 模型权重与推理镜像；
+- 工具包、SDK、脚本依赖；
+- MCP 服务器与第三方工具；
+- 平台自身代码、配置与策略（GitOps）。
+
+每一项都要能回答：来源是谁、版本/摘要是什么、包含哪些组件、漏洞状态如何、谁批准了它。
+
+## 关键控制
+
+| 控制 | 做什么 | 工具/标准 |
+| --- | --- | --- |
+| 摘要固定 | 镜像、依赖、工具与 MCP 服务器用 sha256 固定 | OCI digest、lockfile |
+| 最小镜像 | 减少攻击面与漏洞数量 | distroless、多阶段构建 |
+| SBOM | 列出组件与版本，支持漏洞查询 | SPDX、CycloneDX |
+| 来源证明 | 记录构建输入、构建器与步骤 | SLSA provenance |
+| 签名 | 证明制品由可信方构建/批准 | Sigstore/cosign |
+| 漏洞扫描 | 构建时与运行时持续扫描 | Trivy、Grype 等 |
+| 准入控制 | 只允许已签名且符合策略的制品运行 | Admission controller、Kyverno/OPA |
+| 补丁节奏 | 按严重度定期重建与滚动更新 | 镜像重建流水线 |
+
+```yaml
+# 构建与签名（示意）
+steps:
+  - build-and-push:
+      image: registry.example/beacon/sandbox-runtime:${GIT_SHA}
+  - sbom: syft registry.example/beacon/sandbox-runtime:${GIT_SHA} -o cyclonedx-json > sbom.json
+  - sign: cosign sign --key kms://... registry.example/beacon/sandbox-runtime:${GIT_SHA}
+  - attest: cosign attest --predicate provenance.json --type slsaprovenance ...
+```
+
+## 准入与补丁
+
+准入控制把“信任”变成运行时门禁：只有摘要已登记、签名有效、SBOM 无阻断级漏洞、来源证明完整的制品才能启动。对已运行实例，平台按 CVE 严重度与可利用性分级处理：
+
+- **严重且可远程利用**：立即隔离/下线受影响池，切换到备用引擎或回退版本；
+- **高**：在 SLA 内滚动重建（排空节点 → 更新 → 恢复）；
+- **中/低**：按计划批次更新。
+
+新版本发布前要验证兼容性（系统调用、快照、GPU），避免补丁引入新故障。
+
+<Example title="用 SBOM 回答“谁受影响”">
+一个新的运行时漏洞公布后，平台用 SBOM 索引查询“包含该组件版本的所有镜像与节点”，发现 L2 池的 60 个节点里有 18 个仍使用受影响的基础镜像。于是先对这些节点执行排空与隔离，再从已修复镜像重建并灰度替换；整个过程中受影响租户的会话被迁移到健康的 L3 池。没有 SBOM 与镜像摘要记录，这一步只能靠人工翻 Dockerfile 与节点清单，通常要几小时甚至几天。
+</Example>
+
+## 工具与 MCP 服务器的供应链
+
+工具和 MCP 服务器是新的依赖：它们有代码、凭证权限、描述文本与更新通道。治理方式与镜像类似：
+
+- 注册中心绑定 `digest`、版本、所有者与审核状态；
+- 服务器更新必须重新审核与灰度，不允许静默自动更新；
+- 运行时监控行为变化（新域名、新文件访问、异常调用），检测“换壳”；
+- 吊销与回滚：发现恶意版本立刻 `blocked` 并通知使用该工具的租户。
+
+<Warning title="供应链治理的四个误区">
+
+1. **用 `latest` 标签。** 标签会被重新指向不同内容；必须用不可变摘要。
+2. **只扫描构建时镜像。** 运行时下载的依赖、模型权重与工具包不在镜像里；需要持续扫描与运行时清单。
+3. **有 SBOM 但没有行动。** SBOM 生成后从不查询、不进入补丁流程，等于没有；要接到漏洞告警与补丁任务。
+4. **忽略内部制品。** 内部仓库被入侵或误发布同样危险；内部制品也要签名、来源证明与准入。
+
+</Warning>
+
+<Reflection>
+1. 为什么摘要固定比版本号更可靠？什么情况下版本号与摘要的对应会失效？
+2. 一个 MCP 服务器更新了工具实现但版本号没变，你会如何发现并处置？
+3. 当出现一个影响运行时的高危 CVE 时，你如何快速知道哪些租户、哪些池受到影响？
+
+</Reflection>
+
+<Exercise title="设计一条供应链门禁" level="进阶" time="30 分钟">
+为 Beacon 的沙箱镜像设计供应链流程：
+
+1. 从源码到运行时的构建、SBOM、签名与准入步骤；
+2. 准入控制的三条规则与失败处理；
+3. 一次高危 CVE 的响应时间表（发现、评估、隔离、重建、复盘）；
+4. 工具/MCP 服务器的更新与吊销流程；
+5. 你会记录哪些审计字段。
+
+完成后对照 [隔离引擎严重漏洞：止损、隔离与迁移](/guides/agent-infra-engineer/cve-response/)，把供应链门禁接入运行时应急处置。
+</Exercise>
+
+<FurtherReading>
+- [依赖固定、镜像与 SBOM](unit:agt.infra.security.supply-chain)：供应链控制与工具链。
+- [工具与 MCP 服务器供应链信任](unit:agt.infra.security.tool-supply)：工具供应链风险。
+- [SLSA](https://slsa.dev/)：供应链完整性级别与来源证明。
+- [Sigstore 文档](https://docs.sigstore.dev/)：签名与验证。
+- [OWASP Software Component Verification Standard](https://owasp.org/www-project-software-component-verification-standard/)：软件组件验证实践。
+</FurtherReading>

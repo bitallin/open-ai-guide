@@ -1,0 +1,105 @@
+---
+title: 状态、事务与一致性边界
+summary: 平台真正难的不是“存数据”，而是多个 worker 同时修改同一行、崩溃与重试发生时谁赢；理解事务隔离、CAS、outbox 与“恰好一次”的边界。
+updated: 2026-12-29
+atoms:
+  - fnd.eng.networks
+  - agt.infra.persistence
+outcomes:
+  - 解释事务隔离级别与常见并发异常
+  - 用条件更新与唯一约束实现并发认领与幂等
+  - 说明 outbox 与 exactly-once 的真实边界
+---
+
+<Insight>
+平台里最危险的状态不是“写错一个字段”，而是**两个 worker 同时以为自己拥有同一个任务**，或者**外部副作用已经发生、平台却不知道**。事务、条件更新与幂等键，就是把这些不确定收敛成可判定事实的工具。
+</Insight>
+
+## 并发写会出哪些问题
+
+假设两个 worker 同时领取同一个 `run`：都执行 `SELECT status FROM runs WHERE id = 42`，都看到 `queued`，然后都执行 `UPDATE runs SET status = 'running', owner = me WHERE id = 42`。结果是两个 worker 都以为自己拿到了任务。
+
+数据库理论把这类问题归为几种并发异常：
+
+| 隔离级别 | 脏读 | 不可重复读 | 幻读 | 丢失更新 | 典型实现 |
+| --- | --- | --- | --- | --- | --- |
+| Read Uncommitted | 可能 | 可能 | 可能 | 可能 | 极少使用 |
+| Read Committed | 不会 | 可能 | 可能 | 可能 | PostgreSQL 默认 |
+| Repeatable Read | 不会 | 不会 | 视实现 | 可能（需显式锁/版本） | MySQL InnoDB 默认 |
+| Serializable | 不会 | 不会 | 不会 | 不会 | SSI 等 |
+
+“默认级别够用”是危险的。多数数据库在 Read Committed 下，**两次读之间允许其他事务提交**；应用层先查再改，就会出现上面的双重认领。
+
+## 两种正确的并发控制
+
+**悲观锁**：在事务中 `SELECT ... FOR UPDATE` 锁住目标行，直到提交；简单直观，但长事务会阻塞、放大死锁概率。
+
+**乐观并发控制（CAS/版本号）**：把“检查”与“写入”合并进一条带条件的更新语句：
+
+```sql
+UPDATE runs
+SET status = 'claimed',
+    owner_worker = $1,
+    lease_epoch = lease_epoch + 1,
+    claimed_at = now()
+WHERE id = $2
+  AND status = 'queued'
+  AND lease_epoch = $3;
+-- 应用检查受影响行数：1 表示认领成功，0 表示已被别人认领或状态已变
+```
+
+条件更新依赖数据库对单行的原子性，不需要应用层再“先读后写”。大多数云数据库都支持；如果底层是对象存储或 KV，需使用其 CAS/版本标记或事务能力。
+
+**唯一约束**是另一种被低估的工具。幂等表 `(tenant_id, idempotency_key)` 建唯一索引，插入冲突就表示操作已存在，可以直接返回旧结果。这比“先 SELECT 再 INSERT”可靠得多。
+
+## outbox：状态与消息不能只写一边
+
+很多流程既要更新数据库，又要发消息通知另一个服务。如果先提交数据库再发消息，进程崩溃会丢消息；先发消息再提交，消息可能引用了不存在的数据。**事务性 outbox** 的做法是在同一个数据库事务里写业务状态与一条 outbox 记录，再由独立的中继进程读取 outbox 并投递（至少一次），消费者用事件 ID 去重。
+
+```sql
+BEGIN;
+UPDATE sessions SET status = 'paused' WHERE id = $1 AND status = 'running';
+INSERT INTO outbox(event_id, topic, payload) VALUES (gen_random_uuid(), 'session.paused', '{"session_id": ...}');
+COMMIT;
+```
+
+## exactly-once 的边界
+
+端到端“恰好一次”在跨外部系统时通常做不到：调用方发出请求后崩溃，不知道对端是否执行；对端执行后响应丢失，重试就会重复。工程上可行的是：
+
+- **至少一次投递 + 幂等处理 + 结果去重**，得到“效果上恰好一次”；
+- 对不支持幂等键的外部系统，保留**未决动作**记录，恢复时查询或人工对账（[未决动作与对账](/guides/agent-infra-engineer/pending-action-reconciliation/)）。
+
+此外还要区分**线性一致性**与**最终一致性**：租约、配额与认领这类决策需要强一致的存储；事件流消费、审计归档与统计可以最终一致。把两者混在同一个模型里，会导致“用最终一致的缓存做调度决定”这类事故。
+
+<Warning title="两个常见误区">
+
+1. **“数据库默认隔离级别加应用检查就行。”** 检查与写入之间随时可能插入另一个事务；必须使用条件更新、行锁或可串行化隔离。
+2. **“消息只发一次就不会重复。”** 网络重试、消费者重启与重平衡都会导致重复；消费者必须按事件 ID 幂等。
+
+</Warning>
+
+<Reflection>
+1. 上面的双重认领例子在 Read Committed 下具体是哪一步导致两个 worker 都成功？用行锁或条件更新分别如何修复？
+2. 为什么幂等键需要按“租户 + 操作类型 + 业务键”组合？只用随机 UUID 会失去什么保护？
+3. outbox 中继重复投递消息时，消费者应如何判断“这条事件已经处理过”？只靠内存集合为什么不够？
+
+</Reflection>
+
+<Exercise title="写一条认领 SQL 与幂等表" level="入门" time="25 分钟">
+假设有一个 `runs(id, tenant_id, status, owner, epoch)` 表和一个 `idempotency(tenant_id, key, result, created_at)` 表：
+
+1. 写出一条带条件的 SQL，保证同一 run 最多被一个 worker 认领，并返回 epoch；
+2. 写出幂等表的唯一约束与一次“插入或返回旧结果”的逻辑（伪代码即可）；
+3. 解释：如果 worker 认领成功但还没来得及写事件日志就崩溃，恢复时如何判断这个 run 是否已被认领？
+
+把你的答案与 [队列、租约与重试协议](/guides/agent-infra-engineer/queue-lease-protocol/) 中的协议对照。
+</Exercise>
+
+<FurtherReading>
+- [状态存储与核心数据模型](unit:agt.infra.persistence.state-model)：实体、事务边界与并发控制。
+- [网络、数据库与分布式基础](topic:fnd.eng.networks)：数据库隔离、复制与一致性。
+- [PostgreSQL 事务隔离](https://www.postgresql.org/docs/current/transaction-iso.html)：隔离级别与异常的具体行为。
+- [PostgreSQL 并发控制](https://www.postgresql.org/docs/current/mvcc.html)：MVCC 实现细节。
+- [Designing Data-Intensive Applications](https://dataintensive.net/)：事务、复制与一致性的系统讲解。
+</FurtherReading>

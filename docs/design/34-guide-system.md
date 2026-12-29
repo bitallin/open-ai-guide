@@ -2,7 +2,7 @@
 
 评审入口：[README](../../README.md) · 维护契约：[CONTRIBUTING](../../CONTRIBUTING.md) · 内容规范：[src/content/guides/README.md](../../src/content/guides/README.md)
 
-更新于 2026-12-29 · 状态：通用系统完成，Agent Harness 工程师（10 篇 / 27 章 / 73 页）与 Agent 应用工程师（10 篇 / 30 章 / 69 页）两本完整技术书上线
+更新于 2026-12-29 · 状态：通用系统完成，Agent Harness 工程师（10 篇 / 27 章 / 73 页）、Agent 应用工程师（10 篇 / 30 章 / 69 页）与 Agent Infra 工程师（10 篇 / 23 章 / 80 页）三本完整技术书上线
 
 ## 1. 目标与问题
 
@@ -205,7 +205,7 @@ outcomes:
 
 ## 9. 完整书内容与验收
 
-> 2026-12-29 增补：Agent 应用工程师技术书 10 篇 / 30 章 / 69 页已上线（约 110,000 汉字，36/36 能力、87/87 主题、36/36 面试题、10/10 前沿覆盖），结构为岗位认知 → 必要基础 → 核心理论 → 关键技术 → 工程实现 → 生产实践 → 高级进阶 → 专家专题 → 研究前沿 → 面试与综合挑战，贯穿案例为 Northstar 售后支持 Agent。`node scripts/guide-report.mjs --role agent-app-engineer --strict` 通过，详见 [docs/careers/agent-app-engineer/guide-final-report.md](../careers/agent-app-engineer/guide-final-report.md)。两本书共用同一套 Guide 页面、组件、测试与报告机制，无岗位专属页面硬编码。
+> 2026-12-29 增补：Agent 应用工程师技术书（10 篇 / 30 章 / 69 页，约 110,000 汉字，36/36 能力、87/87 主题、36/36 面试题、10/10 前沿覆盖）与 Agent Infra 工程师技术书（10 篇 / 23 章 / 80 页，约 108,000 汉字，40/40 能力、42/42 主题、36/36 面试题、10/10 前沿覆盖）已上线。三本书共用同一套 Guide 页面、组件、测试与报告机制（`scripts/guide-report.mjs --role <role>`），无岗位专属页面硬编码。
 
 ### 9.1 Agent Harness 工程师完整技术书（73 页）
 
@@ -228,18 +228,41 @@ outcomes:
 
 写作原语统计：Insight 73、Warning 73、Reflection 73、Exercise 73、FurtherReading 73、Compare 42（84 个 CompareSide）、Example 44、Callout 10、Disclosure 5、Term 21、AtomRef 95、Mermaid 30、代码块 168、表格 132、公式 57。
 
-### 9.2 自动化与浏览器验收
+### 9.2 Agent 应用工程师完整技术书（69 页）
+
+10 篇 / 30 章 / 69 页，贯穿案例为 Northstar 售后支持 Agent；`node scripts/guide-report.mjs --role agent-app-engineer --strict` 通过，详见 [docs/careers/agent-app-engineer/guide-final-report.md](../careers/agent-app-engineer/guide-final-report.md)。
+
+### 9.3 Agent Infra 工程师完整技术书（80 页）
+
+按逆向教学设计，从“多租户执行平台架构者”的终局能力反推为 10 篇 / 23 章 / 80 页，贯穿案例为 Beacon 多租户 Agent 执行平台（三个租户：CodeForge、Insight Lab、SupportOne）：
+
+| 篇 | 主题 | 页数 | 对应能力阶段 |
+| --- | --- | ---: | --- |
+| 1 入门 · 岗位认知 | 岗位定义、一天工作流、六阶段演进、第一性原理与边界、阅读地图 | 5 | 定位与边界 |
+| 2 基础 · 必要的平台语言 | 操作系统隔离、容器与 microVM、存储、状态一致性、队列租约、网络身份、可靠性度量 | 7 | 先修 |
+| 3 核心理论 | 平台契约、会话生命周期、Harness 运行时接口、状态与事件日志、恢复幂等、持久执行、隔离与多租户模型 | 7 | S0、S2 |
+| 4 关键技术 | 沙箱与工作区、状态与恢复、调度与多租户、弹性容量与成本、身份/网络/工具网关、安全与治理 | 26 | S1–S5 |
+| 5 工程实现 | 沙箱池、会话存储、租约调度器、工具网关、可观测与成本、故障实验、集成蓝图 | 7 | S2–S5 |
+| 6 生产实践 | SLI/SLO、可观测、发布、灾备、事故、成本运营、平台评估 | 7 | S6 |
+| 7 高级进阶 | 长时会话、混合部署、多区域控制面、领域平台、隔离经济学 | 5 | S6 |
+| 8 专家专题 | 隔离引擎 CVE、缓存与快照隔离审计、重放迁移、公平深水区、自建/托管 TCO | 5 | S6 |
+| 9 研究前沿 | 前沿地图、隔离引擎与托管运行时、恢复与身份/MCP、公平与可观测、经济与可移植性 | 5 | RF1–RF10 |
+| 10 面试与综合挑战 | 面试地图、系统设计、推导与估算、事故追问、六个综合挑战、成长路线 | 6 | 全能力 |
+
+内容规模（`node scripts/guide-report.mjs --role agent-infra-engineer --strict`）：80 页、正文约 108,000 汉字（平均 1,353 字/页）、预计阅读约 407 分钟；40 项能力 40/40、42 个职业主题 42/42、36 道面试题 36/36、10 个研究前沿 10/10 被页面 atoms 覆盖；结构问题 0、提示 0。详见 [docs/careers/agent-infra-engineer/guide-final-report.md](../careers/agent-infra-engineer/guide-final-report.md) 与 [docs/careers/agent-infra-engineer/guide-plan.md](../careers/agent-infra-engineer/guide-plan.md)。
+
+### 9.4 自动化与浏览器验收
 
 - `tests/guides.test.mjs`：manifest 完整性与损坏检测、frontmatter/原子校验、73 页章节结构、每页必需组件（Insight / Warning 或 Compare / Reflection / Exercise / FurtherReading）与 2+ outcomes、构建页面的 h1/目录/上下篇/无未渲染数学/组件计数、`catalog.json` 索引、`/careers/` 重定向。
 - `scripts/guide-report.mjs`：逐页统计、AtomRef/Term 原子校验、站内链接校验、40 能力覆盖、10 前沿覆盖；`--strict` 作为收紧门禁。
 - `tests/catalog.test.mjs`：全站内部链接与锚点在根路径和项目路径下解析；Pagefind 页数、公式与代码、目录链接可达；JS 初始预算。
 - `tests/career*.test.mjs`：旧参考页面继续完整构建（不再要求旧 `/careers/` 聚合页）。
-- `tests/browser.mjs`：指南库、落地页、文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；73 页目录读数与进度总数；原有学习记录、路径、参考页回归继续执行。
+- `tests/browser.mjs`：指南库、三本书的落地页/文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；73/69/80 页目录读数与进度总数；原有学习记录、路径、参考页回归继续执行。
 - 视觉检查：1440px 桌面浅/深色、390×844 移动端浅/深色（截图保存在忽略目录 `output/playwright/guides/`）。
 
 ## 10. 已知边界与后续
 
-1. Agent Harness 工程师已完成 73 页完整书；其余 15 个岗位仍为「本书正在编写」参考版落地页，正文按同一规范与逆向设计流程后续编写。
+1. Agent Harness（73 页）、Agent 应用（69 页）与 Agent Infra（80 页）已完成完整技术书；其余 13 个岗位仍为「本书正在编写」参考版落地页，正文按同一规范与逆向设计流程后续编写。
 2. 阅读进度保存在浏览器本地，不跨设备同步；继续沿用导出/导入 JSON 方案。
 3. 代码复制由 Expressive Code 提供，在非安全上下文自动回退 `execCommand('copy')`；Mermaid 依赖浏览器端渲染，禁用 JS 时仍保留源码文本可读（容器可见），渲染后的 SVG 自动补充 `role="img"` 与基于图类型/图注的 `aria-label`。
 4. 后续可为每本书增加术语索引页、能力与章节映射视图、以及基于 Pagefind 的“本书内搜索”；不改变现有内容模型。

@@ -1,0 +1,99 @@
+---
+title: 进程、命名空间、cgroup 与系统调用
+summary: 操作系统到底提供了哪些“边界”与“账本”：八类 namespace、cgroup v2、seccomp 与 capability 各自限制什么，为什么它们叠加仍不等于安全证明。
+updated: 2026-12-29
+atoms:
+  - fnd.eng.os
+  - agt.infra.runtime
+outcomes:
+  - 说出八类 namespace 与 cgroup v2 各自限制什么
+  - 手算 cgroup 配额下的容器密度与 OOM 条件
+  - 解释为什么 namespace 不是安全边界
+---
+
+<Insight>
+<AtomRef id="agt.infra.runtime.isolation-primitives" /> 用三个问题拆开操作系统隔离：**看得见什么**（namespace）、**能用多少**（cgroup）、**能做什么**（seccomp 与 capability）。三者叠加才接近一个沙箱，但所有系统调用仍进入同一个宿主内核。
+</Insight>
+
+## 从一次“越界”说起
+
+Beacon v0 在一台 64 GiB 内存的机器上同时跑 100 个租户的代码解释器。一个任务执行 `cat /etc/shadow`，另一个不断 `fork()`，第三个一次申请 32 GiB 匿名内存，第四个监听 8080 端口并与他人服务撞车。
+
+如果这些任务只是同一用户下的普通进程，四种越界都会发生：读到宿主文件、塞满进程表、触发整机 OOM、占用共享端口。操作系统层面的隔离原语，就是用来回答三个问题的：**每个任务能看到什么、能用多少资源、能发起哪些系统调用**。
+
+## namespace：切分资源视图
+
+Linux 内核把若干全局资源抽象为命名空间。容器运行时通常组合其中七类（time 较少用）：
+
+| namespace | 隔离的视图 | 典型注意点 |
+| --- | --- | --- |
+| mount | 挂载点与文件系统树 | 需重新挂载 `/proc`；挂载传播设为 private，否则可能泄漏回宿主 |
+| pid | 进程号与进程树 | 容器内 PID 1 忽略未处理的 SIGTERM；`/proc` 挂错会暴露宿主进程 |
+| net | 网卡、路由、端口、防火墙 | 新网络命名空间只有 down 的 `lo`，需 veth 接入；host 网络模式会失去隔离 |
+| user | uid/gid 映射与 capability 作用域 | 容器内 root 可映射为宿主普通 uid；用户命名空间也扩大了内核攻击面 |
+| uts | hostname 与 domainname | 主要影响标识与日志 |
+| ipc | System V IPC 与 POSIX 消息队列 | 避免跨容器共享内存与信号量残留 |
+| cgroup | cgroup 视图 | 只改视图，不改变实际资源归属 |
+| time | 单调时钟偏移 | 服务于检查点/恢复，需评估兼容性 |
+
+容器“像一台小机器”的错觉来自组合：独立根文件系统（mount）、独立进程树（pid）、独立网络（net）与独立主机名（uts）。但系统调用仍由同一个内核处理，`/proc`、`/sys`、设备节点与内核子系统并未独立。
+
+## cgroup v2：资源账本
+
+cgroup v2 只有统一层级。常用接口：
+
+- `cpu.max` 格式为“配额 周期”（微秒）。`50000 100000` 表示每 100 毫秒最多使用 50 毫秒 CPU，相当于 0.5 核；`cpu.weight` 是竞争时的相对份额而非硬上限。
+- `memory.max` 是硬上限，`memory.high` 是节流阈值；`memory.current` 包含匿名页、文件页缓存与内核内存。
+- `pids.max` 限制进程/线程数量，触顶后 `fork` 返回 `EAGAIN`。
+- `io.max` 限制块设备带宽与 IOPS；`cpuset.cpus` 限定可用 CPU 与 NUMA 节点。
+
+一个常见的容量估算：宿主 64 GiB，预留 10% 给系统与运行时；每个沙箱内存上限 512 MiB，运行时开销约 64 MiB。忽略页缓存与碎片，可容纳沙箱数约为
+
+$$N \le \left\lfloor \frac{64 \times 0.9}{0.5 + 0.0625} \right\rfloor \approx 102$$
+
+注意 OOM 判据不是 `memory.current > memory.max` 就必然触发：页缓存可回收，匿名页与内核内存不可回收；只有不可回收工作集逼近上限时，内核才会在分配失败时触发 OOM killer。
+
+## seccomp、capability 与加固组合
+
+**seccomp-bpf** 在系统调用入口执行 BPF 程序，读取系统调用号与六个标量参数，返回允许、返回错误、终止进程、记录或用户态通知等动作。它能检查 `openat` 的调用号，却**不能解引用路径指针**；路径级限制需要 LSM（AppArmor/SELinux/Landlock）或文件系统层。
+
+**capability** 把 root 特权拆分，例如 `CAP_NET_BIND_SERVICE` 允许绑定低端口，`CAP_SYS_ADMIN` 覆盖挂载与命名空间管理等大量操作。安全基线通常是：丢弃全部 capability，只按需添加；设置 `no_new_privs` 阻止 setuid 提权；根文件系统只读；以非 root 用户运行；限制设备节点；设置超时并强杀整个进程组。
+
+| 控制 | 防什么 | 不防什么 |
+| --- | --- | --- |
+| namespace | 视图与标识隔离 | 同内核漏洞、错误挂载传播 |
+| cgroup | 资源耗尽与噪声 | 权限越界、数据读取 |
+| seccomp | 危险系统调用 | 允许调用的参数与路径滥用 |
+| capability 丢弃 | 特权滥用 | 未授权网络/文件访问（需配合策略） |
+| 只读根 + 非 root | 持久化篡改 | 可写目录中的恶意文件 |
+
+<Warning title="namespace 不是安全边界">
+
+namespace 只改变“看见什么”，系统调用仍进入同一个宿主内核。内核漏洞、错误配置与共享挂载都可能导致逃逸。把容器当安全边界，必须叠加用户命名空间、只读根、capability 丢弃、seccomp、LSM、网络策略与持续补丁；更强的隔离档位（用户态内核、microVM）见下一篇 [容器、用户态内核与 microVM](/guides/agent-infra-engineer/container-vm-basics/)。
+
+</Warning>
+
+<Reflection>
+1. 为什么容器内进程即使只有 0.1 核 CPU，仍然可能读到它有权读取的宿主文件？cgroup 限制的是哪一类风险？
+2. seccomp 默认拒绝白名单为什么不直接按“允许 openat”就够？路径限制还需要哪一层？
+3. 上面的密度估算忽略了哪些现实因素？如果页缓存很热或内存存在碎片，结果会怎么偏？
+
+</Reflection>
+
+<Exercise title="给四个越界任务配控制点" level="入门" time="25 分钟">
+回到开头的四个场景：读 `/etc/shadow`、fork 炸弹、32 GiB 内存申请、监听共享端口。为每个场景写出：
+
+- 最直接限制它的原语（namespace / cgroup / seccomp / capability 之一或组合）；
+- 一个仍然可能绕过该控制的路径；
+- 你会用什么测试验证该控制真的生效（一条命令或一个断言）。
+
+完成后检查：是否有场景需要两层以上控制才能覆盖？
+</Exercise>
+
+<FurtherReading>
+- [隔离原语：namespace、cgroup 与 seccomp](unit:agt.infra.runtime.isolation-primitives)：更完整的机制、公式与单元校验。
+- [操作系统、内存与并发](topic:fnd.eng.os)：进程、虚拟内存、页缓存与权限模型。
+- [沙箱、容器与执行环境](topic:agt.infra.runtime)：从原语到隔离引擎。
+- [Operating Systems: Three Easy Pieces](https://pages.cs.wisc.edu/~remzi/OSTEP/)：操作系统机制的经典教材。
+- [Application Container Security Guide (NIST SP 800-190)](https://csrc.nist.gov/pubs/sp/800/190/final)：容器威胁与加固建议。
+</FurtherReading>

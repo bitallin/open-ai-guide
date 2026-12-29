@@ -1,0 +1,104 @@
+---
+title: 实现故障注入与恢复演练
+summary: 故障演练不是“随机杀机器”，而是一组可重复的实验：假设、注入、oracle、观测、结论；每个实验都要能被自动重跑，并接到回归门禁。
+updated: 2026-12-29
+atoms:
+  - agt.infra.deployment
+  - agt.infra.persistence
+  - agt.infra.scheduling
+  - ev.eval.agent
+outcomes:
+  - 设计故障目录与实验框架
+  - 写出区分“恢复成功”与“重复副作用”的 oracle
+  - 把实验接入回归与发布门禁
+---
+
+<Insight>
+故障演练不是“随机杀机器”，而是一组**可重复的实验**：先写假设与 oracle（什么算通过），再注入故障、观察、得出结论。没有 oracle 的混沌工程只是制造事故。
+</Insight>
+
+## 故障目录
+
+| 故障 | 注入方式 | 想验证的不变量 | 典型 oracle |
+| --- | --- | --- | --- |
+| worker 崩溃 | 杀进程 / 断电模拟 | 任务不丢、可重新认领 | 任务最终完成，重复副作用计数为 0 |
+| GC 停顿 / 挂起 | SIGSTOP 或注入延迟 | 租约过期后旧持有者被 fencing | 旧 epoch 写入被拒 |
+| 网络分区 | 隔离 worker 与数据库/调度器 | 不产生脑裂与数据不一致 | 写冲突可检测，最终状态唯一 |
+| 时钟漂移 | 假时钟/时间偏移 | 不依赖本机时钟做租约 | 租约按存储端时间判断 |
+| 磁盘满 | 填满工作区/宿主盘 | 拒绝写入而不是静默丢数据 | 明确错误码、可恢复 |
+| 快照损坏 | 截断/篡改快照文件 | 恢复失败可检测并回退 | 校验失败、回退旧检查点 |
+| 重复投递 | 重发消息/事件 | 消费者幂等 | 结果只生效一次 |
+| 配额耗尽 | 打满租户配额 | 公平拒绝与降级 | 429 与预期配额报错 |
+| 依赖超时 | 外部 API 延迟/失败 | 超时不等于失败，进入 unknown 对账 | 未决动作被正确确认 |
+| 控制面失联 | 断连控制面 | 数据面按降级窗口运行或安全停止 | 无孤儿资源、状态可对账 |
+
+## 实验框架
+
+```python
+@experiment(name="lease_gc_pause_no_duplicate_effect")
+def exp_lease_gc_pause(env):
+    # 1. 准备：启动任务并记录幂等键
+    task = env.enqueue(kind="refund", payload={"order": "O-1", "amount": 100})
+    worker_a = env.start_worker("a")
+    worker_a.claim(task)
+    # 2. 注入：暂停 A 超过租约 TTL
+    env.fault.sigstop(worker_a.pid, seconds=45)
+    # 3. 观察：B 接管并完成
+    env.tick(35)
+    assert env.worker("b").claims(task) == 1
+    # 4. 恢复：A 醒来尝试提交
+    env.fault.sigcont(worker_a.pid)
+    worker_a.try_complete(task)
+    # 5. oracle
+    assert env.effects.count_applied("O-1", 100) == 1     # 重复副作用为 0
+    assert env.task_state(task) == "done"
+    assert env.audit_has("lease_lost", worker="a")
+```
+
+实验要自带环境隔离（专用命名空间/集群）、爆炸半径限制（最多影响 N 个会话）、自动中止与清理；每种故障只注入一个变量，避免归因混乱。
+
+## Oracle 的四类断言
+
+- **正确性**：状态与不变量（无重复副作用、无数据泄露、账本一致）；
+- **恢复性**：最终状态可达到（会话继续运行、未决动作被确认、租约释放）；
+- **安全性**：越权/未授权访问被拒绝并留下审计；
+- **可观测性**：失败时能定位到正确的 owner 与原因（不是只有 500）。
+
+## 报告与回归
+
+每次实验输出结构化报告：假设、注入参数、观察时间线、oracle 结果、失败证据（trace/日志片段）、结论与后续行动。把关键实验（至少租约、网络分区、快照恢复、重复投递）做成 nightly 或发布前回归，失败即阻断发布。报告里要保留实验环境的版本（引擎、内核、镜像摘要与配置），否则三个月后无法复现，也无法判断是代码退化还是环境漂移。对于无法自动化的场景（例如跨区切换），则用季度“游戏日”演练补足，并把演练发现转成可自动化的回归项。
+
+<Warning title="故障实验的四个误区">
+
+1. **没有 oracle。** 只观察“服务还活着”，无法证明不重复副作用或数据不泄露。
+2. **一次注入多个故障。** 无法判断哪个变量导致失败；单变量、可重复。
+3. **在线上无保护地演练。** 没有爆炸半径控制与中止开关，会把演练变成真实事故；从测试环境与单租户开始。
+4. **只跑一次。** 一次通过不代表下次发布仍正确；关键实验必须进入持续回归。
+
+</Warning>
+
+<Reflection>
+1. 为什么“恢复成功”不能只检查进程重启成功？还需要哪些 oracle？
+2. 注入 SIGSTOP 模拟 GC 停顿时，你怎样确保测试不会因调度抖动而变得不稳定？
+3. 如果一次故障实验的结果与预期不符，先修改代码还是先检查 oracle？为什么？
+
+</Reflection>
+
+<Exercise title="写一个故障实验" level="进阶" time="60 分钟">
+基于 [实现租约调度器与 Worker 池](/guides/agent-infra-engineer/build-lease-scheduler/) 的服务，写一个可重复的故障实验：
+
+1. 选择故障（租约过期 + 旧 worker 写入）；
+2. 写出假设、注入步骤、时间线与 oracle；
+3. 运行并保存证据（事件、日志、数据库行）；
+4. 写一份 10 行报告：结果、是否通过、发现的问题、修复与回归项。
+
+再选第二个故障（快照损坏或磁盘满），说明它与你已有实验的 oracle 差异。
+</Exercise>
+
+<FurtherReading>
+- [灾备、事故响应与运维演练](unit:agt.infra.deployment.operations)：演练与事故响应。
+- [检查点与幂等键](unit:agt.infra.persistence.checkpoint-idempotency)：未决动作与幂等。
+- [Agent 与多轮任务评估](topic:ev.eval.agent)：评估与可复现实验。
+- [Principles of Chaos Engineering](https://principlesofchaos.org/)：混沌工程原则。
+- [Temporal 文档](https://docs.temporal.io/)：重试与超时语义。
+</FurtherReading>

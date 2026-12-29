@@ -1,0 +1,133 @@
+---
+title: 实现追踪、审计与成本计量
+summary: 一条 trace 穿起会话的所有步骤，同一份事件同时产出指标、SLO 与成本：Span 模型、GenAI 语义、成本账本、燃烧率与基数控制的最小实现。
+updated: 2026-12-29
+atoms:
+  - agt.infra.observability
+  - agt.infra.deployment
+  - ev.eval.stats
+outcomes:
+  - 设计会话到步骤的 span 模型与属性
+  - 实现成本账本与 SLI/燃烧率计算
+  - 控制采样、基数与敏感数据泄露
+---
+
+<Insight>
+观测层有两条原则：**一条 trace 能穿起会话的所有步骤**；**同一份事件同时产出指标、SLO 与成本**。如果日志、指标、账单各用一套数据，排障时对不上号，发布决策也失去依据。
+</Insight>
+
+## Span 模型
+
+```text
+session (session_id, tenant, env_version, isolation)
+├── step (step_index, kind=model|tool|sandbox|storage)
+│   ├── model.call (model, input_tokens, output_tokens, ttft_ms, status)
+│   ├── tool.call (tool_id, version, risk, status, bytes_out)
+│   └── sandbox.exec (pool, engine, exit_code, cpu_ms, peak_mem_mb)
+├── checkpoint (checkpoint_id, seq, size_bytes)
+└── event (event_type, seq)
+```
+
+属性建议：`tenant.id`、`session.id`、`step.id`、`pool`、`engine`、`isolation`、`error.owner`（platform/harness/model/tool）、`retry.count`。遵循 [OpenTelemetry GenAI 语义约定](https://opentelemetry.io/docs/specs/semconv/gen-ai/)中的模型与工具字段；**不要在 span 属性里放 PII、令牌或完整提示词**。
+
+```python
+from opentelemetry import trace
+
+tracer = trace.get_tracer("beacon")
+
+def run_step(session, step, fn):
+    with tracer.start_as_current_span("step") as sp:
+        sp.set_attributes({
+            "beacon.tenant_id": session.tenant_id,
+            "beacon.session_id": session.id,
+            "beacon.step_index": step.index,
+            "beacon.pool": session.pool,
+        })
+        try:
+            out = fn(sp)
+            sp.set_attribute("beacon.status", "ok")
+            return out
+        except StepError as e:
+            sp.set_attribute("beacon.status", "error")
+            sp.set_attribute("error.owner", e.owner)       # 失败归因
+            sp.record_exception(e)
+            raise
+```
+
+## 同一份事件到指标、SLO 与成本
+
+```python
+def on_usage_event(ev):
+    # 指标
+    metrics.inc("beacon_usage_tokens_total", {"tenant": ev.tenant, "model": ev.model},
+                ev.input_tokens + ev.output_tokens)
+    # 成本账本（单位：美元，使用固定精度）
+    cost = (ev.input_tokens * PRICE_IN[ev.model] + ev.output_tokens * PRICE_OUT[ev.model]) / 1_000_000
+    cost += ev.cpu_ms * CPU_PRICE_PER_MS + ev.storage_gb_ms * STORAGE_PRICE + ev.egress_bytes * EGRESS_PRICE
+    ledger.append(tenant=ev.tenant, session=ev.session, step=ev.step, kind="variable", cost=cost)
+    # SLI 原始计数
+    sli.observe("session_start_success", good=ev.started, total=1, slice=ev.pool)
+```
+
+**SLI 与燃烧率查询**：以“会话成功启动率 SLO 99.9%”为例，1 小时窗口的错误率与燃烧率为
+
+$$\text{burn}(1h) = \frac{\text{error\_rate}_{1h}}{1 - 0.999}$$
+
+用直方图而非平均分位数；告警使用多窗口（1 小时高燃烧率 + 3 天慢燃烧）并预留持续时间。成本按租户/会话/步骤聚合，同时输出“每成功任务成本” = 总成本 / 成功任务数。
+
+## 基数、采样与隐私
+
+- **指标标签**只用低基数字段（租户、池、引擎、状态）；`session_id`、`trace_id` 放 trace/log，不放 metric label；
+- **trace 采样**：入口基于错误与慢请求做尾部采样，保留所有失败与高延迟；抽样比例写入配置；
+- **日志脱敏**：在采集端（SDK/agent）过滤令牌、PII 与完整提示词；审计事件另行写入不可变存储；
+- **成本控制**：日志分级、TTL、采样、聚合后丢弃明细；把观测数据本身的成本也计入账本。
+
+<Example title="看板与告警的最小集合">
+- 租户视角：会话启动成功率、命令执行 P95、排队 P95、失败归因分布、每成功任务成本；
+- 平台视角：L2/L3 池启动 P95、预热命中率、租约过期次数、队列深度、错误预算燃烧率；
+- 安全视角：策略拒绝趋势、未决动作积压、异常出网尝试、凭证签发数。
+每条告警都必须绑定 runbook 与负责人；“只发告警没有下一步”会在值班时被忽略。
+</Example>
+
+## 上下文传播与账本闭环
+
+跨进程的追踪依赖上下文传播：客户端把 `traceparent` 与 `tracestate` 放进请求头，控制面、调度器、主机 agent 与沙箱内的执行器逐跳传递；异步任务在入队时把上下文写进任务载荷，认领时恢复。没有这一步，你会得到一堆互不相连的 span，无法从一次失败会话追到具体的沙箱命令。
+
+成本账本按小时聚合，保留明细与汇总两层：明细用于审计与争议排查，汇总用于看板与预算。每成功任务成本需要把“总成本”除以“成功任务数”，并单独列出失败、重试、闲置与可观测成本；只用一个总量看不到可优化空间。预算分三层执行：告警阈值（例如 80%）、软上限（新任务降级或排队）与硬上限（拒绝新建并返回明确错误），每一次熔断都要有审计事件与恢复步骤。
+
+最后，观测系统自己也要有 SLO：指标写入延迟、trace 采样率、告警送达时间。观测失效时，平台会失去所有其他 SLO 的眼睛。
+
+<Warning title="可观测实现的四个陷阱">
+
+1. **高基数标签。** 把 `session_id` 当 metric label 会让时间序列爆炸、成本飙升；用 trace 关联而不是标签。
+2. **平均分位数。** 各实例 P95 不能直接平均；合并直方图桶再计算。
+3. **trace 里放敏感数据。** 提示词、令牌与 PII 会复制到多个后端；采集端脱敏，必要时只存引用。
+4. **观测成本失控。** 日志与 trace 的存储费用可能接近计算成本；设置采样、TTL 与预算告警。
+
+</Warning>
+
+<Reflection>
+1. 为什么 `session_id` 应该放在 trace 而不是 metric label？如果团队坚持要按会话看指标，你会怎样折中？
+2. 一次会话失败后，你如何用 trace 在五分钟内判断是平台、Harness、模型还是工具的问题？
+3. 如果预算只够保留 1% 的 trace，你会按什么规则采样，才能保留最有价值的那 1%？
+
+</Reflection>
+
+<Exercise title="加一条 trace 与一张成本账本" level="进阶" time="45 分钟">
+在 [实现沙箱池与生命周期服务](/guides/agent-infra-engineer/build-sandbox-pool/) 的最小服务上加观测：
+
+1. 为创建会话、执行命令、工具调用各加一个 span，带租户/会话/状态/错误归因属性；
+2. 写一个 `usage_event` 到成本账本的函数，计算一次会话成本；
+3. 计算一个租户的会话启动成功率与 1 小时燃烧率；
+4. 写两条告警规则（含阈值与 runbook 链接）。
+
+完成后对照 [生产可观测：追踪、指标、日志与告警](/guides/agent-infra-engineer/production-observability/)，检查你的采样与保留策略。
+</Exercise>
+
+<FurtherReading>
+- [追踪、审计与成本](topic:agt.infra.observability)：追踪、审计与成本归因。
+- [分布式追踪与 Agent span 建模](unit:agt.infra.observability.tracing)：span 模型。
+- [SLI、SLO 与错误预算](unit:agt.infra.deployment.slo)：SLO 计算。
+- [OpenTelemetry GenAI 语义约定](https://opentelemetry.io/docs/specs/semconv/gen-ai/)：模型与工具字段。
+- [OpenTelemetry 文档](https://opentelemetry.io/docs/)：SDK 与采样。
+</FurtherReading>

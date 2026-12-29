@@ -1,0 +1,134 @@
+---
+title: 会话生命周期与 API 语义
+summary: 会话不是一次 HTTP 请求，而是一段可暂停、可恢复、可取消、可审计的有状态运行；用状态机、幂等键、错误分类与事件游标把它写成可靠契约。
+updated: 2026-12-29
+atoms:
+  - agt.harness.loop
+  - agt.harness.context
+  - agt.infra.persistence
+  - agt.infra.runtime
+outcomes:
+  - 画出 Session 的生命周期状态机
+  - 为创建、取消、暂停与恢复定义幂等与错误语义
+  - 解释流式事件、断线重连与 N-1 兼容
+---
+
+<Insight>
+把会话当“一次请求”设计，迟早会在重试、取消和断线重连上出事。**会话是一个长生命周期对象**：它的每个状态转移都要有触发条件、守卫、幂等规则、超时与错误码。
+</Insight>
+
+## 一个完整的状态机
+
+```mermaid
+stateDiagram-v2
+  [*] --> Creating
+  Creating --> Provisioning: 配额/策略通过
+  Creating --> Failed: 参数无效或配额不足
+  Provisioning --> Running: 沙箱与工作区就绪
+  Provisioning --> Failed: 启动超时或引擎错误
+  Running --> Paused: 暂停请求或空闲超时
+  Paused --> Resuming: 恢复请求
+  Resuming --> Running: 状态恢复完成
+  Running --> Terminating: 取消/超时/删除
+  Paused --> Terminating: 删除
+  Running --> Archived: 结束并归档
+  Failed --> Archived: 清理完成
+  Archived --> Deleted: 保留期结束
+  Terminating --> Archived: 清理完成
+```
+
+每个转移都应有守卫与超时，例如 `Provisioning` 最长 90 秒，超时进入 `Failed` 并释放配额；`Paused` 最多保留 24 小时，之后归档。状态机不只是文档：它应当成为服务端唯一的写入口，任何代码不能绕过它直接改 `status` 字段。
+
+| 操作 | 幂等键 | 成功返回 | 典型错误 |
+| --- | --- | --- | --- |
+| 创建会话 | 客户端生成的 `request_id` | 201 或 200（重放返回原对象） | 400 参数、409 重名、429 配额 |
+| 取消会话 | 会话 ID + `request_id` | 202（异步收敛） | 404、409 已终态 |
+| 暂停 | 会话 ID + `request_id` | 202 | 409 当前状态不可暂停 |
+| 恢复 | 会话 ID + checkpoint 或最新 | 202 | 410 检查点过期 |
+| 删除 | 会话 ID | 202 | 404、409 有活跃步骤 |
+
+## 幂等键：创建与取消都要
+
+**创建幂等**：客户端为一次“创建意图”生成稳定的 `request_id`，而不是每次重试换新 UUID。服务端以 `(tenant_id, request_id)` 建唯一约束；重复请求返回第一次创建的对象与状态，而不是再建一个沙箱。
+
+**取消幂等**：取消一个已经取消或已终止的会话应返回当前状态，而不是报错；取消请求可以被重复发送，因为网络重试太常见。
+
+```http
+POST /v1/sessions
+Idempotency-Key: 7c1f...-req
+{"environment": "env-codeforge-py:12", "isolation": "L2", "ttl_seconds": 5400}
+
+HTTP/1.1 202 Accepted
+Location: /v1/sessions/ses_01J...
+{"id": "ses_01J...", "state": "provisioning", "operation_id": "op_..."}
+```
+
+<Note title="202 与 operation id">
+创建、暂停、恢复等长时操作应返回 `202 Accepted` 与 `operation_id`，客户端再通过查询接口或事件流跟踪进度。这样 HTTP 连接超时不会导致重复创建，也不会把“还在启动”伪装成错误码。operation 本身也要有状态机与超时，并能被幂等重放。
+
+</Note>
+
+## 错误分类：让调用方知道该不该重试
+
+错误必须结构化，而不是统一的 500：
+
+- `400 invalid_argument`：参数或状态非法，不重试；
+- `409 conflict`：状态冲突（例如重复名称、终态操作），按当前状态处理；
+- `429 quota_exceeded / rate_limited`：带 `retry_after` 或配额重置时间；
+- `503 capacity_unavailable / sandbox_start_failed`：可重试，带 `retryable: true`；
+- `410 checkpoint_expired`：不可重试，需要回退到更早检查点或重新开始；
+- `504 deadline_exceeded`：超时，调用方需检查幂等键对应的实际结果。
+
+每个错误还要带 `owner`（`platform` / `harness` / `model` / `tool` / `user`）与 `request_id`，方便归因和排错。
+
+## 流式事件与断线重连
+
+会话事件应有 `seq`（会话内单调递增）与 `event_id`。客户端订阅时带上 `Last-Event-ID` 或游标：
+
+- 服务端从游标之后重放事件，再切换到实时流；
+- 连接断开后客户端用最后收到的 `seq` 重连，不能依赖 wall-clock 时间；
+- 流本身应有心跳与超时；慢消费者会触发背压（丢弃可重放的进度事件、保留不可丢失的关键事件，或断开让其重连）；
+- 事件至少一次送达，客户端按 `event_id` 去重。
+
+## 版本与兼容
+
+会话 API 一旦发布，就会有很多长时间运行的客户端与 SDK。兼容策略应提前写清：
+
+- **N-1**：服务端新版本至少兼容上一版契约；字段只增不删、只加可选；
+- **能力协商**：客户端声明 `api_version` 与所需能力，服务端在响应中返回能力矩阵；
+- **弃用周期**：先公告、双写/双读、监控旧版本调用量，再移除；
+- **旧会话**：状态机升级不能改变已存在会话的语义；事件 schema 变更要能重放旧事件。
+
+<Warning title="会话 API 的四个常见错误">
+
+1. **同步 API 创建长时沙箱。** 客户端超时重试会创建多个沙箱；应返回 202 与 operation id，用幂等键去重。
+2. **取消请求与完成事件竞态。** 任务刚好完成时到达取消，可能返回“取消失败”；契约应明确最终状态与可接受的结果。
+3. **只靠时间戳做游标。** 同一毫秒内多个事件无法排序；必须用会话内单调 `seq`。
+4. **把操作状态藏在 HTTP 错误里。** 例如用 500 表示“还在启动”；应提供明确的 `provisioning` 状态与查询接口。
+
+</Warning>
+
+<Reflection>
+1. 为什么创建会话的幂等键必须由客户端生成？如果由服务端生成，重试时会发生什么？
+2. 客户端在 `Last-Event-ID` 重连后收到重复事件，应该怎样处理？如果事件本身要求“只处理一次”怎么办？
+3. 如果一个旧客户端只认识 v1 错误码，服务端新增了 v2 错误码，兼容策略应如何设计？
+
+</Reflection>
+
+<Exercise title="为 Beacon 写状态机与错误表" level="进阶" time="30 分钟">
+为 Beacon 的 Session 设计完整状态机（不少于 7 个状态），并产出：
+
+1. 一张状态转移表：源状态、目标状态、触发、守卫、超时、幂等规则；
+2. 五条 API 操作的幂等键与错误码；
+3. 一个断线重连场景：客户端在 `seq=42` 断开，恢复时应收到哪些事件？若服务端已归档到快照，如何补齐？
+
+最后挑一个状态，说明如果它没有超时会发生什么。
+</Exercise>
+
+<FurtherReading>
+- [Agent Loop 与状态机](topic:agt.harness.loop)：Harness 侧显式状态与终止语义。
+- [上下文管理、压缩与工件](topic:agt.harness.context)：会话上下文与工件如何交接。
+- [状态存储与事件日志](topic:agt.infra.persistence)：事件日志与状态模型。
+- [Kubernetes API 约定](https://kubernetes.io/docs/concepts/overview/working-with-objects/)：对象状态、条件与版本化实践。
+- [Claude Managed Agents 文档](https://platform.claude.com/docs/en/managed-agents/overview)：托管会话的暂停、恢复与事件流说明。
+</FurtherReading>

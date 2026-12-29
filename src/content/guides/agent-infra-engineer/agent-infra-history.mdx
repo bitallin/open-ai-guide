@@ -1,0 +1,110 @@
+---
+title: 从容器到托管运行时：技术演进主线
+summary: 沿着隔离、状态、调度与安全四条路线，理清 Agent Infra 六个阶段的背景、突破、局限与新瓶颈，建立判断技术演进的框架。
+updated: 2026-12-29
+atoms:
+  - agt.infra.runtime
+  - agt.infra.workspace
+  - agt.infra.persistence
+  - agt.infra.scheduling
+  - agt.infra.security
+  - agt.infra.deployment
+outcomes:
+  - 解释六个演进阶段各自的问题、突破与新瓶颈
+  - 沿四条并行路线定位一项技术的来源与适用条件
+  - 用演进视角判断 2026 年一项新技术的价值与证据等级
+---
+
+<Insight>
+Agent Infra 的每一代都在解决上一代的瓶颈，同时把瓶颈推向下一层：**隔离 → 状态 → 公平 → 身份 → 成本与可移植**。旧路线不会消失，而是在风险、延迟与合规约束下并行存在。
+</Insight>
+
+## 为什么先读历史
+
+2026 年的 Agent 平台看起来是一堆流行词的拼接：microVM、持久执行、Kubernetes Operator、MCP 网关、机密容器、公平队列。如果按清单记忆，你只会得到一张随时过期的工具表；如果知道每个机制在回答什么问题，就能在技术换代时保留判断力。
+
+例如，为什么“沙箱”既可能是 Docker，也可能是 Firecracker？为什么工作流引擎和数据库都突然开始谈“持久执行”？为什么所有平台都在 2025 年前后密集补身份与网关？这些都不是巧合，而是负载形态变化逼出来的。
+
+## 六个阶段
+
+| 阶段 | 年份 | 当时的问题 | 关键突破 | 留下的新瓶颈 |
+| --- | --- | --- | --- | --- |
+| E1 容器与持久工作流 | 2019–2022 | 如何安全跑不可信代码，崩溃后不丢多步任务？ | namespace/cgroup/seccomp、Firecracker microVM、工作流引擎 | Agent 还不是独立负载；状态与执行分散在不同团队 |
+| E2 代码沙箱服务化 | 2023–2024 | 每个应用自建容器池成本高、隔离难、清理难 | E2B/Daytona 类沙箱 API、模板/快照、多档隔离引擎 | 会话变长，沙箱之外的租户、配额与身份问题暴露 |
+| E3 长时会话与多租户 | 2024–2025 | 会话从秒级变小时/天级，副作用与突发难控 | 检查点/事件日志/幂等键/对账、Kueue/KEDA、MCP 网关与凭证代理 | 平台原语碎片化；隔离强度与供应链缺证据 |
+| E4 托管运行时与自托管数据面 | 2025–2026 | 企业要托管又要数据驻留；模型换代需要稳定原语 | Environment/Session/Events 对象、自托管 worker、SPIFFE/OAuth token exchange | 版本偏差、跨区恢复与可移植性成为新难题 |
+| E5 安全测量与供应链硬化 | 2025–2026 | 容器/VM 的真实攻击面难比较，工具与 MCP 成新入口 | 引擎级安全测量、机密容器、SBOM/SLSA/Sigstore、运行时检测 | 测量成本、补丁节奏与合规证据仍缺标准 |
+| E6 可迁移会话与成本感知平台 | 2026→ | 会话跨节点/区迁移，SLO、公平与成本要同时优化 | 快照/重放迁移、公平队列与缓存隔离、成本感知调度、声明式控制面 | 多云可移植、单位经济与组织边界仍在形成 |
+
+<Example title="用一条时间线理解三个机制的来源">
+Firecracker（2020 年 NSDI 论文）回答的是**高密度与强隔离能否兼得**：用极简 VMM 把 microVM 启动压到百毫秒级，支撑了函数计算与后来的 Agent 沙箱。Temporal 等工作流引擎回答的是**进程崩溃后多步任务如何续跑**：把状态历史持久化，用确定性重放恢复。MCP（2025-11-25 规范）回答的是**模型如何统一接入外部工具**，但接入点一多，工具描述与服务器本身就成了新的供应链边界。三者分别站在“隔离、状态、身份”三条路线上。
+</Example>
+
+## 四条并行路线
+
+把技术沿四条线摆放，混乱会立刻减少：
+
+```mermaid
+flowchart LR
+  subgraph T1["隔离路线"]
+    A1["共享内核容器"] --> A2["用户态内核 gVisor"] --> A3["microVM Firecracker/Kata"] --> A4["机密容器"]
+  end
+  subgraph T2["状态路线"]
+    B1["数据库事务"] --> B2["事件日志/事件溯源"] --> B3["持久执行"] --> B4["可迁移会话"]
+  end
+  subgraph T3["调度路线"]
+    C1["任务队列"] --> C2["租约/fencing"] --> C3["配额/公平队列"] --> C4["成本感知调度"]
+  end
+  subgraph T4["安全路线"]
+    D1["运行时加固"] --> D2["身份委托/凭证代理"] --> D3["供应链/策略即代码"] --> D4["运行时检测与响应"]
+  end
+```
+
+四条路线相互牵制：隔离越强，启动越慢、密度越低；会话越长，状态与恢复越重；公平调度需要更多指标与配额语义；身份委托又依赖租户与工作区边界。理解这些牵制，比背下某家厂商的产品名有用得多。
+
+## 2026 年的平台形态
+
+当前主流平台大致有三类形态，它们并不是替代关系：
+
+- **托管执行平台**：厂商提供控制面与数据面，暴露 Environment、Session、Events、Vault 等对象，并把长时会话、暂停/恢复、自托管 worker 作为产品能力（如 [Claude Managed Agents 文档](https://platform.claude.com/docs/en/managed-agents/overview)）。
+- **自建沙箱服务**：团队在自己的 Kubernetes 或多云上封出一套沙箱 API，常见组合是 Firecracker/gVisor + 预热池 + 快照。
+- **混合数据面**：控制面托管、数据面部署在客户 VPC，通过自托管 worker 回传事件与用量，用能力矩阵管理版本差异。
+
+与此同时，观测与协议也在收敛：OpenTelemetry 的 [GenAI 语义约定](https://opentelemetry.io/docs/specs/semconv/gen-ai/) 试图统一模型/工具 span，[MCP 规范](https://modelcontextprotocol.io/specification/2025-11-25) 在工具接入层形成事实标准，[SPIFFE](https://spiffe.io/docs/latest/spiffe-about/overview/) 与 OAuth token exchange（[RFC 8693](https://www.rfc-editor.org/rfc/rfc8693)）成为身份链路的组件。这些标准仍在演进，2025–2026 年的产品文档与预印本只能作为方向证据，不能当作长期承诺。
+
+<Warning title="三条读历史时的误区">
+
+1. **把演进当替代。** 容器仍是大多数负载的默认选择；microVM 是在更高风险场景下的升级档，而不是“新版本覆盖旧版本”。
+2. **把厂商文档当独立验证。** 产品文档能说明语义与接口，不证明性能、隔离或成本优势；这些需要测量与自己的隔离测试。
+3. **忽略瓶颈转移。** 解决了启动慢，可能换来内存超卖与密度问题；解决了重复副作用，可能换来对账队列与存储成本。
+
+</Warning>
+
+## 用演进视角看新技术
+
+遇到一项新平台技术，先问四个问题：它在四条路线的哪一条上？它解决的是旧瓶颈还是制造了新概念？它把瓶颈推到了哪里？它的证据是论文、官方文档还是博客？后面的 [研究前沿](/guides/agent-infra-engineer/frontier-map/) 会把这套判断变成可操作的流程。
+
+<Reflection>
+1. 如果 Firecracker 与 gVisor 都声称“更强隔离”，它们在隔离路线上分别处于什么位置？各自付出了什么代价？
+2. 为什么多租户公平问题在 E3 才集中爆发，而不是在 E1 容器时代？
+3. 托管 Agent 运行时成为一等平台后，自建团队还值得做哪些层？哪些层应该放弃？
+
+</Reflection>
+
+<Exercise title="给三项技术定位" level="入门" time="25 分钟">
+从你熟悉的 Agent 或云平台技术中任选三项（例如 Firecracker、Temporal、MCP、Kueue、SPIFFE、Sigstore），分别为它们填写：
+
+- 所属路线（隔离 / 状态 / 调度 / 安全）；
+- 它出现前，人们通常怎么做；
+- 它解决了什么，又把什么问题留给后续。
+
+写完后比较：三项技术之间有没有依赖关系？如果没有，它们可能分属不同路线。
+</Exercise>
+
+<FurtherReading>
+- [沙箱、容器与执行环境](topic:agt.infra.runtime)：隔离引擎、用户态内核、microVM 与快照。
+- [状态存储与事件日志](topic:agt.infra.persistence)：状态模型、事件日志与持久执行。
+- [供应链、密钥与网络隔离](topic:agt.infra.security)：身份、凭证、网络与供应链信任。
+- [Firecracker: Lightweight Virtualization for Serverless Applications](https://www.usenix.org/conference/nsdi20/presentation/agache)：microVM 路线的代表性论文。
+- [OpenTelemetry GenAI 语义约定](https://opentelemetry.io/docs/specs/semconv/gen-ai/)：Agent 原生可观测的公共标准进展。
+</FurtherReading>

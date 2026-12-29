@@ -1,0 +1,84 @@
+---
+title: 前沿二：长时恢复、身份委托与 MCP 供应链
+summary: RF3 长时有状态会话与可迁移恢复、RF4 Agent 身份委托/凭证代理与工具、MCP 供应链：证据、平台影响、开放问题与可试点方案。
+updated: 2026-12-29
+atoms:
+  - agt.infra.persistence
+  - agt.infra.tools
+  - agt.infra.security
+  - agt.harness.protocols
+outcomes:
+  - 判断持久执行/迁移技术的成熟度与边界
+  - 设计身份委托与工具/MCP 供应链的试点
+  - 识别该方向的开放问题与观察信号
+---
+
+<Insight>
+这一方向的两条线正在汇合：**会话越来越长**（需要把状态、检查点与迁移做成平台原语），**Agent 越来越能代表用户行动**（需要委托链、短期凭证与工具/MCP 供应链治理）。谁先把这两件事做成可验证的契约，谁就掌握了多租户 Agent 平台的信任基础。
+</Insight>
+
+## RF3：长时有状态会话、持久执行与可迁移恢复
+
+**发生了什么。** 会话从秒级走向小时、天级；持久执行引擎（Temporal、Restate、DBOS、Inngest 等）与沙箱快照/检查点（Firecracker snapshot、gVisor checkpoint/restore）开始被同时用于 Agent 会话。托管平台把暂停、恢复、备份、下载会话工件作为产品能力。
+
+**为什么重要。** 长会话的价值在于累积的工作，而不只是“运行更久”。恢复能力决定平台能否在节点故障、升级、扩缩容与区域切换时兑现 SLO；迁移能力决定容量、成本与数据驻留的灵活性。
+
+**平台可以怎么做。**
+
+- 区分“工作流级持久执行”与“沙箱级快照”：前者恢复编排进度，后者恢复进程/文件状态；两者要对齐事件 `seq` 与未决动作；
+- 会话状态分层（关键状态、工作区、可重建缓存），检查点频率按成本与恢复窗口权衡；
+- 跨节点/跨区迁移走 quiesce → checkpoint → copy → restore → cutover → cleanup，并用 fencing 拒绝旧持有者；
+- 用故障实验证明“重复副作用为 0”，而不只是“能恢复”。
+
+**开放问题。** 跨引擎/跨内核版本的快照兼容性；GPU/大内存会话的迁移成本；长会话事件历史的存储与重放性能；工作流版本与重放兼容的标准化仍不成熟。
+
+## RF4：Agent 身份委托、凭证代理与工具/MCP 供应链
+
+**发生了什么。** MCP 在 2025-11-25 规范中明确了授权与资源元数据（[MCP Specification](https://modelcontextprotocol.io/specification/2025-11-25)、[RFC 9728](https://www.rfc-editor.org/rfc/rfc9728)），SPIFFE 与 OAuth Token Exchange（[RFC 8693](https://www.rfc-editor.org/rfc/rfc8693)）成为工作负载与委托链的组件；与此同时，研究开始系统分析 MCP 安全（[MCP Security Survey](https://arxiv.org/abs/2503.23278v3)、[Tool-Calling LLM Agents Under Realistic MCP Faults](https://arxiv.org/abs/2610.32555)、[ToolPriv](https://arxiv.org/abs/2606.20023)）。厂商开始提供 Agent 身份基础设施岗位与产品。
+
+**为什么重要。** Agent 代表用户/组织访问外部系统，权限比传统服务更细粒度、更动态；工具描述、MCP 服务器与服务器更新本身成为供应链。没有委托链与供应链治理，任何上下文的注入都可能变成真实世界动作。
+
+**平台可以怎么做。**
+
+- 建立 Agent/工作负载/用户三层身份与委托链，令牌带受众、scope、短 TTL、可撤销；
+- 高风险调用走凭证代理（密钥不出网关）与按请求授权，审计记录 `actor` 与 `on_behalf_of`；
+- 工具与 MCP 服务器注册中心：摘要固定、描述审核、版本固定、更新重审、行为监控；
+- 网关做输出治理与故障语义，策略即代码，审批绑定参数哈希与工具版本。
+
+**开放问题。** Agent 身份的跨平台标准仍在形成；委托撤销的传播延迟；MCP 服务器供应链缺少统一信任模型；工具描述注入与换壳检测仍依赖平台自建。
+
+## 观察信号与试点
+
+关注三条信号：协议规范（MCP 与 OAuth 扩展）的版本变化、持久执行引擎对版本化与迁移能力的产品进展、以及生产事故报告（重放分叉、委托撤销失效、MCP 换壳）。试点可从“一个含外部副作用的 3 步流程 + 一次模拟撤销授权”开始，分别验证恢复不重复、委托可撤销与审计可追溯。
+
+<Warning title="两个方向的共同误区">
+
+1. **把“能恢复”当“恢复正确”。** 恢复成功不等于没有重复副作用或数据一致；必须用不变量与故障实验验证。
+2. **把协议当信任。** 支持 MCP/OAuth 不等于安全：授权范围、委托链、服务器来源与工具版本都需要平台自己治理。
+
+</Warning>
+
+<Reflection>
+1. 为什么工作流级持久执行与沙箱快照需要对齐事件序号？不对齐会发生什么？
+2. 如果用户撤销授权，正在执行的长时会话应如何停止后续外部调用？哪些组件需要参与？
+3. 一个 MCP 服务器更新后，平台如何在不信任其自述版本的情况下确认它没有换壳？
+
+</Reflection>
+
+<Exercise title="做一个恢复与委托的试点" level="进阶" time="40 分钟">
+选一个小型服务做两个实验：
+
+1. 会话恢复：在外部副作用前后各崩溃一次，验证未决动作与对账，统计重复副作用；
+2. 身份委托：用短期令牌 + 受众绑定调用一个 mock 外部 API，模拟撤销授权并检查后续调用被拒绝；
+3. 列出三个你会纳入季度观察的信号（规范、CVE、产品变化）。
+
+完成后对照 [未决动作、检查点与对账](/guides/agent-infra-engineer/pending-action-reconciliation/)，补齐对账与升级路径。
+</Exercise>
+
+<FurtherReading>
+- [持久执行引擎与确定性重放](unit:agt.infra.persistence.durable-exec)：事件历史与版本化。
+- [Agent 身份与委托](topic:agt.infra.security)：身份、凭证与网络隔离。
+- [MCP Specification (2025-11-25)](https://modelcontextprotocol.io/specification/2025-11-25)：协议与授权。
+- [MCP: Landscape, Security Threats, and Future Directions](https://arxiv.org/abs/2503.23278v3)：MCP 安全综述（预印本，2025）。
+- [Tool-Calling LLM Agents Under Realistic MCP Faults](https://arxiv.org/abs/2610.32555)：MCP 故障研究（预印本，2026）。
+</FurtherReading>

@@ -90,6 +90,27 @@ test('guide manifest and content files are valid and complete', () => {
     assert.equal(agentResolved.pages[i].prev.slug, agentResolved.pages[i - 1].slug)
     assert.equal(agentResolved.pages[i - 1].next.slug, agentResolved.pages[i].slug)
   }
+
+  const infra = guideBooks.find((b) => b.role === 'agent-infra-engineer')
+  assert.ok(infra, 'Agent Infra book')
+  assert.equal(infra.status, 'published')
+  const infraResolved = resolveGuideBook(infra, entries)
+  assert.equal(infraResolved.parts.length, 10)
+  assert.equal(infraResolved.pages.length, 80)
+  assert.deepEqual(infraResolved.parts.map((p) => p.chapters.length), [2, 3, 2, 6, 2, 2, 2, 1, 1, 2])
+  assert.equal(infraResolved.parts.reduce((n, p) => n + p.chapters.length, 0), 23)
+  for (const page of infraResolved.pages) {
+    assert.ok(page.atoms.length >= 2, page.slug + ' atoms')
+    assert.ok(page.outcomes.length >= 2, page.slug + ' outcomes')
+    assert.ok(page.summary.length >= 20, page.slug + ' summary')
+    assert.equal(page.href, guideHref('agent-infra-engineer', page.slug))
+  }
+  assert.equal(infraResolved.pages[0].prev, undefined)
+  assert.equal(infraResolved.pages.at(-1).next, undefined)
+  for (let i = 1; i < infraResolved.pages.length; i++) {
+    assert.equal(infraResolved.pages[i].prev.slug, infraResolved.pages[i - 1].slug)
+    assert.equal(infraResolved.pages[i - 1].next.slug, infraResolved.pages[i].slug)
+  }
 })
 
 test('guide validation rejects missing pages, unknown atoms and drafts', () => {
@@ -99,7 +120,7 @@ test('guide validation rejects missing pages, unknown atoms and drafts', () => {
   assert.ok(missing.errors.some((e) => e.includes('missing content file')))
 
   const badAtom = new Map(entries)
-  const id = [...badAtom.keys()][0]
+  const id = [...badAtom.keys()].find((key) => key.startsWith('agent-harness-engineer/'))
   const entry = structuredClone(badAtom.get(id))
   entry.data.atoms = ['agt.not.real.atom']
   badAtom.set(id, entry)
@@ -155,14 +176,39 @@ test('Agent App book covers the required authoring primitives', () => {
     assert.ok(bodies.some((b) => b.includes('<' + component)), component + ' used')
 })
 
+test('Agent Infra book covers the required authoring primitives', () => {
+  const infraEntries = [...entries.entries()].filter(([id]) => id.startsWith('agent-infra-engineer/'))
+  assert.equal(infraEntries.length, 80)
+  const all = infraEntries.map(([, e]) => e)
+  const bodies = all.map((e) => e.body)
+  assert.ok(bodies.some((b) => /\$\$[\s\S]+\$\$/.test(b)), 'display math')
+  assert.ok(bodies.some((b) => /```mermaid/.test(b)), 'mermaid diagram')
+  assert.ok(bodies.some((b) => /```(python|ts|yaml|sql|json)/.test(b)), 'code blocks')
+  assert.ok(bodies.some((b) => /\n\|[^\n]+\|\n\|\s*---/.test(b)), 'table')
+  for (const [id, entry] of infraEntries) {
+    const body = entry.body
+    assert.ok(body.length > 1200, 'substantive article: ' + id)
+    assert.ok(/^## /m.test(body), 'article section: ' + id)
+    for (const tag of ['Insight', 'Reflection', 'Exercise', 'FurtherReading'])
+      assert.ok(body.includes('<' + tag), `${id} uses <${tag}>`)
+    assert.ok(body.includes('<Warning') || body.includes('<Compare'), `${id} has boundary note`)
+    assert.ok(entry.data.outcomes.length >= 2, `${id} outcomes`)
+  }
+  for (const component of ['Insight', 'Compare', 'Disclosure', 'Reflection', 'Exercise', 'FurtherReading', 'Figure', 'Quote'])
+    assert.ok(bodies.some((b) => b.includes('<' + component)), component + ' used')
+  for (const component of ['Term', 'AtomRef', 'Note', 'Tip', 'Warning', 'Example', 'Callout'])
+    assert.ok(bodies.some((b) => b.includes('<' + component)), component + ' used')
+})
+
 test('guide landing and article pages are built, complete and navigable', (t) => {
   if (!existsSync('dist/guides/index.html')) return t.skip('dist not built')
   const hub = load(readFileSync('dist/guides/index.html', 'utf8'))
   assert.equal(hub('h1').length, 1)
   assert.equal(hub('.guide-book-row').length, roles.length)
-  assert.equal(hub('.guide-book-row.ready').length, 2)
+  assert.equal(hub('.guide-book-row.ready').length, 3)
   assert.ok(hub('.guide-book-row.ready').text().includes('Agent Harness 工程师'))
   assert.ok(hub('.guide-book-row.ready').text().includes('Agent 应用工程师'))
+  assert.ok(hub('.guide-book-row.ready').text().includes('Agent Infra 工程师'))
   assert.equal(hub(`.guide-book-list a[href$="${guideHref('agent-harness-engineer')}"]`).length >= 1, true)
   // every role has a guide landing (published book or reference landing)
   for (const role of roles) {
@@ -323,6 +369,81 @@ test('Agent App guide landing and article pages are built, complete and navigabl
   assert.ok(totals.callout >= 1)
 })
 
+test('Agent Infra guide landing and article pages are built, complete and navigable', (t) => {
+  if (!existsSync('dist/guides/agent-infra-engineer/index.html')) return t.skip('dist not built')
+  const manifest = guideBooks.find((b) => b.role === 'agent-infra-engineer')
+  const resolved = resolveGuideBook(manifest, entries)
+  const landing = load(readFileSync('dist/guides/agent-infra-engineer/index.html', 'utf8'))
+  assert.equal(landing('h1').length, 1)
+  assert.equal(landing('.guide-page-list li').length, 80)
+  assert.equal(landing('.guide-sidebar').length, 1)
+  assert.equal(landing('.guide-sidebar a[data-guide-link]').length, 80)
+  assert.equal(landing('[data-guide-continue]').length, 1)
+  assert.equal(landing('.guide-book-contents .guide-part-block').length, 10)
+  assert.ok(landing('main').text().includes('10 篇 · 23 章 · 80 页'))
+
+  const totals = {
+    insight: 0, callout: 0, compare: 0, disclosure: 0, reflection: 0, exercise: 0,
+    further: 0, figure: 0, quote: 0, term: 0, atom: 0, related: 0, pager: 0,
+    mermaid: 0, code: 0, table: 0, katex: 0,
+  }
+  for (const page of resolved.pages) {
+    const file = `dist/guides/agent-infra-engineer/${page.slug}/index.html`
+    assert.ok(existsSync(file), 'missing page ' + page.slug)
+    const $ = load(readFileSync(file, 'utf8'))
+    assert.equal($('h1').length, 1, page.slug + ' h1')
+    assert.equal($('.guide-prose').length, 1, page.slug + ' prose')
+    assert.equal($('.guide-sidebar').length, 1, page.slug + ' sidebar')
+    assert.equal($('.guide-sidebar a[data-guide-link][aria-current="page"]').length, 1, page.slug + ' current')
+    assert.equal($('.guide-toc').length, 1, page.slug + ' toc')
+    assert.ok($('.guide-toc a').length >= 3, page.slug + ' toc links')
+    assert.equal($('.guide-pager').length, 1, page.slug + ' pager')
+    assert.equal($('.guide-pager a').length, 2, page.slug + ' pager links')
+    assert.equal($('.guide-related').length, 1, page.slug + ' related')
+    assert.equal($('.katex-error').length, 0, page.slug + ' katex error')
+    const prose = $('.guide-prose').clone()
+    prose.find('.katex, code, pre, script, style, svg').remove()
+    const text = prose.text()
+    assert.ok(!text.includes('$'), page.slug + ' raw $')
+    assert.doesNotMatch(text, /\\[A-Za-z]+/, page.slug + ' raw TeX')
+    assert.ok(!text.includes('undefined'), page.slug + ' undefined')
+    assert.ok(!text.includes('[object Object]'), page.slug + ' object')
+    totals.insight += $('.guide-insight').length
+    totals.callout += $('.guide-callout').length
+    totals.compare += $('.guide-compare').length
+    totals.disclosure += $('.guide-disclosure').length
+    totals.reflection += $('.guide-reflection').length
+    totals.exercise += $('.guide-exercise').length
+    totals.further += $('.guide-further').length
+    totals.figure += $('.guide-figure img').length
+    totals.quote += $('.guide-quote').length
+    totals.term += $('.guide-term').length
+    totals.atom += $('.guide-atom-ref').length
+    totals.related += $('.guide-related-list li').length
+    totals.pager += $('.guide-pager a').length
+    totals.mermaid += $('.guide-prose pre[data-language="mermaid"]').length + $('.guide-prose .mermaid').length
+    totals.code += $('.guide-prose pre[data-language]:not([data-language="mermaid"])').length
+    totals.table += $('.guide-prose table').length
+    totals.katex += $('.katex').length
+  }
+  assert.ok(totals.insight >= 80)
+  assert.ok(totals.reflection >= 80)
+  assert.ok(totals.exercise >= 80)
+  assert.ok(totals.further >= 80)
+  assert.ok(totals.compare >= 1)
+  assert.ok(totals.disclosure >= 1)
+  assert.ok(totals.figure >= 1)
+  assert.ok(totals.quote >= 1)
+  assert.ok(totals.term >= 1)
+  assert.ok(totals.atom >= 1)
+  assert.ok(totals.related >= 160)
+  assert.equal(totals.pager, 160)
+  assert.ok(totals.mermaid >= 1)
+  assert.ok(totals.code >= 4)
+  assert.ok(totals.table >= 2)
+  assert.ok(totals.katex >= 10)
+})
+
 test('guide entries are indexed in the catalog and old hub redirects to guides', (t) => {
   if (!existsSync('dist/catalog.json')) return t.skip('dist not built')
   const { entries: catalog } = JSON.parse(readFileSync('dist/catalog.json', 'utf8'))
@@ -347,6 +468,18 @@ test('guide entries are indexed in the catalog and old hub redirects to guides',
   const appResolved = resolveGuideBook(guideBooks.find((b) => b.role === 'agent-app-engineer'), entries)
   for (const page of appResolved.pages) {
     const entry = catalog.find((e) => e.uid === guidePageUid('agent-app-engineer', page.slug))
+    assert.ok(entry, page.slug)
+    assert.equal(entry.href, builtBase + page.href)
+    assert.equal(entry.kind, '岗位指南')
+  }
+  const infraBook = catalog.find((e) => e.uid === guideBookUid('agent-infra-engineer'))
+  assert.ok(infraBook)
+  assert.equal(infraBook.kind, '岗位指南')
+  assert.equal(infraBook.pages, 80)
+  assert.equal(infraBook.href, builtBase + guideHref('agent-infra-engineer'))
+  const infraResolved = resolveGuideBook(guideBooks.find((b) => b.role === 'agent-infra-engineer'), entries)
+  for (const page of infraResolved.pages) {
+    const entry = catalog.find((e) => e.uid === guidePageUid('agent-infra-engineer', page.slug))
     assert.ok(entry, page.slug)
     assert.equal(entry.href, builtBase + page.href)
     assert.equal(entry.kind, '岗位指南')

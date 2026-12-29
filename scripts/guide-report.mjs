@@ -29,6 +29,14 @@ const CONFIG = {
     report: 'output/guide-report-agent-app.json',
     coverage: 'docs/careers/agent-app-engineer/guide-coverage.md',
   },
+  'agent-infra-engineer': {
+    title: 'Agent Infra 工程师',
+    model: 'src/data/careers/infra-model.json',
+    interviewDir: 'src/data/careers/infra-interview',
+    frontier: 'src/data/careers/infra-frontier.json',
+    report: 'output/guide-report-agent-infra.json',
+    coverage: 'docs/careers/agent-infra-engineer/guide-coverage.md',
+  },
 }
 
 const argv = process.argv.slice(2)

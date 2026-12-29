@@ -1,6 +1,6 @@
 # Agent Infra 工程师职业指南 · 执行入口
 
-状态：**页面与自动验收完成**（2026-12-26）· 范围：岗位能力建模、学习路径、面试体系、研究前沿、知识缺口补齐与站点集成。
+状态：**参考手册与岗位指南均已完成**（参考手册 2026-12-26；岗位指南 10 篇 / 23 章 / 80 页，2026-12-29）· 范围：岗位能力建模、学习路径、面试体系、研究前沿、知识缺口补齐、站点集成与完整在线技术书。
 
 ## 目标
 
@@ -17,12 +17,17 @@
 | [coverage.md](coverage.md) | 自动生成的逐能力、逐主题覆盖清单 |
 | [qa-log.md](qa-log.md) | 数据、理论审计、构建、链接、渲染、无障碍与浏览器验收记录 |
 | [final-report.md](final-report.md) | 最终提交：成果、验收证据、残余缺口与维护建议 |
+| [guide-plan.md](guide-plan.md) | 岗位指南课程设计：逆向教学设计、10 篇 23 章 80 页课程地图、贯穿案例与验收约定 |
+| [guide-progress.md](guide-progress.md) | 岗位指南写作进度、术语一致性与跨阶段约定 |
+| [guide-coverage.md](guide-coverage.md) | 岗位指南自动生成的逐页质量与覆盖报告 |
+| [guide-final-report.md](guide-final-report.md) | 岗位指南最终报告：规模、覆盖与质量证据、四视角审校、残余缺口与维护规则 |
 | [设计文档 21](../../design/21-agent-infra-career-guide.md) | 数据模型、页面结构、校验与设计取舍 |
 | [机器报告 ../../output/career-infra-report.json](../../../output/career-infra-report.json) | 校验脚本生成的覆盖与统计 JSON |
 
 ## 站点入口
 
-- `/careers/`：岗位职业指南入口（含预训练、Agent 应用、Agent Harness 与 Agent Infra 四份指南）
+- `/careers/`：岗位参考手册入口（含预训练、Agent 应用、Agent Harness 与 Agent Infra 等参考指南）
+- `/guides/agent-infra-engineer/`：Agent Infra 工程师岗位指南（完整技术书，10 篇 / 23 章 / 80 页）
 - `/careers/agent-infra-engineer/`：岗位全景
 - `/careers/agent-infra-engineer/{competency,knowledge-tree,evolution,prerequisites,roadmap,matrix,outcomes,interview,frontier,sources}/`：十个专题章节
 - `/paths/agent-infra/`：升级后的岗位路径卡（6 个核心阶段 / 16 道面试重点 / 进阶与前沿主题，覆盖职业指南全部 42 个主题）

@@ -1,0 +1,94 @@
+---
+title: 分布式锁、fencing 与脑裂
+summary: 租约只保证“活着的持有者能继续”，不保证“旧持有者不能生效”；用单调 fencing token 让存储拒绝过期写入，并分析 GC 停顿、时钟漂移与网络分区下的边界。
+updated: 2026-12-29
+atoms:
+  - agt.infra.scheduling
+  - fnd.eng.networks
+outcomes:
+  - 解释普通租约锁为什么会在 GC 停顿与分区下失效
+  - 设计单调 fencing token 与存储端校验
+  - 分析 fencing 覆盖不到的外部系统边界
+---
+
+<Insight>
+租约保证**活着的持有者能继续**（活性），不保证**暂停的旧持有者不会再写入**（一致性）。真正阻止旧持有者生效的是 <Term term="fencing token" def="随每次租约授予单调递增的令牌；存储或下游拒绝比已见令牌更旧的写入，从而阻止过期持有者生效。" atom="agt.infra.scheduling.fencing" />：没有它，GC 停顿、虚拟机挂起或网络分区都可能制造双主脑裂。
+</Insight>
+
+## 一个经典脑裂
+
+1. worker A 持有任务租约，`epoch = 5`，TTL 30 秒；
+2. A 发生 40 秒的 GC 停顿或宿主机挂起；
+3. 租约到期，调度器把任务授予 worker B，`epoch = 6`；
+4. B 开始执行，写入状态并调用外部 API；
+5. A 醒来，仍以为自己是持有者，继续执行 `UPDATE tasks SET result = ... WHERE id = X`。
+
+如果数据库只认 `task_id`，两次写入都会成功，结果取决于最后一次写：B 的结果可能被 A 覆盖，副作用可能重复。**租约过期**不是错误，是协议的正常部分；问题在于没有任何机制让旧持有者的写失效。
+
+其他触发场景同样常见：时钟漂移导致租约提前/延后过期；网络分区让 worker 与调度器失联但仍能访问数据库；进程被 `SIGSTOP` 暂停；容器被冻结后恢复。**任何依赖“租约还没过期所以我一定还是主人”的假设都不可靠**。
+
+## Fencing token 机制
+
+核心是把“所有权”编码成存储能验证的单调数字：
+
+1. 调度器在数据库中为每个资源维护单调递增的 `epoch`（或全局序列）；
+2. 授予租约时返回新的 `epoch`；
+3. 持有者每次写状态都必须携带 `epoch`；
+4. 存储端在写入条件中校验 `epoch` 必须大于已记录的值，否则拒绝。
+
+```sql
+UPDATE runs
+SET status = 'completed', result_ref = $3, finished_epoch = $4
+WHERE id = $1
+  AND owner = $2
+  AND lease_epoch = $4          -- 必须等于当前租约代次
+  AND lease_epoch < $5;         -- 或与单调序列比较，拒绝更旧代次
+-- 更严格的写法：由存储维护 last_epoch，条件为 $4 > last_epoch
+```
+
+在 worker A（epoch 5）醒来、B 已经推进到 epoch 6 之后，A 的更新因 `lease_epoch = 5` 不再匹配而被拒绝。**校验必须发生在存储端**（数据库条件、对象存储版本条件、队列的 fencing 检查）；只在应用层“先检查再写”仍然有竞态窗口。
+
+## 时钟、分区与额度的边界
+
+- **不要用本机时钟判断租约**：NTP 调整、虚拟机挂起都会让单调时钟与真实时间偏离；租约的过期与续约应以存储端时间或单调 token 为准。
+- **网络分区**：旧持有者可能仍能连到数据库但连不到调度器；数据库的条件更新可以保护状态，却不能阻止它已经发出的外部请求。
+- **外部系统**：支付、邮件、Git 托管往往不支持 fencing token。这里要退回 [幂等键与未决动作对账](/guides/agent-infra-engineer/pending-action-reconciliation/)：用稳定的幂等键防重复，用查询/对账收敛未知。
+- **多资源事务**：一个操作同时改两个存储时，要么在支持事务的同一数据库内完成，要么用事件/saga 补偿，不能假设两个独立系统同时接受同一个 token。
+
+<Example title="重叠窗口有多大">
+设租约有效期 $T = 30$ 秒、心跳间隔 10 秒，worker 发生 $G = 45$ 秒停顿。停顿期间租约在第 30 秒过期；调度器在 1 秒内重新授予 epoch 6，B 在第 31 秒开始执行。A 在第 45 秒醒来，若没有 fencing 就会与 B 同时写；若 B 的步骤平均耗时 20 秒、在 35–50 秒窗口内大量写，A 的旧写入有相当概率覆盖 B。把 $T$ 提高到 90 秒能降低发生频率，但崩溃恢复时间也会拉长到 90 秒；真正的解法是 fencing，而不是把 TTL 调大。
+</Example>
+
+<Warning title="关于 fencing 的三个误区">
+
+1. **“用了 Redis 分布式锁就互斥。”** 锁过期、主从切换与 GC 停顿都会让两个持有者同时存在；锁服务只有在写入端校验 token（fencing）时才有强一致性保证。
+2. **“我的 worker 不会停顿。”** GC、VM 挂起、页交换、内核调度与网络分区都会；假设“不会停”等于把正确性建立在运气上。
+3. **“token 放在进程内存里就够了。”** 令牌必须随写入传到底层存储并在那里校验；只在应用层判断自己是否过期，无法阻止竞态。
+
+</Warning>
+
+<Reflection>
+1. 为什么仅靠“租约未过期”不能保证互斥？请用停顿、分区与时钟三种情况分别说明。
+2. 如果存储不支持条件更新（例如某些对象存储只支持覆盖写），你会怎样实现 fencing 的等价保护？
+3. 一个外部 API 不支持幂等键也不支持 fencing，你会如何限制它被重复调用的风险？
+
+</Reflection>
+
+<Exercise title="给认领协议加 fencing" level="进阶" time="30 分钟">
+基于 [队列、租约与重试协议](/guides/agent-infra-engineer/queue-lease-protocol/) 的 `tasks` 表：
+
+1. 增加 `lease_epoch` 与存储端校验，写出 `claim/complete/fail` 三条 SQL；
+2. 模拟一次 45 秒 GC 停顿，画出 A、B 与存储端的时间线；
+3. 设计一个“旧 worker 醒来尝试写外部 API”的场景，说明 fencing 在哪一层失效、需要什么兜底；
+4. 写一条测试断言，能在集成测试中抓住脑裂。
+
+完成后检查：你的测试是否真的让旧持有者在 B 完成后写入，而不是只测了正常路径？
+</Exercise>
+
+<FurtherReading>
+- [分布式锁、fencing token 与脑裂](unit:agt.infra.scheduling.fencing)：fencing 语义与边界。
+- [网络、数据库与分布式基础](topic:fnd.eng.networks)：分区、时钟与一致性。
+- [Kubernetes Leases](https://kubernetes.io/docs/concepts/architecture/leases/)：生产系统的租约对象。
+- [Martin Kleppmann: How to do distributed locking](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)：fencing token 的经典讨论。
+- [Designing Data-Intensive Applications](https://dataintensive.net/)：分布式一致性与故障模型。
+</FurtherReading>

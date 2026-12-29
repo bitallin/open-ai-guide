@@ -1,0 +1,135 @@
+---
+title: 未决动作、检查点与对账
+summary: 把“外部世界的不确定”变成平台内部状态：未决动作表、状态机、对账任务、外部适配器、审批后的 TOCTOU 与指标体系。
+updated: 2026-12-29
+atoms:
+  - agt.infra.persistence
+  - agt.harness.recovery
+  - agt.infra.observability
+outcomes:
+  - 设计未决动作表与外部适配器接口
+  - 实现对账任务、退避与人工升级
+  - 识别审批与执行之间的 TOCTOU 风险并加固
+---
+
+<Insight>
+未决动作表是平台把“**外部世界的不确定**”变成内部状态的地方。对账不是故障时的应急脚本，而是常态化的后台协议：超时、崩溃与重试每天都在发生，只有持续对账才能把 `unknown` 收敛成 `confirmed` 或 `failed`。
+</Insight>
+
+## 未决动作表
+
+```sql
+CREATE TABLE effects (
+  id             text PRIMARY KEY,
+  tenant_id      text NOT NULL,
+  session_id     text NOT NULL,
+  step_id        text NOT NULL,
+  action         text NOT NULL,            -- refund / send_email / create_pr ...
+  idem_key       text NOT NULL,
+  args_hash      text NOT NULL,            -- 防止参数被替换
+  state          text NOT NULL,            -- intent/in_flight/confirmed/failed/unknown/escalated/compensated
+  attempts       int  NOT NULL DEFAULT 0,
+  next_check_at  timestamptz,
+  result_ref     text,
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  updated_at     timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, idem_key)
+);
+```
+
+`args_hash` 是容易被忽略的字段：审批通过的是“给订单 A 退款 100 元”，执行前若参数被改成“退款 1000 元”或换成了订单 B，审批就失效了。执行时必须重算并比对。
+
+## 调用与状态流转
+
+```python
+def submit(effect_id, adapter):
+    eff = db.get_effect(effect_id)
+    if eff.state == "confirmed":
+        return eff.result_ref
+    if eff.state == "unknown":
+        return reconcile(eff, adapter)
+    db.mark(eff.id, "in_flight", attempts=eff.attempts + 1)
+    try:
+        r = adapter.call(eff.idem_key, eff.payload)
+    except Timeout as e:
+        db.mark(eff.id, "unknown", next_check_at=now() + timedelta(seconds=30))
+        return None
+    if r.status == "applied":
+        db.mark(eff.id, "confirmed", result_ref=r.ref)
+    elif r.status == "rejected":
+        db.mark(eff.id, "failed", result_ref=r.ref)
+    else:
+        db.mark(eff.id, "unknown", next_check_at=now() + timedelta(seconds=30))
+    return r
+```
+
+## 对账任务
+
+对账 worker 周期性扫描 `state='unknown' AND next_check_at <= now()` 的动作，调用对应外部系统的适配器：
+
+| 适配器结果 | 处理 |
+| --- | --- |
+| `applied` | 标记 `confirmed`，记录外部凭证 |
+| `not_applied` | 标记 `failed` 或回到可重试状态（按策略） |
+| `unknown` / 查询超时 | 退避后重试查询；超过时限升级 |
+| 冲突（已存在但参数不同） | 冻结相关会话，人工核查，防止重复或篡改 |
+
+适配器是每个外部系统一个的薄接口：`call(idem_key, payload)`、`query(idem_key)`、`compensate(...)`。没有查询能力的外部系统，要靠业务唯一键（订单号 + 金额 + 日期）做二次核对，或者把风险前置到人工审批与限额。
+
+## 审批后的 TOCTOU
+
+“人工审批 → 执行”之间也有一段可能被利用的时间窗口（TOCTOU，检查时与使用时不一致）：审批后工具描述更新、参数被 Agent 改写、或者同一个审批令牌被重放。防护包括：
+
+- 审批绑定 `args_hash` 与工具版本，执行前校验；
+- 审批令牌一次性、短 TTL、绑定会话与主体；
+- 执行时重新做策略检查（参数约束、限额、频率）；
+- 高风险管理动作执行后写审计事件，与审批记录关联。
+
+<Example title="一次退款对账的算账">
+SupportOne 的退款动作平均 1.2 次/分钟。超时率约 0.5%，即每天约 8 个 `unknown`。若对账宽限期 60 秒、查询接口 P95 为 300 毫秒，在稳态下同时处于 `unknown` 的动作平均不到 1 个；真正需要人工升级的比例若为 2%，每天约 0.16 个。这组数字说明：常态化对账的成本很低，而“超时即失败再重试”的重复退款风险与人工补救成本要高得多。
+</Example>
+
+## 指标与告警
+
+- `pending_age_p95`：未决动作从创建到确认的时长；
+- `unknown_count` 与 `escalated_rate`：积压与人工升级比例；
+- `duplicate_effects_detected`：检测到的重复副作用次数（应为 0，任何增长都要复盘）；
+- `reconcile_latency_p95`：对账任务从到期到处理完成的延迟；
+- `adapter_unknown_rate`：外部查询仍无法判定的比例，用于评估适配器质量。
+
+指标要按租户与动作类型切片，因为不同外部系统的查询能力与超时率差异很大；同时给 `pending_age` 设置以业务风险为权的告警（退款比发邮件更紧急），而不是只看总数。
+
+<Warning title="对账实现的四个陷阱">
+
+1. **超时后假设失败并直接重试。** 这是重复副作用的头号来源；超时进入 `unknown`，先查后重试。
+2. **只记录最后一次结果。** 对账需要完整历史（尝试次数、每次响应、外部凭证）；追加式记录比覆盖字段更可靠。
+3. **删除旧的未决记录。** 对账可能滞后数天；在确认或人工关闭前不能删，否则未知永远未知。
+4. **补偿动作没有幂等。** 冲正也会失败与重试；补偿必须同样有幂等键与对账。
+
+</Warning>
+
+<Reflection>
+1. 什么情况下 `unknown` 会被升级为人工处理？升级门槛应该由哪些量决定（金额、时限、外部系统能力）？
+2. 为什么对账查询接口比“再一次调用原接口”更适合确认结果？如果只有原接口可用，你会怎样设计探测？
+3. 审批绑定 `args_hash` 能防住哪些篡改？还有哪些变化是哈希覆盖不到的？
+
+</Reflection>
+
+<Exercise title="设计一个外部适配器与对账流程" level="进阶" time="35 分钟">
+选择一个外部系统（支付、邮件、代码托管、工单系统）：
+
+1. 写出 `call/query/compensate` 的接口签名与可能的返回分类；
+2. 画出 effects 状态机与对账 worker 的处理流程（含退避与升级）；
+3. 设计审批绑定字段与执行前复核步骤；
+4. 列出 3 个监控指标与 2 条告警规则。
+
+完成后检查：如果外部系统宕机 30 分钟，会发生什么？恢复后对账如何追上积压？
+</Exercise>
+
+<FurtherReading>
+- [检查点与幂等键](unit:agt.infra.persistence.checkpoint-idempotency)：未决动作与幂等键模型。
+- [未决动作与崩溃一致性](unit:agt.harness.recovery.pending-actions)：Harness 视角的未决动作。
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：检查点、租约与对账。
+- [Stripe 幂等请求](https://docs.stripe.com/api/idempotent_requests)：外部 API 幂等键的工业实践。
+- [Temporal 文档](https://docs.temporal.io/)：活动重试、超时与幂等。
+</FurtherReading>

@@ -1,0 +1,103 @@
+---
+title: 队列、租约、心跳与 fencing
+summary: 至少一次投递下任务如何既不丢也不重复：可见性超时、租约续约、fencing token 与幂等各自负责哪一段。
+updated: 2026-12-29
+atoms:
+  - agt.infra.scheduling
+  - agt.harness.recovery
+  - fnd.eng.networks
+outcomes:
+  - 解释至少一次投递、可见性超时与租约的关系
+  - 计算租约重叠窗口并设计心跳与续约
+  - 说明 fencing token 与幂等键为什么必须配合
+---
+
+<Insight>
+队列保证**消息不丢**，租约决定**当前谁能处理**，fencing 决定**旧持有者的写入会不会被拒绝**，幂等键决定**重复执行是否安全**。四者缺一，崩溃窗口里就会出现丢失或重复。
+</Insight>
+
+## 为什么队列不够
+
+一个简单的任务队列通常提供**至少一次**投递：worker 取走消息后，如果它在处理完成前崩溃，消息会在可见性超时后重新出现。这解决了“任务丢失”，但没有解决三个问题：
+
+1. worker 可能还活着，只是很慢（GC 停顿、网络抖动），此时另一个 worker 已经接手；
+2. worker 在处理过程中完成了外部副作用，但没来得及确认消息；
+3. 任务被取消后，worker 是否真的停止执行。
+
+于是需要**租约（lease）**：worker 在限定时间内独占任务；到期前必须续约；过期后任务可被重新认领。租约提供的是**活性**（活着的 worker 能继续），不是**互斥的绝对保证**（暂停的 worker 可能醒来继续跑）。
+
+## 一个具体的重叠窗口
+
+设租约有效期 $T$，心跳间隔 $h$。规范要求 $h < T$ 且续约需要写在任务线程之外。但 worker 进程可能发生一次长时间的 GC 停顿或宿主机暂停，时长 $G$。如果
+
+$$G > T$$
+
+租约在 worker 停顿时过期，另一个 worker 可以合法接管；旧 worker 恢复后仍以为自己持有租约，出现**重叠窗口**。设最近一次续约后立即发生停顿 $G = 40$ 秒：租约在最后一次续约后第 30 秒过期，接管者在第 31 秒开始执行，旧 worker 在第 40 秒醒来——从接管到旧 worker 恢复之间有约 9 秒的重叠窗口；若停顿延长到 45 秒，重叠窗口约 14 秒。
+
+增加租约时长只能降低概率，不能消除窗口。真正阻止旧持有者写入的是 **fencing token**：
+
+- 每次授予租约时，由一个单调递增的计数器发放新 token（epoch）；
+- 存储端在写入时校验 token 必须大于已见过的值；
+- 旧 worker 携带旧 token 的写入会被拒绝，即使它醒得更晚。
+
+```python
+# worker 侧：先拿租约，再带 token 写状态
+updated = db.execute(
+    "UPDATE runs SET status='running', epoch=%s WHERE id=%s AND epoch < %s",
+    (token, run_id, token),
+)
+if updated == 0:
+    raise LeaseLost("token superseded")
+```
+
+注意：fencing 只能保护**校验 token 的存储**。调用不支持 token 的外部 API 时，仍要靠幂等键、结果查询或对账来兜底。这就是为什么 [未决动作与对账](/guides/agent-infra-engineer/pending-action-reconciliation/) 是平台不可避免的一部分。
+
+## 重试、退避与死信
+
+租约过期或任务失败后，重试策略决定系统是被拖垮还是恢复：
+
+- **指数退避 + 抖动**：第 $k$ 次重试延迟约为 $base \times 2^k$ 并加随机抖动，避免大量任务同时重试造成惊群；
+- **最大尝试次数与死信队列**：区分“暂时失败”（网络、限流）与“永久失败”（参数非法、权限拒绝）；永久失败不应无限重试；
+- **重试预算**：按租户、按任务类型限制重试放大，例如一次外部调用失败最多放大 3 次；
+- **取消传播**：取消标记需要被 worker 定期检查，并传递给 sandbox、工具与模型调用。
+
+<Example title="重试放大的简单算术">
+假设某个外部工具平时每秒 100 次调用，故障时 30% 失败，失败请求平均重试 2 次。若不限制，成功请求 70 次、失败 30 次，但额外尝试约 $30 \times 2 = 60$ 次，总请求接近 160 次，下游看到的压力放大约 1.6 倍。若所有调用都失败，重试 3 次后总数可达 400 次，是原来的 4 倍。重试预算与抖动不是优化项，而是防止雪崩的稳定性控制。
+</Example>
+
+<Warning title="租约协议的三个反模式">
+
+1. **心跳放在工作线程里。** 工作线程被 GC 或阻塞时心跳也停，看起来像死掉；心跳应由独立计时器或旁路线程发出。
+2. **租约过期就立刻重新执行有副作用的操作。** 应先检查已有结果、幂等键或未决动作状态，再决定重试还是对账。
+3. **只靠时间戳判断持有者。** 机器时钟会漂移；应以存储端单调 token 或服务端时间为准。
+
+</Warning>
+
+## 从基础到协议
+
+本页建立了租约的直觉与边界。完整的队列/租约/重试协议、worker 池与抢占会在 [队列、租约与重试协议](/guides/agent-infra-engineer/queue-lease-protocol/) 与 [fencing 与脑裂](/guides/agent-infra-engineer/fencing-split-brain/) 中展开；在 [队列、租约、并发与配额](topic:agt.infra.scheduling) 原子库中还可以看到更细的参数推导。
+
+<Reflection>
+1. 为什么延长租约时间不能消除重叠窗口？fencing token 解决的到底是哪一类写入？
+2. 如果外部支付 API 不支持幂等键也不支持查询最近结果，平台还能怎样避免重复退款？
+3. 重试的指数退避为什么必须加抖动？不加抖动时，系统在故障恢复瞬间会发生什么？
+
+</Reflection>
+
+<Exercise title="算一次租约重叠" level="入门" time="20 分钟">
+设定：租约 $T = 20$ 秒，心跳 $h = 5$ 秒，某 worker 发生 35 秒停顿，接管者在租约过期后 2 秒认领。
+
+1. 画出两个 worker 的租约时间线，标出重叠窗口；
+2. 如果旧 worker 醒来后调用一个支持 fencing token 的状态存储，会发生什么？
+3. 如果它调用的是一个只接受幂等键的外部 API，平台需要额外保存什么状态？
+
+最后说明：把 $T$ 改成 60 秒会让哪个指标变差？
+</Exercise>
+
+<FurtherReading>
+- [任务队列与租约语义](unit:agt.infra.scheduling.queue-leases)：队列、可见性超时与租约协议。
+- [分布式锁、fencing token 与脑裂](unit:agt.infra.scheduling.fencing)：fencing 与脑裂场景。
+- [检查点与幂等键](unit:agt.infra.persistence.checkpoint-idempotency)：检查点、幂等键与对账。
+- [Kubernetes Leases](https://kubernetes.io/docs/concepts/architecture/leases/)：生产系统中的租约对象与用法。
+- [Temporal 文档](https://docs.temporal.io/)：持久执行中的活动重试与超时语义。
+</FurtherReading>

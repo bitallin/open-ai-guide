@@ -1,0 +1,95 @@
+---
+title: 领域执行平台：Coding、Computer-Use、实时语音与 RL 环境
+summary: 不同 Agent 形态对执行环境提出不同要求：仓库与工具链、桌面与浏览器、音频与低延迟、GPU 与可复现；用 Environment 模板与能力矩阵统一表达。
+updated: 2026-12-29
+atoms:
+  - agt.harness.coding
+  - agt.harness.computer
+  - agt.harness.realtime
+  - agt.infra.runtime
+outcomes:
+  - 比较四类领域环境的关键需求与隔离约束
+  - 用 Environment 模板与能力矩阵表达差异
+  - 设计对应节点池与调度约束
+---
+
+<Insight>
+领域执行平台的差异不在“镜像里装什么”，而在**设备、延迟、可复现性与隔离要求**的组合。正确做法是用 Environment 模板、能力矩阵与调度约束表达差异，而不是给每个领域分叉一套平台。
+</Insight>
+
+## 一张对比表
+
+| 领域 | 典型会话 | 关键设备/能力 | 延迟要求 | 隔离重点 |
+| --- | --- | --- | --- | --- |
+| Coding Agent | 30–90 分钟 | Git、编译工具链、LSP、测试缓存、本地 NVMe | 交互式 P95 低 | 仓库凭据、构建缓存、代码不外泄 |
+| Computer-Use | 10–60 分钟 | 虚拟显示、输入注入、浏览器、录屏 | 交互式帧率与动作延迟 | 屏幕/剪贴板/浏览器 profile 隔离 |
+| 实时语音 | 分钟到小时 | 虚拟音频设备、低抖动网络、实时调度 | 全双工百毫秒级 | 录音隐私、会话串扰、打断语义 |
+| 深度研究 | 1–6 小时 | 出网代理、浏览器自动化、大工件 | 可接受排队 | 出网白名单、外泄防护、长时状态 |
+| RL / 训练环境 | 批量 rollout | GPU、可复现镜像、快照/克隆、高吞吐 | 吞吐优先 | 与生产多租户隔离、数据版本、配额 |
+
+## 各领域的环境要点
+
+**Coding**：需要仓库检出（可用 git worktree 做分支隔离）、工具链缓存、构建产物目录与测试结果。仓库凭据必须由 [凭证代理](/guides/agent-infra-engineer/credential-broker/) 按调用签发，不能用长期令牌；并发会话对同一仓库应使用隔离工作区或锁，避免分支与构建缓存互相污染。长时会话要定期检查点，避免节点排空时丢失大量工作。
+
+**Computer-Use**：核心是虚拟显示与输入设备（X11/Wayland、VNC、浏览器 profile）。隔离要求比普通代码沙箱更高：剪贴板、屏幕、浏览器 cookie、下载目录、音频都可能跨会话泄露；每个会话要用全新 profile，结束即销毁；录屏与截图作为证据时要脱敏与限权。网络默认拒绝，只允许白名单站点（或经出网代理）。
+
+**实时语音**：需要虚拟麦克风/扬声器、低抖动调度（CPU 绑核、实时优先级）与稳定的网络。延迟预算通常拆为 STT、模型、TTS 与网络几段；平台提供低抖动沙箱与时间同步，但语音循环、打断与状态机属于 Harness/应用。录音与转写片段的存储、保留与访问控制要单独设计。
+
+**深度研究**：长时会话 + 高扇出工具 + 受控出网。平台重点是稳定的出网代理、较长的检查点周期、大工件存储与高扇出配额（防止单个会话打满出口带宽）；浏览器自动化需要足够的并发与内存。
+
+**RL / 训练环境**：与生产平台目标不同（吞吐、可复现、批量）——需要 GPU、可复现镜像、快照/克隆、批量调度与数据版本。通常不承诺多租户生产 SLO；但可以复用隔离、凭据与观测原语。不要把训练环境与面向用户的生产沙箱混在同一池，否则配额与故障会互相影响。
+
+## 用模板与能力矩阵表达
+
+```yaml
+# Environment 模板（示意）
+apiVersion: beacon.io/v1
+kind: Environment
+metadata: {name: computer-use-py, version: "3"}
+spec:
+  image: registry.example/beacon/computer-use:sha256-...
+  isolation: L2
+  resources: {cpu: "2", memory: "4Gi"}
+  devices: [virtual-display, virtual-input]
+  network: {egressPolicy: allowlist, allow: [example.com]}
+  capabilities: {snapshot: true, desktop: true, gpu: false}
+  ttl: {maxSessionSeconds: 3600, idleSeconds: 300}
+```
+
+调度器按 `capabilities` 与 `devices` 选择节点池（GPU 池、桌面池、通用池），租户与 Harness 只看到 Environment 语义；能力差异通过矩阵返回，而不是让调用方猜。
+
+<Warning title="领域平台的四个陷阱">
+
+1. **一套镜像跑所有领域。** 把桌面栈、音频设备与 GPU 塞进通用镜像，体积大、兼容性差、攻击面大；按领域建模板。
+2. **忽略桌面隔离的额外面。** 剪贴板、浏览器 profile、屏幕录制与音频在会话间共享会造成泄露；每会话重置与销毁。
+3. **实时语音按批处理调度。** 常规 CPU 配额与网络抖动会让语音卡顿；需要低抖动节点、绑核与延迟预算。
+4. **训练与生产混部。** RL rollout 的突发 GPU/CPU 占用会拖垮生产沙箱的 SLO；独立池、独立配额与独立观测。
+
+</Warning>
+
+<Reflection>
+1. 为什么 Computer-Use 环境的隔离面比普通代码沙箱更大？请列出至少四个跨会话通道。
+2. 实时语音的延迟预算包含哪些部分？平台能控制哪几段，哪几段属于应用/Harness？
+3. 如果让 RL 训练环境复用生产平台的沙箱，哪些 SLO 与配额会被破坏？你会如何隔离？
+
+</Reflection>
+
+<Exercise title="给四个领域写模板需求" level="进阶" time="35 分钟">
+为 Coding、Computer-Use、实时语音与 RL 环境各写一段 Environment 模板需求：
+
+1. 需要哪些设备、镜像、网络与资源；
+2. 隔离等级与额外隔离控制；
+3. 调度约束（节点池、GPU、绑核等）；
+4. 生命周期与检查点策略；
+5. 一条验收测试。
+
+完成后对照 [工作区、制品与领域执行环境](/guides/agent-infra-engineer/workspace-lifecycle/)，检查工作区与制品接口是否覆盖四类领域。
+</Exercise>
+
+<FurtherReading>
+- [Coding Agent](topic:agt.harness.coding)：编码任务与仓库上下文。
+- [Computer-Use 与浏览器 Agent](topic:agt.harness.computer)：桌面与浏览器动作。
+- [实时语音与全双工 Agent](topic:agt.harness.realtime)：低延迟语音循环。
+- [沙箱、容器与执行环境](topic:agt.infra.runtime)：设备与隔离原语。
+- [gVisor Checkpoint/Restore](https://gvisor.dev/docs/user_guide/checkpoint_restore/)：快照与恢复能力。
+</FurtherReading>

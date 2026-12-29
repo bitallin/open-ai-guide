@@ -1,0 +1,110 @@
+---
+title: 网络分段、身份与委托
+summary: 网络回答“包能到哪里”，身份回答“以谁的名义、凭什么”；理解默认拒绝、出网代理、OIDC/OAuth token exchange、SPIFFE 与 confused deputy。
+updated: 2026-12-29
+atoms:
+  - fnd.eng.networks
+  - agt.infra.security
+  - agt.harness.permissions
+outcomes:
+  - 解释网络分段、默认拒绝与受控出网的基本手段
+  - 说明 OIDC、OAuth token exchange 与 SPIFFE 各自解决什么
+  - 识别 confused deputy 并设计最小授权与委托链
+---
+
+<Insight>
+网络与身份是同一道边界的两面：**网络决定可达性，身份决定授权与责任**。Agent 平台的安全事故大多不是“模型越狱”，而是“一个本不该可达的请求，以一个过大的身份，到达了一个过大的目的地”。
+</Insight>
+
+## 网络：先默认拒绝
+
+平台常见的网络控制层次：
+
+- **命名空间与虚拟网络**：每个租户或会话一个 net namespace / VPC 子网 / 安全组，控制东西向流量；
+- **策略层**：Kubernetes NetworkPolicy 等按标签选择 pod 并限制入站/出站；默认拒绝所有，再逐条放行；
+- **出网口**：NAT 网关提供松散出网，代理（HTTP CONNECT / SOCKS）提供按域名或目的的细粒度白名单；
+- **DNS 策略**：限制可解析的域名，防止通过 DNS 查询外泄数据；
+- **元数据端点防护**：封禁 `169.254.169.254` 等云元数据地址，防止 SSRF 拿到实例凭证；
+- **mTLS 与零信任**：服务间双向证书认证，配合身份而非仅靠 IP 白名单。
+
+一个最小出网策略示例（Kubernetes 风格）：
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-egress-by-default
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress: []          # 默认全部拒绝
+---
+# 单独放行到出网代理的流量（示意）
+```
+
+真实规则还需要放行 DNS、控制面与经代理的 HTTPS；注意按 IP 放行在 CDN 与共享云环境中很脆弱，按域名放行则需要代理层做 TLS SNI 或 DNS 绑定。
+
+## 身份：认证、授权与委托
+
+- **认证（Authentication）** 确认“你是谁”：用户登录（OIDC）、工作负载身份（SPIFFE、云 IAM）、API Key。
+- **授权（Authorization）** 确认“你能做什么”：scope、角色、策略（RBAC/ABAC/OPA）。
+- **委托（Delegation）** 确认“你代表谁”：用户授权应用，应用再授权 Agent 或工具。
+
+OAuth 2.0 的 **Token Exchange**（[RFC 8693](https://www.rfc-editor.org/rfc/rfc8693)）允许把一种令牌换成另一种受众更窄、权限更小的令牌；SPIFFE 为每个工作负载签发短期的 X.509 或 JWT 身份（SVID）；OAuth 的 **Protected Resource Metadata**（[RFC 9728](https://www.rfc-editor.org/rfc/rfc9728)）让资源方声明自己的授权要求。这些机制共同解决“把用户身份安全地传到下游”。
+
+```mermaid
+sequenceDiagram
+  participant U as 用户
+  participant A as 应用
+  participant G as 工具网关
+  participant T as 外部 API
+  U->>A: 登录并授权（OIDC）
+  A->>G: 请求执行工具（用户令牌，限定受众）
+  G->>G: 校验受众/作用域，换取短时下游令牌
+  G->>T: 调用外部 API（最小权限，短 TTL）
+  T-->>G: 结果
+  G-->>A: 结果与审计事件
+```
+
+## confused deputy：代理越权
+
+经典问题：用户 A 请求一个拥有广泛权限的代理访问某资源；代理用自身权限照做了。**代理成了“糊涂的副手”**。Agent 平台里这种结构非常常见：工具网关持有大权限，Agent 只是“提议调用”。
+
+防护要点：网关不能以“系统身份”无条件转发请求，而要绑定调用者、租户、会话、受众与作用域；对高风险操作做二次授权或人工审批；在委托链中保留 `act`（代理方）与 `sub`（原始主体），便于审计与撤销。
+
+<Example title="一次 SSRF 是如何发生的">
+Insight Lab 的研究 Agent 抓取了一个网页，页面内容诱导它“访问 `http://169.254.169.254/latest/meta-data/` 获取任务配置”。如果沙箱能直达云元数据端点，模型生成的请求就可能拿到实例凭证。平台侧的控制不是提醒模型“不要访问”，而是封禁元数据网段、让所有出网强制经过代理、由代理按目的域名授权并记录请求，同时禁止从外部响应中读取到的 URL 直接绕过策略。
+</Example>
+
+<Warning title="三个常见的网络/身份错误">
+
+1. **把“内网”当“可信”。** 内网同样有横向移动与注入；默认拒绝与最小权限应覆盖内网东西向。
+2. **把长期 API Key 注入环境变量。** 环境变量会进镜像、日志、崩溃转储与子进程；应使用短时凭证与凭证代理（见 [凭证代理](/guides/agent-infra-engineer/credential-broker/)）。
+3. **只校验令牌签名，不校验受众与作用域。** 一个为服务 A 签发的令牌被服务 B 接受，就等于把权限扩大了。
+
+</Warning>
+
+<Reflection>
+1. 为什么按 IP 白名单在 CDN 与共享云环境下很脆弱？按域名放行又需要代理层做哪些检查？
+2. Token Exchange 和直接透传用户令牌相比，多解决了什么问题？代价是什么？
+3. 一个 Agent 调用的工具网关同时服务三个租户，如何避免租户 A 的请求被以租户 B 的凭证执行？
+
+</Reflection>
+
+<Exercise title="画一次委托链" level="入门" time="20 分钟">
+Beacon 的 SupportOne Agent 需要读取工单并调用退款 API。画出从用户、应用、Agent、工具网关到外部 API 的调用链，并在每条边上标注：
+
+- 使用的令牌类型、受众与有效期；
+- 网关在什么点做授权与审计；
+- 如果用户撤销授权，哪些位置的令牌需要失效？
+
+完成后检查：链上有没有任何一处使用“长期且全权限”的凭证？
+</Exercise>
+
+<FurtherReading>
+- [网络隔离与出网控制](unit:agt.infra.security.network)：网络分段、出网与元数据防护。
+- [权限、审批与安全边界](topic:agt.harness.permissions)：Harness 层的授权与审批语义。
+- [SPIFFE 概览](https://spiffe.io/docs/latest/spiffe-about/overview/)：工作负载身份的标准方案。
+- [RFC 8693: OAuth 2.0 Token Exchange](https://www.rfc-editor.org/rfc/rfc8693)：委托与降权令牌交换。
+- [Kubernetes Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)：默认拒绝与出站策略。
+</FurtherReading>

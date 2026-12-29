@@ -1,0 +1,115 @@
+---
+title: Harness 与 Infra 的运行时接口
+summary: 两个团队交接的六个接口与责任矩阵：环境准备、命令/工具执行、事件回传、工件读写、检查点恢复、取消与超时，以及失败归因与契约兼容。
+updated: 2026-12-29
+atoms:
+  - agt.infra.runtime
+  - agt.harness.tools
+  - agt.harness.recovery
+  - agt.harness.protocols
+  - agt.harness.patterns
+outcomes:
+  - 划清 Harness 与 Infra 的决策权和责任边界
+  - 定义六个运行时接口的输入、输出与错误语义
+  - 用 owner 字段与错误码做故障归因
+---
+
+<Insight>
+Harness 决定**做什么、何时停、算不算成功**；Infra 决定**在哪跑、以什么边界、怎么恢复、留下什么证据**。两者之间不应是“互相调用内部函数”，而应是**六个稳定接口加一张责任矩阵**。
+</Insight>
+
+## 为什么要写接口契约
+
+一个常见的失败项目：Harness 团队直接调用云厂商 API 创建容器，Infra 团队在后台维护网络与配额；出故障时，Harness 说“沙箱起不来是平台问题”，平台说“这个租户的配额是你们自己传错的参数”。没有契约，**故障归属与重试责任都会变成争论**。
+
+接口契约要回答三件事：谁决定、谁执行、谁负责重试与归因。
+
+| 决策 | Harness 负责 | Infra 负责 | 共同约定 |
+| --- | --- | --- | --- |
+| 任务是否继续、何时终止 | 是 | 提供预算与超时原语 | 预算耗尽时的升级语义 |
+| 使用哪个模型、哪段上下文 | 是 | 提供模型配额与缓存命名空间 | 租户/项目级配额 |
+| 用哪个工具、参数是什么 | 生成调用意图 | 校验、授权、执行、审计 | 工具 schema 与风险等级 |
+| 隔离等级与沙箱镜像 | 声明需求 | 选择引擎、分配主机、加固 | 能力矩阵与隔离等级 |
+| 重试与幂等 | 决定业务重试 | 提供幂等键与租约语义 | 外部副作用的对账责任 |
+| 检查点与恢复 | 决定何时存、存什么语义 | 持久化、校验、恢复原语 | 一致性边界与恢复点 |
+| 取消与超时 | 发起取消 | 传播到进程、网络、工具 | 取消的最终状态 |
+| 观测与审计 | 记录业务轨迹 | 记录平台事件、资源、费用 | trace 上下文传播 |
+
+## 六个运行时接口
+
+| 接口 | 输入 | 输出 | 关键语义 |
+| --- | --- | --- | --- |
+| **1. 准备环境** `prepare` | 租户、环境版本、隔离等级、资源规格、网络策略、凭证引用 | session 引用、实际能力（GPU/快照/网络） | 幂等；失败返回可归因错误；不返回长期密钥 |
+| **2. 执行** `exec` | session、命令或工具调用、cwd、环境变量、超时、取消信号 | 退出码、stdout/stderr 流、资源用量、错误 | 流式输出；超时强杀整个进程组；退出码与信号可区分 |
+| **3. 事件** `events` | 租户/会话、事件类型、载荷、schema 版本 | 事件序号、游标、确认 | 至少一次；按会话有序；可重放 |
+| **4. 工件** `artifacts` | 读写请求、路径或内容哈希、大小限制 | 内容、哈希、预签名 URL、元数据 | 租户隔离；内容寻址；大文件走对象存储 |
+| **5. 检查点/恢复** `checkpoint` | 会话、一致性要求、保留期 | checkpoint_id、序号、内容哈希 | 与事件日志对齐；恢复后状态可验证 |
+| **6. 取消/截止** `cancel` | 会话/步骤、原因、截止时间 | 最终状态、已释放资源 | 幂等；可查询取消进度；清理可验证 |
+
+一个最小的执行请求/响应契约：
+
+```json
+// 请求
+{"session_id": "ses_01J...", "cmd": ["python", "-m", "pytest", "-q"],
+ "cwd": "/workspace/repo", "timeout_ms": 120000, "cancel_token": "..."}
+// 响应
+{"step_id": "stp_...", "exit_code": 1, "signal": null,
+ "stdout_ref": "evt_...", "stderr_ref": "evt_...",
+ "usage": {"cpu_ms": 1830, "wal_bytes": 42000000, "peak_mem_mb": 310},
+ "owner": "harness"}
+```
+
+注意 `owner` 是**归因字段**：执行成功但测试失败可能属于 `harness` 或模型；沙箱在命令开始前崩溃属于 `platform`；工具返回 403 属于 `policy` 或 `tool`。归因字段让 SLO 与事故统计有统一口径，而不是事后各自解释。
+
+## 失败分类必须统一
+
+平台应在 API 契约中定义错误类别，例如：
+
+- `sandbox_unavailable`、`sandbox_start_timeout`、`engine_quota_exceeded`（平台）；
+- `lease_lost`、`storage_unavailable`、`network_policy_denied`（平台/策略）；
+- `invalid_request`、`step_budget_exhausted`、`verification_failed`（调用方/Harness）；
+- `tool_rejected`、`upstream_4xx`、`upstream_timeout`（工具/外部）；
+- `model_rate_limited`、`context_too_long`（模型）。
+
+同一错误类别在不同层要保持一致，并带上 `retryable` 与 `retry_after`。如果平台把配额不足、镜像不存在、命令超时都返回 500，Harness 就无法做正确的重试与降级。
+
+## 契约的演进
+
+运行时接口是最难改的部分：它连接许多 Harness 版本与数据面实现。保持兼容的做法包括：
+
+- 请求/响应只做**向后兼容的增量**（新可选字段、新错误码带默认处理）；
+- 能力通过 `capabilities` 协商，而不是假设所有数据面都支持快照或 GPU；
+- 重大语义变化走新版本路径（`/v2` 或新接口），旧接口双写并给弃用周期；
+- 契约测试：每个数据面实现都要通过同一套“创建、执行、取消、恢复、事件重放”测试。
+
+<Warning title="两个团队最容易踩的坑">
+
+1. **Infra 把 Harness 逻辑硬编码进平台。** 例如平台决定“失败重试三次”或“校验任务是否完成”，会让业务无法调整策略；平台应提供原语与预算，而不是替 Harness 做业务判断。
+2. **Harness 绕过平台直接操作云资源。** 拿到云凭证后直接建 VM、开网络，会绕过配额、审计与租户隔离；所有副作用必须经过平台接口或工具网关。
+
+</Warning>
+
+<Reflection>
+1. 为什么“取消”接口必须幂等，并且要能查询进度？如果取消只返回“已发送”，会留下什么隐患？
+2. 一次命令执行超时，可能是沙箱慢、命令真的跑太久、或平台调度延迟；接口应提供哪些字段帮助区分？
+3. 当新的隔离引擎不支持快照时，接口契约应如何暴露这一差异，而不是静默降级？
+
+</Reflection>
+
+<Exercise title="写一页运行时接口契约" level="进阶" time="30 分钟">
+选择 Beacon 的“执行命令”与“检查点/恢复”两个接口，各写：
+
+- 请求与响应字段（至少包含幂等键、超时、错误类别、归因方、用量）；
+- 三个典型错误场景及对应错误码、是否可重试、责任方；
+- 一条契约测试断言。
+
+然后与 [会话生命周期与 API 语义](/guides/agent-infra-engineer/session-lifecycle-api/) 对照：哪些字段属于会话对象，哪些属于单次执行？
+</Exercise>
+
+<FurtherReading>
+- [工具定义与函数调用](topic:agt.harness.tools)：Harness 侧工具契约与错误语义。
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：检查点、幂等与对账。
+- [工具协议与互操作](topic:agt.harness.protocols)：MCP、A2A 与 Skills 的边界。
+- [Claude Managed Agents 文档](https://platform.claude.com/docs/en/managed-agents/overview)：托管运行时如何暴露会话与事件接口。
+- [Agent Harness 指南](/guides/agent-harness-engineer/)：从 Harness 视角理解同一组机制。
+</FurtherReading>

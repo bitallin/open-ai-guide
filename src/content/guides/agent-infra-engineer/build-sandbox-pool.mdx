@@ -1,0 +1,142 @@
+---
+title: 实现沙箱池与生命周期服务
+summary: 用最小的接口把创建、暂停、恢复、销毁与预热池跑通：控制面 API、主机 agent、状态表与引擎适配器，以及第一批自动化验收测试。
+updated: 2026-12-29
+atoms:
+  - agt.infra.runtime
+  - agt.infra.workspace
+  - agt.infra.scheduling
+outcomes:
+  - 实现最小沙箱生命周期服务与主机 agent 接口
+  - 把幂等、配额与观测钩子打进第一版
+  - 写出可重复的验收测试
+---
+
+<Insight>
+先做一个**只能创建、暂停、恢复、销毁**的最小服务，把状态、幂等、配额与观测钩子打进去，再迭代引擎。引擎以后可以换，契约与测试不能重写。
+</Insight>
+
+## 组件与接口
+
+第一版只需要三个进程和一张表：
+
+```mermaid
+flowchart LR
+  C["客户端 / Harness"] -->|"HTTP API"| A["控制面 API"]
+  A --> DB[("sessions / events")]
+  A -->|"期望状态"| H["主机 agent（每节点）"]
+  H --> E["沙箱引擎适配器（container/microVM）"]
+  H --> W["工作区 / 预热池"]
+  S["调度器（后续）"] -.-> A
+```
+
+| 接口 | 作用 | 幂等 | 关键返回 |
+| --- | --- | --- | --- |
+| `POST /v1/sessions` | 创建会话（返回 202） | `Idempotency-Key` | session_id、state、operation |
+| `GET /v1/sessions/{id}` | 查询状态 | 是 | state、节点、事件游标 |
+| `POST /v1/sessions/{id}/suspend` | 暂停并保存检查点 | 是 | 202、checkpoint_id |
+| `POST /v1/sessions/{id}/resume` | 恢复 | 是 | 202、新节点 |
+| `DELETE /v1/sessions/{id}` | 销毁并回收 | 是 | 202、清理状态 |
+
+## 控制面最小实现
+
+```python
+# app.py — 伪代码风格的 FastAPI 骨架
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel
+
+app = FastAPI()
+
+class CreateReq(BaseModel):
+    environment: str
+    isolation: str = "L2"
+    ttl_seconds: int = 3600
+
+@app.post("/v1/sessions", status_code=202)
+def create(req: CreateReq, idempotency_key: str = Header(alias="Idempotency-Key")):
+    existing = store.get_by_idem_key(idempotency_key)      # 唯一约束兜底
+    if existing:
+        return {"id": existing.id, "state": existing.state}
+    quota.ensure(req.environment.tenant_id, req.isolation)  # 429 if exceeded
+    sid = ids.new("ses")
+    with store.tx():
+        store.insert_session(sid, req, state="provisioning", idem_key=idempotency_key)
+        store.append_event(sid, "session.created", req.model_dump())
+    return {"id": sid, "state": "provisioning", "operation": ids.new("op")}
+```
+
+主机 agent 不直接接受“任意命令”，而是周期性地读取期望状态并收敛：
+
+```python
+def reconcile_once():
+    for session in control.acquire_work(lease_ttl=30):   # 带 epoch 的租约
+        try:
+            observed = engine.inspect(session.id)
+            if session.desired == "running" and observed != "running":
+                engine.start(session)
+            elif session.desired == "paused":
+                engine.pause(session)                      # 保存检查点
+            elif session.desired == "deleted":
+                engine.destroy(session)
+            control.report_observed(session.id, observed, epoch=session.epoch)
+        except EngineError as e:
+            control.report_error(session.id, e.owner, e.code, retryable=e.retryable)
+```
+
+`engine` 是一层薄适配器：`start/pause/resume/inspect/destroy` 以及 `capabilities`。这样以后接入 microVM 或 gVisor 只需要实现接口并通过同一组契约测试。
+
+## 预热池与配额
+
+预热池属于主机 agent 的本地状态：按 `environment × isolation × zone` 维护就绪实例，命中时直接分配给新会话，未命中则走冷启动。配额检查在控制面创建时做一次，在主机 agent 分配时再核对一次本地预留（两阶段检查，避免超卖）。
+
+## 第一批测试
+
+| 测试 | 断言 |
+| --- | --- |
+| 创建幂等 | 同一个 `Idempotency-Key` 发两次只产生一个沙箱、一个 session |
+| 配额拒绝 | 超过租户上限返回 429，且不创建资源 |
+| 生命周期 | 创建 → 暂停 → 恢复 → 销毁 的状态与事件序列一致 |
+| 孤儿回收 | 手动删除 session 记录后，reaper 清理孤儿沙箱 |
+| 超时强杀 | 命令超时后进程组全部退出、端口释放 |
+| 契约测试 | 每个引擎适配器通过同一组接口测试 |
+
+## 从第一版到可用版本
+
+第一版跑通之后，按“先正确、再安全、后性能”的顺序补齐四件事。第一，**暂停与恢复语义**：暂停不是简单停止进程，而是写入检查点、重置网络身份、释放 CPU 配额；恢复要校验检查点版本并在新节点重建沙箱。第二，**主机 agent 的最小权限**：它只接受声明式动作（start/pause/destroy）而不是任意命令，使用工作负载身份向控制面上报，所有管理动作都写审计。第三，**预热池的可观测**：按模板、隔离等级与区域记录命中率、过期与淘汰原因；命中率长期低于预期时，先检查模板分散度与访问模式是否匹配。第四，**资源与清理**：每个沙箱都带 `tenant_id`、`session_id`、`template_digest` 标签，reaper 按标签和元数据对账，发现没有租约或会话记录的沙箱即回收。
+
+不要把引擎适配器写得“太聪明”：它只做 `start/pause/resume/inspect/destroy` 与能力声明，重试、配额、路由由控制面负责。这样更换引擎时改动被限制在一个薄层内，状态机与契约测试不需要重写。
+
+<Warning title="第一版最常见的偷懒">
+
+1. **先写引擎、后补状态。** 直接调 Docker API 创建容器，不做状态表与幂等；重试就多建沙箱，测试也写不出来。
+2. **主机 agent 接受任意命令。** 把 agent 做成远程 shell（可控、可审计的动作声明），等于把宿主权限交给网络。
+3. **预热池不做分区。** 所有镜像共用一个池，命中率低且浪费内存；按模板/隔离等级/区域分区。
+4. **没有契约测试。** 换引擎时才发现行为差异；第一版就应为适配器写同一组测试。
+
+</Warning>
+
+<Reflection>
+1. 为什么控制面要返回 202 而不是同步等待沙箱就绪？这对客户端与重试有什么影响？
+2. 主机 agent 的“声明式动作”与“直接执行命令”在安全与可审计性上有什么区别？
+3. 如果预热池没有命中，你希望在 API 响应或事件里告诉租户什么信息？
+
+</Reflection>
+
+<Exercise title="跑通一条最小垂直切片" level="进阶" time="60 分钟">
+用你熟悉的技术栈（Python/Go + Docker 即可）实现最小沙箱服务：
+
+1. 三个接口：创建、查询、销毁；带上幂等键与状态表；
+2. 一个主机 agent 循环：读取期望状态、调用引擎适配器、回报状态；
+3. 写四条自动化测试（幂等、状态序列、配额拒绝、孤儿回收）；
+4. 给创建与销毁各加一个 trace span 与事件。
+
+完成后对照 [实现会话状态与事件存储](/guides/agent-infra-engineer/build-session-store/)，把你的状态表升级为支持事件日志与快照的版本。
+</Exercise>
+
+<FurtherReading>
+- [沙箱、容器与执行环境](topic:agt.infra.runtime)：引擎与隔离基础。
+- [每会话工作区与 overlay 分层](unit:agt.infra.workspace.overlay-layout)：工作区布局。
+- [托管执行环境：会话、环境与自托管数据面](unit:agt.infra.runtime.managed-environments)：托管对象模型。
+- [Docker Engine API](https://docs.docker.com/engine/api/)：容器生命周期 API 参考。
+- [Firecracker 文档](https://firecracker-microvm.github.io/)：microVM 接口与快照。
+</FurtherReading>

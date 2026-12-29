@@ -1,0 +1,123 @@
+---
+title: 检查点、幂等键与未决动作对账
+summary: 崩溃可能发生在意图记录、外部调用与结果落盘之间的任何位置；用幂等键、未决动作状态机与对账把“未知”收敛成可判定的结果。
+updated: 2026-12-29
+atoms:
+  - agt.infra.persistence
+  - agt.harness.recovery
+  - agt.harness.loop
+outcomes:
+  - 识别四类崩溃窗口及各自风险
+  - 设计稳定的幂等键与未决动作状态机
+  - 写出恢复时的查询、去重、补偿与升级流程
+---
+
+<Insight>
+崩溃不是一个瞬间，而是**四个窗口**：写意图前、写意图后调用前、调用后写结果前、写结果后。前两个窗口可以安全重试；**第三个窗口里结果未知**，必须靠对账把“不知道有没有发生”变成“已经确认、确认失败或需要人工处理”。
+</Insight>
+
+## 四个崩溃窗口
+
+以“提交退款”为例，平台要记录意图、调用支付网关、记录结果：
+
+| 窗口 | 崩溃点 | 外部世界状态 | 恢复时该做什么 |
+| --- | --- | --- | --- |
+| W1 | 写意图之前 | 肯定没发生 | 重新规划并执行 |
+| W2 | 写意图之后、调用之前 | 肯定没发生（或未发出） | 读取意图，按幂等键重试调用 |
+| W3 | 调用之后、写结果之前 | **未知** | 先查询/对账，再决定确认/重试/补偿 |
+| W4 | 写结果之后 | 已确认 | 直接使用结果，不重复调用 |
+
+只有 W3 需要真正的“对账”。很多系统只处理 W1/W2，把 W3 当成普通失败重试，结果就是重复退款。
+
+## 未决动作状态机
+
+把副作用建模为一等对象，而不是散落在代码里的 `try/except`：
+
+```mermaid
+stateDiagram-v2
+  [*] --> Intent: 记录幂等键与参数
+  Intent --> InFlight: 发起外部调用
+  InFlight --> Confirmed: 记录成功结果
+  InFlight --> Failed: 明确失败（未生效）
+  InFlight --> Unknown: 超时/崩溃/连接断开
+  Unknown --> Confirmed: 查询确认已生效
+  Unknown --> Failed: 查询确认未生效
+  Unknown --> Escalated: 超过时限/无法判定
+  Failed --> InFlight: 允许重试
+  Confirmed --> [*]
+  Escalated --> Confirmed: 人工核对
+  Escalated --> Compensated: 执行补偿
+```
+
+关键点：**`Unknown` 是一等状态**。不能把超时直接等同于失败；在支付、发信、提交 PR、写外部数据库等场景里，“超时”意味着结果可能已经发生。
+
+## 幂等键：稳定、可派生、带作用域
+
+幂等键不是随机 UUID 每次重试换一个，而是由业务语义稳定派生：
+
+- 作用域至少包含租户、会话、步骤与动作类型，避免跨租户碰撞；
+- 对于可重试的同一次意图，键保持不变；不同意图必须不同；
+- 键要在**发起外部调用之前**持久化，并与意图记录放在同一个事务里；
+- 外部系统不支持幂等键时，用“业务唯一键”（订单号、请求哈希）查询或去重。
+
+```python
+key = stable_hash(f"{tenant_id}:{session_id}:{step_id}:{action}:{args_digest}")
+row = db.upsert_effect(tenant_id, key, state="intent", payload=args)
+if row.state == "confirmed":
+    return row.result                      # 重放直接返回
+if row.state == "unknown":
+    return reconcile_external(key)         # 先查询，不盲目重试
+resp = call_external(api, args, idempotency_key=key)
+db.mark_effect(tenant_id, key, state="confirmed" if resp.ok else "unknown", result=resp)
+```
+
+## 检查点：把恢复点与事件日志对齐
+
+检查点记录的不是“整个内存”，而是恢复所需的最小状态：会话状态机当前位置、步骤序号、待处理意图、工件引用、预算余量、必要的随机种子与模型上下文引用。检查点要与事件日志的 `seq` 对齐，恢复时“快照 + 尾事件”能重建到一致状态。
+
+检查点不是越频繁越好：每次快照有 CPU、内存与存储成本；但要短于“可接受的重复工作”。常见策略是每 N 个步骤、每次外部副作用前后、以及收到暂停/取消信号时强制检查点。
+
+## 对账任务
+
+对账是一个后台流程，不是应急脚本：
+
+- 找出所有超时未决动作（`unknown` 且超过宽限期）；
+- 按幂等键向外部系统查询；能确认就更新状态；
+- 确认未发生则允许重试（带退避与最大次数）；确认发生则补齐结果；
+- 无法判定的动作升级给人工或补偿流程，并冻结相关会话的进一步副作用；
+- 输出指标：`pending_age_p95`、`duplicate_effects_detected`、`reconcile_success_rate`。
+
+<Warning title="四个容易出错的假设">
+
+1. **“超时就是失败。”** 超时只说明没收到响应，不说明对方没执行；在 W3 必须查询或对账。
+2. **幂等键每次重试重新生成。** 传入新键等于告诉对方“这是新请求”，重复副作用照常发生。
+3. **补偿一定成功。** 补偿动作本身也是外部副作用，可能失败或部分生效；补偿也要幂等、可对账、可人工接管。
+4. **对账只在故障时跑。** 对账应常态化运行，否则故障积压的未知动作永远不会被发现。
+
+</Warning>
+
+<Reflection>
+1. 为什么 `Unknown` 必须与 `Failed` 分开？把两者合并会在什么业务场景造成严重问题？
+2. 如果一个外部 API 既不支持幂等键也无法按请求查询结果，平台还有哪些可行的兜底？
+3. 检查点保存“模型上下文引用”而不是完整上下文，会带来什么恢复风险？如何权衡？
+
+</Reflection>
+
+<Exercise title="把一笔退款放进四个窗口" level="进阶" time="30 分钟">
+为 Beacon 的退款流程画出状态机与数据库表（字段自定）：
+
+1. 标出四个崩溃窗口分别对应哪些写入与调用；
+2. 写出 W3 的对账查询逻辑与三种结果的处理；
+3. 设计一个“补偿”场景（例如重复退款后如何冲正），说明补偿自身的幂等与对账；
+4. 列出你会监控的三个指标。
+
+完成后检查：有没有任何一步在崩溃后只能靠人记忆才能恢复？
+</Exercise>
+
+<FurtherReading>
+- [检查点与幂等键](unit:agt.infra.persistence.checkpoint-idempotency)：检查点、幂等键与恢复语义。
+- [未决动作与崩溃一致性](unit:agt.harness.recovery.pending-actions)：Harness 视角的未决动作模型。
+- [持久化、幂等与故障恢复](topic:agt.harness.recovery)：检查点、租约与对账。
+- [PostgreSQL 事务隔离](https://www.postgresql.org/docs/current/transaction-iso.html)：事务边界与并发。
+- [Temporal 文档](https://docs.temporal.io/)：活动重试、超时与幂等实践。
+</FurtherReading>

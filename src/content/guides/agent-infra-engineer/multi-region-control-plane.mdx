@@ -1,0 +1,104 @@
+---
+title: 多区域调度、声明式控制面与可移植性
+summary: 控制面如何把期望状态持续收敛到实际状态，并在多区域、跨云与升级中保持语义一致：声明式对账、区域放置、全局与本地边界、可移植性。
+updated: 2026-12-29
+atoms:
+  - agt.infra.deployment
+  - sys.inf.distributed
+  - agt.infra.scheduling
+outcomes:
+  - 设计声明式控制面与对账循环
+  - 设计多区域放置、路由与一致性边界
+  - 评估并设计平台的可移植性
+---
+
+<Insight>
+控制面的职责是持续把“**期望状态**”收敛到“**实际状态**”，并让这种收敛跨区域、可回滚、可迁移。它不应该成为全局单点，也不应该把某朵云的细节泄露给租户。
+</Insight>
+
+## 声明式控制面
+
+一个成熟的控制面通常由四部分组成：
+
+- **期望状态**：对象（Session、Environment、Pool、Quota）带有 `spec`（期望）与 `generation`（变更代次）；
+- **观测状态**：控制器读取数据面回报的 `status` 与 `conditions`（可用/降级/失败原因）；
+- **对账循环**：比较期望与观测，执行幂等动作，失败进入指数退避队列；
+- **finalizer**：销毁对象前执行清理（释放沙箱、删除卷、撤销凭证），清理完成后才移除对象。
+
+```python
+def reconcile_session(obj):
+    if obj.deleting and "cleanup" not in obj.finalizers:
+        return
+    observed = dataplane.inspect(obj.id)
+    if obj.deleting:
+        dataplane.destroy(obj.id)
+        if dataplane.gone(obj.id):
+            remove_finalizer(obj, "cleanup")
+        return
+    desired = state_machine.desired(obj.spec, obj.status)
+    for action in diff(desired, observed):
+        dataplane.apply(action)      # 幂等；失败下轮重试
+    update_status(obj, observed, generation=obj.generation)
+```
+
+Kubernetes 的 [Operator 模式](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/)与 [Lease](https://kubernetes.io/docs/concepts/architecture/leases/) 是这种控制面的工业参考：CRD 承载期望，controller 持续对账，Lease 用于领导者选举/租约。自研控制面可以借用这些概念，而不必依赖 Kubernetes 本身。
+
+## 多区域的边界
+
+多区域不是“把控制面复制三份”那么简单，必须先决定哪些状态是全局的、哪些是本地的：
+
+| 数据 | 归属 | 一致性要求 | 策略 |
+| --- | --- | --- | --- |
+| 租户、配额、身份 | 全局或主区域 | 强一致/可路由 | 主从复制或全局元数据服务 |
+| 会话与服务状态 | 区域本地 | 强一致（区域内） | 区域控制面；跨区只经检查点迁移 |
+| 事件日志 | 区域本地 | 有序 | 本地写入 + 异步归档 |
+| 制品 | 区域或跟随数据驻留 | 最终一致 | 跨区复制按合规策略 |
+| 流量路由 | 全局 | 最终一致 | DNS/Anycast/全局负载均衡 |
+
+**会话放置**先按租户的区域/数据驻留约束过滤，再按资源与亲和选择任务节点；跨区域迁移只在显式请求或故障切换时发生，并且走 [检查点迁移协议](/guides/agent-infra-engineer/long-running-sessions/)。跨区域的同步锁（例如在另一个区域获取租约）会引入往返延迟与分区风险，应尽量避免。
+
+## 可移植性设计
+
+可移植性不是“支持多家云”的营销词，而是能在成本、合规或供应商变化时迁移的技术路径：
+
+- **稳定 API 与能力矩阵**：租户与 Harness 只依赖 Session/Environment 等语义，不依赖某云的内部资源 ID；
+- **适配层**：把存储、网络、引擎、身份、观测的供应商差异收敛到少数适配器（对象存储、块存储、镜像仓库、密钥管理、负载均衡）；
+- **避免供应商专属语义泄漏**：配额、租约、事件 schema 用平台自己的模型表达，不直接把某云的产品概念写进 API；
+- **导出与迁移**：事件、制品、配置可导出为标准格式；迁移手册与演练。
+- **多云端能力测试**：同一组契约测试在多个后端运行，差异显式进入能力矩阵。
+
+<Warning title="多区域与控制面的四个陷阱">
+
+1. **全局单点控制面。** 一个区域的控制面故障影响全球；至少做到区域控制面 + 区域本地数据面自治。
+2. **跨区强一致锁。** 每次认领/配额检查都跨区请求，延迟与可用性都被拖垮；把强一致状态本地化。
+3. **finalizer 卡死。** 清理依赖的外部系统不可用时，对象永远无法删除；需要超时、告警与人工解除机制。
+4. **把云厂商资源模型暴露给租户。** API 里出现某个云特有的实例类型/网络 ID，迁移时租户与客户端全部要改。
+
+</Warning>
+
+<Reflection>
+1. 为什么声明式对账要求动作幂等？如果一个清理动作不幂等，重复执行会怎样？
+2. 租户的配额是全局强一致还是可以区域本地？分别会带来什么风险与体验差异？
+3. 如果明天要换一家对象存储供应商，你的平台哪些部分需要改？哪些部分不应改？
+
+</Reflection>
+
+<Exercise title="写一个多区域控制面设计" level="进阶" time="40 分钟">
+为 Beacon 设计多区域控制面：
+
+1. 列出全局/本地数据与一致性要求；
+2. 画出会话创建、放置与跨区迁移的流程；
+3. 设计控制面对账循环与 finalizer 清理；
+4. 列出三个可移植性适配层与对应的契约测试；
+5. 指出一个你最担心的跨区故障场景与缓解。
+
+完成后对照 [灾备、区域切换与恢复演练](/guides/agent-infra-engineer/disaster-recovery/)，补上区域切换与回切流程。
+</Exercise>
+
+<FurtherReading>
+- [控制面、声明式对账与多云端可移植性](unit:agt.infra.deployment.control-plane)：控制器模式与多云端。
+- [分布式推理与分离部署](topic:sys.inf.distributed)：分布式系统的区域与一致性。
+- [Kubernetes Operator 模式](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/)：声明式控制面参考。
+- [Kubernetes Leases](https://kubernetes.io/docs/concepts/architecture/leases/)：租约对象。
+- [AWS Well-Architected: Reliability](https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/welcome.html)：多区域可用性模式。
+</FurtherReading>

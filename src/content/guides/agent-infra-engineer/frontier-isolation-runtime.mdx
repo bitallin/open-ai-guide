@@ -1,0 +1,86 @@
+---
+title: 前沿一：隔离引擎测量、机密容器与托管运行时
+summary: RF1 隔离引擎安全测量与机密容器、RF2 托管 Agent 运行时与自托管数据面：正在改变隔离边界与平台契约的变化、证据与开放问题。
+updated: 2026-12-29
+atoms:
+  - agt.infra.runtime
+  - agt.infra.security
+  - agt.infra.deployment
+  - ev.safe.control
+outcomes:
+  - 解读引擎级安全测量并设计平台自己的力量
+  - 判断机密容器与托管运行时的适用条件
+  - 列出该方向值得跟踪的开放问题与信号
+---
+
+<Insight>
+隔离方向的前沿从“选了哪种引擎”转向两件事：**可测量的安全**（攻击面、泄露、补丁节奏、可复现测试）与**可移植的运行时契约**（同一套 Environment/Session API 支撑托管云与客户自托管数据面）。
+</Insight>
+
+## RF1：隔离引擎安全测量与机密容器
+
+**发生了什么。** 2026 年出现了按引擎级别比较 AI 代码沙箱的研究（[AI Code Sandboxes: Engine-Level Properties](https://arxiv.org/abs/2606.08433)，预印本），维度包括攻击面、信息泄露、可叠加性、CVE 历史、补丁节奏与 fuzzing；同时机密容器（基于 AMD SEV、Intel TDX、ARM CCA 等）开始进入多租户平台的讨论（如 [Shielded but Lightweight: Building Practical Confidential Containers with ARM CCA](https://arxiv.org/abs/2605.26018)，预印本）。
+
+**为什么重要。** 过去选型依赖“容器/VM/gVisor”的标签与厂商性能数字；现在的方向是把隔离变成**持续准入测试**：每个引擎版本、每个内核补丁都要重新验证，并用统一的逃逸探针与性能口径比较。
+
+**平台可以怎么做。**
+
+- 建立自己的隔离基准：固定一组逃逸/越权探针、兼容性用例、启动/恢复/密度基准；
+- 对预印本结论保持条件化：记录引擎版本、内核、配置与硬件，复测而非照搬数字；
+- 机密容器只解决“宿主/运营方不可信”这一类威胁；它不阻止恶意代码本身的逻辑、不解决出网与身份，且有性能开销与生态限制；
+- 准入策略：新引擎/新版本先通过基准再进灰度池。
+
+**开放问题。** 没有统一的隔离基准标准；机密计算的开销与 GPU 支持仍在演进；侧信道与共享资源的测量方法不统一；预印本结论需要独立复现。
+
+## RF2：托管 Agent 运行时与自托管数据面
+
+**发生了什么。** 托管平台开始把 Agent、Environment、Session、Events、Vault、预算等做成稳定对象（例如 [Claude Managed Agents 文档](https://platform.claude.com/docs/en/managed-agents/overview)），同时支持托管云沙箱与客户集群中的自托管 worker（Kubernetes/runc）。E2B 等平台以模板、沙箱、快照与网络策略提供类似执行环境。
+
+**为什么重要。** 它把平台的竞争点从“谁的沙箱快”转向“谁的契约稳定、可移植、可审计”。客户不再接受“只能用某朵云”；同时，模型与 Harness 的快速迭代要求执行层提供稳定的原语，避免每次换代重写基础设施。
+
+**平台可以怎么做。**
+
+- 定义稳定的 Environment/Session/Event 契约与能力矩阵，把引擎、云、网络的实现细节收进适配器；
+- 自托管数据面使用主动注册的 worker（工作负载身份、签名配置、受限动作），并定义断连降级窗口与对账；
+- 版本偏差管理：控制面与 worker 的 N/N-1 兼容、能力协商、灰度与回退；
+- 数据驻留：控制面与数据面的区域边界写进契约，而不是事后合规解释。
+
+**开放问题。** 托管与自托管在语义与性能上能否真正等价？控制面断连时数据面自治的边界？跨云可迁移性缺乏行业标准；自托管版本碎片的治理成本高。
+
+## 观察信号与试点
+
+持续跟踪三类信号：引擎安全公告与补丁节奏、托管平台新增的对象/能力与自托管支持范围、机密计算在性能与生态上的实测数据。试点可以从“同一组隔离探针在两个引擎上各跑一周”开始，记录逃逸阻断、启动 P95、密度与运维差异，再决定是否引入分级池或更换引擎。
+
+<Warning title="该方向的两个证据陷阱">
+
+1. **把引擎测量当成排名。** 预印本测的是特定版本与配置，且真实风险还取决于你的网络、身份与快照策略；把它当参考方法而不是采购榜单。
+2. **把危险当作“已解决”。** 机密容器与托管运行时都只覆盖部分威胁；威胁模型与运行时检测仍需独立建设。
+
+</Warning>
+
+<Reflection>
+1. 如果要在你的平台引入引擎级准入测试，你会选择哪些探针与指标？为什么不能只看启动 P95？
+2. 机密容器适合哪类租户？它不能防住哪些攻击（至少列出两个）？
+3. 自托管数据面与托管云在“能力矩阵”上通常会有哪三项差异？客户最不能接受哪一项缺失？
+
+</Reflection>
+
+<Exercise title="写一个隔离引擎准入测试方案" level="进阶" time="40 分钟">
+为一个新隔离引擎写准入方案：
+
+1. 逃逸与越权探针（至少 5 条）与判定；
+2. 兼容性、启动、恢复与密度基准；
+3. 与现有引擎的对照方法（环境指纹、重复次数）；
+4. 通过/拒绝门槛与灰度条件；
+5. 观察信号与复测周期。
+
+完成后对照 [隔离引擎选型](/guides/agent-infra-engineer/isolation-engine-selection/)，把方案接入你的选型矩阵。
+</Exercise>
+
+<FurtherReading>
+- [AI Code Sandboxes: Engine-Level Properties](https://arxiv.org/abs/2606.08433)：引擎级安全测量（预印本，2026）。
+- [Shielded but Lightweight: Confidential Containers with ARM CCA](https://arxiv.org/abs/2605.26018)：机密容器研究（预印本，2026）。
+- [Claude Managed Agents 文档](https://platform.claude.com/docs/en/managed-agents/overview)：托管运行时对象与自托管说明。
+- [Firecracker 文档](https://firecracker-microvm.github.io/)：microVM 与快照。
+- [gVisor 文档](https://gvisor.dev/docs/)：用户态内核与 checkpoint/restore。
+</FurtherReading>

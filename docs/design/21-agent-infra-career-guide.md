@@ -83,3 +83,10 @@
 - 证据分层：官方 ATS 原文用于职责/边界/流；官方文档/规范（Managed Agents、E2B、Firecracker、gVisor、Kubernetes/Operator/Lease、KEDA、Kueue、MCP、SPIFFE/OAuth 等）用于机制；2024–2026 预印本/论文集用于趋势与开放问题，并在单元中标注证据等级与不确定边界。
 - 面试答案按结构化教学答案编写，不宣称企业标准答案；6 道 D 类推导题含 KaTeX 公式、手算过程与边界条件（容量/分位数、租约/fencing、成本/隔离溢价、快照/预热、重试/队列、SLO/错误预算）。
 - 安全/合规与风险接受边界显式：人员/团队模型不替代组织风险签字与合规判断；平台工程师负责给出可测控制与证据。
+
+
+## 岗位指南（Guide）落地
+
+- 在职业指南（参考手册层）之上，建设面向连续阅读的完整岗位技术书：`/guides/agent-infra-engineer/`，10 篇 / 23 章 / 80 页，贯穿案例为 Beacon 多租户 Agent 执行平台。
+- 课程设计与执行计划见 [guide-plan.md](../careers/agent-infra-engineer/guide-plan.md)；覆盖与逐页质量报告见 [guide-coverage.md](../careers/agent-infra-engineer/guide-coverage.md)；验收与四视角审校见 [guide-final-report.md](../careers/agent-infra-engineer/guide-final-report.md)。
+- 复用通用 Guide 系统（`src/data/guides/books.json` 清单、`src/content/guides/agent-infra-engineer/*.mdx` 正文、`scripts/guide-report.mjs --role agent-infra-engineer`）；无岗位专属页面或组件硬编码。覆盖 40/40 能力、42/42 职业主题、36/36 面试题、10/10 前沿（按页面 `atoms` 映射）。

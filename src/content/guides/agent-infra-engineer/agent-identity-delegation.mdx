@@ -1,0 +1,99 @@
+---
+title: Agent 身份、委托与权限边界
+summary: 每个动作都涉及“谁在请求”与“谁在执行”两个主体；理解用户/工作负载/Agent 身份、委托链、短时凭据、SPIFFE 与 confused deputy 防护。
+updated: 2026-12-29
+atoms:
+  - agt.infra.security
+  - agt.harness.permissions
+  - ev.safe.agent
+outcomes:
+  - 区分用户身份、工作负载身份与 Agent 身份
+  - 设计委托链、受众限制与短时凭据
+  - 识别 confused deputy 并实施最小授权
+---
+
+<Insight>
+平台里的每个动作都涉及两个主体：**谁在请求**（用户、组织或上游服务）与**谁在执行**（Agent、沙箱或工作负载）。把两者混成一个身份，撤销、审计与最小权限都无从谈起。
+</Insight>
+
+## 三种身份不要混
+
+| 身份 | 代表谁 | 典型凭证 | 生命周期 |
+| --- | --- | --- | --- |
+| 用户身份（User Identity） | 发起任务的员工/客户 | OIDC ID Token、会话 Cookie | 登录会话 |
+| 工作负载身份（Workload Identity） | 沙箱、worker、网关进程 | SPIFFE SVID、云 IAM 角色、mTLS 证书 | 分钟到小时，自动轮换 |
+| Agent 身份（Agent Identity） | 一个被配置的 Agent 实体 | 平台签发的 Agent ID + 委托令牌 | 随配置存在，可按需撤销 |
+
+此外还有**会话身份（Session Identity）**：一次运行实例的身份，用于把资源、事件与用量归属到具体会话。四者关系是：用户把权限委托给 Agent，Agent 在某个会话里以工作负载身份运行，平台在审计中同时记录 `actor`（实际执行者）与 `on_behalf_of`（原始主体）。
+
+## 委托链与降权
+
+一次典型调用链：
+
+```mermaid
+sequenceDiagram
+  participant U as 用户
+  participant A as 应用/Agent
+  participant G as 工具网关
+  participant T as 外部系统
+  U->>A: 授权（OIDC，scope=orders:read）
+  A->>G: 请求工具调用（用户令牌 + Agent ID）
+  G->>G: 校验受众、scope、租户策略
+  G->>T: 换取下游短时令牌（audience=payments，TTL=5m）
+  T-->>G: 响应
+  G-->>A: 结果 + 审计（actor, on_behalf_of, token_id）
+```
+
+关键原则：
+
+- **受众绑定（audience）**：令牌只对一个目标服务有效；为服务 A 签发的令牌不能被服务 B 接受；
+- **作用域降权**：上游令牌有 `orders:read orders:write`，下游只需要 `orders:read` 时，应换取更小的 scope；
+- **短 TTL**：委托令牌与下游令牌都是分钟级；需要续期时重新做授权检查；
+- **不透明委托**：不把用户密码或长期刷新令牌交给 Agent；用平台签发的委托记录与短期令牌；
+- **可撤销**：用户撤销授权、员工离职、Agent 被禁用时，相关委托与令牌要能立刻失效并进入审计。
+
+标准组件：OAuth 2.0 Token Exchange（[RFC 8693](https://www.rfc-editor.org/rfc/rfc8693)）用于把一种令牌换成另一种受众/权限更小的令牌；[SPIFFE](https://spiffe.io/docs/latest/spiffe-about/overview/) 为工作负载签发短期身份；OAuth Protected Resource Metadata（[RFC 9728](https://www.rfc-editor.org/rfc/rfc9728)）让资源方声明授权要求。
+
+## Confused Deputy 与最小授权
+
+Agent 平台最常见的授权漏洞是 confused deputy：用户请求一个权限很大的网关/工具去访问某资源，网关“照做了”，因为网关自身有权限，却没有校验请求者是否真的有权。防护方式：
+
+- 网关不做“全权限代理”，每次调用都做**按请求的授权**（主体、租户、会话、动作、资源、参数）；
+- 把原始用户身份与权限带进决策，而不是只看网关的服务账号；
+- 高风险动作（付款、删除、对外发送）要求二次授权或人工审批，并绑定参数哈希与工具版本；
+- 工具最小权限：只授予完成当前任务必需的 scope，避免 [工具过权](https://arxiv.org/abs/2606.20023) 问题。
+
+<Warning title="身份与委托的四个陷阱">
+
+1. **所有租户共用一个服务账号。** 一旦某租户越权，审计无法区分是谁做的，也无法只撤销该租户的权限。
+2. **用 Agent 自己的长期身份直接调用所有工具。** 用户撤销授权后 Agent 仍能行动；应按用户/会话委托并支持撤销。
+3. **令牌不校验受众与 scope。** “签名有效”不等于“这个服务有权接受这个令牌”；受众与 scope 必须逐步校验。
+4. **审计只记录服务账号。** 看不到 `on_behalf_of` 与 `actor`，事后无法追责；审计事件必须同时记录两者与委托链 ID。
+
+</Warning>
+
+<Reflection>
+1. 为什么工作负载身份与用户身份必须分开？如果只用用户身份，沙箱里的进程如何证明“自己是这个会话的合法执行者”？
+2. Token Exchange 相比直接透传用户令牌，降低了哪些风险？它又增加了哪些运维复杂度？
+3. 设计一个“用户撤销授权后 10 秒内生效”的方案，需要哪些组件配合？
+
+</Reflection>
+
+<Exercise title="画一条可撤销的委托链" level="进阶" time="30 分钟">
+为 SupportOne 的“查询工单并退款”流程设计身份与委托：
+
+1. 列出涉及的四种身份与各自凭证；
+2. 画出用户 → 应用 → Agent → 工具网关 → 外部 API 的令牌交换步骤，标注受众、scope、TTL；
+3. 设计撤销流程：员工离职或用户撤回授权时，哪些令牌必须失效？
+4. 写三条审计字段，说明如何证明“这次退款是代表谁、由谁执行”。
+
+完成后对照 [凭证代理与密钥生命周期](/guides/agent-infra-engineer/credential-broker/)，说明哪些密钥应留在网关、哪些可以短期下发。
+</Exercise>
+
+<FurtherReading>
+- [权限、审批与安全边界](topic:agt.harness.permissions)：Harness 层的授权与审批。
+- [Agent 安全与权限滥用](topic:ev.safe.agent)：Agent 权限风险与攻击面。
+- [SPIFFE 概览](https://spiffe.io/docs/latest/spiffe-about/overview/)：工作负载身份。
+- [RFC 8693: OAuth 2.0 Token Exchange](https://www.rfc-editor.org/rfc/rfc8693)：委托与令牌降权。
+- [RFC 9728: OAuth Protected Resource Metadata](https://www.rfc-editor.org/rfc/rfc9728)：资源方授权元数据。
+</FurtherReading>

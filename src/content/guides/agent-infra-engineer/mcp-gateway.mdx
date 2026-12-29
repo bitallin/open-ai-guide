@@ -1,0 +1,110 @@
+---
+title: MCP 与工具协议网关
+summary: 协议网关是模型动作与真实世界之间的统一强制点：连接、能力协商、认证、授权、限流、输出净化、故障语义、策略即代码与审批都集中在这里。
+updated: 2026-12-29
+atoms:
+  - agt.infra.tools
+  - agt.harness.protocols
+  - agt.multi.protocols
+outcomes:
+  - 说明 MCP 网关的职责与边界
+  - 设计认证、授权、限流、输出净化与故障语义
+  - 用策略即代码与审批治理高风险工具调用
+---
+
+<Insight>
+协议网关是模型动作与真实世界之间的**统一强制点**：它把连接、认证、授权、限流、输出净化、审计与故障语义集中在一处，而不是散落在每个 Agent 或每个 MCP 服务器里。没有网关，每个工具接入都是一次新的安全评审。
+</Insight>
+
+## MCP 一页速览
+
+Model Context Protocol（MCP）让模型/Agent 以统一方式连接外部工具与数据源。核心对象是工具（tools）、资源（resources）与提示（prompts）；客户端与服务端通过能力协商确定支持的特性，常见传输有本地 stdio 与远程 HTTP 流。2025-11-25 版规范（[MCP Specification](https://modelcontextprotocol.io/specification/2025-11-25)）与官方架构文档（[Architecture Overview](https://modelcontextprotocol.io/docs/learn/architecture)）定义了授权、资源元数据与传输要求；2025 年的安全综述（[MCP Security Survey](https://arxiv.org/abs/2503.23278v3)，预印本）梳理了工具投毒、提示注入与越权等威胁。
+
+## 网关的八项职责
+
+| 职责 | 做什么 | 失败时的后果 |
+| --- | --- | --- |
+| 连接与生命周期 | 管理到 MCP 服务器的会话、重连、超时 | 工具不可用、僵尸连接 |
+| 能力协商 | 校验服务器声明的 tools/resources 与版本 | 调用了不存在的工具或旧 schema |
+| 命名空间 | 把不同服务器的工具映射为稳定 ID | 工具名冲突、审计混乱 |
+| 认证与授权 | 校验调用者身份、代表性、scope、受众 | 越权与 confused deputy |
+| 策略与审批 | 按风险分级放行、限制参数、触发人工审批 | 高风险动作无约束 |
+| 限流与配额 | 按租户/会话/工具限速、限额 | 下游被打爆或成本失控 |
+| 输出治理 | schema 校验、大小截断、注入隔离、脱敏 | 恶意输出进入模型或日志 |
+| 故障语义 | 超时、重试、熔断、部分失败、错误映射 | 一个工具拖垮整条会话 |
+
+```mermaid
+sequenceDiagram
+  participant H as Harness/Agent
+  participant G as MCP 网关
+  participant R as 工具注册中心/策略
+  participant S as MCP 服务器
+  H->>G: tools/call（会话身份 + tool_id + 参数）
+  G->>R: 查询版本、风险、策略与审批状态
+  R-->>G: 允许 / 需审批 / 拒绝
+  G->>S: 转发（绑定凭据与超时）
+  S-->>G: 结果或错误
+  G->>G: schema 校验、截断、脱敏、标记不可信
+  G-->>H: 结果 + 审计事件
+```
+
+## 安全要点
+
+- **不信任服务器描述**：工具名与描述可能包含提示注入；网关应基于注册中心的已审核描述展示给模型，而不是直接透传服务器返回的描述。
+- **输出是不可信输入**：工具返回值可能包含指令或超长内容；进入模型前做长度截断、内容隔离与标记；不要把原始响应写入系统提示。
+- **服务器隔离**：每个 MCP 服务器运行在受限沙箱/容器，默认拒绝出网；服务器也有自己的凭证范围，不能共享平台密钥。
+- **能力协商与版本固定**：固定服务器版本与工具 schema；服务器升级要重新审核（[工具注册中心](/guides/agent-infra-engineer/tool-registry/)）。
+- **限流与熔断**：按工具与租户限制 QPS、并发与单次响应大小；服务器故障时熔断并降级，而不是无限重试。
+
+## 策略即代码与审批
+
+高风险调用应经过显式策略，而不是散落的 `if` 语句：
+
+```python
+# 伪代码：策略评估结果
+decision = evaluate(
+    actor=session.identity,
+    tool="billing.refund",
+    args={"ticket_id": "T-1024", "amount_cents": 4500},
+    context={"tenant": "supportone", "risk": "financial", "approval": None},
+)
+# decision: allow | deny | require_approval | allow_with_limits
+```
+
+典型规则：`financial` 且金额超过阈值 → 需要审批；`destructive` 永远不允许自动执行；外部写操作限制速率与目标白名单；同一工具在短时间内多次失败自动熔断。策略版本、决策结果与审批记录都要进审计。
+
+<Warning title="MCP 网关的四个误区">
+
+1. **把 MCP 服务器当可信组件。** 服务器可能被投毒、更新后换壳、或被攻破；按不可信边界隔离并固定版本摘要。
+2. **直接转发服务器工具描述。** 描述中的隐藏指令会进入模型上下文；应使用注册中心审核后的描述。
+3. **不做输出截断与校验。** 一个 10 MB 的工具响应会把上下文和日志拖垮；输出必须有大小上限、schema 校验与脱敏。
+4. **网关成为单点故障。** 网关需要多副本、无状态化、限流与本地降级；没有网关时不能让沙箱直接连服务器绕过策略。
+
+</Warning>
+
+<Reflection>
+1. 网关为什么要把“输出治理”放在自己这里，而不是让每个 Harness 自己做？重复实现会带来什么不一致？
+2. 如果一个 MCP 服务器声称支持新工具但未在注册中心登记，网关应该如何处理？
+3. 审批通过后，工具参数或服务器版本发生变化，网关如何避免执行与审批不一致的动作？
+
+</Reflection>
+
+<Exercise title="设计一个 MCP 网关策略" level="进阶" time="35 分钟">
+为 Beacon 的 MCP 网关设计：
+
+1. 列出它对三类工具（只读、外部写、金融）的默认策略；
+2. 写出一次工具调用的完整流程（认证、注册查询、策略、审批、限流、执行、输出治理、审计）；
+3. 设计服务器故障时的熔断与降级语义；
+4. 写两条异常检测规则（描述变更、输出注入）；
+5. 列出你会记录在审计中的字段。
+
+完成后对照 [威胁建模与不可信输入隔离](/guides/agent-infra-engineer/threat-model/)，检查网关上还有哪些信任边界没有覆盖。
+</Exercise>
+
+<FurtherReading>
+- [MCP 网关与协议中介](unit:agt.infra.tools.mcp-gateway)：网关职责与实现模式。
+- [Model Context Protocol Specification (2025-11-25)](https://modelcontextprotocol.io/specification/2025-11-25)：协议与授权规范。
+- [MCP Architecture Overview](https://modelcontextprotocol.io/docs/learn/architecture)：核心对象与传输。
+- [MCP: Landscape, Security Threats, and Future Directions](https://arxiv.org/abs/2503.23278v3)：安全综述（预印本，2025）。
+- [Open Policy Agent](https://www.openpolicyagent.org/docs/latest/)：策略即代码。
+</FurtherReading>

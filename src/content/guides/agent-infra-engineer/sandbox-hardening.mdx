@@ -1,0 +1,123 @@
+---
+title: Linux 沙箱加固：从默认配置到可验证基线
+summary: “容器”不是安全配置。一条可审计的沙箱加固基线：非 root、只读根、capability 丢弃、seccomp 默认拒绝、LSM、设备白名单与资源上限，每条控制对应威胁与测试。
+updated: 2026-12-29
+atoms:
+  - fnd.eng.os
+  - agt.infra.runtime
+  - agt.infra.security
+outcomes:
+  - 写出一份可审计的沙箱加固基线
+  - 说明每条控制对应的威胁与失效方式
+  - 设计逃逸与越权测试清单
+---
+
+<Insight>
+“用了容器”不是安全结论。**可验证的沙箱是一条默认拒绝的基线**：每条控制都对应一个具体威胁、一个运行时强制点与一条可复现的测试；没有测试的控制，只是文档上的承诺。
+</Insight>
+
+## 先列威胁，再谈配置
+
+对一个执行模型生成代码的沙箱，典型威胁包括：
+
+- 读取宿主或其他租户的文件、进程信息与环境变量；
+- 挂载宿主目录、访问 Docker socket、使用特权设备；
+- 持有过多 capability（尤其 `CAP_SYS_ADMIN`）后挂载、调试或修改网络；
+- 利用内核漏洞从容器逃逸；
+- fork 炸弹、内存耗尽、磁盘写满、异常 IO 拖垮宿主；
+- 通过 setuid 程序提权、通过 `/proc` 读取宿主信息；
+- 孤儿进程与僵尸进程占用资源；
+- 沙箱内进程逃过超时/取消，继续执行副作用。
+
+同一份配置无法覆盖所有威胁，所以安全基线必须与隔离引擎（[隔离引擎选型](/guides/agent-infra-engineer/isolation-engine-selection/)）配合使用。
+
+## 加固基线
+
+| 控制 | 防什么 | 验证方式（示例） |
+| --- | --- | --- |
+| 非 root 用户运行，禁 setuid/setgid 位 | 提权、文件越权 | 在沙箱内 `id`，尝试执行 setuid 程序应失败 |
+| 丢弃全部 capability，只按需添加 | 特权滥用（挂载、调试、改网络） | 读取 `/proc/self/status` 的 CapEff 应为 0 或最小集合 |
+| `no_new_privs=1` | execve 获得新权限 | 尝试提权或加载新 capability 应失败 |
+| 根文件系统只读，`/tmp` 用 tmpfs 并限容量 | 篡改镜像、持久化恶意文件 | 写 `/etc` 应失败；写 `/tmp` 超过配额应被拒 |
+| seccomp 默认拒绝白名单 | 危险系统调用、内核攻击面 | 调用未列入白名单的系统调用应返回 EPERM/ENOSYS |
+| LSM（AppArmor/SELinux/Landlock） | 路径、能力与网络级限制 | 访问工作区外路径应被拒绝 |
+| 不挂载宿主目录、不挂 Docker socket | 直接逃逸到宿主 | 检查挂载表与 socket 不存在 |
+| 私有挂载传播 | 容器内挂载泄漏回宿主 | 在沙箱内 mount 后宿主不可见 |
+| 隐藏或屏蔽敏感 `/proc`、`/sys` 路径 | 宿主信息泄露 | 读取 `/proc/kcore`、`/sys/kernel/...` 应失败 |
+| 设备白名单（仅 `/dev/null`、`/dev/zero`、`/dev/random` 等） | 设备滥用与信息泄露 | 检查 `/dev` 只含白名单设备 |
+| cgroup 限制 CPU、内存、pids、IO | 资源耗尽与噪声邻居 | fork 炸弹被 `pids.max` 拒绝；超过内存触发 OOM |
+| 独立 PID namespace 与 init 进程回收僵尸 | 僵尸进程与信号语义 | 创建子进程退出后应被立即回收 |
+| 超时后杀整个进程组，取消传播 | 超时后继续执行 | 超时后检查进程与 socket 全部消失 |
+| 独立 net namespace + 默认拒绝出网 | 横向移动、外泄 | 未放行目标应不可达；元数据端点应被封禁 |
+
+一个 OCI 运行时的配置骨架（示意，字段名以具体运行时为准）：
+
+```json
+{
+  "process": {
+    "user": {"uid": 65534, "gid": 65534},
+    "noNewPrivileges": true,
+    "capabilities": {"bounding": [], "effective": [], "permitted": []},
+    "rlimits": [
+      {"type": "RLIMIT_NOFILE", "soft": 1024, "hard": 1024},
+      {"type": "RLIMIT_NPROC", "soft": 128, "hard": 128}
+    ]
+  },
+  "root": {"readonly": true},
+  "mounts": [
+    {"destination": "/tmp", "type": "tmpfs", "options": ["nosuid", "nodev", "size=256m"]}
+  ],
+  "linux": {
+    "seccomp": {"defaultAction": "SCMP_ACT_ERRNO", "architectures": ["SCMP_ARCH_X86_64"]},
+    "resources": {"memory": {"limit": 536870912}, "pids": {"limit": 128}},
+    "maskedPaths": ["/proc/kcore", "/proc/master", "/sys/firmware"],
+    "readonlyPaths": ["/proc/bus", "/proc/fs", "/sys"]
+  }
+}
+```
+
+真正的 seccomp 配置需要为运行时、语言解释器与工具链逐步补齐允许的系统调用号；**默认允许再拉黑**在黑名单之外的新系统调用上没有保护，维护成本只是被推到了未来。
+
+## 加固不是一次配置
+
+内核与运行时每月都有安全更新；上一版的“安全配置”可能在新内核上漏掉新的系统调用，或被新的默认值削弱。建议把它做成持续准入：
+
+- **基线即代码**：配置文件进版本库，变更需要评审；
+- **每次镜像/运行时升级跑测试**：至少一组逃逸探针与越权断言；
+- **运行时检测**：用 eBPF/auditd 观察异常系统调用、进程与网络行为（[运行时检测与响应](/guides/agent-infra-engineer/runtime-threat-response/)）；
+- **差异审计**：对比生产配置与基线的实际 diff，防止有人为了排障临时加了特权。
+
+<Warning title="五种常见的“假加固”">
+
+1. **特权容器或挂载 Docker socket。** 等价于把宿主 root 交出去；任何“只是临时排障”都应走受审计的 break-glass 流程。
+2. **只丢了一部分 capability。** 默认集合里仍可能有网络、信号或调试相关能力；应从空集开始按需添加。
+3. **seccomp 使用默认 profile 就以为安全。** 默认 profile 为了保护兼容性仍允许大量调用；高风险负载需要更窄的白名单并持续维护。
+4. **以为用了 gVisor/microVM 就不需要加固。** 纵深防御同样适用于 VM 内的 guest：逃逸、横向移动与数据泄露并不只来自内核边界。
+5. **只做静态扫描不做行为测试。** 配置扫描发现不了运行时实际生效的挂载传播、设备暴露与网络可达性；必须做动态逃逸测试。
+
+</Warning>
+
+<Reflection>
+1. 为什么 seccomp 的默认拒绝白名单比黑名单更难维护，却更可靠？如何降低白名单的维护成本？
+2. `no_new_privs` 与 capability 丢弃分别防什么？为什么两者都需要？
+3. 如果你的沙箱需要运行一个会加载内核模块或访问 GPU 的工具，加固基线应该怎样调整？你会把它放进 L2 还是单独档位？
+
+</Reflection>
+
+<Exercise title="写一份加固基线与逃逸测试" level="进阶" time="35 分钟">
+选择一个你实际用过的容器运行时（Docker、containerd、Kubernetes Pod 均可），写出一份 8–12 行的加固基线，并配套 5 条逃逸/越权测试：
+
+- 每条测试注明“期望失败”的操作、判定方式与修复控制；
+- 找出基线中哪一条在与工具链兼容时最容易产生冲突；
+- 设计一个“临时排障”的受控例外流程（谁批准、多久、如何审计）。
+
+最后用一段话说明：你会如何证明这份基线在升级后仍然有效？
+</Exercise>
+
+<FurtherReading>
+- [运行时加固与权限收缩](unit:agt.infra.runtime.hardening)：capability、seccomp、LSM 与基线细节。
+- [隔离原语：namespace、cgroup 与 seccomp](unit:agt.infra.runtime.isolation-primitives)：底层机制与公式。
+- [NIST SP 800-190](https://csrc.nist.gov/pubs/sp/800/190/final)：容器安全威胁与加固建议。
+- [gVisor 文档](https://gvisor.dev/docs/)：用户态内核的安全模型与配置。
+- [Firecracker 文档](https://firecracker-microvm.github.io/)：microVM 安全边界与 jailer。
+</FurtherReading>
