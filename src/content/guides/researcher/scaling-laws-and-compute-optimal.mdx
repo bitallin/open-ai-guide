@@ -1,0 +1,119 @@
+---
+title: Scaling Laws 与计算最优分配
+summary: Scaling Laws 把损失写成参数量、数据量与算力的幂律；从 Kaplan 到 Chinchilla 再到数据受限修正，核心不是记住指数，而是理解拟合假设与可外推条件。
+updated: 2026-12-30
+atoms:
+  - core.pretrain.scaling
+  - ev.res.scaling
+  - core.pretrain.optim
+outcomes:
+  - 推导 $L(N,D)=E+A/N^{\alpha}+B/D^{\beta}$ 与 $C\approx 6ND$ 下的最优配比
+  - 比较 Kaplan、Chinchilla 与数据受限扩展的假设与结论差异
+  - 判断一份 scaling 拟合在哪些区间外推有效、哪些条件下会翻转
+---
+
+<Insight>
+Scaling Laws 不是自然常数，而是**在特定数据、模型族与训练配方下拟合出来的经验规律**。它最有用的地方不是记住指数，而是把“加参数还是加数据”变成一个带约束的优化问题，并提醒你：所有推导都继承了拟合范围与假设。
+</Insight>
+
+## 从 Kaplan 到 Chinchilla
+
+Kaplan 等人（2020）在固定算力预算下发现，验证损失随参数量 $N$、数据量 $D$、算力 $C$ 近似按幂律下降，并据此建议“在给定算力下优先增大模型”。Chinchilla（2022）重新做了更系统的拟合，发现对给定的算力，模型与数据应当**等比例**增长：在训练 token 数约为参数量的 20 倍时达到计算最优。
+
+两者的差异来自实验设计：Kaplan 的拟合里学习率日程没有随模型规模充分调整，且固定算力下的数据量选择不同，导致外推出的最优配比偏向大模型。这个教训本身就是研究方法课：**拟合出的规律对实验协议敏感**，换一个学习率搜索预算或日程，结论可能改变。
+
+## 计算最优配比的推导
+
+设损失可以写成可约损失加上两项幂律：
+
+$$ L(N,D)=E+\frac{A}{N^{\alpha}}+\frac{B}{D^{\beta}} $$
+
+训练算力约束近似为
+
+$$ C\approx 6ND $$
+
+在固定 $C$ 下最小化 $L$，对 $N$ 求导并代入 $D=C/(6N)$，可得最优
+
+$$ N^*\propto C^{\frac{\beta}{\alpha+\beta}},\qquad D^*\propto C^{\frac{\alpha}{\alpha+\beta}} $$
+
+若采用 Chinchilla 量级的指数 $\alpha\approx0.34$、$\beta\approx0.28$（示意，具体数值依拟合而定），则 $N^*\propto C^{0.45}$、$D^*\propto C^{0.55}$——数据应比参数增长得略快。这就是“20 token/参数”来自的地方：它是特定拟合与常数下的经验比例，不是普适常数。
+
+对于计算最优损失，把 $N^*,D^*$ 代回可得 $L^*\propto C^{-\gamma}$，其中 $\gamma=\frac{\alpha\beta}{\alpha+\beta}$ 是算力缩放指数。它告诉你：算力翻倍时，损失大约下降多少。
+
+<Disclosure title="展开推导：拉格朗日乘子与最优配比" hint="固定算力 C = 6ND">
+令 $C=6ND$ 固定，则 $D=C/(6N)$。把 $L(N,D)$ 对 $N$ 求导并令其为零，利用 $D\propto N^{-1}$：
+
+$$ -\alpha A N^{-\alpha-1} + \beta B D^{-\beta-1}\frac{C}{6N^2}=0 $$
+
+整理并用 $D=C/(6N)$ 消去 $C$，得到 $\alpha A N^{-\alpha}=\beta B D^{-\beta}$。两边取对数解出 $N$ 与 $D$ 的幂指数，即
+
+$$ N^*\propto C^{\frac{\beta}{\alpha+\beta}},\qquad D^*\propto C^{\frac{\alpha}{\alpha+\beta}} $$
+
+代回损失可得 $L^*\propto C^{-\frac{\alpha\beta}{\alpha+\beta}}$。这个推导假设数据无限、损失形式固定、常数项可忽略；实际拟合时会受到数据重复、训练日程与评估口径影响。
+</Disclosure>
+
+## 数据受限、过训练与推理最优
+
+现实里数据不是无限的。当高质量 token 接近耗尽，研究重心从“计算最优”转向：
+
+- **数据受限 scaling**：固定 $D$，继续增大 $N$ 的收益递减；此时需要合成数据、数据重复或改进数据质量。
+- **推理最优（over-training）**：模型会被大量使用，推理成本远高于训练成本，因此故意用远超 Chinchilla 比例的 token 训练较小模型（例如把 7B 模型训练到数万亿 token），以更低的推理成本获得可接受的质量。
+- **MoE scaling**：总参数与激活参数分离，缩放律要在两个维度上拟合；同样的算力下，MoE 可能改变最优的“参数/数据”配比。
+- **多阶段配方**：mid-training 与后训练改变了“什么算预训练结束”，使传统 scaling law 的终点定义变得模糊。
+
+## 研究里怎样使用 Scaling Laws
+
+Scaling 是实验设计工具，不是万能预测器。使用步骤：
+
+1. **定义目标**：是预测最终损失、比较方法、还是选择配比？不同目标需要不同拟合方式。
+2. **跑一组小规模实验**：至少覆盖 3–5 个规模，固定数据分布、模型族与调参协议。
+3. **拟合与检验**：留出最大的规模不参与拟合，检查预测误差；报告参数的不确定性区间。
+4. **明确外推条件**：换数据、换架构或换学习率日程后，拟合是否仍然成立？如果不成立，先在新区间重拟合。
+
+<Example title="一次最优配比的算力算例（示意）">
+
+假设你有 $C=10^{23}$ FLOPs，$6ND=C$。若取 Chinchilla 附近的 $N^*\propto C^{0.45}$、$D^*\propto C^{0.55}$，并知道在 $C_0=10^{22}$ 时最优约为 $N_0=4\times10^9$、$D_0=4\times10^{11}$（满足 $6N_0D_0\approx9.6\times10^{21}$），则算力放大 10 倍后，$N\approx4\times10^9\times10^{0.45}\approx1.1\times10^{10}$，$D\approx4\times10^{11}\times10^{0.55}\approx1.4\times10^{12}$。这只是比例外推，真实最优还会受数据供给、架构与日程影响。
+
+</Example>
+
+<Compare caption="计算最优 vs 推理最优">
+<CompareSide title="计算最优（Chinchilla 风格）">
+
+目标是在固定训练算力下最小化最终损失；模型与数据等比例增长。适合一次性训练、研究模型能力上限的场景。
+
+</CompareSide>
+<CompareSide title="推理最优（over-training）">
+
+目标是在固定推理成本下最小化服务损失；用更多数据训练更小的模型，接受更高的训练成本以换取更低的每次调用成本。适合大规模部署。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个 Scaling 研究中的常见错误">
+1. **只在小规模拟合就外推。** 未覆盖目标区间或没有留出检验点，幂律外推的置信区间会非常宽。
+2. **把指数当普适常数。** 指数依赖数据分布、模型族、优化器与评估方式；跨数据集不能直接搬运。
+3. **忽略学习率日程与调参预算。** 不同规模用同一学习率或不给足搜索预算，会让拟合偏向错误的配比。
+4. **忽略数据重复与评估口径。** 多 epoch、数据污染或评估集变化会让“损失下降”失去意义。
+</Warning>
+
+<Reflection>
+1. 为什么 Kaplan 与 Chinchilla 的最优配比结论不同？差异来自模型、数据还是实验协议？
+2. 如果你的目标是部署一个 7B 模型而不是训练最大模型，你会选择计算最优还是推理最优？为什么？
+3. 你会在哪三个规模上做拟合，把哪个规模留作检验？为什么？
+</Reflection>
+
+<Exercise title="推导并拟合一次小规模 Scaling" level="中级" time="50 分钟">
+用一个你熟悉的小模型（或公开的小规模实验数据）：
+1. 从 $L(N,D)=E+A/N^\alpha+B/D^\beta$ 与 $C\approx6ND$ 推导 $N^*$ 与 $D^*$ 的表达式；
+2. 用 3–5 个规模的实验（或公开数据）拟合参数，报告置信区间；
+3. 用留出的最大规模检验预测误差；
+4. 写一段结论：你的外推在什么范围内可信、换数据后需要怎样重拟合。
+</Exercise>
+
+<FurtherReading>
+- [Scaling Laws](topic:core.pretrain.scaling)：参数量、数据量与算力的幂律关系。
+- [研究中的 Scaling](topic:ev.res.scaling)：外推、排名反转与涌现判据。
+- [预训练优化](topic:core.pretrain.optim)：学习率日程与优化器对缩放的影响。
+- [Scaling Laws for Neural Language Models](https://arxiv.org/abs/2001.08361)
+- [Training Compute-Optimal Large Language Models](https://arxiv.org/abs/2203.15556)
+</FurtherReading>

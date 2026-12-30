@@ -1,0 +1,116 @@
+---
+title: 信息论：熵、KL 与互信息
+summary: 交叉熵、困惑度、KL 与互信息既是预训练损失、RLHF 约束和蒸馏目标的数学语言，也是理解分布差异与数据压缩的基础；关键是分清方向与单位。
+updated: 2026-12-30
+atoms:
+  - fnd.math.information
+  - core.pretrain.objective
+  - core.rl.theory
+outcomes:
+  - 推导交叉熵、困惑度与 bits-per-byte 之间的关系并解释跨分词器比较
+  - 解释 KL 的不对称性以及 $\mathrm{KL}(\pi\|\pi_{\text{ref}})$ 在 RLHF 中的作用
+  - 用互信息与数据处理不等式解释表示学习与蒸馏中的信息约束
+---
+
+<Insight>
+交叉熵是预训练的损失，KL 是后训练的约束，互信息是表示与蒸馏的语言；三者共享同一个信息论骨架，但**方向、单位与平均方式**完全不同。分不清它们，就会在“困惑度能不能跨分词器比较”“KL 该按 token 平均还是按序列求和”这类问题上得出相反结论。
+</Insight>
+
+## 熵、交叉熵与困惑度
+
+设真实分布为 $p$，模型分布为 $q$。香农熵
+
+$$ H(p)=-\sum_x p(x)\log p(x) $$
+
+衡量用最优编码描述 $p$ 所需的平均比特数。交叉熵
+
+$$ H(p,q)=-\sum_x p(x)\log q(x)=H(p)+D_{\mathrm{KL}}(p\Vert q) $$
+
+是“用 $q$ 编码 $p$ 的样本”所需的平均比特数。语言模型训练最小化的是经验交叉熵：对一段 token 序列 $x_{1:T}$，
+
+$$ \mathcal{L}=-\frac1T\sum_{t=1}^T \log q_\theta(x_t\mid x_{<t}) $$
+
+**困惑度**（perplexity）是交叉熵的指数：$\mathrm{PPL}=\exp(\mathcal{L})$。它表示“平均每一步在多少个候选里犹豫”，但它的数值强烈依赖分词器：同一个模型、同一段文本，用更细的 tokenizer 会得到更多 token、更低的每 token 交叉熵。因此跨分词器比较要么统一到 bits-per-byte（总交叉熵除以字节数），要么固定 tokenizer，否则结论没有意义。
+
+## KL 散度：方向、非负性与不对称
+
+$$ D_{\mathrm{KL}}(p\Vert q)=\sum_x p(x)\log\frac{p(x)}{q(x)}\ge 0 $$
+
+KL 不是距离：它不对称，且不满足三角不等式。两个方向回答不同问题：
+
+- **前向 KL** $D_{\mathrm{KL}}(p\Vert q)$：$p$ 有质量而 $q$ 接近零的地方会被重罚，倾向于让 $q$ 覆盖 $p$ 的所有模式（mode-covering）。
+- **反向 KL** $D_{\mathrm{KL}}(q\Vert p)$：$q$ 可以只覆盖 $p$ 的一个模式，倾向于“选一个模式”（mode-seeking）。
+
+在 RLHF 中，正则项是 $D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})$：它约束的是策略相对参考模型的偏离，而不是数据分布。这个方向很关键：如果写反了，最优解和梯度都会变。KL 的非负性来自 $\log t\le t-1$，等号当且仅当 $p=q$（几乎处处）。
+
+互信息
+
+$$ I(X;Y)=\sum_{x,y}p(x,y)\log\frac{p(x,y)}{p(x)p(y)}=D_{\mathrm{KL}}(p(x,y)\Vert p(x)p(y)) $$
+
+衡量知道 $Y$ 能减少多少关于 $X$ 的不确定性。它满足数据处理不等式：对任何马尔可夫链 $X\to Y\to Z$，$I(X;Z)\le I(X;Y)$。这个不等式是表示学习、特征压缩与蒸馏中“信息不会凭空增加”的正式表达；它解释了为什么瓶颈层会丢弃与任务无关的信息，也提醒我们：**一个表示包含某信息，不代表下游模型使用了它**。
+
+## 三种角色：预训练、后训练与蒸馏
+
+| 场景 | 使用的量 | 方向/口径 | 常见误用 |
+| --- | --- | --- | --- |
+| 预训练/语言建模 | 交叉熵 $H(p,q)$ | 数据分布 $p$ 在前，模型 $q$ 在后 | 把困惑度跨分词器比较 |
+| RLHF/DPO 的 KL 约束 | $D_{\mathrm{KL}}(\pi_\theta\Vert\pi_{\mathrm{ref}})$ | 策略在前，参考在后 | 写反方向；按 token 平均与按序列求和不加说明 |
+| 蒸馏/特征对齐 | 互信息、KL、JS | 教师/学生、表示之间 | 把 $I(X;Y)$ 估计器的偏差当结论 |
+| RLVR 的策略约束 | 近似 KL 或裁剪 | 当前策略 vs 旧策略 | 把样本级比率当成精确 KL |
+
+一个容易忽略的细节是 **KL 的聚合口径**。按 token 平均的 KL 会随序列长度稀释：长回答在 token 平均下看起来“偏离更小”，但整段序列的累积 KL 可能更大；按序列求和则更直接惩罚长回答的分布偏离，却会让长度成为优化变量。后训练配方必须在训练与评估中固定同一口径，并在报告中写明。
+
+## 信息论在研究里能回答什么、不能回答什么
+
+能回答的：压缩与预测的权衡（交叉熵下界）、分布偏离的度量（KL、JS、Wasserstein 不是信息论但常一起比较）、表示的可压缩性（率失真）、蒸馏中的信息上界（数据处理不等式）。不能直接回答的：模型是否“理解”、某个能力是否涌现、KL 小是否意味着模型安全——KL 只度量分布差异，不度量差异在语义或风险上是否重要。
+
+<Compare caption="KL 与 JS 的取舍">
+<CompareSide title="KL 散度">
+
+不对称、可无界；对零概率区域敏感；梯度性质在变分推断与 RLHF 中更常用。当 $q$ 在 $p$ 有质量处接近零时，KL 会爆炸。
+
+</CompareSide>
+<CompareSide title="JS 散度">
+
+对称、有界（以 $\log 2$ 为上界）；当两个分布支撑不重叠时梯度可能消失；常用于 GAN 类与分布距离的可视化比较。
+
+</CompareSide>
+</Compare>
+
+<Example title="RLHF 目标里的 KL 到底在哪（示意）">
+
+一个简化的 RLHF 目标可以写成
+
+$$ \max_\theta\ \mathbb{E}_{x\sim\mathcal{D},\,y\sim\pi_\theta(\cdot\mid x)}\big[r(x,y)\big]-\beta\,D_{\mathrm{KL}}\big(\pi_\theta(\cdot\mid x)\Vert\pi_{\mathrm{ref}}(\cdot\mid x)\big) $$
+
+对固定 $x$，最优策略满足 $\pi^*(y\mid x)\propto\pi_{\mathrm{ref}}(y\mid x)\exp(r(x,y)/\beta)$。当 $\beta\to\infty$ 时策略退回参考模型；当 $\beta\to0$ 时只追求奖励，偏离可能被放大。这里 KL 是“每一条回答的分布偏离”，实现时常按 token 近似并取平均；这正是 DPO 推导与实际实现产生口径差异的地方。
+
+</Example>
+
+<Warning title="三个信息论误用">
+1. **把困惑度当能力。** 困惑度低可能只是模型更擅长常见模板或分词器更细；它不等于推理、事实性或安全。
+2. **把 KL 当距离。** KL 不对称且不满足三角不等式；说“模型 A 离参考模型更近”之前要说明方向与聚合方式。
+3. **把互信息当因果。** 高互信息只说明统计依赖；两个变量可能由共同的混杂因素驱动，不能推出干预效果。
+</Warning>
+
+<Reflection>
+1. 为什么同一个模型换一个分词器，困惑度会变，而 bits-per-byte 不会？你会在论文里怎样报告？
+2. KL 的两个方向各自会鼓励策略“覆盖全部模式”还是“只选一个模式”？这对对齐有什么影响？
+3. 一个蒸馏实验报告“学生模型的互信息提高了”，你能从中推出什么、不能推出什么？
+</Reflection>
+
+<Exercise title="从交叉熵推到困惑度与 BPB" level="中级" time="30 分钟">
+给定一段 1000 字节的文本，分词器 A 切成 250 个 token，模型在 A 上的平均每 token 交叉熵为 2.0 nats；分词器 B 切成 500 个 token，模型在 B 上的平均每 token 交叉熵为 1.7 nats：
+1. 分别用 nats 和 bits 表示总交叉熵（$1\ \text{nat}=1/\ln 2\approx1.443\ \text{bits}$）；
+2. 计算两个分词器的困惑度与 bits-per-byte；
+3. 结论：哪个模型/分词器组合更好？能否跨分词器直接比较 PPL？
+4. 写出 RLHF 中按 token 平均与按序列求和的 KL 差异，并构造一个长度不同导致排序反转的例子。
+</Exercise>
+
+<FurtherReading>
+- [信息论基础](topic:fnd.math.information)：熵、KL、互信息与数据处理不等式。
+- [预训练目标](topic:core.pretrain.objective)：交叉熵、语言建模与替代目标。
+- [RL 理论与 KL 约束](topic:core.rl.theory)：KL 正则、策略约束与稳定性。
+- [Elements of Information Theory](https://onlinelibrary.wiley.com/doi/book/10.1002/047174882X)
+- [On Information and Sufficiency](https://en.wikipedia.org/wiki/Kullback%E2%80%93Leibler_divergence)
+</FurtherReading>

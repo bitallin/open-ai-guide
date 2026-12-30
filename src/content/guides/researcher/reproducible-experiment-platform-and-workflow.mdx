@@ -1,0 +1,153 @@
+---
+title: 可复现实验平台与研究工作流
+summary: 研究平台不是训练框架的附属品：配置版本、数据快照、环境锁定、自动记录与失败重跑决定了实验能否被复现、比较与回溯。
+updated: 2026-12-30
+atoms:
+  - ev.res.repro
+  - fnd.eng.python
+  - ev.res.experiment
+outcomes:
+  - 设计一次实验的最小可复现元数据与目录结构
+  - 解释配置管理、数据版本与容器/环境锁定在复现中的作用
+  - 把一次手工实验改造成可重复提交、可对比的工作流
+---
+
+<Insight>
+可复现不是事后补文档，而是**默认的工作流**：配置、代码、数据、环境与结果都被自动记录并可被重新执行。让复现成为系统的默认行为，而不是研究者的额外负担，是平台设计的核心目标。
+</Insight>
+
+## 可复现系统的六个组件
+
+| 组件 | 作用 | 最低要求 |
+| --- | --- | --- |
+| 配置管理 | 记录模型、优化器、数据配比、评估参数 | 配置文件 + 哈希，覆盖所有变量 |
+| 代码版本 | 关联运行与代码 | git commit、未提交改动记录 |
+| 数据版本 | 固定输入与划分 | 数据快照/哈希、过滤规则、划分文件 |
+| 环境锁定 | 复现依赖与数值 | 容器镜像或锁文件、硬件信息 |
+| 运行追踪 | 记录指标、日志、产物 | 每个 run 唯一 ID，自动记录 |
+| 产物存储 | 保存模型、结果、图表 | 可回溯、可分享、带元数据 |
+
+这些组件不一定要用昂贵平台：核心是**自动记录**与**唯一标识**，让“这次实验用了什么”不依赖人的记忆。
+
+## 一个最小工作流
+
+```mermaid
+flowchart LR
+  A["问题卡 / 预注册"] --> B["小规模 pilot"]
+  B --> C["配置冻结 + 数据快照"]
+  C --> D["运行实验 (run id)"]
+  D --> E["自动记录指标与产物"]
+  E --> F["分析脚本 (可复算)"]
+  F --> G["报告/决策记录"]
+  G -.-> A
+```
+
+每一步都应产生可检查的工件：问题卡、pilot 记录、配置、运行记录、分析脚本、报告。分析脚本必须能从原始结果重新计算表格与图，而不是手工改数字。
+
+## 一个最小的实验运行器
+
+下面是一个简化的 Python 运行器，展示关键习惯：记录配置哈希、数据哈希、git 版本、种子与输出目录：
+
+```python
+import hashlib, json, os, subprocess, time
+from pathlib import Path
+
+def sha256(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def git_commit() -> str:
+    return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+
+def new_run(out_root: str, config_path: str, data_path: str) -> Path:
+    cfg = json.load(open(config_path))
+    run_id = time.strftime("%Y%m%d-%H%M%S") + "-" + sha256(config_path)[:8]
+    run_dir = Path(out_root) / run_id
+    run_dir.mkdir(parents=True, exist_ok=False)
+    meta = {
+        "run_id": run_id, "config": cfg, "config_sha": sha256(config_path),
+        "data_sha": sha256(data_path), "git": git_commit(),
+        "seed": cfg.get("seed"), "started_at": time.time(),
+    }
+    (run_dir / "meta.json").write_text(json.dumps(meta, indent=2))
+    return run_dir
+```
+
+真实系统还会有实验跟踪、分布式启动、检查点与评估集成；但上面这些字段是任何复现的基础。
+
+## 组织与命名
+
+一个研究项目目录可以按“输入—配置—代码—运行—分析—报告”组织：
+
+```text
+project/
+  configs/             # 每个实验一个 yaml/json
+  data/                # 数据快照或指向版本化数据集的指针
+  src/                 # 训练、评估、分析代码
+  runs/                # 运行输出（meta、日志、检查点、指标）
+  analysis/            # 从 runs 生成表格与图的脚本
+  reports/             # 问题卡、预注册、报告、决策记录
+  README.md            # 如何复现：命令、依赖、预计成本
+```
+
+命名应包含时间、配置摘要与目的（如 `20261230-mix25-7b`），避免 `final_v3_really_final`。
+
+## 评估也是实验的一部分
+
+一个常见盲区是把平台只用于训练，评估仍然手工跑。实际上，评估同样需要版本化的数据、提示、判分器与推理参数；否则训练复现了，分数却无法复现。平台应把评估作为标准步骤：固定评估集与提示模板、记录判分器版本、保存逐样本输出，并把评估结果写回同一个 run 记录。这样，任何一个 run 的结论都能沿着“数据—配置—训练—评估—分析”完整回溯，而不是在某个环节断裂。
+
+此外，平台要支持**失败与重跑**：运行失败时保留日志与现场，重跑使用新的 run ID 并关联原运行；不要覆盖旧结果。失败记录本身也是研究资产，能帮助团队识别不稳定配置与系统瓶颈。
+
+
+## 故障复盘怎么写
+
+实验平台的故障（节点掉线、数据损坏、评测结果异常）应做无责复盘：时间线、影响范围、根因、为何没更早发现、改进了什么。重点是区分触发因素与系统性原因：节点掉线是触发，缺乏重试与检查点是系统原因。复盘结论转化为可执行项，如检查点频率、校验和、告警阈值与监控指标，并指定负责人。产出写入运行手册，使下一次同类故障的恢复时间缩短。
+
+<Compare caption="手工实验 vs 平台化实验">
+<CompareSide title="手工实验">
+
+灵活、启动快；依赖个人记忆，容易漏配置、丢数据版本、无法回溯；人员变动或时间一长，复现成本急剧上升。
+
+</CompareSide>
+<CompareSide title="平台化实验">
+
+自动记录、可追溯、可批量比较；需要前期投入与模板约束；长期看能显著降低返工与争议。
+
+</CompareSide>
+</Compare>
+
+<Tip title="最小可行做法">
+如果暂时没有平台，先用一个脚本在每次运行前自动保存配置文件副本、git 状态、数据路径与随机种子，并把输出写进带时间戳的目录。这个习惯能覆盖 80% 的复现需求，之后再把字段接入正式平台。
+</Tip>
+
+<Warning title="四个可复现工作流中的常见错误">
+1. **只记录超参不记录数据。** 数据哈希、过滤规则与划分同样影响结果；缺一项就无法复现。
+2. **分析脚本依赖手工步骤。** 手工改表格、挑选结果，会让报告无法复算；分析应脚本化。
+3. **未提交改动。** 运行记录里的 git commit 不包含未提交修改；必须在运行前检查工作区干净或记录 diff。
+4. **没有预计成本。** 复现需要算力；README 应说明硬件、时长与费用，方便别人评估。
+</Warning>
+
+<Reflection>
+1. 你的项目里，哪一个复现组件最薄弱？下一次实验前能补上什么最小改动？
+2. 为什么分析也要脚本化？手工分析会在什么情况下导致错误结论？
+3. 如果同事要复现你的实验，你的目录与 README 能让他独立跑起来吗？缺什么？
+</Reflection>
+
+<Exercise title="搭建一个最小可复现实验包" level="中级" time="40 分钟">
+为你的一个实验建立目录结构：
+1. 写 `meta.json` 生成脚本（配置哈希、数据哈希、git、种子）；
+2. 写一个从运行结果生成表格的 analysis 脚本；
+3. 在 README 中写清复现命令、依赖与预计成本；
+4. 让一位同事只按 README 尝试复跑一个小版本，记录遇到的问题。
+</Exercise>
+
+<FurtherReading>
+- [可复现性](topic:ev.res.repro)：实验台账与复现审计。
+- [Python 工程](topic:fnd.eng.python)：代码组织与测试。
+- [实验设计](topic:ev.res.experiment)：对照、消融与因子设计。
+- [The Turing Way](https://the-turing-way.netlify.app/)
+- [Reproducibility Checklist](https://www.cs.mcgill.ca/~jpineau/ReproducibilityChecklist.pdf)
+</FurtherReading>

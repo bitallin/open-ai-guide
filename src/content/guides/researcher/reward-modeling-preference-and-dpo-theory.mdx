@@ -1,0 +1,125 @@
+---
+title: 奖励建模、偏好优化与 DPO 理论
+summary: 偏好学习把人类比较转成可优化目标：Bradley–Terry 奖励模型、DPO 的隐式奖励与 KL 正则最优策略是同一条推导链上的三个环节。
+updated: 2026-12-30
+atoms:
+  - core.posttrain.reward
+  - core.posttrain.dpo
+  - core.posttrain.theory
+outcomes:
+  - 从 KL 正则目标推导最优策略、隐式奖励与 DPO 损失
+  - 解释偏好数据的可辨识性、长度/位置偏差与 Bradley–Terry 假设
+  - 判断奖励模型过优化、偏好噪声与分布覆盖不足各自会怎样显现
+---
+
+<Insight>
+偏好学习是一条推导链：Bradley–Terry 把人类比较变成奖励差，KL 正则把这个奖励变成最优策略，DPO 再把奖励消去、直接在偏好对上优化策略。三者的假设是同一套；任何一环不成立，结论就会在某个环节失真。
+</Insight>
+
+## Bradley–Terry：把偏好变成奖励
+
+设对同一个提示 $x$ 有两个回答 $y_w$（被偏好）与 $y_l$（不被偏好）。Bradley–Terry 模型假设比较概率由奖励差决定：
+
+$$ P(y_w\succ y_l\mid x)=\sigma\big(r(x,y_w)-r(x,y_l)\big),\qquad \sigma(z)=\frac{1}{1+e^{-z}} $$
+
+训练奖励模型（RM）时最大化对数似然，等价于最小化
+
+$$ \mathcal{L}_{\text{RM}}=-\mathbb{E}_{(x,y_w,y_l)}\left[\log\sigma\big(r_\phi(x,y_w)-r_\phi(x,y_l)\big)\right] $$
+
+这个模型有三个隐含假设：奖励是回答的标量函数（与比较对象无关）、偏好满足传递性、比较噪声只通过 sigmoid 进入。现实中的偏好可能不传递、依赖比较对象、受位置与长度偏差影响，RM 会把这些一并学进去。
+
+## 从 KL 正则目标到 DPO
+
+RLHF 的目标通常写成
+
+$$ \max_{\pi_\theta}\ \mathbb{E}_{x\sim\mathcal{D},\,y\sim\pi_\theta(\cdot\mid x)}\big[r(x,y)\big]-\beta\,D_{\mathrm{KL}}\big(\pi_\theta(\cdot\mid x)\Vert\pi_{\text{ref}}(\cdot\mid x)\big) $$
+
+对固定的 $x$，这个目标的最优解有闭式形式：
+
+$$ \pi^*(y\mid x)=\frac{1}{Z(x)}\pi_{\text{ref}}(y\mid x)\exp\!\left(\frac{r(x,y)}{\beta}\right) $$
+
+两边取对数并整理，可把奖励写成策略与参考策略的比值：
+
+$$ r(x,y)=\beta\log\frac{\pi^*(y\mid x)}{\pi_{\text{ref}}(y\mid x)}+\beta\log Z(x) $$
+
+把它代入 Bradley–Terry 的负对数似然，配对的 $Z(x)$ 项相消，就得到 DPO 损失：
+
+$$ \mathcal{L}_{\text{DPO}}=-\mathbb{E}_{(x,y_w,y_l)}\left[\log\sigma\!\left(\beta\log\frac{\pi_\theta(y_w\mid x)}{\pi_{\text{ref}}(y_w\mid x)}-\beta\log\frac{\pi_\theta(y_l\mid x)}{\pi_{\text{ref}}(y_l\mid x)}\right)\right] $$
+
+于是 DPO 不需要显式训练奖励模型，也不需要在线采样；它直接在偏好对上优化策略，隐式奖励就是 $\hat r_\theta=\beta\log(\pi_\theta/\pi_{\text{ref}})$。
+
+## 假设与失效模式
+
+DPO 的简洁来自强假设，研究时必须检查：
+
+1. **分布覆盖**：DPO 的偏好数据来自某个行为策略（通常是旧模型或人类）。如果目标策略偏离该分布，DPO 只能拟合已有偏好对，无法探索新回答；这会导致“离策略”问题，需要在线迭代或混合数据。
+2. **参考模型选择**：$\pi_{\text{ref}}$ 通常是 SFT 模型；如果参考模型与当前策略差距很大，比值项会剧烈变化，训练不稳定。
+3. **偏好噪声与偏差**：长度偏差（更长的回答更容易被偏好）、位置偏差（先出现的更好）、风格偏差（更正式/更啰嗦）会被隐式奖励学到；需要用长度控制、位置随机化与去偏评估检查。
+4. **奖励过优化**：即使不显式训练 RM，优化一个隐式奖励也会找到数据中的捷径；模型可能变得更长、更谄媚或更保守，而不是更正确。
+
+## 怎样评估偏好学习
+
+评估不能只看“DPO 的验证损失下降”。至少需要：
+
+- **偏好准确率**：在留出的偏好对上，模型对 $y_w$ 的隐式奖励是否高于 $y_l$；
+- **长度控制胜率**：控制长度后与参考模型的胜率（避免“靠变长获胜”）；
+- **能力评估**：目标能力（数学、代码、指令遵循）与通用能力是否提升/回退；
+- **安全与行为**：拒答、谄媚、格式遵循、毒性；
+- **校准与多样性**：模型是否变得更保守、更单一。
+
+<Example title="一个偏好对的 DPO 算例（示意）">
+
+设 $\beta=0.1$，参考模型对 $y_w$ 与 $y_l$ 的对数概率相同。当前策略对 $y_w$ 的对数概率比参考高 2，对 $y_l$ 高 0.5，则隐式奖励差为 $0.1\times(2-0.5)=0.15$，sigmoid 概率约为 0.54——模型只是略微更偏好 $y_w$。若训练继续拉大这个差距到 4，奖励差 0.4，概率约 0.60。注意这里的“奖励”只有相对意义，绝对值没有校准含义。
+
+</Example>
+
+
+## 奖励模型的长度与风格偏置
+
+偏好数据里人类常偏好更长、更礼貌或格式更完整的回答，奖励模型会学到这些捷径而非内容质量。缓解方式包括：在偏好数据中做长度平衡，让配对回答的长度接近；对长度做回归控制；用多模板改写减少风格线索；以及在评估时报告奖励分数与长度的相关性。还要注意奖励模型在分布内好、分布外差：对训练数据未覆盖的任务类型，奖励分数不能直接当质量信号，需要人工抽检或换评估器。
+
+
+## 偏好数据的标注质量控制
+
+偏好标注需要明确标准与校准：给标注员书面定义、共同做一批样例、定期测一致性与漂移。对专业领域（代码、医疗、法律）需匹配领域背景的标注者。质量指标包括标注者间一致率、翻转样本比例、以及长度与格式和偏好的相关性。低质量或强偏好的数据会被奖励模型放大，最终表现为策略学会讨好而非正确。
+
+<Compare caption="RLHF 与 DPO 的差别">
+<CompareSide title="RLHF（在线）">
+
+显式奖励模型 + 在线采样 + 策略优化；能探索新回答、更适合复杂目标；但系统复杂、需要奖励模型、容易 reward hacking，成本高。
+
+</CompareSide>
+<CompareSide title="DPO（离线）">
+
+直接在偏好对上优化，无需 RM 与在线采样；简单、稳定、成本低；但受限于偏好数据分布，容易学到长度/风格偏差，缺乏探索。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个偏好学习的常见错误">
+1. **把偏好准确率当能力。** 模型可能学会讨好标注者的风格（长度、格式），而不是提升正确性；必须控制长度并做独立能力评估。
+2. **忽略参考模型与 β 的耦合。** 换参考模型或 β 会改变隐式奖励的尺度与最优解；不能把不同设置的 DPO 结果直接比较。
+3. **用同一批偏好数据训练与评估。** 偏好数据也会过拟合；必须留出独立的偏好对与能力评估。
+4. **假设偏好传递。** 真实偏好可能有循环或情境依赖；用单一标量奖励模型近似会丢失信息。
+</Warning>
+
+<Reflection>
+1. 从 KL 正则目标推导 DPO 时，哪一步用到了“$\pi^*$ 是全局最优”与“参考模型固定”？如果这两个假设不成立会怎样？
+2. 为什么 DPO 容易学到长度偏差？你会怎样在训练与评估中控制它？
+3. 如果偏好数据来自一个与当前策略差异很大的模型，DPO 会出现什么问题？
+</Reflection>
+
+<Exercise title="从零推导 DPO 并做一个数值检查" level="中级" time="40 分钟">
+1. 从 $\max_\pi \mathbb{E}[r]-\beta D_{\mathrm{KL}}(\pi\Vert\pi_{\text{ref}})$ 推导 $\pi^*$ 的闭式解；
+2. 把 $r$ 用 $\pi^*$ 表示，代入 Bradley–Terry 损失，得到 DPO 损失；
+3. 取三组不同的策略对数概率，手工计算 DPO 损失与梯度方向；
+4. 讨论：如果 $\pi_{\text{ref}}$ 换成另一个模型，损失会怎样变化？
+</Exercise>
+
+<FurtherReading>
+- [奖励建模](topic:core.posttrain.reward)：偏好数据、Bradley–Terry 与奖励模型。
+- [DPO](topic:core.posttrain.dpo)：DPO 推导、变体与在线偏好。
+- [后训练理论](topic:core.posttrain.theory)：偏好学习的假设与理论分析。
+- [Direct Preference Optimization](https://arxiv.org/abs/2305.18290)
+- [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155)
+</FurtherReading>

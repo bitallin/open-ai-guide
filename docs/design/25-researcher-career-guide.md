@@ -2,6 +2,8 @@
 
 [返回文档索引](../../README.md) · [岗位指南入口](../../src/pages/careers/index.astro) · [强化学习工程师指南设计](24-rl-career-guide.md)
 
+> 岗位指南（完整技术书）见 `/guides/researcher/`：10 篇 / 21 章 / 92 页，验收见 [guide-final-report.md](../careers/researcher/guide-final-report.md)。
+
 ## 目标
 
 岗位路径（`paths.json`）回答“学哪些主题”；职业指南回答“为什么学、按什么顺序学、学到什么程度、如何证明会用、不同知识如何共同解决专业问题”。本设计在七份指南之后，新增面向「大模型算法研究员」的第八份完整指南，继续复用 `src/lib/career-core.ts` 数据契约，并把 `researcher` 路径升级为覆盖全部职业主题的 5 个核心阶段、5 个进阶组与 2 个前沿组。

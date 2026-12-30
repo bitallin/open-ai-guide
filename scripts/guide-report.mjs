@@ -69,6 +69,14 @@ const CONFIG = {
     report: 'output/guide-report-rl.json',
     coverage: 'docs/careers/rl-engineer/guide-coverage.md',
   },
+  researcher: {
+    title: '大模型算法研究员',
+    model: 'src/data/careers/researcher-model.json',
+    interviewDir: 'src/data/careers/researcher-interview',
+    frontier: 'src/data/careers/researcher-frontier.json',
+    report: 'output/guide-report-researcher.json',
+    coverage: 'docs/careers/researcher/guide-coverage.md',
+  },
 }
 
 const argv = process.argv.slice(2)

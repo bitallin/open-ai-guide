@@ -1,0 +1,119 @@
+---
+title: 策略梯度、GAE 与信任域
+summary: LLM 的 RL 仍然遵循策略梯度的基本逻辑：基线降方差、GAE 调偏差—方差、PPO 裁剪或 KL 约束限制步长；区别在于动作是 token、状态是前缀、数据由模型自己产生。
+updated: 2026-12-30
+atoms:
+  - core.rl.foundations
+  - core.rl.policy-gradient
+  - core.rl.theory
+outcomes:
+  - 推导策略梯度、基线无偏性与 GAE 的偏差—方差关系
+  - 解释 PPO 裁剪、KL 惩罚与信任域各自约束的对象
+  - 写出组相对优势的计算，并说明组大小与标准差口径的影响
+---
+
+<Insight>
+LLM 的强化学习仍然是策略梯度：动作是 token，状态是前缀，奖励通常只在序列末尾出现。理解基线、GAE 与信任域这三个工具，就能看懂 PPO、GRPO 与它们的变体在优化什么、又在付出什么代价。
+</Insight>
+
+## 目标与策略梯度
+
+设策略为 $\pi_\theta$，一条轨迹 $\tau=(x, y_1,\dots,y_T)$ 的回报为 $R(\tau)$。目标是
+
+$$ J(\theta)=\mathbb{E}_{\tau\sim\pi_\theta}[R(\tau)] $$
+
+策略梯度定理给出
+
+$$ \nabla_\theta J(\theta)=\mathbb{E}_{\tau\sim\pi_\theta}\left[\sum_{t=1}^{T}\nabla_\theta\log\pi_\theta(y_t\mid x,y_{<t})\,\hat A_t\right] $$
+
+其中 $\hat A_t$ 是优势估计：在状态（前缀）$s_t$ 下采取动作 $y_t$ 比平均好多少。**减去一个不依赖动作的基线 $b(s_t)$ 不改变梯度的期望**（因为 $\mathbb{E}_{a\sim\pi}[\nabla\log\pi(a\mid s)b(s)]=0$），却能显著降低方差——这就是 baseline 的全部魔力。
+
+## GAE：偏差—方差的旋钮
+
+优势可以用采样回报估计，也可以用价值函数自举。广义优势估计（GAE）在两者之间插值：
+
+$$ \delta_t=r_t+\gamma V(s_{t+1})-V(s_t),\qquad \hat A_t=\sum_{l=0}^{T-t}(\gamma\lambda)^l\delta_{t+l} $$
+
+$\lambda=0$ 时只用一步 TD 误差，偏差大、方差小；$\lambda=1$ 时等于蒙特卡洛回报减基线，偏差小、方差大。LLM 的 RL 通常取 $\gamma=1$、$\lambda$ 在 0.95 附近，因为回报是序列级的、折扣意义有限。
+
+对 LLM，$V(s_t)$ 的估计本身是难点：状态是前缀，价值头需要在每个 token 上预测最终回报；如果奖励只在末尾，早期 token 的价值估计会很噪。GRPO 等方法干脆不用价值函数，用同一 prompt 的一组回答的平均回报作为基线，把问题变成“组内相对比较”。
+
+## 信任域、PPO 与 KL
+
+策略梯度的一个问题是步长：更新太大，策略会离开当前有效的区域，之后采到的数据质量下降，训练崩坏。信任域方法限制新旧策略的差异：
+
+- **TRPO**：约束平均 KL 不超过 $\delta$，用二阶近似求解；
+- **PPO**：用裁剪的重要性比率近似信任域：
+
+$$ \mathcal{L}^{\text{CLIP}}(\theta)=\mathbb{E}\left[\min\left(\rho_t\hat A_t,\ \mathrm{clip}(\rho_t,1-\epsilon,1+\epsilon)\hat A_t\right)\right] $$
+
+其中 $\rho_t=\pi_\theta(y_t\mid s_t)/\pi_{\text{old}}(y_t\mid s_t)$。当优势为正时，比率超过 $1+\epsilon$ 就不再给额外奖励；优势为负时，比率低于 $1-\epsilon$ 就截断。它约束的是**每个 token 的比率**，不是整个策略的 KL。
+
+- **KL 惩罚**（RLHF 常用）：在奖励中减去 $\beta\log(\pi_\theta/\pi_{\text{ref}})$，约束的是相对参考模型的偏离，而不是相对旧策略。
+
+三种约束的对象不同：TRPO/PPO 约束“这一步更新离旧策略多远”；KL 惩罚约束“当前策略离参考模型多远”。混淆它们会导致错误的超参直觉。
+
+## LLM 语境里的几个特殊问题
+
+1. **比率粒度**：token 级比率连乘会指数放大/缩小；序列级比率（如 GSPO）把整条回答作为一个动作，方差更小但分辨率更粗。
+2. **长度归一化**：按 token 平均还是按序列求和，会改变长回答的梯度权重；不少“长度膨胀”与此有关。
+3. **优势尺度**：组内标准化（除以标准差）会让不同难度的题梯度尺度不同；全对/全错组的优势为 0，不提供梯度。
+4. **离策略修正**：rollout 由旧策略生成、训练用新策略更新时，需要重要性采样；比率方差随长度增长，需要裁剪或信任域。
+
+
+## 常见推导错误
+
+第一，混淆回报与优势：带基线的策略梯度里基线不能依赖动作。第二，忽略重要性采样比率的截断会改变目标的实际含义，PPO 的 clip 是代理目标而非严格下界。第三，把按序列长度平均与按 token 归一化混用，导致长短回答权重不同。第四，用旧策略采样却按新策略的熵或 KL 计算。检查推导时先对齐目标函数、采样分布与梯度估计三者，再看实现中的 mask 与归一化。
+
+
+## 实现与推导的对照表
+
+把推导里的量与代码对上：对数概率、旧策略概率、优势、裁剪比率、KL 惩罚与掩码位置。常见 bug 包括用新策略概率算重要性比率、对 prompt token 也计算损失、把 padding 计入平均、以及优势归一化跨样本混算。写完实现后，用极小批次手工核对损失值与梯度方向，是成本最低的检查。
+
+<Compare caption="KL 约束与 PPO 裁剪">
+<CompareSide title="KL 惩罚 / 参考模型">
+
+约束当前策略相对**参考模型**（通常是 SFT 模型）的偏离；β 控制偏离强度；用于 RLHF 保持语言质量与多样性。
+
+</CompareSide>
+<CompareSide title="PPO 裁剪 / 信任域">
+
+约束当前策略相对**旧策略**（采样时的策略）的单步更新幅度；ε 控制每次更新的范围；用于稳定策略梯度。
+
+</CompareSide>
+</Compare>
+
+<Example title="一个 token 的比率裁剪算例（示意）">
+
+设某 token 的旧策略概率为 0.2，新策略概率为 0.4，则 $\rho=2$。取 $\epsilon=0.2$，裁剪区间为 $[0.8,1.2]$。若该 token 的优势为正，未裁剪目标为 $2\hat A$，裁剪后为 $1.2\hat A$，梯度被截断；若优势为负，则目标取 $\min(2\hat A, 1.2\hat A)=2\hat A$（因为负数乘大比率更负），此时不裁剪。这解释了 PPO 的非对称行为：它只阻止“朝有利方向走得太快”，不阻止“朝不利方向走得太快”。
+
+</Example>
+
+<Warning title="四个策略梯度实现中的常见错误">
+1. **忘记 stop-gradient。** 优势与价值目标应视为常数；如果梯度穿过它们，目标就不再是策略梯度。
+2. **混淆 KL 约束对象。** KL 到参考模型与 KL 到旧策略是两回事；β 与 ε 的直觉不能互换。
+3. **忽略长度归一化。** 按序列求和会让长回答获得更大梯度；按 token 平均又可能稀释长回答的信号，需要明确选择。
+4. **价值函数与策略不同步。** 在异步或旧数据训练中，价值估计可能严重滞后；这会引入偏差，必须监控。
+</Warning>
+
+<Reflection>
+1. 为什么减去一个不依赖动作的基线不改变策略梯度的期望？在 LLM 里什么量可以作为基线？
+2. GAE 的 $\lambda$ 如何影响偏差与方差？对序列级奖励的 LLM 任务，你会怎么选？
+3. PPO 裁剪与 KL 惩罚分别约束什么？如果一个训练长度不断膨胀，你会先检查哪一项？
+</Reflection>
+
+<Exercise title="手推策略梯度与 GAE" level="中级" time="45 分钟">
+在一个两状态、两动作的玩具 MDP 上：
+1. 写出策略梯度的期望形式，验证基线不改变期望；
+2. 计算 $\lambda=0$ 与 $\lambda=1$ 的 GAE，比较偏差与方差（用多次采样估计）；
+3. 实现一个 PPO 裁剪损失，画出不同优势符号下的梯度；
+4. 解释为什么全对或全错的组在 GRPO 中不提供梯度。
+</Exercise>
+
+<FurtherReading>
+- [强化学习基础](topic:core.rl.foundations)：MDP、值函数与策略梯度。
+- [策略梯度](topic:core.rl.policy-gradient)：基线、GAE 与方差。
+- [RL 理论](topic:core.rl.theory)：KL、信任域与稳定性。
+- [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347)
+- [High-Dimensional Continuous Control Using Generalized Advantage Estimation](https://arxiv.org/abs/1506.02438)
+</FurtherReading>

@@ -2,7 +2,7 @@
 
 评审入口：[README](../../README.md) · 维护契约：[CONTRIBUTING](../../CONTRIBUTING.md) · 内容规范：[src/content/guides/README.md](../../src/content/guides/README.md)
 
-更新于 2026-12-30 · 状态：通用系统完成，Agent Harness 工程师（10 篇 / 27 章 / 73 页）、Agent 应用工程师（10 篇 / 30 章 / 69 页）、Agent Infra 工程师（10 篇 / 23 章 / 80 页）、大模型预训练工程师（10 篇 / 22 章 / 86 页）、大模型数据工程师（10 篇 / 23 章 / 89 页）、大模型后训练工程师（10 篇 / 22 章 / 80 页）与强化学习工程师（10 篇 / 24 章 / 92 页）七本完整技术书上线
+更新于 2026-12-30 · 状态：通用系统完成，Agent Harness 工程师（10 篇 / 27 章 / 73 页）、Agent 应用工程师（10 篇 / 30 章 / 69 页）、Agent Infra 工程师（10 篇 / 23 章 / 80 页）、大模型预训练工程师（10 篇 / 22 章 / 86 页）、大模型数据工程师（10 篇 / 23 章 / 89 页）、大模型后训练工程师（10 篇 / 22 章 / 80 页）、强化学习工程师（10 篇 / 24 章 / 92 页）与大模型算法研究员（10 篇 / 21 章 / 92 页）八本完整技术书上线
 
 ## 1. 目标与问题
 
@@ -198,7 +198,7 @@ outcomes:
 | `src/pages/guides/[role]/index.astro` | 岗位落地页（已发布书籍 / 参考版） |
 | `src/pages/guides/[role]/[...page].astro` | 文章页静态生成与渲染 |
 | `src/styles/guide.css` | 独立 Guide 设计系统与响应式样式 |
-| `public/guides/harness-boundaries.svg`、`public/guides/pretraining-recipe.svg`、`public/guides/data-pipeline-atlas.svg`、`public/guides/posttrain-loop.svg`、`public/guides/rl-loop.svg` | 指南文章使用的自制示意图 |
+| `public/guides/harness-boundaries.svg`、`public/guides/pretraining-recipe.svg`、`public/guides/data-pipeline-atlas.svg`、`public/guides/posttrain-loop.svg`、`public/guides/rl-loop.svg`、`public/guides/researcher-loop.svg` | 指南文章使用的自制示意图 |
 | `scripts/guide-report.mjs` | 全书质量与覆盖报告（`--role` 选择书籍）：逐页统计、组件检查、能力/主题/面试/前沿覆盖映射、章节一致性门禁 |
 
 清理内容：移除了旧 `/careers/` 岗位聚合大屏页面（改为重定向）；保留旧参考页面及其 `CareerNav/CareerMeta` 等组件，为参考手册服务，并在其顶部加入新版指南入口。
@@ -206,6 +206,8 @@ outcomes:
 ## 9. 完整书内容与验收
 
 > 2026-12-30 增补：强化学习工程师技术书（10 篇 / 24 章 / 92 页，约 18.2 万汉字，54/54 能力、89/89 主题、36/36 面试题、10/10 前沿覆盖）已上线，七本书共用同一套 Guide 页面、组件、测试与报告机制。
+>
+> 2026-12-30 增补：大模型算法研究员技术书（10 篇 / 21 章 / 92 页，约 13.2 万汉字，57/57 能力、110/110 主题、36/36 面试题、10/10 前沿覆盖）已上线，八本书共用同一套 Guide 页面、组件、测试与报告机制。
 >
 > 2026-12-30 增补：大模型后训练工程师技术书（10 篇 / 22 章 / 80 页，157,692 汉字，49/49 能力、82/82 主题、36/36 面试题、10/10 前沿覆盖）已上线，自本书起共用同一套 Guide 页面、组件、测试与报告机制。
 >
@@ -332,18 +334,37 @@ outcomes:
 
 内容规模（`node scripts/guide-report.mjs --role rl-engineer --strict`）：92 页、正文 182,911 汉字（平均 1,988 字/页，约 709 分钟）；54 项能力 54/54、89 个职业主题 89/89、36 道面试题 36/36、10 个研究前沿 10/10 被页面 atoms 覆盖；结构问题 0、提示 0。详见 [docs/careers/rl-engineer/guide-final-report.md](../careers/rl-engineer/guide-final-report.md) 与 [docs/careers/rl-engineer/guide-plan.md](../careers/rl-engineer/guide-plan.md)。
 
-### 9.8 自动化与浏览器验收
+### 9.8 大模型算法研究员完整技术书（92 页）
 
-- `tests/guides.test.mjs`：manifest 完整性与损坏检测、frontmatter/原子校验、73/69/80/86/89/80/92 页章节结构、每页必需组件（Insight / Warning 或 Compare / Reflection / Exercise / FurtherReading）与 2+ outcomes、构建页面的 h1/目录/上下篇/无未渲染数学/组件计数、`catalog.json` 索引、`/careers/` 重定向。
+按逆向教学设计，从“把开放现象变成可证伪假设、预算匹配的实验与可复用结论”的终局能力反推为 10 篇 / 21 章 / 92 页，贯穿案例为 Vela Lab 的 Forge 研究平台、Lens 评估系统与 Trace 数据归因工具（Vela-7B/70B → Vela-R1 → Vela-M → Vela-A）：
+
+| 篇 | 核心内容 | 页数 | 能力 |
+| --- | --- | ---: | --- |
+| 1 入门 · 岗位认知 | 研究员职责边界、一天的工作、六次重心迁移、第一性原理、阅读地图 | 5 | 定位与边界 |
+| 2 基础 · 数学与测量语言 | 线性代数与高维几何、概率与集中不等式、信息论、优化、学习理论、因果与偏移、Transformer、算力显存、测量基础 | 9 | S0 |
+| 3 核心理论 · 架构、预训练与规模 | 架构理论、注意力与长上下文、MoE、扩散与并行解码、分词、预训练目标、Scaling Laws、外推与排名反转、数据配比、合成数据、mid-training、训练稳定性、数据归因 | 13 | S1 |
+| 4 关键技术 · 后训练、推理与对齐 | SFT、奖励建模与 DPO、RLHF 与 KL、后训练评估、CoT 与验证器、策略梯度与 GAE、RLVR 算法族、信用分配、测试时扩展、工具使用、离线/多智能体 RL、可扩展监督 | 12 | S2–S3 |
+| 5 理解与测量 · 可解释性与评估 | 探针与归因、SAE/电路、因果干预、训练动力学、安全审计、构念效度、涌现与生命周期、评估统计、LLM 裁判、污染、Agent/长上下文/多模态评估、安全评估、评估工程 | 13 | S4–S5 |
+| 6 研究实现 · 实验、统计与复现 | 可证伪假设、对照与因子设计、统计推断、预注册与台账、可复现平台、复现审计、算力预算 | 7 | S6 |
+| 7 高级进阶 · 研究科学、自动化与影响力 | 文献与证据分级、小规模外推、研究品味与项目组合、论文/模型卡/数据卡、伦理与诚信、研究到生产交接、自动研究系统、研究代理验证、AI for Science | 9 | S6–S7 |
+| 8 专家专题 · 前沿扩展与深水区 | 多模态统一表示、Agent 长时程、具身与生成、算法—系统协同、研究安全与 AI 控制、专家判断、负结果 | 7 | S7 |
+| 9 研究前沿 · 正在变化的问题 | 前沿地图与专题：数据与 Scaling、RL Scaling、测试时计算、评测元科学、机制可解释性规模化、监督与 AI Control、自动研究、合并与持续学习、数据归因与新架构 | 10 | F1–F10 |
+| 10 面试与综合挑战 | 面试地图、基础与推导、原理与场景、系统设计与追问、六个综合挑战、职业成长、研究写作 | 7 | 全能力 |
+
+内容规模（`node scripts/guide-report.mjs --role researcher --strict`）：92 页、正文 147,512 汉字（平均 1,603 字/页，约 486 分钟）；57 项能力 57/57、110 个职业主题 110/110、36 道面试题 36/36、10 个研究前沿 10/10 被页面 atoms 覆盖；结构问题 0、提示 0。详见 [docs/careers/researcher/guide-final-report.md](../careers/researcher/guide-final-report.md) 与 [docs/careers/researcher/guide-plan.md](../careers/researcher/guide-plan.md)。
+
+### 9.9 自动化与浏览器验收
+
+- `tests/guides.test.mjs`：manifest 完整性与损坏检测、frontmatter/原子校验、73/69/80/86/89/80/92/92 页章节结构、每页必需组件（Insight / Warning 或 Compare / Reflection / Exercise / FurtherReading）与 2+ outcomes、构建页面的 h1/目录/上下篇/无未渲染数学/组件计数、`catalog.json` 索引、`/careers/` 重定向。
 - `scripts/guide-report.mjs`：逐页统计、AtomRef/Term 原子校验、站内链接校验、40 能力覆盖、10 前沿覆盖；`--strict` 作为收紧门禁。
 - `tests/catalog.test.mjs`：全站内部链接与锚点在根路径和项目路径下解析；Pagefind 页数、公式与代码、目录链接可达；JS 初始预算。
 - `tests/career*.test.mjs`：旧参考页面继续完整构建（不再要求旧 `/careers/` 聚合页）。
-- `tests/browser.mjs`：指南库、七本书的落地页/文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；73/69/80/86/89/80/92 页目录读数与进度总数；原有学习记录、路径、参考页回归继续执行。
+- `tests/browser.mjs`：指南库、八本书的落地页/文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；73/69/80/86/89/80/92/92 页目录读数与进度总数；原有学习记录、路径、参考页回归继续执行。
 - 视觉检查：1440px 桌面浅/深色、390×844 移动端浅/深色（截图保存在忽略目录 `output/playwright/guides/`）。
 
 ## 10. 已知边界与后续
 
-1. Agent Harness（73 页）、Agent 应用（69 页）、Agent Infra（80 页）、大模型预训练（86 页）、大模型数据工程（89 页）、大模型后训练工程（80 页）与强化学习工程（92 页）已完成完整技术书；其余 9 个岗位仍为「本书正在编写」参考版落地页，正文按同一规范与逆向设计流程后续编写。
+1. Agent Harness（73 页）、Agent 应用（69 页）、Agent Infra（80 页）、大模型预训练（86 页）、大模型数据工程（89 页）、大模型后训练工程（80 页）、强化学习工程（92 页）与大模型算法研究员（92 页）已完成完整技术书；其余 8 个岗位仍为「本书正在编写」参考版落地页，正文按同一规范与逆向设计流程后续编写。
 2. 阅读进度保存在浏览器本地，不跨设备同步；继续沿用导出/导入 JSON 方案。
 3. 代码复制由 Expressive Code 提供，在非安全上下文自动回退 `execCommand('copy')`；Mermaid 依赖浏览器端渲染，禁用 JS 时仍保留源码文本可读（容器可见），渲染后的 SVG 自动补充 `role="img"` 与基于图类型/图注的 `aria-label`。
 4. 后续可为每本书增加术语索引页、能力与章节映射视图、以及基于 Pagefind 的“本书内搜索”；不改变现有内容模型。

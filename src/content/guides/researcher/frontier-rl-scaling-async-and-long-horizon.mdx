@@ -1,0 +1,104 @@
+---
+title: 前沿二：RL Scaling、异步/解耦 RL 与长时程训练
+summary: RL 从对齐微调变成推理与 Agent 能力的核心训练范式后，规模、异步、时程与 rollout 预算如何决定收益与稳定性仍在快速演化。
+updated: 2026-12-30
+atoms:
+  - core.rl.theory
+  - core.rl.policy-opt
+  - core.rl.agentic
+  - sys.train.parallel
+  - sys.inf.reasoning
+outcomes:
+  - 描述 RL scaling 的主要变量与已知标度关系
+  - 解释异步/解耦 RL 带来的滞后、数值与策略陈旧问题
+  - 设计一个长时程 RL scaling 实验并标注主要风险
+---
+
+<Insight>
+RL 从“对齐微调”变成推理与 Agent 能力的核心训练范式后，规模不再只由模型参数决定：rollout 预算、时程、环境与验证器、异步与滞后都进入缩放方程。当前最活跃的问题是：RL 的收益如何随这些变量缩放，以及它是扩展能力上限还是只重新加权已有能力。
+</Insight>
+
+## 正在变化的三条线
+
+**第一，RL scaling。** 随着模型、训练算力、rollout 数量与任务时程增加，RL 的收益如何变化？与预训练不同，RL 的数据由策略生成，验证器与环境的覆盖会限制上限；pass@k、多样性与 OOD 表现可能给出与 pass@1 不同的结论。
+
+**第二，异步/解耦 RL。** 当 rollout 比训练慢一个数量级，训练器与推理引擎必须解耦；异步带来的滞后、陈旧样本与 off-policy 修正成为系统与算法的共同问题。滞后控制、权重同步、部分 rollout 与 rollout 调度决定了吞吐与稳定性的平衡。
+
+**第三，长时程与 Agentic RL。** 多轮工具调用、环境交互与稀疏终局奖励让信用分配、探索与训练稳定性同时变难。环境规模化（数量、保真度、任务多样性）与验证器质量成为瓶颈，而不仅仅是算法变体。
+
+## 证据到了哪一档
+
+主流证据包括：RLVR 在数学/代码上的稳定收益、GRPO 及变体的公开配方、异步训练框架的工程报告。试点证据包括：跨规模 RL scaling 的受控实验、长时程 Agentic RL 的稳定训练、pass@k 与多样性视角下的能力边界研究。争议集中在：
+
+- RL 提升是**能力激发**（elicitation）还是**能力扩展**？不同任务、模型与评估口径下答案可能不同。
+- 长时程 RL 的收益能否用更多短任务数据替代？
+- 异步与 off-policy 修正的理论边界在哪里？速度与无偏性的最优权衡是什么？
+
+## 研究设计建议
+
+1. **预算匹配**：比较 RL 方法时固定模型、rollout 预算、训练 token 与环境；报告 pass@1、pass@k、长度、熵与 OOD。
+2. **分解变量**：区分模型规模、rollout 数量、任务时程、验证器质量与算法变体；至少做两个规模的交互。
+3. **系统与算法联合**：异步带来的滞后与数值不一致会影响算法结论；需要把系统指标纳入实验设计。
+4. **能力强度的判据**：定义可检验的“能力扩展”判据（例如在基座完全失败的任务族上提升、OOD 迁移、pass@k 不下降）。
+
+
+## 读一篇 RL scaling 论文时看什么
+
+至少检查六项：（1）模型规模、rollout 预算、训练 token 与任务时程是否同时变化，能否分离各自贡献；（2）评估是否包含 pass@1、pass@k、长度、熵与 OOD；（3）基座能力是否被测量，以区分 elicitation 与扩展；（4）系统是否引入异步或滞后，是否报告 staleness 与修正方式；（5）验证器与环境的覆盖与审计；（6）预算是否匹配，是否报告多种子与区间。缺三项以上时，把结论当作“同分布信号”，不要直接写进配方。
+
+
+## 异步 RL 的复现要点
+
+异步训练把 rollout 生成与参数更新解耦，采样策略可能是旧版本，因此复现时必须记录 staleness（rollout 用的是多少步之前的策略）、rollout 长度分布和过滤规则（如丢弃被截断的样本）。不同论文的“异步”可能指生成与训练流水线并行，也可能指权重同步周期不同；比较曲线前先确认横轴是环境步数、生成 token 还是梯度步，并统一奖励归一化方式。小规模复现时固定这些量，否则变慢或变快都可能只是 staleness 与过滤口径的差异。
+
+
+## 规模与算法的交互
+
+在小模型上调好的 RL 配方（KL 系数、学习率、batch、裁剪范围）未必能直接放大：随着训练变长，熵下降与奖励饱和的方式会变。比较算法时应报告调参预算是否对等，并在至少两个规模上验证排序。若只在单一规模上比较，所谓某算法更好可能只是该规模下的超参更合适。
+
+<Compare caption="Elicitation vs Capability Expansion">
+<CompareSide title="能力激发（elicitation）">
+
+RL 提高基座已有正确解被采样到的概率，使 pass@1 上升；但 pass@k 上限、OOD 与多样性可能不变，主要是采样分布的重新加权。
+
+</CompareSide>
+<CompareSide title="能力扩展（capability expansion）">
+
+RL 让模型在基座完全无法解决的任务族上取得进展，或在 OOD 与长时程上出现可迁移提升；需要独立任务族、pass@k 与机制证据支持。
+
+</CompareSide>
+</Compare>
+
+<Example title="一次 RL scaling 实验（示意）">
+
+固定 7B 基座与数学+代码任务，改变 rollout 预算（每 prompt 4/16/64）与训练步数，在 held-out、OOD 与 pass@k 上评估。结果：pass@1 随预算提升，但 pass@64 基本不变；OOD 提升主要出现在与训练题型相近的子集。结论：当前设置下更像 elicitation + 近域泛化；要声称能力扩展，需要设计基座完全失败的新任务族与更强 OOD 检验。
+
+</Example>
+
+<Warning title="四个 RL Scaling 的误读">
+1. **只看 pass@1。** pass@1 提升可能只是重加权；必须同时看 pass@k 与多样性。
+2. **忽略 rollout 预算。** 不同方法的比较可能在不等采样预算下进行；需要匹配 per-prompt 预算或总算力。
+3. **把异步当免费加速。** 滞后与陈旧样本会改变梯度；需要报告 staleness 与修正方式。
+4. **把长时程当更多短任务。** 长时程需要状态、记忆与信用分配；短任务拼接不能替代。
+</Warning>
+
+<Reflection>
+1. 你会用什么实验区分 RL 的 elicitation 与能力扩展？最少需要几个任务族？
+2. 异步 RL 的滞后如何影响梯度？你会监控哪些指标？
+3. 如果 rollout 预算增加 16 倍，你预期 pass@1 与 pass@k 如何变化？为什么？
+</Reflection>
+
+<Exercise title="设计一个跨规模 RL Scaling 实验" level="进阶" time="45 分钟">
+1. 选两个模型规模、两种 rollout 预算、两种任务时程；
+2. 固定验证器、环境与评估，写出 2×2×2 设计与预算；
+3. 定义 elicitation/扩展判据与统计方法；
+4. 写出最可能让结论翻转的三个因素与检查方式。
+</Exercise>
+
+<FurtherReading>
+- [RL 理论](topic:core.rl.theory)：方差、稳定性与缩放。
+- [策略优化算法族](topic:core.rl.policy-opt)：GRPO 与变体。
+- [Agentic RL](topic:core.rl.agentic)：长时程与多轮。
+- [推理系统](topic:sys.inf.reasoning)：rollout 与推理成本。
+- [DeepSeek-R1](https://arxiv.org/abs/2501.12948)
+</FurtherReading>

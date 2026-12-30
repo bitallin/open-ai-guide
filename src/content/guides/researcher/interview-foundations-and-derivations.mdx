@@ -1,0 +1,129 @@
+---
+title: 基础与推导题：Scaling、DPO、Adam 与 pass@k
+summary: 推导题考察能否从定义走到结论并说明假设：Scaling 最优配比、DPO、Adam 偏差修正、pass@k 与评估样本量是最常见的五个推导。
+updated: 2026-12-30
+atoms:
+  - core.pretrain.scaling
+  - core.posttrain.dpo
+  - fnd.ml.optimization
+  - ev.eval.stats
+outcomes:
+  - 独立完成 Scaling 最优配比与 DPO 损失的推导
+  - 写出 Adam 临界批大小与 pass@k 无偏估计的推导
+  - 在推导中明确每一步的假设、符号与适用边界
+---
+
+<Insight>
+推导题考察的不是记忆，而是能否从定义走到结论并说明假设：Scaling 最优配比、DPO、Adam 偏差修正、pass@k、BPB 与评估样本量是最常见的六个推导。每一步都要知道它用了什么假设、在什么边界下失效。
+</Insight>
+
+## 基础题：六个核心概念
+
+基础题（F01–F06）通常围绕：
+
+1. **可证伪假设、对照与混杂**：研究问题如何定义？对照如何匹配？混杂如何识别？
+2. **Scaling Laws**：Kaplan 与 Chinchilla 的结论与差异；计算最优意味着什么。
+3. **Transformer 基础**：注意力、位置编码、残差、归一化的作用与代价。
+4. **学习理论与泛化**：PAC、Rademacher、双下降与隐式正则各解释什么。
+5. **优化基础**：SGD、Adam/AdamW、临界批大小与学习率。
+6. **后训练基础**：SFT、RLHF、DPO 与 RLVR 的目标、数据与失效。
+
+基础题的高分回答不是定义背诵，而是**定义 + 一个反例 + 一个边界**。例如回答“DPO”时，能说出它利用 KL 正则最优解的闭式表达、假设偏好数据覆盖目标分布，并给出离策略偏移的反例。
+
+## 六个核心推导
+
+### D1 Scaling 的计算最优配比
+
+从 $L(N,D)=E+A/N^{\alpha}+B/D^{\beta}$ 与 $C\approx6ND$ 出发，在固定 $C$ 下最小化 $L$。用拉格朗日乘子可得 $N^*\propto C^{\beta/(\alpha+\beta)}$、$D^*\propto C^{\alpha/(\alpha+\beta)}$。检查：当 $\alpha=\beta$ 时参数与数据等比例增长；算力翻倍时损失按 $C^{-\alpha\beta/(\alpha+\beta)}$ 下降。
+
+### D2 从 KL 正则 RLHF 推导 DPO
+
+对固定 $x$，最优策略 $\pi^*(y\mid x)\propto\pi_{\text{ref}}(y\mid x)\exp(r(x,y)/\beta)$；整理得 $r=\beta\log(\pi^*/\pi_{\text{ref}})+\beta\log Z(x)$。代入 Bradley–Terry 负对数似然，$Z(x)$ 相消，得 DPO 损失。关键假设：闭式最优、偏好数据来自目标策略附近的分布、参考模型固定。
+
+### D3 pass@k 的无偏估计
+
+从 $n$ 个采样中 $c$ 个正确，估计“至少一个正确”的概率：
+
+$$ \widehat{\text{pass@}k}=1-\frac{\binom{n-c}{k}}{\binom{n}{k}} $$
+
+若 $k=n$，退化为 $1-\mathbf{1}[c=0]$。推导用组合计数：所有 $k$ 子集等可能，全部选错的概率为 $\binom{n-c}{k}/\binom{n}{k}$。
+
+### D4 Adam 偏差修正与临界批大小
+
+Adam 一阶动量 $m_t=(1-\beta_1)\sum_{i=1}^t\beta_1^{t-i}g_i$，初始 $m_0=0$ 导致 $\mathbb{E}[m_t]=(1-\beta_1^t)\mathbb{E}[g]$，故除以 $1-\beta_1^t$ 修正；二阶同理。临界批大小来自梯度噪声尺度 $G=\mathrm{tr}(\Sigma)/\lVert\nabla L\rVert^2$：批量小于 $G$ 时可线性放大学习率，超过后收益递减。
+
+### D5 交叉熵、困惑度与 bits-per-byte
+
+总交叉熵 $H_{\text{tot}}=-\sum_t\log q(x_t)$（nats）；困惑度 $\mathrm{PPL}=\exp(H_{\text{tot}}/T)$；bits-per-byte $\mathrm{BPB}=H_{\text{tot}}/(N_{\text{bytes}}\ln2)$。跨分词器比较必须用 BPB 或固定分词器。
+
+### D6 配对样本量与 McNemar
+
+配对二值结果看 $b$（处理对对照错）与 $c$（处理错对照对）。McNemar $\chi^2=(b-c)^2/(b+c)$；样本量近似 $n\approx(z_{1-\alpha/2}+z_{1-\beta})^2\pi_d/\Delta^2$，其中 $\pi_d$ 为不一致率。注意 $b,c$ 小用精确检验，聚类需 bootstrap。
+
+## 答题结构：定义—假设—推导—检查—边界
+
+推导题建议按五步写：
+
+1. **定义**：写出目标、符号与已知条件；
+2. **假设**：明确用到哪些假设（独立性、可实现性、闭式最优等）；
+3. **推导**：每一步写清依据，不跳关键代数；
+4. **检查**：取极限或特殊值（如 $\beta\to\infty$、$k=n$、$\alpha=\beta$）验证公式；
+5. **边界**：说明结论在什么条件下失效，或需要什么额外证据。
+
+## 时间分配与书写
+
+推导题通常 10–15 分钟。建议的时间分配是：读题与澄清 1–2 分钟（确认要推的结论、符号与假设），推导 6–8 分钟，检查与边界 2–3 分钟。书写时先写“我要证明/推出什么”，再列假设，再逐步推导；每一步只做一件事，并在关键等式旁注明依据（如“对 $N$ 求导并令其为零”“代入 $D=C/(6N)$”）。如果中途卡住，不要沉默：说出你卡在哪一步、尝试过什么、需要什么提示；面试官通常更看重思路与诚实，而不是完美的答案。最后用一句话总结结论与适用条件，避免“推完就停”。
+
+
+## 推导题的常见追问
+
+面试官常在推导后继续问三类问题：**假设检查**（如果参考模型换成另一个会怎样？如果偏好数据不覆盖目标策略呢？）；**极限检查**（β 趋于 0 或无穷、k 等于 n、α 等于 β 时公式变成什么？）；**实现差异**（理论公式与工程实现的 token 级近似差在哪？）。回答时先复述问题与符号，说明在哪个假设下结论成立，再给边界。例如 pass@k 的无偏性依赖“从同一分布独立采样 $n$ 条”，如果多次采样来自不同温度或不同模型，就不能直接套用。
+
+
+## 白板推导的评分点
+
+面试官看推导时关注：假设是否写全、符号是否定义、每一步是否可检验、是否检查边界情况（如温度趋零、KL 权重为零）、是否能把公式与实现对上。卡住时说出已知与未知，比沉默更有效。得到结果后主动给一个数值小例子或量级检验，并指出该推导在什么假设下失效，通常比多写两页代数更能体现理解。
+
+<Compare caption="背公式 vs 会推导">
+<CompareSide title="背公式">
+
+能写出 $\widehat{\text{pass@}k}$ 或 DPO 损失，但被问“为什么 $Z(x)$ 会消掉”“$\beta$ 变大策略会怎样”时答不上来。
+
+</CompareSide>
+<CompareSide title="会推导">
+
+能从定义与假设推出公式，能用极限检查，能说出每个符号的物理意义与失效条件；换一个变体也能推。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个推导题常见失分点">
+1. **跳过假设。** 不说明独立性、可实现性、闭式最优等假设，推导看似正确但条件不清。
+2. **符号混乱。** 参考策略、旧策略、行为策略混用；KL 方向写反。
+3. **不做极限检查。** 例如 $\beta\to\infty$ 应退回参考模型；$k=n$ 的 pass@k 应只反映是否至少一个正确。
+4. **把近似当恒等。** token 级 KL、重要性采样、pass@k 的无偏性各有条件；需要说明近似误差。
+</Warning>
+
+<Reflection>
+1. 不看答案，你能独立推出 Scaling 最优配比与 DPO 损失吗？卡在哪一步？
+2. pass@k 的估计为什么是无偏的？如果多次采样来自同一 prompt，方差如何计算？
+3. Adam 去掉偏差修正会怎样？临界批大小对学习率调度意味着什么？
+</Reflection>
+
+<Exercise title="白纸手推六个核心推导" level="中级" time="50 分钟">
+不看资料，限时完成：
+1. Scaling 最优配比与算力缩放指数；
+2. KL 正则 RLHF 到 DPO；
+3. pass@k 无偏估计与 $k=n$ 的退化；
+4. Adam 偏差修正；5. BPB 与困惑度换算；6. 配对样本量近似。
+每个推导写出三条假设与一个极限检查。
+</Exercise>
+
+<FurtherReading>
+- [预训练 Scaling](topic:core.pretrain.scaling)：Scaling Laws 与计算最优。
+- [DPO 理论](topic:core.posttrain.dpo)：偏好优化推导。
+- [优化基础](topic:fnd.ml.optimization)：SGD、Adam 与临界批大小。
+- [评估统计](topic:ev.eval.stats)：配对检验与样本量。
+- [Training Compute-Optimal Large Language Models](https://arxiv.org/abs/2203.15556)
+- [Direct Preference Optimization](https://arxiv.org/abs/2305.18290)
+</FurtherReading>
