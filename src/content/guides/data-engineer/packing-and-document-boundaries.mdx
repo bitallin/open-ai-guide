@@ -1,0 +1,151 @@
+---
+title: 打包、文档边界与长度策略
+summary: 如何用 packing 提高 token 利用率，同时用文档边界掩码、位置重置与损失掩码保证训练目标不被跨文档注意力污染。
+updated: 2026-12-30
+atoms:
+  - core.pretrain.batch
+  - core.pretrain.objective
+  - sys.train.data
+outcomes:
+  - 计算 padding 与 packing 的长度效率，并解释跨文档注意力的错误来源
+  - 设计文档边界掩码、位置重置与损失掩码，写出最小打包算法
+  - 制定长文档截断、分块与序列长度课程的策略与验证测试
+---
+
+<Insight>
+打包（packing）把多条短文档首尾相接成定长序列，把序列利用率从 20% 左右提高到接近 100%；但它同时制造了一个隐蔽的正确性风险：**如果不阻断跨文档注意力、不重置位置 id、不屏蔽 pad 损失，loss 仍然会下降，模型学到的却是并不存在的长程依赖。**
+</Insight>
+
+## 先算一笔账：padding 浪费了多少
+
+设序列长度 $S=4096$ token，文档平均长度 $L=900$ token。若每条文档单独 pad 到 $S$：
+
+$$\eta_{\text{pad}} = \frac{L}{S} \approx \frac{900}{4096} \approx 22\%$$
+
+也就是说约 78% 的位置是 padding，算力与显存几乎白花。打包让相邻文档共享一个序列，只在整个打包序列末尾留少量 padding，利用率通常可超过 98%；同样 1B token 的有效训练信号，未打包需要约 4.5 倍的计算量（教学示意）。
+
+## 拼接之后必须同时处理三件事
+
+把文档 A、B、C 拼进同一条长度为 $S$ 的序列后，只有三处都正确，打包才是“无损”的：
+
+1. **注意力掩码**：构造块对角（block-diagonal）因果掩码，位置 $i$ 只能看到同一文档内位于它之前的 token；否则后一篇文档会 attend 到前一篇，句子边界失去意义。
+2. **位置编码**：每个文档内部的位置 id 从 0 重新开始（或在 RoPE 实现中重置旋转位置），不能跨文档连续递增；否则第二篇文档一开始就带着“我在第 2500 个位置”的错误偏移。
+3. **损失掩码**：padding 位置不计入交叉熵；文档边界处的 EOS/BOS 是否计入损失、第一条文档的首 token 是否缺少上下文，都必须在 schema 中明确。
+
+<Compare caption="两种打包方式">
+<CompareSide title="只拼 token，不设边界">
+
+实现简单、速度快；但文档间可以互相注意，位置连续；短文档拼得越多，训练信号越偏离真实语言建模目标，且线上推理时模型从未见过这种上下文长度。
+
+</CompareSide>
+<CompareSide title="带边界的 packing">
+
+为每个 token 附带 `doc_id`（或段 id）与重置后的 `position_id`，注意力按段隔离；数据量统计仍按全局 token，训练信号与逐文档训练一致，代价是掩码构造与内核支持稍复杂。
+
+</CompareSide>
+</Compare>
+
+## 最小打包算法：输出 token、文档 id 与位置 id
+
+```python
+def pack_documents(docs, seq_len, eos_id, pad_id):
+    """贪心打包；docs: list[list[int]]，产出每行的 tokens/doc_ids/positions/loss_mask。"""
+    rows = []
+    cur = {"tokens": [], "doc_ids": [], "positions": []}
+
+    def flush():
+        nonlocal cur
+        n = len(cur["tokens"])
+        pad = seq_len - n
+        rows.append({
+            "tokens": cur["tokens"] + [pad_id] * pad,
+            "doc_ids": cur["doc_ids"] + [-1] * pad,   # -1 表示 padding
+            "positions": cur["positions"] + [0] * pad,
+            "loss_mask": [1] * n + [0] * pad,
+        })
+        cur = {"tokens": [], "doc_ids": [], "positions": []}
+
+    for doc_id, doc in enumerate(docs):
+        step = seq_len - 1                            # 每个块预留 1 个 EOS
+        chunks = [doc[i:i + step] for i in range(0, len(doc), step)] or [[]]
+        for ch in chunks:
+            need = len(ch) + 1
+            if cur["tokens"] and len(cur["tokens"]) + need > seq_len:
+                flush()
+            cur["tokens"] += ch + [eos_id]
+            cur["doc_ids"] += [doc_id] * need
+            cur["positions"] += list(range(need))     # 每块位置从 0 开始
+            if len(cur["tokens"]) == seq_len:
+                flush()
+    if cur["tokens"]:
+        flush()
+    return rows
+```
+
+注意力层需要把 `doc_ids` 转成 `[S, S]` 的布尔掩码：`allow[i, j] = (j <= i) and (doc_id[i] == doc_id[j]) and (doc_id[i] != -1)`，再与因果掩码取交集。
+
+<Disclosure title="为什么 FIM 与长文档会改变打包策略" hint="进阶">
+对于代码填充（Fill-in-the-Middle）任务，一条文档本身会被拆成前缀/中间/后缀三段并重排；此时“文档边界”要扩展成“样本边界”，位置 id 与掩码必须在重排后的样本上重新生成。长文档则有两种处理：按 $S$ 连续切块（保留文档 id、位置从 0 重算）或使用带重叠的滑窗。前者可能让某一块缺少前文，后者引入重复 token；选择取决于训练目标与评估方式，必须写进数据配方。
+</Disclosure>
+
+## 截断、分块与序列长度课程
+
+- **短文档**：直接打包；保留文档内完整的 EOS，不要用 pad 充当分隔符。
+- **长文档**：优先保留完整段落；按 $S$ 切块时每块独立计算位置 id，避免把同一文档的后半段当作“位置 5000”的 continuation；若目标是长程推理，则用重叠窗口或专用长上下文样本。
+- **截断策略**：在预处理阶段就固定“头部保留/尾部丢弃”或“按段落抽样”，不要留给训练时的随机 `truncate`，否则同一数据版本在不同 epoch 行为不同。
+- **序列长度课程**：先在较短上下文训练再升到 8K、32K 时，必须重新生成打包结果与掩码；不能只把旧序列原地拼长。
+
+<Example title="打包效率与混入长度的一笔账">
+假设 1 亿篇文档，平均 700 token，序列长度 4096。不打包时每条样本需要 4096 个位置，共 $10^8$ 条样本，有效 token 约 $7\times10^{10}$，效率约 $700/4096 \approx 17\%$。打包后每条序列平均容纳约 5.8 篇文档，padding 低于 2%，训练同样数量的有效 token 只需约 1,700 万条序列。若个别文档长达 10 万 token，采用连续切块会产生约 25 块；每块的 `positions` 都必须从 0 开始，且 `doc_id` 保持一致，便于血统回溯到原文档。
+</Example>
+
+## 验证打包正确性的四个测试
+
+打包错误往往不会让 loss 异常，因此必须有单元测试与对比实验：
+
+1. **掩码测试**：构造含两篇文档的序列，断言第二篇首 token 对第一篇所有 token 的注意力权重为 0。
+2. **位置测试**：断言每篇文档内位置从 0 单调递增，文档切换处回到 0；padding 位置不参与损失。
+3. **一致性测试**：在相同模型与相同数据顺序下，比较“带边界打包”与“逐文档训练”在 100 步后的平均损失，差值应在数值误差范围内。
+4. **恢复测试**：从检查点恢复后，继续消费的 `(doc_id, position)` 序列与不中断运行一致。
+
+<Warning title="四个真实事故的高频来源">
+
+1. **只做了文档 id 掩码，却忘了重置位置**：模型看到第二篇文档从位置 2,048 开始，长程位置分布被系统性地破坏。
+2. **用 pad 或 EOS 当作唯一分隔符**：EOS 不能替代注意力掩码；同一序列中相邻文档仍然互相可见。
+3. **padding 计入损失**：交叉熵被大量 pad 位置稀释，且模型学会预测 pad，验证损失看起来更平滑却更差。
+4. **切换序列长度只改了配置**：旧分片的 `positions` 与掩码仍是按 2048 生成的，升到 4096 后边界全部错位。
+
+</Warning>
+
+## 记住这一页
+
+- **打包提升的是位置利用率**，不会自动带来更好的训练信号；三件套（掩码、位置、损失）缺一不可。
+- 打包结果必须带上 `doc_ids` 与 `positions`，并作为数据 schema 的一部分版本化。
+- 超长文档的切块、截断与序列长度课程属于**数据配方决策**，需要消融与回归测试。
+- 下一页转向数据形态的另一半：预训练、SFT 与 RL 数据的 schema 与加载契约。
+
+<Reflection>
+1. 文档平均长 700、序列长 4096 时，打包把序列利用率提高了大约多少？为什么这不等于训练效率提高了同倍数？
+2. 如果只重置 `positions` 而不构造文档边界掩码，模型会学到什么错误依赖？如何用注意力探针发现问题？
+3. 长上下文训练时，为什么不能简单把同一篇文档连续切块后把位置接着往后数？
+
+</Reflection>
+
+<Exercise title="写一个打包器并验证边界" level="中级" time="45 分钟">
+给定 6 篇文档（长度分别约 300、1500、5000、800、9000、1200 token）、序列长度 2048，实现或描述：
+
+- 你的切块与贪心打包策略，以及每个数据块的位置 id 与 `doc_id`；
+- 文档边界掩码的构造方式，写出 `allow[i, j]` 表达式；
+- 至少三个单元测试（跨文档注意力、位置重置、pad 损失）；
+- 如果要把序列长度从 2048 升到 4096，需要重算哪些字段、重跑哪些验证？
+
+</Exercise>
+
+<FurtherReading>
+- [训练样本组织](topic:core.pretrain.batch)：打包、批与样本边界。
+- [预训练理论基础与目标](topic:core.pretrain.objective)：下一 token 目标与损失。
+- [数据预处理与加载系统](topic:sys.train.data)：分片、打包与加载器。
+- [Efficient Sequence Packing without Cross-contamination: Accelerating Large Language Models without Impacting Performance](https://arxiv.org/abs/2107.02027)：序列打包中的跨样本污染问题。
+- [The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale](https://arxiv.org/abs/2406.17557)：大规模数据管线的工程实践。
+- [Dolma: an Open Corpus of Three Trillion Tokens for Language Model Pretraining Research](https://arxiv.org/abs/2402.00159)：开放语料的处理与打包流程。
+</FurtherReading>

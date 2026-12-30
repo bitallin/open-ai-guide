@@ -1,0 +1,194 @@
+---
+title: 预训练、后训练数据 schema 与加载契约
+summary: 从 token 分片到 SFT 多轮、偏好对与 RL 轨迹：字段、格式、损失掩码、校验规则与版本化，把“数据能读”变成“训练语义不变”。
+updated: 2026-12-30
+atoms:
+  - sys.train.data
+  - core.posttrain.sft
+  - core.posttrain.reward
+  - ev.res.repro
+outcomes:
+  - 为预训练、SFT、偏好与 RL 轨迹分别写出字段完整的 schema
+  - 说明损失掩码、chat template 与截断策略如何改变训练目标
+  - 设计 schema 校验、版本迁移与加载契约的回归测试
+---
+
+<Insight>
+Schema 是数据与训练之间的接口契约：**字段缺失、顺序含糊、特殊 token 不一致或损失掩码错误，都不会让程序报错，却会静默改变训练目标。** 一份“可训练”的数据必须能回答：每个字段是什么、哪些位置计入损失、按什么模板拼接、如何截断、用哪个版本校验。
+</Insight>
+
+## 数据形态的光谱
+
+| 格式 | 典型用途 | 优点 | 代价 |
+| --- | --- | --- | --- |
+| token 分片 + 索引 | 预训练 | 读取最快、支持打包与随机访问 | 不可读、与分词器版本强绑定 |
+| JSONL | SFT/偏好/轨迹、小中型数据 | 人可读、易 diff、易抽样审计 | 冗余大、解析慢、无内嵌 schema |
+| Parquet / Arrow | 大规模结构化数据与中间产物 | 列式压缩、列裁剪、类型与统计 | 不适合超长变长文本的直接流式拼接 |
+| WebDataset（tar 分片） | 图文、音视频等多模态 | 顺序流式读、样本与二进制打包在一起 | 随机访问弱、依赖分片设计 |
+
+格式选择服务于**读取模式**：预训练关心顺序吞吐与打包，后训练关心字段完整与可审计，多模态关心二进制载荷与解码成本。
+
+## 预训练：token 分片与索引
+
+预训练数据的最小可用契约是“token 数组 + 文档边界 + 版本信息”。常见做法是把 token 写入二进制分片，同时用 manifest/索引记录元数据：
+
+```json
+{
+  "schema_version": "pretrain.v1",
+  "shard_id": "web-en-00042",
+  "tokens_uri": "s3://atlas/shards/web-en-00042.u16",
+  "dtype": "uint16",
+  "num_tokens": 268435456,
+  "doc_offsets_uri": "s3://atlas/shards/web-en-00042.offsets.i32",
+  "tokenizer_hash": "b7f1c0d4",
+  "source": "atlas-web-snapshot-2026-09",
+  "license_bucket": "crawl-permitted",
+  "split": "train",
+  "sha256": "9e1c...c07a"
+}
+```
+
+索引记录每条文档的起止 token 位置（或长度），打包器据此切分并在边界插入 EOS、生成 `doc_ids` 与 `positions`。任何字段变化——尤其是 `dtype`、`tokenizer_hash` 与文档边界编码方式——都要提升 `schema_version`，拒绝旧加载器误读。
+
+## SFT：多轮对话、工具调用与损失掩码
+
+SFT 数据的核心不是“一段文本”，而是**消息序列与谁应该被学习**。每条样本至少包含稳定的 `id`、`messages`、数据来源与版本。多轮与工具调用的最小示例如下：
+
+```json
+{
+  "id": "sft-0001842",
+  "schema_version": "sft.v2",
+  "messages": [
+    {"role": "system", "content": "你是代码助手，只回答与代码相关的问题。"},
+    {"role": "user", "content": "把这段循环改成向量化写法。"},
+    {"role": "assistant", "content": "", "tool_calls": [
+      {"id": "call_1", "name": "run_python", "arguments": "{\"code\": \"...\"}"}
+    ]},
+    {"role": "tool", "tool_call_id": "call_1", "content": "OK"},
+    {"role": "assistant", "content": "改写如下：..."}
+  ],
+  "loss_mask": [0, 0, 0, 0, 0, 1],
+  "source": "expert-demo-batch-07",
+  "created_at": "2026-10-12",
+  "license": "internal-authorized"
+}
+```
+
+这里 `loss_mask` 标记哪些消息计入损失：通常只在 assistant 的目标回复上训练，system、user 与 tool 返回不训练（或按配方决定）。如果省略这一字段，加载器把整段对话都算损失，模型就会学习复述用户输入与工具输出——训练曲线很漂亮，行为却变差。
+
+<Warning title="SFT 数据最常见的四个 schema 陷阱">
+
+1. **对话模板与训练模板不一致**：数据里是自定义角色标签，训练时换成另一个 chat template，模型看到的分布完全不同。
+2. **丢失 loss_mask 或错误对齐**：多轮样本中掩码长度与 token 序列错位，导致训练到错误位置。
+3. **截断破坏结构**：按字符截断把 assistant 回复截到一半，或把最后一条 tool 消息截掉，样本语义不完整。
+4. **把评测集对话混入训练数据**：必须在 schema 层带 `split` 与 `source` 字段，并在入库时做污染检查。
+
+</Warning>
+
+## 偏好对与 RL 轨迹
+
+偏好数据（preference）的最小契约是同一提示下的成对或成组回答及偏好标签；RL 数据则记录一次完整交互的轨迹与奖励来源：
+
+```json
+{
+  "id": "pref-000512",
+  "schema_version": "pref.v1",
+  "prompt_id": "p-8271",
+  "prompt_messages": [{"role": "user", "content": "解释前缀和与差分数组的区别。"}],
+  "responses": [
+    {"id": "r1", "content": "...", "model": "atlas-sft-v2", "score": 5, "rationale": "定义准确、给出复杂度"},
+    {"id": "r2", "content": "...", "model": "atlas-sft-v2", "score": 2, "rationale": "混淆了适用场景"}
+  ],
+  "chosen_id": "r1",
+  "rejected_id": "r2",
+  "annotator": {"type": "human", "batch": "b-2026-10", "guideline_version": "pref-guideline-v3"},
+  "split": "train"
+}
+```
+
+RL 轨迹需要额外的环境与可验证字段：`task_id`、`environment_version`、`seed`、`actions`、`observations`、`final_state`、`reward`、`verifier_version`、`trace_hash`。没有环境版本与验证器版本的轨迹无法复现，也无法判断奖励是否来自真正的成功。偏好与 RL 数据还要带上**标注指南版本**与**评分理由**，否则后续无法定位质量事故的原因。
+
+## 加载契约：从字段到训练语义
+
+同一个 schema 在不同加载器里可能有不同语义。加载契约必须明确写清：
+
+- **模板**：消息如何拼接为 token；chat template 的版本与特殊 token；
+- **损失掩码**：由字段推导还是显式给出；assistant-only 还是包含工具调用；
+- **截断**：按 token 数、按轮次，还是整条丢弃；截断后是否保留末尾回复；
+- **打包**：SFT 是否打包、是否阻断跨样本注意力（与预训练边界规则一致）；
+- **去打乱与分桶**：按长度分桶减少 padding，还是均匀混合；
+- **版本**：schema 版本、模板版本、分词器哈希、数据集版本四位一体。
+
+```python
+REQUIRED = {"sft.v2": ["id", "messages", "loss_mask", "source"]}
+
+def validate_sft(record):
+    missing = [k for k in REQUIRED["sft.v2"] if k not in record]
+    if missing:
+        raise ValueError(f"missing fields: {missing}")
+    msgs = record["messages"]
+    assert msgs and all(m["role"] in {"system", "user", "assistant", "tool"} for m in msgs)
+    assert len(record["loss_mask"]) == len(msgs), "mask must align to messages"
+    assert any(m == 1 for m in record["loss_mask"]), "no trained target"
+    return True
+```
+
+<Example title="一次静默事故：掩码对齐错位">
+某次 SFT 升级引入了带 `tool_calls` 的消息，但掩码仍按“消息条数”分配，而加载器把 `tool_calls` 拆成了额外 token 段。结果 assistant 的工具调用片段被当成上下文不计算损失，最终模型学会了在工具结果后直接给结论、却不会自己发起调用。离线 loss 只下降了一点，直到评测时工具调用率从 78% 降到 12% 才被发现。修复方式是把掩码从“消息级”改成“token 级”，并在 schema 校验中断言 token 级掩码长度等于序列长度。
+</Example>
+
+## 版本、迁移与回归测试
+
+- **显式 schema_version**：不同版本并存时，加载器必须按版本分派，不允许猜测；
+- **迁移脚本**：字段改名或新增掩码时，写出确定性的迁移与抽样对照（旧版加载语义下是否等价）；
+- **契约测试**：对每条样本做结构校验、边界断言与至少 1% 的人工抽检；对训练数据再跑一次 `loss_mask` 与 token 对齐测试；
+- **发布记录**：数据卡中记录 schema 版本、模板哈希与已知兼容性问题。
+
+<Compare caption="两种数据交付方式">
+<CompareSide title="只交数据文件">
+
+附一份 README 说明字段；下游各自写解析器。模板、掩码和截断在不同实现里逐渐分叉，问题只能在下游指标上暴露。
+
+</CompareSide>
+<CompareSide title="数据 + schema + 加载契约">
+
+数据、schema、模板、掩码规则与校验脚本一起版本化；下游按契约加载，变更走迁移与回归测试。
+
+</CompareSide>
+</Compare>
+
+## 记住这一页
+
+- 预训练关心 **token、边界与版本**；SFT/偏好/RL 关心 **消息结构、损失掩码、标注与环境版本**。
+- schema 必须显式版本化，并由**校验脚本与契约测试**守护；字段缺失比程序崩溃更危险。
+- 加载契约决定“同一份数据被训练成什么”，是数据工程师与训练工程师最关键的接口。
+- 下一页看这些后训练数据如何被规模化生产与验证。
+
+<Reflection>
+1. 为什么 SFT 数据必须显式给出或确定性推导 `loss_mask`？省略它会造成什么行为偏差？
+2. 偏好数据里为什么要记录标注指南版本与评分理由，而不只是 `chosen`/`rejected`？
+3. 如果 schema 新增了一个字段但旧加载器会忽略它，你会如何设计版本升级策略避免静默错误？
+
+</Reflection>
+
+<Exercise title="为一个工具调用 SFT 任务写 schema" level="中级" time="35 分钟">
+为一个“多轮工具调用”SFT 数据集写出：
+
+- JSON schema 或字段表（至少包含 id、messages、loss_mask、source、split、schema_version、template_hash）；
+- 3 条校验规则与对应的错误样例；
+- 截断与打包策略（如何避免截掉最后的 assistant 回复）；
+- 一次从 v1（无工具调用）到 v2（含工具调用）的迁移与回归测试计划。
+
+</Exercise>
+
+<FurtherReading>
+- [数据预处理与加载系统](topic:sys.train.data)：分片、解析与加载器。
+- [训练样本组织](topic:core.pretrain.batch)：打包与批组织。
+- [监督微调与指令数据](topic:core.posttrain.sft)：SFT 数据与训练目标。
+- [奖励建模与偏好数据](topic:core.posttrain.reward)：偏好对与奖励信号。
+- [可复现性与实验管理](topic:ev.res.repro)：版本、manifest 与回归测试。
+- [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155)：指令跟随数据的收集与训练。
+- [Direct Preference Optimization: Your Language Model is Secretly a Reward Model](https://arxiv.org/abs/2305.18290)：偏好对数据的使用方式。
+- [Tulu 3: Pushing Frontiers in Open Language Model Post-Training](https://arxiv.org/abs/2411.15124)：开放后训练数据配方与可复现流程。
+- [The Stack: 3 TB of permissively licensed source code](https://arxiv.org/abs/2211.15533)：代码语料的许可与元数据实践。
+</FurtherReading>

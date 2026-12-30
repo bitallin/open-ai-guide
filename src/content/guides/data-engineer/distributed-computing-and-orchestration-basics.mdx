@@ -1,0 +1,124 @@
+---
+title: 分布式执行、作业编排与数据流
+summary: 把单机数据管线扩展为可重试、可观测、可扩展的分布式作业：分区、shuffle、数据倾斜、DAG 编排、幂等重试与资源成本手算。
+updated: 2026-12-30
+atoms:
+  - fnd.eng.networks
+  - fnd.eng.os
+  - sys.train.data
+  - sys.train.efficiency
+outcomes:
+  - 画出 map、shuffle、reduce 的数据移动并定位倾斜
+  - 为多阶段管线设计幂等 DAG、检查点与重试策略
+  - 用 worker 吞吐、并行度与单价估算作业时间与成本
+---
+
+<Insight>
+分布式数据处理的难点不是“把任务分到多台机器”，而是控制**分区、数据移动与失败重试**带来的不确定性。一个任务“重试成功”不等于“结果一致”：如果写入不是幂等的，重试只会悄悄制造重复。
+</Insight>
+
+## 并行模型：map、filter 与 shuffle
+
+数据算子基本分三类。**map / filter** 每条记录独立处理，天然并行，吞吐随 worker 近似线性增长；**shuffle** 需要按 key 把数据重新分发到不同分区——按文档哈希去重、按语言分桶、按 URL 聚合都属于这一类，数据要穿过网络并落盘交换；**reduce / aggregate** 在分区内汇总。
+
+集群里真正的瓶颈常常是 shuffle 而不是 CPU。可以用一个粗公式先估体积：shuffle 字节 ≈ 中间记录数 × 每条平均字节 × 放大倍数（序列化、候选对扩张、副本）。比如去重阶段产出 20 亿候选对、每对 200 字节，就是 400GB 需要重排；在 10 GB/s 的聚合网络带宽下，理想只要 40 秒，但加上倾斜与溢写，实际常是数分钟。**先算 shuffle 体积，再决定分区键和是否本地预聚合。**
+
+## 数据倾斜与尾延迟
+
+<Term term="数据倾斜" def="少数分区或 key 承载了远高于平均的数据量，导致多数 worker 空闲、少数 worker 拖长整个作业。" /> 来源于 Zipf 分布、热门域名、公共模板或语言不平衡。设想 1,000 个分区中，一个热门域占了 40% 的文档：处理它的分区工作量是平均的 400 倍，整个作业的墙钟时间由这个最慢分区决定，而不是总算力。
+
+缓解手段按代价从低到高排列：**本地预聚合**（map-side combine）先把同一 key 的记录压成部分结果；**加盐拆分**（salting）给热 key 加随机后缀拆成 16 个桶，再做第二次聚合；把超大文件切成可并行块；对极端 key 单独开一条处理路径。监控上除了平均吞吐，必须看**分区运行时长的 p50 与 p99** 以及最慢分区的输入量——平均值会把倾斜完全藏起来。
+
+## 工具谱系：它们在解决什么
+
+| 工具 | 执行模型 | 擅长 | 需要警惕 |
+| --- | --- | --- | --- |
+| Apache Spark | JVM 上的 DataFrame/SQL 与成熟 shuffle | 大规模 join、聚合、去重，调优经验丰富 | JVM 内存与序列化开销，逐样本 Python UDF 成本高 |
+| Ray / Ray Data | Python 原生 task/actor，流式数据管线 | 混合 CPU/GPU、模型推理打分、弹性调度 | 需要自行处理对象存储、背压与调试 |
+| Data-Juicer | 面向 LLM 语料的算子库与配方 | 快速组合过滤、去重、改写算子做原型 | 万亿规模要接入分布式执行器与自研算子 |
+| Datatrove | 文档级 stage 管线（reader/extractor/filter/writer） | 网页语料抽取、过滤、去重与本地/Slurm 执行 | 需要自建大规模调度、监控与回填 |
+
+<Compare caption="同一段去重逻辑的两种落点">
+<CompareSide title="Spark DataFrame">
+
+适合把候选对按 key 聚合、统计簇大小、输出“保留/删除”映射表。SQL 可读、生态成熟，但抽取与模型打分通常要写成 UDF 或放到上游。
+
+</CompareSide>
+<CompareSide title="Ray / Python 管线">
+
+适合“读文档 → 模型打分 → 过滤 → 写分片”的流式组合，模型可在同一作业里批量推理；代价是重试、内存背压与对象存储要自己接好。
+
+</CompareSide>
+</Compare>
+
+## DAG、幂等与失败处理
+
+把每个 stage 写成**纯函数**：输入是不可变的数据引用，输出由 `(stage, code_version, params, input_hash, partition)` 唯一确定。编排器只负责依赖、重试与状态记录，不允许 stage 内部原地修改输入。
+
+```yaml
+stages:
+  - id: extract
+    inputs: [raw/warc]
+    outputs: [work/extracted]
+    retries: 3
+  - id: quality
+    needs: [extract]
+    outputs: [work/filtered]
+  - id: dedup
+    needs: [quality]
+    outputs: [work/deduped]
+  - id: publish
+    needs: [dedup]
+    outputs: [datasets/atlas-d1-web]
+```
+
+<Term term="幂等重试" def="同一任务或阶段被重复执行任意次，最终结果与执行一次相同。" /> 的实现靠“写临时分区 → 校验 → 原子提交 manifest”两阶段写入：分区路径包含内容哈希或确定性 run id，失败重试既不覆盖旧版本，也不追加重复行。对无法幂等的外部动作（通知、计费接口），单独记录 attempt 并用去重键。超时、指数退避加抖动、最大重试次数与死信表应当是默认配置，而不是出事后的补丁。
+
+## 资源与成本手算
+
+<Example title="一趟 10B 文档过滤作业要多久、多少钱">
+规则过滤阶段假设单 worker 吞吐 20,000 文档/分钟（教学示意），总工作量约 $10^{10}/2\times10^{4}=5\times10^{5}$ worker-分钟，即 8,333 worker-小时。用 400 个 worker，理想耗时约 21 小时；按 0.08 美元/worker-小时计约 667 美元。若 shuffle 放大 50%、倾斜让最慢分区多耗 30%，应按约 35 小时、1,000 美元量级做预算。
+
+如果同一批文档还要过 LLM 质量打分：1 亿条 × 每条 1,500 token = $1.5\times10^{11}$ token；按每百万输入 token 0.15 美元计，单次打分约 22,500 美元，比规则过滤贵两个数量级。所以永远把便宜的规则过滤、长度过滤与精确去重放在昂贵模型打分之前。
+</Example>
+
+<Tip>
+任何新 DAG 上线前，先用 0.1% 的数据跑通全流程，记录每阶段吞吐、shuffle 体积、最慢分区与单位成本。这个样本会同时暴露倾斜、格式错误与预算误判。
+</Tip>
+
+<Warning title="四个分布式反模式">
+
+1. **重试非幂等写入**：追加模式加自动重试等于重复数据；必须使用原子提交或去重键。
+2. **只盯平均吞吐**：平均值掩盖倾斜与尾延迟，容量规划要看 p95、p99 与最慢分区。
+3. **原地修改分区**：失败后无法判断半成品是否完整，也无法回滚；永远先写新分区再切换。
+4. **重试风暴**：下游故障时所有 worker 同时重试造成雪崩；需要退避、抖动与重试预算。
+
+</Warning>
+
+<Reflection>
+1. 为什么去重作业的 shuffle 体积往往比原始输入还大？你会如何先做本地预聚合把它压下去？
+2. 一个 1,000 分区的作业 p50 只有 4 分钟、p99 却要 70 分钟。请列出三种可能原因与各自的验证方法。
+3. 为什么“规则过滤 → 模型打分 → 再过滤”的顺序比“先模型打分”更经济？请用通过率与单位成本算一笔账。
+
+</Reflection>
+
+<Exercise title="设计一条可重试的分布式 DAG" level="中级" time="30 分钟">
+Atlas D1 要新增一个“网页抽取质量分类器”阶段。给定 10B 原始文档，抽取后剩 6B，每条分类器推理约 4ms（批量后折合 1ms/条），机器 64 核、每小时 1.2 美元。
+
+- 画出包含 extract、classify、filter、dedup、publish 的 DAG 与依赖关系；
+- 估算 classify 阶段的 CPU 小时与费用，并判断瓶颈在 CPU、I/O 还是 shuffle；
+- 写出幂等写入方案与失败重试策略，包括死信表字段。
+
+</Exercise>
+
+<FurtherReading>
+- [网络、数据库与分布式基础](topic:fnd.eng.networks)：分区、通信与分布式系统基础。
+- [操作系统、内存与并发](topic:fnd.eng.os)：进程、内存与 I/O 的并发行为。
+- [数据预处理与加载系统](topic:sys.train.data)：数据管线的阶段与接口。
+- [吞吐、MFU 与成本](topic:sys.train.efficiency)：算力、吞吐与单位成本。
+- [Apache Spark Documentation](https://spark.apache.org/docs/latest/)：Spark 的执行模型与调优文档。
+- [Ray Data Documentation](https://docs.ray.io/en/latest/data/data.html)：Ray 上的流式数据管线。
+- [Data-Juicer: A One-Stop Data Processing System for Large Language Models](https://arxiv.org/abs/2309.02033)：面向 LLM 的数据处理算子与配方。
+- [Datatrove: large-scale data processing for LLM training corpora](https://github.com/huggingface/datatrove)：文档级大规模语料处理管线。
+- [Temporal Documentation](https://docs.temporal.io/)：持久化工作流与重试编排。
+</FurtherReading>

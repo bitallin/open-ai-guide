@@ -1,0 +1,190 @@
+---
+title: 集成蓝图：组装 Atlas D1 数据管线
+summary: 把六个数据原语拼成端到端管线：架构与阶段契约、配置 schema、幂等执行、原子发布、SLAs 与端到端验收清单。
+updated: 2026-12-30
+atoms:
+  - sys.train.data
+  - core.pretrain.sources
+  - core.pretrain.quality
+  - ev.res.repro
+  - sys.train.efficiency
+outcomes:
+  - 画出 Atlas D1 从原始数据到发布版本的阶段、产物与证据流
+  - 写出一份带门禁、SLA 与幂等键的管线配置
+  - 按验收清单判断管线是否可以交给训练团队使用
+---
+
+<Insight>
+单个原语只有在拼成**端到端、阶段契约清晰、幂等可回填、带门禁与证据**的管线之后，才成为数据资产。Atlas D1 蓝图把抽取规范化、去重质量、污染审计、分词打包、消融实验与 manifest 血统六个组件连成一条 10T 原始 → 2T 有效 token 的可复现生产线。
+</Insight>
+
+## 架构与数据流
+
+```mermaid
+flowchart LR
+  RAW["原始区 raw/<br/>WARC · PDF · 代码仓库"] --> CFG["数据契约与配置<br/>版本 · 门禁 · SLA"]
+  CFG --> S1["① 抽取与规范化<br/>build-extraction"]
+  S1 --> S2["② 去重与质量过滤<br/>build-dedup-quality"]
+  S2 --> S3["③ 污染检测与去污染<br/>build-contamination-audit"]
+  S3 --> S4["④ 分词 · 分片 · 打包<br/>build-tokenizer-packing"]
+  S4 --> S5["⑤ manifest · 数据卡 · 血统<br/>build-lineage"]
+  S5 --> REL["发布区 release/d1.x"]
+  S1 --> OBS["可观测 · 抽样审计 · 成本"]
+  S2 --> OBS
+  S3 --> OBS
+  S4 --> OBS
+  REL --> TR["训练 / 后训练 / RL 消费"]
+  TR --> FB["事故与反馈"]
+  FB --> BF["受影响闭包 → 幂等回填"]
+  BF --> S1
+  S2 -.-> LAB["配比与消融实验台<br/>build-mixture-lab（离线）"]
+```
+
+配比与消融实验台是**离线旁路**：它消费发布区的版本化分片，产出配比建议，但不直接修改主数据流。任何进入主流的配比变化都要回到契约与配置，经过同样的门禁与发布流程。
+
+## 阶段契约
+
+| 阶段 | 输入 | 输出 | 幂等键 | 失败语义 | 门禁 |
+| --- | --- | --- | --- | --- | --- |
+| 抽取规范化 | raw manifest + norm 配置 | 规范化文档分片 + 丢弃原因 | 输入哈希 + 配置哈希 | 单文档失败进死信，不阻塞分片 | 丢弃率与 `extract_empty` 在阈值内 |
+| 去重质量 | 规范化分片 | 保留文档 + 重复簇 + 质量原因 | 同上 | 候选验证失败则该对保留并告警 | 质量保留率、抽样误杀率 |
+| 去污染 | 去重后分片 + 基准版本 | 去污染分片 + 审计报告 | 同上 | 检测失败则阻断发布 | 残余命中率低于阈值 |
+| 分词打包 | 去污染分片 + 分词器哈希 | token 分片 + 文档边界 + 打包配置 | 同上 | 校验和失败隔离分片并重跑 | token 账本与漏斗一致 |
+| manifest/数据卡 | 全部阶段产物 | manifest、数据卡、血统边 | 内容哈希 | 哈希不一致即失败 | 字段完整、可追溯 |
+| 发布 | 候选版本 + 审计证据 | 发布区版本 + Go/No-Go 记录 | 版本号 | 任一门禁失败即拒绝 | 端到端验收通过 |
+
+## 配置 schema
+
+```yaml
+pipeline: atlas-d1-web
+version: d1.2.0
+owner: data-platform
+source_manifest: s3://atlas/raw/web-2026-12/manifest.json
+stages:
+  - name: extract
+    impl: extract-norm@norm-v1
+    shards: 4096
+    params: {min_chars: 200, norm_form: NFKC, lang_min_conf: 0.65}
+  - name: dedup_quality
+    impl: minhash-quality@v3
+    params: {shingle_k: 5, num_perm: 128, bands: 16, rows: 8,
+             verify_jaccard: 0.8, quality_threshold: 0.35}
+  - name: decontaminate
+    impl: ngram-audit@v2
+    params: {n: 13, threshold: 0.5,
+             benchmarks: [atlas-eval-math@2026-11, atlas-eval-code@2026-12]}
+  - name: tokenize_pack
+    impl: bpe-pack@v1
+    params: {tokenizer: atlas-bpe-32k, seq_len: 4096, pad_id: 0}
+gates:
+  max_drop_rate: {extract: 0.45, quality: 0.75}
+  max_contamination_hit: 0.001
+  min_audit_agreement: 0.90
+sla:
+  tokens_per_day: 50_000_000_000
+  batch_p95_minutes: 90
+  max_cost_per_million_tokens_cny: 1.50
+```
+
+## 幂等执行与原子发布
+
+每个阶段只依赖“输入内容哈希 + 配置 + 代码 commit”，因此重试、扩缩容与回填都只改变调度，不改变结果。
+
+```python
+from dataclasses import dataclass
+import hashlib, json
+
+def canonical_json(obj) -> bytes:
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True,
+                      separators=(",", ":")).encode("utf-8")
+
+@dataclass(frozen=True)
+class StageSpec:
+    name: str
+    impl: str
+    params: dict
+    inputs: tuple[str, ...]
+
+def stage_key(spec: StageSpec, input_hashes: list[str], code_commit: str) -> str:
+    payload = {"name": spec.name, "impl": spec.impl, "params": spec.params,
+               "inputs": sorted(input_hashes), "code": code_commit}
+    return hashlib.sha256(canonical_json(payload)).hexdigest()[:16]
+
+def run_stage(spec: StageSpec, input_hashes: list[str], code_commit: str,
+              store: dict, compute) -> dict:
+    key = stage_key(spec, input_hashes, code_commit)
+    if key in store:                          # 重试或重复调度：直接复用
+        return store[key]
+    result = compute(spec, input_hashes)      # 写临时目录 → 校验 → 原子改名
+    store[key] = result
+    return result
+```
+
+发布动作遵守“临时写、校验和、原子替换、旧版保留”：输出先写到 `release/d1.2.0.tmp/`，校验 manifest 与抽样测试通过后再原子改名；上一版本在约定保留期内可读可校验。单文档级错误进入死信队列并带原文与原因，阶段级错误按同一幂等键重试，**绝不覆盖原始区**。
+
+<Example title="D1 的吞吐、存储与成本账（教学示意）">
+10T 原始 token 对应约 40TB 文本。假设 256 个处理 worker 的有效吞吐为每 worker 2 MB/s，则总吞吐 512 MB/s，单次全量约 $40\times10^{12} / (512\times10^{6}) \approx 78{,}000$ 秒，约 21.7 小时。产出 2T token 用 uint32 存储约占 $2\times10^{12}\times4 = 8$ TB（压缩前）。按 SLA 每天 500 亿 token，完成 2T 需要 40 天；按 1.4 元/百万有效 token 计，总处理成本约 280 万元。任何一个阶段保留率或吞吐偏离，都会直接改写这张账。
+</Example>
+
+## 端到端验收清单
+
+| 验收项 | 判定方式 | 通过标准（D1 教学示意） |
+| --- | --- | --- |
+| 漏斗守恒 | 输入文档数对比保留数加各原因丢弃数 | 差值小于 0.01% |
+| 可复现 | 独立环境重跑 1% 分片 | manifest 哈希与计数一致 |
+| 去重审计 | 植入重复对与抽样复核 | 复核后召回不低于约定下限 |
+| 质量审计 | 分层抽检保留与被删样本 | 误杀率在可接受区间，原因齐全 |
+| 污染审计 | 全部基准逐题重审 | 残余命中率不高于门槛 |
+| 数据卡 | 字段与数值自动生成 | 来源、许可、分布、局限齐全 |
+| 成本与 SLA | 与预算表对比 | 单位 token 成本与 P95 批次时长达标 |
+| 回滚演练 | 切回上一版本并抽样验证 | 10 分钟内可完成切换与校验 |
+
+<Warning title="管线集成的六个反模式">
+
+1. **阶段读上游数据库的“最新状态”**：重跑结果随上游变化而漂移；阶段只能读版本化的 manifest。
+2. **没有丢弃原因的漏斗**：输入与输出对不上时只能全量排查。
+3. **重试直接追加写**：同一分片重试两次就出现重复记录；必须内容寻址或原子替换。
+4. **门禁放在训练之后**：训练已经烧了两周算力，才发现数据没通过审计。
+5. **把配比实验直接接进主数据流**：实验性的混合没有经过发布门禁，事故无法回滚。
+6. **只保留最终 token 数**：没有 manifest、数据卡与审计证据，下游无法验收也无法复现。
+
+</Warning>
+
+<Quote source="Atlas 数据平台原则">
+
+主数据流只接受内容寻址、幂等、可回滚的变更；实验留在旁路，证据随版本发布。
+
+</Quote>
+
+## 交付给训练团队之前
+
+把 D1 版本交付给预训练团队时，交接包至少包含：发布区路径与 manifest、数据卡、漏斗与保留率报告、去重与质量审计摘要、污染审计报告、消融结论、已知局限与回滚步骤。训练侧的验收不是“文件读得进来”，而是“用一个固定批次还原出同一批 token 与同一条数据顺序”。做到这一点，管线才算真正上线。
+
+<Reflection>
+1. 为什么阶段契约中的幂等键要包含“代码 commit”，而不仅仅是输入哈希与配置？
+2. 如果质量阶段的重跑结果与上次不完全一致，你会如何判断是代码、参数、输入还是非确定性导致的？
+3. 端到端验收清单中，哪一项最常被跳过？跳过它会在什么场景下造成最大代价？
+
+</Reflection>
+
+<Exercise title="写一份 D1 发布验收报告" level="高级" time="90 分钟">
+基于前六页的实现，为一套小规模端到端管线（可用 1% 数据）写发布验收报告：
+
+- 画出实际的数据流与阶段契约，标注每个阶段的输入/输出哈希；
+- 填写本页验收清单的八项，给出命令、输出摘要与结论；
+- 故意制造一次失败（例如改坏规范化版本或截断一个分片），记录门禁如何拦截；
+- 写出交付包清单与回滚步骤，并估算单位有效 token 成本。
+
+</Exercise>
+
+<FurtherReading>
+- [训练数据预处理与加载系统](topic:sys.train.data)：管线、分片与加载。
+- [数据来源与分布](topic:core.pretrain.sources)：来源与许可契约。
+- [数据清洗与质量控制](topic:core.pretrain.quality)：过滤与质量门禁。
+- [可复现性与实验管理](topic:ev.res.repro)：版本、哈希与重跑。
+- [吞吐、MFU 与成本](topic:sys.train.efficiency)：数据管线的吞吐与成本模型。
+- [Datatrove: large-scale data processing for LLM training corpora](https://github.com/huggingface/datatrove)：大规模语料管线实现。
+- [Data-Juicer: A One-Stop Data Processing System for Large Language Models](https://arxiv.org/abs/2309.02033)：数据算子系统与编排。
+- [The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale](https://arxiv.org/abs/2406.17557)：端到端数据配方的公开实践。
+- [The Turing Way: A handbook for reproducible, ethical and collaborative data science](https://the-turing-way.netlify.app/)：可复现数据科学实践手册。
+</FurtherReading>

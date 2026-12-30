@@ -2,6 +2,8 @@
 
 [返回文档索引](../../README.md) · [岗位指南入口](../../src/pages/careers/index.astro) · [Agent Infra 指南设计](21-agent-infra-career-guide.md)
 
+> 在线阅读主线：2026-12-29 起，该岗位指南已重构为 10 篇 / 23 章 / 89 页的完整技术书，见 [Guide 系统设计 34](34-guide-system.md) 与 `src/content/guides/data-engineer/`；本文件描述的参考手册（能力模型、知识树、面试、前沿）继续作为 Reference 层保留。
+
 ## 目标
 
 岗位路径（`paths.json`）回答“学哪些主题”；职业指南回答“为什么学、按什么顺序学、学到什么程度、如何证明会用、不同知识如何共同解决专业问题”。本设计在预训练、Agent 应用、Agent Harness 与 Agent Infra 四份指南之后，新增面向「大模型数据工程师」的第五份完整指南（后续第六份后训练指南见 [23 号文档](23-posttrain-career-guide.md)），继续复用 `src/lib/career-core.ts` 数据契约，并把 `data` 路径升级为覆盖全部职业主题的 6 个核心阶段路径。

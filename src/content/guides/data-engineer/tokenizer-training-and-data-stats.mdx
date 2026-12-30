@@ -1,0 +1,159 @@
+---
+title: 分词器与数据统计口径
+summary: 分词器如何决定 token 口径、压缩率、预算与多语言公平：从 BPE/Unigram 到 fertility、重分词成本与版本化统计。
+updated: 2026-12-30
+atoms:
+  - core.token.algorithms
+  - core.token.vocab
+  - core.token.eval
+outcomes:
+  - 解释 BPE、Unigram 与 byte-level 分词器的差异及词表大小取舍
+  - 用 fertility、bytes/token 换算不同分词器下的数据规模与训练预算
+  - 设计分词器训练、评估、版本化与重分词的流程
+---
+
+<Insight>
+分词器决定 token 的边界，也就决定了**数据量怎么统计、训练预算怎么算、模型为每种语言付出多少 token 税**。它不是“预处理里的一个库调用”，而是数据配方的一部分：分词器版本必须与数据分片、manifest、检查点一起冻结和版本化。
+</Insight>
+
+## 为什么分词器是一种数据口径
+
+同一条文本，用不同分词器会得到不同的 token 序列长度。数据团队说“我有 2T token”，真正的含义是“在某个分词器版本下，有 2T 个 token 单元”。训练目标、批大小、学习率日程与成本估算都建立在这个单位上，因此统计口径至少要同时记录：
+
+- **分词器文件与哈希**（词表、合并规则或模型、特殊 token、规范化规则）；
+- **规范化设置**（是否做 NFKC、是否处理大小写或空白、是否 byte fallback）；
+- **token 类型**（`uint16` 还是 `uint32`，是否包含 BOS/EOS，packing 如何加入边界 token）。
+
+缺少这些信息，“token 数”无法跨项目比较，也无法复现。
+
+## BPE、Unigram 与 byte-level：三条常见路线
+
+三种路线都解决“无限词表与未登录词”问题，差别在于如何选择子词单元。
+
+| 路线 | 核心机制 | 优点 | 代价 |
+| --- | --- | --- | --- |
+| BPE | 从字符或字节开始，反复合并最高频相邻对，直到达到词表大小 | 实现简单、压缩率稳定；GPT 系列与多数开源模型采用 | 合并顺序贪心，对语料分布敏感；多语言切分可能不均衡 |
+| Unigram | 从大候选词表出发，用语言模型似然剪枝到目标大小；推理时可采样多种切分 | 概率化、可做子词正则化；SentencePiece 常用 | 训练更复杂；切分可能不如 BPE 稳定 |
+| byte-level BPE | 以 UTF-8 字节为基本单元，再学习合并 | 永不出现 OOV；对未见过语言与符号鲁棒 | 非拉丁文字可能需要更多合并；序列更长 |
+
+<Disclosure title="BPE 训练的最小伪代码" hint="10 行看懂合并过程">
+```python
+from collections import Counter
+
+def learn_bpe(words, vocab_size, base_vocab):
+    """words: 已按词切分的符号列表，如 [["l","o","w","</w>"], ...]"""
+    vocab = list(base_vocab)
+    while len(vocab) < vocab_size:
+        pairs = Counter((a, b) for w in words for a, b in zip(w, w[1:]))
+        (a, b), _ = pairs.most_common(1)[0]
+        merged = a + b
+        vocab.append(merged)
+        new_words = []
+        for w in words:
+            out, i = [], 0
+            while i < len(w):
+                if i + 1 < len(w) and w[i] == a and w[i + 1] == b:
+                    out.append(merged); i += 2
+                else:
+                    out.append(w[i]); i += 1
+            new_words.append(out)
+        words = new_words
+    return vocab
+```
+真实实现需要按词频加权、缓存切分、处理特殊 token 与最小频率阈值；这里是理解机制的教学示意。
+</Disclosure>
+
+词表大小是另一个权衡：词表越大，同样文本切成越少 token，序列更短、训练与推理更快；但嵌入矩阵与输出头参数随词表线性增长，低频 token 也学不充分。
+
+<Example title="词表大小与嵌入参数的一笔账">
+设模型隐藏维度 $d=4096$，不使用权重绑定。词表从 32K 增到 128K 时，嵌入表从 $32{,}000\times4096 \approx 1.31\times10^8$ 增到 $1.28\times10^{5}\times4096 \approx 5.24\times10^8$，多出约 3.9 亿参数；若输出头同样独立，则翻倍。对 8B 模型，这相当于约 5%–10% 的总参数增量（教学示意）。收益是序列缩短、每 token 信息量上升，代价是参数、显存与低资源 token 的欠训练。
+</Example>
+
+## fertility、压缩率与预算换算
+
+三个指标足以描述分词器在某批数据上的效率：
+
+- <Term term="fertility" def="每个词（或每个字符）被切成多少 token 的比例，用来衡量分词器在某种语言上的切分效率" atom="core.token.eval" />：每个词、字符或词素被切成多少 token；英文常用 tokens/word，中文常用 tokens/汉字；
+- **压缩率**：原始字节数除以 token 数（bytes/token），越大表示每 token 承载内容越多；
+- **未知率或 byte fallback 率**：有多少字符必须回退到字节级切分，多语言尤其要关注。
+
+$$T \approx \frac{B}{\text{bytes/token}}$$
+
+<Example title="换分词器后，2T token 到底覆盖多少文本">
+假设语料混合以英文、中文、代码为主：分词器 A 平均 4.0 bytes/token，2T token 覆盖约 8 PB 文本（$2\times10^{12}\times4$ 字节）；分词器 B 平均 2.5 bytes/token，同样 2T token 只覆盖约 5 PB 文本。反过来，要覆盖同样的 8 PB 文本，分词器 B 需要约 3.2T token，训练 FLOPs 与成本随之上升约 60%。因此**比较数据规模或模型效率时必须绑定同一分词器**；跨分词器直接比较 tokens/char 或每 token 损失没有意义。
+</Example>
+
+多语言差异会让“平均压缩率”掩盖不公平：高资源语言可能 3–4 bytes/token，而小语种或使用复杂文字系统的语言可能只有 1–2 bytes/token，等于同一段语义要花更多 token 预算。统计时应当**按语言分别报告 fertility、bytes/token 与 token 占比**，并与文档占比对照。
+
+## 训练分词器：样本、规范化与评估
+
+分词器的训练语料应当代表目标数据分布，但不需要全量：通常从去重后的各语言、各域按比例抽样数 GB 到数十 GB 文本即可；采样偏差会直接变成词表偏差。
+
+1. **确定基本单元**：字节、字符或预分词后的词；byte-level 对 OOV 最稳健，但需评估非拉丁文字的序列长度。
+2. **确定词表大小与特殊 token**：如 `<|endoftext|>`、BOS/EOS、padding、对话或工具标记；特殊 token 不能轻易更改，因为检查和推理模板都依赖它们。
+3. **统一规范化**：清洗、Unicode 规范化与分词器训练使用同一套规则，否则训练时 token 与线上 tokenize 会不一致。
+4. **评估**：看 per-language fertility、压缩率、round-trip 可逆性（decode(encode(x)) 是否等于 x）、未登录或回退比例，最后用固定下游任务做小规模消融，而不是只看“序列变短了”。
+
+<Tip title="一个便宜的回归测试">
+把每个语言各 1,000 条文本分别用旧、新分词器编码，输出 `tokens/char`、`bytes/token`、byte fallback 比例与 decode 后文本一致率。新分词器上线前，任何一项超出约定阈值都必须解释原因。
+</Tip>
+
+## 版本化、重分词与统计漂移
+
+分词器一旦改变，所有下游数据都要重算：旧分片中的 token id 在新词表下可能指向完全不同的子词。因此：
+
+- 分词器文件、特殊 token 与规范化设置随 `tokenizer_hash` 写入 manifest、数据卡与检查点；
+- **禁止混用**不同分词器版本的分片；更换分词器意味着重新分词全量语料并重训（或至少重新预训练嵌入与输出层并验证）；
+- 统计口径也要版本化：token 总数、每语言 token 占比、fertility 都是“在某个分词器版本下”的数字；
+- 监控 `tokens/char` 与语言分布的时间序列：突然漂移往往先于 loss 异常暴露解析、编码或混合配比的问题。
+
+<Compare caption="两种看待分词器的方式">
+<CompareSide title="预处理细节">
+只需要选一个流行库、按默认配置训练词表，分词是加载前的一次性转换；出问题时难以解释 token 数为何变化。
+</CompareSide>
+<CompareSide title="数据配方组件">
+词表大小、规范化、特殊 token、语言覆盖与版本共同决定数据效率与训练预算；每次变更都做统计对比、代理消融与版本记录。
+</CompareSide>
+</Compare>
+
+<Warning title="分词器与统计口径的四个常见错误">
+
+1. **跨分词器直接比较 token 数**：2T tokens 在两种词表下覆盖的文本量与难度都不同，损失与预算不能直接对照。
+2. **训练分词器时不做规范化一致性检查**：数据管线用 NFKC、分词器用原始字节，训练与推理的 token 映射出现偏差。
+3. **忘记特殊 token 会影响损失掩码与打包**：BOS/EOS 是否计入损失、pad 是否共享同一个 id，必须写进 schema。
+4. **换词表不重分词**：把旧分片直接喂给新模型，是最隐蔽也最致命的数据错误之一。
+
+</Warning>
+
+## 记住这一页
+
+- 分词器定义了 **token 口径**：数据量、预算、loss 与多语言成本都依赖它。
+- 用 **fertility、bytes/token、byte fallback 率**评估效率，并**按语言**报告。
+- 分词器是数据配方的一部分：**训练样本、规范化、特殊 token、版本与重分词**都要进入 manifest 与审计。
+- 下一步看打包：即使 token 正确，把文档拼在一起时若边界处理错误，训练目标同样会被改变。
+
+<Reflection>
+1. 为什么两个都声称有“2T token”的数据集，训练成本可能相差 60%？请用 bytes/token 解释。
+2. 一个团队想从 32K 词表换到 128K 词表以缩短序列，你会要求他们列出哪些收益与代价？
+3. 如何用一条统计曲线尽早发现“分词器或规范化配置被意外修改”？
+
+</Reflection>
+
+<Exercise title="估算分词器切换的预算影响" level="中级" time="30 分钟">
+给定混合语料：英文 45%、中文 25%、代码 20%、其他语言 10%。假设当前分词器平均压缩率 3.6 bytes/token，候选分词器对四类分别为 3.9、1.8、3.2、1.5 bytes/token，目标总文本量 4 PB。
+
+- 分别估算两个分词器所需的 token 数；
+- 计算候选分词器在各语言上的 token 占比，并说明哪类语言承受了“token 税”；
+- 给出你的建议：是否切换？需要哪些额外实验与版本化步骤？
+
+</Exercise>
+
+<FurtherReading>
+- [分词器算法](topic:core.token.algorithms)：BPE、Unigram 与子词切分的机制。
+- [词表、压缩率与多语言](topic:core.token.vocab)：词表大小、压缩率与语言公平。
+- [分词器训练与评估](topic:core.token.eval)：评估指标与实验方法。
+- [Neural Machine Translation of Rare Words with Subword Units](https://arxiv.org/abs/1508.07909)：BPE 分词原论文。
+- [SentencePiece: A simple and language independent subword tokenizer and detokenizer for Neural Text Processing](https://arxiv.org/abs/1808.06226)：SentencePiece 与 Unigram 分词。
+- [Tokenization Is More Than Compression](https://arxiv.org/abs/2402.18376)：tokenization 的影响不止压缩率。
+- [Scaling Laws with Vocabulary: Larger Models Deserve Larger Vocabularies](https://arxiv.org/abs/2407.13623)：词表大小与模型规模的权衡。
+</FurtherReading>

@@ -1,0 +1,143 @@
+---
+title: 训练数据 schema、序列化与加载契约
+summary: 一份可训练的数据需要固定哪些字段、边界与不变量：从 JSONL、Parquet 到 token 分片，从 schema 演进到 manifest 与加载器契约测试。
+updated: 2026-12-30
+atoms:
+  - sys.train.data
+  - core.pretrain.batch
+  - ev.res.repro
+outcomes:
+  - 为预训练、SFT 与偏好数据写出字段、边界与不变量
+  - 判断一项 schema 变更属于加法式还是破坏式，并设计版本兼容
+  - 设计 manifest 与加载器契约测试，保证断点恢复不重不漏
+---
+
+<Insight>
+Schema 是数据工程师与训练代码之间的**接口合同**。字段语义、记录边界、版本与校验一旦不固定，所谓“同一份数据”就会在断点恢复、换分词器或升级字段时悄悄改变——模型照常训练，但你已无法解释它到底吃了什么。
+</Insight>
+
+## 四层数据形态与它们的字段
+
+从原始文档到训练批次要经过四种形态，每种都有自己的 schema 与不变量：
+
+| 形态 | 典型格式 | 必需字段 | 关键不变量 |
+| --- | --- | --- | --- |
+| 原始文档记录 | JSONL / Parquet | `doc_id`、`text`、`source`、`license`、`lang`、`hash` | `doc_id` 唯一，`hash` 与规范化文本一致 |
+| 分词分片 | `.bin` + `.idx` + `meta.json` | token 数组、文档偏移、分词器哈希 | 偏移单调、总长度匹配、token 在词表内 |
+| 打包序列 | Arrow / 内存数组 | `input_ids`、`labels`、`doc_ids`、`position_ids` | 文档边界正确、padding 不计损失 |
+| 后训练样本 | JSONL / Parquet | `messages` 或 `prompt/chosen/rejected`、`meta` | 角色合法、轮次完整、内容非空 |
+
+<Example title="一条带溯源字段的文档记录">
+```json
+{
+  "doc_id": "atlas-d1-web-000123",
+  "text": "……规范化后的正文……",
+  "source": "commoncrawl-2025-18",
+  "license": "cc-by-4.0",
+  "lang": "en",
+  "quality": {"score": 0.82, "filter_version": "qf-v3"},
+  "hash": "sha256:6f1c…",
+  "fetched_at": "2025-05-02"
+}
+```
+
+注意三个细节：第一，`text` 是**规范化之后**、进入分词器之前的文本，并带 `hash` 以便校验；第二，`license` 与 `source` 是必填字段而不是文档里的备注；第三，`quality` 带 `filter_version`，否则半年后没人知道这个 0.82 是哪版分类器打的分。
+</Example>
+
+## 校验：把不变量写成代码
+
+不变量只有被自动检查才有意义。每条记录进入管线时至少检查：必填字段存在且类型正确；`doc_id` 在分片内唯一；`token` 落在 `[0, vocab_size)`；偏移单调且末项等于 token 总数；打包样本的 `len(input_ids) == len(labels) == len(position_ids)`；`doc_id` 数组在每个边界切换；`loss_mask` 在 padding 位置为 0；`messages` 的角色属于白名单且首条是 user。
+
+```python
+def validate_shard(meta, tokens, offsets):
+    assert meta["dtype"] in ("uint16", "uint32")
+    assert len(offsets) == meta["doc_count"] + 1
+    assert offsets[0] == 0 and offsets[-1] == len(tokens)
+    assert all(a <= b for a, b in zip(offsets, offsets[1:]))
+    assert 0 <= min(tokens) and max(tokens) < meta["vocab_size"]
+```
+
+校验应作为**门禁**而不是日志：新版本数据先通过 100% 的结构校验与 1% 的内容抽检，再进入 manifest 发布。对于 JSONL，一行解析失败就应带着行号与原文哈希进入死信表，而不是默默跳过。
+
+## Schema 演进：加法式与破坏式
+
+<Term term="Schema 演进" def="对字段、类型、语义与版本进行受控变更，并保持数据可解释、可消费的过程。" /> 分两类：**加法式**（新增可选字段、放宽校验）通常向后兼容，老消费者可以忽略新字段；**破坏式**（改字段名、改类型、改语义、换分词器、改打包边界）必须升级主版本，并提供迁移脚本与双写期。
+
+常见破坏式变更里最隐蔽的是**语义变更**：`score` 从 0–5 改成 0–1 但没有改字段名；`lang` 从 ISO 639-1 改成 BCP 47；`tokens` 从按空白切分的词数改成 BPE token 数；`messages` 的 `content` 从纯文本改成结构化块。这些变更不会触发类型错误，却会让下游统计与训练全部错位。规则很简单：**语义变了就是破坏式，必须改版本号并写进数据卡。**
+
+<Compare caption="两种需求下的演进策略">
+<CompareSide title="加法式：加一个 language_confidence">
+
+老数据没有这个字段，读取器填默认值 `null`；新数据带置信度。版本号从 1.3 升到 1.4；统计与过滤逻辑对 `null` 走保守分支。
+
+</CompareSide>
+<CompareSide title="破坏式：token 从 uint16 扩到 uint32">
+
+词表从 64K 扩到 130K，超出 `uint16` 上限。必须升主版本、重建所有分片与索引、更新 `meta.dtype` 与分词器哈希，并让旧加载器显式拒绝，而不是悄悄截断。
+
+</CompareSide>
+</Compare>
+
+<Term term="Schema 演进" def="在保持数据可解释与可消费的前提下，对字段、类型、语义与版本进行受控变更的过程。" />
+
+## Manifest 与内容哈希
+
+<Term term="内容寻址" def="用内容哈希而不是路径或任务编号来标识数据产物，使重跑结果可校验、可比较。" />（content addressing）让每个产物由内容哈希唯一标识，相同的输入与参数得到相同的输出；manifest 则是一份构建清单。最小可用的 manifest 至少包含：
+
+```yaml
+dataset: atlas-d1-web
+version: 1.4.0
+created_at: 2026-12-20T08:00:00Z
+schema_version: 1.4
+tokenizer: {name: atlas-tok, version: 3, sha256: "a91f…"}
+inputs: [{path: s3://atlas/raw/web/2025-18, sha256: "c02e…"}]
+code: {repo: data-pipeline, commit: "9d1a…"}
+params: {quality_version: qf-v3, minhash_bands: 20, rows: 5}
+files:
+  - {path: shards/00000.parquet, bytes: 2147483648, rows: 812345, sha256: "7b3d…"}
+counts: {documents: 612345678, tokens: 154028190000}
+license_summary: {cc-by-4.0: 0.71, cc0: 0.12, other: 0.17}
+```
+
+manifest 与“运行 ID”不是一回事：运行 ID 标识一次执行，可能因为重试而变化；**内容哈希标识结果**，是复现与回血的锚点。加载器启动时应校验 `manifest` 中分片的哈希与计数，不匹配就拒绝启动并告警。
+
+## 加载器契约与四个测试
+
+数据工程师与训练代码之间应有一份显式契约：`spec()` 返回 schema 与分词器哈希；加载器按全局样本顺序迭代，保证多卡、多进程下不重不漏；`state_dict()` 与 `load_state_dict()` 保存 epoch、全局步与样本偏移；异常记录进入死信而不是静默改变批次。
+
+四个必须写的测试：① **Schema 测试**：1% 抽样通过全部不变量；② **往返测试**：随机抽 1,000 条解码，token 序列与原始规范化文本一致（或 bpb 级别的可解释差异）；③ **恢复等价测试**：从第 100 步中断恢复后再跑 100 步，与不中断运行的批次哈希逐位一致；④ **边界测试**：构造超长文档、空文档、单 token 文档，验证截断、padding 与掩码行为。
+
+<Warning title="schema 与加载契约的四个常见错误">
+
+1. **只存文本，不存来源与许可**：数据卡与审计时无法回答“这份文档从哪来、能不能用”。
+2. **记录 token 数但不记分词器版本**：换一次词表，所有“2T token”的历史统计都失去可比性。
+3. **打包不带 `doc_ids`**：跨文档注意力与位置重置无从实现，训练结果不可解释。
+4. **JSONL 里写未转义的换行或 NaN**：一行被拆成两行，或分数变成 `NaN` 污染整个分片；解析门禁必须覆盖。
+
+</Warning>
+
+<Reflection>
+1. 如果只让字段名不变、把 `quality_score` 的取值范围从 1–5 改成 0–1，为什么这仍是一次破坏式变更？下游会出哪些具体错误？
+2. 为什么 manifest 要同时记录输入哈希、代码 commit 与分词器哈希？少记哪一项会让“复现”变成“差不多”？
+3. 断点恢复测试为什么比较“批次哈希”而不是只比较 loss 曲线？举一个批次错位但 loss 看起来正常的例子。
+
+</Reflection>
+
+<Exercise title="写一份 SFT + 工具调用数据 schema" level="中级" time="35 分钟">
+为 Atlas 后训练组设计一份支持多轮对话与工具调用的 SFT 数据 schema，要求：
+
+- 列出必填与可选字段、字段类型与取值范围；
+- 写出四条不变量（例如角色顺序、工具调用与返回的配对、时间戳、内容非空）与对应的校验代码思路；
+- 说明当需要新增“推理过程”字段时如何做加法式演进，以及若要把 `content` 从字符串改成块列表需要哪些版本与迁移步骤。
+
+</Exercise>
+
+<FurtherReading>
+- [训练数据预处理与加载系统](topic:sys.train.data)：分片、打包、加载与可重放性。
+- [训练样本组织](topic:core.pretrain.batch)：全局批次、文档边界与打包。
+- [可复现性与实验管理](topic:ev.res.repro)：manifest、哈希与重跑一致性。
+- [Hugging Face Datasets Documentation](https://huggingface.co/docs/datasets/index)：数据集 schema、Parquet 与流式加载接口。
+- [Apache Parquet Documentation](https://parquet.apache.org/docs/)：列式文件的 schema、行组与统计。
+- [Apache Arrow Documentation](https://arrow.apache.org/docs/)：列式内存模型与 IPC。
+- [Reproducibility — PyTorch Documentation](https://pytorch.org/docs/stable/notes/randomness.html)：确定性、种子与数据顺序的工程细节。
+</FurtherReading>

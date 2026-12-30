@@ -1,0 +1,217 @@
+---
+title: 实现 manifest、版本与血统
+summary: 让数据构建可追溯、可复现、可审计：内容哈希、input/output manifest、SQLite 血统图、记录级溯源、数据卡生成与重跑一致性测试。
+updated: 2026-12-30
+atoms:
+  - ev.res.repro
+  - ev.res.artifact
+  - sys.hw.storage
+  - sys.train.data
+outcomes:
+  - 写出可复现运行所需的 manifest 字段并解释每个字段的用途
+  - 实现内容哈希、run id、血统边记录与下游影响查询
+  - 设计一次重跑一致性测试并从 manifest 差异定位原因
+---
+
+<Insight>
+可复现不是一句承诺，而是**每个产物都带着输入、代码、配置与内容哈希的 manifest，并且能从任意产物沿血统图回溯到原始来源、向下追踪到所有受影响的下游**。当事故发生时，manifest 决定你能不能在十分钟内回答“哪些数据坏了、上次好的版本是什么、要重跑哪些分区”。
+</Insight>
+
+## manifest：一次运行的完整身份证
+
+最小 manifest 要覆盖六类事实：代码、配置、输入、输出、计数与环境。任何一项缺失，都可能在复现或回滚时卡住。
+
+```json
+{
+  "schema_version": 1,
+  "run_id": "atlas-d1-web-7f3a9c2d1e4b6a08",
+  "created_at": "2026-12-20T10:00:00Z",
+  "code": {"repo": "atlas-data", "commit": "9c1f2ab", "dirty": false},
+  "config": {"path": "configs/d1/web.yaml", "sha256": "…"},
+  "tokenizer": {"name": "atlas-bpe-32k", "sha256": "…"},
+  "inputs": [
+    {"name": "warc-2026-12", "source": "commoncrawl", "license": "cc-by-4.0",
+     "path": "s3://atlas/raw/warc/2026-12/", "sha256": "…", "records": 1000000000}
+  ],
+  "outputs": [
+    {"name": "web-v1.2", "path": "s3://atlas/shards/web-0000.bin",
+     "sha256": "…", "tokens": 2000000000, "records": 123456789}
+  ],
+  "counts": {"in_docs": 1000000000, "out_docs": 123456789,
+             "drop_reasons": {"extract_empty": 70000000, "dedup": 180000000}},
+  "environment": {"python": "3.12", "trafilatura": "2.x", "commit_dirty": false},
+  "seeds": {"global": 42},
+  "parent": "atlas-d1-raw-2c0d7f9e"
+}
+```
+
+| 字段 | 回答的问题 | 缺失后果 |
+| --- | --- | --- |
+| `code.commit` | 当时跑的是哪版代码？ | 无法重建或对比 |
+| `config.sha256` | 用的是哪组参数？ | 无法定位差异来源 |
+| `inputs[].sha256` | 读的是哪批输入？ | 输入更新后无法复现 |
+| `outputs[].sha256` | 产出是哪份字节？ | 回滚与校验失效 |
+| `counts.drop_reasons` | 为什么少了这些记录？ | 漏斗不可解释 |
+| `tokenizer.sha256` | token 按什么口径计算？ | 下游无法正确消费 |
+
+## 内容哈希与 run id
+
+哈希必须作用在**实际产物的字节**上，而不是路径或文件名。run id 由配置、输入哈希与代码 commit 共同决定，同一组合永远得到同一 id。
+
+```python
+import hashlib, json
+
+def sha256_file(path: str, chunk: int = 1 << 20) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while block := f.read(chunk):
+            h.update(block)
+    return h.hexdigest()
+
+def canonical_json(obj) -> bytes:
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True,
+                      separators=(",", ":")).encode("utf-8")
+
+def make_run_id(config: dict, input_hashes: list[str], code_commit: str) -> str:
+    payload = {"config": config, "inputs": sorted(input_hashes), "code": code_commit}
+    return hashlib.sha256(canonical_json(payload)).hexdigest()[:16]
+```
+
+<Example title="一次阈值修改如何传播">
+把去重阈值从 0.8 改到 0.75：`config` 变化 → `run_id` 变化 → 输出的 `web-v1.2` 哈希变化。用血统查询从原始 `warc-2026-12` 出发，会同时看到旧输出与新输出；用“受影响闭包”查询从配置变更点出发，则只返回需要重跑的下游分区，而不是整个 2T 语料。这就是“幂等 + 血统”省下的算力。
+</Example>
+
+## 血统图：SQLite 最小实现
+
+血统图记录的是“哪个 run 把哪些输入变成了哪些输出”。查询分两个方向：从坏产物回溯输入，或从变化输入找下游。
+
+```python
+import sqlite3
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS artifacts (
+  sha TEXT PRIMARY KEY, path TEXT, kind TEXT);
+CREATE TABLE IF NOT EXISTS runs (
+  run_id TEXT PRIMARY KEY, config_sha TEXT, code_commit TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS edges (
+  run_id TEXT, input_sha TEXT, output_sha TEXT,
+  PRIMARY KEY (run_id, input_sha, output_sha));
+"""
+
+def record_run(conn: sqlite3.Connection, run_id: str, config_sha: str,
+               commit: str, inputs: list[tuple[str, str, str]],
+               outputs: list[tuple[str, str, str]]) -> None:
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO runs VALUES (?,?,?,datetime('now'))",
+                     (run_id, config_sha, commit))
+        for sha, path, kind in inputs + outputs:
+            conn.execute("INSERT OR IGNORE INTO artifacts VALUES (?,?,?)", (sha, path, kind))
+        conn.executemany(
+            "INSERT OR IGNORE INTO edges VALUES (?,?,?)",
+            [(run_id, i[0], o[0]) for i in inputs for o in outputs],
+        )
+
+def downstream(conn: sqlite3.Connection, input_sha: str) -> list[str]:
+    query = """
+    WITH RECURSIVE down(sha) AS (
+      SELECT output_sha FROM edges WHERE input_sha = ?
+      UNION
+      SELECT e.output_sha FROM edges e JOIN down d ON e.input_sha = d.sha
+    )
+    SELECT DISTINCT sha FROM down
+    """
+    return [row[0] for row in conn.execute(query, (input_sha,))]
+```
+
+记录级溯源则放在数据表里：每篇文档保存 `doc_id`、`source`、`license`、`url`、`raw_sha` 与 `pipeline_version`，分片元信息保存文档起止偏移。给定任意 token 偏移，用二分查找就能定位所属文档，再查到来源与许可。
+
+```python
+import bisect
+
+def token_to_doc(shard_meta: dict, token_offset: int) -> dict:
+    starts = [doc["start"] for doc in shard_meta["docs"]]
+    idx = bisect.bisect_right(starts, token_offset) - 1
+    return shard_meta["docs"][idx]
+```
+
+血统图的价值在回填计划里最明显：从发生变化的输入或配置出发，沿边遍历得到受影响的下游集合，再按拓扑顺序重跑并做原子替换。没有这张图，团队只能“全部重跑”或“凭记忆挑几个分区”，前者昂贵，后者遗漏。
+
+## 数据卡与重跑一致性测试
+
+数据卡是给外部读者看的摘要，数值必须由 manifest 与统计自动生成，避免手工抄写漂移。
+
+```python
+def build_data_card(manifest: dict, stats: dict) -> dict:
+    return {
+        "name": manifest["outputs"][0]["name"],
+        "version": manifest["run_id"],
+        "sources": [i["source"] for i in manifest["inputs"]],
+        "licenses": sorted({i["license"] for i in manifest["inputs"]}),
+        "tokenizer": manifest["tokenizer"],
+        "counts": manifest["counts"],
+        "stats": stats,                 # 语言/领域/长度分布、保留率
+        "provenance": {"run_id": manifest["run_id"], "code_commit": manifest["code"]["commit"]},
+        "known_limits": manifest.get("known_limits", []),
+    }
+```
+
+重跑测试的目标是证明“同配置在干净环境里产生同一哈希”。比较前先剔除时间戳等易变字段，只比较内容、配置、代码与计数。
+
+```python
+VOLATILE = {"created_at", "run_id", "host", "duration_s"}
+
+def assert_reproducible(a: dict, b: dict) -> None:
+    ca = {k: v for k, v in a.items() if k not in VOLATILE}
+    cb = {k: v for k, v in b.items() if k not in VOLATILE}
+    if ca != cb:
+        diff = sorted(k for k in ca.keys() | cb.keys() if ca.get(k) != cb.get(k))
+        raise AssertionError(f"manifest mismatch: {diff}")
+```
+
+<Warning title="manifest 的五个常见失败">
+
+1. **只存路径不存内容哈希**：对象被覆盖后，旧 manifest 指向的“版本”已经变了。
+2. **只记分支名不记 commit**：分支前移后无法重建当时的代码。
+3. **遗漏种子与库版本**：同一代码在不同库版本或随机种子下产生不同分片。
+4. **哈希对象含糊**：压缩文件与解压后的字节哈希不同；必须写清哈希对象。
+5. **所有版本共用 `latest`**：回滚时找不到上一版，事故止血被迫重跑全量。
+
+</Warning>
+
+## 验收清单
+
+| 检查 | 通过标准 |
+| --- | --- |
+| 完整性 | 每个输出都有 sha256、token/记录计数、数据卡与父 run |
+| 可重建 | 按 manifest 记录的 commit 与配置重跑 1% 分片，哈希一致 |
+| 可回溯 | 任取 10 个 token 偏移，能查到文档、来源、许可与 `pipeline_version` |
+| 可影响分析 | 修改一个输入或配置，能列出全部受影响的下游产物 |
+| 可回滚 | 上一版本的 manifest 与分片在保留期内可访问且校验通过 |
+
+<Reflection>
+1. 为什么 `run_id` 要包含输入哈希而不只是配置哈希？请举一个只改配置会漏掉的场景。
+2. 记录级溯源与 token 级溯源各需要保存什么？哪些场景必须精确到 token？
+3. 重跑哈希不一致时，你会先比较 manifest 的哪些字段来定位原因？
+
+</Reflection>
+
+<Exercise title="给 D0 管线补上 manifest 与血统查询" level="中级" time="50 分钟">
+用第 50–52 页的最小实现，给“抽取→去重→分词打包”三段管线加上 manifest 与 SQLite 血统：
+
+- 每段写一个 manifest JSON 并用 `make_run_id` 生成 run id；
+- 在 SQLite 中记录 run 与 artifacts，写出 `upstream(sha)` 与 `downstream(sha)` 两个查询；
+- 修改去重阈值后重跑，列出受影响的下游产物并验证旧版本仍可回滚；
+- 执行一次 `assert_reproducible`，并故意改一个随机种子看差异是否被报出。
+
+</Exercise>
+
+<FurtherReading>
+- [可复现性与实验管理](topic:ev.res.repro)：版本、哈希与可复现实验。
+- [论文、模型卡、数据卡与开源](topic:ev.res.artifact)：数据卡与工件文档。
+- [存储层次与数据供给](topic:sys.hw.storage)：对象存储与持久化。
+- [训练数据预处理与加载系统](topic:sys.train.data)：分片、加载与版本消费。
+- [Datasheets for Datasets](https://arxiv.org/abs/1803.09010)：数据集应记录的事实与文档结构。
+- [The Data Provenance Initiative: A Large Scale Audit of Dataset Licensing & Attribution in AI](https://arxiv.org/abs/2310.16787)：数据供应链溯源审计。
+- [OriginBlame: Record- and Token-Level Data Provenance for AI Training Datasets](https://arxiv.org/abs/2607.13037)：记录级与 token 级溯源（预印本）。
+- [Apache Parquet Documentation](https://parquet.apache.org/docs/)：列式存储与分片元数据。
+</FurtherReading>

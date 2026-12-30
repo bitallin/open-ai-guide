@@ -1,0 +1,123 @@
+---
+title: 从启发式清洗到数据平台：技术演进主线
+summary: 从 Common Crawl 规则清洗到可验证合成与数据平台：六个阶段 E1–E6、四条并行路线，以及 2026 年数据工程的现状与瓶颈。
+updated: 2026-12-30
+atoms:
+  - core.pretrain.sources
+  - core.pretrain.quality
+  - core.pretrain.dedup
+  - core.pretrain.mixture
+  - core.pretrain.synthetic
+  - core.pretrain.frontier
+outcomes:
+  - 按时间顺序说出数据工程六个阶段的核心问题与代表方法
+  - 用四条并行路线解释为什么旧方法没有被新方法完全取代
+  - 把任意一个数据项目定位到演进阶段并判断其主要瓶颈
+---
+
+<Insight>
+数据工程的演进不是“工具清单越来越长”，而是**模型规模、数据稀缺与合规压力依次把新的瓶颈推到数据侧**：从“有没有数据”，到“数据能不能洗”，再到“数据可不可信、能不能配、能不能验证地生产、能不能审计”。每一代方法都在回答上一代解决不了的问题，但旧方法并未消失，而是在新的语言、模态与约束下继续存在。
+</Insight>
+
+## 六个阶段：每一次瓶颈转移
+
+```mermaid
+flowchart LR
+  E1["E1 2017–2020<br/>启发式规则与开放语料"] --> E2["E2 2020–2022<br/>去重、质量与规模治理"]
+  E2 --> E3["E3 2022–2023<br/>开放数据堆与数据卡"]
+  E3 --> E4["E4 2024<br/>受控配方、混合律与数据墙"]
+  E4 --> E5["E5 2025<br/>数据理解、合成与多语言/多模态"]
+  E5 --> E6["E6 2025–2026<br/>平台化、人类/RL 数据与监管证据"]
+```
+
+### E1 2017–2020：启发式规则与开放语料
+
+Transformer 与 BERT/GPT 让“用海量文本预训练”成为主流。数据侧的任务很直接：把 Common Crawl 变成可训练的文本。C4（2019）用一套去重、语言识别、长度与脏词规则清洗网页；CCNet（2019）用语言模型给段落打分；Gopher（2021）建立了更完整的质量过滤与去重配方。这一阶段的关键词是**规则与规模**：规则简单可解释，但阈值靠经验，几乎不记录许可与来源。
+
+### E2 2020–2022：去重、质量证据与规模治理
+
+研究者发现重复数据不仅浪费算力，还会让模型记忆与生成异常。Lee 等人（2021）系统说明文档级去重可以改善语言模型；后缀数组做精确去重、MinHash/LSH 做近似去重开始进入主流管线；困惑度过滤、规则组合与质量分类器逐步取代单一启发式。数据第一次变成需要“统计证据”的对象：去重率、过滤器通过率与保留率成为团队日常指标。
+
+### E3 2022–2023：开放数据堆、数据卡与审计
+
+Dolma、RefinedWeb、The Stack、DataComp 等开放语料把**数据配方本身**公开成可复现工件：不仅发数据，还发处理代码、许可信息与数据卡。Datasheets for Datasets 与数据声明让“这份数据从哪来、用来做什么、有什么局限”成为基本文档。Data Provenance Initiative（2023）对上千个数据集做许可与归属审计，揭示大量数据集的许可信息缺失或互相冲突——溯源与合规从此不再是边角工作。
+
+### E4 2024：受控数据配方、混合律与数据墙
+
+当模型与数据规模继续扩大，“多洗一点、多抓一点”的边际收益下降。FineWeb 与 DCLM 把清洗管线的每个选择拿来做受控消融，开放了可比的基准；FineWeb-Edu 等质量分类器显示模型化过滤的收益。与此同时，Data Mixing Laws、DoReMi、RegMix、DSIR 把“各域占多少”变成可以用小规模代理实验预测和搜索的问题。Chinchilla 之后，计算最优与数据受限让“重复 epoch 值不值”“合成数据能不能补”成为核心争论。
+
+### E5 2025：数据理解、合成规模化与多语言/多模态
+
+这一阶段的重心从“清洗已有数据”转向“**理解并生成数据**”。FineWeb2 把每语言定制过滤与采样做成通用流水线；Nemotron-CC 展示合成改写与长视野数据的价值；BeyondWeb 总结了万亿级预训练下合成数据扩展的经验与边界；FineVision 与 DataComp-VLM 把多模态数据配方、过滤与合成监督变成开放研究问题。合成数据不再只是“补量”，而要与验证器、去重、混合与下游实验绑定。
+
+### E6 2025–2026：平台化、人类/RL 数据与监管证据
+
+模型能力越来越依赖后训练与 RL，数据侧出现三类新工作：**人类数据平台**（采集界面、样本路由、结构化反馈与质量看板）、**RL/Agent 数据**（环境、任务、黄金集、可验证奖励与轨迹存储）、**数据策展平台**（增量计算、资产复用、血统、版本与成本）。同时，EU AI Act 第 53 条与加州 AB 2013 等规则把训练数据摘要、版权政策与数据披露变成可审计义务；评测污染与动态评测给数据隔离带来持续压力。
+
+## 四条并行路线
+
+| 路线 | 起点 | 遭遇的瓶颈 | 关键突破 | 2026 现状 |
+| --- | --- | --- | --- | --- |
+| T1 来源与权利 | 开放抓取 | 许可不明、版权与 ToS 冲突、删除义务 | 许可矩阵、溯源记录、数据卡与披露字段 | 从最佳实践变成审计要求 |
+| T2 质量与选择 | 规则过滤 | 误杀、偏差、人工阈值不可扩展 | 质量分类器、LLM 打分、混合律、自动配比 | 模型化筛选与数据代理并行，人工审计仍是底线 |
+| T3 合成与人类数据 | 临时补量与标注外包 | 坍缩、同质、质量不稳、成本高 | 验证式合成、黄金集与校准、平台化运营 | 人类数据与 RL 环境成为独立专业面 |
+| T4 数据基础设施 | 离线脚本 | 重跑不一致、无法回填、成本失控 | 分布式算子、幂等分区、血统/版本、增量计算 | 管线平台化，单位 token 成本成为核心指标 |
+
+<Compare caption="两条常被混淆的演进叙事">
+<CompareSide title="“新方法取代旧方法”">
+
+以为有了 LLM 裁判就不再需要规则与抽样，有了合成数据就不需要抓网页。这种叙事忽略了小语种、低资源领域与合规场景中，规则、人工审计与授权数据仍不可替代。
+
+</CompareSide>
+<CompareSide title="“约束变化驱动工具变化”">
+
+每一次工具更替都对应一个约束变化：规模变大需要分布式与去重，数据变少需要配比与合成，合规变严需要溯源与证据。判断一个新方法是否值得引入，先看它解决了哪个约束、代价是什么。
+
+</CompareSide>
+</Compare>
+
+<Warning title="读演进史时最常见的三个错误">
+
+1. **把时间线当成替代关系。** MinHash 去重并没有因为 LLM 裁判出现而过时；在万亿 token 规模与多语言场景里，它仍是第一道成本最低的防线。
+2. **把论文中的成果当成生产结论。** 多数论文在特定语料、模型规模与评测下成立；放大到 10T token 或 50 种语言时，收益与代价都可能改变。
+3. **忽略“证据基础设施”的滞后。** 数据方法进步很快，但 manifest、版本、抽样与审计常常落后数代；没有证据，新方法无法上线，也无法在事故中回滚。
+
+</Warning>
+
+## 从演进中读出的三条规律
+
+- **瓶颈会向数据侧转移，但不会消失。** 模型变大后，瓶颈从架构转到数据质量与数量；数据受限后，瓶颈转到合成与选择；当合成规模化后，瓶颈又转到验证、多样性与合规证据。
+- **每一次规模化都放大了小错误的代价。** 规则误解在 1B token 时只是统计偏差，在 10T token 时就是一项能力的缺失；一条无法追溯的来源在审计时可能阻断整个版本发布。
+- **工程化能力决定研究结论能否兑现。** 同样的过滤方法，能被幂等回填、可观测、可消融的团队，才能在两三周内验证并上线；否则只能停留在 notebook 里。
+
+<Reflection>
+1. 为什么“开放数据堆 + 数据卡”出现在 2022–2023，而不是 2018 年？请从模型规模、社区协作与合规压力三个角度解释。
+2. 四条并行路线中，哪一条最容易被“模型化”趋势低估？举一个它在 2026 年仍然不可替代的场景。
+3. 如果让你所在团队的数据管线升级一个能力，你会如何用“瓶颈—代价—证据”框架论证优先级？
+
+</Reflection>
+
+<Exercise title="给你的项目定位演进阶段" level="入门" time="20 分钟">
+挑一个你参与或熟悉的数据项目（课程项目、开源语料或公司内部管线），回答：
+
+- 它处于 E1–E6 的哪个阶段？证据是什么（例如是否使用 MinHash、是否有数据卡、是否做过消融）？
+- 它在四条路线 T1–T4 上分别处于什么水平？各写一句现状。
+- 它当前最大的瓶颈是什么？下一步最值得补的一个能力是什么，为什么？
+
+</Exercise>
+
+<FurtherReading>
+- [数据来源与分布](topic:core.pretrain.sources)：来源、许可与规模治理。
+- [数据清洗与质量控制](topic:core.pretrain.quality)：规则、分类器与模型化过滤的演进。
+- [去重、污染与隐私](topic:core.pretrain.dedup)：从精确去重到去污染与隐私。
+- [数据选择、配比与课程](topic:core.pretrain.mixture)：混合律与配比优化。
+- [合成数据](topic:core.pretrain.synthetic)：合成方法、风险与验证。
+- [Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer](https://arxiv.org/abs/1910.10683)：C4 语料的清洗规则。
+- [Scaling Language Models: Methods, Analysis & Insights from Training Gopher](https://arxiv.org/abs/2112.11446)：Gopher 的数据质量与去重配方。
+- [Deduplicating Training Data Makes Language Models Better](https://arxiv.org/abs/2107.06499)：去重的动机与证据。
+- [The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale](https://arxiv.org/abs/2406.17557)：开放网页语料的系统消融。
+- [FineWeb2: One Pipeline to Scale Them All -- Adapting Pre-Training Data Processing to Every Language](https://arxiv.org/abs/2506.20920)：每语言管线。
+- [Data Mixing Laws: Optimizing Data Mixtures by Predicting Language Modeling Performance](https://arxiv.org/abs/2403.16952)：配比的可预测建模。
+- [BeyondWeb: Lessons from Scaling Synthetic Data for Trillion-scale Pretraining](https://arxiv.org/abs/2508.10975)：万亿级合成数据经验（预印本）。
+- [The Data Provenance Initiative: A Large Scale Audit of Dataset Licensing & Attribution in AI](https://arxiv.org/abs/2310.16787)：数据许可与归属审计。
+</FurtherReading>

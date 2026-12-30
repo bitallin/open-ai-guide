@@ -1,0 +1,173 @@
+---
+title: 实现污染检测与审计流水线
+summary: 用固定的规范化与 n-gram 索引审计训练语料和评测集的重叠：度量命中率、复核误报、记录处置，并把方法的盲区写进报告。
+updated: 2026-12-30
+atoms:
+  - core.pretrain.dedup
+  - core.pretrain.eval
+  - ev.eval.dynamic
+  - fnd.eng.python
+outcomes:
+  - 实现可版本化的规范化与 13-gram 索引，并对评测集逐题审计
+  - 产出包含命中样例、误报复核与时间切分的审计 JSON
+  - 说明 n-gram、语义与时间切分三类检测各自看得见什么、看不见什么
+---
+
+<Insight>
+污染检测不是“跑一个 n-gram 重叠脚本”，而是一份**可复核的审计**：固定评测集版本与哈希，固定规范化与 n-gram 规则，报告逐题命中与样本，抽检估计误报，记录删除了多少以及重审结果，最后明确写出“这种方法看不见什么”。没有边界的干净结论，比没有检测更危险。
+</Insight>
+
+## 审计契约：输入、方法与输出
+
+一份审计报告必须回答五个问题：测的哪版评测集、查的哪版语料、用了什么规则、命中了哪些样本、处置后重审结果如何。
+
+| 部分 | 必须固化 | 例子 |
+| --- | --- | --- |
+| 评测集 | 名称、版本、条目数、内容哈希 | `atlas-eval-math@2026-11`，1,000 条 |
+| 语料 | manifest 与版本 | `atlas-d1-web-v1.2`，8.1 亿篇 |
+| 方法 | 规范化、n-gram 粒度、阈值 | NFKC + 小写 + 压缩空白，词级 13-gram，阈值 0.5 |
+| 复核 | 抽检样本量与误报估计 | 抽 50 条命中，人工判定 12% 误报 |
+| 处置 | 删除文档数、重审结果、残余风险 | 删 320 篇，重审命中率 0 |
+
+## 规范化与索引
+
+规范化必须在“训练语料”和“评测集”两侧完全一致，否则同一段文本会被算作两个不同的串。下面的实现按空白切词；中文、日文等没有空格的语言应改用字符 n-gram，并单独版本化。
+
+```python
+import hashlib, re, unicodedata
+
+def normalize(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text).lower()
+    text = re.sub(r"\s+", " ", text)
+    return text.strip()
+
+def ngrams(text: str, n: int = 13) -> set[str]:
+    toks = normalize(text).split()
+    if len(toks) < n:
+        return set()
+    return {" ".join(toks[i:i + n]) for i in range(len(toks) - n + 1)}
+
+def gram_hash(g: str) -> int:
+    return int.from_bytes(hashlib.blake2b(g.encode("utf-8"), digest_size=8).digest(), "big")
+
+def build_index(train_docs, n: int = 13, max_docs_per_gram: int = 2) -> dict[int, list[str]]:
+    """train_docs: 可迭代的 (doc_id, text)。每个 n-gram 最多记两个文档用于定位。"""
+    index: dict[int, list[str]] = {}
+    for doc_id, text in train_docs:
+        for g in ngrams(text, n):
+            bucket = index.setdefault(gram_hash(g), [])
+            if len(bucket) < max_docs_per_gram and doc_id not in bucket:
+                bucket.append(doc_id)
+    return index
+```
+
+## 逐题审计与报告
+
+```python
+def audit_item(item: dict, index: dict, n: int = 13, threshold: float = 0.5) -> dict:
+    grams = ngrams(item["text"], n)
+    if not grams:
+        return {"id": item["id"], "ratio": 0.0, "hit": False, "matched_docs": []}
+    hit = [g for g in grams if gram_hash(g) in index]
+    ratio = len(hit) / len(grams)
+    docs = sorted({d for g in hit for d in index[gram_hash(g)]})
+    return {
+        "id": item["id"],
+        "ratio": round(ratio, 4),
+        "hit": ratio >= threshold,
+        "matched_docs": docs[:5],
+        "sample_gram": hit[0] if hit else None,
+    }
+```
+
+```json
+{
+  "run_id": "atlas-d1-contam-v3",
+  "benchmark": {"name": "atlas-eval-math", "version": "2026-11", "sha256": "…", "items": 1000},
+  "corpus": {"manifest": "atlas-d1-web-v1.2", "docs": 812000000},
+  "method": {"kind": "word_13gram", "normalize": "nfkc-lower-ws", "threshold": 0.5},
+  "result": {"items_hit": 14, "hit_rate": 0.014, "overlap_p95": 0.12, "overlap_p99": 0.64},
+  "review": {"sampled_hits": 50, "false_positive_est": 0.12},
+  "remediation": {"docs_removed": 320, "removed_token_fraction": 0.0003, "reaudit_hit_rate": 0.0},
+  "limits": ["verbatim overlap only", "no paraphrase detection", "crawl date unreliable"]
+}
+```
+
+<Example title="读一份 1,000 题的审计报告（教学示意）">
+14 道题有至少一半的 13-gram 命中（1.4%）。抽检 50 条命中发现 6 条误报（例如题目与教材引用了同一段公共定义），估计命中中的误报率 12%，校正后真实受污染比例约 1.2%。删除 320 篇命中语料，占语料 0.03%；对删除后的语料重跑审计，命中率降到 0。报告仍然不能声称“无污染”，因为改写与语义改写不在词级 13-gram 的视野内。
+</Example>
+
+## 误报、漏检与时间切分
+
+<Compare caption="三种检测各自看得见什么">
+<CompareSide title="n-gram / 子串">
+
+对逐字复制与轻度空白改写敏感、可解释、可复核；对改写、翻译与概括式合成几乎失灵；阈值过低会把公共引用误判为污染。
+
+</CompareSide>
+<CompareSide title="语义 / 嵌入检测">
+
+能发现部分改写与同义表述；误报更高、阈值难解释、需要向量索引与人工复核；对定义、公式与公共知识的“语义相似”不等于文本泄漏。
+
+</CompareSide>
+</Compare>
+
+时间切分是第三种证据：只有发布时间早于评测集发布的文档才可能造成真实污染。语料的抓取日期常来自 URL、服务器头或爬虫元数据，并不可靠，因此它只能作为**过滤条件**而不是证明。
+
+```python
+def is_before(corpus_date: str | None, cutoff: str) -> bool:
+    """ISO-8601 日期字符串可直接按字典序比较；缺失日期按 False 处理。"""
+    return corpus_date is not None and corpus_date < cutoff
+```
+
+## 处置与修复
+
+- **整文档删除 vs 仅去重叠**：若命中文档大部分内容有用，可只改写或删除命中片段；但必须记录变换并重审，防止残留。
+- **模板/公共文本**：如果同一 n-gram 出现在大量评测题或通用样板里，先把它视为“公共串”并从索引中排除，再审计剩余命中。
+- **合成数据路径**：模型生成的训练数据也可能记忆评测题，必须经过同一审计；不能因为“合成”就默认干净。
+- **动态评测**：对持续更新的基准固定当次评测版本并在每次训练前复查；静态基准的“零污染”只对当次版本成立。
+
+<Warning title="污染审计的四个常见错误">
+
+1. **两侧规范化不一致**：评测集做了 NFKC、训练语料没做，命中率凭空下降或上升。
+2. **阈值一刀切**：极低阈值把常见定义与引用删光，高阈值放过整段原文；阈值必须与抽检误报一起校准。
+3. **只测词级 13-gram 就宣布无污染**：改写、翻译与 LLM 合成不会被发现；报告必须写明盲区并补充语义或时间证据。
+4. **删除后不重审、不留版本**：无法回答“删了哪些、对保留率影响多大、下次是否还会发生”。
+
+</Warning>
+
+## 验收清单
+
+| 检查 | 通过标准 |
+| --- | --- |
+| 可重现 | 同一评测集/语料/配置重跑，命中集合与计数一致 |
+| 可追溯 | 每条命中保留 `item_id`、`doc_id`、命中 n-gram 样例与比率 |
+| 误报估计 | 至少抽检 50 条命中并给出误报比例与置信区间 |
+| 处置记录 | 删除/改写清单写入 manifest，重审命中率可复核 |
+| 盲区声明 | 报告 `limits` 字段列出方法看不到的污染类型 |
+
+<Reflection>
+1. 为什么污染审计必须在训练语料与评测集两侧做完全相同的规范化？举一个由不一致产生假阴性的例子。
+2. 如果 50 条命中抽检里有 12 条误报，你会如何调整阈值与处置策略？会不会直接删除整篇文档？
+3. 一个基准每月更新一次，你的静态审计结果还能用多久？应该如何安排复检节奏？
+
+</Reflection>
+
+<Exercise title="给一份小评测集做污染审计" level="中级" time="45 分钟">
+取 100 道公开评测题与 5 万篇训练文档（可用 FineWeb 采样），实现本页的规范化、索引与逐题审计：
+
+- 分别用阈值 0.3、0.5、0.7 报告命中题数与删除文档数；
+- 对每个阈值抽检 20 条命中，估计误报率；
+- 尝试对命中题人工改写一个词，观察 n-gram 检测是否失效，并写出你的报告 `limits`。
+
+</Exercise>
+
+<FurtherReading>
+- [去重、污染与隐私](topic:core.pretrain.dedup)：污染类型与去污染的机制。
+- [预训练评估与科学方法](topic:core.pretrain.eval)：评测有效性与污染的关系。
+- [动态、自适应与抗污染评估](topic:ev.eval.dynamic)：动态基准与抗污染评测设计。
+- [LiveBench: A Challenging, Contamination-Limited LLM Benchmark](https://arxiv.org/abs/2406.19314)：抗污染基准的设计思路。
+- [Benchmarking Benchmark Leakage in Large Language Models](https://arxiv.org/abs/2404.18824v1)：基准泄漏检测。
+- [Investigating Data Contamination in Modern Benchmarks for Large Language Models](https://arxiv.org/abs/2311.09783)：数据污染调查方法。
+- [The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale](https://arxiv.org/abs/2406.17557)：开放语料的污染处理实践。
+</FurtherReading>

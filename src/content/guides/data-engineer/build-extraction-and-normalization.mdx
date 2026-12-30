@@ -1,0 +1,207 @@
+---
+title: 实现文本抽取与规范化
+summary: 用最小可复现管线把 HTML 变成正文：抽取、Unicode 规范化、语言识别、确定性哈希、四类单元测试与可读的统计报告。
+updated: 2026-12-30
+atoms:
+  - fnd.eng.python
+  - fnd.nlp.linguistics
+  - core.pretrain.quality
+outcomes:
+  - 定义抽取与规范化阶段的稳定接口、丢弃原因与版本字段
+  - 实现带零宽字符清理与 NFKC 规范化的确定性处理函数
+  - 写出乱码、空正文、模板与语言置信度四类测试并产出统计 JSON
+---
+
+<Insight>
+抽取与规范化是数据漏斗的第一道闸门：**这段代码决定了后面每个环节看到的世界**。最小实现必须同时满足四件事——接口稳定、输出确定、失败可见、每个决定都有测试。少做任何一件，后面所有质量指标都会变成对“上游噪声”的度量。
+</Insight>
+
+## 接口与数据模型
+
+我们先固定一个不可变的输出记录。每个输入文档要么产出 `text`，要么带着明确的 `drop_reason` 被丢弃；这样每天的保留率漏斗才有解释力。
+
+```python
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class NormConfig:
+    version: str = "norm-v1"          # 规则版本：改动即换版本
+    form: str = "NFKC"                # 代码/数学域可改用 NFC
+    min_chars: int = 200
+    max_chars: 2_000_000
+
+@dataclass
+class Record:
+    raw_id: str
+    source: str
+    url: str
+    text: str = ""
+    lang: str = ""
+    lang_score: float = 0.0
+    extractor_version: str = ""
+    norm_version: str = ""
+    drop_reason: str | None = None
+```
+
+三个接口函数的契约是：`extract(html, cfg) -> (text, reason)`、`normalize_text(text, cfg) -> str`、`LangId(text) -> (lang, score)`。所有函数只依赖显式参数，不读全局状态；版本号随记录一起落盘。
+
+## 抽取：正文、长度与失败原因
+
+抽取器负责把 HTML 里“人读的正文”拿出来，去掉导航、广告、页脚与脚本。下面的最小实现使用 `trafilatura`，并把失败分成可统计的原因码。
+
+```python
+import trafilatura
+import unicodedata
+
+EXTRACTOR_VERSION = "trafilatura-2.x+norm-v1"
+
+def normalize_text(text: str, cfg: NormConfig) -> str:
+    text = unicodedata.normalize(cfg.form, text)
+    # 去掉零宽字符、控制符与 BOM，但保留换行
+    text = "".join(
+        ch for ch in text if ch == "\n" or unicodedata.category(ch)[0] != "C"
+    )
+    text = text.replace("\u00a0", " ").replace("\r\n", "\n").replace("\r", "\n")
+    lines = [" ".join(line.split()) for line in text.split("\n")]
+    return "\n".join(line for line in lines if line).strip()
+
+def extract(html: str, cfg: NormConfig) -> tuple[str, str | None]:
+    main = trafilatura.extract(
+        html,
+        include_comments=False,
+        include_tables=True,
+        favor_precision=True,
+        output_format="txt",
+    )
+    if not main:
+        return "", "extract_empty"
+    text = normalize_text(main, cfg)
+    if len(text) < cfg.min_chars:
+        return "", "too_short"
+    if len(text) > cfg.max_chars:
+        return "", "too_long"
+    return text, None
+```
+
+<Warning title="NFKC 不是无害的“默认选项”">
+
+NFKC 会把全角转半角、连字符合并、上标与分数改写。对网页自然语言通常有益，但会改变代码、数学公式与某些语言的形态。**正确做法是按域配置规范化策略并版本化**：正文域用 NFKC，代码与数学域优先 NFC 或仅做空白清理，并用可逆性测试守住边界。
+
+</Warning>
+
+## 语言识别：置信度与抽样截断
+
+语言识别（LID）只需要对文本的前 2,000 个字符做预测，既省时又足够稳定。FastText 的 `lid.176` 模型是常见基线；关键是**保留置信度**并允许按语言覆盖阈值，而不是把所有低置信度文档一律删掉。
+
+```python
+import fasttext
+
+class LangId:
+    def __init__(self, model_path: str, min_conf: float = 0.65):
+        self.model = fasttext.load_model(model_path)
+        self.min_conf = min_conf
+
+    def __call__(self, text: str, sample_chars: int = 2000) -> tuple[str, float]:
+        sample = text[:sample_chars].replace("\n", " ")
+        labels, probs = self.model.predict(sample, k=1)
+        return labels[0].replace("__label__", ""), round(float(probs[0]), 4)
+
+def process(raw_id, source, url, html, cfg, langid) -> Record:
+    rec = Record(
+        raw_id=raw_id, source=source, url=url,
+        extractor_version=EXTRACTOR_VERSION, norm_version=cfg.version,
+    )
+    text, reason = extract(html, cfg)
+    if reason:
+        rec.drop_reason = reason
+        return rec
+    rec.text = text
+    rec.lang, rec.lang_score = langid(text)
+    if rec.lang_score < langid.min_conf:
+        rec.drop_reason = "lang_low_conf"
+    return rec
+```
+
+<Tip title="丢弃样本要进“审计桶”">
+
+每个 `drop_reason` 预留一个抽样桶：每次运行随机保存 100 条被丢弃的记录（含原文与原因）。**误杀率只能通过回看被丢样本估算**，漏斗图本身不会告诉你删掉的是垃圾还是能力。
+
+</Tip>
+
+## 确定性与四类单元测试
+
+确定性意味着同样的输入与配置产出同样的字节。实现上依赖三点：不依赖哈希随机化顺序、时间戳等易变字段不进内容哈希、浮点数按固定精度舍入。
+
+```python
+import hashlib, json
+
+def canonical_hash(rec: Record) -> str:
+    payload = json.dumps(rec.__dict__, ensure_ascii=False, sort_keys=True,
+                         separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+def test_normalize(cfg=NormConfig()):
+    assert normalize_text("a\u200bb\ufeffc", cfg) == "abc"        # 零宽与 BOM
+    assert normalize_text("  a  b \r\n\r\n c ", cfg) == "a b\nc"  # 空白与换行
+    assert normalize_text("ＡＢＣ１２３", cfg) == "ABC123"              # NFKC
+    assert normalize_text("第一行\n\u0000\n第二行", cfg) == "第一行\n第二行"
+
+def test_drop_reasons(cfg=NormConfig(), langid=None):
+    assert extract("<html><body></body></html>", cfg)[1] == "extract_empty"
+    assert extract("<html><body>太短</body></html>", cfg)[1] in {"extract_empty", "too_short"}
+```
+
+| 测试类别 | 输入样例 | 断言 |
+| --- | --- | --- |
+| 零宽与控制符 | 含 U+200B、BOM、NUL 的段落 | 清理后文本一致、换行保留 |
+| 空白与换行 | 混用 CRLF、多空格、空行 | 统一为单空格与单换行 |
+| 编码与规范化 | 全角字符、连字符、合字 | 规范化结果符合配置的 form |
+| 空正文与模板 | 空页面、导航页、登录墙 | 返回明确 `drop_reason`，不产出空记录 |
+
+## 报告格式与版本记录
+
+```json
+{
+  "run_id": "atlas-d0-web-0001",
+  "config": {"norm_version": "norm-v1", "form": "NFKC", "min_chars": 200},
+  "counts": {"in": 1000000, "kept": 823456, "drop": {"extract_empty": 70012, "too_short": 40120, "too_long": 10012, "lang_low_conf": 56400}},
+  "lang_top": {"en": 0.61, "zh": 0.14, "de": 0.05},
+  "content_hash": "sha256:…"
+}
+```
+
+报告本身也是数据资产：把 `report.json` 与输入 manifest、代码 commit 一起存档，下一周比较“同一阶段保留率”时才有共同口径。每个域（网页、代码、书籍）可以有自己的 `NormConfig` 与 `EXTRACTOR_VERSION`，但**必须写入同一份记录 schema**，否则跨域汇总会悄悄混入不同规则。
+
+## 统计报告与验收
+
+每次运行输出一份 `report.json`，至少包含：输入文档数、各 `drop_reason` 计数与占比、规范化前后字符数、语言分布 Top-20、低置信度比例、内容哈希、配置版本与运行耗时。这样“保留率下降”才能被拆成具体阶段，而不是一个笼统的总数。
+
+<Example title="一次 100 万文档的漏斗读数（教学示意）">
+抽取阶段丢弃 12%（`extract_empty` 7%、`too_short` 4%、`too_long` 1%）；语言识别阶段丢弃 9%（`lang_low_conf` 6%、非目标语言 3%）；规范化后平均长度从 4,820 字符降到 4,610 字符。若 `extract_empty` 某天从 7% 跳到 18%，你会立刻怀疑某批新站点的 HTML 模板或解析器版本，而不是去改质量阈值。
+</Example>
+
+<Reflection>
+1. 为什么把 `drop_reason` 设计成固定枚举，而不是自由文本？它对下游漏斗与审计有什么影响？
+2. NFKC 让代码域中的全角符号变了样，你会如何设计按域配置，并保证版本变化可追溯？
+3. 如果两位工程师用同一批 HTML 跑出的结果哈希不同，你会按什么顺序排查：库版本、线程顺序、时间戳、浮点精度还是输入顺序？
+
+</Reflection>
+
+<Exercise title="为抽取阶段写一份测试与报告" level="中级" time="40 分钟">
+准备 30 个 HTML 夹具：正常文章 10 个、含零宽/全角/CRLF 的脏文本 8 个、空页面与模板页 6 个、非目标语言 4 个、超长文档 2 个。实现 `extract`、`normalize_text` 与 `process`，然后：
+
+- 跑通上面的四类断言并补充夹具对应的断言；
+- 生成 `report.json`，列出 `drop_reason` 分布与语言分布；
+- 抽取 10 条 `extract_empty` 与 `too_short` 的抽样，人工判断是否误杀，记录误杀数。
+
+</Exercise>
+
+<FurtherReading>
+- [语言学、多语言与语料](topic:fnd.nlp.linguistics)：编码、文字系统与多语言文本特性。
+- [数据清洗与质量控制](topic:core.pretrain.quality)：抽取质量与过滤规则的关系。
+- [Python、软件工程与实验工具](topic:fnd.eng.python)：接口、测试与可复现工程实践。
+- [The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale](https://arxiv.org/abs/2406.17557)：网页抽取与清洗的系统消融。
+- [Datatrove: large-scale data processing for LLM training corpora](https://github.com/huggingface/datatrove)：大规模文本抽取与规范化管线。
+- [CCNet: Extracting High Quality Monolingual Datasets from Web Crawl Data](https://arxiv.org/abs/1911.00359)：网页语料清理与语言识别的早期范式。
+- [FineWeb2: One Pipeline to Scale Them All -- Adapting Pre-Training Data Processing to Every Language](https://arxiv.org/abs/2506.20920)：每语言规范化与过滤策略。
+</FurtherReading>

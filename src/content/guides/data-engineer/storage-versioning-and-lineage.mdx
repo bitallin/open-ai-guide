@@ -1,0 +1,146 @@
+---
+title: 存储格式、版本与血统
+summary: 从 Parquet/Arrow 分片到 manifest、数据卡与血统图：让“这一版数据从哪来、被谁用过、能否删除”成为可查询、可审计的事实。
+updated: 2026-12-30
+atoms:
+  - sys.hw.storage
+  - ev.res.artifact
+  - ev.res.repro
+  - core.pretrain.sources
+outcomes:
+  - 根据访问模式选择存储格式、分片方式与索引设计
+  - 写出包含输入、代码、参数、输出与统计的 manifest 与数据卡
+  - 设计记录级/分片级血统查询与删除、保留的审计流程
+---
+
+<Insight>
+当数据从“一堆文件”变成“可交付的资产”，它必须能回答三个问题：**这一版由哪些输入、代码与参数产生？某个训练步用了哪些数据？它是否仍然满足许可与删除义务？** 存储格式决定访问成本，manifest 决定可复现性，血统决定可审计性；三者缺一，数据资产就只是会腐烂的字节。
+</Insight>
+
+## 存储格式：让访问模式决定布局
+
+| 格式 | 布局与访问特性 | 适合 | 不适合 |
+| --- | --- | --- | --- |
+| Parquet | 列式、按 row group 组织、带列统计与压缩，支持谓词下推与列裁剪 | 大规模结构化/半结构化过滤、聚合、统计 | 逐条随机写、超长变长文本的流式拼接 |
+| Arrow（IPC/Feather） | 内存列式格式的序列化，零拷贝读取、类型精确 | 进程间交换、批处理算子、快速扫描 | 长期低成本归档、超大单文件 |
+| JSONL | 行式文本、无强制 schema、人可读 | 抽样审计、人工标注、小中规模后训练数据 | 万亿 token 吞吐、严格类型校验 |
+| WebDataset（tar） | 样本级打包、顺序流式读取，二进制与元数据同包 | 多模态图像/音频/视频分片 | 需要按字段随机查询的场景 |
+| token 分片（二进制） | 定长整数数组 + 文档偏移索引，读取开销最低 | 预训练语料 | 人类可读、与分词器强绑定 |
+
+几种格式经常在一条管线里接力：原始区保留 WARC/JSON/PDF 等原始形态，中间产物用 Parquet/Arrow，最终预训练产物转为 token 分片。**小文件是共同的天敌**：每列式分片建议 128 MB–1 GB，每 token 分片百 MB 级，并通过定期 compaction 合并，否则对象存储的请求延迟与元数据开销会吞掉吞吐优势。
+
+<Term term="列裁剪" def="查询时只读取需要的列，从而减少 I/O；Parquet/Arrow 等列式格式的核心优势之一" />与谓词下推能把“扫描 10TB 只取 3 列”变成现实，这也是统计、抽样与过滤器实验首选 Parquet 的原因。
+
+## 分片、索引与不可变快照
+
+大数据集由三类文件组成：**数据分片**（不可变）、**索引**（文档偏移、min/max、语言/长度分布）、**manifest**（把分片组织成一个版本）。索引不需要全量重建：对每个分片记录行数、token 数、文档偏移、哈希与基础统计即可；粗粒度统计（如每行组的语言与长度范围）足以支持抽样与分区裁剪。
+
+<Disclosure title="为什么数据分片必须不可变" hint="不可变性的收益">
+不可变分片让“版本”有意义：新版本只新增或替换分片，旧版本在保留期内仍可完整还原；重跑同一 manifest 得到相同哈希；删除与回填只需改变 manifest 与受影响分片，而不会让正在读取旧版本的训练任务看到撕裂状态。
+</Disclosure>
+
+## manifest：一个版本的全部事实
+
+manifest 是数据资产的“出生证明”，至少应包含：
+
+```json
+{
+  "dataset_id": "atlas-d1-web",
+  "version": "2026.10.1",
+  "schema_version": "tokens.v3",
+  "created_at": "2026-10-14T08:12:00Z",
+  "tokenizer": {"name": "atlas-bpe", "hash": "b7f1c0d4", "vocab_size": 65536},
+  "parents": ["atlas-d1-web@2026.09.2"],
+  "inputs": [
+    {"source": "commoncrawl-snapshot", "snapshot": "CC-MAIN-2026-32", "license_bucket": "crawl-permitted"}
+  ],
+  "pipeline": {"repo": "atlas-data", "commit": "9c2e4a1", "params_hash": "3f9a7d", "config_uri": "s3://atlas/configs/d1-web.yaml"},
+  "outputs": {
+    "format": "uint16-shards",
+    "num_shards": 1024,
+    "num_documents": 812345678,
+    "num_tokens": 2012345678901,
+    "total_bytes": 4024691357802,
+    "shards": [
+      {"id": "part-0001", "uri": "s3://atlas/datasets/atlas-d1-web/2026.10.1/part-0001.u16", "sha256": "4a1e..."}
+    ]
+  },
+  "stats": {"languages": {"en": 0.52, "zh": 0.18, "code": 0.11}, "dedup_rate": 0.31, "decontam_hits": 1842},
+  "known_limits": ["PDF 公式保真度偏低", "低资源语言覆盖不足"],
+  "approved_by": "data-review@meridian"
+}
+```
+
+manifest 必须与**内容哈希**绑定：任何分片变更都会改变 manifest 哈希，进而改变下游版本的 `parents` 链。表格式（如 Iceberg）提供了快照、分区演化与时间旅行语义，适合需要频繁增删与查询的数据湖层；对于纯预训练分片，manifest 文件加不可变对象已足够轻量。
+
+## 血统与溯源：从分片到训练步
+
+<Term term="血统" def="记录数据从来源、处理阶段到数据集版本与训练运行之间依赖关系的元数据图" atom="ev.res.repro" />（lineage）把数据资产串成一张有向无环图：输入源与快照 → 处理阶段运行 → 数据集版本 → 训练/评测运行。最小可用图包含四类节点与三类关系：
+
+| 节点/关系 | 关键字段 | 用途 |
+| --- | --- | --- |
+| 源与快照 | source_id、URL/路径、获取时间、许可与同意状态、内容哈希 | 回答“来自哪里、能不能用” |
+| 阶段运行 | stage、代码 commit、参数哈希、起止时间、输入/输出分片 | 回答“怎么变成现在这样” |
+| 数据集版本 | dataset_id、version、manifest 哈希、统计与局限 | 回答“这一版是什么” |
+| 训练/评测运行 | run_id、模型规格、消费的数据版本与步数区间 | 回答“谁用过它” |
+
+**溯源的粒度需要诚实标注**：分片级溯源能说明“某分片包含哪些来源”，记录级溯源能定位到文档，token 级溯源（如 OriginBlame 等工作）则能把训练 token 映射回原始文档。粒度越细，存储与计算成本越高；多数团队至少做到记录级，并对高敏感来源做 token 级抽样审计。
+
+血统查询的典型问题：某许可被撤回后，哪些数据集版本和分片包含该来源？某训练运行使用了哪些数据版本与配比？某条被投诉的文本出现在哪些训练步？没有血统图，这些问题只能靠人工翻日志回答，删除与事故响应都会极慢。
+
+## 数据卡与保留、删除
+
+数据卡（data card）面向使用者，说明数据的动机、组成、收集与处理流程、分布、过滤与去重率、许可与隐私、已知偏差、评估结果与局限；manifest 面向系统，记录可复现所需的最小事实。两者应互相引用：数据卡里写 `version` 与 `manifest_uri`，manifest 里写 `data_card_uri`。
+
+保留与删除需要预先定义：保留周期、法律保留（legal hold）、访问控制、删除请求的受理与验证、墓碑记录（tombstone）、受影响分片与下游版本清单，以及“重新训练是否必要”的决策记录。来源许可到期时，同样通过源标识查询血统得到所有受影响资产。
+
+<Example title="一次删除请求的影响面查询">
+假设某合作方要求删除其提供的 2,000 条文档，按记录级溯源得到它们落在 7 个分片中，并出现在 `atlas-d1-web@2026.10.1` 与 `atlas-d2-mix@2026.11.0` 两个版本中，且被两次训练运行（`train-7b-v1`、`train-7b-v2`）消费。处理步骤：冻结这 2 个版本的新发布 → 从 7 个分片移除记录并生成补丁分片 → 发布新 manifest 版本并将旧版本标记为 deprecated（保留期后清理）→ 评估是否需要对已训练模型做重训或接受残余风险 → 记录审计证据。全过程耗时由“血统查询是否可自动完成”决定。
+</Example>
+
+<Warning title="血统与版本的四个断点">
+
+1. **覆盖发布目录而不是新增版本**：旧 manifest 失效，训练无法回滚，删除与审计也失去参照。
+2. **manifest 不记录代码 commit 与参数哈希**：两年后无法重建同一版本，只能承认“这是当时那版脚本跑出来的”。
+3. **声称 token 级可追溯，实际只有分片级记录**：面对投诉或删除请求时无法定位到具体文档，只能整包作废。
+4. **删除只发生在原始区**：下游分片、数据集版本与已训练模型仍在消费被删内容，监管与审计结论不成立。
+
+</Warning>
+
+## 记住这一页
+
+- **格式服务访问模式**：列式用于过滤聚合，token 分片用于训练读取，JSONL 用于后训练与审计；避免小文件。
+- **manifest 是不可变分片 + 代码/参数/输入/统计/审批**的提交点；版本号指向 manifest 哈希。
+- **血统回答来源、处理与消费**三问；粒度要诚实标注，记录级通常是底线。
+- **数据卡、保留策略与删除传播**是资产可交付的一部分，而非事后文档。
+- 下一篇看这些资产如何被训练安全、确定地消费。
+
+<Reflection>
+1. 为什么 Parquet 适合做过滤与统计，却不一定适合直接作为预训练流式读取格式？两种场景的关键差异是什么？
+2. 如果血统只做到分片级，遇到“删除某条数据”的请求会多出哪些人工工作与风险？
+3. manifest 里为什么必须同时记录代码 commit 与参数哈希？只记录数据集版本号会丢失什么？
+
+</Reflection>
+
+<Exercise title="为一个数据集写 manifest 与血统查询" level="中级" time="40 分钟">
+为 Atlas D2 的一个多语言子集设计：
+
+- manifest 字段表（至少包含输入、代码/参数、输出分片、token 口径、统计、许可、审批）；
+- 三条血统查询（来源撤回、污染排查、训练步回溯）的输入与输出；
+- 数据卡大纲（面向使用者，10 个以内小节）；
+- 一次许可到期时的保留、删除与通知流程。
+
+</Exercise>
+
+<FurtherReading>
+- [存储层次与数据供给](topic:sys.hw.storage)：对象存储、文件系统与 I/O。
+- [数据卡与研究工件](topic:ev.res.artifact)：数据卡、数据声明与工件。
+- [可复现性与实验管理](topic:ev.res.repro)：manifest 与重跑一致性。
+- [数据来源与分布](topic:core.pretrain.sources)：来源、许可与分布。
+- [Apache Parquet Documentation](https://parquet.apache.org/docs/)：列式格式与 row group。
+- [Apache Arrow Documentation](https://arrow.apache.org/docs/)：内存列式格式与 IPC。
+- [Apache Iceberg Documentation](https://iceberg.apache.org/docs/latest/)：快照、分区与表级提交。
+- [Datasheets for Datasets](https://arxiv.org/abs/1803.09010)：数据文档的标准问题清单。
+- [The Data Provenance Initiative: A Large Scale Audit of Dataset Licensing & Attribution in AI](https://arxiv.org/abs/2310.16787)：数据许可与归属审计。
+- [OriginBlame: Record- and Token-Level Data Provenance for AI Training Datasets](https://arxiv.org/abs/2607.13037)：记录级与 token 级溯源（预印本）。
+</FurtherReading>

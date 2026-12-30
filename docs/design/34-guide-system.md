@@ -2,7 +2,7 @@
 
 评审入口：[README](../../README.md) · 维护契约：[CONTRIBUTING](../../CONTRIBUTING.md) · 内容规范：[src/content/guides/README.md](../../src/content/guides/README.md)
 
-更新于 2026-12-29 · 状态：通用系统完成，Agent Harness 工程师（10 篇 / 27 章 / 73 页）、Agent 应用工程师（10 篇 / 30 章 / 69 页）、Agent Infra 工程师（10 篇 / 23 章 / 80 页）与大模型预训练工程师（10 篇 / 22 章 / 86 页）四本完整技术书上线
+更新于 2026-12-30 · 状态：通用系统完成，Agent Harness 工程师（10 篇 / 27 章 / 73 页）、Agent 应用工程师（10 篇 / 30 章 / 69 页）、Agent Infra 工程师（10 篇 / 23 章 / 80 页）、大模型预训练工程师（10 篇 / 22 章 / 86 页）与大模型数据工程师（10 篇 / 23 章 / 89 页）五本完整技术书上线
 
 ## 1. 目标与问题
 
@@ -198,14 +198,14 @@ outcomes:
 | `src/pages/guides/[role]/index.astro` | 岗位落地页（已发布书籍 / 参考版） |
 | `src/pages/guides/[role]/[...page].astro` | 文章页静态生成与渲染 |
 | `src/styles/guide.css` | 独立 Guide 设计系统与响应式样式 |
-| `public/guides/harness-boundaries.svg`、`public/guides/pretraining-recipe.svg` | 指南文章使用的自制示意图 |
+| `public/guides/harness-boundaries.svg`、`public/guides/pretraining-recipe.svg`、`public/guides/data-pipeline-atlas.svg` | 指南文章使用的自制示意图 |
 | `scripts/guide-report.mjs` | 全书质量与覆盖报告（`--role` 选择书籍）：逐页统计、组件检查、能力/主题/面试/前沿覆盖映射、章节一致性门禁 |
 
 清理内容：移除了旧 `/careers/` 岗位聚合大屏页面（改为重定向）；保留旧参考页面及其 `CareerNav/CareerMeta` 等组件，为参考手册服务，并在其顶部加入新版指南入口。
 
 ## 9. 完整书内容与验收
 
-> 2026-12-29 增补：Agent 应用工程师技术书（10 篇 / 30 章 / 69 页，约 110,000 汉字，36/36 能力、87/87 主题、36/36 面试题、10/10 前沿覆盖）、Agent Infra 工程师技术书（10 篇 / 23 章 / 80 页，约 108,000 汉字，40/40 能力、42/42 主题、36/36 面试题、10/10 前沿覆盖）与大模型预训练工程师技术书（10 篇 / 22 章 / 86 页，约 144,000 汉字，35/35 能力、78/78 主题、36/36 面试题、10/10 前沿覆盖）已上线。四本书共用同一套 Guide 页面、组件、测试与报告机制（`scripts/guide-report.mjs --role <role>`），无岗位专属页面硬编码。
+> 2026-12-29 增补：Agent 应用工程师技术书（10 篇 / 30 章 / 69 页，约 110,000 汉字，36/36 能力、87/87 主题、36/36 面试题、10/10 前沿覆盖）、Agent Infra 工程师技术书（10 篇 / 23 章 / 80 页，约 108,000 汉字，40/40 能力、42/42 主题、36/36 面试题、10/10 前沿覆盖）、大模型预训练工程师技术书（10 篇 / 22 章 / 86 页，约 144,000 汉字，35/35 能力、78/78 主题、36/36 面试题、10/10 前沿覆盖）与大模型数据工程师技术书（10 篇 / 23 章 / 89 页，约 189,000 汉字，41/41 能力、46/46 主题、36/36 面试题、10/10 前沿覆盖）已上线。五本书共用同一套 Guide 页面、组件、测试与报告机制（`scripts/guide-report.mjs --role <role>`），无岗位专属页面硬编码。
 
 ### 9.1 Agent Harness 工程师完整技术书（73 页）
 
@@ -270,18 +270,37 @@ outcomes:
 
 内容规模（`node scripts/guide-report.mjs --role pretraining-engineer --strict`）：86 页、正文约 144,000 汉字（平均 1,676 字/页）、预计阅读 544 分钟；35 项能力 35/35、78 个职业主题 78/78、36 道面试题 36/36、10 个研究前沿 10/10 被页面 atoms 覆盖；结构问题 0、提示 0。详见 [docs/careers/pretraining-engineer/guide-final-report.md](../careers/pretraining-engineer/guide-final-report.md) 与 [docs/careers/pretraining-engineer/guide-plan.md](../careers/pretraining-engineer/guide-plan.md)。
 
-### 9.5 自动化与浏览器验收
+### 9.5 大模型数据工程师完整技术书（89 页）
 
-- `tests/guides.test.mjs`：manifest 完整性与损坏检测、frontmatter/原子校验、73/69/80/86 页章节结构、每页必需组件（Insight / Warning 或 Compare / Reflection / Exercise / FurtherReading）与 2+ outcomes、构建页面的 h1/目录/上下篇/无未渲染数学/组件计数、`catalog.json` 索引、`/careers/` 重定向。
+按逆向教学设计，从“把能力目标转化为可验收、可追溯、可复现、合规且可证明有效的数据资产”的终局能力反推为 10 篇 / 23 章 / 89 页，贯穿案例为 Meridian Lab 的 Atlas 数据计划（D0 200M 网页 → 120M token 小实验 → D1 10T → 2T → D2 6T 与配比课程 → D3 50+ 语言平台 → D4 多模态与后训练/RL → D5 发布治理 → D6 2027 路线）：
+
+| 篇 | 主题 | 页数 | 对应能力阶段 |
+| --- | --- | ---: | --- |
+| 1 入门 · 岗位认知 | 岗位定义与数据契约、一天工作流、演进主线、第一性原理、阅读地图 | 5 | 定位与边界 |
+| 2 基础 · 必要的数据科学语言 | 概率抽样、信息与 token 计量、编码与语言学、存储格式、分布式、模型学习、实验设计、标注基础 | 9 | 先修 |
+| 3 核心理论 · 数据的价值与风险 | 数据价值、质量偏差、去重污染、配比课程、合成坍缩、权利隐私、分词多语言、供给经济 | 8 | S0–S2 |
+| 4 关键技术 · 数据生产线 | 来源权利、解析规范化与多模态、去重质量安全、配比合成实验、分词打包形态、数据平台 | 27 | S0–S5 |
+| 5 工程实现 · 从零搭建 Atlas 数据管线 | 抽取规范化、MinHash 与质量、分词打包、配比消融实验台、污染审计、manifest 血统、D1 集成蓝图 | 7 | S2–S4 |
+| 6 生产实践 · 大规模数据运营与交付 | 可观测与 SLO、事故响应、回填灾备、成本容量、标注运营、治理审计、发布交接、跨团队协作 | 8 | S4–S6 |
+| 7 高级进阶 · 领域与规模的数据设计 | 多语言、代码与领域、多模态、后训练/RL 数据、人工数据平台、数据墙、mid-training | 7 | S5–S6 |
+| 8 专家专题 · 深水区 | MinHash/LSH 取证、质量分类器 Goodhart、污染取证、合成坍缩、删除与溯源、标注质量统计 | 6 | S5–S6 |
+| 9 研究前沿 · 正在变化的问题 | 前沿地图、数据墙与自动配比、模型化筛选与合成、多语言多模态与人类数据、RL 环境与溯源完整性 | 5 | RF1–RF10 |
+| 10 面试与综合挑战 | 面试地图、F/P 基础原理、D 推导估算、S/FU 场景追问、SD 系统设计、综合挑战与成长路线 | 7 | 全能力 |
+
+内容规模（`node scripts/guide-report.mjs --role data-engineer --strict`）：89 页、正文 189,547 汉字（平均 2,130 字/页，约 706 分钟）；41 项能力 41/41、46 个职业主题 46/46、36 道面试题 36/36、10 个研究前沿 10/10 被页面 atoms 覆盖；结构问题 0、提示 0。详见 [docs/careers/data-engineer/guide-final-report.md](../careers/data-engineer/guide-final-report.md) 与 [docs/careers/data-engineer/guide-plan.md](../careers/data-engineer/guide-plan.md)。
+
+### 9.6 自动化与浏览器验收
+
+- `tests/guides.test.mjs`：manifest 完整性与损坏检测、frontmatter/原子校验、73/69/80/86/89 页章节结构、每页必需组件（Insight / Warning 或 Compare / Reflection / Exercise / FurtherReading）与 2+ outcomes、构建页面的 h1/目录/上下篇/无未渲染数学/组件计数、`catalog.json` 索引、`/careers/` 重定向。
 - `scripts/guide-report.mjs`：逐页统计、AtomRef/Term 原子校验、站内链接校验、40 能力覆盖、10 前沿覆盖；`--strict` 作为收紧门禁。
 - `tests/catalog.test.mjs`：全站内部链接与锚点在根路径和项目路径下解析；Pagefind 页数、公式与代码、目录链接可达；JS 初始预算。
 - `tests/career*.test.mjs`：旧参考页面继续完整构建（不再要求旧 `/careers/` 聚合页）。
-- `tests/browser.mjs`：指南库、四本书的落地页/文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；73/69/80/86 页目录读数与进度总数；原有学习记录、路径、参考页回归继续执行。
+- `tests/browser.mjs`：指南库、五本书的落地页/文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；73/69/80/86/89 页目录读数与进度总数；原有学习记录、路径、参考页回归继续执行。
 - 视觉检查：1440px 桌面浅/深色、390×844 移动端浅/深色（截图保存在忽略目录 `output/playwright/guides/`）。
 
 ## 10. 已知边界与后续
 
-1. Agent Harness（73 页）、Agent 应用（69 页）、Agent Infra（80 页）与大模型预训练（86 页）已完成完整技术书；其余 12 个岗位仍为「本书正在编写」参考版落地页，正文按同一规范与逆向设计流程后续编写。
+1. Agent Harness（73 页）、Agent 应用（69 页）、Agent Infra（80 页）、大模型预训练（86 页）与大模型数据工程（89 页）已完成完整技术书；其余 11 个岗位仍为「本书正在编写」参考版落地页，正文按同一规范与逆向设计流程后续编写。
 2. 阅读进度保存在浏览器本地，不跨设备同步；继续沿用导出/导入 JSON 方案。
 3. 代码复制由 Expressive Code 提供，在非安全上下文自动回退 `execCommand('copy')`；Mermaid 依赖浏览器端渲染，禁用 JS 时仍保留源码文本可读（容器可见），渲染后的 SVG 自动补充 `role="img"` 与基于图类型/图注的 `aria-label`。
 4. 后续可为每本书增加术语索引页、能力与章节映射视图、以及基于 Pagefind 的“本书内搜索”；不改变现有内容模型。

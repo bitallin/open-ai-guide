@@ -1,0 +1,148 @@
+---
+title: 编码、Unicode 与文本规范化
+summary: 同一段文本为何在不同管线里变成不同 token：UTF-8 与乱码、Unicode 规范化形式、不可见字符，以及它们对去重、分词与质量的影响。
+updated: 2026-12-30
+atoms:
+  - fnd.nlp.linguistics
+  - core.token.algorithms
+  - core.pretrain.quality
+outcomes:
+  - 识别编码错误、BOM、乱码与替换字符，并写出安全的解码策略
+  - 解释 NFC/NFD/NFKC/NFKD 的差异与 NFKC 对代码、数学与 CJK 的风险
+  - 用可复现的例子估算规范化对哈希去重与 token 统计的影响
+---
+
+<Insight>
+文本在进入分词器之前就已经被“改写”过：编码解析、不可见字符清洗与 Unicode 规范化会同时改变**哈希、去重结果、分词边界与质量判断**。这些选择如果不显式、不版本化，同一份语料在不同时间或不同节点上会得到不同的 token 与去重率——而团队往往意识不到问题出在规范化。
+</Insight>
+
+## 编码：从字节到字符串的第一道关
+
+所有文本都来自字节。常见编码问题有三类：
+
+- **声明与实际不一致**：HTTP 头或 `<meta charset>` 写 UTF-8，实际是 GBK、Latin-1 或混合编码；按声明解码会产生乱码。
+- **字节损坏**：截断、代理对错误、非法 UTF-8 序列，解码时出现替换字符（�）。
+- **BOM 与多编码混用**：文件开头的字节序标记会变成不可见字符混入正文；同一语料不同来源编码混杂。
+
+安全的做法是：原始字节不可变保存（便于重解码与审计），解码策略显式记录（例如“优先 UTF-8，失败则尝试声明的 charset，再失败标记为 failed 并计数”），对替换字符比例与乱码模式设置拒收阈值，而不是把 `errors="ignore"` 当作默认。
+
+## Unicode 与规范化：等价但不同的字符串
+
+Unicode 中“看起来一样”的文本可能由不同码点序列组成：带重音的 `é` 可以是单个预组合码点，也可以是 `e` 加组合重音符；全角字母 `Ａ` 与半角 `A` 是两个码点；连字 `ﬁ` 与 `fi` 也是不同字符。<Term term="规范化（normalization）" def="将等价的 Unicode 码点序列映射为标准形式（NFC/NFD/NFKC/NFKD）的过程。" /> 就是把等价序列映射到统一形式：
+
+| 形式 | 做什么 | 典型用途 | 风险 |
+| --- | --- | --- | --- |
+| NFC | 先分解再组合成预组合字符 | 大多数文本存储与检索 | 对某些语言/符号仍与 NFD 不同 |
+| NFD | 分解为基础字符 + 组合标记 | 需要处理变音符号、排序 | 字节变长，分词可能改变 |
+| NFKC | 兼容分解后组合 | 搜索、宽松匹配 | 会改全角/半角、连字、上下标与部分符号语义 |
+| NFKD | 兼容分解但不组合 | 特殊分析 | 同上，且组合信息丢失 |
+
+<Disclosure title="NFKC 的三个危险例子" hint="搜索友好不等于训练安全">
+1. **代码与标识符**：某些语言允许全角字符或兼容字符作为标识符的一部分，NFKC 会把它们改成 ASCII，改变程序语义；字符串字面量里的数学符号被改写也可能破坏测试。
+2. **数学与科学文本**：上标、分数、单位与兼容符号（如 ²、½、℃）在 NFKC 下会展开或变化，公式的精确匹配会失真。
+3. **CJK 兼容表意文字与异体字**：NFKC 可能把兼容区字符映射为统一汉字，造成原文用字与排版信息的丢失；对需要保留原文的语言学研究与法律文本尤其要谨慎。
+
+因此建议：**保留原文**，对搜索/匹配/去重等任务建立显式的规范化视图，并记录使用的形式与版本；不要在原位不可逆地做 NFKC。
+</Disclosure>
+
+## 不可见字符与控制符：清洁与安全
+
+除了可见文本，语料中还充满不可见或结构性的字符：
+
+- 零宽空格、零宽连接符/不连接符（常见于阿拉伯与印度语系文本中，具有语言学作用）；
+- 双向文本控制符（RTL/LTR 标记），混入后可造成显示顺序与逻辑顺序不一致；
+- 软连字符、不换行空格、全角空格、制表符与连续换行；
+- BOM、控制字符与私有区字符。
+
+处理策略要按字符分类而不是“全部删除”：**具有语言学意义的连接符**在相应文字系统中应保留，其他不可见控制符可清洗；空白统一为空格或换行取决于任务，但必须在所有阶段一致。另一个常被忽略的点是安全：不可见字符与双向控制符可被用于隐藏指令（提示注入）或制造看似无害的文本，抽取与人工审核视图应能显示或标记它们。
+
+```python
+import unicodedata
+
+ZERO_WIDTH_KEEP_SCRIPTS = {"Arabic", "Syriac", "Devanagari"}  # 按脚本保留连接符
+
+def normalize_text(raw: str, form: str = "NFC") -> str:
+    """返回规范化视图；原文应另行保存，不在原位覆盖。"""
+    text = unicodedata.normalize(form, raw)
+    out = []
+    for ch in text:
+        cat = unicodedata.category(ch)
+        if cat == "Cf":  # format controls: ZWSP, bidi marks, BOM ...
+            name = unicodedata.name(ch, "")
+            if "ZERO WIDTH" in name and script_of(ch, text) in ZERO_WIDTH_KEEP_SCRIPTS:
+                out.append(ch)
+            continue
+        if cat == "Cc" and ch not in "\n\t":
+            continue
+        out.append(ch)
+    return "".join(out)
+```
+
+## 对去重、分词与质量的影响：一个可复现的账本
+
+规范化不是“预处理小细节”，它会改变后续所有统计：
+
+- **哈希与去重**：去重指纹基于规范化后的文本时，NFC 与 NFKC 会得到不同的重复簇；同一批数据若一部分用 NFKC、一部分用原始文本，去重率不可比较。
+- **分词**：BPE/Unigram 在码点层面工作，组合字符、全角符号与零宽字符都会改变 token 序列与长度；`tokens/char` 与 fertility 跨版本比较前必须对齐规范化版本。
+- **质量过滤**：长度阈值、标点比例、语言识别与困惑度评分都会受不可见字符与规范化影响；清洗掉控制符后，某些“长文本”可能变短或变正常。
+
+<Example title="算一笔账：NFKC 对 1 亿文档的影响">
+假设 Atlas D2 的 1 亿条网页文档中（教学示意）：
+
+- 4.2% 含全角字母、兼容符号或连字；NFKC 后这些文档的规范化文本与原文本哈希不同，占 1.8% 的文档指纹变化；
+- 按 Jaccard 近重复统计，规范化后新增 0.6% 的重复对（原本只是拼写形式不同），提示去重前必须固定规范化视图；
+- 同一批英文文本在字节级 BPE 分词器下 token 数下降约 0.3%，而中文全角转半角后 token 数变化更明显。
+
+如果管线在去重阶段用了原始文本、在分词阶段用了 NFKC，就会出现“去重时没删、分词后重复”的裂缝。**规范化的版本必须写进 manifest，并与分词器版本一起固定。**
+</Example>
+
+<Compare caption="两种规范化策略">
+<CompareSide title="原位统一规范化">
+
+实现简单，全链路文本形态一致；但会不可逆地丢失原文信息，对代码、数学与需要保留异体字的领域有风险。
+
+</CompareSide>
+<CompareSide title="保留原文 + 显式视图">
+
+原始区保存未修改文本；去重、语言识别、分词与展示各自声明使用的规范化版本；代价是存储与口径管理更复杂，但可回滚、可审计。
+
+</CompareSide>
+</Compare>
+
+<Warning title="编码与规范化常见的四个错误">
+
+1. **用 `errors="ignore"` 吞掉非法字节。** 静默丢字符会让统计与模型输入都不可信；应统计替换字符比例并按阈值拒收。
+2. **全局 NFKC 后再训练与去重。** 会改写代码、公式与 CJK 兼容字符，且在原文不可恢复时无法回退。
+3. **不一致的规范化版本。** 不同阶段或不同批次使用 NFC 与 NFKC，导致去重率、token 数与质量分无法横向比较。
+4. **把不可见字符当作纯噪声。** 零宽连接符在部分文字系统中有语法作用；全部删除会破坏语言正确性。
+
+</Warning>
+
+## 先固定文本，再固定 token
+
+规范化完成后，文本才算有了确定的形态。下一步要决定：如何用分词器把它切成 token、如何识别语言并分层，以及在多语言下 token 成本如何分布——这将在后面的分词与多语言章节展开。
+
+<Reflection>
+1. 为什么建议保留原文并维护“规范化视图”，而不是在原位统一做 NFKC？请举出一个无法回退的例子。
+2. 如果去重阶段用原始文本、分词阶段用 NFC，会造成什么可观测的异常？你会如何验证？
+3. 零宽连接符在阿拉伯语或印度语系文本中可能承担什么作用？一刀切删除会有什么后果？
+
+</Reflection>
+
+<Exercise title="写一个规范化一致性测试" level="中级" time="30 分钟">
+为你的管线设计一组规范化测试：
+
+- 构造 10 条测试用例：带重音字符的 NFC/NFD 两种形式、全角与半角、连字、上标、零宽空格、双向控制符、BOM、非法 UTF-8、混合空白、CJK 兼容字符；
+- 对每种规范化形式（原文、NFC、NFKC）计算哈希与字符长度，说明哪些用例会改变去重结果；
+- 写出你的管线选择（原始区、去重视图、分词视图、展示视图），并说明版本如何写入 manifest。
+
+</Exercise>
+
+<FurtherReading>
+- [语言学、多语言与语料](topic:fnd.nlp.linguistics)：文字系统、多语言与文本特征。
+- [分词算法](topic:core.token.algorithms)：BPE/Unigram 与码点层面的分词。
+- [数据清洗与质量控制](topic:core.pretrain.quality)：规范化对过滤与质量的影响。
+- [SentencePiece: A simple and language independent subword tokenizer and detokenizer for Neural Text Processing](https://arxiv.org/abs/1808.06226)：语言无关的子词分词实现。
+- [tiktoken: A fast BPE tokenizer for use with OpenAI's models](https://github.com/openai/tiktoken)：字节级 BPE 分词器的实现参考。
+- [CCNet: Extracting High Quality Monolingual Datasets from Web Crawl Data](https://arxiv.org/abs/1911.00359)：网页文本抽取与语言识别的规范化流程。
+</FurtherReading>

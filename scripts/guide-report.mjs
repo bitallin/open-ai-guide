@@ -45,6 +45,14 @@ const CONFIG = {
     report: 'output/guide-report-pretraining.json',
     coverage: 'docs/careers/pretraining-engineer/guide-coverage.md',
   },
+  'data-engineer': {
+    title: '大模型数据工程师',
+    model: 'src/data/careers/data-model.json',
+    interviewDir: 'src/data/careers/data-interview',
+    frontier: 'src/data/careers/data-frontier.json',
+    report: 'output/guide-report-data.json',
+    coverage: 'docs/careers/data-engineer/guide-coverage.md',
+  },
 }
 
 const argv = process.argv.slice(2)

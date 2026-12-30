@@ -1,0 +1,162 @@
+---
+title: 实现配比与数据消融实验台
+summary: 把“各域占多少”变成可复现实验：配置矩阵、固定预算、配对种子、bootstrap 区间与预先写下的 Go/No-Go 规则。
+updated: 2026-12-30
+atoms:
+  - ev.res.experiment
+  - ev.res.stats
+  - core.pretrain.mixture
+  - ev.res.scaling
+outcomes:
+  - 写出包含固定预算、混合权重、种子与停止规则的实验配置
+  - 实现按权重采样与配对差分 bootstrap 的决策代码
+  - 识别重复上采样、选择效应与代理外推三类常见误判
+---
+
+<Insight>
+配比不是拍一组权重，而是**在固定预算下做可复现的对照实验，并把小规模得到的排序证据谨慎外推**。一个可用的实验台只需要三件事：写清对照与预算的 YAML、按种子确定地采样与训练、在跑之前就写好的停止与决策规则。
+</Insight>
+
+## 实验契约：先写规则再跑
+
+实验台先固化一份 YAML。它同时是配置、实验记录与评审对象；任何字段改动都会改变配置哈希，从而被追踪到具体版本。
+
+```yaml
+study: atlas-d2-mixture-v1
+budget:
+  train_tokens: 200_000_000
+  proxy_params: 120_000_000
+  seeds: [0, 1, 2, 3, 4]
+pools:
+  web: shards/d1/web-manifest.json
+  code: shards/d1/code-manifest.json
+  math: shards/d1/math-manifest.json
+  books: shards/d1/books-manifest.json
+mixtures:
+  - {name: base, weights: {web: 0.70, code: 0.10, math: 0.05, books: 0.15}}
+  - {name: code_heavy, weights: {web: 0.60, code: 0.20, math: 0.05, books: 0.15}}
+  - {name: code_heavy_mild, weights: {web: 0.65, code: 0.15, math: 0.05, books: 0.15}}
+eval:
+  val_sets: [web, code, math, books, general]
+  primary: domain_mean_nats_per_token
+  guardrail: general_nats_per_token
+decision:
+  min_gain_nats: 0.004
+  max_guardrail_regression: 0.002
+  baseline: base
+```
+
+<Quote source="Atlas 数据实验台原则">
+
+先写下什么结果算成功、什么结果算失败，再启动 GPU。实验结束后不允许修改成功标准。
+
+</Quote>
+
+## 按权重确定性采样
+
+每个训练步按混合权重从各域池中抽取文档，再用同一个种子构造可复现的批次顺序。仓库里只保存种子、起点偏移与池版本，任何机器都能重建同一条数据流。
+
+```python
+import numpy as np
+
+def sample_doc_ids(rng: np.random.Generator, pools: dict[str, list[int]],
+                   weights: dict[str, float], n_docs: int) -> list[int]:
+    names = list(weights)
+    p = np.asarray([weights[n] for n in names], dtype=float)
+    p = p / p.sum()
+    counts = rng.multinomial(n_docs, p)
+    chosen: list[int] = []
+    for name, c in zip(names, counts):
+        pool = pools[name]
+        replace = c > len(pool)          # 池太小才回退有放回；否则无放回
+        chosen.extend(rng.choice(pool, size=int(c), replace=replace).tolist())
+    rng.shuffle(chosen)
+    return chosen
+```
+
+真实训练中，无放回采样要以 epoch 为单位管理游标：每个 epoch 用固定种子打乱各域池，按权重取前若干条，记录每个池消费到的偏移。这样既能保证同预算可比，也能在恢复训练时精确续上。
+
+## 运行与配对比较
+
+```python
+import numpy as np
+
+def paired_gain_ci(base_scores, treat_scores, n_boot: int = 5000, seed: int = 0):
+    """base/treat: 同一组种子或同一组验证域的损失。正差值表示 treat 更好。"""
+    d = np.asarray(base_scores, dtype=float) - np.asarray(treat_scores, dtype=float)
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, len(d), (n_boot, len(d)))
+    boots = d[idx].mean(axis=1)
+    lo, hi = np.percentile(boots, [2.5, 97.5])
+    return round(float(d.mean()), 5), (round(float(lo), 5), round(float(hi), 5))
+
+def decide(cfg: dict, base_scores, treat_scores, guardrail_gain: float) -> dict:
+    gain, (lo, hi) = paired_gain_ci(base_scores, treat_scores)
+    ok = lo > 0 and gain >= cfg["min_gain_nats"] and guardrail_gain >= -cfg["max_guardrail_regression"]
+    return {"gain": gain, "ci95": [lo, hi], "guardrail": round(guardrail_gain, 5), "accept": bool(ok)}
+```
+
+**配对**的意义在于让两个混合共享种子、初始化与验证样本，差值方差比独立比较小得多。但注意：只有 3 个种子时 bootstrap 区间非常粗糙，应优先用 5 个以上种子，或把验证域与评估分段作为配对单元并说明相关性结构。
+
+<Example title="D2 配比消融的决策表（教学示意，5 个种子）">
+| 混合 | 相对 base 的平均收益 | 95% 区间 | general 护栏变化 | 决策 |
+| --- | ---: | --- | ---: | --- |
+| code_heavy | +0.0181 | [+0.0105, +0.0250] | −0.0042 | 拒绝：护栏回退超过 0.002 |
+| code_heavy_mild | +0.0087 | [+0.0039, +0.0134] | −0.0008 | 接受：显著且护栏可接受 |
+
+收益定义为 base 损失减 treat 损失，正值表示验证损失下降。code_heavy 的主指标更好，却因为通用域回退被拒绝；这正是预先写护栏指标的价值。
+</Example>
+
+<Disclosure title="为什么固定 token 预算，而不是固定步数" hint="对照设计的关键选择">
+
+固定步数时，改变某一域权重会改变各域见过的 token 数量与总 token 数，主效应和预算效应混在一起。固定训练 token 预算能让不同混合在“同一总消耗”下比较；如果改为固定 FLOPs，还必须把模型大小与序列长度一起锁定。任何“等预算”比较都要在报告里写清预算口径，否则结论不可比。
+
+</Disclosure>
+
+## 从代理实验到小规模外推
+
+代理实验的价值是**排序**与**粗略幅度**，不是直接给出 6T 训练的最优权重。外推时遵守三条纪律：
+
+1. **同一套分词器与验证集**：跨分词器或验证集版本比较损失没有意义；
+2. **报告区间与排序稳定性**：若两个混合的区间大幅重叠，就当作“尚未区分”，而不是选点估计更大者；
+3. **检查预算敏感性**：在 50M 与 200M token 两档重复一次，只有排序一致的方向才值得放大。
+
+<Warning title="四个让配比实验失效的陷阱">
+
+1. **不同混合用了不同 token 数**：看起来有收益，实际只是多训练了 8%。
+2. **同一验证集反复选混合**：选择效应会高估收益；应留出最终测试集或预注册候选集。
+3. **只看总损失不看分域与护栏**：总损失下降可能掩盖代码提升、通用能力回退。
+4. **贴到最大规模才验证**：代理规模的排序在预算变化后可能反转，至少要检查一档更大预算。
+
+</Warning>
+
+## 实验报告与验收
+
+每次实验输出一份 JSON 报告：`study`、配置哈希、种子列表、各混合的分域验证损失、配对差值、区间、护栏变化与 `accept` 结论。评审时只看这张表与配置，即可复跑或否决。
+
+<Reflection>
+1. 为什么“固定 token 预算”比“固定步数”更适合比较数据混合？如果改成固定 FLOPs，需要锁定什么？
+2. 只有 3 个种子时，为什么 bootstrap 区间可能误导？你会如何补足不确定性估计？
+3. 如果 code_heavy 在 50M token 代理上最优、在 200M 上不再最优，说明了什么？
+
+</Reflection>
+
+<Exercise title="设计并运行一次小型配比消融" level="中级" time="60 分钟">
+用任意小型语言模型（例如 10–50M 参数）和公开小语料，实现本页的 YAML 配置与采样器：
+
+- 选三个混合：base、domain_heavy、balanced，固定 20M token 预算、3 个种子；
+- 计算配对差值、bootstrap 区间与护栏指标；
+- 写出你会“接受、拒绝还是需要更多种子”的结论，并给出三条依据。
+
+</Exercise>
+
+<FurtherReading>
+- [数据选择、配比与课程](topic:core.pretrain.mixture)：混合律、选择与课程理论。
+- [对照实验、消融与混杂](topic:ev.res.experiment)：实验设计与混杂控制。
+- [统计推断与效应量](topic:ev.res.stats)：区间、效应量与多重比较。
+- [小规模实验与规模化外推](topic:ev.res.scaling)：代理实验的可信边界。
+- [Data Mixing Laws: Optimizing Data Mixtures by Predicting Language Modeling Performance](https://arxiv.org/abs/2403.16952)：配比性能的可预测建模。
+- [DoReMi: Optimizing Data Mixtures Speeds Up Language Model Pretraining](https://arxiv.org/abs/2305.10429)：用参考模型优化域权重。
+- [RegMix: Data Mixture as Regression for Language Model Pre-training](https://arxiv.org/abs/2407.01492)：小规模实验拟合配比。
+- [Data Selection for Language Models via Importance Resampling](https://arxiv.org/abs/2302.03169)：基于重要性重采样的数据选择。
+</FurtherReading>

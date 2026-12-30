@@ -1,0 +1,161 @@
+---
+title: 分布式数据处理与作业编排
+summary: 万亿 token 数据管线如何切分、调度与容错：分区与 shuffle、数据倾斜、Spark/Ray/Datatrove/Data-Juicer 的取舍、DAG 编排与吞吐估算。
+updated: 2026-12-30
+atoms:
+  - sys.train.data
+  - sys.train.efficiency
+  - fnd.eng.os
+  - fnd.eng.networks
+outcomes:
+  - 根据数据规模和单条处理成本估算分布式作业的吞吐与墙钟时间
+  - 解释分区、shuffle、倾斜与尾延迟如何导致“加机器不变快”
+  - 画出带阶段契约、幂等重试与检查点的数据管线 DAG
+---
+
+<Insight>
+分布式数据处理的瓶颈通常不在“算”，而在**切分、移动与等待**：分区不合理会让少数任务拖住全局，一次 shuffle 会放大网络与磁盘压力，一次失败重试会让最慢的分支决定整个作业的完成时间。设计数据管线时，先问“怎么切、怎么流、失败后从哪里继续”，再问“用什么引擎”。
+</Insight>
+
+## 切分决定并行：map、shuffle 与分区
+
+绝大多数数据管线都可以看成三段的组合：**map**（逐条抽取、清洗、打分）、**shuffle**（按 key 重新分布，例如按文档哈希做全局去重或按语言分区）、**reduce/聚合**（合并统计、写出分片）。map 阶段可以完美并行；真正困难的是 shuffle：它需要把数据跨节点搬运，受网络带宽、磁盘与分区数共同约束。
+
+分区策略决定了后续所有环节的负载是否均衡：
+
+- **按来源/语言分区**：便于独立重跑与多语言管线，但小语种分区可能极小、大语言分区极大；
+- **按内容哈希分区**：天然均衡、与顺序无关，适合去重与确定性处理，但不利于“同一来源一起处理”；
+- **按时间/快照分区**：增量更新友好，适合回填；但热点时间片仍可能倾斜。
+
+分区目标大小一般是 128 MB–1 GB（压缩后视格式而定）。分区太小会产生海量小文件与调度开销；分区太大则单任务失败代价高、并行度不足。
+
+## 引擎地图：先看数据流，再看名字
+
+| 引擎/工具 | 适合的形态 | 优点 | 代价与限制 |
+| --- | --- | --- | --- |
+| Apache Spark | 大规模批处理、类 SQL 聚合、与数据湖集成 | 成熟、容错与 shuffle 管理完善 | JVM 与序列化开销；Python UDF 逐条处理成本高 |
+| Ray Data | Python 原生批处理与流式管道、混合 CPU/GPU 任务 | 与 Python 生态贴近、流式执行、易分片 | 运维与调优经验少于 Spark；大规模 shuffle 需谨慎设计 |
+| Datatrove | 面向 LLM 语料的读取/过滤/去重/写出管线 | 为万亿 token 设计、支持流水线与去重原语 | 生态较新，需结合自建存储与调度 |
+| Data-Juicer | 多模态与 LLM 数据算子库、算子组合与配置 | 算子丰富、易做实验与对照 | 大规模执行仍要依赖 Spark/Ray 等后端 |
+| Apache Flink | 持续流式处理与窗口聚合 | 低延迟、真正流式 | 对离线大批量与复杂 ML 算子的支持不如批处理生态 |
+
+选型不是“哪个更新”，而是数据形态与团队能力：离线、亿级文档、需要复杂 join 的作业适合 Spark；Python 算子多、需要边处理边写的管线适合 Ray Data；LLM 语料的 reader/writer/filter/dedup 抽象可以直接用 Datatrove/Data-Juicer 组合。
+
+## 用 DAG 编排阶段契约
+
+一条可靠的管线由一组**纯函数式的阶段**组成：每个阶段有明确的输入、输出、参数与版本，只依赖声明的输入，不读取隐藏的全局状态。
+
+```mermaid
+flowchart LR
+  S["原始快照<br/>只读"] --> A["抽取"]
+  A --> B["规范化与语言识别"]
+  B --> C["规则/分类器过滤"]
+  C --> D["去重（需要 shuffle）"]
+  D --> E["去污染与统计"]
+  E --> F["分词与打包"]
+  F --> G["版本化分片 + manifest"]
+```
+
+<Disclosure title="编排器的真实职责" hint="Airflow / Dagster / Temporal / Argo 管什么">
+编排器通常**不执行**重计算，而是负责：调度与依赖、失败重试、阶段状态的持久化、参数与日志记录、回填范围计算以及可视化。因此“任务是否幂等”和“输出是否按内容寻址”仍然要由数据管线自己保证；换成更贵的编排器不会自动修复一个会写坏数据的任务。
+</Disclosure>
+
+阶段之间要写清**输出契约**：文件格式、schema、分区布局、统计字段与幂等提交方式。一个阶段只有在自己输出完整并被校验后才标记成功，下游只读取已提交的分区。失败时，调度器从最近的成功阶段继续，而不是从头重跑。
+
+## 吞吐、倾斜与尾延迟：为什么加机器不一定更快
+
+理想情况下，$D$ 条文档、单条 CPU 成本 $t$、$C$ 个核心，处理时间为：
+
+$$T_{\text{ideal}} \approx \frac{D \cdot t}{C}$$
+
+但实际时间由**最慢的分区**决定。若出现<Term term="数据倾斜" def="部分分区或键的数据量远大于其他分区，导致最慢任务决定整体完成时间的现象" />，最大分区是平均分区的 $k$ 倍，则墙钟时间至少乘以 $k$ 的量级；再叠加慢节点、重试与 shuffle，加速比会远低于线性。
+
+<Example title="一次 20 亿文档的吞吐估算">
+设 $D=2\times10^9$ 篇，规则过滤加简单抽取平均 $t=0.8$ ms/篇，$C=2{,}000$ 核。理想时间：
+
+$$T_{\text{ideal}} \approx \frac{2\times10^9 \times 8\times10^{-4}}{2{,}000} = 800\ \text{s} \approx 13.3\ \text{min}$$
+
+若按来源分区后，最大来源占全部量的 15%（平均分区的 30 倍，假设 200 个分区），且没有做二次切分，则单来源分区就要约 $13.3\times30\approx400$ 分钟（约 6.7 小时），作业被它拖住。把大分区按哈希二次切成小块、或单独为热门来源分配资源，往往比“再加一倍机器”更有效。
+</Example>
+
+倾斜之外还有三类常见的“看不见的等待”：
+
+- **小文件与元数据开销**：读取 100 万个 1 MB 文件，瓶颈从带宽变成打开文件与调度；
+- **Python 逐条处理**：每条 0.1 ms 的 Python 函数在 20 亿条上就是 40 核·天，向量化批处理可低一个量级；
+- **尾延迟与重试放大**：一次超时会让任务重跑，而重跑往往又撞上同样的慢节点。
+
+<Tip title="先测单条成本，再算总账">
+在把作业提交到集群前，用 1,000–10,000 条代表性样本测单条处理时间、内存峰值与输出大小。没有这三个数字，任何“需要多少核、跑多久”的估计都是猜测。
+</Tip>
+
+## 一个最小分布式作业：按分区处理并可安全重试
+
+```python
+import hashlib, json
+from pathlib import Path
+
+def partition_of(rec_id: str, n: int) -> int:
+    return int(hashlib.sha256(rec_id.encode()).hexdigest(), 16) % n
+
+def run_partition(items, out_dir: Path, stage: str, params_hash: str):
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tmp = out_dir / f".tmp-{stage}-{params_hash}"
+    final = out_dir / f"part-{params_hash}.jsonl"
+    if final.exists():
+        return final                       # 已提交：重试跳过
+    with open(tmp, "w") as f:
+        for it in items:                   # 纯函数式处理
+            rec = transform(it)
+            if rec is not None:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    tmp.rename(final)                      # 原子提交（同分区内）
+    return final
+
+# 调度层只需要：确定分区数、收集成功标记、失败分区重试
+# transform 与所有参数必须由 code_version + params_hash 固定
+```
+
+实际生产中，`transform` 应尽量批量化（一次处理一整个 Arrow/Parquet batch），输出使用列式格式并定期合并小文件；每个作业向监控上报**每分区的处理条数、p50/p95 耗时、失败与重试次数**。
+
+<Warning title="三个让分布式管线变慢或出错的误区">
+
+1. **加核心之前没有重分区**：瓶颈在最大分区或 shuffle 时，增加算力只会提高空转比例。先看每分区的数据量与 p95 耗时，再决定是否切分。
+2. **把 shuffle 当作免费操作**：全局去重、按 key 聚合都会触发跨节点搬运；能局部聚合就先局部聚合，能在分区内完成就不要全局 shuffle。
+3. **提交协议不严谨**：任务在输出尚未写完或校验未通过时就被标记为成功，下游读到半成品；失败重试又写出重复记录。
+
+</Warning>
+
+## 记住这一页
+
+- **先设计切分与 shuffle，再选引擎**：map 并行容易，shuffle 与倾斜才是成本中心。
+- **阶段契约与幂等提交**让 DAG 可重试、可回填、可审计；编排器负责调度，不负责正确性。
+- 用**单条成本 × 数据量 / 核数**做初步估算，并为倾斜与尾延迟预留倍数。
+- 下一步：当规则变化时，如何在已提交的分区上安全、低成本地做**增量与回填**。
+
+<Reflection>
+1. 为什么按内容哈希分区可以得到均衡负载，却不一定适合“按来源重跑”？你会怎样组合两种分区方式？
+2. 一个作业在 1,000 核上需要 20 分钟，增加到 2,000 核后仍需 18 分钟。列出三个最可能的原因及验证方式。
+3. 为什么 Python UDF 逐条处理会成为瓶颈？批量化和列式存储分别减少了哪部分开销？
+
+</Reflection>
+
+<Exercise title="估算并优化一个倾斜作业" level="中级" time="40 分钟">
+某作业处理 30 亿篇文档，平均每条 1.2 ms CPU 时间；有 500 个分区，最大分区数据量是平均值的 40 倍。可用 4,000 核。
+
+- 计算理想时间、实际墙钟时间与“有效并行度”；
+- 提出两种消除倾斜的方案，并估算各自的时间与改造成本；
+- 写出这个作业应上报的五个监控指标与对应告警阈值；
+- 说明如果单条处理函数不是确定性的，会破坏哪些回填与幂等性质。
+
+</Exercise>
+
+<FurtherReading>
+- [数据预处理与加载系统](topic:sys.train.data)：数据管线与加载的整体架构。
+- [吞吐、MFU 与成本](topic:sys.train.efficiency)：吞吐与成本模型。
+- [操作系统、内存与并发](topic:fnd.eng.os)：I/O、页缓存与并发基础。
+- [网络、数据库与分布式基础](topic:fnd.eng.networks)：网络与分布式约束。
+- [Apache Spark Documentation](https://spark.apache.org/docs/latest/)：批处理与 shuffle 管理。
+- [Ray Data Documentation](https://docs.ray.io/en/latest/data/data.html)：Python 原生流式数据处理。
+- [Datatrove: large-scale data processing for LLM training corpora](https://github.com/huggingface/datatrove)：面向 LLM 语料的读取、过滤与去重工具链。
+- [Data-Juicer: A One-Stop Data Processing System for Large Language Models](https://arxiv.org/abs/2309.02033)：数据算子与管线组合。
+</FurtherReading>

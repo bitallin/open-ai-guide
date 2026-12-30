@@ -1,6 +1,6 @@
 # 大模型数据工程师职业指南 · 执行入口
 
-状态：**页面、自动验收与部署完成**（2026-12-26）· 范围：岗位能力建模、学习路径、面试体系、研究前沿、知识缺口补齐与站点集成。
+状态：**参考手册与岗位指南均已完成**（职业指南 2026-12-26；岗位指南 10 篇 / 23 章 / 89 页，2026-12-30）· 范围：岗位能力建模、学习路径、面试体系、研究前沿、知识缺口补齐、站点集成与 Guide 正文建设。
 
 ## 目标
 
@@ -17,10 +17,16 @@
 | [coverage.md](coverage.md) | 自动生成的逐能力、逐主题覆盖清单（130 行） |
 | [qa-log.md](qa-log.md) | 数据、理论审计、构建、链接、渲染、无障碍、浏览器与部署验收记录 |
 | [final-report.md](final-report.md) | 最终提交：成果、验收证据、残余缺口与维护建议 |
+| [guide-plan.md](guide-plan.md) | 岗位指南（10 篇 / 23 章 / 89 页）的逆向教学设计、逐页课程地图与验收约定 |
+| [guide-progress.md](guide-progress.md) | 89 页逐页进度、自动验收快照与一致性修复记录 |
+| [guide-coverage.md](guide-coverage.md) | 89 页逐页统计、41 项能力 / 46 主题 / 36 面试题 / 10 前沿覆盖报告（脚本生成） |
+| [guide-final-report.md](guide-final-report.md) | 岗位指南最终报告：规模、覆盖与质量证据、四视角审校、残余缺口与维护规则 |
 | [设计文档 22](../../design/22-data-engineer-career-guide.md) | 数据模型、页面结构、校验与设计取舍 |
 | [机器报告 ../../output/career-data-report.json](../../../output/career-data-report.json) | 校验脚本生成的覆盖与统计 JSON |
 
 ## 站点入口
+
+- `/guides/data-engineer/`：完整在线技术书（10 篇 / 23 章 / 89 页，2026-12-30 上线）
 
 - `/careers/`：岗位职业指南入口（含预训练、Agent 应用、Agent Harness、Agent Infra 与大模型数据工程五份指南）
 - `/careers/data-engineer/`：岗位全景

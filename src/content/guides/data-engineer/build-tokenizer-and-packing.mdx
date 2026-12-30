@@ -1,0 +1,231 @@
+---
+title: 实现分词、分片与打包
+summary: 从可版本化分词器、带文档边界的分片写入器，到带标签、位置与块对角掩码的打包器：用一组边界测试守住训练数据的确定性。
+updated: 2026-12-30
+atoms:
+  - core.token.algorithms
+  - core.token.eval
+  - core.pretrain.batch
+  - sys.train.data
+outcomes:
+  - 定义分词器、分片与打包器的接口、版本字段与目录约定
+  - 实现带文档边界、位置重置与标签掩码的打包函数
+  - 写出覆盖超长文档、空文档与满序列边界的测试清单
+---
+
+<Insight>
+数据形态决定训练正确性：**分词器版本、token 统计口径、文档边界与打包掩码，任何一处出错都会让损失继续下降，而模型学到的却不是你的配方**。所以这一页的重点不是“把 token 切出来”，而是让每个产物都有版本、有边界、有测试、能被下一段管线确定地消费。
+</Insight>
+
+## 目录与接口
+
+```text
+atlas-data/
+  tokenizer/
+    tokenizer.json       # 词表与合并规则
+    meta.json            # 版本、训练语料哈希、特殊 token、规范化配置
+  shards/
+    web-0000.bin         # uint32 token id
+    web-0000.meta.json   # 文档偏移、长度、来源、分词器哈希、校验和
+  index/
+    tokenizer_stats.json
+    packing_manifest.json
+```
+
+最小接口只需四个对象：`train_bpe(files, vocab_size) -> Tokenizer`、`token_stats(tok, texts) -> dict`、`ShardWriter.add(ids, source)`、`pack(docs, seq_len) -> batch`。每个接口都把版本与哈希写进输出元信息，而不是靠人类记忆。
+
+## 训练分词器与评估口径
+
+```python
+from tokenizers import Tokenizer, models, pre_tokenizers, decoders, trainers
+
+def train_bpe(files: list[str], out: str = "tokenizer.json", vocab_size: int = 32768):
+    tok = Tokenizer(models.BPE(unk_token=None))
+    tok.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+    tok.decoder = decoders.ByteLevel()
+    trainer = trainers.BpeTrainer(
+        vocab_size=vocab_size,
+        special_tokens=["<pad>", "<bos>", "<eos>"],
+        initial_alphabet=pre_tokenizers.ByteLevel.alphabet(),
+    )
+    tok.train(files, trainer)
+    tok.save(out)
+    return tok
+
+def token_stats(tok: Tokenizer, texts: list[str]) -> dict:
+    enc = tok.encode_batch(texts)
+    n_tok = sum(len(e.ids) for e in enc)
+    n_bytes = sum(len(t.encode("utf-8")) for t in texts)
+    n_words = sum(len(t.split()) for t in texts)
+    return {
+        "tokens": n_tok,
+        "bytes_per_token": round(n_bytes / max(1, n_tok), 4),
+        "chars_per_token": round(sum(len(t) for t in texts) / max(1, n_tok), 4),
+        "fertility": round(n_tok / max(1, n_words), 4),
+    }
+```
+
+分词器的质量不只看词表大小：**压缩率**（bytes/token）决定同样文本的序列长度与训练成本；**fertility**（每词 token 数）在非拉丁语言上尤其敏感。bpb 则提供跨分词器可比的验证指标：
+
+```python
+import math
+
+def bits_per_byte(total_nll_nats: float, raw_bytes: int) -> float:
+    return total_nll_nats / (math.log(2) * raw_bytes)
+
+# 例：验证集 2.0M token、8.0M 字节，平均交叉熵 1.70 nats/token
+bpb = bits_per_byte(2.0e6 * 1.70, 8_000_000)   # ≈ 0.613
+```
+
+<Example title="用 bpb 比较两套分词器（教学示意）">
+同一份多语言验证集共 8.0M 字节。分词器 A 切出 2.0M token，平均损失 1.70 nats/token，则 $bpb = 2.0\times10^6 \times 1.70 / (0.693 \times 8.0\times10^6) \approx 0.613$。分词器 B 词表更大，切出 1.7M token 但每 token 损失更高；只要在**同一文本、同一训练预算**下重新计算 bpb，就能公平比较，而不是比较不同词表下的困惑度。
+</Example>
+
+## 分片写入器
+
+分片文件存连续的 token id，元信息记录文档偏移与长度。没有文档边界，后面的打包与掩码都无从谈起。
+
+```python
+import hashlib, json, os
+import numpy as np
+
+class ShardWriter:
+    def __init__(self, prefix: str, tokenizer_hash: str):
+        self.prefix = prefix
+        self.tokenizer_hash = tokenizer_hash
+        self.tokens: list[int] = []
+        self.docs: list[dict] = []
+
+    def add(self, ids: list[int], source: str) -> None:
+        start = len(self.tokens)
+        self.tokens.extend(ids)
+        self.docs.append({"start": start, "length": len(ids), "source": source})
+
+    def flush(self) -> dict:
+        arr = np.asarray(self.tokens, dtype=np.uint32)
+        data_path = self.prefix + ".bin"
+        tmp = data_path + ".tmp"
+        arr.tofile(tmp)
+        os.replace(tmp, data_path)
+        meta = {
+            "tokenizer_hash": self.tokenizer_hash,
+            "dtype": "uint32",
+            "num_tokens": int(arr.size),
+            "docs": self.docs,
+            "sha256": hashlib.sha256(arr.tobytes()).hexdigest(),
+        }
+        with open(self.prefix + ".meta.json", "w", encoding="utf-8") as f:
+            json.dump(meta, f, ensure_ascii=False, sort_keys=True)
+        return meta
+```
+
+## 打包、文档边界与标签
+
+打包把多篇短文档拼进定长序列。必须同时生成四样东西：`input_ids`、`labels`、`position_ids` 与 `doc_ids`；`doc_ids` 用于构造**文档边界掩码**，阻断跨文档注意力。
+
+```python
+import numpy as np
+
+def pack(docs: list[tuple[int, list[int]]], seq_len: int,
+         pad_id: int = 0, ignore: int = -100) -> dict[str, np.ndarray]:
+    """docs: (doc_index, token ids)。返回四元组的 (N, seq_len) 数组。"""
+    out = {"input_ids": [], "labels": [], "position_ids": [], "doc_ids": []}
+    cur_ids: list[int] = []
+    cur_pos: list[int] = []
+    cur_doc: list[int] = []
+
+    def emit() -> None:
+        n = len(cur_ids)
+        pad = seq_len - n
+        labels = [
+            cur_ids[i] if (i < n and cur_doc[i] == cur_doc[i - 1] and cur_doc[i] != -1) else ignore
+            for i in range(1, seq_len)
+        ]
+        labels.append(ignore)
+        out["input_ids"].append(cur_ids + [pad_id] * pad)
+        out["labels"].append(labels)
+        out["position_ids"].append(cur_pos + [0] * pad)
+        out["doc_ids"].append(cur_doc + [-1] * pad)
+
+    for doc_idx, ids in docs:
+        pos = 0
+        while ids:
+            room = seq_len - len(cur_ids)
+            take, ids = ids[:room], ids[room:]
+            cur_ids.extend(take)
+            cur_pos.extend(range(pos, pos + len(take)))
+            cur_doc.extend([doc_idx] * len(take))
+            pos += len(take)
+            if len(cur_ids) == seq_len:
+                emit()
+                cur_ids, cur_pos, cur_doc = [], [], []
+    if cur_ids:
+        emit()
+    n = len(out["input_ids"])
+    return {k: np.asarray(v, dtype=np.int32).reshape(n, seq_len) for k, v in out.items()}
+
+def block_attention_mask(doc_ids: np.ndarray) -> np.ndarray:
+    """True 表示禁止注意力：未来位置、跨文档、pad 行/列。"""
+    ids = np.asarray(doc_ids)
+    s = ids.shape[0]
+    same = ids[:, None] == ids[None, :]
+    causal = np.triu(np.ones((s, s), dtype=bool), k=1)
+    return causal | ~same | (ids[:, None] == -1) | (ids[None, :] == -1)
+```
+
+<Example title="打包效率的两种结果">
+五篇文档长度为 3000、500、1500、400、1000，总计 6,400 token，序列长度 $S=4096$。逐篇 pad 需要 5 条序列、20,480 个位置，有效利用率 31.3%；打包进 2 条序列共 8,192 个位置，利用率 78.1%。若只拼不重置位置、不加文档掩码，模型会把相邻文档当成同一篇文章——节省的算力换来的是错误的依赖。
+</Example>
+
+<Tip title="把 golden fixture 放进 CI">
+
+准备 20 篇合成文档：包含超长文档、空文档、长度恰好等于 $S$ 的文档、跨序列切分与纯 pad 尾部。为它们写出期望的 `input_ids`、`labels`、`position_ids`、`doc_ids` 与掩码矩阵，用逐元素断言守住每次重构。
+
+</Tip>
+
+## 边界测试与验收清单
+
+| 测试 | 输入 | 断言 |
+| --- | --- | --- |
+| 超长文档 | 长度 $2S+3$ 的单文档 | 切成 3 条，位置连续递增，前两条满 |
+| 文档边界 | 两篇短文档拼在一条序列 | 边界处标签为 ignore，掩码禁止互看 |
+| 空文档与空分片 | 长度 0 的文档 | 不产出空序列、不崩溃 |
+| pad 尾部 | 序列未填满 | pad 的标签与位置被忽略，掩码屏蔽 |
+| 确定性 | 同输入跑两次、打乱分片顺序 | 输出哈希一致；分片顺序变化可检测 |
+| 统计一致 | `token_stats` 与分片总 token | 两者一致，bpb 使用同一分词器版本 |
+
+<Warning title="打包与统计的四个错误">
+
+1. **把 pad 计入损失或跨文档计算标签**：模型会学习预测 pad 与相邻文档的开头，损失看似更低，能力反而变差。
+2. **只在序列开头重置位置**：打包后每篇文档都应从 0 计位置；否则 RoPE 等位置编码看到的是错误的相对距离。
+3. **分片不保存文档边界**：下游无法打包、无法构造掩码，也无法按记录反查来源。
+4. **分词器没有版本化**：同一语料用不同分词器得到不同 token 数与 bpb，跨版本比较结论失效；重分词必须重新统计与复验。
+
+</Warning>
+
+<Reflection>
+1. 为什么 `labels` 在文档边界必须是 `-100`？如果只在 pad 位置设为 `-100`，训练会发生什么？
+2. 同样 8MB 文本，两套分词器得到不同 token 数。为什么 bpb 比平均 token 损失更适合跨分词器比较？
+3. 一个 4,000 token 的文档被切进两条序列时，位置 id 应继续递增还是重置？取决于什么实现约束？
+
+</Reflection>
+
+<Exercise title="构造并验证打包边界夹具" level="中级" time="40 分钟">
+用上面的 `pack` 与 `block_attention_mask` 实现，构造 5 篇文档（长度 10、0、4096、4097、6000），`seq_len=4096`：
+
+- 手工写出期望的序列条数、每条的 `doc_ids` 边界与标签 ignore 位置；
+- 运行后逐元素对照，并画出第二条序列的掩码矩阵（哪些块被禁止）；
+- 把其中一篇文档的 10% token 替换成 pad，验证掩码函数仍正确。
+
+</Exercise>
+
+<FurtherReading>
+- [分词算法](topic:core.token.algorithms)：BPE、Unigram 与字节级分词。
+- [分词器训练与评估](topic:core.token.eval)：词表、压缩率与评估。
+- [训练样本组织](topic:core.pretrain.batch)：打包、掩码与批次组织。
+- [训练数据预处理与加载系统](topic:sys.train.data)：分片、加载器与数据服务。
+- [Neural Machine Translation of Rare Words with Subword Units](https://arxiv.org/abs/1508.07909)：BPE 的原始论文。
+- [SentencePiece: A simple and language independent subword tokenizer and detokenizer for Neural Text Processing](https://arxiv.org/abs/1808.06226)：语言无关的子词分词。
+- [Efficient Sequence Packing without Cross-contamination: Accelerating Large Language Models without Impacting Performance](https://arxiv.org/abs/2107.02027)：打包与跨样本污染问题。
+- [The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale](https://arxiv.org/abs/2406.17557)：分词与数据统计的开放实践。
+</FurtherReading>

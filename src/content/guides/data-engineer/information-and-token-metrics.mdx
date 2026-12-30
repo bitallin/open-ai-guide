@@ -1,0 +1,120 @@
+---
+title: 信息论与 token 计量：bpb、压缩率与保留率
+summary: 把熵、nats、bits、bpb、tokens/char、fertility 与漏斗保留率放进同一本口径账本，避免换一个 tokenizer 就得出相反结论。
+updated: 2026-12-30
+atoms:
+  - fnd.math.information
+  - core.token.vocab
+  - core.token.eval
+  - core.pretrain.eval
+outcomes:
+  - 在 nats、bits、困惑度与 bits-per-byte 之间完成换算
+  - 解释 tokens/char、fertility 与词表规模如何影响预算、上下文与成本
+  - 为一条数据漏斗写出各阶段的单位、分母与换算公式
+---
+
+<Insight>
+信息论给数据一个不依赖分词器的计量单位——**比特与字节**；而模型预算、上下文与成本却按 **token** 计。数据工程师必须同时掌握两套单位，并在每一次比较前把口径写清楚：**换一个 tokenizer，token 数可以变 20%，bpb 却应当稳定。**
+</Insight>
+
+## 从熵到每字节比特
+
+<Term term="熵" def="一个分布的平均不确定性，等于负的对数概率期望，单位可取 nat 或 bit。" /> 度量一个分布的平均不确定性：$H(p) = -\sum_x p(x)\log p(x)$。用自然对数时单位是 nat，用 $\log_2$ 时单位是 bit，$1\ \text{nat} = 1/\ln 2 \approx 1.4427\ \text{bits}$。
+
+语言模型训练最小化的 <Term term="交叉熵" def="用预测分布 q 编码真实分布 p 的平均编码长度，训练中即平均负对数似然。" /> 是 $L = -\frac{1}{N}\sum_{t=1}^{N}\ln q(x_t\mid x_{<t})$，单位是 **nats/token**。它除以每个 token 平均承载的字节数，就得到与分词器无关的 <Term term="bits-per-byte" def="每个 UTF-8 字节平均需要的比特数，用于跨分词器比较语言模型效率。" />（bpb）：
+
+$$\text{bpb} = \frac{L/\ln 2}{\text{bytes per token}}$$
+
+<Disclosure title="展开换算" hint="nats → bits → 每字节">
+1 nat 等于 $1/\ln 2$ bits。若模型在 $N$ 个 token 上的平均损失为 $L$ nats/token，则总比特数为 $L N / \ln 2$；同一段文本的 UTF-8 字节数为 $B$，于是
+$$\text{bpb} = \frac{L N / \ln 2}{B} = \frac{L}{\ln 2}\cdot\frac{N}{B} = \frac{L/\ln 2}{\text{bytes per token}}$$
+注意 $B$ 必须是**规范化之后、实际送入分词器的那份文本**的字节数；先做 NFKC 还是不做，会改变分母。
+</Disclosure>
+
+<Example title="把 loss 换成 bpb">
+Atlas D1 的代理模型报告验证损失 $L=2.0$ nats/token，分词器在该验证集上平均每个 token 覆盖 4.0 个 UTF-8 字节，则
+
+$$\text{bpb} = \frac{2.0}{0.6931\times 4.0} \approx 0.721$$
+
+再看同一段文本换用另一个词表更小的分词器：切出的 token 更多，平均每 token 只有 2.5 字节；若报告出来的 loss 是 1.5 nats/token，bpb 反而是 $1.5/(0.6931\times 2.5)\approx 0.866$——**每 token loss 更低，bpb 却更高**（教学示意）。所以跨分词器只能比 bpb，且必须用同一份规范化文本的字节数。
+</Example>
+
+## tokens/char、fertility 与压缩率
+
+同样一段话，在不同分词器下会切成不同数量的 token。常用三个量描述这件事：
+
+- **tokens/char**：每字符平均 token 数，适合跨语言粗略比较；
+- **fertility（生育率）**：每个词平均切出的 token 数，常用于多语言评估；英语常见分词器约为 1–1.5，而形态丰富或低资源语言可能达到 2–5 以上（教学示意，随分词器变化）；
+- **压缩率**：通常指原始字节数除以每个 token 的平均字节数，即“一个 token 打包了多少信息”。
+
+它们直接影响三件事。第一是**预算**：同一份 8T 字节的语料，若 A 分词器是 0.30 token/字节，得到 2.4T token；若 B 是 0.24 token/字节，只得到 1.92T token，同样“训 2T token”训练到的字节量不同。第二是**上下文**：同样的 8K token 窗口，在 fertility 高的语言里能容纳的内容更少。第三是**参数与计算**：嵌入矩阵参数量约为 $V\times d$，词表 $V=128{,}000$、隐藏维度 $d=4{,}096$ 时仅嵌入就约 5.2 亿参数（若与输出头不共享还要再翻一倍）——词表不是越大越好。
+
+## 保留率的分母：漏斗口径账本
+
+保留率最容易出错的地方是“跨单位相乘”。Atlas D1 的漏斗应当按单位逐列记录：
+
+| 阶段 | 单位 | 数量 | 相对上一阶段 | 相对原始 |
+| --- | --- | ---: | ---: | ---: |
+| 原始抓取 | 字节 | 40.0T | — | 1.000 |
+| 解析与抽取 | 字节 | 26.0T | 0.650 | 0.650 |
+| 质量过滤 | 字节 | 11.7T | 0.450 | 0.293 |
+| 去重 | 字节 | 8.2T | 0.700 | 0.205 |
+| 分词（A，0.30 token/字节） | token | 2.46T | — | — |
+
+注意最后一行：**字节保留率 0.205 与 token 保留率不是一回事**，因为从字节到 token 多了一个换算系数。如果只报“最终 2.46T token”，没人知道 2.46T 是来自 40T 还是 80T 原始字节。正确的写法是同时给字节口径与 token 口径，并写明分词器版本。
+
+反过来，当老板问“我们少了 20% token 是不是数据变少了”，你要能立刻换算：可能是换了一个更高效的 tokenizer，字节数没变；也可能是去重更严，字节数真的少了。没有这本“口径账本”，两种变化会被混为一谈。
+
+## 口径账本的五个字段
+
+| 字段 | 要回答的问题 | 例子 |
+| --- | --- | --- |
+| 单位 | 字节、字符、词还是 token？ | 2.46T token（UTF-8 规范化后） |
+| 分母 | 相对于哪一阶段、哪份总数？ | 有效 token / 原始字节 |
+| 分词器 | 名称、词表大小与哈希 | tokenizer-a-v3，128K，sha256 前缀 |
+| 规范化与过滤版本 | 文本在分词前被怎样处理过 | NFC + 去控制符 v2.1 |
+| 聚合方式 | 按文档平均还是按 token 加权？ | token 加权平均 loss |
+
+<Term term="fertility" def="每个词被分词器切成多少 token 的平均数量，是衡量分词器在多语言上效率与公平性的常用指标。" />
+
+## 为什么 bpb 是跨分词器的公共语言
+
+Perplexity 定义为 $PPL = \exp(L)$，它依赖“token 是什么”，跨分词器比较没有意义：把词表扩大、token 变长，PPL 通常会变低，但模型并没有更懂文本。bpb 把分母换成字节，回答的是“预测这段字节平均需要多少比特”，因此可以在不同 tokenizer、不同语言与不同模型之间比较，也与压缩有直观联系。
+
+但 bpb 不是全部：同样 0.6 bpb，一个模型可能用更少 token 覆盖同样文本（推理更便宜），另一个可能上下文更省（每 token 信息更少）。**bpb 衡量的是统计效率，token 效率衡量的才是系统成本**，两者要一起报告。
+
+<Warning title="四个常见的计量错误">
+
+1. **用字符数冒充 token 数**：`len(text)` 是字符数，中文与代码的 token/字符比差异很大；预算与上下文估算必须以真实分词器为准。
+2. **跨分词器比较 PPL**：换词表后 PPL 不可比，应换算 bpb 或固定分词器。
+3. **平均方式混用**：按文档平均 loss 与按 token 加权平均 loss 在文档长度不均时会给出不同结果；报告必须说明权重。
+4. **把 gzip 压缩率当 bpb**：gzip 衡量通用压缩，语言模型 bpb 衡量预测熵，两者含义不同，不可互相替代。
+
+</Warning>
+
+<Reflection>
+1. 若同一模型在验证集上 loss 从 2.0 降到 1.9 nats/token，但分词器平均每 token 字节数从 4.0 变为 3.5，bpb 是升了还是降了？
+2. 两个团队都声称自己清洗出“2T token”。除数字外，你需要问哪四个字段才能判断两者是否可比？
+3. 词表从 64K 扩到 128K，通常会让 fertility 下降、每个 token 承载字节增加。它会怎样影响训练 FLOPs、上下文容量与嵌入层参数量？
+
+</Reflection>
+
+<Exercise title="做一本口径账本" level="入门" time="30 分钟">
+假设你有 30T 原始 UTF-8 字节，解析保留 0.6，质量过滤保留 0.4，去重保留 0.75。分词器 A 为 0.30 token/字节，分词器 B 为 0.22 token/字节。
+
+- 分别计算最终字节数、A 与 B 的 token 数；
+- 写出从原始字节到最终 token 的总保留率，并解释为什么两个 tokenizer 的“token 保留率”不同而字节保留率相同；
+- 若代理模型给出 A 的 loss 为 2.1 nats/token、平均 3.6 字节/token，B 的 loss 为 2.6 nats/token、平均 4.9 字节/token，计算两者的 bpb 并说明哪个更好。
+
+</Exercise>
+
+<FurtherReading>
+- [信息论与熵](topic:fnd.math.information)：熵、交叉熵与编码的基本关系。
+- [词表、压缩率与多语言](topic:core.token.vocab)：词表大小、压缩率与语言公平。
+- [分词器训练与评估](topic:core.token.eval)：fertility、bpb 与分词器评估。
+- [预训练评估与科学方法](topic:core.pretrain.eval)：验证损失、bpb 与评估选择。
+- [Information Theory, Inference, and Learning Algorithms](https://www.inference.org.uk/mackay/itila/)：MacKay 的信息论教材。
+- [Neural Machine Translation of Rare Words with Subword Units](https://arxiv.org/abs/1508.07909)：BPE 子词分词经典论文。
+- [SentencePiece: A simple and language independent subword tokenizer and detokenizer for Neural Text Processing](https://arxiv.org/abs/1808.06226)：语言无关的分词器与实现。
+- [Tokenization Is More Than Compression](https://arxiv.org/abs/2402.18376)：分词器不只是压缩率。
+</FurtherReading>
