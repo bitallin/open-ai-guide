@@ -1,0 +1,116 @@
+---
+title: 从零实现异步 RL 与权重同步
+summary: 当 rollout 与训练分离，策略版本会滞后、权重会撕裂；用版本号、样本过期阈值和原子切换保证训练仍然有效。
+updated: 2026-12-30
+atoms:
+  - sys.train.rl-infra
+  - sys.inf.engine
+  - sys.hw.precision
+outcomes:
+  - 画出 rollout worker 与 trainer 的版本同步协议
+  - 实现过期样本过滤与权重切换的原子性检查
+  - 测量滞后对梯度偏差、吞吐和成本的影响
+---
+
+<Insight>
+把 rollout 与训练放进不同的 GPU 池能提升吞吐，但两者不再共享同一份策略。版本号让每个样本知道自己来自哪一版，过期阈值限制离策略程度，原子切换保证任何 worker 都不会读到半新半旧的权重；三者缺一项，吞吐提升就可能以训练无效为代价。
+</Insight>
+
+## 同步、异步与版本滞后
+
+同步 RL 的流程是：trainer 发布权重、所有 rollout worker 生成一批完整样本、trainer 更新一步，如此循环。它的样本都来自当前策略，数学上干净，但生成是显存带宽受限、训练是算力受限，串行会让一方长期空闲；更要命的是最慢的 rollout worker 会拖住整轮（straggler）。异步 RL 让 rollout 持续生成、trainer 持续更新，用流水线填满空泡，代价是训练收到的样本可能来自旧版本策略。
+
+<Compare caption="同步与异步 rollout 的取舍">
+<CompareSide title="同步 on-policy">
+
+生成与训练串行，每轮等待最慢 worker；样本与当前策略一致，GRPO/PPO 的旧对数概率不需要额外校正；实现简单、复现容易，但 GPU 空泡大、长尾生成会放大同步成本。
+
+</CompareSide>
+<CompareSide title="异步 off-policy">
+
+生成与训练重叠，rollout 池可以按吞吐独立扩容；样本带版本号，需要过期过滤、重要性比率或重算旧对数概率；吞吐与成本更优，但统计偏差、权重切换与故障恢复更复杂，必须配合监控。
+
+</CompareSide>
+</Compare>
+
+若生成耗时 $T_{\text{gen}}$、训练耗时 $T_{\text{train}}$，理想重叠后的吞吐上界是串行时的 $\frac{T_{\text{gen}}+T_{\text{train}}}{\max(T_{\text{gen}},T_{\text{train}})}$ 倍。例如生成 6 分钟、训练 4 分钟，理论上界是 1.67 倍；计入权重同步、队列排空与失败重试，实际常见在 1.3–1.5 倍之间。这个估算应先于架构改造完成，否则可能为了很小的吞吐收益引入大量离策略风险。
+
+## 版本号、过期阈值与权重原子切换
+
+一个可实现的协议有五个角色动作：trainer 在每次更新后写出不可变的权重快照，快照包含版本号、张量摘要、精度与 tokenizer 版本；每个 rollout worker 把新快照暂存到独立缓冲区，校验摘要与形状后再提交为活动版本；正在生成的请求在开始时锁定版本，绝不中途切换；样本携带采样时的版本号与旧对数概率进入队列；trainer 只接收滞后在阈值内的样本，超限则丢弃或在当前权重下重新评估。
+
+```python
+from dataclasses import dataclass
+@dataclass(frozen=True)
+class Sample:
+    tokens: tuple
+    logp: tuple
+    version: int
+def accept(s: Sample, trainer_v: int, max_lag: int = 2) -> bool:
+    lag = trainer_v - s.version
+    return 0 <= lag <= max_lag and len(s.tokens) == len(s.logp)
+class WeightStore:
+    def __init__(self):
+        self.blobs, self.active = {0: b"init"}, 0
+    def publish(self, v: int, blob: bytes):
+        assert v == self.active + 1 and blob
+        self.blobs[v] = blob
+    def activate(self, v: int):
+        assert v in self.blobs
+        self.active = v                  # single commit point
+ws = WeightStore(); ws.publish(1, b"w1"); ws.activate(1)
+assert accept(Sample((1, 2), (-0.1, -0.2), 0), 1)
+assert not accept(Sample((1, 2), (-0.1, -0.2), 0), 3)
+assert ws.active == 1
+```
+
+单进程里的指针交换只是示意。分布式部署中，每个 worker 都必须先把权重完整写入 staging（暂存区）、校验摘要与数值格式，再在同一步切换活动指针；切换前要排空或标记在途请求，或者用双缓冲让每个请求始终绑定同一个版本。精度是版本的一部分：trainer 用 bf16、推理引擎用 fp8，或序列化布局不同，都会让“同一版本号”实际对应不同函数。等待各 worker 返回确认的屏障是必要的，否则先切换的 worker 会生成新策略样本、后切换的仍生成旧策略样本，却都标同一个版本号。
+
+当滞后为 $L$ 时，采样策略 $\mu_v$ 与训练策略 $\pi_\theta$ 的差异可用重要性比率刻画：
+
+$$\rho_t=\exp\big(\log\pi_\theta(a_t\mid s_t)-\log\mu_v(a_t\mid s_t)\big).$$
+
+比率长期偏离 1 说明样本太旧。实现上有两条路线：保留离策略样本并按 $\rho_t$ 修正（截断或裁剪以防方差爆炸），或者在训练前用当前策略重算旧对数概率（更接近 on-policy，但仍未消除采样分布差异）。无论哪条路线，建议直接监控 $|\log\rho_t|$ 的尾部分位数与过期样本比例，而不是只看平均滞后；平均 1 步的滞后也可能夹着少量极旧样本。
+
+## 度量滞后代价：偏差、吞吐与成本
+
+评估异步方案不要只报 tokens/s，要把“有效吞吐”与“统计质量”放在一起：
+
+| 观测项 | 怎么量 | 异常时的含义 |
+| --- | --- | --- |
+| 滞后分布 | 每步样本的 `trainer_v - sample.version` 的 p50、p95 | p95 持续高于阈值，说明过期样本主导批量 |
+| 重要性比率尾部 | `abs(log_rho)` 超过阈值的比例 | 策略漂移大或旧对数概率有错 |
+| 有效吞吐 | 每 GPU 每小时被接受并参与更新的样本数 | 生成快但与训练脱节，真实收益被高估 |
+| 权重同步延迟 | 发布到全部 worker 确认的耗时 | 同步成为瓶颈，需减少快照或优化传输 |
+| 摘要不一致 | 校验失败或版本缺口计数 | 撕裂、精度或序列化问题，应立即停训 |
+| 留出评测 | 每若干轮在固定集上评估 | 吞吐提升但评测下降，说明离策略代价过大 |
+
+<Warning title="异步 RL 的六个硬故障">
+
+1. **权重撕裂**：广播未完成就有 worker 开始前向，张量里混入新旧参数；必须分块写入加摘要校验与活动指针切换。
+2. **中途换权重**：一条序列生成到一半时切换版本，KV 缓存与后续 token 不在同一函数下；请求级版本锁定必须在第一步完成。
+3. **把滞后样本当 on-policy**：使用裁剪目标却不带重要性比率、也不重算旧对数概率，梯度指向旧策略。
+4. **版本号不连续或复用**：回滚到旧检查点后继续发布同一版本号，缓存与监控无法区分；版本号必须单调且回滚也要发布新版本。
+5. **精度与模板不一致**：trainer 与推理引擎的精度、tokenizer、聊天模板或特殊 token 配置不同，采样对数概率与训练对数概率系统偏差。
+6. **不设过期上限**：允许无限滞后时，一批极旧样本即可把策略拉回旧行为，表现为评测突然回退而原因难查。
+
+</Warning>
+
+<Reflection>
+1. 为什么生成本身是带宽受限而训练是算力受限？这个差异如何决定两边的 GPU 配比与异步收益？
+2. 若只允许一个异步 worker 且 `max_lag = 1`，系统的有效策略是什么？还有哪些偏差没有被消除？
+3. 吞吐提升 1.4 倍、留出评测下降 1.5 个百分点时，你会先调整过期阈值、增加重要性修正，还是回到同步？
+</Reflection>
+
+<Exercise title="给异步循环加版本协议" level="高级" time="60 分钟">
+用两个进程模拟 rollout worker 与 trainer：worker 持续生成带版本号的样本，trainer 每若干步发布新权重并更新活动版本；实现发布、暂存、校验、活动指针切换与样本过滤。故意注入三个故障：切权重时让请求进行到一半、回滚后复用版本号、不校验摘要，验证你的断言能阻止它们。最后测量不同 `max_lag` 下的有效吞吐、滞后分布、比率尾部与一个小任务上的留出准确率。
+</Exercise>
+
+<FurtherReading>
+- [RL 训练基础设施](topic:sys.train.rl-infra)：rollout、权重同步与异步编排。
+- [推理引擎](topic:sys.inf.engine)：KV 缓存、批处理与服务化。
+- [数值精度](topic:sys.hw.precision)：混合精度与量化对训练和推理的影响。
+- [verl: Volcano Engine Reinforcement Learning for LLMs](https://github.com/volcengine/verl)：支持大规模 rollout 与训练的官方实现。
+- [OpenRLHF](https://github.com/OpenRLHF/OpenRLHF)：基于 Ray 的 RLHF 训练框架与异步调度参考。
+</FurtherReading>
+

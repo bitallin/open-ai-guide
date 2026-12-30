@@ -1,0 +1,103 @@
+---
+title: 后训练数据、标注与质量契约
+summary: 后训练数据不是“越多越好”的语料，而是带来源、角色、模板和评价标签的行为样本；数据契约决定了可复现性。
+updated: 2026-12-30
+atoms:
+  - ev.eval.human
+  - core.pretrain.sources
+  - sys.train.data
+outcomes:
+  - 写出 SFT、偏好、轨迹与安全数据的核心字段
+  - 计算标注者一致性并解释 kappa 与原始一致率的差异
+  - 设计一个带来源、许可、版本和污染检查的数据清单
+---
+
+<Insight>
+后训练数据不是“越多越好”的语料，而是带角色、模板、来源与评价标签的行为样本。决定模型学到什么的，不只是文本内容，还有 `template_version`、`order_shown`、`verifier_version` 这些看起来像元数据的字段。数据契约——明确的 schema、可追溯的 manifest 与可信的标注协议——决定了实验结果能否复现，也决定了错误会不会被悄悄放大。
+</Insight>
+
+## 四类数据的核心字段
+
+| 数据类型 | 必需字段 | 为什么不能省 |
+| --- | --- | --- |
+| SFT | `id`、`messages`（role/content）、`template_version`、`source`、`license`、`split`、`content_hash` | 模板决定条件分布；split 与 hash 防止泄漏与重复 |
+| 偏好 | `prompt`、`chosen`、`rejected`、`annotator_ids`、`order_shown`、`tie`、`rationale`、`rubric_version` | 顺序与平局规则影响偏差；rubric 决定偏好是否可比 |
+| 轨迹 | `task_id`、`env_version`、`seed`、`steps`（观察/动作/工具结果）、`terminal_reward`、`verifier_version`、`stop_reason` | 环境与验证器版本变了，奖励的含义就变了 |
+| 安全 | `prompt`、`attack_type`、`risk_category`、`policy_version`、`labels`、`expected_behavior`、`source` | 安全边界随政策版本变化；攻击类型决定覆盖是否完整 |
+
+这些字段不是给表格加装饰。缺少 `order_shown`，你无法发现并纠正位置偏差；缺少 `template_version`，半年后无法复现为什么同一份数据训出了不同模型；缺少 `verifier_version`，轨迹奖励上升可能只是验证器变松了。一个最小 manifest 可以是：
+
+```yaml
+dataset: mira-sft-m1
+version: 2026.12.1
+owner: data-engineering
+tokenizer_hash: 7c1e...
+template_hash: b2a9...
+splits: {train: 48210, dev: 2000, test: 2000}
+dedup: {method: minhash, removed: 3120}
+contamination: {targets: [math-heldout, safety-v2], method: 13-gram, matches: 0}
+license: [project-owned, cc-by-4.0]
+```
+
+## 标注一致性：别只看原始一致率
+
+假设 100 道题由两位标注者独立分类，80 道一致，原始一致率 $\hat p_o=0.8$。如果两个类别的边际比例都是 0.5，随机一致概率 $p_e=0.5$，则 <Term term="Cohen's kappa" def="两标注者分类一致性的机会校正指标：(p_o - p_e)/(1 - p_e)，其中 p_e 是独立随机标注时的期望一致率。" atom="ev.eval.human" /> 为：
+
+$$\kappa = \frac{p_o - p_e}{1 - p_e} = \frac{0.8 - 0.5}{1 - 0.5} = 0.6$$
+
+但当类别极不平衡时，原始一致率会显著高估可靠性。若 90 道题属于多数类、10 道属于少数类，两位标注者各标出同样的 10% 少数类，原始一致率仍是 90%，而 $p_e=0.1^2+0.9^2=0.82$，于是 $\kappa=(0.9-0.82)/(1-0.82)\approx 0.44$。这就是为什么只报“90% 一致”会让人误以为质量很好。报告时至少同时给出原始一致率、kappa、样本量与各类别混淆矩阵；kappa 也受类别数、边际分布与标注者偏差影响，必要时辅以 Krippendorff's alpha 或分领域一致性。
+
+<Compare caption="一致率与 kappa 分别回答什么">
+<CompareSide title="原始一致率">
+
+“标注者有多少比例给出相同答案。”直观，但包含随机猜中的部分；类别越不平衡，越容易虚高。
+
+</CompareSide>
+<CompareSide title="kappa">
+
+“扣除随机一致后，还剩多少一致性。”更适合比较协议与培训前后，但仍受边际分布影响，需要结合具体类别看。
+
+</CompareSide>
+</Compare>
+
+标注协议还要规定平局、跳过与冲突处理：偏好标注必须盲评、交换左右位置抽检；安全标注要区分“拒答”“安全替代回答”“需要澄清”；冲突样本不要静默删除，应保留并交给第三位标注者或进入裁决队列。分歧本身是有用信息：它往往标出了定义不清的边界，而不是单纯的噪声。
+
+## 数据清单：来源、许可与污染检查
+
+<AtomRef id="core.pretrain.sources" /> 同样适用于后训练：每条样本都要能回答“从哪来、谁授权、何时进来、怎么处理、用在哪个 split”。至少记录来源 URL 或内部批次号、许可类型与到期信息、个人数据审查结论、内容哈希、去重版本、模板与分词器哈希、评估集污染扫描结果和变更记录。许可不是一次性审查：数据集版本升级、作者撤回或政策变化都需要能定位影响范围并删除重新生成。
+
+污染检查要分层次：对留出评估集做精确与 13-gram 重叠扫描，再用近重复与语义相似度检查改写题；对代码任务还要检查测试用例与参考答案是否流入训练集。相似度检查会误报，因此阈值、抽样复核和最终处置都要留痕。一个数据版本一旦冻结，不应在训练中途热修；需要修复就发新版本，并重新跑受影响的评估。
+
+<AtomRef id="sys.train.data" /> 的管线应把 schema 校验、去重、许可字段、模板渲染、污染扫描做成流水线门禁：任何一项失败，批次不得进入训练。质量契约也应包含覆盖率与分布检查，例如难度、长度、主题、语言与攻击类型的分层计数，避免“总量看起来够了，某一类边界样本为零”。
+
+<Warning title="四个后训练数据陷阱">
+1. **只校验文本不校验元数据。** 缺失 `template_version` 或 `verifier_version` 的数据，会让复现与归因变成猜测。
+2. **用原始一致率代替可靠性。** 类别不平衡时 90% 一致可能对应很低的 kappa；必须同时报告并看混淆矩阵。
+3. **扁平化多轮轨迹。** 把工具结果与助手动作拼成一段文字会丢失因果结构，模型学不到“看到结果后再决策”。
+4. **污染检查只做精确匹配。** 改写、翻译、换个数字的近重复不会被精确匹配抓到；需要近重复与语义检查，并保留人工复核记录。
+</Warning>
+
+数据契约不是文档负担，而是后训练工程师与数据标注、法务、评估团队之间的接口。把接口写清楚，下一阶段才能把数据安全地接到 SFT、偏好与 RL 的训练循环中。
+
+<Reflection>
+1. 若两位标注者在 200 条样本上原始一致率为 0.85，多数类占 80%，kappa 大约是多少？你会如何向产品经理解释？
+2. 为什么偏好数据必须记录 `order_shown`？如果只记录最终选择，哪些偏差会无法检测？
+3. 一个轨迹数据集奖励很高，但 `verifier_version` 与评估时不同。你会先复跑什么，如何判断奖励差异来自策略还是验证器？
+</Reflection>
+
+<Exercise title="设计一份偏好数据契约" level="中级" time="30 分钟">
+为一个客服偏好数据集写出：
+- 必需字段表（至少覆盖 prompt、behaviour、annotator、order、tie、rationale、split、license）；
+- 标注指南中的三条比较原则、平局规则与一个红旗样例；
+- 计算 kappa 的最小例子，并说明它比原始一致率多告诉你什么；
+- 一份 contamination check 方案，至少包含两种检查方法与人工复核触发条件。
+</Exercise>
+
+<FurtherReading>
+- [人评与标注](topic:ev.eval.human)：标注协议、一致性与偏差。
+- [数据来源与治理](topic:core.pretrain.sources)：来源、许可与数据血统。
+- [训练数据管线](topic:sys.train.data)：schema、去重与版本管理。
+- [Self-Instruct](https://arxiv.org/abs/2212.10560)：用模型扩展指令数据的流程。
+- [LIMA](https://arxiv.org/abs/2305.11206)：少量精选监督数据的质量效应。
+</FurtherReading>
+

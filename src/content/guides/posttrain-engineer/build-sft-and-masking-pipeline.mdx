@@ -1,0 +1,126 @@
+---
+title: 从零实现 SFT 数据与掩码管线
+summary: 用一个 300 行的 PyTorch 管线，把原始对话变成带模板、loss mask、长度统计与可复现版本的训练张量。
+updated: 2026-12-30
+atoms:
+  - core.posttrain.sft
+  - sys.train.data
+  - core.token.algorithms
+outcomes:
+  - 实现 chat template 与 assistant-only loss mask
+  - 校验掩码位置、特殊 token 与 packing 边界
+  - 对小模型完成一次可复现的 SFT 冒烟实验
+---
+
+<Insight>
+SFT 的管线错误很少以报错形式出现，更多表现为**模型学了不该学的 token**：用户问题、模板头或 padding 被当成标签，训练 loss 更低，模型却更不会遵守指令。可靠管线只有一条主线：模板决定 token 序列，assistant mask 决定哪些位置计算损失，断言与版本哈希保证这条主线在每次运行里都不漂移。
+</Insight>
+
+## 模板先于张量：对话的唯一序列化
+
+SFT 不是把 prompt 与 response 直接拼接。模型推理时看到的是由角色标记、内容和结束符构成的完整对话，训练序列必须与推理模板逐 token 一致；否则模型学到的是“在另一种格式下续写”。把模板固定为可序列化配置并记录模板哈希，是复现的第一步。常见格式是 ChatML 风格：每个回合以角色头开始、以结束符收尾；推理时模板还会在末尾追加 assistant 角色头，而这个头之后的 token 才是模型要预测的内容。不同训练库对“结束符是否算作目标”有不同默认值，必须显式选择并写进契约，不能依赖框架默认。
+
+下面的玩具实现用字符序号代替真实 tokenizer，但保留了核心语义：角色头被屏蔽，用户内容被屏蔽，assistant 内容与回合结束符计算损失。真实 tokenizer 只需替换编码函数，并固定 `add_special_tokens=False`，避免模板与 tokenizer 重复添加特殊 token。
+
+```python
+from typing import List, Dict, Tuple
+
+def to_example(messages: List[Dict[str, str]]) -> Tuple[List[int], List[int]]:
+    ids, labels = [], []
+    for m in messages:
+        head = [ord(c) for c in "<|" + m["role"] + "|>"]
+        body = [ord(c) for c in m["content"]]
+        ids += head + body
+        labels += [-100] * len(head) + (body if m["role"] == "assistant" else [-100] * len(body))
+        ids.append(0)                          # EOS / end-of-turn token
+        labels.append(0 if m["role"] == "assistant" else -100)
+    return ids, labels
+
+msgs = [{"role": "user", "content": "hi"},
+        {"role": "assistant", "content": "ok"}]
+ids, labels = to_example(msgs)
+assert sum(y != -100 for y in labels) == len("ok") + 1
+assert labels[-1] == 0 and labels[0] == -100
+assert ids[next(i for i, y in enumerate(labels) if y != -100)] == ord("o")
+```
+
+用 `-100` 作为忽略值，是因为 PyTorch 的 `CrossEntropyLoss(ignore_index=-100)` 默认跳过它。真实 tokenizer 下还需要处理一个容易忽略的边界：assistant 角色头与内容可能被合并成一个 token，或内容开头没有空格；模板测试应当直接比较 token id 序列而不是字符串。
+
+## 损失只落在 assistant 位置
+
+对第 $i$ 个样本，设标签 $y_t \in \mathcal{V} \cup \{-100\}$，掩码 $m_t = \mathbf{1}[y_t \ne -100]$，则
+
+$$L_i = -\frac{\sum_t m_t \log \pi_\theta(y_t \mid x_{<t})}{\sum_t m_t}.$$
+
+标签与输入同位置对齐，而语言模型在位置 $t-1$ 的 logits 预测 $x_t$，因此损失内部必须做一次右移：使用 `logits[:, :-1]` 对 `labels[:, 1:]`。掩码的作用是让用户轮次、角色头、系统提示和 padding 的标签都等于 `-100`；只有 assistant 内容与回合结束符贡献梯度。多轮对话要逐轮重复这一规则，不能只监督最后一轮，否则模型学不会多轮上下文中的应答边界。
+
+短样本打包成接近 `max_len` 的序列能显著减少 padding，但打包不是拼接后交给默认注意力。必须保证注意力不跨样本边界（文档掩码或变长 attention），位置 id 的处理也要与模型约定一致：绝对位置编码需要按文档重置，RoPE 则要明确是延续还是重置。下面是一个最小 `pack`，它只负责序列切片，跨文档注意力由后续 collator 或注意力内核保证。
+
+```python
+def pack(examples, max_len: int):
+    chunks, ids, labels = [], [], []
+    for ex_ids, ex_labels in examples:
+        assert len(ex_ids) == len(ex_labels) and len(ex_ids) <= max_len
+        if len(ids) + len(ex_ids) > max_len:
+            chunks.append((ids, labels)); ids, labels = [], []
+        ids.extend(ex_ids); labels.extend(ex_labels)
+    if ids:
+        chunks.append((ids, labels))
+    assert all(len(a) == len(b) <= max_len for a, b in chunks)
+    return chunks
+```
+
+| 检查 | 断言或做法 | 能抓到的 bug |
+| --- | --- | --- |
+| 标签对齐 | `len(ids) == len(labels)`；首个监督位置紧接 assistant 角色头 | 模板偏移、角色解析错位 |
+| 屏蔽完整性 | 非 assistant 位置全为 `-100`；每个样本至少一个监督标签 | prompt 泄漏进损失 |
+| 终止符 | 最后一个 assistant 回合的结束符被监督 | 模型学不会停止，回答拖尾 |
+| 取值范围 | 标签属于 `{-100}` 或词表范围 | 特殊 token id 错配 |
+| packing 边界 | 每个 chunk 不超过 `max_len`；注意力不跨样本 | 跨对话注意力污染 |
+| 可复现 | 模板哈希、tokenizer 版本、代码提交号 | 训练与推理模板不一致 |
+
+## 一次可复现的 SFT 冒烟
+
+进入全量训练前，先用几百条对话做一次可复现冒烟：固定模板、固定 seed、固定数据分片哈希，记录监督 token 占比（例如 assistant 内容只占全部 token 的 35%–45% 时，loss 的绝对尺度不宜和预训练直接比较）、按角色与长度分桶的 loss，以及两次运行的 token id 和标签哈希是否一致。冒烟实验的目的不是证明模型变好，而是证明**信号落在正确位置**：在一个小模型上过拟合 8 条样本应能让监督 loss 接近零；把所有 assistant 标签改为 `-100` 后，反向传播不应改变任何参数。许多团队还会从训练日志回放一个 batch，逐 token 打印是否参与损失，这是最便宜的审计手段。
+
+<Disclosure title="验收：手算监督位置与 loss 偏移" hint="把掩码和右移对齐">
+
+设一条对话的 token 序列为 $x_1,\dots,x_T$，标签 $y_t$ 与 $x_t$ 同位置对齐。模型在位置 $t-1$ 的 logits 预测 $x_t$，所以计算损失时使用 $\text{logits}_{1:T-1}$ 与 $y_{2:T}$，或在实现内部完成同样的右移。若 assistant 内容从位置 $k$ 开始、结束符位于 $k+l$，则非零标签恰好是 $k,\dots,k+l$；少一个位置或错移一位，都意味着模型在预测用户 token，或把自己的输出当成输入。
+
+验收按四项执行：
+
+1. 构造三个样本：含多轮对话、含空 assistant 内容（应按数据契约拒绝或特殊处理）、超过 `max_len` 的超长样本，逐项断言上表六项。
+2. 在 8 条样本上过拟合小模型，确认 loss 下降只反映监督位置；再把 assistant 标签全设为 `-100`，断言参数没有更新。
+3. 同一配置运行两次，比较数据哈希、标签哈希与首个 batch 的 token id，完全一致才允许进入正式训练。
+4. 用推理模板对同一对话生成输入序列，与训练序列逐 token 对照，差异只能出现在末尾新增的 assistant 角色头。
+
+</Disclosure>
+
+<Warning title="五类最常见事故">
+
+1. **训练与推理模板不同**：训练时加了结束符、推理时没加，或 system 头格式不一致，损失正常但输出格式漂移。
+2. **把 prompt 计入 loss**：mask 写反、角色字段拼错或只屏蔽了部分角色头，模型学会复述用户问题。
+3. **忘记监督结束符**：模型不会停，长回答被截断或无限续写；应把结束符纳入目标并单独统计其 loss。
+4. **padding 与 packing 泄漏**：padding 标签没设 `-100`，或 packing 后注意力跨文档，短样本被其他对话影响。
+5. **缺版本记录**：换 tokenizer、改模板、改清洗规则后无法复现旧检查点，也无法判断回归来自数据还是代码。
+
+</Warning>
+
+<Reflection>
+1. 为什么“首个监督位置紧接 assistant 角色头”这一条断言能同时发现模板拼错与标签右移错误？
+2. packing 与 padding 各自节省了什么、又各自引入什么注意力约束？
+3. 如果训练 loss 下降而人工评测不升，你会用哪些管线测试区分掩码错误、数据质量问题和容量不足？
+</Reflection>
+
+<Exercise title="把 SFT 管线做成可验收的组件" level="中级" time="45 分钟">
+用 200 条自造多轮对话实现 `to_example`、`pack` 与 `collate`，支持可配置模板与模板哈希。为它补上表中的六项断言，以及一个“把所有 assistant 标签置为 `-100` 后不应有参数更新”的测试。然后故意注入五个 bug（角色头未屏蔽、结束符未监督、packing 越界、padding 标签未屏蔽、模板少一个空格），确认测试都能抓到。固定 seed 跑两次并比对哈希。
+</Exercise>
+
+<FurtherReading>
+- [监督微调（SFT）](topic:core.posttrain.sft)：目标、数据与配方。
+- [SFT 目标与掩码理论](topic:core.posttrain.sft.objective)：条件损失与模板契约。
+- [训练数据管线](topic:sys.train.data)：打包、混合与数据加载。
+- [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155)：InstructGPT 的监督微调目标。
+- [TRL: Transformer Reinforcement Learning](https://github.com/huggingface/trl)：常用的 SFT 与后训练实现参考。
+</FurtherReading>
+

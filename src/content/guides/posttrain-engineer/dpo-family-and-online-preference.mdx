@@ -1,0 +1,123 @@
+---
+title: DPO 家族、离线与在线偏好优化
+summary: DPO 用策略与参考策略的对数比表示隐式奖励；IPO、KTO、ORPO、SimPO 在数据形态、参考模型与损失形状上各有取舍。离线数据只覆盖旧策略的回答，是否在线采样取决于覆盖缺口。
+updated: 2026-12-30
+atoms:
+  - core.posttrain.dpo
+  - core.rl.offline
+  - core.posttrain.rlhf
+outcomes:
+  - 比较 DPO、IPO、KTO、ORPO 与 SimPO 的损失要点
+  - 判断何时离线 DPO 足够、何时需要在线采样
+  - 设计迭代 DPO 的数据回流与防过拟合策略
+---
+
+<Insight>
+DPO 家族的差别不在“有没有奖励”，而在参考策略、损失形状与数据假设；离线数据只能覆盖旧策略的回答，是否要在线采样取决于覆盖缺口与反馈成本。
+</Insight>
+
+## DPO：对数比就是隐式奖励
+
+DPO 损失为
+
+$$\mathcal{L}_{DPO} = -\log\sigma\left(\beta\log\frac{\pi_\theta(y_w|x)}{\pi_{\text{ref}}(y_w|x)} - \beta\log\frac{\pi_\theta(y_l|x)}{\pi_{\text{ref}}(y_l|x)}\right)$$
+
+可以把 $\hat r_\theta(x, y) = \beta\log\frac{\pi_\theta(y|x)}{\pi_{\text{ref}}(y|x)}$ 理解为隐式奖励，再对偏好对做 Bradley–Terry。$\beta$ 控制“允许偏离参考模型多少”：$\beta$ 越大越保守。举个数字例子，若好坏回答的对数比差 $\Delta = \log\frac{\pi_\theta(y_w)}{\pi_{\text{ref}}(y_w)} - \log\frac{\pi_\theta(y_l)}{\pi_{\text{ref}}(y_l)} = 2.0$，取 $\beta=0.1$ 时 margin 为 0.2，$\sigma(0.2)\approx0.55$，损失约 0.598；取 $\beta=0.5$ 时 margin 为 1.0，$\sigma(1.0)\approx0.73$，损失约 0.313。同样的数据，$\beta$ 直接决定梯度大小与对参考模型的黏性。
+
+工程起点常见为 $\beta=0.1$、全参学习率 $5\times10^{-7}$ 量级或 LoRA $1\times10^{-4}$ 量级、1–2 个 epoch；但真正的验收要看 held-out 胜率、长度、通用能力与 chosen/rejected 的对数概率变化，而不是只看 DPO loss 下降。
+
+## 五个变体：DPO、IPO、KTO、ORPO、SimPO
+
+<Compare caption="五种偏好优化损失的数据与参考策略差异">
+<CompareSide title="DPO">
+
+成对偏好 + 参考模型，logistic 损失。实现最简单，适合已有高质量偏好对、策略与数据分布接近的场景；对噪声对和长度偏差敏感。
+
+</CompareSide>
+<CompareSide title="IPO">
+
+成对偏好 + 参考模型，用平方损失把对数比差拉向 $1/(2\tau)$。在确定性偏好或数据较少时能抑制过度优化，但对超参更敏感。
+
+</CompareSide>
+<CompareSide title="KTO">
+
+单标签（desirable/undesirable）+ 参考模型，基于前景理论的非对称损失。不需要配对，适合只有赞或踩信号的场景；需要平衡两类样本并估计参考点。
+
+</CompareSide>
+<CompareSide title="ORPO">
+
+成对偏好，无参考模型；把 SFT 负对数似然与 odds-ratio 偏好项合成单阶段损失。适合从基座一步做 SFT 加偏好；chosen 的质量直接决定上限。
+
+</CompareSide>
+<CompareSide title="SimPO">
+
+成对偏好，无参考模型；用长度归一化的平均对数概率加目标 margin $\gamma$。实现轻量、天然考虑长度；$\gamma$ 与 $\beta$ 需要配合调。
+
+</CompareSide>
+</Compare>
+
+如果用公式快速对照：DPO 是 $-\log\sigma(\beta \Delta)$；IPO 是 $(\Delta - \frac{1}{2\tau})^2$ 形式的平方损失；SimPO 把每个回答的对数概率除以长度，并减去目标 margin $\gamma$；ORPO 在 SFT 损失上加 odds-ratio 项；KTO 则把成对比较换成对单个回答的胜负分类。它们不是互相替代的“最新最好”，而是对应不同的数据形态与风险偏好。
+
+| 方法 | 数据形态 | 参考模型 | 损失核心 | 关键超参 |
+| --- | --- | --- | --- | --- |
+| DPO | 成对偏好 | 需要 | $-\log\sigma(\beta \Delta)$ | $\beta$ |
+| IPO | 成对偏好 | 需要 | 平方损失拉向固定 margin | $\beta$、目标常数 |
+| KTO | 单标签好坏 | 需要 | 非对称前景理论损失 | $\beta$、损失权重 |
+| ORPO | 成对偏好 | 不需要 | SFT 项加 odds-ratio 项 | $\lambda$ |
+| SimPO | 成对偏好 | 不需要 | 长度归一化 log 概率与 margin | $\beta$、$\gamma$ |
+
+## 离线 DPO 什么时候够用
+
+离线 DPO 的燃料是预先收集的偏好对，通常来自旧策略、其他模型或人工。它够用的条件是：偏好数据覆盖了当前策略会产生的回答区域，且目标行为主要是“在两个已有回答里更偏好哪一个”。当模型的回答分布与数据来源差距变大，例如换了基座、加入工具调用、进入新语言或新领域，离线数据就没有覆盖到新策略会生成的回答，DPO 只能在外推区域里推高或压低已有序列的概率。
+
+一个实用判断是看离线数据的来源模型与当前策略的 held-out 胜率：若当前策略在偏好集的 prompt 上生成的回答已经与数据中的 rejected 明显不同，或者新策略在目标能力上出现数据里从未出现的模式，就需要补采样。否则继续堆离线数据，常见结果是训练 loss 继续下降而外部评估停滞。
+
+<Example title="一次离线 DPO 的监控读数">
+对一个 7B 模型做 1,000 步离线 DPO（$\beta=0.1$，LoRA）：训练 loss 从 0.693 降到 0.31，训练集隐式奖励 margin 从 0.0 升到 1.8；但 held-out 胜率从 0.52 只升到 0.54 后持平，输出平均长度从 420 token 涨到 610 token。
+
+这时不应继续加步数。margin 上升、held-out 不涨、长度上升三者同时出现，通常说明模型在利用偏好数据里的长度偏好或风格捷径，而不是提升质量；应先做长度控制评估、检查数据覆盖，再决定是否回到在线采样补分布。
+</Example>
+
+## 在线与迭代 DPO
+
+在线 DPO（iterative 或 online preference optimization）每轮做四件事：
+
+1. **采样**：用当前策略对一批 prompt 生成多个回答（如每题 4 条）；
+2. **打分**：用奖励模型、验证器或裁判给候选排序；
+3. **组对**：取最好与最差（或按分数阈值）组成偏好对，过滤掉 margin 太小或分歧大的对；
+4. **更新**：在新对加旧数据回放上做 DPO，然后进入下一轮。
+
+以 8,000 个 prompt、每题 4 条为例，每轮产生 32,000 条回答；每题取最好与最差组成一对，若 30% 的 prompt（2,400 个）margin 足够，每轮约得到 2,400 对，三轮约 7,200 对，且都来自当前策略附近。代价是采样与打分成本、奖励模型过优化风险，以及训练循环变复杂。
+
+<Warning title="迭代 DPO 的防过拟合与防崩溃清单">
+- **保留回放**：每轮混入 20%–30% 的旧偏好数据，防止只优化最新采样导致遗忘与分布漂移。
+- **限制轮数**：2–4 轮通常足够；每轮都要重跑固定评估，指标停滞就停。
+- **盯住隐式奖励的漂移**：$\beta\log(\pi_\theta/\pi_{\text{ref}})$ 的均值与方差、chosen 与 rejected 的对数概率、KL 都要有基线。
+- **过滤坏对**：奖励模型分歧大、长度差极端、验证器不确定的样本不要进入训练。
+- **固定参考策略**：明确 $\pi_{\text{ref}}$ 是初始 SFT 模型还是每轮重设；改参考策略等于换目标。
+</Warning>
+
+<Reflection>
+1. 若 $\beta$ 从 0.1 提到 0.5，同样的偏好对会让模型更接近还是更远离参考策略？这对长度膨胀有什么影响？
+2. 你的奖励只有赞与踩、没有成对比较，且部分用户从不点踩。你会选 KTO 还是先补成对数据？为什么？
+3. 迭代 DPO 第三轮后 chosen 对数概率持续上升、rejected 也在上升，但 held-out 胜率不涨。最可能发生了什么？
+</Reflection>
+
+<Exercise title="为 Mira-D1 设计一轮离线加两轮在线 DPO" level="高级" time="45 分钟">
+现有 12,000 条离线偏好对与一个奖励模型：
+
+- 选择 DPO 或某个变体，说明数据形态与参考策略如何设置；
+- 写出 $\beta$、学习率、epoch 与回放比例，并解释每个选择；
+- 设计每轮采样数、组对规则、过滤阈值与数据回流流程；
+- 列出四项监控指标与停止条件；
+- 说明如何检测并缓解长度膨胀与奖励过优化。
+</Exercise>
+
+<FurtherReading>
+- [直接偏好优化](topic:core.posttrain.dpo)：DPO 的推导与变体。
+- [离线 RL 与模仿学习](topic:core.rl.offline)：离线数据的覆盖与分布偏移。
+- [RLHF 与 RLAIF](topic:core.posttrain.rlhf)：经典 RLHF 流程与奖励模型。
+- [Direct Preference Optimization: Your Language Model is Secretly a Reward Model](https://arxiv.org/abs/2305.18290)：DPO 原始论文。
+- [KTO: Model Alignment as Prospect Theoretic Optimization](https://arxiv.org/abs/2402.01306)：无需成对数据的偏好优化。
+</FurtherReading>
+

@@ -1,0 +1,111 @@
+---
+title: 从 KL 正则 RLHF 到 DPO：同一个最优解
+summary: RLHF 在奖励与参考策略之间做 KL 正则优化；DPO 利用该最优解的闭式表达，把奖励学习消去，直接在偏好上优化策略。
+updated: 2026-12-30
+atoms:
+  - core.posttrain.dpo
+  - core.posttrain.rlhf
+  - core.rl.llm-rl
+  - core.rl.offline
+outcomes:
+  - 从 KL 正则目标推导最优策略与隐式奖励
+  - 比较 DPO、PPO 与在线偏好优化的假设和失败模式
+  - 解释参考策略、beta 与偏好数据覆盖之间的关系
+---
+
+<Insight>
+DPO 不是绕开 RLHF 的另一个算法，而是把 KL 正则 RLHF 的闭式最优解倒过来用：**策略本身定义了隐式奖励**，参考策略与 beta 决定它能在离 SFT 多远处优化。它省掉了奖励模型和在线 RL 循环，也继承了离线偏好数据的覆盖边界。
+</Insight>
+
+<Quote source="Rafailov et al., 2023，DPO 论文标题">
+Your language model is secretly a reward model.
+</Quote>
+
+## KL 正则目标与闭式最优解
+
+经典 RLHF 在奖励与参考策略之间做权衡：既想拿高奖励，又不想离初始策略太远。对每个 prompt $x$，目标写成
+
+$$ \max_{\pi_\theta}\ \mathbb{E}_{x\sim\mathcal{D}}\,\mathbb{E}_{y\sim\pi_\theta(\cdot\mid x)}\big[r(x,y)\big] - \beta\,\mathrm{KL}\big(\pi_\theta(\cdot\mid x)\,\|\,\pi_{\text{ref}}(\cdot\mid x)\big) $$
+
+其中 $r(x,y)$ 是奖励，$\pi_{\text{ref}}$ 是冻结的参考策略，$\beta$ 是 KL 系数。这个目标有闭式最优解：对每个 $x$ 独立优化，指数倾斜（exponential tilting）后得到
+
+$$ \pi^*(y\mid x) = \frac{1}{Z(x)}\,\pi_{\text{ref}}(y\mid x)\,\exp\!\left(\frac{r(x,y)}{\beta}\right), \qquad Z(x)=\sum_{y'}\pi_{\text{ref}}(y'\mid x)\,\exp\!\left(\frac{r(x,y')}{\beta}\right) $$
+
+把它反过来解出奖励，就得到**隐式奖励**：
+
+$$ r(x,y) = \beta\log\frac{\pi^*(y\mid x)}{\pi_{\text{ref}}(y\mid x)} + \beta\log Z(x) $$
+
+$Z(x)$ 对所有回答都相同，而 Bradley–Terry 只依赖同一个 prompt 下两个回答的奖励差 $r(x,y_w)-r(x,y_l)$，所以 $\beta\log Z(x)$ 正好抵消。把隐式奖励代入偏好似然并用可训练策略 $\pi_\theta$ 替换 $\pi^*$，就得到 DPO 损失：
+
+$$ \mathcal{L}_{\text{DPO}}(\theta) = -\mathbb{E}_{(x,y_w,y_l)}\left[\log\sigma\!\left(\beta\log\frac{\pi_\theta(y_w\mid x)}{\pi_{\text{ref}}(y_w\mid x)} - \beta\log\frac{\pi_\theta(y_l\mid x)}{\pi_{\text{ref}}(y_l\mid x)}\right)\right] $$
+
+这里的 $\pi_\theta(y\mid x)$ 是整条回答的序列概率，等于各回答 token 条件概率的乘积，对数概率就是逐 token 对数概率之和；提示与角色标记不参与这个和。
+
+<Disclosure title="展开：用拉格朗日乘子推出最优策略与 DPO 损失" hint="固定 prompt，逐项优化分布">
+固定 $x$，记 $q(y)=\pi_{\text{ref}}(y\mid x)$、$p(y)=\pi_\theta(y\mid x)$、$r_y=r(x,y)$。目标化为单一分布的优化：
+
+$$ J(p) = \sum_y p(y)\left[r_y - \beta\log\frac{p(y)}{q(y)}\right] $$
+
+加约束 $\sum_y p(y)=1$ 的拉格朗日函数，对 $p(y)$ 求导并令其为零：
+
+$$ r_y - \beta\left(\log\frac{p(y)}{q(y)} + 1\right) - \lambda = 0 $$
+
+整理得 $\log\frac{p(y)}{q(y)} = \frac{r_y}{\beta} - 1 - \frac{\lambda}{\beta}$，因此 $p(y) \propto q(y)\exp(r_y/\beta)$。用归一化常数 $Z(x)=\sum_{y'}q(y')\exp(r_{y'}/\beta)$ 写回，即得 $\pi^*(y\mid x)=\frac{1}{Z(x)}q(y)\exp(\frac{r_y}{\beta})$。移项得 $r_y=\beta\log\frac{\pi^*(y\mid x)}{q(y)}+\beta\log Z(x)$。最后把它代入 Bradley–Terry 的 $\sigma(r_w-r_l)$：$Z(x)$ 只依赖 $x$，在差值中消掉；再用参数化的 $\pi_\theta$ 代替 $\pi^*$，就得到上面的 DPO 损失。推导假设模型族能表达最优策略、参考策略已知且加权求和可归一化；后一个求和在实际中不可计算，但因为最终只用到差值，$Z(x)$ 不需要显式求出。
+</Disclosure>
+
+## 参考策略与 beta 在做什么
+
+**参考策略是锚点，不是可训练参数。** $\pi_{\text{ref}}$ 通常取 SFT 后的策略（贯穿案例中的 Mira-S1），整个 DPO 阶段冻结不动。它通过 KL 定义“离起点多远”：没有它，偏好损失在无限提高 chosen、压低 rejected 时没有边界；它同时保存格式、语气与基座知识，限制模型逃向奖励未见过的分布外区域。若把 $\pi_{\text{ref}}$ 取成未 SFT 的基座，锚点就落在“不会以助手格式回答”的分布上；若它被更新、或与 $\pi_\theta$ 的 tokenizer/模板不同，闭式关系与 KL 几何都失效。实现上要固定 `π_ref` 的 log 概率计算（同一个掩码规则、同一个模板，关闭 dropout），通常预先缓存 reference log-probs 以省显存。
+
+**beta 同时是约束强度与奖励尺度。** 在 RL 目标中，$\beta$ 越大，KL 惩罚越重，最优策略越靠近 $\pi_{\text{ref}}$；$\beta$ 越小，允许偏离越远。在 DPO 损失里，$\beta$ 乘在隐式奖励差上，因此它也决定了同样的比值差对应多少 logit：比值差为 $d$ 时，logit 为 $\beta d$。$\beta$ 大到极值，模型几乎不动；$\beta$ 太小，模型会拼命拟合偏好对，出现长度膨胀、对 rejected 的过度惩罚与“似然位移”（chosen 与 rejected 的对数概率都下降，但 rejected 降得更多）。DPO 原文的许多实验取 $\beta=0.1$，这只是起点而不是常数，应根据 held-out 胜率、长度与 KL 代理指标调整。
+
+**数据覆盖就是优化边界。** DPO 的偏好对来自某个行为策略 $\mu$ 生成的回答（通常是 SFT 模型加一定采样）。损失只会重新加权数据里出现过的回答：它可以把 chosen 推高、把 rejected 推低，但没见过的更好回答不会因此出现。如果偏好数据覆盖不了当前策略的新输出，离线 DPO 容易停在旧分布内。这也是在线与迭代偏好的动机：每一轮用新策略采样、重新标注，再把新对加入训练。
+
+## DPO、PPO 与在线偏好
+
+| 维度 | PPO / 经典 RLHF | 离线 DPO | 在线 / 迭代偏好优化 |
+| --- | --- | --- | --- |
+| 数据来源 | 当前策略在线 rollout | 固定的偏好对 | 每轮新策略采样后标注或打分 |
+| 需要的模型 | 策略、Critic、奖励模型、参考策略 | 策略与参考策略 | 策略、参考策略、采样与标注/裁判 |
+| 优化假设 | on-policy 近似、奖励模型可信 | 偏好对覆盖、最优策略可由模型族表达 | 采样分布逐步覆盖当前策略 |
+| 主要失败 | 奖励过优化、Critic 偏差、KL 爆炸 | 分布外回答、似然位移、长度偏差 | 成本高、循环不稳定、裁判偏移 |
+| 适合场景 | 有可靠 RM 且允许在线采样 | 有较广覆盖的离线偏好 | 需要新行为、可持续投入标注 |
+
+关键差别不在“哪个更强”，而在假设是否成立。PPO 的奖励模型是学出来的，$\pi_\theta$ 会去搜奖励模型的高分区，因此需要 KL、早停与奖励集成；DPO 用参考策略和偏好对替代了显式 RM，省掉了 Critic 与在线循环，但没有消除奖励过优化的根源——它只是把奖励过优化的风险改写为对偏好数据与参考锚点的依赖。
+
+## 一个最小数值例子
+
+<Example title="beta 与隐式奖励怎么读">
+设参考策略固定，某一对回答的比值分别为：chosen 的 $\log\frac{\pi_\theta}{\pi_{\text{ref}}}=-0.4$，rejected 的为 $-1.0$。当 $\beta=0.5$ 时，隐式奖励差为 $0.5\times\big((-0.4)-(-1.0)\big)=0.3$，logit 为 0.3，预测胜率 $\sigma(0.3)\approx 0.574$，损失为 $-\log 0.574\approx 0.554$。在训练刚开始且 $\pi_\theta=\pi_{\text{ref}}$ 时，两比值均为 0，损失是 $\log 2\approx 0.693$。
+
+若改成 $\beta=0.1$，同样比值差只给出 logit 0.06（损失约 0.663）；要让 logit 达到 0.3，比值差必须扩大到 3.0。也就是说，**更小的 beta 允许、也需要策略离参考更远**；目标里那个不可计算的 $Z(x)$ 从没被求出，它只在奖励差的换算中消掉。
+</Example>
+
+<Warning title="DPO 的四个工程陷阱">
+1. **参考策略选错。** 用未 SFT 的基座、用正在更新的策略或模板不一致的模型当 $\pi_{\text{ref}}$，KL 锚点与 log 概率口径都不对；应先确认参考与策略共用 tokenizer、模板与掩码。
+2. **对数概率口径不一致。** 只对回答 token 求和的规则、是否包含 EOS、是否截断，训练与参考两端必须一致；否则隐式奖励差被常数或掩码噪声污染。
+3. **把 DPO loss 下降当成模型变好。** 损失下降可能来自偏好对过拟合或长度膨胀；必须看 held-out 配对胜率、长度控制胜率与通用能力回归。
+4. **指望离线 DPO 教会新行为。** 偏好对没覆盖的回答不会因为优化而出现；需要新能力时用在线/迭代采样，或先补 SFT/RLVR。
+</Warning>
+
+<Reflection>
+1. 从 KL 正则目标出发，为什么最优策略是参考策略的指数倾斜？如果去掉 KL 项，闭式解还存在吗？
+2. 为什么说 DPO 的 “$Z(x)$ 不可计算但不需要计算”？它在哪一步被消掉？
+3. 一个离线偏好数据集全部由很强的教师模型生成，学生模型该如何使用它？这与 DPO 的覆盖假设冲突吗？
+</Reflection>
+
+<Exercise title="推导并计算一次 DPO 更新" level="中级" time="35 分钟">
+1. 不看书，从 $\max_\pi \mathbb{E}[r]-\beta\,\mathrm{KL}(\pi\|\pi_{\text{ref}})$ 推出 $\pi^*$、隐式奖励与 DPO 损失；
+2. 取 $\beta=0.1$，日志比值为：chosen $-0.2$，rejected $-0.9$，计算 logit、预测胜率与损失；
+3. 若训练后 chosen 比值升到 $0.5$、rejected 降到 $-1.2$，损失变成多少？解释“chosen 与 rejected 的对数概率都下降、但 rejected 降得更多”为何仍可能让损失下降；
+4. 说明你会用什么 held-out 指标判断这次 DPO 是真正改进，而不是过拟合。
+</Exercise>
+
+<FurtherReading>
+- [直接偏好优化](topic:core.posttrain.dpo)：DPO 家族、离线假设与失败模式。
+- [RLHF 与 RLAIF](topic:core.posttrain.rlhf)：RLHF 目标、奖励模型与 PPO 流程。
+- [离线 RL 与模仿学习](topic:core.rl.offline)：离线数据覆盖、分布偏移与保守更新。
+- [Direct Preference Optimization: Your Language Model is Secretly a Reward Model](https://arxiv.org/abs/2305.18290)
+- [Tülu 3: Pushing Frontiers in Open Language Model Post-Training](https://arxiv.org/abs/2411.15124)
+</FurtherReading>
+

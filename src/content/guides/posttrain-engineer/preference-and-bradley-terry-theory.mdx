@@ -1,0 +1,107 @@
+---
+title: 偏好、Bradley–Terry 与奖励模型目标
+summary: 偏好数据只给出“哪一个更好”；Bradley–Terry 把这种离散比较变成可学习的标量奖励差，但前提是偏好稳定且可比。
+updated: 2026-12-30
+atoms:
+  - core.posttrain.reward
+  - fnd.math.probability
+  - ev.eval.human
+outcomes:
+  - 从 Bradley–Terry 模型推出奖励模型损失
+  - 解释奖励平移不变性、相对差与校准的含义
+  - 识别位置偏差、长度偏差、标注者分歧对偏好的污染
+---
+
+<Insight>
+偏好数据只回答“在同一个问题的两个回答里，哪个更好”；Bradley–Terry 把这种离散比较变成一个奖励差的概率模型。因此奖励模型学到的是可排序的相对信号，而不是能跨题比较的绝对分数。
+</Insight>
+
+## 偏好是相对比较，不是绝对打分
+
+让标注员给回答打 1–10 分，分数会随人、随时段、随当天见过的样本漂移；让标注员在同一问题的两个回答中选一个，判断更稳定，也更容易写清规则。代价是信息变“稀薄”了：只拿到“A 比 B 好”，没有“好多少”的绝对刻度。要把这种比较喂给优化器，就需要一个概率模型，把潜在质量映射成成对选择。这就是 <Term term="Bradley–Terry 模型" def="用标量效用差经 logistic 函数给出成对胜出概率的模型：P(y_w 胜 y_l)=σ(r(y_w)−r(y_l))；它假设偏好可由单一潜变量排序。" atom="core.posttrain.reward" /> 的基本思路。
+
+设给定 prompt $x$，回答 $y$ 有一个潜在奖励 $r(x,y)$。Bradley–Terry 假设 $y_w$ 优于 $y_l$ 的概率是奖励差的 sigmoid：
+
+$$ P(y_w \succ y_l \mid x) = \sigma\big(r(x,y_w) - r(x,y_l)\big) = \frac{1}{1 + \exp\big(-(r(x,y_w) - r(x,y_l))\big)} $$
+
+这个式子包含几个强假设：存在一个一维标量质量可以排序；偏好具有传递性，不会出现 $A \succ B \succ C \succ A$；两人的比较噪声同分布且与回答无关；不同 prompt 之间共享同一个奖励函数的参数。真实标注当然会违反其中一些，尤其是标注者价值冲突导致的循环偏好——这一点后面会回到。
+
+## 从极大似然推出奖励模型损失
+
+给定偏好数据集 $\mathcal{D}=\{(x,y_w,y_l)\}$，把每个比较看作一次伯努利试验：$y_w$ 胜出为 1。奖励模型的参数 $\theta$ 通过最小化负对数似然学习：
+
+$$ \mathcal{L}_{\mathrm{RM}}(\theta) = -\frac{1}{|\mathcal{D}|}\sum_{(x,y_w,y_l)\in\mathcal{D}} \log \sigma\big(r_\theta(x,y_w) - r_\theta(x,y_l)\big) $$
+
+InstructGPT 的奖励模型使用同一目标：每个 prompt 采 $K$ 个回答，展开成 $\binom{K}{2}$ 对并取平均，让不同长度 prompt 的贡献可比较。下面展开从似然到梯度的推导。
+
+<Disclosure title="展开：从伯努利似然到奖励模型梯度" hint="只需两步求导">
+对单个样本，记 $\Delta = r_\theta(x,y_w)-r_\theta(x,y_l)$，预测 $y_w$ 胜出的概率为 $p=\sigma(\Delta)$。观测标签是 $y_w$ 胜出，所以单个样本的负对数似然为
+
+$$ -\log p = -\log \sigma(\Delta) = \log\big(1 + e^{-\Delta}\big) $$
+
+对 $\Delta$ 求导，得到
+
+$$ \frac{\partial}{\partial \Delta}\Big[-\log \sigma(\Delta)\Big] = -\big(1-\sigma(\Delta)\big) = \sigma(\Delta) - 1 $$
+
+因为 $\Delta = r_w - r_l$，链式法则给出两个分数各自的梯度：
+
+$$ \frac{\partial \mathcal{L}}{\partial r_w} = \sigma(\Delta) - 1, \qquad \frac{\partial \mathcal{L}}{\partial r_l} = 1 - \sigma(\Delta) $$
+
+当模型认为 $y_w$ 更差的概率大（$\sigma(\Delta)$ 小）时，对 $r_w$ 的梯度为负，梯度下降会提高 $r_w$、降低 $r_l$；当模型已经把 $y_w$ 排对且差额很大时，梯度趋近零。整个损失只依赖差值 $\Delta$：给 $r(x,\cdot)$ 同时加上任意只依赖 $x$ 的常数 $c(x)$，$\Delta$ 不变，损失也不变。
+</Disclosure>
+
+<Example title="一对偏好值多少损失">
+取两个差值：对 A 有 $\Delta_A=1.2$，$\sigma(1.2)\approx 0.769$，损失为 $-\log 0.769\approx 0.263$；对 B 有 $\Delta_B=-0.5$，$\sigma(-0.5)\approx 0.378$，损失为 $-\log 0.378\approx 0.974$。若 $\Delta=0$，损失为 $\log 2\approx 0.693$，对应对错各半的猜测。
+
+对 A，对 $r_w$ 的梯度是 $0.769-1=-0.231$（把 $r_w$ 往上推）；对 B，梯度是 $-0.622$（推得更猛）。这说明训练关注的是**未被解释的偏好差距**，而且损失数值本身是 log-odds 尺度，不是准确率，不能直接解读成“模型质量”。
+</Example>
+
+## 平移不变性、校准与跨题比较
+
+**平移不变性。** 损失只通过 $r(x,y_w)-r(x,y_l)$ 依赖参数，所以加一个只依赖 prompt 的常数 $c(x)$ 不改变任何预测；加全局常数也不改变。这意味着奖励的零点完全任意，单条回答的“8.3 分”没有绝对含义，也不能拿 prompt A 的 8.3 与 prompt B 的 5.1 比大小。能解释的只有同一个 prompt 下的**相对差**：$\sigma(\Delta)$ 是该对比较中 $y_w$ 胜出的预测概率。在做 RL 时，把原始分数跨 prompt 混合使用，等于把不可识别的 $c(x)$ 当成了信号；应按 prompt 归一化，或在组内比较（这会在组相对优势里再次出现）。
+
+**校准。** 校准问的是：模型预测胜率 0.8 的那批比较，实际胜出率是否接近 0.8？可以按预测概率分桶，比较预测均值与经验胜率，或用 held-out 上的 Brier 分数。排序准确（pairwise accuracy）与校准是两件事：一个模型可以把所有对排对，但把所有 $\Delta$ 都乘以 2，从而过度自信。温度缩放、保序回归或后处理可以改善校准，但在分布外或对抗回答上会再次失配。绝对分数虽不可识别，**差值的概率尺度**仍可用于拒绝采样、奖励加权与阈值筛选；前提是先验证校准。
+
+**尺度与 margin。** 差值 $\Delta$ 的大小与 $\sigma(\Delta)$ 单调，margin 大表示模型对该对比较“更有把握”，但不同 RM 之间的 margin 不可直接比较，因为整体尺度不可识别。评估奖励模型时，同时报告 held-out 排序准确率、分桶校准与 margin 分布，比只报训练 loss 更有信息量。
+
+## 偏好数据的三类污染
+
+偏好模型的上限由标注数据决定。三类污染最常见，且都会在后续 RL 中被放大：
+
+| 污染 | 产生机制 | 诊断 | 处理 |
+| --- | --- | --- | --- |
+| 位置偏差 | 标注员偏好先出现或后出现的回答 | 交换 A/B 顺序重复标注，比较翻转率 | 随机位置、双序标注、位置平衡的成对数据 |
+| 长度与风格偏差 | 更长、更多分点、更自信的语气显得更好 | 长度分层胜率、长度控制胜率 | 长度匹配、风格增强、强调正确性优先的指南 |
+| 标注者分歧与非传递 | 价值、标准不同，偏好出现循环 | 一致性系数、循环三元组比例、分歧样本复核 | 细化指南、允许平局、专家仲裁、保留分歧元数据 |
+
+还要警惕“偏好不等于正确”：一个流畅、自信但事实错误的回答很容易赢过啰嗦但正确的回答。对事实性任务，偏好数据应与可验证信号交叉检查；否则奖励模型会把“听起来对”学成“做得对”。相关的人评设计见 <AtomRef id="ev.eval.human" />，概率与估计量的背景见 <AtomRef id="fnd.math.probability" />。
+
+<Warning title="奖励模型的四个误读">
+1. **“损失低就是奖励模型好。”** 训练损失下降可能只是记住了训练对；必须在 held-out 对上报告排序准确、校准与方差。
+2. **“奖励分数可以跨题比较。”** 奖励只在同一 prompt 的相对差上有意义；跨 prompt 的绝对值含不可识别的 $c(x)$。
+3. **“偏好一致就是事实正确。”** 标注者偏好流畅、自信或迎合自己的回答；偏好信号需要与正确性验证或专家抽检结合。
+4. **“平局可以随便处理。”** 把平局硬判成胜负会注入噪声；应明确平局规则（丢弃、按 0.5 计或单独建模）并在数据卡中记录。
+</Warning>
+
+<Reflection>
+1. 为什么 Bradley–Terry 无法表示 $A \succ B \succ C \succ A$ 的偏好循环？遇到这类数据时，是换模型还是修标注？
+2. 如果奖励模型把所有差值放大两倍，排序准确率与校准分别会发生什么变化？
+3. 长度偏差与“长答案确实更有用”如何区分？你需要哪些对照和分层指标？
+</Reflection>
+
+<Exercise title="手算损失与检查位置偏差" level="初级" time="25 分钟">
+给定三对偏好：$(\Delta_1=2.0)$、$(\Delta_2=0.4)$、$(\Delta_3=-0.8)$。请完成：
+1. 分别计算 $\sigma(\Delta)$ 与损失 $-\log\sigma(\Delta)$；
+2. 计算每对对 $r_w$ 与 $r_l$ 的梯度方向与大小，并说明哪一对对参数更新影响最大；
+3. 设计一个位置偏差检查：100 对样本交换顺序前后，胜出率从 0.68 变为 0.54。你会如何判断标注员是否有位置偏差，以及如何修正数据？
+4. 说明如果换一个 prompt 的奖励整体加 3，损失与校准曲线是否会改变。
+</Exercise>
+
+<FurtherReading>
+- [奖励建模与偏好数据](topic:core.posttrain.reward)：偏好采集、奖励模型、过优化与校准。
+- [概率论与统计推断](topic:fnd.math.probability)：概率模型、估计与不确定性。
+- [人评、标注一致性与盲评](topic:ev.eval.human)：标注者分歧、一致性与盲评协议。
+- [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155)（InstructGPT）
+- [Deep Reinforcement Learning from Human Preferences](https://arxiv.org/abs/1706.03741)（Christiano 等，2017）
+</FurtherReading>
+

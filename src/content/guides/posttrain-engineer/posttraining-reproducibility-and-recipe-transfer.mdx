@@ -1,0 +1,163 @@
+---
+title: 可复现性、配方外推与实验管理
+summary: 后训练的可复现不是固定随机种子，而是数据、模型、采样、评估和决策链的可追溯；配方外推必须标明边界。
+updated: 2026-12-30
+atoms:
+  - ev.res.repro
+  - ev.res.scaling
+  - ev.res.experiment
+outcomes:
+  - 定义后训练 run 的最小可复现元数据
+  - 判断小模型实验何时能外推到大规模
+  - 建立实验注册、版本锁定与配方迁移检查表
+---
+
+<Insight>
+后训练的可复现不是「固定随机种子」，而是**从数据、基座、采样、评估到决策的整条证据链可追溯**：换一个人、换一台机器，能知道你为什么得出这个结论，并能近似重放。配方外推则是对这条链的强假设：小模型上的结论只有在机制、分布与评估都对齐时，才可能迁移到大模型。
+</Insight>
+
+## 可复现的四个层次
+
+<AtomRef id="ev.res.repro" /> 先把「可复现」拆开。**逐位复现**要求相同权重与相同输出，在 GPU 内核、数据顺序、分布式归约与异步调度的现实下往往做不到；**统计复现**要求重复实验得到相近的指标分布与结论；**概念复现**要求在另一个模型、数据或环境中仍能验证机制。后训练更应追求后两者，同时把前者的关键制品固定下来。
+
+证据链可以分四层。第一层是**制品**：基座检查点与哈希、分词器与 chat template、数据快照与分片哈希、代码提交、容器镜像、随机种子、合并或适配器血缘。第二层是**过程**：数据顺序与采样配置、温度与最大长度、rollout 引擎与版本、异步窗口、优化器与学习率、批大小与评估时机。第三层是**评估**：评测集哈希、提示模板、解码参数、裁判模型与提示版本、聚合方式、置信区间与人工评分规则。第四层是**决策**：为什么选这个检查点、预注册门槛是什么、有哪些落选方案与失败运行、谁批准、事故如何处理。
+
+任何一层缺失，都会让复现退化成猜测。只存最终模型，无法解释数据配比对结果的影响；只存配置文件，不留评测快照与裁判版本，半年后重跑会发现分数变化；只留成功运行，不记失败与拒绝原因，团队会反复踩同一个坑。
+
+## 最小元数据与配置样例
+
+一个最小的 run 包应包含可读的配置、不可变的制品指针与可重放的清单。下面是一个示意配置与清单生成脚本，实际字段可按团队裁剪，但**版本与哈希必须由脚本生成，不能手填**。
+
+```yaml
+run_id: mira-r1-2026-12-18-03
+parent_run: mira-r1-2026-12-10-01
+base_model:
+  name: Atlas-32B
+  checkpoint: s3://meridian/atlas-32b/base-v1.4.2
+  tokenizer_sha256: filled-by-stamp-script
+  chat_template_sha256: filled-by-stamp-script
+data:
+  train_snapshot: ds-rlvr-2026-12-01
+  hashes_manifest: manifests/data-2026-12-18.json
+  heldout_eval: eval-2026-12-15
+recipe:
+  algorithm: grpo
+  group_size: 8
+  kl_coef: 0.02
+  clip_eps: 0.2
+  max_new_tokens: 4096
+  temperature: 1.0
+  async_window: 2
+eval:
+  suites: [math-heldout, code-heldout, safety-regression]
+  judge: judge-v3.2
+  judge_prompt_sha256: filled-by-stamp-script
+  decode: {temperature: 0.0, max_tokens: 2048}
+  ci: bootstrap-1000
+decision:
+  gate: "math >= 0.52 and safety_delta >= -1.0pp"
+  approved_by: [eval-owner, safety-owner]
+  note: "ckpt-140 selected; ckpt-160 reward higher, human audit lower"
+```
+
+```python
+import hashlib
+import json
+import subprocess
+from pathlib import Path
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def git_commit() -> str:
+    return subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], text=True
+    ).strip()
+
+
+def write_run_manifest(run_dir: Path, cfg: dict) -> Path:
+    run_dir.mkdir(parents=True, exist_ok=True)
+    manifest = {
+        "run_id": cfg["run_id"],
+        "parent_run": cfg.get("parent_run"),
+        "git_commit": git_commit(),
+        "base_checkpoint": cfg["base_model"]["checkpoint"],
+        "chat_template_sha256": sha256_file(
+            Path("templates/chat.jinja")
+        ),
+        "data_hashes": {
+            p.name: sha256_file(p)
+            for p in sorted(Path("manifests/data").glob("*.json"))
+        },
+        "eval_suites": cfg["eval"]["suites"],
+        "judge": cfg["eval"]["judge"],
+    }
+    out = run_dir / f"{manifest['run_id']}.json"
+    out.write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
+    return out
+```
+
+这份清单不记录「模型效果好不好」，只回答「这次运行用了什么」。效果与结论属于评估层与决策层：评估要冻结评测快照与裁判版本，并在报告中附置信区间；决策要保存门槛、候选检查点与人工审批意见。这样别人才能判断你的结论是否成立，而不只是复现一个分数。
+
+## 配方外推的边界：小模型结论能迁移吗
+
+<AtomRef id="ev.res.scaling" /> 预训练有较成熟的损失缩放规律，后训练却没有同等通用的一套公式：SFT、偏好优化与 RL 的效果强依赖基座、数据分布、验证器、采样预算与评估方式。因此「小模型上调好了，直接搬到大模型」是危险的默认。
+
+相对可迁移的是**机制与工程原则**：代理奖励会被过优化，KL 与早停能减缓，验证器漏洞会被策略利用，评测污染会制造假提升，长度与格式需要单独控制，这些方向在规模变化时通常仍成立。绝对数值与交互项则常常不能直接搬：学习率、KL 系数、长度惩罚的风险点、最佳数据配比、早停步数、rollout 数量与序列长度，都可能在更大模型上移动。小模型更容易记住数据、容量更小，奖励模型与验证器的盲区也不会按同一比例缩放。
+
+要声称「可外推」，至少需要两个模型规模与两个数据规模的对照，固定基座家族、分词器、模板与评测，预先写清判定规则，并检查规模与处理的交互作用。更稳妥的做法是先在目标规模跑一个预算受限的试点，验证方向与拐点，再决定是否放大。公开的奖励过优化缩放研究可以说明「研究什么」——例如奖励模型规模、数据量与策略 KL 的关系——但它不等于一套适用于所有后训练任务的缩放定律。
+
+| 类别 | 例子 | 迁移判断 |
+| --- | --- | --- |
+| 机制与防线 | 奖励过优化、验证器作弊、数据污染、长度控制 | 通常可迁移，机制仍需在新分布复验 |
+| 绝对超参数 | KL 系数、学习率、早停点、长度惩罚 | 不能直接搬，需在目标规模重扫 |
+| 数据配比 | 领域、合成、通用回放比例 | 不能直接搬，受容量与任务分布影响 |
+| 评估方法 | 留出集、盲评、置信区间、裁判校准 | 方法可迁移，阈值与裁判需本地校准 |
+
+## 实验注册与交接
+
+把 run 做成可查询的注册表：每次运行有唯一 ID、父子关系、配置差异、制品指针、指标与状态；失败与被拒绝的运行同样登记，并写明原因。评测集、裁判与数据快照要有冻结版本，升级时保留旧版本并标注影响范围。交接时交付的不是一个权重文件，而是「配置 + 清单 + 评估报告 + 决策记录 + 重跑入口」。涉及用户数据时，还要遵守保留期限、删除请求与访问审计；可复现不能成为无限保留数据的理由。
+
+<Callout type="important" title="可复现不是把 seed 写进配置">
+随机种子只控制部分随机性；数据顺序、并行归约、推理引擎、内核选择、异步版本与裁判版本同样会改变结果。把 seed 当成可复现的充分条件，会在换机器或换库版本时得到无法解释的差异。
+</Callout>
+
+<Warning title="配方外推与复现的五个错误">
+1. **只存最终权重。** 没有数据快照、代码提交、模板与评估版本，分数无法归因，也无法重跑。
+2. **固定 seed 就当可复现。** 忽略了 GPU 非确定性、数据顺序、推理引擎与异步滞后；应记录完整过程并接受统计复现。
+3. **把小模型的超参数直接放大。** KL、学习率、长度惩罚与数据配比都可能随规模移动；至少做两规模对照与目标规模试点。
+4. **评测集与裁判悄悄升级。** 不同版本分数不可比；需冻结快照、记录裁判提示与聚合方式，并保留旧结果。
+5. **不记录失败与决策。** 团队会重复已排除的配方，也无法解释「为什么选这个检查点」；注册表应包含失败原因与审批意见。
+</Warning>
+
+可复现的最终产物不是某个分数，而是别人可以审查、可以重放、可以质疑的论证。现在这套论证要走到发布门口：模型卡、系统卡、红队与事故责任，必须把技术证据转成对风险的公开声明。
+
+<Reflection>
+1. 逐位复现、统计复现与概念复现分别需要固定什么？为什么后训练更依赖后两者？
+2. 小模型上「KL 系数 0.02 最好」这一结论，迁移到大模型前需要哪些额外证据？
+3. 你的 run 清单里最容易被忽略的三项是什么？缺失它们会导致什么具体问题？
+</Reflection>
+
+<Exercise title="为一个后训练 run 建最小可复现包" level="高级" time="40 分钟">
+选一个你熟悉的实验（SFT、DPO 或 GRPO）：
+
+- 写出一份配置与清单字段，覆盖基座、数据、过程、评估与决策；
+- 写一个脚本或检查表，确认哈希与版本在启动前生成；
+- 设计两规模的外推对照与预注册判定规则；
+- 给出一份交接说明：别人要重跑需要哪些入口与权限。
+</Exercise>
+
+<FurtherReading>
+- [可复现研究](topic:ev.res.repro)
+- [实验设计与外推](topic:ev.res.experiment)
+- [Tülu 3: Pushing Frontiers in Open Language Model Post-Training](https://arxiv.org/abs/2411.15124)
+- [Scaling Laws for Reward Model Overoptimization](https://arxiv.org/abs/2210.10760)
+- [Training Compute-Optimal Large Language Models](https://arxiv.org/abs/2203.15556)
+</FurtherReading>
+

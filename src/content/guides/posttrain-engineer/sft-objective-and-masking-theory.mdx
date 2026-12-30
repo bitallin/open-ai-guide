@@ -1,0 +1,121 @@
+---
+title: SFT 的条件损失、掩码与模板契约
+summary: SFT 只在助手生成的位置计算交叉熵；掩码错一位、模板多一个空格，都会把正确知识训成错误条件分布。
+updated: 2026-12-30
+atoms:
+  - core.posttrain.sft
+  - fnd.nlp.seq2seq
+  - core.posttrain.peft
+outcomes:
+  - 写出带模板与掩码的 SFT 条件损失
+  - 解释 system、user、assistant 与结束符各自的训练角色
+  - 诊断模板训练/推理不一致引起的复读、失答与格式漂移
+---
+
+<Insight>
+SFT 学的不是一段孤立的答案文本，而是**给定模板上下文之后的条件分布**。因此只在助手生成的位置计算交叉熵；掩码、角色标记、结束符与推理端模板必须来自同一份契约，任何一位错位都会把正确知识训成错误的生成习惯。
+</Insight>
+
+## 条件损失：从自回归分解到掩码
+
+设一条对话经过模板渲染与分词后得到 token 序列 $z_1,\dots,z_T$，模型是自回归策略 $\pi_\theta(z_t \mid z_{\lt t})$。一份完整序列的负对数似然是
+
+$$ -\log \pi_\theta(z_{1:T}) = -\sum_{t=1}^{T}\log \pi_\theta(z_t \mid z_{\lt t}) $$
+
+但对话里只有一部分 token 是模型在部署时要生成的：system 与 user 是条件，assistant 的回复才是目标。于是引入 <Term term="损失掩码" def="逐 token 的 0 或 1 权重：只有助手生成的 token 与结束符取 1，提示和角色标记取 0；在实现中通常用 ignore_index 表示不参与损失。" atom="core.posttrain.sft" />，把上式改写为
+
+$$ \mathcal{L}_{\text{SFT}}(\theta) = -\frac{1}{\sum_{t=1}^{T} m_t}\sum_{t=1}^{T} m_t \log \pi_\theta(z_t \mid z_{\lt t}) $$
+
+其中 $m_t=1$ 表示该位置属于助手回复正文或结束符，$m_t=0$ 表示 system、user、角色标记、填充等条件位置。分母只计 $m_t=1$ 的 token；如果不做归一化，损失会随回答长度与 batch 中掩码总量漂移，学习率的意义也会随之改变。这是 <AtomRef id="fnd.nlp.seq2seq" /> 中序列到序列条件似然在对话场景的直接应用：条件永远在输入里，监督只落在输出上。
+
+实现上还有一个经典的**移位**问题：位置 $t$ 的输出 logits 预测的是 $z_{t+1}$，所以交叉熵要把 logits 的左半段与 labels 的右半段对齐；若 labels 已经与输入 token 对齐，则使用类似 `shift_logits` 与 `shift_labels` 的内置损失，否则自己切片时极易错一位。错一位不会报错，只会让模型学成“看到当前 token 才预测它”，损失看起来也在下降，但条件分布已经错了。
+
+## 模板契约：system、user、assistant 与结束符
+
+模板不是装饰，它定义了模型在推理时如何识别“现在轮到我说话”。下面这张表是每个对话训练管线都应固定的契约：
+
+| 片段 | 进入输入？ | 损失权重 | 作用 |
+| --- | --- | --- | --- |
+| BOS | 是 | 0 | 序列起点；是否自动添加以 tokenizer 为准 |
+| system | 是 | 0 | 条件；训练与推理必须同样存在或同样缺失 |
+| user | 是 | 0 | 条件；模型不应学习预测用户的话 |
+| assistant 起始标记 | 是 | 0 | 推理时也必须出现，否则模型不知道该接话 |
+| assistant 正文 | 是 | 1 | 唯一的监督信号 |
+| EOS | 是 | 1 | 学会何时停止；漏掉它模型会一直续写 |
+| PAD | 是（batch 对齐） | 0 | 不能当作真实 token；标签不能用 token id 0 |
+
+多轮对话时，每一轮 assistant 的正文与 EOS 都标 1，其余标 0；工具调用场景中，assistant 生成的调用与参数属于监督范围，而工具返回结果是条件、标 0。无论全参微调还是 LoRA，这个掩码规则都不变；变的是可训练参数，不是谁被预测。
+
+一个常见误解是“模板只影响格式”。同一段答案在 `[system][user][assistant]` 与裸文本下的条件分布完全不同：训练时的模板告诉模型“要回答”，推理时的模板告诉模型“可以开始”。模板应像代码一样版本化——固定 tokenizer、特殊 token 列表与模板哈希，训练、评估和线上服务共享同一份渲染函数。不同 tokenizer 版本哪怕只多一个空格或换行，也会成为模型没见过的提示。
+
+下面这段最小代码展示如何构造带掩码的样本：
+
+```python
+IGNORE = -100
+
+def build_sft_example(tokenizer, system, user, answer, eos_id):
+    prompt = tokenizer.apply_chat_template(
+        [{"role": "system", "content": system},
+         {"role": "user", "content": user}],
+        tokenize=False,
+        add_generation_prompt=True,
+    )
+    prompt_ids = tokenizer(prompt, add_special_tokens=False).input_ids
+    answer_ids = tokenizer(answer, add_special_tokens=False).input_ids + [eos_id]
+    input_ids = prompt_ids + answer_ids
+    labels = [IGNORE] * len(prompt_ids) + answer_ids
+    assert len(input_ids) == len(labels)
+    return input_ids, labels
+```
+
+这段代码有四个容易漏掉的检查：BOS 是否被模板或 tokenizer 自动加了；`add_generation_prompt=True` 是否确实产生了 assistant 起始标记；EOS 是否进入 `answer_ids` 且标签不为 `IGNORE`；PAD 标签是否设为 `IGNORE` 而不是 0。可以在单测中把一条样本反解成文本，逐段确认角色与边界。
+
+## 掩码、截断与打包：三个工程细节
+
+**截断。** 超长样本直接截尾部，可能把答案或 EOS 截掉，模型就永远学不会收尾。应优先保留“至少一段完整 assistant 回复 + EOS”，或从中间截断 prompt；同时记录截断率，过高说明模板或最大长度需要重审。
+
+**打包。** 把多条样本拼进同一序列可提升吞吐，但必须重置位置编码与注意力边界，或用样本间分隔符并保证掩码跨样本不泄漏。否则模型会学到“上一条样本的答案后面接这一条的提问”这种不存在的续写关系。
+
+**平均方式。** 按 token 平均（除以 $\sum_t m_t$）时，长回答贡献更多梯度；按样本平均时，每条对话等权。两种都不是错的，但必须显式选择并写进配置。一个具体账本：50,000 条对话，平均 prompt 300 token、answer 250 token，则一个 epoch 只有 12.5M token 进入损失，而前向序列总长是 27.5M；若误把 prompt 也计入损失，约 55% 的梯度将来自复述用户，模型会学到“继续对话”而不是“回答问题”。
+
+## 模板不一致会怎样
+
+模板、分词或掩码出问题时，训练 loss 往往仍然平稳，症状要等到评测甚至上线才出现。下表把常见现象映射回机制：
+
+| 现象 | 最可能的原因 | 检查点 |
+| --- | --- | --- |
+| 复读用户问题或自问自答 | prompt/role 标记被计入损失 | 打印 labels，确认只有 assistant 正文为 1 |
+| 不停止、无限续写 | EOS 被 mask，或推理停止符不含 EOS | EOS 标签应为 1；核对 generation 配置 |
+| 空回复或极短回答 | assistant 起始标记或正文被误 mask；截断吃掉答案 | 统计每条样本的有效损失 token 数 |
+| 格式漂移、JSON 不合法 | 训练与推理模板差空格、换行或 system 段 | 用同一渲染函数；比对实际 prompt 字符串 |
+| 评测突然回退 | tokenizer 或特殊 token 版本变化 | 锁定 tokenizer 版本与模板哈希 |
+
+<Warning title="掩码与模板的四个高危错误">
+1. **prompt 未 mask。** 模型学会复述或补全用户输入，回答时倾向于重复问题；训练 loss 看起来却很低。
+2. **EOS 未 mask 或未纳入。** 模型从未学过何时停止，推理时只能靠外部截断，长回答与复读随之出现。
+3. **把 PAD 当作普通标签。** 用 0 填充 labels 会让模型学习预测 id 0 的 token；必须使用 `-100` 一类忽略值，并确认损失函数真的忽略它。
+4. **训练与推理各写一份模板。** 一处多空格、少角色标记或没加 generation prompt，都会让模型在训练分布外工作；应共享模板代码并做一致性单测。
+</Warning>
+
+<Reflection>
+1. 为什么 SFT 不能在 user 与 assistant 的所有 token 上一起计算损失？如果这样做，模型会学到什么？
+2. 输入与 labels 的移位错一位时，loss 曲线可能仍然下降。你会用什么小实验在训练前发现它？
+3. packing 多条样本时，为什么只插入分隔符还不够？位置编码与注意力边界各应怎么处理？
+</Reflection>
+
+<Exercise title="给一条对话打标签" level="初级" time="20 分钟">
+设模板为 `[BOS] system user [ASSISTANT] answer [EOS]`，各段 token 数依次为 1、20、30、2、80、1。要求：
+1. 写出长度 134 的 `input_ids` 与 `labels` 序列中哪些位置为 `IGNORE`，哪些位置参与损失；
+2. 计算按 token 平均的损失分母，并说明若误将 prompt 计入，损失会如何变化；
+3. 构造一个“推理时漏掉 system 段”的测试，说明你会比较哪些指标来判断是否存在模板不一致；
+4. 给出至少 3 条单元测试断言，防止 EOS 被 mask、移位错位与 PAD 泄漏。
+</Exercise>
+
+<FurtherReading>
+- [监督微调与指令数据](topic:core.posttrain.sft)：SFT 数据、模板与训练约定。
+- [循环网络与 Seq2Seq](topic:fnd.nlp.seq2seq)：条件似然、teacher forcing 与序列损失。
+- [参数高效微调与蒸馏](topic:core.posttrain.peft)：LoRA、QLoRA 与全参微调的取舍。
+- [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155)（InstructGPT）
+- [LIMA: Less Is More for Alignment](https://arxiv.org/abs/2305.11206)
+</FurtherReading>
+

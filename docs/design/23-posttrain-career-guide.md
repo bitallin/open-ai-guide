@@ -2,6 +2,8 @@
 
 [返回文档索引](../../README.md) · [岗位指南入口](../../src/pages/careers/index.astro) · [大模型数据工程师指南设计](22-data-engineer-career-guide.md)
 
+岗位指南（完整技术书）见 `/guides/posttrain-engineer/`：10 篇 / 22 章 / 80 页，验收见 [guide-final-report.md](../careers/posttrain-engineer/guide-final-report.md)。
+
 ## 目标
 
 岗位路径（`paths.json`）回答“学哪些主题”；职业指南回答“为什么学、按什么顺序学、学到什么程度、如何证明会用、不同知识如何共同解决专业问题”。本设计在前五份指南之后，新增面向「大模型后训练工程师」的第六份完整指南，继续复用 `src/lib/career-core.ts` 数据契约，并把 `posttraining` 路径升级为覆盖全部职业主题的 6 个核心阶段路径。

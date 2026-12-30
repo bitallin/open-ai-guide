@@ -1,0 +1,127 @@
+---
+title: 与后训练相关的 Transformer 与分词基础
+summary: 后训练只更新模型的一部分行为，但梯度仍流经完整的 Transformer；掩码位置、模板边界和词表一致性决定了信号是否落在正确 token 上。
+updated: 2026-12-30
+atoms:
+  - core.token.algorithms
+  - fnd.nlp.seq2seq
+  - core.posttrain.sft
+outcomes:
+  - 定位后训练涉及的嵌入、注意力、MLP 与输出头
+  - 解释对话模板、特殊 token 与 loss mask 的一致性要求
+  - 诊断由分词差异造成的格式与停句问题
+---
+
+<Insight>
+后训练看似只“调行为”，但梯度仍然穿过嵌入层、每一层注意力与 MLP、最终归一化和语言模型头。模板边界、特殊 token 与 <Term term="loss mask" def="在每个 token 位置上决定是否计算交叉熵的掩码；它只排除损失，不改变注意力可见性。" atom="core.posttrain.sft" /> 决定了监督信号落在哪些 token 上：掩码错一位，或者训练与推理的模板差一个空格，模型就会学到错误的停句、说话人或格式条件分布。
+</Insight>
+
+## 梯度经过的四个位置
+
+一个 decoder-only Transformer 从输入到输出有四个与后训练直接相关的位置：
+
+| 位置 | 作用 | 后训练中的关注点 |
+| --- | --- | --- |
+| 嵌入层 | 把 token id 映射为向量 | 新增特殊 token 是否有可用初始化；词表与嵌入矩阵是否同步扩展 |
+| 注意力 | 让当前位置读取前缀信息 | 模板是否让 system 与工具定义正确可见；packing 是否跨样本串扰；位置编码是否连续 |
+| MLP | 存储知识与任务模式 | LoRA 或全参更新主要改变这里；遗忘与风格漂移常在此体现 |
+| 输出头 | 产生全词表 logits | 结束符、格式 token 的概率是否被正确训练；词表大小变化后是否重训 |
+
+要特别注意：**loss mask 只影响损失，不影响注意力**。被掩码的 system 与 user token 仍然会被 assistant 位置看见；它们只是不作为预测目标。相反，如果错误地把 user 内容纳入损失，模型会学成“替用户说话”，而不是“回答用户”。
+
+## 对话模板与特殊 token 的契约
+
+模板负责把多轮消息渲染成一条 token 序列，并显式插入角色边界与结束符。下面是一段示意模板，真实项目应使用 tokenizer 自带的 `apply_chat_template`，不要手写字符串拼接：
+
+```text
+<|system|>You are Mira, a careful assistant.<|end|>
+<|user|>Rewrite this email to be more polite.<|end|>
+<|assistant|>Certainly. Here is a revised version:<|end|>
+```
+
+这份文本要满足四个一致性条件，训练与推理缺一不可：
+
+1. **模板版本一致**：system 提示、角色名、分隔符、空格与换行都来自同一版本；模板改动必须重新训练或至少重新验证。
+2. **特殊 token 注册一致**：`<|assistant|>`、`<|end|>` 等应作为单个特殊 token 加入词表；若被切成若干普通片段，模型会学到碎片化边界，输出时容易复读或漏掉角色前缀。
+3. **特殊 token 开关一致**：训练时 `add_special_tokens=False` 而推理时用默认的 `True`，会让 BOS 重复、位置偏移，甚至改变第一个 assistant token 的条件分布。
+4. **结束符参与训练**：assistant 的结束符必须在掩码内；否则模型不知道何时停，只能靠外部 max tokens 截断。
+
+标准 SFT 损失只在 assistant 位置计算。设 $m_t \in \{0,1\}$ 为掩码，$x_t$ 为第 $t$ 个 token：
+
+$$\mathcal{L}_{\text{SFT}} = -\frac{\sum_t m_t \log \pi_\theta(x_t \mid x_{1:t-1})}{\sum_t m_t}$$
+
+按语言模型的标准移位，位置 $t$ 的 logits 预测 $x_{t+1}$，实现时通常把 logits 的 `[:, :-1]` 与 labels 的 `[:, 1:]` 对齐，并让被掩码位置取 `-100` 被 `ignore_index` 忽略：
+
+```python
+import torch
+import torch.nn.functional as F
+
+labels = input_ids.clone()
+labels[:prompt_len] = -100           # system 与 user 不计算损失
+labels[input_ids == tokenizer.pad_token_id] = -100
+
+logits = model(input_ids).logits
+loss = F.cross_entropy(
+    logits[:, :-1].reshape(-1, logits.size(-1)),
+    labels[:, 1:].reshape(-1),
+    ignore_index=-100,
+)
+```
+
+`prompt_len` 必须来自**渲染后文本的真实分词结果**，不能用字符数或消息数估算；不同 tokenizer 会把换行、空格和前导空格合并成不同 token，按字符切分必然错位。
+
+<Compare caption="两个容易被混用的掩码">
+<CompareSide title="注意力掩码（attention mask）">
+
+决定每个位置能看见哪些 token，控制 padding、因果可见性与 packing 边界；它改变模型的计算路径。
+
+</CompareSide>
+<CompareSide title="损失掩码（loss mask）">
+
+决定哪些位置计算交叉熵，控制“谁负责预测谁”；它不改变模型看到的内容，只改变梯度落在哪些 token 上。
+
+</CompareSide>
+</Compare>
+
+## 由分词与模板造成的故障诊断
+
+格式和停句问题很少是“模型不聪明”，多数可以追到模板或分词。先看四个高频症状：
+
+| 症状 | 常见原因 | 验证方法 |
+| --- | --- | --- |
+| 模型不停、跑满 max tokens | 结束符被掩码；EOS 与 pad 共用 id；训练未见结束符 | 打印 labels 中是否出现 EOS id；统计主张长度分布 |
+| 输出角色前缀或复读 | 模板不一致；特殊 token 被切片；训练包含过多 assistant 边界前缀 | 对比训练与推理的 `apply_chat_template` 输出及 token id |
+| 回答前多空格、换行错乱 | 模板在渲染时多加/少加换行；推理端 strip 了空白；tokenizer 归一化差异 | 对同一消息分别编码训练/推理字符串，逐 token diff |
+| JSON 或工具调用失败 | 特殊 token 落在 JSON 字符串中；模板键名与工具 schema 不一致 | 检查工具 token 是否注册；用后训练同版本模板做端到端回放 |
+
+<AtomRef id="core.token.algorithms" /> 的选择（BPE、WordPiece、Unigram）决定了常见文本的切分方式，但后训练最常见的事故不是算法本身，而是**版本漂移**：换了 tokenizer 却没同步 embedding 与 lm head 大小；新增 special token 却没训练对应嵌入；评估脚本用旧 tokenizer 解码新模型。把 tokenizer 的版本号、词表哈希、特殊 token id 与模板字符串纳入数据清单，能提前拦住大部分事故。
+
+<Warning title="三个必须写进检查表的约束">
+1. **BOS 只能出现一次。** `add_special_tokens` 在模板前后重复添加，是最常见的评估与训练不一致来源；用断言比较训练输入与推理输入的 token id 序列。
+2. **packing 不能跨样本。** 多条样本打进同一序列时，必须在样本间插入结束符并重置位置或使用块对角注意力；否则后一条样本会读到前一条的答案，loss 也会被污染。
+3. **词表变更要连带头部与嵌入。** 调整词表后，旧 logits 与新 token 的维度必须一致；新 token 嵌入需要初始化并在训练中可见，否则会输出乱码或永不生成。
+</Warning>
+
+分词与模板是后训练的第一道物理边界。理解这些 token 级约束之后，才能看懂下一节显存与并行账本里，为什么激活、logits 与序列长度会决定你能不能把一轮训练放进 GPU。
+
+<Reflection>
+1. 为什么“被掩码的 system token 仍会出现在 attention 中”是合理设计？如果 system 也不可见，模型会失去什么？
+2. 训练只掩码 assistant 正文而未掩码结束符，推理时最可能观察到什么症状？请设计一个验证实验。
+3. 同一个 tokenizer 的不同版本把换行从两个 token 变成一个 token；这会影响哪些指标？你会如何做回归？
+</Reflection>
+
+<Exercise title="复现并修复一次模板错位" level="中级" time="30 分钟">
+构造 3 条对话，分别用“正确渲染”“多一个 BOS”“assistant 起始位置偏移一位”三种方式生成 SFT 样本。打印每条样本的 token id 与 labels，回答：
+- 哪一处偏移会让模型学到预测 user 内容？
+- 哪一处会让模型不知道停？
+- 写一个断言函数，在数据管线里同时检查模板版本、BOS 唯一性与 assistant 掩码范围。
+</Exercise>
+
+<FurtherReading>
+- [分词算法](topic:core.token.algorithms)：词表、切分与特殊 token。
+- [序列到序列](topic:fnd.nlp.seq2seq)：编码器—解码器与自回归条件概率。
+- [SFT](topic:core.posttrain.sft)：模板、掩码与监督目标。
+- [LIMA](https://arxiv.org/abs/2305.11206)：格式与风格监督在少量数据上的作用。
+- [InstructGPT](https://arxiv.org/abs/2203.02155)：指令微调阶段的数据与模板实践。
+</FurtherReading>
+

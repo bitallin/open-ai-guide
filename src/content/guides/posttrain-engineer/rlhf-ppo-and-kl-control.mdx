@@ -1,0 +1,110 @@
+---
+title: RLHF、PPO 与 KL 控制
+summary: 经典 RLHF 用奖励模型打分、PPO 更新策略，并用 KL 把它拴在参考模型附近；KL 系数是整场训练最重要的安全阀之一。
+updated: 2026-12-30
+atoms:
+  - core.posttrain.rlhf
+  - core.rl.llm-rl
+  - core.rl.policy-gradient
+outcomes:
+  - 画出 RLHF 四模型系统与数据流
+  - 解释奖励缩放、KL 系数、裁剪和学习率的耦合
+  - 诊断 KL 爆炸、奖励饱和、长度膨胀与模式坍塌
+---
+
+<Insight>
+经典 RLHF 运行时同时维护四个角色：Actor 负责采样，Reference 负责把策略拴住，Reward 负责打分，Critic 负责把终点分数摊回每一步。β、ε、学习率与奖励尺度不是四个独立旋钮，它们共同决定同一个有效 KL 预算；只盯 reward 曲线，几乎必然在某个看不见的方向上过优化。
+</Insight>
+
+## 四个模型，各管一段
+
+RLHF 训练时同时存在四个角色，但只有两个在更新。**Actor** 就是策略 $\pi_\theta$，从提示 $x$ 生成回答 $y$；**Reference** 是冻结的参考策略 $\pi_{\text{ref}}$，通常就是 SFT 后的模型，用来计算 <Term term="参考策略" def="RLHF 中冻结的基准策略，通常取 SFT 检查点；KL 惩罚衡量当前策略相对它漂移了多远。" atom="core.posttrain.rlhf.pipeline" />；**Reward** 是冻结的奖励模型 $r_\phi(x,y)$，把整段回答压成一个标量；**Critic** 是价值模型 $V_\psi$，估计每个前缀的期望回报，供 GAE 计算逐 token 优势。
+
+数据流是：抽取一批 prompt → Actor 用采样策略生成回答 → Reward 给整段回答打分 → Reference 计算每个 token 的对数概率 → KL 惩罚塑形得到逐 token 奖励 → Critic 估计状态价值并计算优势 → PPO 同时更新 Actor 与 Critic。Reward 与 Reference 不参与反向传播，因此显存账本里是“两个训练模型 + 两个推理模型”；这也是后来 GRPO 想省掉 Critic 的直接动机。
+
+```mermaid
+flowchart LR
+  P["prompt x"] --> A["Actor πθ<br/>采样回答 y"]
+  A --> R["Reward rφ<br/>整段打分"]
+  A --> K["Reference πref<br/>逐 token 对数概率"]
+  K --> S["KL 塑形<br/>逐 token 奖励"]
+  R --> S
+  S --> C["Critic Vψ<br/>逐步价值与 GAE"]
+  C --> U["PPO 更新<br/>Actor + Critic"]
+```
+
+## 目标函数：KL 是奖励的一部分
+
+经典目标可以写成带 KL 约束的期望奖励：
+
+$$\max_\theta \mathbb{E}_{x\sim\mathcal{D},\,y\sim\pi_\theta(\cdot|x)}\left[r_\phi(x,y)-\beta\sum_{t=1}^{|y|}\log\frac{\pi_\theta(y_t|x,y_{<t})}{\pi_{\text{ref}}(y_t|x,y_{<t})}\right]$$
+
+工程实现一般把 KL 做成逐 token 的奖励塑形：每个非终止 token 的奖励是 $-\beta$ 乘当前策略与参考策略的对数比，终止 token 再加上奖励模型分数。这样 Critic 学到的回报自带 KL 成本，PPO 只需要优化一个标量回报。另一种做法是把 KL 直接加在损失上（GRPO 常用这种写法），两者数学上接近，但在优势估计与梯度方差上并不完全相同。
+
+PPO 的阶段目标则用相对采样策略的重要性比率做裁剪：
+
+$$\rho_t=\frac{\pi_\theta(y_t|x,y_{<t})}{\pi_{\theta_{\text{old}}}(y_t|x,y_{<t})},\qquad \mathcal{L}_{\text{PPO}}=\mathbb{E}_t\left[\min\left(\rho_t\hat A_t,\ \operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)\hat A_t\right)\right]$$
+
+这里有两个容易混淆的锚点：裁剪比率约束的是“新策略相对采样时旧策略”的变化，KL 惩罚约束的是“当前策略相对参考策略”的漂移。前者保证一个 batch 内的更新不失控，后者防止整场训练离 SFT 行为越来越远；旧策略可能因异步 rollout 而滞后，两个距离会同时变大。优势 $\hat A_t$ 通常由 GAE 从 Critic 与塑形奖励得到，常见设定是 $\gamma=1$、$\lambda$ 接近 0.95，具体值应按任务长度调整。
+
+## 手算一次 KL 与塑形奖励
+
+<Example title="4 个 token 的 KL 与 PPO 比率">
+设 $\beta=0.1$，奖励模型给回答打分 $r_\phi=2.5$。四个 token 的对数概率如下：
+
+| token | $\log\pi_\theta$ | $\log\pi_{\text{ref}}$ | 对数比 |
+| --- | ---: | ---: | ---: |
+| $t_1$ | -1.0 | -1.2 | +0.2 |
+| $t_2$ | -0.4 | -0.6 | +0.2 |
+| $t_3$ | -1.5 | -1.7 | +0.2 |
+| $t_4$（EOS） | -0.2 | -0.2 | 0.0 |
+
+采样估计的 KL 项为 $\sum_t \log(\pi_\theta/\pi_{\text{ref}})=0.6$，惩罚为 $0.1\times 0.6=0.06$，因此这条回答的目标值是 $2.5-0.06=2.44$。若 $\beta$ 改成 0.01，惩罚只有 0.006；若把奖励整体乘 5 变成 12.5 而 β 不变，目标变成 $12.5-0.06$，相对惩罚弱了五倍——这就是后文所说的有效 KL 预算。
+
+再看一个 token 的 PPO 比率：若采样时 $\log\pi_{\theta_{\text{old}}}(t_2)=-0.5$，更新后 $\log\pi_\theta(t_2)=-0.4$，则 $\rho=\exp(0.1)\approx 1.105$，落在 $[0.8,1.2]$ 内，不被裁剪。若更新后是 $-0.2$，则 $\rho=\exp(0.3)\approx 1.35$，被截到 1.2；在优势 $\hat A_t=1.5$ 时，未裁剪项为 $1.35\times 1.5=2.025$，裁剪项为 $1.2\times 1.5=1.8$，取最小得到 1.8。比率越大并不带来线性收益，这正是裁剪想表达的意思。
+</Example>
+
+## 奖励缩放、β 与学习率的耦合
+
+把奖励做成批内标准化（减均值、除标准差）以后，$\beta$ 才有可比的单位：它表示“每单位奖励标准差愿意付出的 KL 成本”。若把奖励尺度缩放 $k$ 倍而保持 $\beta$ 不变，目标 $k r-\beta\,\mathrm{KL}$ 等价于 $r-(\beta/k)\,\mathrm{KL}$，有效 KL 惩罚变成原来的 $1/k$。所以奖励模型换版本、奖励头重新校准、或者把长度惩罚并入奖励，都必须同时检查 β。
+
+学习率的作用则通过“每步策略移动了多少”进入同一个耦合：学习率越高，单步对数概率变化越大，裁剪比例与相对参考策略的 KL 上升越快；学习率过低，同样的 β 下策略几乎不动，reward 不涨却误以为“奖励模型不行”。InstructGPT 使用过自适应 KL 控制器：设定一个目标 KL，每批观测实际 KL 后上调或下调 β。这个思路很实用，但控制器只约束分布距离，不保证奖励模型学对了目标。
+
+| 现象 | 可能的耦合问题 | 先检查什么 |
+| --- | --- | --- |
+| KL 快速上升 | β 太小、学习率太高、奖励尺度变大 | 按批标准化奖励，核对 β 与有效 KL |
+| 奖励饱和、方差变小 | 奖励模型被钻空子或任务过易 | 固定人评/judge 集，抽检高分回答 |
+| 回答越来越长 | 长度偏差、缺少 EOS 成本 | 按长度分桶看奖励，加入长度惩罚 |
+| 回答趋同、熵下降 | KL 太弱、更新过久 | 看 token 熵与 n-gram 多样性，考虑早停 |
+| Critic 损失上升 | 回报尺度变化、价值模型拟合不足 | 重算回报统计，调整 Critic 学习率 |
+
+## 崩坏是怎么发端的
+
+<Warning title="奖励上涨不等于模型变好">
+奖励模型的分数只在其训练分布内可信。训练后期出现的高分回答往往是分布外样本：更长、更谄媚、格式更像答案，或者抓住奖励模型的长度与措辞偏好。必须同时保留固定的人评集、分层能力评估、长度分布与 KL 曲线；如果奖励均值持续上涨而固定集胜率、事实性或有用性不涨，应优先按奖励过优化处理，而不是继续调大学习率。另一个误区是把 KL 当成安全保证：KL 只把策略拴在参考策略附近，参考策略本身若带有偏差或安全问题，KL 不会修正它。
+</Warning>
+
+<Reflection>
+1. 如果奖励模型把分数整体放大 5 倍，而学习率、β、裁剪系数都不变，你预期 KL、长度和裁剪比例分别怎么变？如何在不重训的前提下修复？
+2. PPO 的比率裁剪与 KL 惩罚都在限制策略变化，为什么两者不能互相替代？异步 rollout 时哪一个先失效？
+3. 一条回答的奖励很高但人评说它“啰嗦且自信地犯错”，你会从 Critic、奖励塑形和奖励模型三条链路中先查哪一条？需要哪些样本证据？
+</Reflection>
+
+<Exercise title="为一次 KL 爆炸写诊断记录" level="中级" time="30 分钟">
+Mira-D1 的第 800 步附近出现：KL 从 0.08 跳到 0.27，奖励均值从 1.9 涨到 2.4，平均长度从 180 token 涨到 320 token，裁剪比例从 8% 涨到 31%。请写一份不超过 400 字的诊断：
+- 列出至少三条假设，并给每条一个能在一小时内完成的小实验；
+- 判断应该先改 β、学习率还是奖励缩放，并说明先后顺序；
+- 给出回滚点与恢复训练后的三个监控阈值；
+- 说明如何验证“奖励上涨”不是奖励模型被钻空子。
+</Exercise>
+
+<FurtherReading>
+- [RLHF 管线与 PPO 实践](topic:core.posttrain.rlhf)：四模型结构、奖励塑形与训练流程。
+- [PPO 与裁剪策略优化](topic:core.rl.policy-opt.clip)：重要性比率、裁剪与信任域。
+- [奖励模型与过优化](topic:core.posttrain.reward.overopt)：奖励代理失配与过优化曲线。
+- [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155)：InstructGPT 的 RLHF 流程、自适应 KL 与数据实践。
+- [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347)：PPO 裁剪目标的原始论文。
+- [High-Dimensional Continuous Control Using Generalized Advantage Estimation](https://arxiv.org/abs/1506.02438)：GAE 的偏差—方差权衡。
+- [Scaling Laws for Reward Model Overoptimization](https://arxiv.org/abs/2210.10760)：奖励过优化的经验规律。
+</FurtherReading>
+

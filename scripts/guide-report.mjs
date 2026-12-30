@@ -53,6 +53,14 @@ const CONFIG = {
     report: 'output/guide-report-data.json',
     coverage: 'docs/careers/data-engineer/guide-coverage.md',
   },
+  'posttrain-engineer': {
+    title: '大模型后训练工程师',
+    model: 'src/data/careers/posttrain-model.json',
+    interviewDir: 'src/data/careers/posttrain-interview',
+    frontier: 'src/data/careers/posttrain-frontier.json',
+    report: 'output/guide-report-posttrain.json',
+    coverage: 'docs/careers/posttrain-engineer/guide-coverage.md',
+  },
 }
 
 const argv = process.argv.slice(2)

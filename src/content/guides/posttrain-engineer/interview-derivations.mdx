@@ -1,0 +1,157 @@
+---
+title: 推导面试题：六个必须会写的公式
+summary: 现场推导 DPO、偏好置信区间、GRPO 优势、pass@k 权衡、长时程信用分配与评估功效；推导过程比结论更能区分水平。
+updated: 2026-12-30
+atoms:
+  - core.posttrain.dpo
+  - core.rl.policy-opt
+  - ev.eval.stats
+  - core.reasoning.tts
+  - core.rl.credit
+  - fnd.math.probability
+outcomes:
+  - 独立推出 DPO 损失与隐式奖励
+  - 计算置信区间、样本量与多重比较修正
+  - 解释公式的假设、边界与工程含义
+---
+
+<Insight>
+推导题考的是四步：**定义符号与假设、写出关系、代入一组干净的数字、讨论假设失效时结论怎么变**。公式只是入场券；真正拉开差距的是你能说出每个符号的单位、近似的条件，以及哪一步在工程里会先坏掉。
+</Insight>
+
+## 推导题的统一模板
+
+先写清总体与单位：样本是 prompt 还是 token，胜率按什么分母，预算是 rollout 还是有效样本。再写符号式，代入数字，做一次数量级自检；最后给敏感性——改动一个参数 2 倍，结论会不会翻转。下面六题都按这个顺序。
+
+## D01 从 KL 正则 RLHF 推导 DPO 损失
+
+设输入为 $x$，回答为 $y$，参考策略为 $\pi_{\mathrm{ref}}$，KL 系数为 $\beta$。RLHF 的目标是在奖励与偏离参考之间权衡：
+
+$$ \max_{\pi}\ \mathbb{E}_{y\sim\pi}\left[r(x,y)\right]-\beta D_{\mathrm{KL}}\left(\pi(\cdot\mid x)\|\pi_{\mathrm{ref}}(\cdot\mid x)\right) $$
+
+<Disclosure title="完整推导：配分函数如何消掉" hint="展开代数与隐式奖励">
+
+把 KL 展开并乘以 $1/\beta$，目标等价于最小化 $\beta D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{unnorm}})$ 加常数，其中 $\pi_{\mathrm{unnorm}}(y\mid x)=\pi_{\mathrm{ref}}(y\mid x)\exp(r(x,y)/\beta)$。KL 最小在归一化后的分布取得，归一化常数 $Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)\exp(r(x,y)/\beta)$：
+
+$$ \pi^*(y\mid x)=\frac{1}{Z(x)}\pi_{\mathrm{ref}}(y\mid x)\exp\left(\frac{r(x,y)}{\beta}\right) $$
+
+重排得到隐式奖励：
+
+$$ r(x,y)=\beta\log\frac{\pi^*(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}+\beta\log Z(x) $$
+
+对同一 $x$ 的成对比较 $(y_w,y_l)$，$\beta\log Z(x)$ 相减抵消。若偏好服从 Bradley–Terry，且用 $\pi_\theta$ 参数化 $\pi^*$，则 $P(y_w\succ y_l\mid x)=\sigma(r(x,y_w)-r(x,y_l))$，代入即得
+
+$$ \mathcal{L}_{\mathrm{DPO}}=-\mathbb{E}\left[\log\sigma\left(\beta\log\frac{\pi_\theta(y_w\mid x)}{\pi_{\mathrm{ref}}(y_w\mid x)}-\beta\log\frac{\pi_\theta(y_l\mid x)}{\pi_{\mathrm{ref}}(y_l\mid x)}\right)\right] $$
+
+</Disclosure>
+
+这里的 <Term term="隐式奖励" def="把策略相对参考策略的对数概率差当作奖励，无需单独训练奖励模型" atom="core.posttrain.dpo" /> 只在同一输入内定义尺度；β 越大越保守，越小越偏离参考。推导需要五个假设：偏好严格服从 BT、成对数据来自同一参考分布、离线数据覆盖目标行为、序列长度不引入额外偏置、参考策略与支持匹配。任一失效都会让 DPO 拟合噪声、长度或风格捷径；需要探索或可验证奖励时，在线 RL/RLVR 更合适。<AtomRef id="core.posttrain.dpo" />
+
+## D02 偏好胜率的置信区间与样本量
+
+在 held-out 偏好集上观测 $n=300$ 对、新模型胜 $w$ 对，忽略平局。把每对近似为独立伯努利，则
+
+$$ \hat p=\frac{w}{n},\qquad \mathrm{SE}=\sqrt{\frac{\hat p(1-\hat p)}{n}},\qquad \mathrm{CI}_{95\%}=\hat p\pm1.96\,\mathrm{SE} $$
+
+当 $w=174$、$\hat p=0.58$，$\mathrm{SE}=\sqrt{0.58\times0.42/300}\approx0.0285$，区间约 $[0.524,0.636]$，下限高于 0.5。注意这是独立近似；同一批 prompt 的两个模型回答相关，应优先用 McNemar 或配对 bootstrap。
+
+若要可靠检出 58% 对 55% 的 3 个百分点差异，取双侧 $\alpha=0.05$、功效 80%，两独立比例近似需要
+
+$$ n_{\text{per arm}}\approx\frac{(z_{1-\alpha/2}+z_{1-\beta})^2\left[p_1(1-p_1)+p_2(1-p_2)\right]}{(p_1-p_2)^2} $$
+
+代入 $(1.96+0.84)^2\approx7.84$、$p_1=0.58$、$p_2=0.55$，分子约 $7.84\times0.491\approx3.85$，除以 $0.0009$ 得约 4,280 对每组。若改为同题配对，所需样本取决于不一致对比例；不一致率约 15% 时会小很多，但必须先估计它，不能拍脑袋。
+
+位置偏差会直接污染结论：若交换 A/B 后新模型胜率从 58% 降到 47%，说明呈现顺序影响很大，真实差异不能超过这个偏差带。做法是每对两序都评或随机化、按顺序分层，并报告平局率、标注者/题目聚类与长度分层。
+
+## D03 GRPO 的组内优势与归一化
+
+对每个 prompt 采 $G$ 个回答，奖励为 $r_1,\dots,r_G$，组相对优势为
+
+$$ \hat A_i=\frac{r_i-\operatorname{mean}(r_{1:G})}{\operatorname{std}(r_{1:G})+\epsilon} $$
+
+目标是带裁剪的策略梯度项减 KL：
+
+$$ \mathcal{J}_{\mathrm{GRPO}}=\mathbb{E}\left[\frac{1}{G}\sum_{i=1}^{G}\frac{1}{|o_i|}\sum_{t=1}^{|o_i|}\min\left(\rho_{i,t}\hat A_i,\ \operatorname{clip}(\rho_{i,t},1-\epsilon,1+\epsilon)\hat A_i\right)-\beta D_{\mathrm{KL}}\right] $$
+
+取 $G=4$、奖励 $[1,0,1,0]$：均值 0.5，样本标准差 $\sqrt{1/3}\approx0.577$，优势约 $[+0.866,-0.866,+0.866,-0.866]$；若用总体标准差 0.5，则优势为 $\pm1$。若奖励 $[1,1,1,1]$ 或 $[0,0,0,0]$，标准差为 0，优势全为 0，没有梯度信号。可见二值奖励在 $p=0.5$ 附近信号最强，$p$ 接近 0 或 1 时大量组全错/全对。
+
+偏差来自两处：$1/|o_i|$ 让长回答每个 token 权重更小、短回答更大；按组标准差归一化会放大低方差组的噪声，也让全对组完全无梯度。Dr. GRPO 去掉这些长度/标准化偏差，GSPO 采用序列级重要性比，DAPO 用动态采样与 clip-higher 等提高稳定性。所有这些都要在固定 rollout 预算下消融，不能只看训练 reward。
+
+## D04 pass@k、maj@k 与验证器重排
+
+在单次正确率 $p$、各次采样独立的假设下：
+
+$$ \mathrm{pass@}k=1-(1-p)^k,\qquad P(\mathrm{maj@}k)=\sum_{j=\lceil k/2\rceil}^{k}\binom{k}{j}p^j(1-p)^{k-j} $$
+
+取 $p=0.4$、$k=5$：$\mathrm{pass@}5=1-0.6^5\approx0.922$；$\mathrm{maj@}5=10\times0.4^3\times0.6^2+5\times0.4^4\times0.6+0.4^5\approx0.317$。$p\lt0.5$ 时多数投票反而低于单次正确率，因为多数正确的概率小。pass@k 需要 oracle 选择，是上界；maj@k 假设答案可对齐且独立，长推理与多解会破坏它。
+
+验证器重排（Best-of-N）在验证器召回 $b=P(\mathrm{accept}\mid\mathrm{correct})$、特异性 $a=1-P(\mathrm{accept}\mid\mathrm{wrong})$ 时，若按验证器分数在候选中选一个，选定样本正确的条件概率近似
+
+$$ P(\mathrm{BoN})\approx\frac{pb}{pb+(1-p)(1-a)} $$
+
+例如 $p=0.4,b=0.8,a=0.9$ 时为 $0.32/(0.32+0.06)\approx0.842$；若 $b=0.5,a=0.7$，则降到 $0.2/(0.2+0.18)\approx0.526$，收益有限。样本相关性、候选覆盖不足或验证器被 hack 都会让公式高估。成本上，$k$ 次采样使 token 与延迟近似线性增长，只有当边际正确率增益值得额外 token 与验证器成本时才增加 $k$。
+
+## D05 长时程信用分配与复合成功率
+
+若一条 $L$ 步轨迹每步条件独立、单步成功率为 $p$，整条轨迹成功率为
+
+$$ P_{\text{traj}}=\prod_{t=1}^{L}p_t\approx p^L $$
+
+取 $p=0.92$、$L=30$：$0.92^{30}\approx0.0819$，即约 8.2%；$p=0.95$ 时约 21.5%，$L=10$ 时 $0.92^{10}\approx43.4\%$。若第一步从 0.92 提到 0.96、其余不变，整体约从 0.0819 升到 0.0854，绝对提升 0.0035（相对约 4.3%）；均匀提高每一步 0.2% 的效果往往小于修瓶颈步。复合效应说明长时程 Agent 的评估必须看步骤与失败分布，不能只看单步。
+
+轨迹级 GRPO 把终局奖励分给所有步骤，无法区分关键动作；稀疏奖励下方差大。折扣回报与势函数塑造提供更密集的信号：
+
+$$ A_t^{\gamma}=\sum_{j=t}^{L}\gamma^{j-t}r_j,\qquad r'_t=r_t+\gamma\Phi(s_{t+1})-\Phi(s_t) $$
+
+势函数塑造在终止条件与边界假设满足时只给轨迹加一个边界项，不改变最优策略排序；折扣 $\gamma\lt1$ 更重视近期但可能忽略长期代价。过程奖励需要步骤标注与聚合，容易被“看起来对”的步骤刷分。评估要报告各步成功率、失败步骤分布、恢复率与作弊率。
+
+## D06 评估分数差异的置信区间、功效与多重比较
+
+对准确率类指标，二项标准误为
+
+$$ \mathrm{SE}(\hat p)=\sqrt{\frac{\hat p(1-\hat p)}{n}},\qquad \mathrm{SE}_{\text{diff}}\approx\sqrt{\mathrm{SE}_1^2+\mathrm{SE}_2^2},\qquad \mathrm{CI}_{95\%}=\Delta\pm1.96\,\mathrm{SE}_{\text{diff}} $$
+
+MMLU 有 14,042 题，从 72.1% 升到 73.3%（$\Delta=1.2$ 个百分点）。取 $p\approx0.727$，$\mathrm{SE}=\sqrt{0.727\times0.273/14042}\approx0.00376$，即 0.38 个百分点；独立近似下差值标准误约 0.53 个百分点，95% 区间约 $[0.16,2.24]$ 个百分点，不含 0。同题配对时应按不一致题数做 McNemar 或配对 bootstrap，方差通常更小。
+
+数学集只有 500 题，升 3.0 个百分点。取 $p\approx0.5$，$\mathrm{SE}\approx2.24$ 个百分点，差值标准误约 3.16 个百分点，95% 区间约 $[-3.2,9.2]$ 个百分点，跨过 0。80% 功效下，500 题只能可靠检出约 $(1.96+0.84)\times3.16\approx8.8$ 个百分点的效应；同样大小的百分点，在小样本集上证据弱得多。
+
+最后处理多重比较与实际意义：一次评测常同时比较多个基准、子任务与温度，未预注册的事后挑选会膨胀假阳性，应使用 Bonferroni 或 Benjamini–Hochberg 控制，并区分探索性与确认性分析。统计显著也不等于值得发布：1.2 个百分点的提升还要与成本、安全、长尾和真实任务收益一起判断。
+
+| 题号 | 核心公式 | 关键假设 | 常见误用 |
+| --- | --- | --- | --- |
+| D01 | $\mathcal{L}_{\mathrm{DPO}}$ 的 log-ratio 差 | BT、同参考分布、离线覆盖 | 忘记 $\log Z(x)$ 抵消条件 |
+| D02 | $\hat p\pm1.96\,\mathrm{SE}$，样本量公式 | 独立/配对口径清楚 | 忽略平局与配对相关 |
+| D03 | $\hat A_i=(r_i-\bar r)/\mathrm{std}$ | 组内可比、奖励尺度一致 | 忽略全对组零信号与长度偏差 |
+| D04 | $1-(1-p)^k$，maj@k，BoN | 独立采样、验证器 $b/a$ 已知 | 把 pass@k 当部署收益 |
+| D05 | $P_{\text{traj}}\approx p^L$，势函数塑造 | 步骤独立近似、边界条件 | 把复合成功率算成 $pL$ |
+| D06 | 二项 SE、差值 CI、MDE | 独立近似/配对、预注册 | 用 500 题 +3 分等同 14k 题 +1.2 分 |
+
+<Warning title="推导题最容易丢分的四个地方">
+1. **符号不定义就代数字**：不写清 $n$ 是题数还是对数、p 是单次还是平均，后面全错。
+2. **把近似当恒等式**：独立二项近似忽略配对相关，pass@k 忽略 oracle 选择，BoN 忽略样本相关性。
+3. **只算点估计不讨论敏感性**：至少把一个参数改 2 倍，说明结论是否翻转。
+4. **忘记多重比较与预注册**：事后选出的最大差异，不能按单次检验报告。
+</Warning>
+
+<Reflection>
+1. D01 中如果偏好数据有 10% 位置偏差，DPO 损失会如何拟合它？你会怎样在实验中检测？
+2. D03 若奖励是连续裁判分，组内标准化的偏差会怎样变化？为什么仍需奖励校准？
+3. D06 中“统计显著”与“实际显著”在发布决策里分别对应什么证据？
+</Reflection>
+
+<Exercise title="闭卷重推六道题" level="高级" time="60 分钟">
+遮住参考页，重做 D01–D06：
+
+- 先写符号、单位与假设，再写公式，最后代数并做数量级自检；
+- 每题改动一个参数（如 β、G、p、n）并说明结论变化；
+- 与页面算例核对，误差超过 10% 就重查近似条件或代数。
+</Exercise>
+
+<FurtherReading>
+- [直接偏好优化](topic:core.posttrain.dpo)：DPO 推导与变体。
+- [策略优化算法家族](topic:core.rl.policy-opt)：GRPO 与裁剪目标。
+- [统计显著性与不确定性](topic:ev.eval.stats)：置信区间与功效。
+- [Test-Time Scaling](topic:core.reasoning.tts)：pass@k 与推理预算。
+- [DPO](https://arxiv.org/abs/2305.18290)、[GRPO/DeepSeekMath](https://arxiv.org/abs/2402.03300)、[Scaling Laws for Reward Model Overoptimization](https://arxiv.org/abs/2210.10760)。
+</FurtherReading>
+

@@ -2,7 +2,7 @@
 
 评审入口：[README](../../README.md) · 维护契约：[CONTRIBUTING](../../CONTRIBUTING.md) · 内容规范：[src/content/guides/README.md](../../src/content/guides/README.md)
 
-更新于 2026-12-30 · 状态：通用系统完成，Agent Harness 工程师（10 篇 / 27 章 / 73 页）、Agent 应用工程师（10 篇 / 30 章 / 69 页）、Agent Infra 工程师（10 篇 / 23 章 / 80 页）、大模型预训练工程师（10 篇 / 22 章 / 86 页）与大模型数据工程师（10 篇 / 23 章 / 89 页）五本完整技术书上线
+更新于 2026-12-30 · 状态：通用系统完成，Agent Harness 工程师（10 篇 / 27 章 / 73 页）、Agent 应用工程师（10 篇 / 30 章 / 69 页）、Agent Infra 工程师（10 篇 / 23 章 / 80 页）、大模型预训练工程师（10 篇 / 22 章 / 86 页）、大模型数据工程师（10 篇 / 23 章 / 89 页）与大模型后训练工程师（10 篇 / 22 章 / 80 页）六本完整技术书上线
 
 ## 1. 目标与问题
 
@@ -198,14 +198,16 @@ outcomes:
 | `src/pages/guides/[role]/index.astro` | 岗位落地页（已发布书籍 / 参考版） |
 | `src/pages/guides/[role]/[...page].astro` | 文章页静态生成与渲染 |
 | `src/styles/guide.css` | 独立 Guide 设计系统与响应式样式 |
-| `public/guides/harness-boundaries.svg`、`public/guides/pretraining-recipe.svg`、`public/guides/data-pipeline-atlas.svg` | 指南文章使用的自制示意图 |
+| `public/guides/harness-boundaries.svg`、`public/guides/pretraining-recipe.svg`、`public/guides/data-pipeline-atlas.svg`、`public/guides/posttrain-loop.svg` | 指南文章使用的自制示意图 |
 | `scripts/guide-report.mjs` | 全书质量与覆盖报告（`--role` 选择书籍）：逐页统计、组件检查、能力/主题/面试/前沿覆盖映射、章节一致性门禁 |
 
 清理内容：移除了旧 `/careers/` 岗位聚合大屏页面（改为重定向）；保留旧参考页面及其 `CareerNav/CareerMeta` 等组件，为参考手册服务，并在其顶部加入新版指南入口。
 
 ## 9. 完整书内容与验收
 
-> 2026-12-29 增补：Agent 应用工程师技术书（10 篇 / 30 章 / 69 页，约 110,000 汉字，36/36 能力、87/87 主题、36/36 面试题、10/10 前沿覆盖）、Agent Infra 工程师技术书（10 篇 / 23 章 / 80 页，约 108,000 汉字，40/40 能力、42/42 主题、36/36 面试题、10/10 前沿覆盖）、大模型预训练工程师技术书（10 篇 / 22 章 / 86 页，约 144,000 汉字，35/35 能力、78/78 主题、36/36 面试题、10/10 前沿覆盖）与大模型数据工程师技术书（10 篇 / 23 章 / 89 页，约 189,000 汉字，41/41 能力、46/46 主题、36/36 面试题、10/10 前沿覆盖）已上线。五本书共用同一套 Guide 页面、组件、测试与报告机制（`scripts/guide-report.mjs --role <role>`），无岗位专属页面硬编码。
+> 2026-12-30 增补：大模型后训练工程师技术书（10 篇 / 22 章 / 80 页，157,692 汉字，49/49 能力、82/82 主题、36/36 面试题、10/10 前沿覆盖）已上线，六本书共用同一套 Guide 页面、组件、测试与报告机制。
+>
+> 2026-12-29 增补：Agent 应用工程师技术书（10 篇 / 30 章 / 69 页，约 110,000 汉字，36/36 能力、87/87 主题、36/36 面试题、10/10 前沿覆盖）、Agent Infra 工程师技术书（10 篇 / 23 章 / 80 页，约 108,000 汉字，40/40 能力、42/42 主题、36/36 面试题、10/10 前沿覆盖）、大模型预训练工程师技术书（10 篇 / 22 章 / 86 页，约 144,000 汉字，35/35 能力、78/78 主题、36/36 面试题、10/10 前沿覆盖）与大模型数据工程师技术书（10 篇 / 23 章 / 89 页，约 189,000 汉字，41/41 能力、46/46 主题、36/36 面试题、10/10 前沿覆盖）已上线。六本书共用同一套 Guide 页面、组件、测试与报告机制（`scripts/guide-report.mjs --role <role>`），无岗位专属页面硬编码。
 
 ### 9.1 Agent Harness 工程师完整技术书（73 页）
 
@@ -289,18 +291,38 @@ outcomes:
 
 内容规模（`node scripts/guide-report.mjs --role data-engineer --strict`）：89 页、正文 189,547 汉字（平均 2,130 字/页，约 706 分钟）；41 项能力 41/41、46 个职业主题 46/46、36 道面试题 36/36、10 个研究前沿 10/10 被页面 atoms 覆盖；结构问题 0、提示 0。详见 [docs/careers/data-engineer/guide-final-report.md](../careers/data-engineer/guide-final-report.md) 与 [docs/careers/data-engineer/guide-plan.md](../careers/data-engineer/guide-plan.md)。
 
-### 9.6 自动化与浏览器验收
 
-- `tests/guides.test.mjs`：manifest 完整性与损坏检测、frontmatter/原子校验、73/69/80/86/89 页章节结构、每页必需组件（Insight / Warning 或 Compare / Reflection / Exercise / FurtherReading）与 2+ outcomes、构建页面的 h1/目录/上下篇/无未渲染数学/组件计数、`catalog.json` 索引、`/careers/` 重定向。
+### 9.6 大模型后训练工程师完整技术书（80 页）
+
+按逆向教学设计，从“把 Atlas 基座训练成可评估、可发布、行为可控的 Mira 助手与 Agent”的终局能力反推为 10 篇 / 22 章 / 80 页，贯穿案例为 Meridian Lab 的 Atlas 基座 → M0 契约 → M1 SFT（Mira-S1）→ M2 偏好/DPO（Mira-D1）→ M3 RLVR（Mira-R1）→ M4 Agentic RL（Mira-A1）→ M5 安全发布（Mira-1.0）：
+
+| 篇 | 主题 | 页数 | 对应能力阶段 |
+| --- | --- | ---: | --- |
+| 1 入门 · 岗位认知 | 岗位定义、一天工作流、五阶段演进、第一性原理、阅读地图 | 5 | 定位与边界 |
+| 2 基础 · 必要的后训练语言 | 概率抽样、策略梯度、实验设计、指标统计、Transformer 与分词、显存并行、rollout、数据标注 | 8 | 先修 |
+| 3 核心理论 · 行为、偏好与验证 | 行为契约、基座诊断、SFT 掩码、Bradley–Terry、DPO/RLHF、PPO/GRPO、RLVR、奖励过优化 | 8 | S0–S1 |
+| 4 关键技术 · 后训练配方子系统 | 指令数据、模板配比、LoRA/QLoRA、蒸馏合并、偏好标注、奖励模型、Rubric/PRM、DPO 家族、PPO、GRPO、推理冷启动、稳定性、Agentic SFT、RL 环境、多轮信用、在线反馈、安全与人格 | 19 | S1–S5 |
+| 5 工程实现 · 从零搭建后训练栈 | SFT 掩码、偏好奖励、RLVR rollout、奖励作弊沙箱、异步同步、评估门禁、Mira 栈蓝图 | 7 | S2–S4 |
+| 6 生产实践 · 评估、发布与运行 | 评估矩阵、裁判校准、回归污染、显著性、可观测与事故、检查点门禁、成本与数据运营 | 7 | S5–S6 |
+| 7 高级进阶 · 规模化与持续学习 | Agentic RL 规模、异步 off-policy、记忆个性化、持续学习、mid-training、多模态、专项 Agent | 7 | S6 |
+| 8 专家专题 · 深水区 | 奖励过优化取证、推理泛化多样性、规范与可扩展监督、AI Control、可复现性、安全治理 | 6 | S6–S7 |
+| 9 研究前沿 · 正在变化的问题 | 前沿地图、RLVR 与推理、Agentic 与系统、评估与奖励、行为与安全、持续学习与蒸馏 | 6 | RF1–RF10 |
+| 10 面试与综合挑战 | 面试地图、基础、六个推导、六个场景、五个系统设计、六个综合挑战、成长路线 | 7 | 全能力 |
+
+内容规模（`node scripts/guide-report.mjs --role posttrain-engineer --strict`）：80 页、正文 157,692 汉字（平均 1,971 字/页，约 584 分钟）；49 项能力 49/49、82 个职业主题 82/82、36 道面试题 36/36、10 个研究前沿 10/10 被页面 atoms 覆盖；结构问题 0、提示 0。详见 [docs/careers/posttrain-engineer/guide-final-report.md](../careers/posttrain-engineer/guide-final-report.md) 与 [docs/careers/posttrain-engineer/guide-plan.md](../careers/posttrain-engineer/guide-plan.md)。
+
+### 9.7 自动化与浏览器验收
+
+- `tests/guides.test.mjs`：manifest 完整性与损坏检测、frontmatter/原子校验、73/69/80/86/89/80 页章节结构、每页必需组件（Insight / Warning 或 Compare / Reflection / Exercise / FurtherReading）与 2+ outcomes、构建页面的 h1/目录/上下篇/无未渲染数学/组件计数、`catalog.json` 索引、`/careers/` 重定向。
 - `scripts/guide-report.mjs`：逐页统计、AtomRef/Term 原子校验、站内链接校验、40 能力覆盖、10 前沿覆盖；`--strict` 作为收紧门禁。
 - `tests/catalog.test.mjs`：全站内部链接与锚点在根路径和项目路径下解析；Pagefind 页数、公式与代码、目录链接可达；JS 初始预算。
 - `tests/career*.test.mjs`：旧参考页面继续完整构建（不再要求旧 `/careers/` 聚合页）。
-- `tests/browser.mjs`：指南库、五本书的落地页/文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；73/69/80/86/89 页目录读数与进度总数；原有学习记录、路径、参考页回归继续执行。
+- `tests/browser.mjs`：指南库、六本书的落地页/文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；73/69/80/86/89/80 页目录读数与进度总数；原有学习记录、路径、参考页回归继续执行。
 - 视觉检查：1440px 桌面浅/深色、390×844 移动端浅/深色（截图保存在忽略目录 `output/playwright/guides/`）。
 
 ## 10. 已知边界与后续
 
-1. Agent Harness（73 页）、Agent 应用（69 页）、Agent Infra（80 页）、大模型预训练（86 页）与大模型数据工程（89 页）已完成完整技术书；其余 11 个岗位仍为「本书正在编写」参考版落地页，正文按同一规范与逆向设计流程后续编写。
+1. Agent Harness（73 页）、Agent 应用（69 页）、Agent Infra（80 页）、大模型预训练（86 页）、大模型数据工程（89 页）与大模型后训练工程（80 页）已完成完整技术书；其余 10 个岗位仍为「本书正在编写」参考版落地页，正文按同一规范与逆向设计流程后续编写。
 2. 阅读进度保存在浏览器本地，不跨设备同步；继续沿用导出/导入 JSON 方案。
 3. 代码复制由 Expressive Code 提供，在非安全上下文自动回退 `execCommand('copy')`；Mermaid 依赖浏览器端渲染，禁用 JS 时仍保留源码文本可读（容器可见），渲染后的 SVG 自动补充 `role="img"` 与基于图类型/图注的 `aria-label`。
 4. 后续可为每本书增加术语索引页、能力与章节映射视图、以及基于 Pagefind 的“本书内搜索”；不改变现有内容模型。

@@ -1,0 +1,106 @@
+---
+title: 策略优化、优势估计与组相对方法
+summary: PPO 用 Critic 估计优势，GRPO 用同一问题的多条回答构造组内基线；去掉 Critic 省了显存，也改变了偏差与方差结构。
+updated: 2026-12-30
+atoms:
+  - core.rl.policy-opt
+  - core.rl.policy-gradient
+  - core.rl.theory
+outcomes:
+  - 从带基线策略梯度推导 GAE 与组相对优势
+  - 解释 PPO 裁剪、重要性比率与 KL 约束的关系
+  - 分析 GRPO 在奖励同质、长度差异和全对全错时的行为
+---
+
+<Insight>
+REINFORCE、PPO、GAE 与 GRPO 共享同一个策略梯度骨架：都需要一个不依赖动作的基线来降方差，只是基线的来源不同——学出来的 Critic，还是同一题的一组回答。基线越准、组越大，方差越小，但偏差、显存与采样成本也随之变化。
+</Insight>
+
+## 带基线的策略梯度
+
+REINFORCE 从策略梯度定理出发：动作的对数概率乘以它在当前策略下实际得到的回报，再减掉一个不影响期望的基线 <Term term="基线" def="不依赖当前动作的参考值，用来从回报中减掉公共部分；不改变梯度期望，只降低方差。" atom="core.rl.policy-gradient" />：
+
+$$ \nabla_\theta J(\theta) = \mathbb{E}_{\tau\sim\pi_\theta}\left[\sum_{t=0}^{T-1}\nabla_\theta\log\pi_\theta(a_t\mid s_t)\,\big(G_t-b(s_t)\big)\right] $$
+
+这里 $G_t$ 是从第 $t$ 步起的回报。基线可以证明无偏：因为 $\mathbb{E}_{a_t}[\nabla_\theta\log\pi_\theta(a_t\mid s_t)]=0$，只要 $b(s_t)$ 不依赖 $a_t$，减去它只改变方差、不改变期望。在长序列里 $G_t$ 方差很大；语言模型的奖励常只在回答末尾出现，整条序列的 token 共享同一终局回报，一次对错会同时推拉所有 token 的梯度。
+
+为了降低方差，用学出来的价值函数 $V_\phi(s_t)$ 近似未来回报，并用 **GAE**（generalized advantage estimation）在偏差与方差之间折中：
+
+$$ \delta_t = r_t + \gamma V_\phi(s_{t+1}) - V_\phi(s_t), \qquad \hat A_t^{\text{GAE}(\gamma,\lambda)} = \sum_{l=0}^{T-t-1}(\gamma\lambda)^l \delta_{t+l} $$
+
+$\lambda\in[0,1]$ 控制插值：$\lambda=0$ 只用一步 TD 误差，方差低但依赖 $V_\phi$ 的准确性；$\lambda=1$ 累积为蒙特卡洛回报，偏差小但方差高。LLM 中没有中间奖励时常用 $\gamma=1$，让终局奖励向后传播；当有过程奖励或折扣要求时再另行设置。
+
+有了优势，PPO 再用**重要性比率与裁剪**限制一次更新能把策略推多远：
+
+$$ \rho_t(\theta)=\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\text{old}}(a_t\mid s_t)}, \qquad L^{\text{CLIP}}(\theta)=\mathbb{E}_t\left[\min\Big(\rho_t\hat A_t,\ \operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)\hat A_t\Big)\right] $$
+
+正优势时比率被截在 $1+\epsilon$，负优势时被截在 $1-\epsilon$：策略可以变好，但不能因为一批样本就把概率改得面目全非。比率用旧策略 $\pi_{\text{old}}$ 的对数概率计算；rollout 越陈旧，比率越偏离 1、裁剪越频繁。裁剪约束的是**相对旧策略的一步幅度**，KL 约束的是**相对参考策略的累计漂移**，两者对应不同的安全阀，不能互相替代：裁剪很小，策略仍可能逐步漂移到离 SFT 很远的地方。
+
+## GRPO：用同一题的一组回答做基线
+
+<AtomRef id="core.rl.policy-opt" /> 中最近被广泛使用的一支，是 DeepSeekMath 提出的 GRPO（Group Relative Policy Optimization）。它不对每个状态学习 $V_\phi$，而是对每个 prompt 采样 $G$ 条回答 $\{y_1,\dots,y_G\}$，用同一个问题内的组统计量作为基线：
+
+$$ \hat A_i = \frac{r_i - \operatorname{mean}(r_1,\dots,r_G)}{\operatorname{std}(r_1,\dots,r_G)+\epsilon} $$
+
+组内每个 token 共享该条回答的优势 $\hat A_i$，再套用 PPO 式的 token 级比率、裁剪与到参考策略的 KL 项。DeepSeekMath 用它做数学推理，DeepSeek-R1 又把这一路线用于推理强化学习。省去一个与策略同规模的 Critic，训练 7B 级别模型时少维护一份参数、梯度与优化器状态，显存与复杂度明显下降；代价是每题必须采样多条回答，基线精度取决于组大小 $G$。
+
+组均值不是完美的基线：它本身是 $G$ 个奖励的样本均值，估计误差约为 $\sigma/\sqrt{G}$。二项奖励且正确率为 0.5 时，$G=8$ 的均值标准误约为 0.177，$G=64$ 约为 0.0625；增大组可以降噪，但 rollout 成本线性增长。而除以组内标准差把不同题的奖励尺度拉齐，也让梯度权重依赖组内方差。
+
+<Compare caption="Critic 路线与组相对路线">
+<CompareSide title="学习 Critic：REINFORCE → PPO + GAE">
+
+用价值函数估计每个状态的价值，再用 GAE 把终局回报与一步 TD 误差折中。优势：可以处理长时程、中间奖励与细粒度信用分配；代价：Critic 训练不稳定，估计偏差会直接传给策略，还要承担与策略同规模模型的显存和复杂度。
+
+</CompareSide>
+<CompareSide title="组相对：GRPO">
+
+同一题采样 $G$ 条回答，用组内均值作基线、除以组内标准差归一化，不需要 Critic。优势：实现简单、显存省、天然适配只有终局奖励的可验证任务；代价：每题必须多次采样，全对或全错组没有梯度，长轨迹的信用分配较粗，组小则基线噪声大。
+
+</CompareSide>
+</Compare>
+
+| 方法 | 基线 / 优势来源 | 方差 | 偏差风险 | 额外模型 | 典型用途 |
+| --- | --- | --- | --- | --- | --- |
+| REINFORCE | 蒙特卡洛回报减基线 | 高 | 基线独立时无偏 | 无 | 教学、短回合任务 |
+| GAE | TD 误差的指数加权和 | 可调（$\lambda$） | Critic 误差、$\lambda$ 的截断偏差 | Critic | 给 PPO 降方差 |
+| PPO | GAE 优势 + 裁剪比率 | 中 | Critic 偏差、离策略与裁剪近似 | Critic | RLHF 等通用场景 |
+| GRPO | 组均值与组标准差 | 取决于 $G$ | 组内归一化、奖励同质、离策略 | 无 Critic | RLVR、推理任务 |
+
+## 全对、全错与奖励同质
+
+对二值验证器的 RLVR，GRPO 最戏剧性的现象是**零方差组**。若 $G$ 条回答全对，$r_i$ 全为 1；全错，$r_i$ 全为 0。两种情况下分子 $r_i-\operatorname{mean}(r)$ 都是 0，所有优势为 0，策略梯度项消失；若损失里还有 KL 项，它只会把策略往参考策略拉。前一种浪费了采样预算，后一种更糟：模型明明有大量错误，却拿不到任何学习信号。中间状态也不是完全安全：奖励非常接近、只有微小差异时，除以 $\operatorname{std}$ 会把这点差异放大成单位尺度的优势，等于把噪声当成方向。
+
+这带来几个直接后果。**难度会改变有效信号**：太简单的题全程全对、太难的题全程全错，都产不出梯度；训练过程中全对组的比例还会随能力提升而上升，如果不做动态采样，后期算力会花在“已经会了”的题上。**组大小决定基线噪声**：上面算过，$G$ 从 8 加到 64 能把均值标准误降到约三分之一，但每题生成成本变成 8 倍。**归一化方式会重排权重**：除以 $\operatorname{std}$ 让低方差题目获得更大梯度，近年分析（如 Dr. GRPO）进一步指出，这种标准差归一化与按回答长度归一化一起会造成难度与长度偏差，主张去掉 $\operatorname{std}$、改用固定长度归一化。工程上常见应对是过滤全对/全错组、按难度配比采样、增大组或用过程奖励；但要记录被丢弃的题比例，否则收敛变快可能只是换了一批更容易的题。
+
+## 长度偏差与实现细节
+
+LLM 的策略梯度是 token 级的，而回答长度差异巨大，于是“优势怎么分到 token 上”会直接改变优化偏向。若所有 token 共享同一优势，按 token 求和会让长回答累计更多梯度；奖励若又偏向长回答（例如多写几步更容易答对），模型会同时学到“更长”与“更可能对”的相关性。按回答自身长度归一（乘 $1/|y_i|$）让每条回答总权重相同，但每 token 权重随长度变化；按全局 token 平均则让长回答权重更大。没有一种归一化天生正确，应把选择写进配置，并同时监控长度、熵与正确率，避免把长度膨胀误读成能力提升。
+
+<Warning title="四个实现陷阱">
+1. **零方差组除零或噪声放大。** $\operatorname{std}=0$ 时只靠 $\epsilon$ 保护会把优势变成 0 或数值不稳定；先检查组内是否全相等，必要时过滤或跳过。
+2. **长度归一化口径不清。** 同一批数据里混用按回答长度、按全局 token 数与按样本平均，会把长度偏差藏进有效学习率；训练前固定口径并记录。
+3. **旧策略 log 概率不匹配。** 比率必须用生成该 rollout 时的参数与模板计算；异步滞后、重新加模板或 tokenizer 变化都会让比率失真。
+4. **只看平均奖励。** 全对/全错比例、组内方差与熵才是 GRPO 的体检指标；平均奖励上涨时，训练可能正在失去梯度信号。
+</Warning>
+
+<Reflection>
+1. 为什么带基线策略梯度在基线不依赖动作时仍然无偏？如果基线偷偷用了当前动作的回报，会发生什么？
+2. GAE 的 $\lambda$ 从 0 调到 1，方差与偏差如何变化？在只有终局奖励的 LLM 任务里，Critic 还值得训吗？
+3. GRPO 中某一题 8 条回答全错，另一题 8 条中 4 条对；这两题分别贡献多少梯度？你会如何处理前者？
+</Reflection>
+
+<Exercise title="手算组相对优势" level="中级" time="30 分钟">
+用总体标准差（除以 $G$）计算：
+1. 一组奖励为 $[1,0,0,0]$，求均值、标准差与每条回答的优势；再算 $[1,1,0,0]$ 的结果并比较。
+2. 若 8 条回答 2 对 6 错，组均值与组标准差是多少？如果错误答案的长度是正确答案的 3 倍，按“逐 token 求和”与“按回答长度归一”两种口径，错误答案获得的总梯度权重各会怎样变化？
+3. 为一次 GRPO 训练设计 3 条监控指标与 2 条停止条件，要求能区分“能力提升”与“奖励同质化”或“长度膨胀”。
+</Exercise>
+
+<FurtherReading>
+- [策略优化算法家族](topic:core.rl.policy-opt)：PPO、GRPO 及后续变体的目标与归一化。
+- [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347)
+- [High-Dimensional Continuous Control Using Generalized Advantage Estimation](https://arxiv.org/abs/1506.02438)
+- [DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models](https://arxiv.org/abs/2402.03300)（GRPO）
+- [DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning](https://arxiv.org/abs/2501.12948)
+</FurtherReading>
+

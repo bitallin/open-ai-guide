@@ -1,0 +1,117 @@
+---
+title: 从零实现评估与发布门禁
+summary: 把评估从“跑分脚本”变成可审计系统：固定任务集、去污染、置信区间、分层回归、评分器和 Go/No-Go 决策。
+updated: 2026-12-30
+atoms:
+  - core.posttrain.eval
+  - ev.eval.stats
+  - ev.eval.dynamic
+outcomes:
+  - 实现带版本和去污染检查的评估运行器
+  - 计算分层指标与置信区间并生成回归报告
+  - 把评估结果转成可执行的发布门禁与回滚条件
+---
+
+<Insight>
+评估脚本只回答“这次分数是多少”，评估系统还要回答三件事：**这个分数能否与上次比较、它是否来自被污染的任务、以及它是否足以放行。** 固定任务集与评分器版本、去污染检查、带置信区间的分层报告、可执行的 Go/No-Go 门禁，把这四个问题变成可审计的工程流程。
+</Insight>
+
+## 评估运行器的契约
+
+一次评估至少要固定五样东西：任务集版本与每题的任务 id、模型与 tokenizer 的版本、提示模板与解码参数（温度、top-p、最大长度、seed）、评分器版本、以及运行环境镜像。把它们规范化后哈希成 `run_id`，同一 `run_id` 的结果才允许比较；任何一项变化都应产生新 id，而不是覆盖旧报告。运行器还要保证可恢复：失败重试、超时与解析失败都要作为显式结果记录，不能把失败样本悄悄从分母里删掉。下面是一个最小 `manifest`，把版本契约压缩成可断言的字符串：
+
+```python
+import hashlib, json
+
+def manifest(model_sha, suite_sha, scorer_ver, seed=0):
+    payload = {"model": model_sha, "suite": suite_sha, "scorer": scorer_ver, "seed": seed}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:12]
+
+a = manifest("atlas-s1", "reg-v3", "rule-1")
+b = manifest("atlas-s1", "reg-v3", "rule-1")
+c = manifest("atlas-s1", "reg-v3", "rule-2")
+assert a == b and a != c
+```
+
+去污染检查放在运行之前而不是报告之后：对每个任务，检查其提示与训练语料是否存在长 n-gram 重叠、近重复（可用 MinHash 或局部敏感哈希）、已知公开基准的精确匹配，以及团队预埋的 canary 字符串；命中则标记为可疑任务，报告污染率，并同时给出包含与剔除可疑任务的结果。对无法确认来源的任务，宁可报告区间，也不要用一个无法解释的高分通过门禁。
+
+## 分层指标、bootstrap 与门槛
+
+总体平均分会掩盖局部回退：安全集变大、代码题变简单，都可能让总分不变而某一类任务明显变差。因此先按预先定义的分层（能力维度、语言、长度桶、安全/拒答、工具任务）分别计算指标与置信区间，再决定是否合并。对 $n$ 个任务得分 $s_1,\dots,s_n$，有放回重采样 $B$ 次得到均值分布
+
+$$\hat\theta^{*}_{b}=\frac{1}{n}\sum_{i\in I_b} s_i,$$
+
+取 2.5% 与 97.5% 分位点作为 95% 置信区间。重采样单位是任务而不是 token，因为评测的随机性主要来自题目抽样与生成噪声；同一任务多次采样时，应把该任务的汇总分作为一个观测，或使用后面介绍的配对方法。
+
+```python
+import random
+
+def bootstrap_ci(scores, n_boot=2000, alpha=0.05, seed=0):
+    rng, n = random.Random(seed), len(scores)
+    means = sorted(sum(scores[rng.randrange(n)] for _ in range(n)) / n
+                   for _ in range(n_boot))
+    lo = means[int((alpha / 2) * n_boot)]
+    hi = means[int((1 - alpha / 2) * n_boot) - 1]
+    return sum(scores) / n, lo, hi
+
+def run_gate(report, thresholds):
+    fails = [name for name, need in thresholds.items() if report[name][1] < need]
+    return (not fails), fails
+
+scores = [1, 0, 1, 1, 0, 1, 1, 1, 0, 1]
+mean, lo, hi = bootstrap_ci(scores)
+report = {"math": (mean, lo, hi)}
+ok, fails = run_gate(report, {"math": 0.6})
+assert ok == (lo >= 0.6)
+assert 0.0 <= lo <= mean <= hi <= 1.0
+```
+
+门禁一般分三类：硬门禁只看红线（安全攻击成功率、数据合规、可复现性），不随分数波动放宽；能力门禁用非劣性检验，要求“相对基线不显著更差”，而不是要求每次都有涨点；回归门禁按分层检查显著回退，并附带成本与延迟约束。示例：某分层 $n=100$、观测通过率 0.72，标准误约 0.045，95% 置信区间约为 $[0.63, 0.81]$；若门槛要求下界至少 0.70，那么 0.72 这个点估计虽然过线，门禁仍然应判不通过。要把下界稳定推到 0.70 以上（假设观测值约 0.75），粗略需要约 290 道题。
+
+<Disclosure title="门禁为什么用置信区间下界" hint="统计推导与验收清单">
+
+设观测通过率为 $\hat p$、任务数为 $n$，二项分布下标准误约为 $\sqrt{\hat p(1-\hat p)/n}$，95% 置信区间半宽约为 $1.96$ 倍标准误。用下界做门禁，等价于要求“即使抽样偏差不利，真实值仍高于门槛”，它控制的是把偶发高分误当成真实提升的风险；代价是样本少时必须增加题量或接受更宽的区间。若点估计刚好过线而下界不过线，正确的结论不是“接近达标”，而是“证据不足”。
+
+验收五项：
+
+1. 同一配置连续运行两次，`run_id`、任务清单哈希与分数完全一致；改变 seed、模板或评分器任一字段后 `run_id` 必变。
+2. 在任务集中混入已知来自训练语料的 10% 样本，去污染检查能标出它们，并输出污染前后两份报告。
+3. 评分器在固定样例上有单元测试，包括空回答、格式错误与超时；失败样本计入分母而不是被丢弃。
+4. 用模拟分布重复抽样验证 bootstrap 区间覆盖率的量级合理；分层样本量、区间与点估计一同写入报告。
+5. 构造四个门禁用例：点估计过线而下界不过线、安全红线失败、某一分层显著回退、全部通过，确认 `run_gate` 只在前三类之外返回通过并给出失败原因。
+
+</Disclosure>
+
+## 从报告到 Go/No-Go 与回滚条件
+
+报告至少包含：运行元数据、按分层的点估计与区间、相对基线的变化、污染标记与剔除版本、失败样本分类、成本与延迟、以及门禁判定。Go 只代表“可以进入小流量灰度”，不等于“全量发布”；灰度阶段继续用同一套 run_id 契约评估线上样本，并预先写好回滚条件，例如安全红线触发、关键分层回退超过阈值、成本或错误率越界。豁免必须由明确负责人批准、写明有效期与补偿监控，并记录在发布记录里。
+
+<Warning title="评估系统里最容易失效的五处">
+
+1. **跨版本比较**：任务集、提示或评分器偷偷更新后再和旧分数比，差异无法归因；一切变更必须产生新的 `suite_sha` 与 `run_id`。
+2. **只做精确字符串去污染**：改写、翻译与题目数字扰动都能绕过；需要 n-gram、近重复与人工复核的组合。
+3. **失败样本被静默丢弃**：超时、拒答、解析失败从分母消失，分数虚高；这些必须作为失败或单独分层报告。
+4. **用点估计过门禁**：小样本下噪声让分数来回摆动，发布决策也会跟着抖；关键门禁用区间下界或非劣性检验。
+5. **门禁没有回滚动作**：只有“通过/不通过”而没有灰度比例、监控项与回滚触发条件，门禁就只是形式。
+
+</Warning>
+
+<Reflection>
+1. 为什么去污染检查要同时报告“含可疑任务”和“剔除可疑任务”两套分数？各自适合支撑什么决策？
+2. 当 $n=100$、观测 0.72、门槛下界 0.70 时，门禁判失败；你会加题、改门槛还是改评测方式？各自的代价是什么？
+3. 分层评估的层数越多，假阳性回退会不会越多？应如何预先控制？
+
+</Reflection>
+
+<Exercise title="搭建最小可审计评估系统" level="高级" time="60 分钟">
+实现 `manifest`、任务加载、评分器、bootstrap 区间与 `run_gate`，并在 200 道合成题上跑通。加入一个故意污染的 10% 子集、一个超时失败样例与一个评分器 bug，验证系统能在报告中暴露它们；再实现一个“灰度观察”函数：给定线上样本报告与回滚阈值，输出继续观察、扩量或回滚三种动作。
+</Exercise>
+
+<FurtherReading>
+- [后训练评估](topic:core.posttrain.eval)：评估协议、分层与报告。
+- [评估统计与置信区间](topic:ev.eval.stats)：bootstrap、区间与比较。
+- [动态评估](topic:ev.eval.dynamic)：防记忆与持续更新任务集。
+- [lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness)：常用开源评测运行器。
+- [LiveBench: A Challenging, Contamination-Free LLM Benchmark](https://arxiv.org/abs/2406.19314)：持续更新与防污染基准设计。
+</FurtherReading>
+

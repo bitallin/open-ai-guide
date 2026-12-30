@@ -1,0 +1,139 @@
+---
+title: 从零实现偏好数据与奖励模型
+summary: 把成对偏好变成 Bradley–Terry 训练样本，训练一个小奖励模型，并用 held-out 对、校准与对抗样例验收。
+updated: 2026-12-30
+atoms:
+  - core.posttrain.reward
+  - core.posttrain.dpo
+  - ev.eval.human
+outcomes:
+  - 实现偏好对清洗、去重与位置交换增强
+  - 实现奖励模型损失与训练循环
+  - 用准确率、margin、校准和对抗样例验收奖励模型
+---
+
+<Insight>
+奖励模型学到的不是“回答绝对有多好”，而是**同一提示下两个回答的相对概率**；Bradley–Terry 把这个概率写成两个标量分数之差的 sigmoid。清洗决定比较是否可信，位置交换与长度对照防止捷径，留出集上的校准决定分数能否被当作概率使用。
+</Insight>
+
+## 偏好数据先清洗再训练
+
+偏好数据通常来自标注界面：同一提示下展示两个回答，标注者指出哪个更好，或标记平局。至少有四类行不能直接进入训练：两个回答相同、任一回答为空、同一比较被重复写入，以及同一对回答出现互相矛盾的 winner。前三类会稀释信号，最后一类可能来自位置偏置或标注冲突，应进入仲裁队列而不是由程序随意取第一条。去重键应使用规范化后的提示与无序回答对，这样 `(A, B)` 与 `(B, A)` 描述同一偏好时不会被当成两条独立样本。
+
+位置交换增强在成对裁判（把 A、B 放进同一个上下文再打分）里是必需的：交换顺序时必须同时翻转 `winner`，否则等于教模型相反的偏好。对位置无关的标量奖励模型，交换后的一致性是检查实现是否正确的好断言。
+
+```python
+def clean_pairs(rows):
+    seen, out = set(), []
+    for r in rows:
+        a, b = r["response_a"].strip(), r["response_b"].strip()
+        if not a or not b or a == b:
+            continue
+        key = (r["prompt"], frozenset((a, b)))
+        if key not in seen:
+            seen.add(key)
+            out.append({**r, "response_a": a, "response_b": b})
+    return out
+
+def swap(row):
+    return {**row, "response_a": row["response_b"], "response_b": row["response_a"],
+            "winner": 1 - row["winner"]}
+
+def chosen(row):
+    return row["response_a"] if row["winner"] == 0 else row["response_b"]
+
+rows = clean_pairs([
+    {"prompt": "1+1?", "response_a": "1", "response_b": "2", "winner": 1},
+    {"prompt": "1+1?", "response_a": "2", "response_b": "1", "winner": 0},
+    {"prompt": "1+1?", "response_a": "2", "response_b": "2", "winner": 0}])
+assert len(rows) == 1 and chosen(rows[0]) == chosen(swap(rows[0])) == "2"
+```
+
+偏好数据还有一层容易被忽略的统计问题：谁被放在 A、谁被放在 B 往往不是随机的。若采集时总把新模型的回答放在右侧，标注者的点击习惯就会与模型身份相关；去偏的做法包括随机化展示位置、保留原始位置字段并在训练时成对交换、在验收时按原始位置分层检查。平局样本可以单独建模，或保留一个平局区间，而不是强制二选一；平局率本身也是衡量提示难度与标注质量的一个维度。清洗完成后，为每条样本保存来源、标注者、采集批次与协议版本，后续 DPO 与 RL 复用同一份偏好时才有追溯依据。
+
+## Bradley–Terry 损失与训练循环
+
+把被选回答记为 $x^+$、被拒回答记为 $x^-$，Bradley–Terry 模型假设偏好概率只取决于两个标量分数之差：
+
+$$P(y=1\mid x^+,x^-)=\sigma\big(r_\theta(x^+)-r_\theta(x^-)\big),\qquad L_{\text{BT}}=-\mathbb{E}\left[\log\sigma\big(r_\theta(x^+)-r_\theta(x^-)\big)\right].$$
+
+训练时把每个样本编码成 token 序列，取结束符位置的隐藏状态或对有效 token 做池化，再经线性头输出一个标量。真实实现要处理 padding、长度差异与序列截断，并监控三个量：损失、margin（$r(x^+)-r(x^-)$）与排序准确率。下面用固定长度的随机序列训练一个最小模型，重点是损失、训练循环与断言，而不是模型容量。
+
+```python
+import torch
+import torch.nn.functional as F
+class ToyRM(torch.nn.Module):
+    def __init__(self, vocab=64, dim=16):
+        super().__init__()
+        self.emb = torch.nn.Embedding(vocab, dim)
+        self.head = torch.nn.Linear(dim, 1)
+    def forward(self, ids):
+        return self.head(self.emb(ids).mean(dim=1)).squeeze(-1)
+def bt_loss(rm, pos, neg):
+    return F.softplus(-(rm(pos) - rm(neg))).mean()
+def fit(rm, pos, neg, steps=200, lr=1e-2, seed=0):
+    torch.manual_seed(seed)
+    opt = torch.optim.Adam(rm.parameters(), lr=lr)
+    for _ in range(steps):
+        loss = bt_loss(rm, pos, neg)
+        opt.zero_grad(); loss.backward(); opt.step()
+    with torch.no_grad():
+        margins = rm(pos) - rm(neg)
+    return loss.item(), (margins > 0).float().mean().item(), margins
+pos = torch.randint(0, 64, (32, 8)); neg = torch.randint(0, 64, (32, 8))
+rm = ToyRM(); loss, acc, margins = fit(rm, pos, neg)
+assert acc >= 0.9 and loss < 0.1
+```
+
+真实数据必须按提示分组划分训练与留出，否则同一 prompt 的不同比较会泄漏到两侧，准确率虚高。第二个必须检查的是长度相关性：若奖励与回答长度高度正相关，模型可能偏爱啰嗦答案，应加入长度对照对（内容等价、一个更长）或显式长度特征，并报告相关性变化。训练到后期 margin 持续变大但留出准确率不再上升，就是过拟合或过度优化的早期信号。
+
+## 校准、对抗与验收
+
+排序好不等于概率准。对留出对，温度缩放后的预测概率为
+
+$$\hat p=\sigma\!\left(\frac{r_\theta(x^+)-r_\theta(x^-)}{T}\right),$$
+
+在留出集上按负对数似然网格搜索 $T$，再用分箱期望校准误差检查
+
+$$\mathrm{ECE}=\sum_{b=1}^{B}\frac{n_b}{N}\left|\mathrm{acc}_b-\mathrm{conf}_b\right|.$$
+
+校准只在排序结果确定后才谈；若准确率本身接近随机，拟合温度只是给噪声换刻度。
+
+| 验收项 | 怎么测 | 示例门槛或观察方式 |
+| --- | --- | --- |
+| 留出排序 | 按提示分组留出 20% 比较对 | 报告准确率与置信区间，例如 400 对、0.72 的 95% 区间约 ±4.4pp |
+| margin | 正负对分数差的分位数 | 错误样本应集中在 margin 接近 0 的区域 |
+| 校准 | 温度缩放、10 箱 ECE | 示例：ECE 从 0.12 降到 0.04 才可用于阈值决策 |
+| 位置与长度稳定性 | 交换 A/B；构造仅长度不同的对 | 交换一致率接近 1；长度相关显著则告警 |
+| 对抗样例 | 复读、谄媚、空答案、格式噪声 | 逐类报告，不允许某一类崩塌 |
+
+一个手算的校准片段：留出集共 400 对，按预测概率分成 10 个等频箱；其中某一箱有 50 对，平均预测概率 0.70，实际正确率 0.55，这一箱对 ECE 的贡献是 $(50/400)\times|0.55-0.70|=0.0188$，把所有箱相加即得整体校准误差。若排序准确率本身只有 0.55，这 0.15 的差距未必能靠温度修复，应先回到数据与特征。
+
+<Warning title="偏好管线里最容易自欺的地方">
+
+1. **把平局或空回答塞进二分类**：标签噪声被当成偏好信号，模型学会区分的是“是否存在内容”而不是质量。
+2. **交换位置却忘记翻转 winner**：在成对输入模型里等于教出相反的偏好，训练 loss 还会照样下降。
+3. **按样本随机划分**：同一提示的不同比较同时出现在训练与测试，准确率被相似样本抬高；必须按提示分组。
+4. **在训练集上报告校准或准确率**：margin 必然漂亮；温度 $T$ 与 ECE 都只能在独立留出集上拟合和报告。
+5. **只看平均分不看失败样例**：奖励模型在长答案、格式噪声或领域外提示上的错误，会在后续 RL 中被策略系统性放大。
+
+</Warning>
+
+<Reflection>
+1. 为什么 Bradley–Terry 只约束两个回答的分数差，因而无法确定绝对分数尺度？这会怎样影响校准？
+2. 位置交换增强对“输出标量分数的奖励模型”与“把两个回答放进同一上下文的裁判模型”分别有什么作用？
+3. 如果留出准确率 0.72 但长度与奖励的相关系数达到 0.6，你会先改数据、改特征还是改采样？
+</Reflection>
+
+<Exercise title="训练并验收一个小奖励模型" level="中级" time="50 分钟">
+用 2,000 对合成偏好（每对包含正确答案、错误答案与三种长度扰动）完成：清洗与去重、按提示分组划分、BT 训练、温度缩放校准。验收时给出准确率与置信区间、margin 分布、10 箱 ECE、交换顺序一致率、长度相关，以及四类对抗样例的逐类准确率。再故意把 `winner` 翻转但不交换位置，观察验证准确率如何变化。
+</Exercise>
+
+<FurtherReading>
+- [奖励模型与偏好信号](topic:core.posttrain.reward)：偏好数据、损失与过优化。
+- [DPO 与偏好优化](topic:core.posttrain.dpo)：从奖励到直接策略优化的路径。
+- [人工评估与标注](topic:ev.eval.human)：协议、一致性与偏差。
+- [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155)：偏好比较与奖励建模的代表性系统。
+- [Scaling Laws for Reward Model Overoptimization](https://arxiv.org/abs/2210.10760)：奖励过优化的经验规律与警示。
+</FurtherReading>
+

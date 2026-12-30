@@ -1,0 +1,131 @@
+---
+title: 梯度、策略梯度与信任域
+summary: 后训练优化的不是一条固定样本上的损失：策略改变会改变自己采到的数据，这就是策略梯度比监督学习难的原因。
+updated: 2026-12-30
+atoms:
+  - core.rl.policy-gradient
+  - core.rl.algorithms
+  - core.rl.theory
+outcomes:
+  - 写出策略梯度、REINFORCE 与重要性采样估计量
+  - 解释方差、基线、优势、裁剪与 KL 约束各自的作用
+  - 区分监督学习梯度与 on-policy、off-policy 梯度的数据假设
+---
+
+<Insight>
+监督学习在一份固定数据上最小化交叉熵，数据分布不会因为参数更新而改变；强化学习要最大化策略自己采样出来的回报，策略一变，采样分布也跟着变。于是“用旧数据算新策略的梯度”必须加重要性修正，而修正会放大方差，所以需要基线、优势、KL 与裁剪在偏差与方差之间找平衡。
+</Insight>
+
+## 监督梯度与策略梯度的分岔
+
+SFT 的梯度再熟悉不过：给定数据集 $\mathcal{D}$，最小化交叉熵等价于最大化目标回答的似然，
+
+$$\nabla_\theta \mathcal{L}_{\text{SFT}} = -\frac{1}{N}\sum_{(x,y)\in\mathcal{D}} \nabla_\theta \log \pi_\theta(y \mid x)$$
+
+这里 $(x,y)$ 由数据管线产生，与 $\theta$ 无关。强化学习的目标则是策略诱导的轨迹分布上的期望回报：
+
+$$J(\theta) = \mathbb{E}_{\tau \sim \pi_\theta}[R(\tau)]$$
+
+轨迹 $\tau=(s_0,a_0,s_1,a_1,\dots)$ 的分布包含 $\pi_\theta(a_t\mid s_t)$，所以对 $\theta$ 求导时，**分布的导数也会出现**。利用对数导数恒等式 $\nabla_\theta \pi_\theta = \pi_\theta \nabla_\theta \log \pi_\theta$，得到策略梯度（REINFORCE 形式）：
+
+$$\nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim \pi_\theta}\left[\sum_t \nabla_\theta \log \pi_\theta(a_t \mid s_t)\,\bigl(G_t - b(s_t)\bigr)\right]$$
+
+其中 $G_t$ 是从 $t$ 时刻起的回报，$b(s_t)$ 是只依赖状态的基线。这份推导要求样本来自**当前策略** $\pi_\theta$；这正是 on-policy 的含义，也是后续所有工程复杂度的起点。<AtomRef id="core.rl.policy-gradient" /> 把这份估计量与方差控制放在同一个框架下讨论。
+
+## 基线、优势与组相对方法
+
+减去基线 $b(s_t)$ 不改变期望，因为 $\sum_a \pi_\theta(a\mid s)\nabla_\theta \log \pi_\theta(a\mid s)=\nabla_\theta \sum_a \pi_\theta(a\mid s)=0$，但它能显著降低方差。最常用的基线是状态价值 $V(s)$，此时 $G_t - V(s_t)$ 的期望就是优势函数 $A(s_t,a_t)=Q(s_t,a_t)-V(s_t)$：它衡量“这个动作比该状态下的平均动作好多少”，正负号比绝对回报更适合作为更新方向。GAE 用带折扣与参数 $\lambda$ 的时序差分误差来估计优势，在偏差与方差之间插值。
+
+语言模型常把整个回答的回报 $R$ 广播到每个 token，再用价值网络或组内基线估计优势。GRPO 的做法很直接：同一 prompt 采 $G$ 条回答，以组内均值做基线、组内标准差做缩放。一段最小实现是：
+
+```python
+import torch
+
+rewards = torch.tensor([1.0, 0.0, 1.0, 0.0])       # 组内 4 条回答的结果奖励
+baseline = rewards.mean()
+adv = rewards - baseline                           # 均值基线即可
+adv = adv / (rewards.std(unbiased=True) + 1e-4)    # 需要时再做缩放
+
+# 若整组全对或全错，adv 全为 0：这一步对参数没有信号
+```
+
+当整组奖励相同，优势为零；这既是数学性质，也是实践警告：全对或全错的批次不贡献梯度，只会消耗算力。
+
+## 重要性采样：让旧数据为新策略工作
+
+策略梯度最贵的部分是采样。若想用旧策略 $\mu$ 采到的数据估计新策略 $\pi$ 下的期望，需要重要性采样：
+
+$$\mathbb{E}_{x\sim \pi}[f(x)] = \mathbb{E}_{x\sim \mu}\left[\frac{\pi(x)}{\mu(x)} f(x)\right]$$
+
+对逐 token 的策略，PPO 把比率写成 $\rho_t = \pi_\theta(a_t\mid s_t)/\pi_{\text{old}}(a_t\mid s_t)$，用 $\rho_t$ 乘上优势。只要 $\pi_\theta$ 与 $\pi_{\text{old}}$ 接近，比率接近 1，方差可控；当策略更新太远，比率会出现极大值，估计量方差爆炸、梯度被少量样本主导。异步 RL 中还会出现“策略滞后”：rollout 由较旧的权重生成，更新时策略已经前进几步，比率不仅修正“off-policy”，还在为延迟付费。
+
+## KL 约束与 PPO 裁剪
+
+KL 正则项在目标里加一笔“离参考策略太远就罚”：
+
+$$\max_\theta \; \mathbb{E}\bigl[r\bigr] - \beta \, D_{\mathrm{KL}}\bigl(\pi_\theta \,\|\, \pi_{\text{ref}}\bigr)$$
+
+它对整场训练起作用，防止策略为了刷奖励漂到参考分布之外；$\pi_{\text{ref}}$ 通常是 SFT 后的模型。PPO 的裁剪则处理**单次更新**的信任域：
+
+$$\mathcal{L}^{\text{CLIP}}(\theta) = \mathbb{E}\left[\min\left(\rho_t \hat A_t,\; \operatorname{clip}(\rho_t, 1-\epsilon, 1+\epsilon)\,\hat A_t\right)\right]$$
+
+当优势为正，比率涨到 $1+\epsilon$ 之后梯度被截断；当优势为负，比率降到 $1-\epsilon$ 以下被截断。它并不直接计算 KL，而是用局部比率防止一次更新走太远；实际训练中仍要监控 KL 估计量（常用 $k_3$ 估计）与裁剪比例。KL、裁剪与学习率是一个耦合系统：KL 爆炸时盲目加大 clip 或降学习率都可能掩盖问题，先看比率分布与样本来源更可靠。
+
+<Compare caption="三种数据假设">
+<CompareSide title="监督学习（SFT）">
+
+数据来自固定管线，与参数无关；梯度无偏地下降给定分布上的交叉熵，但目标分布之外的行为没有信号。
+
+</CompareSide>
+<CompareSide title="On-policy 强化学习（PPO/GRPO）">
+
+每轮用当前策略采样；估计量无偏但采样贵，优势估计与裁剪决定方差和稳定性。
+
+</CompareSide>
+<CompareSide title="Off-policy 与策略滞后">
+
+数据由旧策略或 rollout 引擎产生；重要性采样修正分布差，但比率尾部重、方差高，需要过期过滤与版本管理。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个常见误区">
+1. **把 clip 当成全局 KL 上界。** 裁剪只约束每步比率；多步更新、不同 token 的加总仍可能让整体 KL 漂移。
+2. **用训练框架的 logprob 直接当 rollout 的 logprob。** 推理引擎与训练前向的精度、kernel、批处理可能不同，比率会凭空偏移；应在训练侧重算 logprob。
+3. **忽略 advantage 的尺度。** 奖励缩放、长度归一化与组内标准化都会改变有效步长；换一个归一化就等于换学习率。
+4. **所有样本都当 on-policy。** 异步、重放或多次复用同一批 rollout 时，必须显式处理比率与样本年龄，否则梯度不再是策略梯度。
+</Warning>
+
+## 一眼看懂的梯度账本
+
+| 方法 | 样本由谁产生 | 是否需要重要性比率 | 主要代价 |
+| --- | --- | --- | --- |
+| SFT | 数据管线 | 否 | 覆盖与数据质量 |
+| DPO | 旧策略的偏好对 | 隐式包含在损失中 | 离线覆盖不足 |
+| PPO | 采样时的旧策略 | 是，逐 token | Critic、四模型与调参 |
+| GRPO | 采样时的旧策略 | 是，组内基线 | 无 Critic，但组内信号可能同质 |
+
+<AtomRef id="core.rl.algorithms" /> 里不同算法的差异，几乎都可以放回这张表：谁产生数据、怎么估计优势、用什么约束步长。理解这一点，再看下一节的实验设计，就知道为什么在 RL 中很难只改一个变量。
+
+<Reflection>
+1. 证明基线不改变策略梯度的期望。若基线依赖动作 $a$ 而不是状态 $s$，还成立吗？
+2. 为什么组内奖励全为 1 时 GRPO 的优势为零？如果你希望模型继续变强，应该改采样、改任务难度还是改奖励？
+3. 异步 rollout 中旧策略生成的数据比率 $\rho_t$ 很大时，直接截断与丢弃样本各有什么偏差？
+</Reflection>
+
+<Exercise title="手写一段带基线的策略梯度" level="中级" time="30 分钟">
+对 2 个 prompt、每个 3 条回答，给定奖励与逐 token 对数概率，完成：
+- 计算组内均值基线优势（不缩放与缩放各一版）；
+- 写出 REINFORCE 梯度与 PPO 裁剪目标的区别；
+- 若其中一条回答来自两步前的策略，给出重要性比率并说明它如何改变梯度权重；
+- 指出哪种情况下你会选择丢弃样本而不是修正比率。
+</Exercise>
+
+<FurtherReading>
+- [策略梯度](topic:core.rl.policy-gradient)：REINFORCE、基线与方差。
+- [强化学习理论](topic:core.rl.theory)：信任域、KL 与收敛直觉。
+- [PPO](https://arxiv.org/abs/1707.06347)：近端策略优化的裁剪目标。
+- [GAE](https://arxiv.org/abs/1506.02438)：广义优势估计的偏差—方差权衡。
+- [DeepSeekMath](https://arxiv.org/abs/2402.03300)：GRPO 与数学推理强化学习。
+</FurtherReading>
+

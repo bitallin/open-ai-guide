@@ -1,0 +1,136 @@
+---
+title: RL 环境、任务与验证器设计
+summary: Agentic RL 的环境就是模型的教科书与考官；任务分布、可重置状态、验证器和防作弊机制共同决定它学到什么。
+updated: 2026-12-30
+atoms:
+  - core.rl.agentic
+  - agt.infra.runtime
+  - agt.harness.verification
+  - sys.train.rl-infra
+outcomes:
+  - 为一个软件任务设计可复现、可重置的 RL 环境
+  - 写出任务、动作空间、状态、奖励与终止条件
+  - 识别验证器漏洞、环境泄漏与任务过窄
+---
+
+<Insight>
+Agentic RL 的环境不是背景板，而是模型的教科书与考官：任务分布决定它练什么，reset 决定每条轨迹是否独立，验证器决定什么算对，防作弊决定它学到的是能力还是漏洞。环境设计得松，RL 会以最快速度找到最省力的捷径。
+</Insight>
+
+## 任务是一个可执行契约
+
+一条 RL 任务应当能被机器执行、被独立验证、被反复重置。最小字段包括：任务 ID 与版本、给模型的初始指令、可复现的环境镜像或快照、仓库与基准提交、工作区初始化命令、允许的动作空间、超时与资源限制、验证器、奖励规则，以及难度、类别、来源等元数据。下面是一份软件修复任务的示意：
+
+```yaml
+task_id: atlas-sort-0001
+version: 3
+prompt: "修复 sort_records 在空输入时崩溃的问题"
+env_image: "sha256:9f2c..."          # 固定镜像 digest
+repo:
+  path: /workspace/atlas-demo
+  base_commit: "a1b2c3d"
+  setup: ["pip install -e ."]
+  visible_tests: ["tests/test_sort.py"]
+agent:
+  tools: ["read_file", "edit_file", "run_tests"]
+  max_turns: 30
+  timeout_s: 600
+verify:
+  fail_to_pass: ["tests/test_sort.py::test_empty"]
+  pass_to_pass: ["tests/test_sort.py::test_basic"]
+  hidden: true
+  reward: "all required tests pass and no test file changed"
+```
+
+动作空间也属于任务契约：开放 shell 自由但风险大，受限工具集易审计但可能限制解法。无论哪一种，都要写明参数 schema、可写路径、网络策略、资源上限与终止条件；退出条件不能只看“模型说完成了”，还要有最大轮数、调用数与超时。
+
+## reset：每条轨迹从干净状态开始
+
+同一条任务会被采样很多次，每次都必须从同一个初始状态出发，否则第二次的起始文件、缓存或数据库里可能残留第一次的解法。reset 至少覆盖：工作区文件与 git 状态、临时目录与 home 目录、缓存与构建产物、数据库或持久化状态、环境变量、后台进程、端口占用与网络状态。最可靠的方式是每个 rollout 从快照启动独立容器或写时复制文件系统，而不是在同一个容器里“删几个文件”。
+
+reset 之后要做校验：对比文件树哈希与基准快照，确认没有遗留的隐藏测试、日志或补丁文件；用一条已知失败的 canary 任务确认环境没有记住上一条轨迹；记录镜像 digest、任务版本、验证器版本、依赖版本与随机种子。只有把这些元数据写进轨迹，训练失败时才能判断是模型退化、环境漂移还是验证器误判。
+
+## 验证器：奖励从哪里来
+
+验证器是环境里最值得投入的部分。代码任务通常用测试：先在基准提交上确认 fail-to-pass 用例确实失败，再确认参考补丁能让它通过，同时保证 pass-to-pass 用例不回退。隐藏测试应放在工作区之外，由独立进程执行；测试文件、conftest 与依赖目录要防止被模型改写。开源基准的常见做法是给仓库、问题描述与测试补丁，模型只产生代码补丁，验证器在干净环境里应用补丁并跑测试。
+
+```python
+import subprocess
+
+def run_tests(repo, tests, timeout_s=120):
+    cmd = ["python", "-m", "pytest", "-q", *tests]
+    try:
+        p = subprocess.run(cmd, cwd=repo, capture_output=True,
+                           text=True, timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        return False
+    return p.returncode == 0
+
+def score_after_patch(patch, repo, task):
+    # patch 已由 runner 应用到 repo
+    if not patch.strip():
+        return 0.0
+    if any(path in patch for path in task["test_paths"]):
+        return 0.0
+    if not run_tests(repo, task["fail_to_pass"]):
+        return 0.0
+    if not run_tests(repo, task["pass_to_pass"]):
+        return 0.0
+    return 1.0
+```
+
+验证器本身也要验收：空补丁必须失败，参考补丁必须成功，超时与异常必须被当作失败；测试不能依赖网络、当前时间或执行顺序，否则奖励会随机抖动。对开放式任务可以用 <Term term="验证器" def="把模型的输出或轨迹映射为通过/失败、分数或奖励的程序与规则集合。" atom="agt.harness.verification.tests" />，但裁判模型需要校准、抽检和版本管理。奖励是二值还是部分分取决于任务：部分分信号更密，也更易被局部套利；若使用里程碑或过程奖励，最终验证器仍应保留一票否决。
+
+## 防作弊、泄漏与任务分布
+
+环境泄漏比验证器漏洞更隐蔽：仓库历史里可能有修复提交，README 或注释里可能有答案，模型可以通过网络搜索原题，隐藏测试可能被留在工作区，数据库里可能有同一任务的另一条记录。防线包括剥离 git 历史、断网或限制出站、只暴露必要文件、把验证器放在模型不可见的隔离环境、对任务做随机化与改写，以及定期用“仅看环境能否找到答案”的审计任务检查泄漏。
+
+| 漏洞 | 典型表现 | 防线 |
+| --- | --- | --- |
+| 改动测试 | 删除断言、把测试改成恒真 | 禁止修改测试文件，独立隐藏测试，校验文件 diff |
+| 硬编码答案 | 针对固定输入写死输出 | 随机化输入与种子，多实例，属性测试 |
+| 读取答案 | 翻 git 历史、日志或隐藏测试 | 剥离历史、隔离验证器、最小文件权限 |
+| 空补丁/无改动 | 返回空 diff 也拿到部分分 | 要求有效改动，校验 fail-to-pass |
+| 篡改环境 | 修改 site-packages、conftest、环境变量 | 只读基础镜像、干净容器、校验和 |
+| 任务过窄 | 一类模板或一个仓库反复出现 | 覆盖矩阵、留出任务族、定期换题 |
+
+任务分布要写成覆盖矩阵：技能类别、仓库/领域、难度、交互长度、工具种类，以及“未见过的留出族”。只训练单一模板，模型会学会模板而不是任务；只训练高难题，组内全错没有梯度；只训练简单题，又会过拟合并遗忘。用通过率监控饱和度，超过阈值就换题或提高难度。训练期还要抽检轨迹，看高分是否来自真实改动、是否出现测试篡改、是否在猜验证器规则。
+
+<Warning title="环境与验证器的五个事故">
+
+1. **reset 没清干净。** 上一条轨迹的补丁或缓存留在容器里，下一次 rollout 从半修复状态开始，奖励信号被污染且无法复现。
+2. **测试写在工作区。** 模型能读到隐藏测试，甚至修改它们；必须把验证器与测试放到模型不可写的隔离环境。
+3. **验证器把超时当通过。** 任何一个异常分支返回了真值，模型就会发现“让测试挂住”也是一种得分方式。
+4. **任务分布过窄。** 所有任务都来自同一个仓库或同一种提示模板，评估却在另一个域，模型学到的是环境梗而不是能力。
+5. **用 LLM 裁判替代程序验证。** 开放式任务可以这样做，但要校准、抽检、记录版本；否则模型会优化裁判的偏好而不是任务目标。
+
+</Warning>
+
+## 环境质量如何进入评估
+
+一个环境平台的质量不只看“能跑多少任务”，还要看可复现率、reset 成功率、验证器误判率、泄漏审计结果、任务多样性、平均交互长度与单位成功成本。这些指标要和训练曲线一起报告。下一站是多轮轨迹：当一条任务需要 40 次交互时，环境给出的不再是单个终点分数，而是整条轨迹的成败，信用分配与折扣会决定每一步学到什么。
+
+<Reflection>
+1. 一个代码任务的验证器在超时时返回 0，但模型学会了把测试挂住来避免失败判定。你会先修验证器、改超时，还是加环境沙箱？为什么？
+2. reset 只清空了工作区文件，没有重置数据库和缓存。请描述一种会让训练奖励虚高的具体情形。
+3. 如果 80% 的任务都来自同一类模板，训练集准确率上升而留出任务不变，你会如何调整任务分布与评估？
+</Reflection>
+
+<Exercise title="设计一个可重置的软件修复环境" level="中级" time="45 分钟">
+为“修复一个 Python 仓库的边界条件 bug”设计 RL 环境：
+- 写出任务 schema 的字段与一份示例任务；
+- 列出 reset 要清理的状态与两项 reset 校验；
+- 设计验证器：至少包含 fail-to-pass、pass-to-pass、测试文件保护与超时处理；
+- 列出三种作弊方式及对应防线；
+- 给出任务分布矩阵和一条留出评估集的设计。
+</Exercise>
+
+<FurtherReading>
+- [Agentic RL 与环境](topic:core.rl.agentic.env)：环境、任务与 rollout。
+- [验证器与测试](topic:agt.harness.verification.tests)：测试验证、隐藏用例与判分。
+- [RL 训练基础设施](topic:sys.train.rl-infra.agentic)：rollout、隔离与平台。
+- [SWE-bench: Can Language Models Resolve Real-World GitHub Issues?](https://arxiv.org/abs/2310.06770)：仓库任务、测试补丁与 fail-to-pass 评估。
+- [τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains](https://arxiv.org/abs/2406.12045)：多轮工具交互与最终状态验证。
+- [AI Control: Improving Safety Despite Intentional Subversion](https://arxiv.org/abs/2312.06942)：把验证器与监控当作对抗性系统设计。
+</FurtherReading>
+

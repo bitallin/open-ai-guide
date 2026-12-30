@@ -1,0 +1,120 @@
+---
+title: GRPO、GSPO 与 RLVR 训练配方
+summary: 组相对方法省去 Critic，适合可验证奖励；从 GRPO 到 DAPO、Dr. GRPO、GSPO，改进集中在归一化、裁剪、采样和序列级重要性比。
+updated: 2026-12-30
+atoms:
+  - core.rl.policy-opt
+  - core.rl.rlvr
+  - core.rl.algorithms
+outcomes:
+  - 实现一个最小 GRPO 损失并核对长度与 token 归一化
+  - 解释 DAPO 的四项改动和 GSPO 的序列级比率
+  - 为数学、代码与格式任务设计奖励与采样参数
+---
+
+<Insight>
+GRPO 用同一 prompt 的多条回答构造组内基线，省掉与策略同尺寸的 Critic；RLVR 把奖励从“像人”换成“可验证”。当奖励不再稀缺，训练成败就转移到三件事上：组内是否有方差、归一化是否公平、验证器是否可被绕过。
+</Insight>
+
+## 省掉 Critic：组相对优势的结构
+
+PPO 需要一个价值网络来估计基线，而价值网络与策略同尺寸，训练时既占显存又要拟合。GRPO 的做法更直接：对每个 prompt $q$ 并行采样 $G$ 条回答，用这组回答的奖励均值作为基线、标准差作为尺度，得到组内相对优势：
+
+$$\hat A_i=\frac{r_i-\bar r}{\sigma_r+\delta},\qquad \bar r=\frac{1}{G}\sum_{i=1}^{G}r_i,\qquad \sigma_r=\sqrt{\frac{1}{G}\sum_{i=1}^{G}(r_i-\bar r)^2}$$
+
+同一回答的所有 token 共享这个优势。训练目标沿用 PPO 的裁剪形式，但去掉了价值模型，KL 惩罚直接加在损失里：
+
+$$\mathcal{J}_{\text{GRPO}}(\theta)=\mathbb{E}\left[\frac{1}{G}\sum_{i=1}^{G}\frac{1}{|o_i|}\sum_{t=1}^{|o_i|}\left(\min\left(\rho_{i,t}\hat A_i,\ \operatorname{clip}(\rho_{i,t},1-\epsilon,1+\epsilon)\hat A_i\right)-\beta\,\hat D_{\text{KL},i,t}\right)\right]$$
+
+其中 $\rho_{i,t}=\pi_\theta(o_{i,t}|q,o_{i,<t})/\pi_{\theta_{\text{old}}}(o_{i,t}|q,o_{i,<t})$，$\hat D_{\text{KL},i,t}$ 常用 k3 估计量 $\frac{\pi_{\text{ref}}}{\pi_\theta}-1-\log\frac{\pi_{\text{ref}}}{\pi_\theta}$。DeepSeekMath 提出 GRPO 时用它做数学推理，DeepSeek-R1 则把它与规则奖励结合，证明了可验证任务上不依赖神经奖励模型也能训练出长链推理。
+
+<Disclosure title="展开：组内优势的推导与一个最小实现" hint="策略梯度推导 + PyTorch">
+
+**推导。** 策略梯度的期望可以写成 $\nabla J=\mathbb{E}[r\,\nabla\log\pi]$。对任意只依赖状态的基线 $b$，有 $\mathbb{E}_{a\sim\pi}[b\,\nabla\log\pi(a|s)]=b\sum_a\nabla\pi(a|s)=0$，所以减去基线不改变期望、却能降低方差。语言模型没有现成的价值函数，组均值就是对该 prompt 期望回报的蒙特卡洛估计；组标准差则让不同题目的优势落在同一尺度上。
+
+**两个偏差来源。** 第一，组均值包含当前样本自身，严格说会低估优势，改用留一均值可以去掉这一偏差；第二，除以 $\sigma_r$ 会放大低方差题目的梯度，题目难度分布因此进入更新方向。按回答长度归一化 $\frac{1}{|o_i|}$ 又让每条回答权重相同，但长回答的每个 token 权重更小；换成批次内总 token 归一化后，长回答对总损失的贡献更大。这些选择正是后续变体争论的核心。
+
+```python
+import torch
+
+def group_advantage(rewards, eps=1e-4, std_norm=True):
+    r = torch.as_tensor(rewards, dtype=torch.float32)
+    adv = r - r.mean()
+    if std_norm:
+        adv = adv / (r.std(unbiased=False) + eps)
+    return adv
+
+def grpo_loss(logp, old_logp, ref_logp, adv, mask,
+              eps=0.2, beta=0.01):
+    # logp, old_logp, ref_logp, mask: [G, T]; adv: [G]
+    ratio = torch.exp(logp - old_logp)
+    a = adv.unsqueeze(1)
+    surrogate = torch.minimum(ratio * a,
+                              torch.clamp(ratio, 1 - eps, 1 + eps) * a)
+    delta = ref_logp - logp            # log(pi_ref / pi_theta)
+    kl = torch.exp(delta) - delta - 1  # k3 estimator
+    per_tok = -(surrogate - beta * kl) * mask
+    return per_tok.sum() / mask.sum()  # token-level normalization
+```
+
+把最后一行换成 `(per_tok.sum(1) / mask.sum(1)).mean()` 就是序列级归一化；两种写法在长短回答混合时会产生不同梯度，务必在实验记录里写清楚用了哪一种。
+
+</Disclosure>
+
+## RLVR：把奖励换成程序
+
+RLVR（Reinforcement Learning with Verifiable Rewards）指奖励来自规则或程序而非人类偏好模型。数学题可以抽答案、做规范化后用符号计算比对；代码题可以在沙箱里跑单测与隐藏测试；格式题可以用正则、JSON schema 或约束检查。它的好处是确定性、低成本、可扩展到百万级 rollout，也让“奖励模型过优化”让位于“验证器被钻空子”。
+
+奖励设计有几条硬原则。正确性应当是主项，格式奖励只做闸门且幅度小，否则模型会发现写对格式比算对答案更划算。代码任务要同时测失败转通过（fail-to-pass）和原有功能不回退（pass-to-pass），并禁止修改测试文件、访问网络或读取隐藏用例。答案抽取必须容忍合法写法、拒绝空答案与猜测；超过长度上限或没有正常结束的回答应被截断或给软惩罚，而不是按长度给奖励。
+
+采样侧要保留探索。RLVR 的 rollout 通常不把温度压得很低，否则组内回答趋同、优势消失；组大小 $G$ 是成本与方差的权衡，常见从 8 到 64，任务越难、奖励越稀疏，越需要更大的组。同一批里如果可以混入不同难度的 prompt，应显式记录难度分布，避免简单题全对、难题全错把梯度抵消。
+
+## 变体：归一化、裁剪、采样与序列比
+
+| 方法 | 相对 GRPO 的关键改动 | 想解决的问题 |
+| --- | --- | --- |
+| GRPO | 组均值/标准差优势，token 级裁剪，按回答长度归一 | 用组基线替代 Critic |
+| DAPO | Clip-Higher 解耦上下裁剪界；Dynamic Sampling 过滤全对/全错组；Token-level PG Loss 全局 token 归一；Overlong Reward Shaping 对超长回答软惩罚 | 探索不足、无效组浪费、长度偏差 |
+| Dr. GRPO | 去掉除以组内标准差，并重新审视按长度归一 | 难度与长度通过归一化进入梯度 |
+| GSPO | 用长度归一后的序列似然比 $s_i=\left(\frac{\pi_\theta(o_i\mid q)}{\pi_{\theta_{\text{old}}}(o_i\mid q)}\right)^{1/\lvert o_i\rvert}$ 做序列级裁剪 | token 级比率的方差与稳定性 |
+
+这些方法共享同一骨架：采样一组回答、算相对优势、做裁剪更新。差异集中在“优势怎样归一”“裁剪在 token 还是序列上”“哪些组值得训练”。使用 2025 年后的变体时，应回到原论文核对实现细节与超参，不要只照搬名称。
+
+<Warning title="GRPO/RLVR 的五个常见事故">
+
+1. **组内奖励同质。** 一组回答全对或全错时优势为零，这条 prompt 对梯度没有贡献；若这类组占比过高，训练看起来在跑、实际每步都在空转。记录非零方差组的比例，必要时做动态采样。
+2. **标准差过小导致数值爆炸。** 奖励几乎相同时分母接近零，优势被放大成噪声；加 $\delta$ 只是止血，根因是奖励或难度不合适。
+3. **奖励被验证器漏洞套利。** 空答案、格式套利、硬编码输出、修改测试、只答特殊样例都可能高分；必须有隐藏测试、交叉验证和人工抽检。
+4. **长度归一化写反。** 按回答长度归一与按批次 token 总数归一，对长回答的权重差一个量级；换实现后先做小规模对照，确认梯度方向没有变化。
+5. **KL 项被直接删掉。** 省掉 β 节省不了多少算力，却会让策略漂移到参考模型之外；至少保留很小的 β 并监控 KL 与输出熵。
+
+</Warning>
+
+## 配方检查表
+
+给数学、代码与格式任务配奖励时，可以把检查表写成：主奖励是否由独立验证器给出？是否存在一个只写格式就能拿分的捷径？每个 prompt 在当前策略下有 10%–90% 的通过率吗？组内是否至少有一条正确和一条错误的回答？训练后长度是否上涨而准确率不涨？离线评估集合是否从未出现在训练数据或测试用例里？这些问题比“奖励均值涨了多少”更能预测 RLVR 是否真的在提升能力。
+
+<Reflection>
+1. 为什么组均值作基线不会改变策略梯度的期望，但“除以组标准差”会改变不同难度题目的相对权重？
+2. 把 GRPO 的按回答长度归一换成全局 token 归一，长回答的梯度会变大还是变小？这会在什么任务上造成长度膨胀？
+3. 一道数学题在当前策略下 8 条回答全对。它为什么没有梯度？你应该扩大采样组、换题，还是把格式奖励调低？
+</Reflection>
+
+<Exercise title="实现并对比两种归一化" level="中级" time="40 分钟">
+取 16 个数学 prompt，每个采 8 条回答，用规则验证器得到 0/1 奖励。请分别用“按回答长度归一”和“按全局 token 数归一”实现 GRPO 损失，并报告：
+- 每个 prompt 的通过率与组内方差，以及非零方差组的比例；
+- 每种归一化下长短回答的梯度范数占比；
+- 如果 DAPO 风格的动态采样只保留非零方差组，batch 需要放大多少倍才能维持同样数量的有效 prompt；
+- 给出一组你认为合适的 $G$、温度与 β 起点，并说明依据。
+</Exercise>
+
+<FurtherReading>
+- [GRPO 与可验证奖励](topic:core.rl.policy-opt.grpo)：组相对优势与 RLVR 目标。
+- [GSPO 与序列级优化](topic:core.rl.policy-opt.gspo)：序列似然比与裁剪。
+- [策略优化变体](topic:core.rl.policy-opt.variants)：归一化、采样与稳定性改动。
+- [DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models](https://arxiv.org/abs/2402.03300)：GRPO 的原始论文与数学配方。
+- [DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning](https://arxiv.org/abs/2501.12948)：规则奖励、冷启动与多阶段 RL 报告。
+- [Tulu 3: Pushing Frontiers in Open Language Model Post-Training](https://arxiv.org/abs/2411.15124)：可复现的后训练配方与 RLVR 实践。
+- [Let's Verify Step by Step](https://arxiv.org/abs/2305.20050)：过程验证与结果验证的对照。
+</FurtherReading>
+

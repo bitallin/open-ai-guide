@@ -1,0 +1,103 @@
+---
+title: Mid-training 与后训练的边界
+summary: Mid-training 介于预训练与后训练之间：它改变基座的知识与推理倾向，也决定后训练能多容易激发能力。
+updated: 2026-12-30
+atoms:
+  - core.pretrain.midtrain
+  - core.pretrain.mixture
+  - core.posttrain.sft
+outcomes:
+  - 区分持续预训练、mid-training、SFT 的目标与数据
+  - 判断一个能力缺口应在 mid-training 还是后训练解决
+  - 设计 mid-training 到 SFT 的课程衔接与回归检查
+---
+
+<Insight>
+Mid-training 既不是「更长的 SFT」，也不是简单往预训练里再加一点数据。它通常仍以 next-token 为目标，但用中等规模、经过筛选的定向数据重塑基座的知识密度、推理倾向与上下文能力，从而决定后训练能多容易把能力「叫出来」。判断一个缺口该放哪一层，看它缺的是**知识**、**格式**还是**行为策略**，以及改变它需要多少 token。
+</Insight>
+
+## 三段不是一个连续体：目标、数据与信号
+
+阶段名称在不同团队并不统一，有人把所有继续预训练都叫 mid-training，有人只把预训练与 SFT 之间那段定向数据叫 mid-training。名词之争不重要，重要的是**目标函数、数据分布与所处位置**：
+
+| 阶段 | 目标 | 数据与规模 | 主要改变 |
+| --- | --- | --- | --- |
+| 持续预训练 | 下一 token 预测 | 领域或通用大语料，token 量最大 | 知识、语言与领域覆盖 |
+| Mid-training | 下一 token 预测（常配课程与退火） | 中规模、高筛选：代码、数学、长文、类指令、合成推理 | 基座先验：知识密度、推理倾向、长上下文 |
+| SFT | 仅在回答位置计算条件损失 | 数万到数百万条高质量示范，量级小得多 | 格式、指令遵循、任务行为与对话风格 |
+
+两者的损失形状不同：
+
+$$L_{\mathrm{mid}}=-\mathbb{E}_{u\sim D_{\mathrm{mid}}}\sum_t \log\pi_\theta(u_t\mid u_{<t})$$
+
+$$L_{\mathrm{SFT}}=-\mathbb{E}_{(x,y)\sim D_{\mathrm{SFT}}}\sum_{t\in\mathcal{A}}\log\pi_\theta(y_t\mid x,y_{<t})$$
+
+<Term term="Mid-training" def="位于大规模预训练与监督微调之间的继续训练：通常仍用下一 token 目标，但数据规模中等、经过筛选并定向覆盖代码、数学、长上下文或领域知识，用来重塑基座先验。" atom="core.pretrain.midtrain" /> 的损失覆盖整段文本，SFT 只在助手回答位置（集合 $\mathcal{A}$）计算。Mid-training 可以包含类指令数据，但目标仍是把分布塑造成「更容易被后训练激发」的基座，而不是记住某个回答模板。公开报告如 Tülu 3 把 mid-training 作为独立阶段，先改进基座，再做 SFT 与偏好优化，说明这段既不是可有可无的延长，也不能替代后训练。
+
+## 能力缺口诊断：知识、格式还是策略
+
+把需求交给哪一层，先做诊断而不是先选算法：
+
+| 症状 | 优先层 | 原因与检查 |
+| --- | --- | --- |
+| 不知道新事实、术语、内部 API | 领域持续训练或 mid-training，或 RAG | SFT 数据量小，主要教「怎么答」，不保证「知道」；用事实探针查 |
+| 知道但格式总错、指令不跟 | SFT | 少量高质量示范即可改变输出结构；查模板与掩码 |
+| 会做题，换数或换域就崩 | 推理型 mid-training 与 RLVR | 基座先验与泛化不足；用扰动题、held-out 域检查 |
+| 不会多轮用工具 | Agentic SFT 加环境 RL | Mid-training 可提供工具使用文本，但替代不了交互状态 |
+| 长文档读不好 | 长上下文 mid-training 加长文评估 | 需要长文数据与位置/窗口适配；SFT 单独补不上 |
+| 语气、安全边界、拒答策略 | 安全 SFT、偏好优化或 RL | 这是行为策略问题；mid-training 可打底，最终由后训练定边界 |
+
+一个常见误判是把所有缺口都交给 SFT：数据里塞进大量领域问答，模型看似会答，实际上是在背模板，换一种问法就露馅。另一个误判是把行为问题交给 mid-training：堆了很多「安全文本」，却不在后训练里用偏好与拒绝边界去塑形，模型仍可能在对抗提示下失守。
+
+## 配方与课程：让 mid-training 衔接得上 SFT
+
+Mid-training 的配方通常围绕四件事展开：**数据混合**（领域语料、代码、数学、长文、通用回放、经过验证的合成数据）、**质量过滤与去重**、**去污染**、**课程与退火**（从广到专，或后期提高高质量比例）。长上下文常在这段扩展：加入长文与跨文档任务，配合位置编码与窗口调整，再用长文检索、归纳与引用任务验收，而不是只看短问短答。
+
+课程衔接的约束比配方更易被忽略。分词器、chat template 与特殊 token 应尽早冻结；mid-training 的提示格式若与后续 SFT 不一致，SFT 要么学得慢，要么把格式修正成本又付一遍。Mid-training 语料要按任务族与仓库切分，严防评测泄漏。与 SFT 的对照应尽量「同一起点、同一 SFT 配方」：在基座与 mid-trained 基座上各跑一遍 SFT，才能把增益归因于 mid-training，而不是 SFT 数据或随机波动。
+
+<Example title="Atlas-32B 的缺口应该在哪一层补（教学示意）">
+Atlas-32B 在内部代码库上的修复通过率低，且 64K 长文检索不稳；现有 SFT 数据只有 20 万条。诊断显示它并非不会写代码，而是不熟悉内部模块与长依赖。可把计划写成：
+
+- mid-training：约 40B token 的混合数据，代码与仓库文档约 30%、数学与逻辑 15%、长文档 25%、通用回放 25%、合成数据 5%（数字仅示意）；
+- 长上下文从 16K 阶段扩展到 64K，配合长文任务与检索评估；
+- 先在 Atlas-7B 上试混合比例与学习率，再放大到 32B；
+- 之后用同一套 SFT 数据分别训练原基座与 mid-trained 基座，比较代码、长文、通用与安全回归；
+- 若增益在 SFT 后消失，先查 SFT 是否过窄或模板冲突，而不是继续加 mid-training 数据。
+</Example>
+
+## 验收与回归：mid-training 不是免费午餐
+
+Mid-training 会改变基座，也会带来新风险：通用能力可能因领域配比过高而回退，安全基线可能在未做安全数据回放时下降，长上下文能力可能以短任务退化为代价。验收至少包括基座阶段的能力探针（知识、推理、代码、长文）、安全与拒答基线、污染审计、训练稳定性与成本，以及接入 SFT 后的端到端回归。比较时固定评测快照与解码参数，报告分片与置信区间。
+
+<Warning title="mid-training 的四个边界错误">
+1. **用 SFT 注入大量新知识。** 示范数据教的是映射与格式，不是可靠知识库；事实类缺口应查 mid-training、RAG 或单独的知识注入方案。
+2. **把评测集或近重复文本放进 mid-training。** 它会被后续 SFT 与 RL 一起放大成虚假提升；按任务族、仓库与时间切分，并做污染检查。
+3. **只改数据不改模板。** Mid-training 与 SFT 的提示格式、特殊 token 不一致，等于让后训练先纠正格式再学任务。
+4. **只在基座上验收。** Mid-training 的价值要经过目标后训练链路才兑现；必须做「同一 SFT 配方」的对照与安全回归。
+</Warning>
+
+Mid-training 让我们看到，很多「后训练学不会」其实是「基座没准备好」。而一旦模型开始接受多模态、语音或垂直领域数据，分布的差异会更大，后训练的分工也要随之重写。
+
+<Reflection>
+1. 为什么 SFT 不适合用来大规模注入新事实？请从损失位置与数据规模解释。
+2. 一个能力缺口出现在「知道但不会做」，与「会做但不稳」，分别应先动哪一层？
+3. 如果 mid-training 后在基座上大涨、SFT 后差距消失，你会如何定位原因？
+</Reflection>
+
+<Exercise title="为一个能力缺口写分层方案" level="高级" time="40 分钟">
+选择一个具体缺口（如内部代码库修复或 64K 长文检索），写一份分层方案：
+
+- 用探针判断缺口属于知识、格式还是策略；
+- 比较 SFT、mid-training 与 RAG 三种路径的成本与风险；
+- 设计 mid-training 数据混合、长上下文课程与去污染规则；
+- 定义一组「同一 SFT 配方」的对照与回归门槛。
+</Exercise>
+
+<FurtherReading>
+- [Mid-training 与继续预训练](topic:core.pretrain.midtrain)
+- [数据混合与课程](topic:core.pretrain.mixture)
+- [监督微调](topic:core.posttrain.sft)
+- [Tülu 3: Pushing Frontiers in Open Language Model Post-Training](https://arxiv.org/abs/2411.15124)
+- [DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning](https://arxiv.org/abs/2501.12948)
+</FurtherReading>
+

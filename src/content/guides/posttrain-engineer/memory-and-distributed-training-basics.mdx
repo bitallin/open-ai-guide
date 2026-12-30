@@ -1,0 +1,97 @@
+---
+title: 显存、并行与后训练的资源账本
+summary: 7B 模型做一次全参 SFT 需要多少显存？后训练的每个算法选择都对应一份显存、通信和吞吐账本。
+updated: 2026-12-30
+atoms:
+  - sys.train.memory
+  - sys.train.parallel
+  - fnd.dl.training
+  - sys.hw.precision
+outcomes:
+  - 估算权重、梯度、优化器状态和激活的显存占用
+  - 解释 DP、TP、PP、FSDP 与 ZeRO 在后训练中的取舍
+  - 为 SFT、DPO、PPO、GRPO 分别列出资源差异
+---
+
+<Insight>
+后训练的算法选择首先是一份资源账本。7B 模型做标准混合精度 Adam 全参训练，仅权重、梯度和优化器状态就约 112 GB，还没算激活、logits 与通信缓冲；能不能跑、跑多快，取决于你怎么把这些项切到多张卡上。DPO、PPO、GRPO 的差别，很大程度上不是数学公式，而是要不要额外放参考模型、奖励模型和 Critic。
+</Insight>
+
+## 7B 模型的显存账本
+
+先只算参数相关状态。混合精度 Adam 的常用配置是：BF16 权重 2 字节、BF16 梯度 2 字节、FP32 主权重 4 字节、Adam 一阶与二阶矩各 4 字节，共 16 字节每参数：
+
+$$M_{\text{states}} = 16\,\Phi \text{ bytes}$$
+
+对 $\Phi=7\times 10^9$，$M_{\text{states}}\approx 112$ GB（约 104 GiB）。这还没包括激活。以 32 层、hidden size 4096、batch 2 条、序列长度 4096、BF16 为例，开启梯度检查点后主要保存每层输入，激活约
+
+$$M_{\text{act}} \approx 2\,B\,S\,H\,L \text{ bytes} = 2\times 2\times 4096\times 4096\times 32 \approx 2.15\ \text{GB}$$
+
+输出 logits 也要占内存。词表 32k、FP32 upcast 时约 $4 B S V\approx 1.05$ GB；词表 128k 时会到约 4.2 GB，长序列下更明显。工程上常用分块交叉熵（chunked cross-entropy）避免一次性物化全部 logits。
+
+```python
+P, B, S, H, L, V = 7e9, 2, 4096, 4096, 32, 32000
+states_gb = 16 * P / 1e9                      # 112.0 GB
+act_gb = 2 * B * S * H * L / 1e9              # 2.15 GB
+logits_gb = 4 * B * S * V / 1e9               # 1.05 GB
+print(states_gb, act_gb, logits_gb)
+```
+
+把 112 GB 状态切到 8 张 80 GB 卡上，FSDP 或 ZeRO-3 每卡约 14 GB；加上激活、logits、临时缓冲与碎片，仍然宽裕。若不做任何切分，单卡连状态都放不下。这也解释了为什么“7B 看起来不大，却常常需要多卡全参训练”。
+
+## 并行方式的取舍
+
+| 方式 | 切什么 | 通信特点 | 适合场景 | 主要代价 |
+| --- | --- | --- | --- | --- |
+| 数据并行（DP） | 切 batch，复制模型 | 每步梯度 AllReduce | 模型能放进单卡 | 显存不随卡数下降 |
+| ZeRO / FSDP | 切参数、梯度与优化器状态 | 前反向按层 AllGather/ReduceScatter | 7B 全参 SFT/DPO 常用 | 通信增加，需要重叠与分片配置 |
+| 张量并行（TP） | 切单层矩阵（列/行） | 每层多次 AllReduce，吃 NVLink | 单卡放不下单层或要求低延迟 | 跨节点带宽差时严重退化 |
+| 流水并行（PP） | 按层切到不同 stage | 阶段间点对点激活传递 | 很深模型、跨节点扩展 | 流水线气泡，微批调度复杂 |
+
+<AtomRef id="sys.train.parallel" /> 里常见的组合是“TP 在节点内、PP 跨节点、DP/FSDP 正交扩展”。长上下文还要考虑序列并行或上下文并行，否则激活和注意力计算仍会挤爆单卡。<Term term="FSDP" def="Fully Sharded Data Parallel：把参数、梯度与优化器状态按数据并行组切分，计算时按层聚合，从而用更多卡容纳大模型。" atom="sys.train.memory" /> 与 ZeRO 的目标一致，区别主要在实现层与训练框架集成。
+
+并行不是免费的：ZeRO-3 在前向逐层聚合参数、反向逐层归约，通信量随分片增加；TP 每层都要同步，跨节点会明显拖慢；PP 需要足够多微批填满流水线，否则 GPU 在等气泡。激活重计算则是用算力换显存，在长序列场景常比再加一组卡更划算。配置时应从单卡能承受的最大微批出发，逐步增加并行维度，而不是一上来把所有维度拉满。
+
+## 四种后训练算法的资源差异
+
+| 算法 | 需要常驻的模型 | 7B 参考显存（状态为主） | 额外成本与说明 |
+| --- | --- | --- | --- |
+| SFT | 可训练策略 | 约 112 GB 状态，随并行切分 | 无需 rollout；激活随序列长度与 batch 增长 |
+| DPO | 策略 + 参考模型 | 策略 112 GB；参考模型 BF16 参数 14 GB | 参考模型冻结，离线数据集可预计算参考 logprob，训练时可卸载 |
+| PPO | 策略 + 参考 + 奖励模型 + Critic | 策略与 Critic 各约 112 GB，参考与奖励各约 14 GB | 四模型系统；还要放 rollout 引擎与 KV 缓存 |
+| GRPO | 策略 + 参考（或奖励模型/规则验证器） | 策略 112 GB + 参考 14 GB | 去掉 Critic，节省一份大型状态；组采样增加生成量 |
+
+这里的“参考模型”通常是冻结的 SFT 模型，只做前向，不需要梯度和优化器状态；若数据固定，DPO 的参考 logprob 可以直接缓存为数组，训练时只保留策略。PPO 的价值模型（Critic）通常与策略同规模，这也是它比 GRPO 更吃显存的原因之一；GRPO 用组内基线替代 Critic，把一部分成本转移到了更多 rollout。
+
+<Callout type="important" title="训练显存与 rollout 显存是两本账">
+训练侧关心参数、梯度、优化器状态与激活；推理侧关心权重副本、KV 缓存与并发请求。对一个 7B、32 层、32 头、头维 128、GQA 8 个 KV 头的模型，单 token 的 KV 缓存约 128 KiB；100 条并发、每条 4k 上下文就约 50 GiB。把 rollout 引擎和 trainer 放在同一组 GPU 上时，必须同时预留两边的峰值，而不是只看训练显存。
+</Callout>
+
+<Warning title="三个常见的显存误算">
+1. **只算权重。** 7B 的 BF16 权重只有 14 GB，但全参 Adam 状态是 16 字节每参数；漏掉梯度和优化器状态会低估数倍。
+2. **忽略 logits 与长序列激活。** 大词表加 FP32 upcast 的 logits 很占内存；序列翻倍时激活大致线性增长，注意力和临时张量还可能带来额外峰值。
+3. **把通信缓冲与碎片当零。** AllGather 临时块、NCCL 缓冲、内存碎片和 CUDA 上下文都会让“理论够用”变成 OOM；压测要用真实序列长度与批量。
+</Warning>
+
+## 从账本到算法选择
+
+显存不是唯一约束，但常常是第一道约束。7B 全参 SFT 需要 FSDP/ZeRO 才放得下，已是常态；DPO 的关键问题是参考模型与前向开销，预计算参考 logprob 能显著减轻；PPO 的多模型系统通常要分离推理与服务，或者把奖励模型与 Critic 放入不同资源池；GRPO 省掉了 Critic，但 rollout 吞吐与显存成了主矛盾。选择算法时先画这张表，再去谈稳定性和效果，会少走很多“理论漂亮但跑不起来”的弯路。
+
+<Reflection>
+1. 若模型换成 13B，全参混合精度 Adam 的状态显存是多少？在 8 张 80 GB 卡上按 ZeRO-3 切分，每卡还剩多少余量？
+2. 序列长度从 4096 变成 8192，激活和 logits 大约如何变化？哪些办法能降低这两项而不改模型？
+3. 为什么 DPO 的参考 logprob 可以预计算，而 PPO 与 GRPO 通常不能？这一差异如何影响系统设计？
+</Reflection>
+
+<Exercise title="为三者做一份资源账本" level="中级" time="30 分钟">
+对 7B 模型、batch 1、序列长度 8192、词表 32k，分别列出 SFT、DPO、GRPO 的显存项：参数状态、参考模型、Critic、激活与 logits。假设 8 张 80 GB 卡，给出你选择的并行方案与每卡估算；再指出哪个配置最可能 OOM，以及你会先优化哪一项。
+</Exercise>
+
+<FurtherReading>
+- [训练显存](topic:sys.train.memory)：参数、激活、优化器状态与重计算。
+- [分布式并行](topic:sys.train.parallel)：DP、TP、PP、FSDP 与 ZeRO。
+- [数值精度](topic:sys.hw.precision)：BF16、FP8 与混合精度的取舍。
+- [LoRA](https://arxiv.org/abs/2106.09685)：低秩适配如何降低可训练状态。
+- [QLoRA](https://arxiv.org/abs/2305.14314)：量化基座加适配器的显存节省。
+</FurtherReading>
+

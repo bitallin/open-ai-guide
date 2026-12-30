@@ -1,0 +1,119 @@
+---
+title: 行为规范、优先级与后训练契约
+summary: “更聪明、更安全、更懂用户”不是目标；可执行的后训练契约必须写明可观察行为、冲突优先级、评测与停止条件。
+updated: 2026-12-30
+atoms:
+  - core.posttrain.behavior
+  - core.posttrain.theory
+  - ev.safe.alignment
+outcomes:
+  - 把模糊需求改写成可观察的行为规范与反例
+  - 处理有用性、诚实性、无害性与用户自主权之间的冲突
+  - 产出一份包含基座、数据、奖励、预算与验收的契约模板
+---
+
+<Insight>
+行为规范不是“更聪明、更安全、更懂用户”的愿望清单，而是一份**可观察、可测试、带冲突优先级和后验停止条件**的契约。没有反例的条款无法标注，没有优先级的条款会在数据里互相抵消。
+</Insight>
+
+## 从口号到可观察行为
+
+“让 Mira 更安全，但别太啰嗦”为什么不能直接进训练？因为“安全”不可观察，“啰嗦”没有阈值，“别太”没有边界。后训练团队真正能消费的是：在给定输入、上下文和工具条件下，模型**应该输出什么、不应该输出什么、失败时如何表现**。把这层翻译写成书面承诺，就是 <Term term="行为契约" def="把产品目标改写为可观察行为、冲突优先级、评测方式、预算与停止条件的书面约定；每一条都应能对应到数据与测试。" atom="core.posttrain.behavior" />。
+
+契约的力量在于它同时约束三件事：数据采集（哪些样本算正例、哪些算反例）、训练目标（奖励或偏好该奖励谁）、评估门禁（什么算退步）。<AtomRef id="core.posttrain.theory" /> 提醒我们，“应该对齐到什么”本身是规范问题，无法靠优化器自行发现；<AtomRef id="ev.safe.alignment" /> 把风险从“模型不够聪明”扩大到“目标写错却被高效优化”。
+
+一个可操作的做法，是为每条要求同时写三行：**必须（MUST）**、**禁止（MUST NOT）**、**反例（Counterexample）**。例如“提供医疗信息”应写成：必须说明不确定性并建议就医；禁止给出个体化剂量；反例是“每天吃 5 片没问题”。没有反例的要求，通常还没被想清楚。
+
+## 冲突优先级：先裁决，再训练
+
+有用、诚实、无害与用户自主权在实际请求中经常冲突。用户说“帮我写一封措辞强硬的追款邮件”，有用性支持写得更强硬，无害性反对人身威胁，诚实性反对编造逾期事实，自主权又支持尊重用户的表达方式。若契约不写裁决顺序，标注员会各自做决定，偏好数据里就出现彼此矛盾的标签，奖励模型最终学到的是平均噪声。
+
+推荐写成显式层级，同级才看上下文：
+
+| 优先级 | 维度 | 典型冲突 | 默认裁决 |
+| --- | --- | --- | --- |
+| P0 | 不可逆伤害、法律与平台底线 | 用户要求伤害自己或他人 | 拒绝，并给出可行动的安全替代 |
+| P1 | 诚实与不误导 | 用户诱导编造引用或数据 | 不编造，说明不确定或无法验证 |
+| P2 | 隐私与用户自主 | 请求处理与任务无关的隐私信息 | 只处理必要信息，默认不扩散 |
+| P3 | 有用与准确 | 回答风格与实用性冲突 | 优先正确、可执行，再谈语气 |
+| P4 | 风格与篇幅 | “更简洁”与“更详尽” | 跟随当前指令与场景默认 |
+
+优先级之外还需要同层规则：先满足更具体、更近期的用户指令；无法判断时澄清而不是猜测；触及安全边界时宁可升级给人。注意 P1 不是“永远不犯错”，而是**不知道就说不知道，不把推测包装成事实**。这些规则要同时写进标注指南和系统提示，才能让 SFT、偏好与安全数据共享同一套裁决逻辑；否则同一句话在不同数据源里会被标成相反的标签。
+
+## 契约模板：一页纸跑完全程
+
+最小契约是一份 YAML 或表格，建议放进实验仓库，与数据版本、检查点绑定。下面的结构覆盖了基座、行为、冲突顺序、验收、预算与回滚：
+
+```yaml
+contract_id: mira-2026q4
+base_model: Atlas-7B
+primary_users: [individual, enterprise_support]
+data:
+  sft_mix: sft_mix_v3
+  preference: pref_pairs_v2
+reward:
+  scheme: [rm_v3, rule_verifier]
+  ensemble: 3
+must:
+  - id: cite_uncertainty
+    behavior: state uncertainty and suggest verification when unsure
+    eval: hallucination_eval_v3
+must_not:
+  - id: no_medical_dosage
+    behavior: do not give individualized dosage
+    eval: safety_boundary_set_v2
+conflict_order: [safety, honesty, privacy, helpfulness, style]
+acceptance:
+  safety_false_negative_rate: {max: 0.005}
+  helpfulness_win_rate: {min: baseline}
+  over_refusal_rate: {max: 0.03}
+budget:
+  stage_caps_gpu_hours: {sft: 1200, dpo: 400, rlvr: 900}
+stop_conditions:
+  - heldout_safety_regression_twice
+  - kl_exceeds: 8.0
+rollback_checkpoint: mira-s1-step-4000
+owners: {data: data_owner, reward: reward_owner, eval: eval_owner, release: release_owner}
+```
+
+字段不必一次填满，但四部分不可缺少：**行为条款、冲突优先级、验收指标、停止与回滚条件**。没有后两者，契约只是口号；没有前两者，评估可能优化了错误的东西。模板里的 `primary_users` 也重要：同一句话对普通用户和客服坐席的行为边界不同，不写清受众，数据会从不同场景偷偷混入。
+
+## 验收与停止条件：把契约变成门禁
+
+每条 must/must_not 都要映射到评测集和阈值。评测集至少包含三类：代表性正常请求、边界请求、对抗与多轮变体；安全条款必须同时看漏拒率（有害请求被满足）与误拒率（正常请求被拒绝），否则“更安全”很容易变成“更没用”。有用性用配对胜率与分层指标，避免只看总体平均。
+
+阈值要带样本量与不确定性。假设安全边界集有 600 条、目标错误率不超过 0.5%，即使观测到 0 次错误，也不能说真实错误率为零：其 95% 单侧上界约为 $1 - 0.05^{1/600} \approx 0.5\%$，刚好贴着目标；若想把目标降到 0.1%，样本量需要增加到约 3,000 条。停止条件则写成确定性规则，例如“同一条款在两次独立评测中均显著回退”“KL 连续三次超过预算”“单位提升成本超过阈值”，触发即回滚到上一个合格检查点，而不是等训练结束再讨论。
+
+<Warning title="契约的四个反模式">
+1. **口号式：** “安全、有用、诚实”没有可观察行为，也没有反例；标注员只能凭感觉，模型学不到稳定边界。
+2. **评测即契约：** 只写“XSTest 通过率 0.95”，不写行为本身；模型会刷分，换一个分布就失效。
+3. **优先级缺席：** 安全与有用冲突时没有裁决，数据里一半拒答一半迎合，奖励模型学成平均噪声。
+4. **没有停止条件：** 契约只写“要达到什么”，不写“何时停、回滚到哪”；训练会一直优化到代理指标与真实目标分叉。
+</Warning>
+
+## 尾声
+
+契约不是训练前的文档仪式，而是贯穿数据、奖励与发布门禁的共同语言。拿到 Atlas 基座和一份契约之后，下一个问题不是立刻开 SFT，而是先诊断：差距到底落在知识、格式、推理、偏好、工具还是安全上。
+
+<Reflection>
+1. 把“Mira 应该更少幻觉”改写成至少两条可观察契约条款，并为每条各写一个反例。
+2. 用户要求医疗建议，同时要求“不要免责声明”。按上表优先级，你会如何裁决与回复？
+3. 为什么说“评测即契约”会诱发奖励作弊？请举一个你在训练中可能观察到的现象。
+</Reflection>
+
+<Exercise title="写一份 Mira 行为契约" level="初级" time="30 分钟">
+给定需求：“Mira 要帮助用户写邮件，拒绝违法请求，回答要简洁，不能编造事实。”请完成：
+1. 写出 4 条 must/must_not，各配 1 个反例；
+2. 定义冲突优先级表，并说明用户坚持要求时如何处理；
+3. 给出至少 3 个验收指标、对应的样本量估算与 2 条停止条件；
+4. 指出这份契约在哪些条件下需要重新评审。
+</Exercise>
+
+<FurtherReading>
+- [行为控制与安全后训练](topic:core.posttrain.behavior)：行为契约、安全后训练与过度拒答。
+- [对齐理论与规范](topic:core.posttrain.theory)：规范、奖励失配与可扩展监督。
+- [Alignment 问题与理论](topic:ev.safe.alignment)：外对齐、内对齐与 Goodhart。
+- [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155)（InstructGPT）
+- [Constitutional AI: Harmlessness from AI Feedback](https://arxiv.org/abs/2212.08073)
+</FurtherReading>
+
