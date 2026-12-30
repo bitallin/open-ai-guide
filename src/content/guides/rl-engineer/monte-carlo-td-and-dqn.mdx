@@ -1,0 +1,129 @@
+---
+title: 蒙特卡洛、TD 与 DQN
+summary: 蒙特卡洛用完整回报估计价值，TD 用一步自举换低方差；DQN 把值函数放进神经网络，并用回放与目标网络稳定训练。
+updated: 2026-12-30
+atoms:
+  - core.rl.foundations.mc-td
+  - core.rl.algorithms
+  - core.rl.algorithms.dqn
+outcomes:
+  - 比较 MC 与 TD 的偏差—方差与适用条件
+  - 解释 DQN 的回放、目标网络与过估计问题
+  - 说出离线值方法在稀疏奖励下的局限
+---
+
+<Insight>
+没有环境模型时，值函数只能从样本里估。蒙特卡洛把整条轨迹的回报当作目标，无偏但方差大；时序差分只走一步就自举，方差低却依赖当前估计。DQN 用神经网络近似 $Q$，再用经验回放、目标网络与 Double DQN 分别处理样本相关性、移动目标和最大化过估计。
+</Insight>
+
+## 从完整回报到一步自举
+
+上一章的 Bellman 方程需要枚举 $P$ 与 $r$；实际训练里能拿到的只有交互样本 $(s_t,a_t,r_t,s_{t+1})$。固定策略 $\pi$ 时，$V^\pi(s)$ 是随机回报 $G_t$ 的条件期望，于是可以用样本来估计：
+
+$$ G_t=r_t+\gamma r_{t+1}+\cdots+\gamma^{T-t-1}r_{T-1} $$
+
+这是**蒙特卡洛**（Monte Carlo，MC）目标：等回合结束、把所有奖励折现求和，再对访问到的状态做平均。它无偏，也不需要知道模型，但必须等到回合结束；轨迹越长、环境越随机，$G_t$ 的波动越大。把期望交给采样，方差就随轨迹长度和奖励尺度一起放大。
+
+**时序差分**（temporal difference，TD）只走一步：用下一状态的当前估计代替剩余的真实回报，
+
+$$ \hat G_t^{(1)}=r_t+\gamma V(s_{t+1}),\qquad \delta_t=r_t+\gamma V(s_{t+1})-V(s_t) $$
+
+$$ V(s_t)\leftarrow V(s_t)+\alpha\,\delta_t $$
+
+$\delta_t$ 称为 TD 误差。TD(0) 每一步都能更新，不需要等回合结束，在持续型任务上也能用；代价是目标里有 $V$ 自己的估计，因此**有偏**。这个偏差会随估计变准而缩小，但在函数逼近下不一定消失。$n$ 步目标
+
+$$ \hat G_t^{(n)}=\sum_{k=0}^{n-1}\gamma^k r_{t+k}+\gamma^n V(s_{t+n}) $$
+
+把两端连起来：$n=1$ 是 TD(0)，$n$ 足够大（或直到终止）就变成 MC；$n$ 越大，偏差越小、方差越大。
+
+<Compare caption="蒙特卡洛与 TD 的取舍">
+<CompareSide title="蒙特卡洛：无偏、高方差">
+
+用完整回报做目标，不依赖当前值函数，天然适合回合制任务和终局奖励。每条轨迹的计算代价高，只有回合结束才能更新；在长时程、随机奖励下方差很大，同等样本量下收敛更慢。它也不要求环境可自举，模型未知时最简单直接。
+
+</CompareSide>
+<CompareSide title="TD：低方差、有偏">
+
+每步一个奖励就能更新，可在线学习、支持持续型任务，也方便用函数逼近。目标依赖当前估计，初期的偏差会传播；在表格型、充分探索且学习率合适时收敛到真实值，但在函数逼近、离策略数据与大规模状态空间里，偏差与稳定性要单独处理。
+
+</CompareSide>
+</Compare>
+
+## 同一条轨迹上的两种更新
+
+设一条长度为 3 的轨迹，$\gamma=1$、$\alpha=0.5$，所有状态初值 $V=0$：
+
+$$ s_0 \xrightarrow{r=0} s_1 \xrightarrow{r=0} s_2 \xrightarrow{r=1} s_3\ (\text{terminal}) $$
+
+MC 看到的是同一个回报 1，因此更新后 $V(s_0)=V(s_1)=V(s_2)=0.5$。TD(0) 从后往前更新：先 $V(s_2)\leftarrow0+0.5(1-0)=0.5$；再用 $V(s_2)=0.5$ 更新 $s_1$，得 $V(s_1)\leftarrow0+0.5(0+0.5-0)=0.25$；最后 $s_0$ 的更新目标只有 $V(s_1)=0.25$，得 $V(s_0)=0.125$。
+
+| 状态 | MC 一次更新后的 V | TD(0) 一次更新后的 V |
+| --- | --- | --- |
+| $s_0$ | 0.5 | 0.125 |
+| $s_1$ | 0.5 | 0.25 |
+| $s_2$ | 0.5 | 0.5 |
+
+同一条轨迹，MC 把终局奖励一步铺到所有状态，TD 只把信息往回传一步。多跑若干回合后，表格型的两者都会逼近真值；差别在于 MC 每次更新更“重”，TD 更“勤”。若每条轨迹只采到截断而没到终止，MC 目标必须补上自举项，否则会系统性低估。
+
+## DQN：值函数进入神经网络
+
+动作空间离散、状态是图像或长文本时，不可能维护一张 $Q$ 表。**DQN**（deep Q-network）用参数为 $\theta$ 的网络 $Q(s,a;\theta)$ 近似动作值，把 Bellman 最优方程变成回归目标：
+
+$$ L(\theta)=\mathbb{E}_{(s,a,r,s')\sim\mathcal{D}}\left[\left(y-Q(s,a;\theta)\right)^2\right],\qquad y=r+\gamma(1-d)\max_{a'}Q(s',a';\theta^-) $$
+
+这里 $d$ 是终止标志，$\mathcal{D}$ 是经验回放缓冲区，$\theta^-$ 是周期性复制得到的目标网络。直接按时序在线更新会同时遇到三个麻烦：相邻样本高度相关、目标随参数每一步都在移动、单条坏样本影响过大。回放把样本打散并复用稀有转移；目标网络在若干步内冻结 $y$，让回归目标相对稳定；Huber 或平滑 L1 损失降低离群 TD 误差的影响。
+
+```python
+q = q_net(states).gather(1, actions).squeeze(1)
+with torch.no_grad():
+    next_q = target_net(next_states).max(dim=1).values
+    # truncated episodes still bootstrap; only terminated cuts the target
+    target = rewards + gamma * (1.0 - terminated) * next_q
+loss = torch.nn.functional.smooth_l1_loss(q, target)
+```
+
+DQN 的成功范例来自 Atari：同一套网络与超参在几十个游戏上从像素学习（Mnih 等，2015），后来的 Rainbow 把 Double、优先回放、$n$ 步、分布式与 dueling 等改进组合在一起。这些组件针对的是不同的失效模式，不是可以互换的“加料”。
+
+## 过估计与 Double DQN
+
+Bootstrapped 目标里的 $\max_{a'}$ 是过估计的来源。对任意随机变量，$\mathbb{E}[\max_{a'}X_{a'}]\ge\max_{a'}\mathbb{E}[X_{a'}]$：用带噪声的 $Q$ 估计先取最大、再期望，结果会系统偏高；网络误差越大，偏高越明显，且会通过自举不断放大。**Double DQN** 把“选动作”和“评估动作”分开：
+
+$$ y^{\text{Double}}=r+\gamma Q\left(s',\arg\max_{a'}Q(s',a';\theta);\theta^-\right) $$
+
+在线网络选动作，目标网络评估值；只需改一行目标计算，就能明显缓解过估计。这个思路后来被 TD3 的 twin critics 与 clipped double Q 继承，成为连续控制的标配。
+
+## 稀疏奖励与离线值方法的局限
+
+LLM 的 RLVR 把奖励放在回答末尾，是典型的稀疏终局奖励：若用 TD 学值函数，初值为 0 时只有最后几步能快速传播信号，长序列上要很多轮才能把价值传回开头；若用 MC，每条回答的回报方差又很大。动作空间是整个词表（十万量级），用随机探索撞到正确答案的概率极低，所以后来的 LLM 训练放弃了单步随机探索，改用对同一 prompt 多次采样、用组内比较构造基线（这是后续章节的主题）。
+
+离线设定还会多一层问题：数据由行为策略 $\pi_b$ 采集，固定日志 $\mathcal{D}$ 通常不覆盖最优动作。DQN 的目标对数据里没出现过的动作取 $\max$，等于用网络的猜测当作真实值，往往把外推误差放大成过度乐观的估计；分布偏移越严重，值函数越不可信。工程上要靠保守值方法（如 CQL、BCQ）或只在数据动作上估计的 IQL、限制动作支持域，或用 OPE 在部署前评估；仅把离线日志反复喂给普通 DQN，通常会得到漂亮但虚假的价值曲线。
+
+<Warning title="值方法训练的四个具体故障">
+1. **终止与截断混用。** 代码里只存一个 `done`，把超时当终止，$Q$ 值会在截断状态附近被压低估；必须区分两者，截断时继续自举。
+2. **回放缓冲区里的旧定义。** 改过奖励口径、终止条件或归一化之后，旧转移仍留在缓冲区，目标新旧混杂；换口径要清空或版本化缓冲区。
+3. **只看平均 TD 误差。** TD 误差均值接近 0 不代表 $Q$ 准；要同时看分位数、过估计幅度（Double DQN 前后对比）与 held-out 转移上的误差。
+4. **用 DQN 处理大词表。** 对每个 token 取 $\max$ 再自举既昂贵又把语言建模的稀疏性放进错误的参数化；LLM 的策略通常直接用对数概率参数化，而不是学 $Q$。
+</Warning>
+
+值方法先估计“每个动作值多少”，再贪心选动作；当动作空间巨大、策略需要随机性，或环境只能给标量回报时，更自然的做法是直接对策略求梯度。下一章从轨迹期望出发，导出策略梯度并处理它最大的敌人：方差。
+
+<Reflection>
+1. 在什么情形下 TD(0) 的偏差会最终消失，什么情形下不会？把条件写清楚。
+2. DQN 的 $\max$ 为什么导致过估计？Double DQN 只是换了一个取 max 的网络，为什么能缓解？
+3. 你的任务如果是稀疏终局奖励，你会先改奖励形态、加探索，还是换算法？各自的代价是什么？
+</Reflection>
+
+<Exercise title="在小网格上对比 MC 与 DQN" level="中级" time="40 分钟">
+1. 实现一个 4x4 网格世界，终点奖励 1、其余 0、$\gamma=0.9$，随机起点；
+2. 分别用 first-visit MC 与 TD(0) 预测最优策略的状态值，记录 100、1000、10000 条轨迹后的 RMSE；
+3. 实现一个小型 DQN，对比“无目标网络”“有目标网络”“加 Double DQN”三种设置的 $Q$ 值过估计幅度；
+4. 把每步奖励改为 $-0.01$，观察最优路径是否改变，并解释奖励密度如何影响值方法的可学性。
+</Exercise>
+
+<FurtherReading>
+- [蒙特卡洛、TD 与探索基础](unit:core.rl.foundations.mc-td)
+- [DQN 与值函数近似家族](unit:core.rl.algorithms.dqn)
+- [Reinforcement Learning: An Introduction](http://incompleteideas.net/book/the-book-2nd.html)
+- [Human-level control through deep reinforcement learning](https://www.nature.com/articles/nature14236)
+- [Rainbow: Combining Improvements in Deep Reinforcement Learning](https://arxiv.org/abs/1710.02298)
+</FurtherReading>

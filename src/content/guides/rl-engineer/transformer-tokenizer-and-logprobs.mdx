@@ -1,0 +1,110 @@
+---
+title: Transformer、分词与对数概率
+summary: LLM 的 RL 在 token 序列上计算对数概率：模板、分词边界、mask 与导出 logprob 的任何不一致，都会把梯度打到错误的位置。
+updated: 2026-12-30
+atoms:
+  - core.rl.llm-rl
+  - core.posttrain.sft
+  - fnd.math.information
+outcomes:
+  - 解释自回归分解与逐 token 对数概率
+  - 理解模板、mask 与 tokenizer 对 RL 信号的影响
+  - 说出训练与推理 logprob 不一致的常见来源
+---
+
+<Insight>
+语言模型的 RL 优化的不是一段文本，而是给定上下文后每个动作 token 的条件对数概率。模板决定上下文边界，分词决定动作被切成几个 token，mask 决定哪些位置参与目标；比率、KL 与优势全部长在这些逐 token 的标量上，任何一处错位都会把梯度推到不该动的 token 上。
+</Insight>
+
+## 一条回答是一串对数概率
+
+对 decoder-only Transformer，给定提示 $x$，回答 $y=(y_1,\dots,y_T)$ 的联合概率按自回归分解：
+
+$$ \log \pi_\theta(y\mid x)=\sum_{t=1}^{T}\log \pi_\theta(y_t\mid x,y_{1:t-1}) $$
+
+这就是把生成建模成 token 级 MDP 的起点：状态是已经出现的上下文，动作是下一个 token，策略输出的是一张覆盖全词表的分布，奖励通常只在末尾给出。工程上永远存对数概率而不是概率本身：200 个 token 若每个概率都是 0.5，整条概率约为 $6\times 10^{-61}$，在 FP32 中下溢，而对数和约为 $-138.6$，仍然可比较、可相减。PPO 的重要性比率也在对数空间计算：
+
+$$ \rho_t(\theta)=\exp\Big(\log\pi_\theta(y_t\mid x,y_{1:t-1})-\log\pi_{\text{old}}(y_t\mid x,y_{1:t-1})\Big) $$
+
+逐 token 比率适合裁剪与信用分配；若把整条回答的 logprob 相加再做比率（如序列级方法），一次长度 50、每个 token 差 0.07 的数值误差就会累积成 $\exp(3.5)\approx 33$ 的假比率。设计存储格式时，必须明确存的是逐 token 数组还是序列和；只存一个总和，后面既无法算 token 级比率，也无法定位误差。
+
+## 模板、分词与 mask 决定谁是动作
+
+RL 里“动作”只是模型自己生成的那部分 token，其余都是条件。单轮任务中，system 与 user 是条件，assistant 正文与结束符是动作；多轮 Agent 任务中，每一次工具调用与助手文本是动作，工具返回的观测重新变回条件。用一张表把边界固定下来，比在训练脚本里临时切列表可靠：
+
+| 片段 | 进入上下文 | 进入策略目标 | RL 中的角色 |
+| --- | --- | --- | --- |
+| system / 用户提示 | 是 | 否 | 条件，提供任务与约束 |
+| 助手思考与正文 | 是 | 是 | 策略动作 |
+| 工具调用名称与参数 | 是 | 是 | 策略动作，受工具接口约束 |
+| 工具返回的观测 | 是 | 否 | 下一轮条件与状态转移 |
+| 结束符 | 是 | 建议是 | 让策略学会主动停止 |
+| 填充位 | 否 | 否 | 批对齐，不能参与任何统计 |
+
+<Term term="动作掩码" def="逐 token 的 0/1 标记：只有策略自己生成的 token 取 1，用来限定 logprob、比率、KL 与优势的统计范围。" atom="core.posttrain.sft" /> 在 RL 中比在 SFT 中更关键：SFT 的掩码只决定损失落在哪里，而 RL 的掩码还决定重要性比率的分子分母、KL 的求和范围与长度归一化。若把用户提示也标成动作，策略梯度会去提高“复述用户输入”的概率，回答质量看起来却仍在上升；若漏掉结束符，模型学不到何时停，长度会随训练膨胀。
+
+分词与模板边界同样会移动动作起点。设渲染后的提示为 300 个 token（从 1 开始编号），第一条回答从第 301 个 token 开始；预测它的 logits 位于第 300 个位置，因为位置 $t$ 的输出预测 $t+1$ 的 token。若代码直接切 `logits[300:]`，拿到的是预测第 302 个 token 的分布，整段 logprob 往前错一位，损失曲线照样下降，优化目标却已经变了。模板版本、特殊 token 是否合并为单 token、BOS 是否重复，都会改变 `prompt_len`；训练、rollout 与评估必须共用同一份模板与 tokenizer 版本，并保存渲染后的 token 序列而不是事后重新拼接。
+
+## 训练与推理的 logprob 为什么对不上
+
+rollout 引擎在增量解码中按块计算 logprob，训练器则对完整序列做一次 teacher forcing 前向；两条路径的数值不可能逐位相同。常见来源可以分成四类：
+
+| 来源 | 典型机制 | 表现 |
+| --- | --- | --- |
+| 数值与内核 | BF16/FP16 与 FP32 的 log\_softmax、融合核、注意力后端、批形状不同 | 逐 token 差 $10^{-3}$ 到 $10^{-1}$，尾部更明显 |
+| 量化与压缩 | KV 缓存量化、FP8 推理、近似注意力 | 长序列与高熵位置误差放大 |
+| 采样变换 | 温度、top-p、top-k 改变分布后再取 logprob | 存下的不是原始策略 logprob |
+| 边界与格式 | 模板或 tokenizer 版本不同、截断、错位、logprob 被四舍五入 | 长度或对齐不一致，误差呈系统偏移 |
+
+一个可手算的例子：同一份权重、同一条 50 token 回答，假设每个动作 token 的引擎 logprob 都比训练器重算值高 0.07。单 token 比率是 $\exp(0.07)\approx 1.07$，看似无害；50 个 token 方向一致时，序列对数和差 3.5，序列比率变成约 33，等价于“模型已经走了很远”。这会让裁剪频繁触发、KL 被高估或被低估，甚至把未更新的策略误判成离策略。
+
+因此一致性检查不能只看平均值。固定同一份权重，用贪心解码，或对固定输入序列做 teacher-forcing 重算在引擎与训练器上跑同一批序列，比较逐 token 绝对差的中位数、p99 与最大值（示意门槛：中位数不超过 0.01、p99 不超过 0.05，超出就排查），并抽取最大偏差的位置检查是否落在模板边界或高熵 token。若引擎只能返回经过温度或 top-p 处理后的 logprob，应把它标记为“采样分布 logprob”，训练侧另用原始 logits 按策略分布重算；两者混用就是语义错误，而不只是数值误差。
+
+## 把一致性检查做成管线断言
+
+```python
+import torch
+import torch.nn.functional as F
+
+def action_logprobs(model, input_ids, action_mask):
+    # input_ids: [1, T], action_mask: [1, T]; 1 marks policy-generated tokens
+    logits = model(input_ids).logits            # position t predicts t+1
+    logp = F.log_softmax(logits[:, :-1].float(), dim=-1)
+    targets = input_ids[:, 1:]
+    token_lp = logp.gather(-1, targets.unsqueeze(-1)).squeeze(-1)
+    mask = action_mask[:, 1:].bool()            # shift the mask with targets
+    return token_lp[mask]
+```
+
+<AtomRef id="core.rl.llm-rl" /> 的工程前提就在这里：RL 的所有量都以这份对齐好的逐 token 数组为单位。把检查做成管线里的断言——模板哈希一致、`prompt_len` 等于真实分词长度、动作掩码数量等于回答 token 数且包含结束符、同权重下引擎与训练器的 logprob 偏差在容忍区间内——比事后调超参便宜得多。
+
+<Warning title="四个会悄悄改梯度的坑">
+1. **把提示或工具观测计入动作。** 梯度会奖励模型复述条件文本；检查动作掩码时统计每段 token 数，并抽一条样本把掩码画出来对照。
+2. **logits 与标签错位。** 错一位不会报错，loss 也会下降；用一条已知 token 序列手算第一个动作的 logprob，与实现结果对照。
+3. **混用采样 logprob 与策略 logprob。** 温度大于 1 时两者差异显著；在数据里分开字段命名，训练侧统一用原始 logits 重算旧动作的 logprob。
+4. **rollout 后升级 tokenizer 或模板。** 旧 logprob 与新分词不再对应；把 tokenizer 版本、模板哈希与词表大小写进轨迹，升级时禁止跨版本混算比率。
+</Warning>
+
+对齐 token 级标量只是第一步。一次更新要同时放下策略、参考模型、优化器状态与 rollout 缓存，下一张账本算的是这些角色在 GPU 上如何共处。
+
+<Reflection>
+1. 为什么整条回答的对数概率要写成求和，而比率最好逐 token 计算？长度为 2000 时，序列级 logprob 的误差会被放大成什么量级？
+2. 如果动作掩码错误地把用户提示纳入统计，训练指标上会出现哪些“看似正常”的现象？你会用什么最小实验发现它？
+3. 引擎与训练器的逐 token logprob 中位数只差 0.005，但 p99 差 0.4。你会先怀疑哪类原因，如何构造复现用例？
+</Reflection>
+
+<Exercise title="对齐一次 rollout 与训练前向的 logprob" level="中级" time="35 分钟">
+给定一条模板渲染后提示 300 token、回答 120 token 的样本：
+1. 写出动作掩码中取 1 的区间（从 1 开始编号），以及每个动作对应的 logits 位置；
+2. 若实现使用 `logits[:, 300:]`，说明第一条动作的 logprob 被换成了什么，并给出修复切片；
+3. 假设引擎与训练器对某个 token 的 logprob 相差 0.08，逐 token 比率是多少？120 个 token 同向偏移时序列比率是多少？
+4. 列出三条放入数据管线的自动断言，并说明各自能拦截哪类错误。
+</Exercise>
+
+<FurtherReading>
+- [LLM RL 的强化学习视角](topic:core.rl.llm-rl)：token 级 MDP、策略梯度与 KL 目标。
+- [监督微调与指令数据](topic:core.posttrain.sft)：模板、掩码与监督目标。
+- [Attention Is All You Need](https://arxiv.org/abs/1706.03762)：自回归 Transformer 的原始结构。
+- [Neural Machine Translation of Rare Words with Subword Units](https://arxiv.org/abs/1508.07909)：BPE 分词与词表边界。
+- [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155)：RLHF 中的模板与对数概率实践。
+</FurtherReading>

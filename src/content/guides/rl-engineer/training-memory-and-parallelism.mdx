@@ -1,0 +1,108 @@
+---
+title: 显存、并行与 RL 的资源账本
+summary: 一次 RL 训练同时持有策略、参考模型、奖励/价值模型与优化器状态；显存、并行与通信预算决定了算法能做到什么规模。
+updated: 2026-12-30
+atoms:
+  - sys.train.memory
+  - sys.train.parallel
+  - sys.train.efficiency
+  - sys.hw.gpu
+  - sys.train.communication
+outcomes:
+  - 估算 7B/32B 模型 RL 训练的显存构成
+  - 说清 DP、TP、PP、SP、EP 与 RL 角色的组合
+  - 用吞吐与 GPU 小时对不同算法做初步成本比较
+---
+
+<Insight>
+RL 的显存账本不是“一个模型要多大”，而是“同时活着的每个角色各要多大”：策略带优化器状态，参考模型冻结，PPO 还多一个同规模 Critic，奖励模型与 rollout 引擎另算。并行策略负责把参数、序列与专家切到带宽合适的链路上；PPO 还是 GRPO、共置还是分离，本质上都是在这张账本上做选择。
+</Insight>
+
+## 同时驻留的角色与每参数字节
+
+把一次 RL 迭代拆开，GPU 上可能同时存在五类角色与若干峰值张量。混合精度 AdamW 的训练态通常按每参数约 16 字节估算：BF16 权重与梯度各 2 字节，FP32 主权重与一阶、二阶矩共 12 字节。冻结模型只存权重，约 2 字节。下表按“同规模模型都驻留 GPU”的示意假设列出静态部分：
+
+| 角色 | 每参数字节 | 7B | 32B |
+| --- | ---: | ---: | ---: |
+| 策略训练态（权重+梯度+优化器） | 16 | 112 GB | 512 GB |
+| 参考策略，冻结 BF16 | 2 | 14 GB | 64 GB |
+| Critic / 价值模型，训练态 | 16 | 112 GB | 512 GB |
+| 奖励模型，冻结 BF16 | 2 | 14 GB | 64 GB |
+| rollout 引擎权重，BF16 | 2 | 14 GB | 64 GB |
+
+表中最后一行只在共置时与训练侧相加；奖励模型也可由独立的 Orbit-Judge 服务托管，不占训练 GPU。按“rollout 独立、奖励由 Orbit-Judge 远程计算”的口径，7B 训练侧 PPO 静态为策略 112 + Critic 112 + 参考 14 = 238 GB；GRPO 去掉 Critic 后为 112 + 14 = 126 GB。32B 对应 512 + 512 + 64 ≈ 1.09 TB 与 512 + 64 = 576 GB。若奖励模型也驻留在训练 GPU 上，各再加 14 GB 或 64 GB；共置时再加一份 rollout 引擎权重。8 张 80 GB 卡共 640 GB：7B GRPO 尚有充裕空间给激活与 KV，32B GRPO 只剩约 64 GB，实际会被激活、logits 与 KV 挤爆，通常至少要 16 卡起步；32B PPO 则要 16 卡以上才勉强放下静态部分。
+
+静态部分之外还有三类峰值最容易漏算。其一是激活，随微批、序列长度与是否重计算增长。其二是巨大的 logits：批大小 4、序列 4096、词表 128k、BF16 时，单是这个张量就是 $4\times 4096\times 128000\times 2\approx 4.2$ GB，必须用分块交叉熵或融合损失，否则会在反向之前 OOM。其三是 rollout 的 KV 缓存：7B、32 层、8 个 KV 头、头维 128、BF16 时每 token 约 128 KiB，一条 2048 提示加 512 生成的序列约 320 MiB，并发 64 条约 20 GiB。显存预算要按峰值而非稳态平均。
+
+## DP、TP、PP、SP、EP 各切哪一维
+
+<AtomRef id="sys.train.parallel" /> 的几种策略切的是不同张量维度，代价也不同：
+
+| 策略 | 切分对象 | 主要通信 | 适用场景与代价 |
+| --- | --- | --- | --- |
+| DP / FSDP | 批与优化器状态 | 梯度 all-reduce；分片时 all-gather/reduce-scatter | 扩展吞吐；分片省显存但通信频繁 |
+| TP | 单层内的头与隐藏维 | 每层 all-reduce / all-gather | 节点内 NVLink 强连接；跨节点收益骤降 |
+| PP | 按层切成流水级 | 级间激活传递 | 跨节点扩展深模型；有流水气泡 |
+| SP / CP | 序列维度 | 注意力所需的环状或全量通信 | 长上下文；可与 TP 共用通信组 |
+| EP | MoE 专家 | 每层 all-to-all | 只对 MoE 有意义；负载不均会拖尾 |
+
+## 放置、通信与 32 卡布局
+
+单看一个维度往往不够。一个 32 卡、32B GRPO 的示意放置是：16 卡做训练，采用 TP=4 与 FSDP/DP=4 的组合，把 512 GB 训练态摊到每卡约 32 GB，参考模型同样按 TP 切分；另 16 卡做 rollout，TP=2、8 个副本，每卡权重 32 GB。32B、64 层、8 个 KV 头、头维 128、BF16 时全模型每 token KV 约 256 KiB；TP=2 把 KV 头分到两张卡，每卡约 128 KiB/token，余下约 48 GiB 可容纳 48 GiB / 128 KiB ≈ 39 万 token 的缓存。每次同步逻辑权重 64 GB；8 个副本各拉一份时总传输约 512 GB，共享 50 GB/s 链路上约 10 秒、200 GB/s 时约 2.6 秒；若用广播/组播只传一份逻辑数据，则约 1.3 秒/0.3 秒（示意，未计拷贝与同步框架开销）。若每个 rollout 轮次耗时 30 秒，这份开销不可忽略，且会和推理抢占带宽，必须单独测量。
+
+<Compare caption="共置还是分离：RL 系统的两种放置">
+<CompareSide title="共置（colocated）">
+
+训练与 rollout 分时复用同一组 GPU。优点是权重切换可走本机或 NVLink、空闲卡少、部署简单；代价是显存要按两个阶段的峰值准备，参考模型与优化器常需卸载到 CPU，切换与睡眠/唤醒会带来额外时延，且训练与采样无法重叠。
+
+</CompareSide>
+<CompareSide title="分离（disaggregated）">
+
+训练池、rollout 池与奖励服务各自独立扩缩容。优点是采样与更新可以流水重叠，吞吐高、容量规划清楚；代价是要反复传输权重，队列与策略滞后需要管理，任一环变慢都会在另一侧堆积，整体遥测与调度复杂。
+
+</CompareSide>
+</Compare>
+
+## 算法选择就是资源选择
+
+粗略按每 token $2N$ 次浮点运算估计前向（$N$ 为参数量），训练的前向加反向约 $6N$。PPO 的 Critic 与策略同规模，每个 token 再加约 $6N$；GRPO 没有 Critic，但每个提示要采一组 $G$ 条回答。取 7B、1000 个提示、$G=8$、平均生成 512 token，则一轮有约 410 万生成 token：
+
+| 项目 | 每 token 系数 | 计算量（示意） | 8 卡合计有效 2 PFLOP/s 时 |
+| --- | ---: | ---: | ---: |
+| rollout 前向 | $2N$ | 约 57 PFLOPs | 约 29 秒 |
+| 策略训练 | $6N$ | 约 172 PFLOPs | 约 86 秒 |
+| PPO 的 Critic | $6N$ | 约 172 PFLOPs | 约 86 秒 |
+
+这样一轮 GRPO 约 115 秒、PPO 约 200 秒，分别约 0.26 与 0.44 GPU 小时（8 卡口径）。这些数字只用来做相对比较：rollout 的 decode 严重受访存带宽限制，实际耗时常远高于 FLOPs 下界，必须用引擎实测吞吐替换；Critic 还会增加前向显存与调度复杂度。成本比较也应统一口径：按每个 prompt 的通过率提升计 GPU 小时，而不是按单条轨迹计——GRPO 省掉 Critic，但要为每个提示采一组回答。
+
+<Warning title="五个让预算失真的错误">
+1. **只算 BF16 权重。** 忘记 16 字节训练态、参考模型与 Critic，7B 会被低估近一个数量级；启动几步后才 OOM。
+2. **忽略 logits 与激活峰值。** 大词表长序列时，单个 logits 张量可达数 GB；用分块损失并在最坏序列长度做一次峰值压测。
+3. **共置时按平均显存排版。** 切换阶段、参考模型卸载前后、权重同步瞬间都可能出现峰值；记录每阶段显存高水位。
+4. **把 GPU 峰值当吞吐。** 训练 MFU 常见在 20%–40%，rollout 多为带宽受限；容量规划用实测有效算力。
+5. **跨节点放 TP。** TP 每层都有集合通信，跨节点带宽不足会让它慢于 PP 或 FSDP；先看拓扑再定切法。
+</Warning>
+
+账本算清了显存与并行，下一个问题是钱花得最快的阶段——rollout 如何真正跑满 GPU、又不改变要优化的分布。
+
+<Reflection>
+1. 7B PPO 与 7B GRPO 的静态显存相差多少？若把参考模型改成 8 位量化，各项如何变化？
+2. 为什么 32B 的训练态不能只靠 TP=8 塞进 8 张 80 GB 卡？还会剩下哪些峰值要处理？
+3. 一个异步系统里权重同步每 10 秒一次，而 rollout 轮次是 60 秒。你会选择多大的同步粒度，如何估算带宽占用？
+</Reflection>
+
+<Exercise title="为 32B GRPO 做一份 32 卡预算" level="中级" time="45 分钟">
+32B dense、BF16、AdamW，32 张 80 GB 卡；提示平均 2048 token，生成平均 512、最大 1024，每组 $G=8$。
+1. 列出策略、参考模型、rollout 权重与 KV 的静态估算，并说明奖励服务放在哪里；
+2. 给出一种 TP/PP/FSDP/DP 与 rollout 副本的组合，计算每卡静态与 KV 容量；
+3. 估算一轮 1000 个提示的 rollout token 量与 GPU 小时，并列出三项会被实测推翻的假设；
+4. 写三条显存告警阈值与你想先做的压测。
+</Exercise>
+
+<FurtherReading>
+- [显存管理与重计算](topic:sys.train.memory)：激活、优化器状态、卸载与碎片。
+- [并行策略](topic:sys.train.parallel)：DP、TP、PP、SP 与 EP 的切分方式。
+- [ZeRO: Memory Optimizations Toward Training Trillion Parameter Models](https://arxiv.org/abs/1910.02054)
+- [Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism](https://arxiv.org/abs/1909.08053)
+- [verl: Volcano Engine Reinforcement Learning for LLMs](https://github.com/volcengine/verl)
+</FurtherReading>

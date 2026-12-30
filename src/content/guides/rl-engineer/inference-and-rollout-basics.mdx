@@ -1,0 +1,92 @@
+---
+title: 推理引擎、采样与 rollout
+summary: rollout 是 RL 的数据生产线：采样温度、批处理、KV 缓存、前缀缓存与延迟，直接决定轨迹分布和每次更新的成本。
+updated: 2026-12-30
+atoms:
+  - sys.inf.engine
+  - sys.inf.batching
+  - sys.inf.kv
+  - sys.inf.spec
+outcomes:
+  - 解释采样参数与 logprob 如何决定轨迹分布
+  - 描述连续批处理、KV 缓存与长尾生成对吞吐的影响
+  - 估算一次 rollout 的时间与显存成本
+---
+
+<Insight>
+rollout 是 RL 里唯一把权重变成新数据的阶段，它同时是推理系统问题与分布问题。引擎的调度、KV 管理、前缀共享与投机解码决定同样 GPU 能产出多少轨迹；温度、top-p、停止条件与策略版本决定这些轨迹来自哪个分布。两者任一出错，要么烧钱，要么优化错对象。
+</Insight>
+
+## 解码的两个阶段与 KV 账本
+
+生成一条回答分两段。**prefill** 把整段提示并行送进模型，计算量约 $2NP$（$N$ 为参数量，$P$ 为提示 token 数），偏计算受限；**decode** 每步只生成一个 token，却要读取全部权重与历史 KV，偏显存带宽受限。这解释了调度选择：长提示偏计算，长回答偏显存带宽。
+
+自回归解码必须保存每层、每个 token 的 Key 与 Value。GQA 模型的单 token KV 大小为
+
+$$ M_{\text{KV per token}} = 2 \times L \times H_{\text{kv}} \times d_{\text{head}} \times b $$
+
+其中 $L$ 为层数，$H_{\text{kv}}$ 为 KV 头数，$d_{\text{head}}$ 为头维，$b$ 为字节数，系数 2 来自 K 与 V。7B、32 层、8 个 KV 头、头维 128、BF16 时每 token 为 128 KiB；32B 若为 64 层则翻倍到 256 KiB。一条 4096 token 的上下文因此占 0.5 GiB（7B）或 1 GiB（32B）。32B 权重本身已占 64 GB，再加 64 条并发序列的 KV（约 64 GiB），单张 80 GB 卡根本放不下；这是推理引擎按 KV 而非权重建并发上限的原因。
+
+带宽账同样直接。7B 的 BF16 权重为 14 GB，以 3 TB/s 级 HBM 带宽粗估，单流每 token 至少读一遍权重，理论上限约 200 token/s；批处理让多序列摊薄同一份权重读取，但每条序列的 KV 读取随上下文线性增加。于是“大 batch 提高总吞吐”和“单条请求延迟上升”是同一枚硬币的两面，RL 的 rollout 必须在两者之间定一个目标，而不是只看总 token/s。
+
+## 采样参数与 logprob 的语义
+
+设模型对下一个 token 的 logits 为 $z$，温度 $\tau$ 采样把分布变成
+
+$$ p_\tau(v)=\frac{\exp(z_v/\tau)}{\sum_{u}\exp(z_u/\tau)} $$
+
+$\tau$ 大于 1 让分布更平、探索更多，小于 1 更尖；top-$p$ 先保留累计概率达到阈值的最小词集合，再在其中重新归一化，top-$k$ 与重复惩罚继续改变尾部。这些变换合起来定义了**行为策略**：数据是由 $p_\tau$ 采出来的，而不是由原始 logits 的 softmax 采出来的。
+
+这正是 RL 最容易搞混的地方。PPO/GRPO 的比率、KL 与重要性权重通常以模型原始条件分布 $\pi_\theta$ 定义；若采样时用了温度与 top-$p$，记录下来的分布已经不同。更麻烦的是，推理引擎返回的 logprob 可能来自处理后的分布，也可能来自原始 logits，取决于引擎开关与版本。工程上应把两件事分开记录：**采样参数**（温度、top-p、top-k、种子、最大长度、停止符）与**策略 logprob 的来源**；训练侧若需要 $\log\pi_\theta(y_t\mid\cdot)$，就用原始 logits 重算，不要拿一个语义不明的字段直接算比率。当 $\tau=1$、关闭 top-$p$ 截断与重复惩罚时两者才一致。
+
+停止条件也属于采样契约。`max_tokens` 截断会把长回答判错或截成半句，top-p 末尾的 token 被删掉后模型仍可能在原始分布下给它们概率；停止串若出现在答案正文中会提前结束轨迹。每一批数据都该统计截断率与结束原因，否则“惩罚长度”会伪装成“能力下降”。
+
+## 连续批处理、KV 分页与前缀共享
+
+静态批处理按最长序列预留空间，短请求结束后槽位空转，长尾序列拖住整批。**连续批处理**（continuous batching）以解码步为调度单位：每步结束后移除已完成的序列、加入等待中的请求，GPU 始终处理接近满载的 token 集合。代价是批组成不断变化，且长序列会长期占用 KV 与调度槽位。
+
+**分页 KV 缓存**把每条序列的 KV 切成固定块（例如每块 16 token），用块表映射逻辑位置与物理块，显著降低外部碎片，并支持抢占、换出与块共享。**分块预填充**（chunked prefill）把长提示拆成若干块，与正在解码的请求混排，避免一次超长 prefill 把 decode 的尾延迟拉高；块越大 prefill 吞吐越高，但 decode 请求等待越久。**前缀缓存**对 token 前缀做哈希复用已算好的 KV；同一 system 提示，或 GRPO 同一提示的 $G$ 条回答，都能省掉重复 prefill。
+
+一个算例（示意）：提示 2048 token、每组 $G=8$。没有前缀缓存时，每个提示要 prefill $2048\times 8=16384$ token；命中缓存只需 2048 token，省掉 87.5%。1000 个提示从 1638 万降到 205 万 prefill token；若池子 prefill 有效吞吐为 5 万 token/s，约省 287 秒。但前缀缓存要求 token 前缀逐位一致：模板多一个空格、BOS 位置不同、tokenizer 版本变化或权重更新后仍复用旧 KV，都会产生错误结果；权重更新时必须按模型版本清空或隔离缓存。
+
+## 投机解码与一次 rollout 的成本
+
+投机解码用一个更小的草稿模型先猜 $\gamma$ 个 token，目标模型一次前向并行验证，再按接受概率决定保留多长前缀。若草稿与目标在每步的接受概率为 $\alpha$，一轮验证期望产出的 token 数为
+
+$$ E[\text{tokens per round}] = \frac{1-\alpha^{\gamma+1}}{1-\alpha} $$
+
+取 $\gamma=4$：$\alpha=0.4$ 时约 1.65 个，$\alpha=0.7$ 时约 2.77 个，$\alpha=0.9$ 时约 4.10 个。若草稿成本是目标前向的 $c=0.1$，一轮耗时相当于 $1+\gamma c=1.4$ 次目标前向，则 $\alpha=0.7$ 时的理想加速约 $2.77/1.4\approx 1.98$ 倍，$\alpha=0.4$ 时只有约 1.18 倍。这是假设各步接受独立、验证成本与普通前向相同的理想值，真实值还受批大小与草稿实现影响。关键约束是：只有按目标概率完成接受/拒绝采样，输出分布才与目标模型一致；直接接受草稿 token 会悄悄改变策略分布。温度越高、任务越开放，接受率通常越低；投机解码也不会减少目标模型的 KV 容量，草稿模型还要额外占用显存与算力。
+
+把上面的账拼起来，估算 1000 个提示、$G=8$、平均 512 输出 token、提示 2048 token、64 并发的一次 rollout（示意）：生成 token 共 410 万；前缀缓存后唯一 prefill 约 205 万 token；若 8 卡池 decode 有效吞吐 2.4 万 token/s，纯解码约 171 秒，prefill 若 5 万 token/s 约 41 秒，实际墙钟还要加排队、验证器与长尾，通常明显高于两者之和。KV 驻留按每条 2560 token、128 KiB/token 计算约 320 MiB，64 条约 20 GiB。优化投机解码只能缩短解码段；若 prefill、验证器或最慢的那条长回答占主导，整体收益有限，必须按阶段拆账。
+
+<Warning title="五个 rollout 事故">
+1. **权重更新后复用旧前缀缓存。** KV 来自旧权重，输出与当前策略不符；缓存键必须包含权重版本哈希并在更新时失效。
+2. **用处理后的 logprob 算比率。** 温度与 top-p 改变了分布，KL 与重要性权重会系统性偏移；把 logprob 来源写成显式字段并做同权重校验。
+3. **把总吞吐当成单条延迟。** 连续批处理提高总 token/s，但长尾请求的排队与 KV 占用会恶化；同时报告中位数、p99 与截断率。
+4. **投机解码在错误分布上验收。** 只测贪心任务的高接受率，忽略高温与开放任务；用与训练一致的采样参数测接受率和端到端收益。
+5. **长回答拖死批处理。** 少数接近 `max_tokens` 的序列长期占槽位；按任务设置上限或分池调度，并监控完成长度分布。
+</Warning>
+
+rollout 产出大量轨迹，但“生成了”不等于“能训练、能复算、能审计”。下一步要把这些交互固化成带版本的数据结构，并写清环境与任务的契约。
+
+<Reflection>
+1. 32B、64 层、8 个 KV 头、头维 128、BF16 的模型，单 token KV 是多少？80 GB 卡在权重 64 GB 后还能放多少 token 的缓存？
+2. 温度从 1.0 调到 1.3 后，采样分布与原始策略分布如何偏离？训练侧若仍按原始 logits 算比率，偏差的方向是什么？
+3. 前缀缓存把 prefill 省了 8 倍，但批处理总时间只降了 10%。可能是哪几段在主导？你会先测什么？
+</Reflection>
+
+<Exercise title="估算并优化一次 GRPO rollout" level="中级" time="35 分钟">
+7B、32 层、8 个 KV 头、头维 128、BF16；1000 个提示，每组 $G=8$，提示 2048 token，平均输出 512 token，最大 1024，32 张卡中的 8 张做 rollout，decode 有效吞吐 2.4 万 token/s，prefill 5 万 token/s。
+1. 计算单条序列与 64 并发时的 KV 显存；若总并发提到 128，先撞到什么上限？
+2. 计算有/无前缀缓存时的总 prefill token 与时间差，并写出缓存失效的三个条件；
+3. 若解码接受率 $\alpha=0.7$、$\gamma=4$、$c=0.1$，估算理想加速比与整轮墙钟收益；
+4. 列出你会记录的五个采样字段和三个 rollout 监控指标。
+</Exercise>
+
+<FurtherReading>
+- [推理引擎架构](topic:sys.inf.engine)：引擎组件、调度与执行模型。
+- [KV Cache 与自回归解码](topic:sys.inf.kv)：容量、分页与前缀复用。
+- [Efficient Memory Management for Large Language Model Serving with PagedAttention](https://arxiv.org/abs/2309.06180)
+- [SGLang: Efficient Execution of Structured Language Model Programs](https://arxiv.org/abs/2312.07104)
+- [Fast Inference from Transformers via Speculative Decoding](https://arxiv.org/abs/2211.17192)
+</FurtherReading>

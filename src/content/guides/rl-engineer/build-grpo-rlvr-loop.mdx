@@ -1,0 +1,157 @@
+---
+title: 从零搭建 GRPO + RLVR 训练循环
+summary: 用一个小型可验证任务从零拼出 GRPO：prompt 采样、组内 rollout、验证器打分、组相对优势、token 级损失与监控。
+updated: 2026-12-30
+atoms:
+  - core.rl.policy-opt.grpo
+  - core.rl.rlvr.reward
+  - core.rl.llm-rl
+outcomes:
+  - 实现 GRPO 的 rollout、打分与优势计算
+  - 处理全对/全错组与长度差异
+  - 产出一次可复现的小规模训练报告
+---
+
+<Insight>
+从零实现 GRPO + RLVR，难点不在损失函数，而在一条五步数据管线的边界条件：同题的一组回答要由同一版旧策略生成，验证器只给终局二值分，优势在组内标准化，prompt token 必须被 mask，全对与全错的组没有梯度。把这几个口径写进代码和报告，小规模训练才可复现、可比较。
+</Insight>
+
+## 五步管线与数据形状
+
+拿一个“先算再答”的算术任务做例子：题库给出表达式，回答要求把最终数值写进 `\boxed{}`，验证器只比较花括号里的数值与标准答案。设一轮取 $B$ 个 prompt，每个 prompt 采 $G$ 条回答，一次更新就是五步：
+
+| 步骤 | 输入 → 输出 | 必须固定的口径 | 常见错误 |
+| --- | --- | --- | --- |
+| prompt 采样 | 训练题池 → $B$ 条 prompt | 模板、难度分层、与评估集去重 | 训练模板和评估模板不同 |
+| 组内 rollout | $B$ 条 prompt → $B\times G$ 条回答与逐 token logprob | 用同一版旧策略、同一采样参数 | 生成途中权重被更新 |
+| 验证器打分 | 回答 → 0/1 奖励 | 只认最终答案，记录失败原因 | 格式错误混进错误答案 |
+| 组相对优势 | $(B,G)$ 奖励 → $(B,G)$ 优势 | 总体标准差，全相等时置零 | 除以零、样本与总体标准差混用 |
+| token 级损失 | 带 mask 的序列 → 标量 | 优势广播到回答 token，KL 用参考模型 | prompt token 未 mask |
+
+这里最容易含糊的是“旧策略”。rollout 时的 logprob 必须来自生成这批回答的那版权重；如果为了省事在训练前向里重算，至少要保证模板、tokenizer 和并行布局都不变，并把它与 rollout 引擎的输出对一次。
+
+## 目标函数与它的四个部件
+
+把损失写成逐 token 加总的形式，更容易检查每一项的作用：
+
+$$ \mathcal{L} = -\frac{1}{\sum_i |y_i|} \sum_{i=1}^{G} \sum_{t=1}^{|y_i|} \left[ \min\big(\rho_{i,t}\hat A_i,\ \operatorname{clip}(\rho_{i,t}, 1-\epsilon, 1+\epsilon)\hat A_i\big) - \beta\, \hat D_{i,t} \right] $$
+
+其中 $\rho_{i,t} = \pi_\theta(y_{i,t}\mid x, y_{i,<t}) / \pi_{\text{old}}(y_{i,t}\mid x, y_{i,<t})$，而 $\hat D_{i,t} = \pi_{\text{ref}}/\pi_\theta - \log(\pi_{\text{ref}}/\pi_\theta) - 1$ 是逐 token 的 KL 估计，它把 $-\log(\pi_\theta/\pi_{\text{ref}})$ 与一个可计算的修正项合在一起，取值非负。四个部件各管一件事：比率把离策略样本折算回当前策略，裁剪限制一步更新幅度，组优势 $\hat A_i$ 给方向，KL 项约束相对参考策略的累计漂移。生成时 $\pi_\theta$ 就是 $\pi_{\text{old}}$，所以训练第一步的比率应该接近 1；若 `ratio_mean` 明显偏离 1，先查数值或模板不一致，而不是怪梯度。
+
+## 核心三十行
+
+```python
+import re
+import torch
+import torch.nn.functional as F
+
+def extract_boxed(text: str):
+    start = text.rfind("\\boxed{")
+    if start < 0:
+        return None
+    depth, out = 1, []
+    for ch in text[start + len("\\boxed{"):]:
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return "".join(out).strip()
+        out.append(ch)
+    return None
+
+def normalize(x: str) -> str:
+    try:
+        return f"{float(x):.6g}"
+    except ValueError:
+        return x.replace(" ", "")
+
+def verifier(response: str, gold: str) -> float:
+    hit = extract_boxed(response)
+    return float(hit is not None and normalize(hit) == normalize(gold))
+
+def group_advantage(rewards: torch.Tensor, eps: float = 1e-6):
+    # rewards: (B, G) binary verifier scores
+    mean = rewards.mean(dim=1, keepdim=True)
+    std = rewards.std(dim=1, unbiased=False, keepdim=True)
+    valid = std > eps                       # (B, 1): keep only non-degenerate groups
+    adv = (rewards - mean) / (std + eps)
+    return torch.where(valid, adv, torch.zeros_like(adv)), valid
+
+def grpo_loss(logp, old_logp, ref_logp, adv, mask, group_valid, clip=0.2, beta=0.04):
+    # logp, old_logp, ref_logp, mask: (B*G, T); adv: (B*G, 1); group_valid: (B, 1)
+    g = adv.shape[0] // group_valid.shape[0]
+    keep = group_valid.repeat_interleave(g, dim=0).float()
+    mask = mask * keep                       # drop whole zero-variance groups
+    ratio = (logp - old_logp).exp()
+    surr = torch.minimum(ratio * adv, ratio.clamp(1 - clip, 1 + clip) * adv)
+    kl = torch.exp(ref_logp - logp) - (ref_logp - logp) - 1.0
+    per_token = -(surr - beta * kl)
+    return (per_token * mask).sum() / mask.sum().clamp_min(1)
+```
+
+这里用了三个实现选择。第一，标准差按总体口径（`unbiased=False`，除以 $G$），并在组内方差小于阈值时把优势置零、用 `group_valid` 把整组（包括 KL 项）从损失里剔除，避免零方差组白白把策略拉向参考策略。验证器先按括号配对抽取 `\boxed{}`（支持嵌套），再把 `1.0` 与 `1` 之类的答案做数值归一化比较。第二，`mask` 只在模型生成的 token 上为 1，prompt、填充和截断后的无效位都为 0。第三，损失按全局 token 数平均，因此长回答的总权重更大；若希望每条回答等权，应先逐条对长度取均值再对回答平均。两种口径都合理，但不能在同一份报告里混着说。
+
+## 全对、全错与组尺度
+
+二值验证器下，组内奖励的方差直接决定梯度有没有信号。$G=4$ 的三种典型情况（总体标准差）：
+
+| 组奖励 | 均值 | 标准差 | 优势 | 含义 |
+| --- | ---: | ---: | --- | --- |
+| 1, 0, 1, 0 | 0.50 | 0.50 | +1, -1, +1, -1 | 难度适中，信号健康 |
+| 1, 1, 1, 0 | 0.75 | 0.433 | +0.577, +0.577, +0.577, -1.732 | 唯一错误被放大近三倍 |
+| 1, 1, 1, 1 | 1.00 | 0 | 0, 0, 0, 0 | 零方差，只剩 KL 项 |
+
+中间一行值得警惕：答错的那条优势绝对值是答对的三倍，一次偶然的格式错误会给梯度很大的一脚。全对组更糟，采样的 $G$ 条回答被白花掉，损失里若还有 KL 项，更新只会把策略往参考策略拉。工程上最直接的处理是把 `std == 0` 的组从损失里剔除，同时记录零方差组占比；当它长期高于一半，说明题目落在能力边界之外，该改课程或难度，而不是继续加组大小。
+
+## 训练报告里必须有这些数
+
+一次可信的小规模训练，至少留下逐 step 的监控和一份固定评测：
+
+| 指标 | 定义 | 要看的原因 | 示意告警 |
+| --- | --- | --- | --- |
+| reward_mean | 组内奖励的均值 | 是否在学习 | 连续若干步不涨 |
+| zero_var_ratio | 零方差组占比 | 题目是否过易或过难 | 高于 50% |
+| len_p50/p99 | 回答长度分位 | 长度膨胀 | p99 翻倍而评测未涨 |
+| entropy | 生成 token 的平均熵 | 探索是否消失 | 持续下降 |
+| kl_ref | 相对参考模型的按 token 平均 KL | 漂移预算 | 超出设定预算 |
+| clip_frac | 比率被裁剪的比例 | 旧策略是否过时 | 持续偏高 |
+| pass@1 held-out | 固定评测集单次通过率 | 真实收益 | 与训练奖励长期背离 |
+
+训练奖励是“这批题、这版验证器”的打分，独立评测才是证据；两者长期背离时，先查验证器漏洞和评测集污染，再考虑超参。
+
+<Tip title="先用 32 道题验证循环">
+在扩到几千道题前，用 32 道不同难度的题跑 10 步：检查组内优势是否为零、mask 是否只覆盖回答、奖励是否被解析器正确读出。小样本能暴露大部分实现错误，成本却只有几分钟。
+</Tip>
+
+<Warning title="五个会让循环悄悄失效的细节">
+1. **全对组不处理。** 零方差组贡献 0 优势却占着采样预算，长期超过一半说明训练分布已经失效。
+2. **长度口径混用。** 同一份报告里既有逐 token 平均又有逐回答平均，有效学习率会随长度漂移。
+3. **验证器失败当 0 分。** 解析异常、超时和真正答错混在一起，会让模型学到“不要输出答案”这种退化解。
+4. **prompt 没 mask。** 模型会学着复述题面，日志上奖励可能上涨，实际能力不变。
+5. **只看 reward_mean。** 平均奖励上升时，零方差比例、熵和长度可能同时在恶化。
+</Warning>
+
+循环里最容易被糊弄的部件是打分：当任务从算术走向开放判断，奖励来自验证器还是偏好模型、如何校准与被攻击，决定了梯度的方向是否可信。
+
+<Reflection>
+1. 如果一组 8 条回答里 7 对 1 错，错误回答的优势是多少？这对训练信号意味着什么？
+2. 为什么 `old_logp` 不能图省事用训练前向重算？哪些变化会让重算结果不再等于 rollout 分布？
+3. 你的任务里零方差组占比 60%，你会先调组大小、换课程还是改验证器？怎么证明这个判断？
+</Reflection>
+
+<Exercise title="跑通一次可复现的 GRPO 小实验" level="入门" time="60 分钟">
+用一个 100 题的小型算术或代数题库（带 `\boxed{}` 标准答案）和上面三段代码：
+1. 固定随机种子跑 50 步，每步 $B=8$、$G=4$、回答上限 256 token；
+2. 记录 reward_mean、zero_var_ratio、长度分位、entropy、kl 与 clip_frac；
+3. 在 50 题独立评测集上算 pass@1，并写出训练奖励与评测差异的解释；
+4. 把标准差口径从总体（除以 $G$）改为样本（除以 $G-1$），重跑并比较优势幅度的变化；再解释为什么零方差组的比例不变。
+</Exercise>
+
+<FurtherReading>
+- [组相对策略优化](unit:core.rl.policy-opt.grpo)：GRPO 的目标、归一化与变体。
+- [可验证奖励](unit:core.rl.rlvr.reward)：规则验证器与 RLVR 的边界。
+- [DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models](https://arxiv.org/abs/2402.03300)
+- [DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning](https://arxiv.org/abs/2501.12948)
+- [Understanding R1-Zero-Like Training: A Critical Perspective](https://arxiv.org/abs/2503.20783)
+</FurtherReading>

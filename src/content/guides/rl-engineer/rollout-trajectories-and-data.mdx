@@ -1,0 +1,137 @@
+---
+title: Rollout、轨迹 Schema 与数据流
+summary: 一条可训练的 rollout 必须记录 prompt、回答、逐 token logprob、奖励分解、模型版本与采样参数；缺一项，后面的归因与复现就会断链。
+updated: 2026-12-30
+atoms:
+  - core.rl.agentic.rollout
+  - core.rl.llm-rl
+  - sys.train.rl-infra.rollout
+outcomes:
+  - 定义轨迹 schema 与必填元数据
+  - 解释 on-policy 与 off-policy 数据的使用边界
+  - 设计轨迹过滤、重放与训练混合流程
+---
+
+<Insight>
+一条可训练的轨迹不是一段回答文本，而是一条带版本、概率与奖励账本的数据记录。训练器要算重要性比率、复现一次异常、比较两次实验，靠的都是这条记录里的字段；少一个字段，链路就断一处，而且往往在几百步之后才暴露。
+</Insight>
+
+Mara-R1 跑到第 1,800 步时，Orbit-Train 收到一批平均奖励 0.62 的轨迹。值班同学想核对新旧策略差了多少，却发现队列里只有 prompt 和回答文本：用训练侧 tokenizer 重新编码一遍，token 数变了，逐 token 对数概率也复算不出来。更麻烦的是，这批数据混有 v1793 到 v1800 共八个策略版本的样本，组内优势和重要性比率全部对不上。训练没有报错，曲线却再也没法解释。问题不在 PPO 或 GRPO，而在轨迹离开 Orbit-Rollout 时丢掉了作为“数据记录”的身份。
+
+## 轨迹 Schema：必填字段与责任
+
+一条轨迹至少要让训练器回答五个问题：谁在什么上下文里生成、每个 token 的概率是多少、奖励由哪些部分组成、生成时的模型与采样配置是什么、这条记录能否复现。缺哪一组，都会在后面的某个环节变成一笔糊涂账。
+
+| 字段组 | 最小内容 | 缺失后的症状 |
+| --- | --- | --- |
+| 身份与分组 | `traj_id`、`prompt_id`、`group_id`、`sample_index` | 无法按题聚合，组内优势算错 |
+| 输入 | token id、模板版本、tokenizer 哈希 | 重编码后 token 错位，比率失真 |
+| 输出 | 生成 token、`finish_reason`、是否截断 | 分不清正常结束与上限截断 |
+| 概率 | 行为策略逐 token logprob、token 掩码 | 无法计算重要性比率与 KL |
+| 奖励 | 总分与分项、验证器版本、失败码 | 无法归因，也看不出 reward hacking |
+| 版本与采样 | 策略步数/权重哈希、引擎与精度、温度/top-p/seed | 无法复现、无法判定新旧策略差距 |
+| 环境（Agent 场景） | 环境 id/版本、reset 种子、工具调用与耗时 | 多轮轨迹无法审计与重放 |
+
+字段不必全塞进一个平面 JSON，但必须同时可查到。下面是一条单轮数学轨迹的示意：
+
+```json
+{
+  "traj_id": "mara-r1/step-1800/7f3a-03",
+  "prompt_id": "gsm8k-0421",
+  "group_id": "gsm8k-0421@v1800",
+  "policy": {"step": 1800, "weights_sha": "9c1e...", "engine": "orbit-rollout-0.9", "precision": "bf16"},
+  "sampling": {"temperature": 0.9, "top_p": 0.95, "max_new_tokens": 2048, "seed": 172034},
+  "input": {"tokens": [151644, 872, 198], "template": "chat_v7", "tokenizer_sha": "a3f1..."},
+  "output": {"tokens": [3710, 13, 220], "finish_reason": "stop", "truncated": false},
+  "logprobs": [-0.71, -1.24, -0.08],
+  "token_mask": [1, 1, 1],
+  "reward": {"total": 1.0, "components": {"format": 0.1, "correct": 0.9}, "verifier_version": "judge-17"},
+  "env": {"id": "math-sandbox", "version": 4, "reset_seed": 51}
+}
+```
+
+## 逐 token 对数概率与 on/off-policy 边界
+
+训练端最核心的量，是 <Term term="行为策略" def="实际生成这条轨迹的模型策略版本，是重要性比率的分母来源。" atom="core.rl.agentic.rollout" /> 下生成这些 token 的对数概率。它是重要性比率的分母：
+
+$$\rho_t(\theta) = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\text{beh}}(a_t \mid s_t)} = \exp\left(\log \pi_\theta(a_t \mid s_t) - \log \pi_{\text{beh}}(a_t \mid s_t)\right)$$
+
+`token_mask` 只让回答 token 参与损失：prompt 和工具返回是条件，不是策略的动作；多轮轨迹里，每一轮模型生成的片段都要单独标出。落地时有两个容易忽略的细节：第一，分母应使用采样引擎记录的对数概率，而不是训练侧重算的值；第二，训练侧重算的对数概率会因精度、内核与批处理不同而产生细微差异，需要用容差与告警监控，而不是假设两边逐位一致。
+
+`on-policy` 不是数据集属性，而是每条轨迹、每个 token 与当前训练版本的关系。设生成版本为 $s_{\text{gen}}$、训练版本为 $s_{\text{train}}$，定义版本滞后 $d = s_{\text{train}} - s_{\text{gen}}$：
+
+- $d = 0$ 且模板、tokenizer 不变：标准 on-policy，直接进入 PPO/GRPO 目标。
+- $d$ 较小（例如不超过 2 到 4 个版本）：可以保留，但要用比率与裁剪约束，并把 $d$ 写入样本元数据。
+- $d$ 较大或已出现明显 KL 漂移：不应静默混入梯度批，应丢弃或只留作诊断。
+
+这直接决定数据怎么混。假设一批 512 条轨迹，320 条来自 v1800、128 条来自 v1798、64 条来自 v1792，训练器在 v1801；若窗口设为 4，v1792 的 12.5% 被标记为陈旧并移出批次，有效批降到 448 条。若把它们留下，clip 比例会从约 0.05 升到约 0.18（示意数字），学习信号名义上更多，实际更吵。GRPO 还要再加一条：同一 `group_id` 下的 $G$ 条回答应来自同一版本与同一采样配置，否则组内均值做基线就失去意义。
+
+## 从 Orbit-Rollout 到训练器的数据流
+
+数据在进入优化器前要经过三段：采样、校验、选择。每条轨迹保留 `traj_id` 与来源版本，任何一次过滤都要记录原因码。<AtomRef id="sys.train.rl-infra.rollout" /> 概括的正是这条从推理引擎到训练器的链路。
+
+```mermaid
+flowchart LR
+  T[Task sampler] --> R[Orbit-Rollout worker]
+  R --> W[Versioned JSONL shards]
+  W --> V{Schema validator}
+  V -->|pass| F[Filter: stale / truncated / duplicate]
+  V -->|fail| Q[Quarantine]
+  F --> B[On-policy batch + replay batch]
+  B --> L[Orbit-Train]
+  L -->|new weights v+1| R
+```
+
+校验器要能拦住最小的一组断链条件，下面的函数故意写得朴素，便于放进数据管线：
+
+```python
+REQUIRED = ("traj_id", "group_id", "policy", "sampling", "input", "output", "logprobs", "token_mask", "reward")
+
+def validate(traj, *, step_now, max_lag=4):
+    missing = [k for k in REQUIRED if k not in traj]
+    if missing:
+        return "missing:" + ",".join(missing)
+    if len(traj["output"]["tokens"]) != len(traj["logprobs"]):
+        return "logprob_len_mismatch"
+    if len(traj["token_mask"]) != len(traj["output"]["tokens"]):
+        return "mask_len_mismatch"
+    if "components" not in traj["reward"]:
+        return "missing_reward_components"
+    if traj["policy"]["step"] <= 0:
+        return "bad_policy_version"
+    if step_now - traj["policy"]["step"] > max_lag:
+        return "stale"
+    return "ok"
+```
+
+## 断链的四个位置
+
+<Warning title="轨迹记录最常见的四种断链">
+1. **只存文本。** 没有 token id 与逐 token logprob，就无法算比率；换 tokenizer 重编码后长度与概率都变，训练目标会落在错误位置上。
+2. **模板或 tokenizer 版本没记。** 采样和训练使用不同聊天模板，prompt 边界与掩码都会漂移；这类问题在评估上往往表现为“训练奖励涨、held-out 不动”。
+3. **奖励只剩一个标量。** 没有分项与验证器版本，奖励上升时无法判断是任务能力变强，还是验证器被绕过。
+4. **组内混版本。** 同一道题的 $G$ 条回答来自不同策略版本，组相对优势把版本差当成了动作差。
+</Warning>
+
+把字段、版本与数据流固定下来后，下一步是把这些轨迹生产出来的地方，也就是环境，写成同样的契约：reset 从什么状态开始，终止与截断如何区分，失败如何编码。这些问题决定轨迹里的元数据是否可信。
+
+<Reflection>
+1. 一条轨迹只存了回答文本和总奖励，要补哪些字段才能重新用于 GRPO 训练？哪些信息已经无法恢复？
+2. 采样引擎记录的对数概率与训练侧重算值有 1% 的差异，你会把它当成噪声、bug，还是策略滞后？如何用实验区分？
+3. 一批数据里陈旧样本占 12.5%，你会丢弃、降权还是用它训练一个辅助损失？各自的代价是什么？
+</Reflection>
+
+<Exercise title="为一条轨迹写 Schema 与校验器" level="中级" time="35 分钟">
+为 Orbit-Rollout 的一轮多轮工具调用轨迹设计 schema：
+1. 列出单轮文本与多轮工具两种场景各自的必填字段，并标明写入方；
+2. 写出一个校验函数，至少检查长度对齐、token 掩码、版本滞后与奖励分项；
+3. 用一批 200 条轨迹的假想统计，说明窗口设为 2 与 6 时有效批与陈旧率如何变化。
+</Exercise>
+
+<FurtherReading>
+- [Rollout 与轨迹数据](unit:core.rl.agentic.rollout)：任务与环境交互产生轨迹的流程。
+- [RL 训练系统](topic:sys.train.rl-infra)：解耦训练、采样与权重同步。
+- [LLM 的强化学习](topic:core.rl.llm-rl)：语言模型如何成为序列决策问题。
+- [verl: Volcano Engine Reinforcement Learning for LLMs](https://github.com/volcengine/verl)
+- [HybridFlow: A Flexible and Efficient RLHF Framework](https://arxiv.org/abs/2409.19256)
+</FurtherReading>

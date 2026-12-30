@@ -1,0 +1,145 @@
+---
+title: 组装分布式 RL 训练系统
+summary: 把 rollout worker、训练 worker、奖励服务与权重同步拼成一个系统，先在单机多卡上验证同步、队列与失败恢复。
+updated: 2026-12-30
+atoms:
+  - sys.train.rl-infra
+  - sys.train.rl-infra.weightsync
+  - sys.train.parallel
+  - sys.train.frameworks
+outcomes:
+  - 画出一个可运行的分布式 RL 架构
+  - 实现权重同步与队列背压
+  - 用故障注入验证恢复流程
+---
+
+<Insight>
+分布式 RL 的第一版不是更大的集群，而是六个角色和它们之间的几条接口：采样器、rollout worker、奖励服务、有界队列、训练器、版本化权重存储。先在单机多卡上把版本号、背压与失败恢复验证一遍，之后换到多机只是换传输层，而不是重写协议。
+</Insight>
+
+## 先把组件与接口摆出来
+
+Meridian 的 Orbit 栈里，一条轨迹要经过采样、生成、打分、入队、组批、更新六个环节。先用最小的六个进程把它们串起来：
+
+```mermaid
+flowchart LR
+  S[Prompt Sampler] --> PQ[(Prompt Queue)]
+  PQ --> RW[Rollout Workers]
+  RW -->|verify| J[Reward Service]
+  J -->|reward + reason| RW
+  RW -->|trajectory v| TQ[(Trajectory Queue)]
+  TQ --> TR[Trainer]
+  TR -->|publish v+1| W[(Weight Store)]
+  W -->|snapshot| RW
+```
+
+| 组件 | 位置 | 职责 | 接口 | 失效时的表现 |
+| --- | --- | --- | --- | --- |
+| Prompt Sampler | CPU | 按课程产出 prompt | prompt、seed、task_id | 重复或采样偏斜 |
+| Rollout Worker | GPU | 用版本 v 生成 $G$ 条轨迹 | prompt → trajectory | 变慢、崩溃、版本陈旧 |
+| Reward Service | CPU 或小 GPU | 验证器打分 | 回答 → reward、reason | 超时、不可用、分数漂移 |
+| Trajectory Queue | CPU 内存 | 缓冲与背压 | trajectory 入队、出队 | 无界增长或静默丢弃 |
+| Trainer | GPU | 消费批次、更新、发布权重 | batch → checkpoint 与 v+1 | OOM、NaN、步骤停滞 |
+| Weight Store | CPU 内存 | 版本化权重快照 | publish、snapshot | 半写、版本错配 |
+
+接口里最重要的字段是**版本号**。每条轨迹都带上生成它时 rollout 引擎加载的权重版本 `weights_version`，训练器知道自己当前的版本；两者之差就是这条样本的滞后步数。版本号必须单调递增，并且每一个消费方看到的版本与它实际生成的 token 对应，否则后面的离策略修正和问题排查都无从谈起。
+
+## 权重同步：发布、快照与原子切换
+
+同步的基本约束只有三条：训练器在优化器更新完成之后才发布新版本；发布是整体替换而不是原地修改，保证正在生成的那批轨迹继续使用旧快照；worker 只在两批生成之间切换版本，绝不在生成中途换权重——否则同一段回答的前后 token 来自不同策略，logprob 不属于任何一个 $\pi$。一个可用的骨架如下：
+
+```python
+import threading
+import torch
+
+class WeightStore:
+    """Versioned CPU snapshot of the policy weights."""
+
+    def __init__(self, model: torch.nn.Module):
+        self._lock = threading.Lock()
+        self.version = 0
+        self._state = {k: v.detach().to("cpu", copy=True) for k, v in model.state_dict().items()}
+
+    def publish(self, model: torch.nn.Module) -> int:
+        new_state = {k: v.detach().to("cpu", copy=True) for k, v in model.state_dict().items()}
+        with self._lock:
+            self.version += 1
+            self._state = new_state          # swap under lock; snapshots stay valid
+            return self.version
+
+    def snapshot(self):
+        with self._lock:
+            return self.version, self._state
+
+def sync_rollout_engine(engine, store: WeightStore) -> int:
+    version, state = store.snapshot()
+    if engine.loaded_version != version:
+        engine.load_weights(state)           # engine-specific: vLLM, SGLang, ...
+        engine.loaded_version = version
+    return version
+```
+
+`publish` 里先克隆再换引用，读方拿到旧字典后即使训练器继续发布也不会被改到；`load_weights` 是引擎相关的，框架不同但接口一样。单机上 7B BF16 的 state dict 约 14 GB。以 2 个 rollout 副本、每副本 TP=2（共 4 卡）为例，GPU→CPU 拷贝 14 GB，CPU 再向两个副本各送 14 GB，合计约 42 GB；按有效 30 GB/s 估算约 1.4 秒，若一轮 rollout 批次耗时 20 秒，开销约 7%，可被双缓冲和下一批准备部分掩盖。多个副本共享同一节点时可先读入共享内存或广播，避免重复从 CPU 读；跨节点则要按链路口径另算。发布之后最好再做一次逐片校验和，确认写进去的字节与源张量一致，这能挡住半写。
+
+## 队列与背压
+
+采样与训练的速度很少长期相等：长尾轨迹、奖励服务抖动、验证器的慢题都会让生产端快过后端。做法是给两条队列都设上限，并在满时执行明确策略：阻塞采样（最温和，代价是 GPU 空闲）、丢弃最旧样本（保住新鲜度，但要计数）、或停止接纳新 prompt。无论选哪一种，都要暴露队列深度、等待时间、丢弃数与 `weights_version` 的直方图。队列无界是最隐蔽的故障：前面看起来一切正常，直到内存耗尽或整批样本已经陈旧了几轮。
+
+## 单机多卡上的最小拼装
+
+不需要一上来就多机。8 张卡的节点可以这样分：
+
+| 角色 | 设备 | 数量 | 说明 |
+| --- | --- | --- | --- |
+| Trainer | GPU 0–3 | 1 个 4 卡作业 | 每步结束调用 `publish` |
+| Rollout | GPU 4–7 | 2 个副本，每副本 TP=2 | 每批开始前调用 `sync_rollout_engine` |
+| Reward | CPU | 1 个服务、2 线程 | 规则验证器，超时 5 秒 |
+| Controller | CPU | 1 | 填充 prompt 队列、路由、统计与背压 |
+| Weight Store | CPU 内存 | 1 | 与训练器同进程或独立进程均可 |
+
+在一台机器上，权重同步走共享内存或本机回环即可，口径与多机一致。闭环验证按顺序做：单卡 rollout 冒烟（检查轨迹 schema 与 mask）→ 4+4 同步（检查版本切换与 logprob）→ 全链路跑 20 步（检查队列深度与吞吐）→ 注入故障。每一步都只改一个变量，否则出问题时分不清是协议错了还是拓扑错了。
+
+## 用故障注入验证恢复
+
+把故障当成验收用例，而不是等它自己出现。每一条都要有检测方式、预期行为与可量化的通过条件：
+
+| 注入的故障 | 检测 | 预期恢复 | 验收 |
+| --- | --- | --- | --- |
+| 生成中途杀掉一个 rollout worker | 心跳超过 5 秒没有更新 | Controller 把它的 prompt 重新入队，`attempt` 加一，最多 3 次 | 丢失 prompt 为 0，重试次数不超限 |
+| 奖励服务卡住 10 秒 | 客户端 5 秒超时 | 轨迹标记 `verify_timeout` 后丢弃，不进训练批次 | 不把超时记成 0 分 |
+| 训练器在发布后崩溃 | 进程退出事件 | 从最近 checkpoint 恢复，版本号随 checkpoint 持久化并继续单调 | 版本号不回退 |
+| 队列满 60 秒 | 深度告警 | 触发选定背压策略并计数 | 有丢弃计数，无内存溢出 |
+| 权重读取被截断 | 校验和不匹配 | worker 保留旧版本并重试 | 轨迹中不出现混合版本 token |
+| Prompt Sampler 停止 | 队列逐渐排空 | worker 空闲等待而非退出 | 重启后能自动恢复消费 |
+
+<Warning title="五个让“拼起来”变成“拼错”的地方">
+1. **没有版本号或版本号不单调。** 出问题时无法判断一条轨迹来自哪版权重，滞后与离策略修正都失去依据。
+2. **生成中途切换权重。** 一段回答的 token 来自两个策略，logprob 对不上任何模型；比对校验和也救不了。
+3. **队列无上限。** 峰值时内存耗尽；更常见的是队列已经积压十几轮，生产出来的轨迹全部过期。
+4. **把服务故障记成 0 奖励。** 超时、解析失败和真答错混在一起，策略会学到回避工具或回避作答。
+5. **单机验证时用瞬时返回的假奖励服务。** 真实延迟与超时行为没有被测到，上线后才第一次遇到超时风暴。
+</Warning>
+
+系统能跑起来之后，判断一次改动是否真的有效，要靠固定的评估协议、台账与健康规则来支撑。
+
+<Reflection>
+1. 为什么要求 worker 在两批生成之间切换权重，而不是在生成途中热更新？后者会让哪些训练量失真？
+2. 队列满时你会选阻塞、丢最旧还是停采样？各自的代价是什么，哪种更适合你的任务？
+3. 故障注入表里，为什么奖励服务超时的轨迹应该丢弃而不是记 0 分？如果丢弃率长期偏高，你会先改哪一侧？
+</Reflection>
+
+<Exercise title="在 8 卡单机上拼出可恢复的 RL 闭环" level="中级" time="2 小时">
+用本页的组件划分和 `WeightStore` 搭一个最小闭环（rollout 引擎可以是真实推理框架，也可以是本地 HF 生成）：
+1. 用 4 卡训练、4 卡 rollout（2 副本 TP=2），跑 20 步，记录每步的版本号、队列深度与同步耗时；
+2. 给两条队列设上限，分别实现阻塞与丢弃最旧两种背压，比较吞吐与轨迹滞后分布；
+3. 依次注入表中三类故障，记录检测时间、恢复动作与是否出现重复或混合版本样本；
+4. 把一次 14 GB 权重的同步耗时手算与实测对比，说明差值来自哪里。
+</Exercise>
+
+<FurtherReading>
+- [RL Infra 总览](topic:sys.train.rl-infra)：rollout、权重同步与编排。
+- [权重同步](unit:sys.train.rl-infra.weightsync)：异步训练中的版本与传输。
+- [verl: Volcano Engine Reinforcement Learning for LLMs](https://github.com/volcengine/verl)
+- [AReaL](https://github.com/inclusionAI/AReaL)：异步 RL 训练框架。
+- [OpenRLHF](https://github.com/OpenRLHF/OpenRLHF)
+</FurtherReading>

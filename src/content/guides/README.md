@@ -102,6 +102,6 @@ outcomes:
 ## 验证
 
 - `npm run guide:check`：清单、frontmatter、原子与构建页结构。
-- `node scripts/guide-report.mjs --role <role> --strict`：整书质量门禁——逐页长度与组件（Insight / Warning 或 Compare / Reflection / Exercise / FurtherReading）、Term/AtomRef 原子、站内与原子链接，以及该书配置的能力 / 职业主题 / 面试题 / 前沿覆盖；`--write` 生成 `docs/careers/<role>/guide-coverage.md` 与对应 `output/guide-report*.json`。当前支持 `agent-harness-engineer`、`agent-app-engineer`、`agent-infra-engineer`、`pretraining-engineer`、`data-engineer` 与 `posttrain-engineer`。
+- `node scripts/guide-report.mjs --role <role> --strict`：整书质量门禁——逐页长度与组件（Insight / Warning 或 Compare / Reflection / Exercise / FurtherReading）、Term/AtomRef 原子、站内与原子链接，以及该书配置的能力 / 职业主题 / 面试题 / 前沿覆盖；`--write` 生成 `docs/careers/<role>/guide-coverage.md` 与对应 `output/guide-report*.json`。当前支持 `agent-harness-engineer`、`agent-app-engineer`、`agent-infra-engineer`、`pretraining-engineer`、`data-engineer`、`posttrain-engineer` 与 `rl-engineer`。
 - 全书完成后同步更新 `src/data/guides/books.json`、`tests/guides.test.mjs` 的页数与章节断言、`tests/browser.mjs` 的目录/进度读数，并运行 `npm run check && npm run build && npm test && npm run test:browser`。
 - 写完整本书时，用 `guide-plan.md` 式的逆向设计文档记录能力 → 知识 → 页面 → 验收映射，并用 `guide-progress.md` 持久化跨阶段的进度、术语与一致性约定。

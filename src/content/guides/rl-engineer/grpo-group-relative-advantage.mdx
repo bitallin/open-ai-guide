@@ -1,0 +1,106 @@
+---
+title: GRPO：组相对优势与无 Critic 目标
+summary: GRPO 用同一 prompt 的一组回答构造基线，省掉 Critic；方差、零梯度组与奖励尺度问题集中体现在组统计量上。
+updated: 2026-12-30
+atoms:
+  - core.rl.policy-opt.grpo
+  - core.rl.policy-opt
+  - core.rl.rlvr
+outcomes:
+  - 写出 GRPO 目标与组相对优势
+  - 分析组大小、标准差与奖励同质对梯度的影响
+  - 比较 GRPO 与 PPO 在显存、偏差与采样成本上的取舍
+---
+
+<Insight>
+GRPO 用同一 prompt 下 $G$ 条回答的平均奖励作基线、除以组内标准差（本书约定按总体标准差计算）作尺度，从而不训练 Critic。它把 Critic 的显存与优化问题换成了采样成本与组统计量：基线误差随 $G$ 增大按 $1/\sqrt{G}$ 下降，但零方差组没有梯度，除以标准差会按题目方差重排权重，长回答与组大小共同决定梯度质量。
+</Insight>
+
+PPO 在 RLHF 里要同时维护策略、参考、奖励与 Critic 四个模型，其中 Critic 与策略同规模；对 7B 模型，这相当于把训练侧的可训练参数翻倍。DeepSeekMath 提出的 GRPO 换了个思路：不学价值函数，对同一道题采样一组回答，用组内奖励的均值和标准差构造优势。Critic 没了，但每道题必须生成 $G$ 条回答，采样成本与组统计量的质量成为新的核心问题。
+
+在 Mara-R1 的数学 RLVR 里，这种取舍很自然：验证器只给终局 0/1，组内回答共享同一 prompt 前缀，采样可以批量并行；真正要决定的是组多大、标准差怎么除、全对或全错组怎么办。
+
+## 组相对优势与 GRPO 目标
+
+对 prompt $q$，从旧策略 $\pi_{\theta_{\mathrm{old}}}$ 采样 $G$ 条回答 $\{o_i\}_{i=1}^G$，得到奖励 $\{r_i\}$。GRPO 的定义是：
+
+$$ \hat A_i=\frac{r_i-\bar r}{\sigma_r+\epsilon},\quad \bar r=\frac{1}{G}\sum_{i=1}^{G}r_i,\quad \sigma_r=\sqrt{\frac{1}{G}\sum_{i=1}^{G}(r_i-\bar r)^2} $$
+
+这里 $\sigma_r$ 是组内标准差，本书按总体标准差（除以 $G$）计算。原论文只写 $\operatorname{std}$、未规定 ddof；PyTorch 的 `torch.std` 等实现默认样本标准差（除以 $G-1$），两者差 $\sqrt{G/(G-1)}$——用样本标准差时 $\sigma_r$ 更大，优势按 $\sqrt{(G-1)/G}$ 缩小。无论选哪种，训练与评估必须固定并记录。$\sigma_r=0$ 时（全对或全错）$\hat A_i=0$。
+
+目标沿用 PPO 的裁剪形式，并加 KL 到参考策略：
+
+$$ \mathcal{J}_{\mathrm{GRPO}}(\theta)=\mathbb{E}\left[\frac{1}{G}\sum_{i=1}^{G}\frac{1}{|o_i|}\sum_{t=1}^{|o_i|}\left(\min\left(\rho_{i,t}\hat A_i,\ \mathrm{clip}(\rho_{i,t},1-\epsilon,1+\epsilon)\hat A_i\right)-\beta\,\hat D_{\mathrm{KL},i,t}\right)\right] $$
+
+$$ \rho_{i,t}=\frac{\pi_\theta(o_{i,t}\mid q,o_{i,<t})}{\pi_{\theta_{\mathrm{old}}}(o_{i,t}\mid q,o_{i,<t})} $$
+
+其中 $\hat D_{\mathrm{KL}}$ 常用 k3 估计 $\frac{\pi_{\mathrm{ref}}}{\pi_\theta}-1-\log\frac{\pi_{\mathrm{ref}}}{\pi_\theta}$，按 token 平均；不同框架把 KL 放在损失里或作为奖励项，口径要固定。优势 $\hat A_i$ 对整条回答的所有 token 共享：GRPO 没有逐 token 的 $V(s_t)$，信用分配粒度是回答，不是前缀。
+
+## 基线、偏差与方差
+
+无标准差的组均值基线不是随便减的。对一组同分布回答，用 $\tilde A_i=r_i-\bar r$，忽略裁剪时策略梯度估计的期望为：
+
+$$ \mathbb{E}\left[\frac{1}{G}\sum_{i=1}^{G}\tilde A_i\nabla_\theta\log\pi_\theta(o_i\mid q)\right]=\left(1-\frac{1}{G}\right)\nabla_\theta J(\theta) $$
+
+推导只用 $\mathbb{E}[\nabla\log\pi]=0$：组均值包含 $r_i$ 自身，使估计量缩小 $1-1/G$；$G=8$ 时是 $7/8$，方向不变。真正改变优化方向的是除以 $\sigma_r$ 与按 $|o_i|$ 归一化，它们让不同题、不同长度的样本获得不同权重。
+
+基线噪声方面，若奖励是伯努利、正确率 $p$，则 $\mathrm{Var}(\bar r)=p(1-p)/G$。取 $p=0.25$：$G=8$ 时均值标准误约 $0.153$，$G=32$ 时约 $0.077$，$G=64$ 时约 $0.054$。组变大能降基线噪声，但每题生成成本线性增长，固定 token 预算下还能覆盖的不同 prompt 会被 $G$ 稀释。
+
+除以 $\sigma_r$ 的尺度问题：对二值奖励 $\sigma_r=\sqrt{p(1-p)}$，$p=0.5$ 时为 $0.5$；接近全对或全错且方差非零的组 $\sigma_r$ 较小，优势被放大。同样 1 个单位的奖励差，在低方差题上产生更大的梯度权重；难度与奖励尺度通过组统计量进入更新。组内奖励越接近，$\epsilon$ 越关键；$\epsilon$ 只防除零，不能修复噪声被放大。
+
+## 组大小的代价与 PPO 对比
+
+| 维度 | PPO + GAE | GRPO |
+| --- | --- | --- |
+| 额外模型 | Critic，与策略同规模 | 无 |
+| 显存 | 策略、Critic、奖励与参考；两份可训练参数与优化器 | 策略与参考、奖励；省掉 Critic 的权重、梯度与优化器 |
+| 采样 | 通常每 prompt 一条回答，靠多 prompt 提多样性 | 每 prompt $G$ 条，prompt 数被 $G$ 摊薄 |
+| 信用分配 | 用 $V(s_t)$ 与 GAE，可逐前缀 | 组均值基线，整条回答共享优势 |
+| 方差 | Critic 偏差与方差；与 $G$ 无关 | 组均值噪声约 $1/\sqrt{G}$；低方差组被放大 |
+| 适用 | 有中间奖励、长时程、需细粒度信用 | 可验证终局奖励、批量采样便宜 |
+
+系统账本：7B 策略 BF16 权重约 14 GB。PPO 再多一个 7B Critic，权重多 14 GB，而 Critic 还要保存梯度、FP32 主权重与 Adam 一阶、二阶矩，显存增加远大于 14 GB；GRPO 省掉这部分，但 rollout 从每 prompt 1 条变成 $G$ 条，KV cache 与生成时间随回答长度和 $G$ 增长。组大小从 8 提到 64，采样量约 8 倍，均值噪声只降到约 $1/\sqrt{8}$。
+
+有效数据量也常被忽略：固定一次更新的总 token 预算，$G$ 越大，能覆盖的不同 prompt 越少；策略在少数题上精确估计基线，却在更多题上没有采样，训练分布多样性下降。组相对方法适合采样吞吐高、任务可批量验证的场景；长时程、多轮、带过程奖励的任务仍应优先考虑 Critic 或回合级价值。
+
+## 全对、全错与一个数值例
+
+<Example title="三组奖励的优势">
+用总体标准差计算：
+
+- $[1,0,0,0]$：$\bar r=0.25$，$\sigma_r=\sqrt{0.1875}\approx0.433$，优势为 $[1.732,-0.577,-0.577,-0.577]$；
+- $[1,1,0,0]$：$\bar r=0.5$，$\sigma_r=0.5$，优势为 $[1,-1,1,-1]$；
+- $[1,1,1,1]$：$\sigma_r=0$，优势全为 0，这条 prompt 不产生策略梯度。
+
+第一组若改用样本标准差（除以 $G-1$），标准差变成 $0.5$，优势缩放为 $[1.5,-0.5,-0.5,-0.5]$，方向不变而幅度相差约 15%。若一条回答 1000 token、另一条 100 token，按 $1/|o_i|$ 归一后前者每 token 权重是后者的 $1/10$；奖励若与长度相关，这会直接进入梯度。
+</Example>
+
+<Warning title="GRPO 的四个现场陷阱">
+1. **零方差组静默浪费。** 全对或全错组优势为 0，但采样成本已经付掉；日志要记录非零方差组比例与每题正确率分布，必要时动态采样或调整难度，而不是只调大 $G$。
+2. **标准差把低方差噪声放大。** 接近全对的组里 $\sigma_r$ 小，两个回答间微小的奖励差会被放大成单位尺度；如果奖励有噪声，这等于放大噪声。检查奖励来源与组内方差，必要时去掉标准差归一化或改用批次级归一化。
+3. **总体与样本标准差混用。** 除以 $G$ 还是 $G-1$、是否加 $\epsilon$、$G=1$ 怎么处理，都会改变数值；实现要固定并写进实验记录。
+4. **把共享优势当逐 token 信用。** 组基线只依赖 prompt，不依赖前缀；长 CoT 中关键步骤与废话共享同一优势，靠它做细粒度推理信用并不成立，需要过程奖励、Critic 或回合级设计。
+</Warning>
+
+GRPO 之后，变体沿裁剪范围、采样策略、归一化与重要性比率粒度继续改动；这些改动都围绕本页的三个量：组统计量、token 级比率与长度归一化。
+
+<Reflection>
+1. 为什么减去组均值后梯度期望只差 $1-1/G$ 而不是有偏？如果换成留一均值，方差和偏差会怎样变化？
+2. 对二值奖励，$p=0.9$ 与 $p=0.5$ 哪个组的标准化优势更大？这给训练难度分布带来什么后果？
+3. 若把 $G$ 从 8 提到 64，采样成本、基线标准误、有效 prompt 数各自如何变化？给定 token 预算你会怎么选 $G$？
+</Reflection>
+
+<Exercise title="手算 GRPO 组统计与预算" level="中级" time="30 分钟">
+1. 用总体标准差计算 $[1,1,1,0]$ 与 $[1,0,0,0]$ 的均值、标准差与优势，比较两者形状；
+2. 某题正确率 $p=0.2$，分别估算 $G=8,32,64$ 的组均值标准误；
+3. 每次更新预算为 4,096,000 个回答 token，平均每条回答 500 token：$G=8$ 与 $G=32$ 时最多覆盖多少不同 prompt？若要求至少 512 个 prompt，$G$ 的上限是多少？
+4. 列出 GRPO 训练必须监控的 5 个指标与 2 个停止条件。
+</Exercise>
+
+<FurtherReading>
+- [GRPO：组内相对优势与无 critic 目标](unit:core.rl.policy-opt.grpo)：组相对优势、目标与组统计量。
+- [策略优化算法家族](topic:core.rl.policy-opt)：PPO 与组相对方法的谱系。
+- [可验证奖励强化学习](topic:core.rl.rlvr)：终局 0/1 奖励与验证器。
+- [DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models](https://arxiv.org/abs/2402.03300)
+- [DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning](https://arxiv.org/abs/2501.12948)
+</FurtherReading>

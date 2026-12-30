@@ -1,0 +1,180 @@
+---
+title: 从零搭建 Agentic 环境与轨迹收集
+summary: 用最小工具集搭建一个可重置的环境，收集带工具调用与观测的多轮轨迹，并记录足以复现的元数据。
+updated: 2026-12-30
+atoms:
+  - core.rl.agentic.env
+  - core.rl.agentic.rollout
+  - sys.train.rl-infra.orchestration
+outcomes:
+  - 实现一个带工具的多轮环境
+  - 记录并检验轨迹 schema
+  - 复现同一任务的多次 rollout 并比较
+---
+
+<Insight>
+Agentic RL 的最小数据单元不是一问一答，而是一段带工具调用与观测的多轮轨迹。环境只要把 reset 与 step 写干净、每一步都落成可重放的记录，单机上就能复现同一任务的多次 rollout；反过来，轨迹里缺了种子、模板或工具版本，后面的训练归因和故障排查都会断链。
+</Insight>
+
+## reset 与 step：把环境写成可重放的接口
+
+先做一个最小任务：回答一个有确定答案的问题，模型可以调用 `search` 在本地知识库检索、调用 `calc` 做算术、调用 `finish` 提交答案。环境只有两个入口：`reset(seed, task)` 返回第一条用户消息并清空状态；`step(action)` 接收一条工具调用，返回工具观测、奖励、是否结束与是否截断。几条硬规则从第一天就要立住：
+
+- 动作是模型输出的 JSON 文本，**工具报错要变成观测而不是异常**；格式错误、未知工具、计算失败都原样返回给模型，让它可以重试。
+- 终止有两种：模型调用 `finish` 成功提交（terminated），或轮数、token 上限到达（truncated）。两者必须分开记，后者通常是 0 分而不是“失败样本”。
+- 随机性只来自 `seed`。给定同一 seed 与同一任务，工具返回的检索顺序应当完全一致，否则同一任务的多次 rollout 没法比较。
+
+```python
+import ast
+import json
+import operator
+import random
+
+BIN_OPS = {ast.Add: operator.add, ast.Sub: operator.sub,
+           ast.Mult: operator.mul, ast.Div: operator.truediv}
+
+def calc(expr: str) -> float:
+    def ev(node):
+        if isinstance(node, ast.Expression):
+            return ev(node.body)
+        if isinstance(node, ast.Constant) and not isinstance(node.value, bool) and isinstance(node.value, (int, float)):
+            return node.value
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+            value = ev(node.operand)
+            return -value if isinstance(node.op, ast.USub) else value
+        if isinstance(node, ast.BinOp) and type(node.op) in BIN_OPS:
+            return BIN_OPS[type(node.op)](ev(node.left), ev(node.right))
+        raise ValueError("unsupported expression")
+    return ev(ast.parse(expr, mode="eval"))
+
+class OrbitGymEnv:
+    def __init__(self, kb, max_turns=8):
+        self.kb, self.max_turns = kb, max_turns
+
+    def reset(self, seed: int, task: dict) -> dict:
+        self.rng = random.Random(seed)
+        self.task, self.turn = task, 0
+        return {"role": "user", "content": task["question"]}
+
+    def step(self, action: str):
+        self.turn += 1
+        try:
+            call = json.loads(action)
+            if not isinstance(call, dict):
+                raise TypeError
+        except (json.JSONDecodeError, TypeError):
+            return {"role": "tool", "content": "invalid tool call"}, 0.0, False, self.turn >= self.max_turns
+        name = call.get("name")
+        args = call.get("args") if isinstance(call.get("args"), dict) else {}
+        if name == "search":
+            q = str(args.get("q", ""))
+            hits = [r["text"] for r in self.kb if q and q in r["text"]]
+            self.rng.shuffle(hits)
+            obs = json.dumps(hits[:3], ensure_ascii=False)
+        elif name == "calc":
+            try:
+                obs = str(calc(str(args.get("expr", ""))))
+            except Exception:
+                obs = "calc error"
+        elif name == "finish":
+            ok = str(args.get("answer", "")).strip() == str(self.task["answer"])
+            return {"role": "tool", "content": "submitted"}, float(ok), True, False
+        else:
+            obs = "unknown tool: " + str(name)
+        return {"role": "tool", "content": obs}, 0.0, False, self.turn >= self.max_turns
+```
+
+`calc` 用 AST 白名单而不是 `eval`，因为模型生成的表达式是不可信输入；真实环境里工具还要放进独立子进程或容器，限制网络、文件与 CPU 时间。`search` 的随机顺序由 `self.rng` 决定，这既是复现的基础，也提醒你：同一任务做多次 rollout 时应当固定环境 seed，让差异只来自策略采样。
+
+## 轨迹 schema：一次 rollout 要记下什么
+
+一条轨迹就是一次 episode 的完整序列，但光有对话内容不够训练与排查。下面是一份可用的最小 JSON 记录（示意）：
+
+```json
+{
+  "schema": "orbit.traj.v1",
+  "task_id": "calc-0042",
+  "env_version": "orbit-gym@0.3.1",
+  "seed": 1729,
+  "attempt": 0,
+  "model": {"name": "mara-r2", "step": 120, "rev": "abc123"},
+  "sampling": {"temperature": 0.8, "top_p": 0.95, "max_tokens": 512},
+  "turns": [
+    {"role": "user", "content": "What is 17*23?", "loss": false},
+    {"role": "assistant", "content": "{\"name\": \"search\", \"args\": {\"q\": \"17*23\"}}", "loss": true},
+    {"role": "tool", "content": "[\"17*23 = 391\"]", "loss": false},
+    {"role": "assistant", "content": "{\"name\": \"finish\", \"args\": {\"answer\": 391}}", "loss": true}
+  ],
+  "reward": 1.0,
+  "termination": "finish",
+  "tool_latency_ms": [7, 11]
+}
+```
+
+| 字段 | 示例 | 为什么必须记录 |
+| --- | --- | --- |
+| schema / env_version | `orbit.traj.v1` / `orbit-gym@0.3.1` | 下游按版本解析，状态转移逻辑可追溯 |
+| task_id / seed / attempt | `calc-0042` / 1729 / 0 | 重放工具随机性，区分同题不同次采样 |
+| model / sampling | step 120，T=0.8，top-p 0.95 | 归因策略变化与采样参数变化 |
+| turns 与 loss | 角色、内容、逐轮 mask | 重建模型输入，决定哪些 token 参与损失 |
+| token_ids / logprobs | 每个 assistant token 的对数概率 | 计算重要性比率与判断轨迹是否过期 |
+| reward / termination | 1.0 / finish | 监督信号与结束原因分开统计 |
+| tool_latency_ms | 7, 11 | 排查工具慢调用与超时 |
+
+真实记录还要在每个 assistant 轮次里保存 token 级数组与生成时的权重版本。**只有内容没有 logprobs 的轨迹通常只能拿来做 SFT**；要做带重要性比率的策略优化，就得用当时的 checkpoint 与模板重算 logprob，而重算本身的误差正是数值一致性要盯的东西。而且 re-render 聊天模板时一个空格或特殊 token 的差异，就会让同一段文本的 token 化与生成时不同，这一点在数值一致性那一页还会再出现。
+
+## 同一任务的多次 rollout：固定什么、比较什么
+
+要比较同一任务的多次采样，把 `env_version` 与 `seed` 固定，采样参数固定，只让采样随机性变化；否则你分不清差异来自策略、工具随机性还是环境版本。下面是一个示意任务上的四条轨迹：
+
+| rollout | 模型轮次 | 结束方式 | reward | 生成 token |
+| ---: | ---: | --- | ---: | ---: |
+| 1 | 2 | finish | 1 | 210 |
+| 2 | 3 | finish | 0 | 340 |
+| 3 | 1 | max_tokens | 0 | 512 |
+| 4 | 2 | finish | 1 | 190 |
+
+四条里两条通过，通过率 2/4，平均生成 313 token。但这是同一道题的四次采样，不能当成模型能力——它只说明这道题有方差，以及“越早结束的轨迹越短”。把同一份记录按题目聚合，才能得到题级通过率；把 `termination` 分组，才能区分“不会做”（finish 但答错）和“没做完”（截断）。如果 `max_tokens` 截断占比很高，先检查工具输出是否太长或循环调用，而不是直接加大上限。
+
+## 多轮轨迹的 mask 与回合级信用
+
+把轨迹变成训练样本时，只有 assistant 轮次参与损失，用户消息与工具观测只作为条件。对终局给二值奖励的任务，最简单的做法是把最终奖励 $r$ 赋给每个 assistant token：
+
+$$ \hat A_t = r - b, \qquad b = \frac{1}{K}\sum_{k=1}^{K} r_k $$
+
+其中基线 $b$ 来自同题 $K$ 次 rollout 的均值。这是回合级信用：哪一步该负责，交给回合级优势或过程奖励去细分。更长的轨迹可以按轮返回信号 $R_k$，再在轮内 token 上平均后回溯。mask 的正确性要能直接检查：把 token 序列与 `loss` 数组对齐，确认工具返回的 token 全为 0、生成边界上的角色标记位置正确、截断样本的尾部 token 仍被纳入。模型写错的工具调用语法仍应参与损失——那正是要学的错误。
+
+## 常见失败与检查清单
+
+<Warning title="六个让 Agentic 轨迹失去价值的错误">
+1. **工具异常直接抛出。** worker 崩溃、整批丢失；正确做法是把错误转成 observation 并带 reason 码。
+2. **工具副作用不可重置。** 写文件、发请求、改数据库没有隔离时，下一次 reset 恢复不到干净状态，轨迹之间相互污染。
+3. **把观测 token 算进损失。** 工具返回的结果如果 `loss` 为 true，模型会学着生成观测文本而不是调用工具。
+4. **只存最终答案。** 没有每轮动作与观测，就无法重放、无法做回合级信用分配，也无法定位是哪一步用错了工具。
+5. **多次 rollout 共享可变全局状态。** 缓存、随机数生成器或临时目录共享，会让复现结果随并发顺序变化。
+6. **把截断当答错且不记原因。** 训练信号被污染，还会掩盖工具慢、循环调用这类系统问题。
+</Warning>
+
+轨迹攒够之后，单进程的采集循环该扩成训练、采样、奖励与权重同步的流水线；下一步是把这些部件拼在一台多卡节点上，验证版本、队列与恢复。
+
+<Reflection>
+1. 为什么工具调用失败应该作为观测返回，而不是让环境抛异常？两种做法对训练信号分别有什么影响？
+2. 如果同一任务的五次 rollout 都用不同环境 seed，你还能比较策略差异吗？要在实验报告里怎么写清楚？
+3. 一条轨迹的 `loss` 在哪些位置应为 true？工具调用的 JSON 本身该不该训练？
+</Reflection>
+
+<Exercise title="搭一个可重置的工具环境并收集二十条轨迹" level="初级" time="60 分钟">
+用上面的最小环境（或自选一个双工具任务）：
+1. 补全 `search` 与 `calc`，并用同一个 `task_id`、同一个 seed 采 8 次 rollout，记录每轮动作、观测与结束方式；
+2. 按本页 schema 落盘，写一个校验器检查必填字段、turn 内角色顺序与 `loss` 是否只在 assistant 轮次为真；
+3. 统计通过率、平均轮次、截断比例与平均生成 token，并指出方差最大的一项；
+4. 故意构造一次非法 JSON 与一次未知工具调用，确认环境返回观测而非崩溃。
+</Exercise>
+
+<FurtherReading>
+- [Agentic 环境](unit:core.rl.agentic.env)：环境接口、状态与可复现性。
+- [Agentic 轨迹与 rollout](unit:core.rl.agentic.rollout)：多轮采样与轨迹数据流。
+- [Gymnasium Documentation](https://gymnasium.farama.org/)
+- [ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629)
+- [τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains](https://arxiv.org/abs/2406.12045)
+</FurtherReading>

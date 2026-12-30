@@ -1,0 +1,118 @@
+---
+title: 并行、显存、低精度与数值一致性
+summary: RL 同时跑训练与推理，两个栈的精度、内核与并行方式不同；logprob 不一致会把正确轨迹标成离策略，进而破坏更新。
+updated: 2026-12-30
+atoms:
+  - sys.train.memory
+  - sys.hw.precision
+  - sys.train.parallel
+  - sys.train.moe
+outcomes:
+  - 估算训练与推理阶段的显存与并行需求
+  - 解释低精度下 logprob 与梯度偏差
+  - 建立训练—推理数值一致性检查
+---
+
+<Insight>
+RL 同时在跑两个栈：训练栈用 FSDP、TP、PP 与一套内核做前向反向，推理栈用 TP 与 KV 缓存做自回归采样。两边的显存账本与并行切法不同，同一个策略算出的 logprob 也会有微小差异；不先估算清楚，再用一致性检查把差异压在可解释范围内，正确轨迹就会被标成离策略，裁剪与 KL 会把梯度带偏。
+</Insight>
+
+## 两个栈的显存账本
+
+训练栈的显存由优化器状态主导，推理栈由权重与 KV 缓存主导。以 32B dense 模型、BF16 为例，两边按不同的单位算账：
+
+| 项目 | 计算 | 结果 |
+| --- | --- | ---: |
+| 训练静态（权重+梯度+FP32 主权重+Adam 两阶矩） | $16\,\text{B}\times 32\times10^9$ | 512 GB |
+| FSDP-16 每卡静态 | $512/16$ | 32 GB |
+| 参考模型共置时每卡 | $64/16$ | 4 GB |
+| Rollout 权重，TP=4 每卡 | $64/4$ | 16 GB |
+| KV 每 token，整模型 | $2\times64\times8\times128\times2$ | 256 KiB |
+| KV 每 token，TP=4 每卡 | $256/4$ | 64 KiB |
+| 60 GiB 可容纳 token | $60\,\text{GiB}/64\,\text{KiB}$ | 约 983k |
+| 32k 长轨迹并发 | $983\text{k}/32\text{k}$ | 约 30 条 |
+
+KV 的公式是
+
+$$ M_{KV} = 2 \times L \times \frac{n_{kv}}{n_{tp}} \times d_h \times b \times s $$
+
+其中 $L=64$ 层、$n_{kv}=8$ 个 KV 头（GQA）、$d_h=128$、每元素 $b=2$ 字节、序列长度 $s$。TP=4 时每卡只存四分之一的 KV 头，所以每卡每 token 是 64 KiB；留下 60 GiB 给 KV，就能放约 98 万个 token，按 32k 一条算约 30 条并发。注意这只是容量上限，prefill 峰值、分页管理与调度抖动都会把可用并发压低；训练侧的激活与 logits 也必须在最长序列上实测，不能用稳态平均值代替峰值。
+
+## 低精度下 logprob 差在哪里
+
+一个 token 的对数概率是
+
+$$ \log \pi(y_t \mid s_t) = z_{y_t} - \log \sum_{j=1}^{V} e^{z_j} $$
+
+策略优化里的比率是 $\rho_t = \exp(\log\pi_\theta - \log\pi_{\text{old}})$。rollout 引擎算出的 `old_logp` 与训练栈重算的 `logp` 如果相差 $\delta_t$，比率就变成 $e^{\delta_t}$，一阶近似下偏差就是 $\delta_t$ 本身。来源可以分成四类：
+
+- **精度与内核不同。** 训练用 BF16 的融合线性层与未融合的 softmax，推理用另一套内核；更激进的做法把 KV 缓存或部分 GEMM 换成 FP8。表示误差与舍入方式不同，logits 就差一点。
+- **并行布局不同。** 词表并行时，softmax 分母的归约顺序随 TP 度数变化；训练是 FSDP 加 TP，推理是另一个 TP，同一个权重也能算出不同的 logprob。MoE 更麻烦：训练用 EP 切专家，推理引擎的专家布局、路由内核与 top-k 平局处理都可能不同，个别 token 的 logits 会跳变。
+- **批处理与长序列。** padding、序列打包与分块大小改变了矩阵乘的累加顺序；KV 量化误差还会随序列位置累积，长轨迹尾部更容易偏。
+- **行为分布不一致。** 采样用了温度 $T$ 或 top-p，行为分布就不再是未修改的 $\pi_\theta$。要么训练时保持 $T=1$，要么用生成时的同一分布计算 `old_logp`，并保证比率与 KL 都按这个分布解释。
+
+量级上（示意，以自己栈的实测为准）：同权重同内核重算约 $10^{-4}$ 以下；训练 BF16 对推理 BF16、内核或 TP 不同，每 token 约 $10^{-3}$ 到 $10^{-2}$；FP8 KV 可到 $10^{-2}$ 以上并随长度增长；模板或 tokenizer 不一致会到 $0.1$ 以上。逐 token 的 $10^{-3}$ 看起来很小，但若某条实现把整条序列的对数概率差直接相加而不按长度平均，1024 个 token 就是约 1 nat，序列比率变成约 2.7，足以让整条正确轨迹被裁掉。
+
+## 一致性检查：静态对齐、在线监控与变更门禁
+
+把这套问题变成一个可执行的验收流程，分三步。第一步是静态对齐：同一个 checkpoint、同一批代表性序列（覆盖长短与不同 token 类型），分别用训练栈与推理栈前向，逐 token 比较对数概率：
+
+```python
+import torch
+
+@torch.no_grad()
+def logprob_parity(train_logits, roll_logits, tokens, mask):
+    def gather(logits):
+        lp = torch.log_softmax(logits.float(), dim=-1)
+        return lp.gather(-1, tokens.unsqueeze(-1)).squeeze(-1)
+    delta = gather(train_logits) - gather(roll_logits)
+    delta = delta[mask.bool()]
+    ratio = delta.exp()
+    return {
+        "mean_abs": delta.abs().mean().item(),
+        "p99_abs": delta.abs().quantile(0.99).item(),
+        "max_abs": delta.abs().max().item(),
+        "frac_gt_0.01": (delta.abs() > 0.01).float().mean().item(),
+        "ratio_mean": ratio.mean().item(),
+        "ratio_p99": ratio.quantile(0.99).item(),
+    }
+```
+
+`mean_abs` 看系统偏差，`p99_abs` 与 `ratio_p99` 看尾部尖峰，`ratio_mean` 明显偏离 1 往往说明某个精度或布局引入了一致方向的偏差。第二步是在线监控：每步记录 `ratio_mean`、`ratio_p99` 与裁剪比例，和静态对齐的基线对照；没有权重滞后时比率分布应当接近基线，突然变宽就是引擎或模板变了。第三步是变更门禁：推理引擎升级、内核开关、FP8、TP 或 EP 布局、模板与 tokenizer 的任何改动，都要重跑静态对齐并写死验收线，例如平均绝对差低于 $5\times10^{-3}$、p99 低于 $0.05$（示意，按任务标定）；超过阈值就不放量。
+
+## 并行、MoE 与重算的边界
+
+训练与推理的并行度不必相同：训练常用 FSDP 切优化器状态，推理用 TP 切权重与 KV。权重同步时要做一次布局转换，FSDP 的分片要先聚合成目标 TP 分片再写入，任何漏片都会让部分层停留在旧版本上；发布后做分片校验和、再让引擎在小样本上跑一遍对齐，是最省事的防线。模型换成 MoE 时，还要多查一项专家路由一致率：同一批 token 在两个栈上选出的 top-k 专家集合有多大比例一致，若这个比例已经很低，logprob 的差异就不再是精度问题，而是两套路由实现的分歧。
+
+另一个常被拿来“修”不一致的做法，是在训练栈里重算 rollout 的 logprob 当作 `old_logp`。这可以消除引擎数值差异，但前提是你明确把它当作旧策略的分布，并且采样时的温度与截断确实对应这个分布；否则只是把分布不一致藏了起来，还额外多付一次前向。更稳妥的顺序是：先保证 rollout 与训练在未量化、同模板、同行为分布下对齐，再逐项打开优化，每开一项就看一次 parity。
+
+<Warning title="五个让数值一致性失守的做法">
+1. **只在开发的 TP=1 环境做对齐。** 上线换成 TP=8 或不同 EP 布局，归约顺序与专家切分都变了，对齐数字作废。
+2. **用 FP8 KV 当作免费加速。** 先量 parity 与裁剪比例，再决定能否接受；长序列的尾部误差最容易被平均值掩盖。
+3. **在 BF16 里做大词表的 softmax。** 至少把 `log_softmax` 与 gather 放在 FP32 里做，否则下溢与舍入会在长尾 token 上放大。
+4. **只看平均 KL。** 均值正常时，p99 比率的尖峰已经足以让不少 token 被裁剪；尾部指标要单独盯。
+5. **重算 logprob 却不检查行为分布。** 训练栈重算、温度或 top-p 不一致时，`old_logp` 和采样分布不是同一个东西，离策略修正失去意义。
+</Warning>
+
+一致性检查守住了梯度对应的分布，接下来的问题是 rollout 这条数据生产线的吞吐与单位成本如何建模。
+
+<Reflection>
+1. 32B 模型把 KV 从 BF16 换成 FP8，每卡可容纳的 token 翻倍，但 logprob 会变差。你用什么实验判断这个交换值不值？
+2. 为什么词表并行会改变 logprob？把 TP 从 4 改成 8 后，哪些检查必须重跑？
+3. 如果 `ratio_mean` 在第一步训练就偏离 1 达 1%，你会按什么顺序排查模板、精度、并行与权重同步？
+</Reflection>
+
+<Exercise title="做一次 32B 的显存估算与 logprob 对齐" level="高级" time="90 分钟">
+1. 用本页公式估算 32B 模型在 16 卡训练、TP=4 rollout（8 卡）下的每卡静态显存与 KV 容量，并给出 16k 序列的并发上限；
+2. 实现 `logprob_parity`，在同一 checkpoint 上比较训练栈与推理栈在 200 条序列上的 logprob，报告全部六项指标；
+3. 依次打开 FP8 KV、改变 TP、修改模板，各测一次，记录指标变化并判断哪一个超出可接受范围；
+4. 写出你的验收线，以及在训练监控面板上会设置的三个告警。
+</Exercise>
+
+<FurtherReading>
+- [低精度数值](topic:sys.hw.precision)：BF16、FP8 与归约精度。
+- [并行策略](topic:sys.train.parallel)：DP、TP、PP、SP 与 EP。
+- [Mixed Precision Training](https://arxiv.org/abs/1710.03740)
+- [FP8 Formats for Deep Learning](https://arxiv.org/abs/2209.05433)
+- [vLLM](https://github.com/vllm-project/vllm)：推理引擎与 KV 缓存实现。
+</FurtherReading>

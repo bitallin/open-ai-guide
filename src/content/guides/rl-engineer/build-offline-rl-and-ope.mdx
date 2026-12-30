@@ -1,0 +1,148 @@
+---
+title: 从零实现离线 RL 与 OPE
+summary: 在固定日志上实现行为克隆、保守 Q 学习与 IPS/双重稳健评估，观察外推误差与支持度限制如何决定离线结果。
+updated: 2026-12-30
+atoms:
+  - core.rl.offline.value
+  - core.rl.offline.ope
+  - core.rl.offline.problem
+outcomes:
+  - 实现 BC、CQL 或 IQL 并比较
+  - 实现 IPS/SNIPS/DR 并估计置信区间
+  - 说明离线结果为何必须辅以在线小流量验证
+---
+
+<Insight>
+离线 RL 的天花板和地板都由支持度决定：日志没覆盖的状态动作对，Q 函数只能靠外推，学得越激进错得越远；行为克隆把风险压在行为策略之内，CQL 或 IQL 用保守性换取利用奖励信息。评估端同样如此，IPS 的权重方差与有效样本量比点估计更能说明结论值不值得信，而最终证据仍要来自一小股在线流量。
+</Insight>
+
+## 固定日志能回答与不能回答的问题
+
+离线问题设定很干净：给定由行为策略 $\pi_b$ 采集的日志 $\mathcal{D}=\{(s_i,a_i,r_i)\}_{i=1}^{n}$，不能与环境交互，要学一个目标策略 $\pi_e$，并估计它的期望回报 $V(\pi_e)$。这其实是两个不同的问题，方法也不同：
+
+- **学策略**：BC、CQL、IQL 都在问“怎样从日志里构造一个好策略”。它们的区别在于是否查询数据分布之外的动作价值。
+- **估价值**：OPE 问“如果线上部署 $\pi_e$，值大约是多少”。它不改变策略，只做加权或模型修正。
+
+第一个问题容易“离线学得很好、上线很糟”，第二个问题容易“估得很准，但只对日志覆盖的那部分准”。两者共同的上限是支持度：若 $\pi_e$ 把概率放在日志里从未出现的动作上，没有任何离线方法能告诉你那个动作的奖励。两个目标函数分别把这两种思路写开：
+
+$$ \mathcal{L}_{\text{BC}} = -\mathbb{E}_{(s,a)\sim\mathcal{D}}\big[\log\pi_\theta(a\mid s)\big] $$
+
+$$ \mathcal{L}_{\text{CQL}} = \mathbb{E}_{s\sim\mathcal{D}}\Big[\alpha\big(\log\sum_{a}\exp Q_\phi(s,a) - \mathbb{E}_{a\sim\pi_b}\big[Q_\phi(s,a)\big]\big)\Big] + \mathcal{L}_{\text{TD}} $$
+
+## BC 与 CQL：两种利用日志的方式
+
+行为克隆把日志当监督数据，直接最大化日志动作的对数概率。它稳定、便宜，在行为策略有覆盖的状态上不差于行为策略；代价是学到的是行为策略的“平均”，很难超过数据质量。CQL 则学 Q 函数，但在标准 TD 误差之外加一项保守惩罚：对所有动作叠加 $\log\sum_a\exp Q$，再减去日志动作的 Q，从而压低数据没见过的动作的价值，让策略不会追着外推出来的高 Q 走。IQL 走第三条路：完全不查询未出现在日志里的动作，用期望分位回归拟合 $V$，再以优势加权的监督损失学策略。
+
+```python
+import torch
+import torch.nn.functional as F
+
+def bc_loss(logits, actions):
+    return F.cross_entropy(logits, actions)
+
+def cql_loss(q, batch, gamma=0.99, alpha=1.0):
+    s, a, r, s2, done = batch
+    q_sa = q(s).gather(1, a[:, None]).squeeze(1)
+    with torch.no_grad():
+        next_v = q(s2).max(dim=1).values * (1.0 - done)
+        target = r + gamma * next_v
+    td = F.mse_loss(q_sa, target)
+    # 单样本近似：用日志动作的 q_sa 代替 E_{a~pi_b}[Q]
+    conservative = (torch.logsumexp(q(s), dim=1) - q_sa).mean()
+    return td + alpha * conservative
+```
+
+这是最小演示，有两处简化要说明：保守项用日志动作的单个 `q_sa` 近似 $\mathbb{E}_{a\sim\pi_b}[Q]$，方差较大；TD 目标直接用在线 `q(s2)` 而未用目标网络，离线训练更容易自举发散。生产实现应使用目标网络、按策略采多动作或混合数据集动作估计保守项，并单独记录日志动作与外推动作的 Q 差距。
+
+`alpha` 是这套实现里最需要盯的数：太小，Q 对没见过的动作外推、策略会去追；太大，Q 被整体压低，学到的策略退化成日志里动作的权重倾斜。实践上先用较小 `alpha` 跑基线，同时画出日志动作 Q 值与数据外动作 Q 值的分布，如果两者的差距持续扩大，说明惩罚没有压住外推。BC、CQL、IQL 的取舍可以压成一张表：
+
+| 方法 | 学什么 | 遇到数据外动作 | 主要优点 | 主要代价 |
+| --- | --- | --- | --- | --- |
+| BC | 直接拟合 $\pi_b$ 的行为 | 从不查询 | 稳定，有行为策略作下限 | 上限受数据质量限制 |
+| CQL | Q 函数加保守惩罚 | 压低其 Q 值 | 可利用奖励信号超越行为 | 对 $\alpha$ 与网络容量敏感 |
+| IQL | $V$、$Q$ 只在日志动作上拟合 | 不查询 | 实现简单、训练稳定 | 上限依赖数据覆盖与加权方式 |
+
+## OPE：IPS、SNIPS 与双重稳健
+
+有了日志里的行为策略概率，就能给目标策略定价。最直接的是逆概率加权：
+
+$$ \hat V_{\text{IPS}} = \frac{1}{n}\sum_{i=1}^{n} w_i r_i, \qquad w_i = \frac{\pi_e(a_i\mid s_i)}{\pi_b(a_i\mid s_i)} $$
+
+$$ \hat V_{\text{SNIPS}} = \frac{\sum_i w_i r_i}{\sum_i w_i}, \qquad \text{ESS} = \frac{(\sum_i w_i)^2}{\sum_i w_i^2} $$
+
+$$ \hat V_{\text{DR}} = \frac{1}{n}\sum_{i=1}^{n}\Big[\hat V(s_i) + w_i\big(r_i - \hat Q(s_i,a_i)\big)\Big], \qquad \hat V(s) = \sum_{a}\pi_e(a\mid s)\hat Q(s,a) $$
+
+IPS 无偏但方差大，权重一重就抖；SNIPS 把权重归一化，牺牲一点偏差换稳定性；双重稳健在模型价值 $\hat V(s)$ 之上，用权重修正模型的残差，只要 $\hat Q$ 大致靠谱或权重方差不大，二者有一项好就能撑住。不管用哪种，都要同时报告有效样本量 ESS 与置信区间：
+
+```python
+import numpy as np
+
+def ope(s, a, r, pi_e, pi_b, q, n_boot=2000, seed=0):
+    # s: (N,), a: (N,), r: (N,), pi_e/pi_b/q: (N, A)
+    n = len(r)
+    rows = np.arange(n)
+    w = pi_e[rows, a] / pi_b[rows, a]
+    v_model = (pi_e * q).sum(axis=1)
+    dr_terms = v_model + w * (r - q[rows, a])
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, n, size=(n_boot, n))
+    lo, hi = np.quantile(dr_terms[idx].mean(axis=1), [0.025, 0.975])
+    return {
+        "ips": float((w * r).mean()),
+        "snips": float((w * r).sum() / w.sum()),
+        "dr": float(dr_terms.mean()),
+        "dr_ci": (float(lo), float(hi)),
+        "ess": float(w.sum() ** 2 / (w ** 2).sum()),
+    }
+```
+
+## 一个四行日志的手算
+
+把上下文压成一行，动作只有 A、B，行为策略各取 0.5；目标策略 $\pi_e=(0.9,0.1)$；日志四条为 (A,1)、(A,1)、(A,0)、(B,0)，由日志估出 $Q(A)=2/3$、$Q(B)=0$。把日志估出的 $\hat Q$ 当作模型时，目标值是 $0.9\times\frac{2}{3}=0.6$：
+
+| 估计器 | 手算 | 结果 |
+| --- | --- | ---: |
+| IPS | $(1.8+1.8+0+0)/4$ | 0.900 |
+| SNIPS | $3.6/(1.8+1.8+1.8+0.2)$ | 0.643 |
+| DR | $\frac{1}{4}(4\times0.6+0.6+0.6-1.2+0)$ | 0.600 |
+| ESS | $5.6^2/(1.8^2\times3+0.2^2)$ | 3.21 |
+
+四个数的关系很有代表性：IPS 因为 $w=1.8$ 被两个成功样本拉高到 0.9；SNIPS 把 0.9 拉回 0.643，但仍高于真值；DR 用模型价值打底、权重只修正残差，结果正好落在 0.6。ESS 只有 3.21，而样本数是 4，说明真正“有效”的样本只有三个出头，任何点估计都要配上很宽的区间。
+
+## 支持度、外推误差与小流量验证
+
+日志永远只覆盖行为策略走过的路。一个状态如果只出现动作 A，CQL 的保守项可以把 B 的 Q 压低，但压得准不准没有保证；如果遇到更长的时程，TD 目标里的 $\max_a Q(s',a)$ 会反复把外推误差传给前面。支持度检查因此要写进报告：目标策略在日志里出现过的动作上的概率质量占比、$w_i$ 的最大值与高分位、ESS 与 $n$ 的比值、以及在已分配动作上的 Q 与日志回报的残差。ESS 低于样本数的三分之一时，我会把它视为“数据不足以支持这个目标策略”，而不是继续调 $\pi_e$ 的权重。
+
+离线结果还必须辅以在线小流量验证，因为 OPE 依赖四条日志自身无法检验的假设：行为策略概率记录准确、奖励只通过观测到的状态动作产生（无未观测混杂）、平稳性（行为策略与奖励函数不随部署漂移）、以及目标策略不把概率放到日志没有覆盖的动作上。做法是把 OPE 当筛选器：先在离线日志上比较若干候选策略并留出置信区间，再把 1% 到 5% 的流量切给胜出者，预先写死指标与决策规则，比较在线区间是否落在离线预测区间内。若离线估计落在在线区间之外，先查记录概率与混杂，而不是宣布“OPE 不行”。
+
+<Warning title="五个让离线结论失效的做法">
+1. **没有记录行为概率或记录的是名义值。** IPS 的权重立刻失真；没有真实 $\pi_b$ 时，IPS 和 DR 的数字都不能信。
+2. **把 Q 的外推当知识。** 目标策略若把动作分到日志里没出现过的动作上，无论 CQL 还是 IQL 都无法给出可信估值。
+3. **ESS 很低仍只报点估计。** 有效样本量只剩十几时，置信区间会宽到无法决策；应先减少目标策略与行为策略的差距或补数据。
+4. **同一份日志既调模型又做最终 OPE。** 反复挑选会让估计对这份日志过拟合，看起来最优的策略在线上常常更差。
+5. **忽略时间漂移。** 上周的日志不等于本周的环境；行为策略、奖励定义或用户分布变了，旧估计就会系统性偏移。
+</Warning>
+
+离线与 OPE 的瓶颈是数据覆盖；当任务变成多轮交互与工具调用，数据不再是一条条日志，而是一段段在可重置环境里采出来的轨迹，环境接口本身就成了下一个要搭的部件。
+
+<Reflection>
+1. 为什么 BC 在日志覆盖的状态上不会差于行为策略？这个结论在函数逼近和有限样本下还成立吗？
+2. 上面的四行例子里 SNIPS 比 IPS 更接近真值，什么情况下 SNIPS 反而更差？ESS 在这里起到了什么作用？
+3. 如果离线 OPE 的置信区间很窄但落在在线置信区间之外，你会先怀疑日志的哪条假设？怎么设计一次小流量实验来区分？
+</Reflection>
+
+<Exercise title="在固定日志上比较 BC、CQL 与 OPE" level="中级" time="90 分钟">
+找一个带日志行为概率的离散动作任务（如小型网格世界或带倾向分的推荐日志），固定日志不再采样：
+1. 分别实现 BC 与 CQL，画出训练过程中日志动作 Q 与数据外动作 Q 的差距；
+2. 实现 IPS、SNIPS 与 DR，报告目标策略价值、ESS、$w$ 的分位数与 bootstrap 置信区间；
+3. 构造一个把动作质量挪到未记录动作上的“贪心策略”，观察三种估计器的分歧；
+4. 设计一个 2% 流量的小规模在线验证方案，写出你会比较的指标与停止条件。
+</Exercise>
+
+<FurtherReading>
+- [离线 RL 的问题与支持度](unit:core.rl.offline.problem)：分布偏移、外推误差与基本设定。
+- [离策略评估](unit:core.rl.offline.ope)：IPS、SNIPS 与双重稳健。
+- [Conservative Q-Learning for Offline Reinforcement Learning](https://arxiv.org/abs/2006.04779)
+- [Offline Reinforcement Learning with Implicit Q-Learning](https://arxiv.org/abs/2110.06169)
+- [Doubly Robust Off-policy Value Evaluation for Reinforcement Learning](https://arxiv.org/abs/1511.03722)
+</FurtherReading>

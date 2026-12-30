@@ -1,0 +1,153 @@
+---
+title: 轨迹数据、环境与可复现基础
+summary: RL 的数据不是静态语料，而是带动作、观测、奖励与版本信息的交互轨迹；环境接口与数据结构决定了这些轨迹能否被复用与审计。
+updated: 2026-12-30
+atoms:
+  - sys.train.rl-infra
+  - core.rl.agentic
+  - sys.train.data
+outcomes:
+  - 定义一条轨迹必须记录的字段与版本信息
+  - 解释 on-policy 数据与离线数据在存储上的区别
+  - 说出环境、任务与轨迹三者的契约关系
+---
+
+<Insight>
+RL 的数据不是静态文本，而是可回放的交互证据：谁给了观测、策略做了什么动作、得到什么奖励、由哪个版本产生。缺字段的轨迹还能做统计，却无法训练、复算，也无法在出问题时分清责任在策略、环境还是验证器。
+</Insight>
+
+## 一条轨迹里必须有什么
+
+静态语料只关心内容和质量分；RL 轨迹还要回答“这条数据是怎么来的”。按用途把字段分成五组：
+
+| 字段组 | 至少包含 | 用途 | 缺失后的症状 |
+| --- | --- | --- | --- |
+| 身份 | trajectory_id、task_id、task_version | 去重、关联与重放 | 无法定位、可能重复训练 |
+| 生产者版本 | 策略步数、权重哈希、tokenizer 与模板版本 | 判断滞后与 token 对齐 | 旧数据被当成新策略数据 |
+| 采样契约 | 温度、top-p、top-k、种子、最大长度、停止原因 | 复现分布与截断 | 分布漂移无法解释 |
+| 交互步骤 | 观测、动作、动作区间与掩码、逐 token logprob、工具调用与返回 | 训练、信用分配与审计 | 比率无法重算，坏样本无法归因 |
+| 结果与来源 | 奖励分解、验证器版本、环境镜像 digest、耗时与错误 | 奖励审计与复现 | 奖励回退时只能猜测 |
+
+一条多轮工具调用的轨迹可以简化成下面的示意 JSON（真实系统还应加签名或内容哈希）：
+
+```json
+{
+  "trajectory_id": "mara-r2-20261230-000123",
+  "task_id": "orbit-swe-0042",
+  "task_version": 3,
+  "env_version": "sha256:9f2c...",
+  "policy": {"step": 1200, "weight_sha256": "ab12...", "tokenizer": "atlas-v3", "template_hash": "71ce..."},
+  "sampling": {"temperature": 1.0, "top_p": 0.95, "seed": 42, "max_tokens": 4096},
+  "steps": [
+    {"turn": 0, "observation": "tests failed: test_empty", "action": "read_file('src/sort.py')",
+     "action_tokens": 17, "action_spans": [[2, 19]], "logprob_sum": -18.42},
+    {"turn": 1, "observation": "def sort_records(items): ...", "action": "edit_file(...)",
+     "action_tokens": 64, "action_spans": [[0, 64]], "logprob_sum": -71.3}
+  ],
+  "reward": {"total": 1.0, "components": {"correctness": 1.0, "format": 0.0}, "verifier_version": "v5"},
+  "termination": {"reason": "done", "truncated": false},
+  "timing_ms": {"rollout": 18420, "env": 920, "verify": 310}
+}
+```
+
+其中 `action_spans` 标出哪些 token 属于策略动作、哪些是观测；多轮场景中工具返回可能穿插在任意位置，不能靠“最后一段都是回答”的隐式约定。逐 token logprob 通常单独存为数组，轨迹里只放索引与摘要。容量上，8192 条轨迹、每条 512 个动作 token、FP32 存 logprob，约 $8192\times 512\times 4\approx 16.8$ MB 一轮；若把 4096 token 的完整上下文也逐 token 存下来，则约 134 MB，工具观测与多轮内容往往再占更大头。
+
+## on-policy、离线数据与存储口径
+
+on-policy 与离线数据的区别不在格式，而在它与当前策略的关系。on-policy 数据由当前策略或最近几步的旧策略生成，训练时用 $\pi_{\text{old}}$ 的 logprob 算重要性比率；离线数据来自固定的行为策略 $\pi_b$，可能已经离开当前策略很远。二者的存储要求不同：
+
+| 维度 | on-policy 训练缓冲 | 离线数据集 / 回放池 |
+| --- | --- | --- |
+| 生产者 | 当前或近几步策略 | 任意行为策略、历史系统或人工 |
+| 必需字段 | 逐 token logprob、策略步数与权重哈希 | 行为策略标识、动作概率或 propensity、采集时间 |
+| 新鲜度 | 设年龄上限或 TTL，过期丢弃或降权 | 长期保存，必须记录采集时间与版本 |
+| 修正方式 | PPO 比率与裁剪 | 重要性采样、双重稳健、保守离线 RL 或行为克隆 |
+| 存储形态 | 短期大数组，字段全、写入快 | 压缩归档，表结构稳定、可追加重打分 |
+
+行为策略的 logprob 没存下来，离策略修正便无从谈起。重要性比率
+
+$$ \rho_{1:T} = \prod_{t=1}^{T}\frac{\pi_\theta(a_t\mid s_t)}{\pi_b(a_t\mid s_t)} $$
+
+在长轨迹上方差随长度指数增长，截断、token 级比率或保守方法都需要知道 $\pi_b$。on-policy 数据也不会永久 on-policy：几次更新后它自然变成离策略数据，必须携带策略步数或按年龄淘汰。把“今天采的”默认当作“当前策略的”，是异步系统常见的静默错误。
+
+## 环境、任务与轨迹的三方契约
+
+<AtomRef id="core.rl.agentic" /> 的多轮环境通常遵循 Gymnasium 式接口：`reset(seed)` 返回初始观测与信息，`step(action)` 返回观测、奖励、`terminated`、`truncated` 与 `info`。任务定义“什么算成功以及谁来判分”，环境定义“动作如何改变状态以及模型看到什么”，轨迹记录“实际发生了什么以及各组件版本”。三者缺一不可：
+
+| 契约 | 负责回答 | 典型字段 | 典型失配 |
+| --- | --- | --- | --- |
+| 任务 | 目标、初始条件、验收标准 | task_id、版本、验证器版本、资源限制 | 任务改了而轨迹仍按旧奖励标注 |
+| 环境 | 动作空间、状态转移、观测渲染 | action schema、reset/step、镜像 digest、超时 | 观测格式变更，旧策略输入分布外 |
+| 轨迹 | 实际交互、版本与证据 | 动作掩码、logprob、奖励分解、终止原因 | 缺版本，无法复算或归因 |
+
+`terminated` 与 `truncated` 必须分开：前者是任务真正结束，后者只是步数、时间或资源上限触发的截断。若把超时截断记成终止，价值目标会把“没做完”当成“已失败”，信用分配与 bootstrap 都会错；若把失败记成截断，训练器可能对失败状态自举，把失败当成仍有价值。终止原因必须入库，训练器才能决定对截断位置自举还是丢弃。
+
+可复现性分三层：**逐位复现**要求相同硬件、内核、精度与并行顺序，在 RL 中几乎不可得；**分布复现**要求相同任务、种子与模型在容差内给出相同奖励与 logprob；**语义复现**只要求落在同一统计区间。工程上通常追求第二层：固定任务版本、环境镜像、tokenizer、模板、采样参数与权重哈希，记录工具返回，并在回放时检查奖励一致率与 logprob 偏差（示意：奖励一致率 99% 以上，logprob p99 偏差不超过 0.05）。
+
+## 回放与审计
+
+```python
+# Replay check: deterministic env given task/env version and seed
+def replay_check(traj, make_env, tol=0.05):
+    env = make_env(traj["env_version"])
+    obs, _ = env.reset(seed=traj["sampling"]["seed"])
+    total, done, truncated = 0.0, False, False
+    for step in traj["steps"]:
+        if obs != step["observation"]:
+            return False, "observation mismatch"
+        obs, reward, done, truncated, _ = env.step(step["action"])
+        total += reward
+    if done != (traj["termination"]["reason"] == "done"):
+        return False, "termination mismatch"
+    if truncated != traj["termination"]["truncated"]:
+        return False, "truncation flag mismatch"
+    ok = abs(total - traj["reward"]["total"]) <= tol
+    return ok, "reward within tolerance" if ok else "reward mismatch"
+```
+
+若环境只在终止步给分，`total` 就是终局奖励；若每步都有奖励，则累加后再与轨迹记录的 `reward.total` 对齐。
+
+<Compare caption="在线缓冲与离线档案">
+<CompareSide title="在线缓冲（on-policy）">
+
+按轮次写入、按策略步数索引，保留逐 token logprob、动作掩码与采样参数；生命周期短，策略更新后按年龄淘汰或重新标记为离策略。目标是让下一轮更新能直接算比率。
+
+</CompareSide>
+<CompareSide title="离线档案（off-policy / 审计）">
+
+保留任务、环境、验证器与行为策略版本以及奖励分解，长周期可查询；可以压缩或归档逐 token 数组，但要能按需重算与重打分。目标是解释“当时为什么给这个奖励”并支持离线研究与监管审计。
+
+</CompareSide>
+</Compare>
+
+<Warning title="五个轨迹与环境的常见事故">
+1. **只存文本和最终奖励。** 没有逐 token logprob 与动作边界，比率算不出，新验证器也无法复算旧分数。
+2. **用新 tokenizer 重分词旧文本。** 动作边界与长度会漂移；必须存 token id 与 tokenizer 版本，文本只作展示字段。
+3. **验证器更新后覆盖原奖励。** 保留原始奖励、验证器版本与时间戳，新分数作为追加字段，才能区分“策略变差”与“判分规则变了”。
+4. **把旧数据混进 on-policy 批。** 没有策略步数与年龄，滞后样本会以虚假高比率进入损失；按版本过滤并监控年龄分布。
+5. **工具观测泄漏敏感信息或依赖实时外部状态。** 观测可能含密钥、个人信息或实时价格；入库前脱敏并记录脱敏版本，外部状态需要录制快照，否则回放必然失败。
+</Warning>
+
+轨迹与环境接口构成后面所有算法与异步系统的数据地基：没有可复算的轨迹，KL、比率与优势都只是无法审计的数字。下一步是把这些交互形式化成状态、动作、转移与奖励，写出真正要优化的目标。
+
+<Reflection>
+1. 一条轨迹只存了提示、回答文本和最终 0/1 奖励。请列出三种无法回答的问题，并说明各缺哪个字段。
+2. 同样是 8192 条 512 token 的轨迹，为什么存 FP32 logprob 与存完整上下文 token 的容量差约 8 倍？你会怎么分层存储？
+3. 环境把超时记成 `terminated`，训练曲线可能出现什么异常？值函数与优势会受什么影响？
+</Reflection>
+
+<Exercise title="为一个多轮工具 Agent 设计轨迹 Schema" level="中级" time="40 分钟">
+为“搜索资料并写一段带引用的总结”的多轮任务设计轨迹格式：
+1. 列出身份、版本、采样、交互与结果五组字段，并给出一个至少两轮的 JSON 示例；
+2. 标出哪些 token 进入动作掩码，工具返回与模型思考各自如何处理；
+3. 分别写出 on-policy 与离线档案的存储差异、保留期限与索引用途；
+4. 写三条回放断言（奖励、logprob、工具返回），并说明无法逐位复现时如何验收。
+</Exercise>
+
+<FurtherReading>
+- [RL 训练系统与 Rollout](topic:sys.train.rl-infra)：rollout、权重同步与异步数据流。
+- [Agentic RL 与环境](topic:core.rl.agentic)：环境、任务与多轮轨迹。
+- [数据预处理与加载系统](topic:sys.train.data)：数据管线、打包与加载。
+- [Gymnasium Documentation](https://gymnasium.farama.org/)：reset/step 接口与终止语义。
+- [τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains](https://arxiv.org/abs/2406.12045)：多轮工具交互与最终状态验证。
+</FurtherReading>

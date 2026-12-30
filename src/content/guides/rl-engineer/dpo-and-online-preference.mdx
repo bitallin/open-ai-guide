@@ -1,0 +1,126 @@
+---
+title: DPO 的推导、家族与在线偏好优化
+summary: DPO 利用 KL 正则最优解的闭式表达，把奖励模型消去，直接在偏好对上优化策略；代价是偏好数据只能来自旧策略。
+updated: 2026-12-30
+atoms:
+  - core.posttrain.dpo
+  - core.posttrain.dpo.derivation
+  - core.rl.policy-opt
+outcomes:
+  - 从 KL 正则目标推导 DPO 损失
+  - 解释 DPO 的隐式奖励与 β 的含义
+  - 比较离线 DPO、iterative/online DPO 与 PPO 的适用条件
+---
+
+<Insight>
+DPO 把 KL 正则 RLHF 的闭式最优解反解：策略相对参考策略的对数概率就是隐式奖励，代入 Bradley–Terry 后配分函数抵消，奖励模型被代数消去。它省掉在线 RL 循环与奖励模型，却没有消除分布假设：偏好对来自哪个策略，梯度就只能改写那个策略附近的回答；覆盖缺口变大时，必须回到迭代或在线采样。
+</Insight>
+
+经典 RLHF 先训练奖励模型再跑 PPO，偏好与策略之间隔着奖励模型、Critic 与在线采样。DPO 从上一页的闭式解出发：KL 正则目标的最优策略是参考策略对奖励的指数倾斜，于是可以用策略反向表示奖励，再代进偏好模型；奖励模型、配分函数与在线循环一起消失，只剩对策略对数概率比的 logistic 损失。
+
+代价同样直接：没有在线采样，偏好对只能来自旧策略、教师或其他模型；没有显式奖励模型，目标里也没有机制提醒策略正在离开数据分布。读 DPO 要看两件事：代数上怎样消掉奖励，统计上继承了哪些假设。
+
+## 从闭式最优解推出 DPO
+
+固定 prompt $x$，KL 正则目标写成：
+
+$$ \max_{\pi}\ \mathbb{E}_{y\sim\pi(\cdot\mid x)}\left[r(x,y)\right]-\beta\,\mathrm{KL}\left(\pi(\cdot\mid x)\,\|\,\pi_{\mathrm{ref}}(\cdot\mid x)\right) $$
+
+最优策略是参考策略的指数倾斜：
+
+$$ \pi^*(y\mid x)=\frac{1}{Z(x)}\,\pi_{\mathrm{ref}}(y\mid x)\exp\left(\frac{r(x,y)}{\beta}\right),\quad Z(x)=\sum_{y'}\pi_{\mathrm{ref}}(y'\mid x)\exp\left(\frac{r(x,y')}{\beta}\right) $$
+
+反解奖励：
+
+$$ r(x,y)=\beta\log\frac{\pi^*(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}+\beta\log Z(x) $$
+
+Bradley–Terry 模型把偏好概率写成奖励差的 sigmoid：
+
+$$ p(y_w\succ y_l\mid x)=\sigma\left(r(x,y_w)-r(x,y_l)\right) $$
+
+代入后，$\beta\log Z(x)$ 只依赖 $x$，在差值中抵消。把 $\pi^*$ 换成待训练策略 $\pi_\theta$，取负对数似然，得到 DPO 损失：
+
+$$ \mathcal{L}_{\mathrm{DPO}}(\theta)=-\mathbb{E}_{(x,y_w,y_l)}\left[\log\sigma\left(\beta\log\frac{\pi_\theta(y_w\mid x)}{\pi_{\mathrm{ref}}(y_w\mid x)}-\beta\log\frac{\pi_\theta(y_l\mid x)}{\pi_{\mathrm{ref}}(y_l\mid x)}\right)\right] $$
+
+这里 $\pi_\theta(y\mid x)$ 是整条回答的序列概率，对数概率按回答 token 求和，prompt 与角色标记被掩掉。代数消元依赖的条件是：参考策略固定、共享分词与模板，且偏好满足 Bradley–Terry 模型。此外还有两个统计假设：模型族能近似表达最优策略；偏好数据要覆盖待优化策略附近的行为——后者最容易被忽略，也是离线 DPO 的边界。
+
+<Disclosure title="梯度与隐式奖励" hint="为什么 DPO 只看成对差值">
+记 $\Delta=\log\frac{\pi_\theta(y_w\mid x)}{\pi_{\mathrm{ref}}(y_w\mid x)}-\log\frac{\pi_\theta(y_l\mid x)}{\pi_{\mathrm{ref}}(y_l\mid x)}$，则
+
+$$ \nabla_\theta\mathcal{L}_{\mathrm{DPO}}=-\beta\,\sigma(-\beta\Delta)\left(\nabla_\theta\log\pi_\theta(y_w\mid x)-\nabla_\theta\log\pi_\theta(y_l\mid x)\right) $$
+
+权重 $\sigma(-\beta\Delta)$ 在偏好已满足时趋近 0，在预测错误时趋近 1。定义隐式奖励 $\hat r_\theta(x,y)=\beta\log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}$，DPO 就是在这个奖励上做 Bradley–Terry；它不只约束单个回答的绝对概率，而是把 chosen 与 rejected 的差值推大。
+</Disclosure>
+
+## 隐式奖励、β 与参考策略
+
+隐式奖励的量纲由 β 决定。β 来自原始 KL 系数：β 越大锚点越强；在损失里 β 乘在对数比差值上，要达到同样的偏好 logit，β 大时策略偏离参考更少，β 小时需要更大差值。β 极小会死记偏好对、放大长度与噪声，β 极大会压住更新。论文常从 0.1 附近起步；学习率、长度归一与数据噪声都会改变有效值，要用 held-out 胜率与长度切片校准。
+
+参考策略 $\pi_{\mathrm{ref}}$ 通常是 SFT 检查点，全程冻结。它既是 KL 锚点，也是隐式奖励的分母；参考模型被更新、模板不一致或用了未 SFT 的基座，隐式奖励的含义就会变。实现上缓存参考对数概率，并确保 tokenizer、掩码与 EOS 一致。
+
+另一个细节是对数概率的求和。DPO 把整条回答的对数概率相加，回答越长，可改变的 log 比值越大；偏好数据里 chosen 往往更长，于是可能学到长度捷径。SimPO 等变体改用长度归一化的平均对数概率，改变 β 的语义与长度偏置方向；换实现前确认。
+
+## 家族：损失形状与数据形态
+
+| 方法 | 数据形态 | 参考模型 | 损失要点 |
+| --- | --- | --- | --- |
+| DPO | 成对偏好 | 需要 | $-\log\sigma(\beta\Delta)$ |
+| IPO | 成对偏好 | 需要 | 平方损失，把 $\Delta$ 拉向目标 margin，抑制确定性偏好下的过优化 |
+| KTO | 单条好评或差评 | 需要 | 前景理论式非对称损失，不需要配对 |
+| ORPO | 成对偏好 | 不需要 | SFT 负对数似然加 odds-ratio 偏好项，单阶段训练 |
+| SimPO | 成对偏好 | 不需要 | 长度归一化平均对数概率加目标 margin |
+
+它们各有代价：IPO 对超参更敏感，KTO 要平衡好评差评，ORPO 绑定 SFT 与偏好，SimPO 改变 β 的语义。
+
+## 离线、迭代与 PPO：覆盖决定算法
+
+离线 DPO 的偏好对来自行为策略 μ（旧 SFT、教师或其他模型）。损失只在已有回答上重新加权：推高 chosen 的相对概率、压低 rejected，但不会生成数据里没有的更好回答。若当前策略的新输出落在偏好集之外，离线 DPO 既看不到也无法纠正；训练 loss 继续降，held-out 胜率却可能持平，甚至因长度与风格漂移下降。
+
+迭代或在线 DPO 每轮：用当前策略采样多条回答，用奖励模型、验证器或裁判排序，取最好与最差组成偏好对并过滤 margin 太小的对，再与旧数据混合训练。偏好分布因此跟随策略移动；代价是采样打分成本、循环不稳定与裁判偏差被放大。
+
+| 维度 | 离线 DPO | 迭代/在线偏好 | PPO |
+| --- | --- | --- | --- |
+| 数据来源 | 固定偏好对 | 当前策略采样后打分组对 | 当前策略在线 rollout |
+| 需要的模型 | 策略、参考 | 策略、参考、评分器或裁判 | 策略、参考、奖励模型、Critic |
+| 优化假设 | 偏好对覆盖策略输出邻域 | 每轮重新覆盖当前分布 | 奖励模型可信、on-policy 近似成立 |
+| 主要风险 | 分布外、长度偏置、似然位移 | 循环不稳定、裁判偏移、成本高 | 奖励过优化、Critic 误差、滞后与裁剪 |
+| 适用场景 | 已有广覆盖高质量偏好 | 需要新行为且打分便宜 | 奖励可靠、需细粒度在线控制 |
+
+三者怎么选与名称新旧无关：偏好数据覆盖广、目标行为变化不大时离线 DPO 够用；策略需要探索数据外行为时在线采样不可省；奖励可靠且要在 token 级连续优化时，PPO 更直接。
+
+## 一个数值例子与失败模式
+
+<Example title="β、对数比与似然位移">
+设参考策略固定，某对回答的序列对数比分别为 chosen $-0.2$、rejected $-1.0$，差值 $\Delta=0.8$。取 $\beta=0.1$ 时 logit 为 $0.08$，损失约 $0.654$；取 $\beta=0.5$ 时 logit 为 $0.4$，损失约 $0.513$。
+
+训练后若 chosen 与 rejected 分别降到 $-0.5$、$-1.8$，差值从 $0.8$ 扩大到 $1.3$，$\beta=0.1$ 时损失降到约 $0.630$。两个回答的绝对对数比都降了，但 rejected 降更多，损失仍改善——这就是似然位移（likelihood displacement）。要同时看对数比差值、隐式奖励分布、长度与 held-out 胜率。
+</Example>
+
+<Warning title="DPO 的三个工程陷阱">
+1. **参考锚点选错或模板不一致。** 用未 SFT 的基座、更新中的策略或不同模板的模型当参考，隐式奖励与 KL 锚点都失去意义；先确认 tokenizer、模板、掩码与 EOS 一致。
+2. **对数概率口径不一致。** 求和还是平均、是否包含 EOS、是否截断，训练与参考两端必须一致；否则 β 的有效含义和 margin 都会被常数或长度噪声污染。
+3. **把 loss 下降当成模型变好。** 损失下降可能来自过拟合偏好对、长度膨胀或似然位移；要看 held-out 配对胜率、长度控制胜率、通用能力回归与隐式奖励的分层分布。
+</Warning>
+
+DPO 把 RLHF 的在线循环换成了一次性的偏好拟合，代价是策略只能沿着旧数据覆盖的方向移动。当反馈来自可验证任务而非偏好对时，我们还有另一条路：不学奖励模型，直接用组内回答的相对表现作为优势，这就是 GRPO 的出发点。
+
+<Reflection>
+1. 推导 DPO 时 $Z(x)$ 为什么可以消掉？Bradley–Terry 对奖励的什么性质使只依赖 $x$ 的项不起作用？
+2. DPO 的 β 与 PPO 的 β 是一回事吗？若 DPO 用序列对数概率求和而非按长度平均，回答长度会怎样改变有效 margin？
+3. 离线 DPO 训练 loss 下降、held-out 胜率不涨，可能是覆盖不足、长度偏置还是似然位移？先查哪三项数据？
+</Reflection>
+
+<Exercise title="推导并设计一轮迭代 DPO" level="中级" time="40 分钟">
+1. 从 KL 正则目标出发写出 DPO 推导的四步公式，标明 $\log Z(x)$ 在哪一步消掉；
+2. 取 $\beta=0.1$，比较两组回答的序列对数比：$(-0.3,-1.1)$ 与 $(-0.6,-1.7)$，分别计算 $\Delta$、logit 与损失，判断哪组更好；
+3. 8,000 个 prompt，每题采 4 条回答并按分数取最好与最差组成一对；若 30% 的题 margin 足够，一轮能产生多少对？
+4. 写出 3 个监控指标与 2 个停止条件，要求能区分“覆盖改善”与“长度漂移”。
+</Exercise>
+
+<FurtherReading>
+- [直接偏好优化](topic:core.posttrain.dpo)：DPO 家族、离线假设与失败模式。
+- [从 KL 正则 RLHF 到 DPO 的闭式推导](unit:core.posttrain.dpo.derivation)：最优策略、隐式奖励与配分函数。
+- [Direct Preference Optimization: Your Language Model is Secretly a Reward Model](https://arxiv.org/abs/2305.18290)
+- [A General Theoretical Paradigm to Understand Learning from Human Preferences](https://arxiv.org/abs/2310.12036)
+- [KTO: Model Alignment as Prospect Theoretic Optimization](https://arxiv.org/abs/2402.01306)
+</FurtherReading>

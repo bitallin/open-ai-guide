@@ -1,0 +1,106 @@
+---
+title: 语言模型：bandit 还是 MDP
+summary: 把整段回答看作一个动作就是序列 bandit，把每个 token 看作一步就是 token 级 MDP；两种建模对应不同的信用分配、KL 与实现方式。
+updated: 2026-12-30
+atoms:
+  - core.rl.llm-rl
+  - core.rl.llm-rl.mdp
+  - core.rl.llm-rl.objective
+outcomes:
+  - 写出 LLM RL 的 token 级 MDP 定义
+  - 比较序列 bandit 与 token MDP 的等价条件与差异
+  - 解释 KL 正则目标与最优策略的闭式形式
+---
+
+<Insight>
+把整段回答当作一个动作，得到上下文 bandit；把每个 token 当作一步，得到状态为前缀的 token 级 MDP。奖励只出现在终止、转移确定、折扣为 1 时，两种写法给出同一个期望目标；真正的差别在信用分配、KL 的记法与工程近似：前者把回报整块分给回答，后者允许逐 token 加权，也让长度、掩码与截断直接进入目标。
+</Insight>
+
+在 Mara-R1 的一次 RLVR 复盘里，两位工程师对同一道数学题写了两种损失。一位把 prompt 当上下文、整段解答当一个动作，验证器返回 0/1 奖励，说这是标准的上下文 bandit；另一位把已生成前缀当状态、下一个 token 当动作、句末奖励当终止回报，说这是 token 级 MDP。代码里，前者对整条回答的对数概率乘一个优势，后者对每个 token 的对数概率乘同一个优势。
+
+两种写法看着只差一个求和顺序，实际决定三件事：奖励怎样分摊到 token、KL 在哪里计算、裁剪和长度归一化作用在哪个粒度。不先把建模说清，实验记录里就会出现“bandit 的目标、MDP 的日志”这种无法复盘的混合体。
+
+## 从自回归生成写出 token 级 MDP
+
+固定 prompt $x$，记已回答部分为 $y_{<t}$。token 级 MDP 的一步是：
+
+$$ s_t=(x,y_{<t}),\quad a_t=y_t\in\mathcal{V},\quad s_{t+1}=(s_t,a_t),\quad r_t=0\ (t<T),\quad r_T=R(x,y),\quad \gamma=1 $$
+
+状态是前缀，动作是词表中的下一个 token，转移由拼接确定，奖励只在序列结束出现；策略 $\pi_\theta(a_t\mid s_t)$ 就是语言模型的条件分布。由于转移确定，$Q^\pi(s_t,a_t)=V^\pi(s_{t+1})$，终止奖励下的逐 token 优势为：
+
+$$ A^\pi(s_t,a_t)=V^\pi(s_{t+1})-V^\pi(s_t) $$
+
+这个式子说明 MDP 视角多出了什么：它可以用前缀价值判断哪一个 token 把期望终局回报推高了。但要有 $V^\pi$ 才能算；没有 Critic 或过程奖励时，人们只能把终局奖励或 GAE 的结果摊回所有 token，这时的实现仍是 bandit 式的整块回报，只是用自回归参数化表达。
+
+## 序列 bandit：一步动作与整块回报
+
+序列 bandit 则把整段回答当动作。固定 $x$ 后没有状态演化，策略写成 $\pi_\theta(y\mid x)$，环境只返回 $R(x,y)$；这就是上下文 bandit，动作空间是所有可能的回答序列。它的 KL 正则目标为：
+
+$$ J(\pi)=\mathbb{E}_{x\sim\mathcal{D}}\,\mathbb{E}_{y\sim\pi(\cdot\mid x)}\left[R(x,y)-\beta\log\frac{\pi(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}\right] $$
+
+对每个 $x$，最优策略是参考策略按奖励做指数倾斜：
+
+$$ \pi^*(y\mid x)=\frac{1}{Z(x)}\,\pi_{\mathrm{ref}}(y\mid x)\exp\left(\frac{R(x,y)}{\beta}\right),\quad Z(x)=\sum_{y'}\pi_{\mathrm{ref}}(y'\mid x)\exp\left(\frac{R(x,y')}{\beta}\right) $$
+
+$\beta$ 越大，倾斜越弱、越靠近参考策略；$\beta$ 越小，概率质量越集中到高奖励回答。$Z(x)$ 对同一 prompt 的所有回答相同，DPO 会利用这一点把它消掉；这里只需记住，KL 正则在奖励上叠了一个由 β 控制的温度。<AtomRef id="core.rl.llm-rl.objective" />
+
+## 等价条件，以及不等价的地方
+
+把序列对数概率按自回归分解：
+
+$$ \log\pi_\theta(y\mid x)=\sum_{t=1}^{T}\log\pi_\theta(y_t\mid x,y_{<t}) $$
+
+序列 KL 也可按链式法则展开为各步条件 KL 的期望和：
+
+$$ \mathrm{KL}(\pi_\theta(\cdot\mid x)\,\|\,\pi_{\mathrm{ref}}(\cdot\mid x))=\sum_{t=1}^{T}\mathbb{E}_{s_t\sim\pi_\theta}\left[\mathrm{KL}\left(\pi_\theta(\cdot\mid s_t)\,\|\,\pi_{\mathrm{ref}}(\cdot\mid s_t)\right)\right] $$
+
+因此，只要奖励只在终止出现、转移确定、$\gamma=1$、策略与参考共享同一分词和状态定义，token MDP 的期望目标与序列 bandit 完全相同：逐 token 的 KL 惩罚求和，与句末的整条 KL，在期望上相等。MDP 视角还提供逐前缀的价值与优势；序列 bandit 只承认整段回答的回报。写实现时，“把 KL 加在每个 token 的奖励里”或“在句末一次性加序列 KL”，在理想条件下是同一个目标，但在有限样本、长度截断和 PPO 裁剪下会产生不同的梯度。
+
+| 维度 | 序列 bandit | token 级 MDP |
+| --- | --- | --- |
+| 决策单元 | 整段回答 | 单个 token |
+| 状态 | 仅 prompt | prompt 加已生成前缀 |
+| 奖励 | 终局标量 | 可每步给，实际多为终局 |
+| 信用分配 | 全回答共享一个优势 | 可逐 token 或逐前缀计算；仅终局奖励时仍常共享 |
+| KL | 序列 KL 一项 | 可逐 token 惩罚，也可序列整体 |
+| 实现 | 序列对数概率、偏好加权 | 逐 token 比率、掩码、长度归一、KV 缓存 |
+| 中间奖励 | 无法自然表达 | 可写进每步奖励，但需要过程信号 |
+
+这张表里最容易糊弄自己的是信用分配。用 token MDP 写损失，不会自动得到逐 token 信用：如果只有终局奖励、又没有 Critic，把同一个优势广播给所有 token，本质上仍是在用自回归参数化做 bandit 的回报重加权。反过来，序列 bandit 也不排斥 token 级实现：对 $\log\pi_\theta(y\mid x)$ 求梯度，数学上就是对每个 token 的梯度求和。
+
+当任务出现中间信号，例如过程奖励、工具返回、多轮用户反馈，序列 bandit 就不够用了；这些信号依赖中间前缀，必须写进状态或逐步奖励。这也是 Agentic RL 把“一步”从 token 放大到回合或工具调用的原因。
+
+## 工程上怎样选，日志要写什么
+
+如果任务是一轮问答、奖励只来自结果验证器，且训练用现成的 token 级 PPO 或 GRPO，两种建模在算法上可以共存；真正要固定的是三项显式选择：KL 用序列求和还是 token 平均、优势如何广播到 token、长度如何归一与截断。若你需要 Critic、GAE、过程奖励或多轮环境，token（或回合）级 MDP 是唯一自然写法。若你写 DPO 一类偏好损失，序列对数概率比值就是主对象，不需要假装存在逐 token 状态。
+
+<Warning title="四个常被忽略的口径差异">
+1. **KL 口径混用。** 序列 KL 是求和，token 平均 KL 除以了回答长度；混用会把长回答的惩罚系统性放大或缩小，日志里的“KL=0.05”没有统一含义。
+2. **把共享终局优势当逐 token 信用。** 仅终局奖励时，给所有 token 同一优势只是自回归实现，不是 MDP 的精确优势；要细粒度信用就得引入 Critic、过程奖励或回合级结构。
+3. **截断改变了动作空间。** 超长截断会把一条回答变成另一条较短序列，还丢掉了终止奖励；目标仍按未截断的 bandit 理解，会得到奖励与长度偏差。
+4. **状态定义不一致。** tokenizer、chat 模板或 response mask 在 rollout 与训练两处不同，“同一状态”就不存在，序列 KL 与重要性比率都会失真。
+</Warning>
+
+当奖励从可验证的 0/1 换成人类偏好，同一个 token 级目标要先经过奖励模型才能落地；四个模型如何分工、KL 怎样进入 PPO 的奖励与优势，是下一层要回答的问题。
+
+<Reflection>
+1. 写出 token 级 MDP 的状态、动作、转移与奖励；在什么条件下它与“整段回答是一个动作”的序列 bandit 给出同一期望目标？
+2. 只用终局奖励与组内相对优势时，逐 token 的 $V(s_{t+1})-V(s_t)$ 为什么没有被真正计算？这对信用分配意味着什么？
+3. 把 KL 放在每个 token 与只放在句末，期望上为何等价？在有限样本与长度截断下，两者的梯度会怎样分化？
+</Reflection>
+
+<Exercise title="把一段回答写成两种模型" level="入门" time="30 分钟">
+选一道 3 步内能答完的算术题或格式改写题，写出一条 20 token 以内的回答：
+1. 按 token 级 MDP 定义 $s_t$、$a_t$、$r_t$ 与 $\gamma$，写出终止奖励；
+2. 按序列 bandit 写出动作空间、策略与回报；
+3. 列出使两种写法给出同一期望目标的三个条件；
+4. 若在第 10 个 token 处加入一个 +0.2 的过程奖励，说明 bandit 写法为何失效、MDP 要怎样改。
+</Exercise>
+
+<FurtherReading>
+- [RLHF 的强化学习视角](topic:core.rl.llm-rl)：LLM 的 MDP 与 bandit 形式化。
+- [把生成过程写成 MDP/bandit](unit:core.rl.llm-rl.mdp)：状态、动作与奖励的定义。
+- [KL 正则目标与奖励塑形](unit:core.rl.llm-rl.objective)：KL 分解与闭式最优策略。
+- [Reinforcement Learning: An Introduction](http://incompleteideas.net/book/the-book-2nd.html)
+- [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347)
+</FurtherReading>

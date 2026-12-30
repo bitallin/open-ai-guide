@@ -1,0 +1,114 @@
+---
+title: 策略梯度、基线与方差
+summary: 策略梯度直接优化动作概率，不需要可微的环境；减去一个不依赖动作的基线能显著降方差而不引入偏差。
+updated: 2026-12-30
+atoms:
+  - core.rl.policy-gradient
+  - core.rl.policy-gradient.variance
+  - fnd.math.probability
+outcomes:
+  - 从轨迹期望推导 REINFORCE 梯度
+  - 证明基线不改变梯度期望并解释其降方差机制
+  - 分析回报尺度、轨迹长度与采样数对方差的影响
+---
+
+<Insight>
+策略梯度把“让好轨迹更常见”写成一个可以求导的期望：对数概率的梯度乘以回报。环境不需要可微，只需要能采样；代价是估计量方差很大。基线只要不依赖当前动作，就只改变方差、不改变梯度期望；而方差的量级主要由回报尺度、轨迹长度与样本数决定。
+</Insight>
+
+## 从轨迹期望到 REINFORCE
+
+固定初始分布，参数化策略 $\pi_\theta(a\mid s)$，目标是最大化期望回报：
+
+$$ J(\theta)=\mathbb{E}_{\tau\sim\pi_\theta}[R(\tau)]=\int p_\theta(\tau)R(\tau)\,d\tau $$
+
+一条轨迹的概率可以分解成初始分布、策略项与环境项：
+
+$$ p_\theta(\tau)=\rho(s_0)\prod_{t=0}^{T-1}\pi_\theta(a_t\mid s_t)\,P(s_{t+1}\mid s_t,a_t) $$
+
+环境项 $P$ 与奖励 $R(\tau)$ 都不依赖 $\theta$，只有策略项依赖。利用恒等式 $\nabla_\theta p_\theta=p_\theta\nabla_\theta\log p_\theta$：
+
+$$ \nabla_\theta J(\theta)=\mathbb{E}_{\tau\sim\pi_\theta}\left[R(\tau)\sum_{t=0}^{T-1}\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right]=\mathbb{E}_{\tau}\left[\sum_t\gamma^t\nabla_\theta\log\pi_\theta(a_t\mid s_t)\,G_t\right] $$
+
+最后一个等号用了两件事：**因果性**说明第 $t$ 步的梯度不受更早奖励影响，**折扣因子**把第 $t$ 步之后的回报按 $\gamma^t$ 折算，所以乘在 $\nabla_\theta\log\pi_\theta(a_t\mid s_t)$ 上的是 $\gamma^t G_t$，其中 $G_t=R_t+\gamma R_{t+1}+\cdots$。用采样平均替换期望，就得到 REINFORCE 梯度估计；它只用前向采样与一次反向传播，不需要对转移概率求导。LLM 的对数概率在 token 级计算，$\nabla_\theta\log\pi_\theta(a_t\mid s_t)$ 只落在生成 token 的位置上；取 $\gamma=1$ 且奖励只在末尾时，$G_t$ 对所有生成位置相同。
+
+## 基线：不依赖动作就不引入偏差
+
+现在从回报里减去一个基线 $b(s_t)$，它只依赖状态、不依赖当前动作。对每个固定状态 $s_t$：
+
+$$ \mathbb{E}_{a_t\sim\pi_\theta}\left[\nabla_\theta\log\pi_\theta(a_t\mid s_t)\,b(s_t)\right]=b(s_t)\sum_a\pi_\theta(a\mid s_t)\nabla_\theta\log\pi_\theta(a\mid s_t)=b(s_t)\nabla_\theta\sum_a\pi_\theta(a\mid s_t)=0 $$
+
+所以减去基线后的估计仍然无偏：
+
+$$ \nabla_\theta J(\theta)=\mathbb{E}_\tau\left[\sum_t\gamma^t\nabla_\theta\log\pi_\theta(a_t\mid s_t)\left(G_t-b(s_t)\right)\right] $$
+
+无偏的关键是 $b$ 不依赖 $a_t$（条件独立）；只要这一点成立，基线取常数、取状态价值 $V_\phi(s_t)$、取另一条独立轨迹的统计量都可以。减掉基线改变的是方差：回报 $G_t$ 里既有“这个状态本身平均能拿多少”，也有“这次动作的运气与好坏”；前者对所有动作是同一个常数，只会让梯度估计整体上下漂移。$b(s_t)=V^\pi(s_t)$ 时，剩下的 $G_t-V^\pi(s_t)$ 就是优势，估计围绕真实梯度收缩。更严格地说，标量基线的最小方差取值还取决于 $\|\nabla_\theta\log\pi_\theta\|^2$ 的权重，并非总是 $V^\pi$；$V^\pi$ 是实践中常用且容易学习的近似。
+
+## 方差从哪里来
+
+一次策略梯度更新是对 $N$ 条轨迹的平均，方差按 $1/N$ 缩小、标准差按 $1/\sqrt{N}$ 缩小：采样数从 64 增到 256，标准差只降到一半；想降一个数量级要 100 倍样本。除样本数外还有四个可调因素：
+
+| 因素 | 变化 | 对方差的影响 | 工程含义 |
+| --- | --- | --- | --- |
+| 回报尺度 | 奖励整体乘 $c$ | 梯度乘 $c$，方差乘 $c^2$ | 0/1 奖励与 0/100 奖励方向相同，噪声却差一万倍；尺度变了学习率也要变 |
+| 轨迹长度 | 长度 $T$ 增大 | 估计是 $T$ 项之和，方差随 $T$ 增长 | 更长的回答把一次偶然结果摊到更多 token 上，信用分配更稀 |
+| 基线质量 | 常数基线换成学到的 $V_\phi$ | 扣掉状态间差异后通常明显下降 | 基线越接近真实价值，优势的波动越小 |
+| 动作随机性 | 策略熵高或极低 | 中间概率处得分函数大，极端概率处不稳定 | 熵坍缩后梯度小，过度随机时方向噪声大 |
+
+一个可以手算的例子：单状态两动作 bandit，动作 $a_1$ 奖励 1、$a_2$ 奖励 0，策略在 logit 参数化下取 $p=0.5$。此时 $J=p$，$\nabla_z J=p(1-p)=0.25$，得分项对 $a_1$ 为 $1-p=0.5$、对 $a_2$ 为 $-p=-0.5$。无基线时估计值以 0.5 的概率取 0.5、以 0.5 的概率取 0，均值 0.25，方差 $0.125-0.0625=0.0625$。把基线取成 $b=0.5$，两种动作的估计都变成 0.25，方差为 0，期望不变。这个极端例子只说明机制：基线扣掉的是与动作无关的公共水平；有状态、有多个动作时，基线只能减小方差，不会把它变成 0。
+
+## 实现与边界
+
+常见的实现把优势当作常数项，不让梯度穿过基线：
+
+```python
+log_prob = policy.log_prob(actions)          # [batch, seq], mask padding
+returns = discounted_returns(rewards, gamma) # [batch, seq]
+baseline = value_net(states).detach()        # [batch, seq]
+adv = (returns - baseline).detach()
+loss = -(log_prob * adv).sum(dim=1).mean()
+loss.backward()
+```
+
+<Compare caption="两种常见的基线来源">
+<CompareSide title="学出来的状态价值（Critic）">
+
+用 Critic 回归回报，优势为 $G_t-V_\phi(s_t)$。优点是每条轨迹都能用、按 token 给出信用；代价是 Critic 需要与策略一起训练，它的偏差会进入梯度，还要多一份显存与调参负担。
+
+</CompareSide>
+<CompareSide title="同题组统计量（如组均值）">
+
+对同一 prompt 采样多条回答，用组内均值或 leave-one-out 均值作基线，不需要 Critic。优点是简单、适合只有终局奖励的可验证任务；代价是每题必须多次采样，组小噪声大，而且把当前样本也计入均值会带来有限样本的缩放偏差。
+
+</CompareSide>
+</Compare>
+
+<Warning title="使用基线与方差缩减时的误区">
+1. **基线依赖当前动作。** 把与 $a_t$ 相关的量当基线（例如把当前动作得到的奖励计入基线）会引入偏差；组均值要确认不含当前样本或用 leave-one-out。
+2. **把“无偏”当成“低方差”。** 基线只保证期望不变；单次更新仍可能非常嘈杂，不能用一条轨迹的梯度判断策略好坏。
+3. **只在损失里除尺度。** 奖励乘 10 会放大方差 100 倍；若同时用了梯度裁剪或自适应优化器，要重新校准学习率与裁剪阈值，并监控优势分布。
+4. **忽略长度与 mask。** 按 token 求平均、按序列求平均与按有效 token 归一（不把 padding 计入）给出不同的权重；padding 位置不 mask 或长度口径混用，会把方差和偏差一起带进来。
+</Warning>
+
+基线压低了“共享水平”，但回报 $G_t$ 仍然依赖整条轨迹；下一步是把回报换成 Critic 的自举估计，并用 GAE 在偏差与方差之间做可调的折中。
+
+<Reflection>
+1. 推导无偏性时用到了哪两个事实？如果基线偷偷依赖当前动作，哪一步会失效？
+2. 奖励整体乘 10、轨迹长度翻倍、采样数从 32 增到 128，方差各如何变化？对应的学习率与预算应该怎样调整？
+3. 如果每条回答只有末尾一个 0/1 奖励，你会选学出来的 $V_\phi$ 还是同题组均值作基线？各自的成本与风险是什么？
+</Reflection>
+
+<Exercise title="推导并测量基线的方差收益" level="中级" time="35 分钟">
+1. 对单状态两动作 bandit 写出 $\nabla_z J$ 与 REINFORCE 估计，证明任意常数基线 $b$ 时估计无偏；
+2. 取 $p=0.5$，手算无基线与 $b=0.5$ 的方差，验证正文算例；
+3. 取 $p=0.2$，重新计算无基线、$b=0.2$、$b=0.8$ 三种情况的方差，并解释最优标量基线为何随 $p$ 变化；
+4. 用一小段代码在 Bernoulli bandit 上采样 1000 次，比较三种设置的梯度均值与方差，检查是否与手算一致。
+</Exercise>
+
+<FurtherReading>
+- [REINFORCE 与策略梯度定理](unit:core.rl.policy-gradient.reinforce)
+- [方差缩减与重要性采样](unit:core.rl.policy-gradient.variance)
+- [Reinforcement Learning: An Introduction](http://incompleteideas.net/book/the-book-2nd.html)
+- [High-Dimensional Continuous Control Using Generalized Advantage Estimation](https://arxiv.org/abs/1506.02438)
+- [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347)
+</FurtherReading>

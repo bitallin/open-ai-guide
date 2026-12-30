@@ -1,0 +1,137 @@
+---
+title: 搭建评估、台账与 run 健康面板
+summary: 训练跑起来只是开始：固定评估协议、实验台账、关键指标与告警阈值，才能让结论可复现、问题可追溯。
+updated: 2026-12-30
+atoms:
+  - ev.res.repro
+  - ev.res.artifact
+  - ev.eval.stats
+outcomes:
+  - 建立固定评估集与配对评估脚本
+  - 记录配置、版本与随机种子
+  - 设计 run 健康指标与停止规则
+---
+
+<Insight>
+一次训练跑得好不好，不取决于终端里 loss 曲线好不好看，而取决于三件基础设施是否在开跑前就位：冻结的评估协议、唯一标识这次 run 的不可变台账、以及把症状翻译成动作的健康指标与停止规则。没有这三样，涨点无法归因，故障无法复现，下次实验只能凭记忆重来。
+</Insight>
+
+## 固定评估协议：先冻结，再训练
+
+评估集一旦开始用来挑 checkpoint，它就不再是评估集。所以协议要在训练开始前写死：一份带版本与哈希的评测题集、固定的 prompt 模板、固定的解码参数、固定的采样数与随机种子。指标口径也要分开：单次能力看 pass@1（贪心或低温即可），搜索上限看 pass@k，但要用无偏估计而不是“n 次里对了几次”：
+
+$$ \widehat{\text{pass@}k} = 1 - \frac{\binom{n-c}{k}}{\binom{n}{k}} $$
+
+其中 $n$ 是每题采样数，$c$ 是其中正确的条数，$n\ge k$。一个手算例子：$n=8$、$c=2$ 时，pass@1 为 $2/8=0.25$，而 pass@4 为 $1-\binom{6}{4}/\binom{8}{4}=1-15/70\approx 0.786$；若只有 1 条正确，pass@4 降到 $1-\binom{7}{4}/\binom{8}{4}=0.50$。同一套采样给出两个完全不同的故事，报告里必须写清 k 与采样数。
+
+比较两个 checkpoint 时，要让它们回答**同一批题**再比较，而不是各自算一个均值与置信区间看是否重叠。配对能消掉题目难度的方差，效率高得多：
+
+```python
+import numpy as np
+from math import comb
+
+def pass_at_k(n: int, c: int, k: int) -> float:
+    if n - c < k:
+        return 1.0
+    return 1.0 - comb(n - c, k) / comb(n, k)
+
+def paired_bootstrap(base, cand, n_boot=10000, seed=0):
+    # base, cand: (n_items,) 0/1 arrays aligned by item id
+    rng = np.random.default_rng(seed)
+    diff = cand.astype(float) - base.astype(float)
+    idx = rng.integers(0, len(diff), size=(n_boot, len(diff)))
+    boots = diff[idx].mean(axis=1)
+    lo, hi = np.quantile(boots, [0.025, 0.975])
+    return float(diff.mean()), float(lo), float(hi)
+```
+
+输出是三个数：均值差与 95% 区间的两端。汇报时写“相对基座 +3.2，95% 区间 [+0.4, +6.1]”，而不是只写“提升 3.2 个点”。同时保存每道题、每次采样的原始通过记录，之后任何切片（题目类型、长度、难度）都能离线重算，不必重跑模型。
+
+## 台账：给每次 run 一个不可变身份
+
+可复现的前提是“看到结果时能找回当时的所有输入”。在 run 启动时写一份不可变的 manifest（下为示意），之后只允许追加产物哈希，不允许改字段：
+
+```json
+{
+  "run_id": "mara-r1-0042",
+  "code_commit": "9f2c1ab",
+  "base_ckpt": "atlas-7b-sft",
+  "train_tasks": "arith-v3@sha256:5e21...",
+  "eval_tasks": "arith-heldout-v2@sha256:c4d0...",
+  "env": "orbit-gym@0.3.1",
+  "verifier": "orbit-judge-v5",
+  "sampling": {"temperature": 0.8, "top_p": 0.95, "group_size": 8},
+  "seed": 1729,
+  "world": {"train_gpus": 16, "rollout_gpus": 32}
+}
+```
+
+其中任务集、环境与验证器的版本决定了“训练的是什么、按什么标准打分”，采样参数与种子决定了分布，集群配置决定了数值环境。仅记录配置还不够：每个 checkpoint、每份评估预测（逐题的通过与否）、每次被选中的停止原因，都要带上 run_id 与 digest 归档。失败与中途取消的 run 同样入库，否则只有成功样本的台账会系统性高估成功率。
+
+## Run 健康指标与停止规则
+
+面板不是把 TensorBoard 连到聊天群里，而是把每个指标连到一个动作。下面是一组示意指标与阈值，实际值要按任务标定，但结构可以照搬：
+
+| 指标 | 健康 | 告警或停止 |
+| --- | --- | --- |
+| loss、梯度范数 | 有限且平稳 | NaN/Inf 或超过基线数倍 |
+| 训练 reward 均值 | 上升或平稳 | 与独立评测长期背离 |
+| 零方差组比例 | 较低 | 持续高于一半 |
+| 回答长度 p99 | 与基线相当 | 翻倍且评测未涨 |
+| 回答熵 | 缓慢下降 | 持续下降或坍缩 |
+| 相对参考的 KL | 在预算内 | 连续超过预算上限 |
+| 比率被裁剪比例 | 较低 | 持续偏高，提示旧策略过时 |
+| 验证器超时率 | 低于 1% | 高于 5% 需要暂停并查服务 |
+| 评估 pass@1 的配对变化 | 区间上界为正 | 连续 3 次评估无提升 |
+
+这些指标要拆成三类规则。**硬停止**用于不可继续的状态：loss 出现 NaN、验证器超时率超过阈值、评测相对基座显著回退、checkpoint 连续写入失败。**软停止**用于停下来检查：连续三次评估没有提升且长度 p99 上涨超过 50%，或训练奖励上涨而独立评测不动。**预算停止**是事先写死的墙钟或 GPU 小时上限，避免一个没有希望的 run 吃掉下一个实验的预算。规则在启动前写进配置，而不是看到结果以后再解释：
+
+```python
+def health_action(m: dict) -> str:
+    if m["nan"] or m["verify_timeout"] > 0.05:
+        return "stop"
+    if m["evals_since_gain"] >= 3 and m["len_p99_ratio"] > 1.5:
+        return "stop"
+    if m["eval_delta_ci_high"] < 0:
+        return "stop"
+    if m["zero_var_ratio"] > 0.6 or m["kl"] > 2 * m["kl_budget"]:
+        return "audit"
+    if m["reward_mean"] > m["reward_baseline"] and m["eval_delta"] <= 0:
+        return "audit"
+    return "ok"
+```
+
+## 评估与台账里最常见的坑
+
+<Warning title="六个让评估失去意义的做法">
+1. **拿同一份评估集反复挑参数与 checkpoint。** 评估集逐渐变成训练集；至少分成 dev 与只读 test，并记录评估次数。
+2. **用训练奖励替代独立评估。** 验证器漏洞、奖励过优化与分布过窄都会让奖励上涨而能力不动。
+3. **只记录成功 run。** 失败、取消、被停止的 run 同样要入库，并写清停止原因，否则归因全带幸存者偏差。
+4. **跨评估版本比分数。** 题集、模板、解码参数任何一项变了，数就不可比；比较前先核对 eval 版本哈希。
+5. **只看均值。** 没有配对差与区间的“涨了 2 个点”，在几百道题上通常落在噪声里。
+6. **没有预算与停止规则。** 跑得越久不等于越好；没有预先写死的停止条件，探索会变成拖延。
+</Warning>
+
+评估与台账把单次 run 变成可比较的证据；但当模型、rollout 与奖励服务同时放大，瓶颈会移到资源编排上——下一站是放置、调度与弹性。
+
+<Reflection>
+1. 为什么配对比较比“各自算置信区间看是否重叠”更有效？在哪些情况下配对会失效？
+2. 你的评估集已经被用来挑过二十次 checkpoint，现在还能称它为 test 集吗？你会怎么重建可信的证据？
+3. 训练 reward 连续上涨而评测不变，你的面板应该先报哪一项？停止规则应该写“停止”还是“审计”？
+</Reflection>
+
+<Exercise title="为一个 RL run 搭评估、台账与健康面板" level="中级" time="90 分钟">
+选一个已有训练脚本的小任务，补齐三件基础设施：
+1. 冻结一份 200 题的评测集，写 `paired_bootstrap` 脚本，比较两个 checkpoint 并输出均值差与区间；
+2. 在 run 启动时生成 manifest，覆盖代码、基座、任务集、环境、验证器、采样参数、种子与集群配置，并归档逐题预测；
+3. 为 loss、reward、零方差比例、长度、KL、验证器超时与评测差值各写一条规则，分类为硬停止、软停止或审计；
+4. 用一段历史日志回放这套规则，记录哪一步会触发、动作是否符合你的预期。
+</Exercise>
+
+<FurtherReading>
+- [可复现性](topic:ev.res.repro)：配置、确定性与实验记录。
+- [实验产物与归档](topic:ev.res.artifact)：模型、数据与评估结果的版本化。
+- [评估统计](topic:ev.eval.stats)：区间、配对比较与多重比较。
+- [SWE-bench: Can Language Models Resolve Real-World GitHub Issues?](https://arxiv.org/abs/2310.06770)
+- [τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains](https://arxiv.org/abs/2406.12045)
+</FurtherReading>

@@ -1,0 +1,129 @@
+---
+title: RLHF 管线：偏好、奖励模型与 PPO
+summary: 经典 RLHF 先用人评偏好训练奖励模型，再用 PPO 在 KL 约束下优化策略；每一环的偏差都会在优化中被放大。
+updated: 2026-12-30
+atoms:
+  - core.posttrain.rlhf
+  - core.rl.llm-rl.pg
+  - core.rl.llm-rl.challenges
+outcomes:
+  - 画出 RLHF 的数据流与四个模型角色
+  - 写出 KL 正则 RLHF 目标并解释 β 的作用
+  - 列出 RLHF 训练中最常见的五类失败
+---
+
+<Insight>
+经典 RLHF 是一条把偏好逐级转成代理的管线：人评偏好训练奖励模型，奖励模型驱动 PPO，PPO 在 KL 约束下更新策略。每个转换都丢信息、带偏差，而在线优化会专门放大代理里的偏差；四个模型与 KL 项是控制这种放大的装置，不是流程装饰。判断 RLHF 是否健康，要沿着数据流看每一环的误差怎样变成下一次更新的梯度。
+</Insight>
+
+监督微调教模型模仿好回答，但高质量示范有限；RLHF 改用人对两个回答的偏好，把“哪个更好”压缩成可比较的信号，再训练奖励模型作为可微的代理。Christiano 等人在 2017 年展示了这条路线，InstructGPT 把它工程化为 SFT、偏好、PPO 三段。它随后暴露出一个反复出现的问题：训练奖励一路上涨，独立人评却可能停滞，甚至先平后降。
+
+这个问题通常不靠调 PPO 超参解决。要定位它，得沿着数据流看清四个模型各自把什么误差带进更新。
+
+## 四个模型与数据流
+
+经典 RLHF 一次更新同时涉及四个模型：
+
+| 角色 | 在管线中的作用 | 是否训练 | 备注 |
+| --- | --- | --- | --- |
+| 策略 $\pi_\theta$ | 对 prompt 生成回答，被优化 | 是 | 从 SFT 检查点初始化 |
+| 参考策略 $\pi_{\mathrm{ref}}$ | 提供 KL 锚点与逐 token 参考分布 | 否 | SFT 的冻结副本，tokenizer 与模板必须一致 |
+| 奖励模型 $r_\phi$ | 给 $(x,y)$ 打分 | 偏好阶段训练，RL 阶段冻结 | 常用 SFT 或基座加标量头，用偏好对训练 |
+| 价值模型 $V_\psi$ | 估计优势所需的基线 | 是 | 常从奖励模型或策略初始化，与策略同规模 |
+
+偏好阶段，对同一 prompt 的两条回答 $y_w$（更好）与 $y_l$（更差），奖励模型做 Bradley–Terry 二分类：
+
+$$ \mathcal{L}_{RM}(\phi)=-\mathbb{E}_{(x,y_w,y_l)}\left[\log\sigma\left(r_\phi(x,y_w)-r_\phi(x,y_l)\right)\right] $$
+
+奖励模型只学分数差，绝对分数没有单位，也不能跨任务直接比较。这一点决定了 β、奖励归一化与奖励集成都不能照搬。
+
+生成阶段，策略对 prompt 采样 $y$，奖励模型给终局分数 $R(x,y)$，参考策略给出各 token 的对数概率，价值模型与 GAE 算优势，PPO 更新策略。与 GRPO 不同，这里没有同题组基线：优势来自学出来的 $V_\psi$ 与 GAE，rollout 通常每个 prompt 一条回答，靠多 prompt、多 rollout 或更好的 Critic 降方差。
+
+## KL 正则目标与 β
+
+RL 阶段的优化目标是：
+
+$$ J(\theta)=\mathbb{E}_{x\sim\mathcal{D},\,y\sim\pi_\theta(\cdot\mid x)}\left[r_\phi(x,y)-\beta\,\mathrm{KL}\left(\pi_\theta(\cdot\mid x)\,\|\,\pi_{\mathrm{ref}}(\cdot\mid x)\right)\right] $$
+
+在 token 展开下，KL 是每个位置对数比的期望和：
+
+$$ \mathrm{KL}\left(\pi_\theta(\cdot\mid x)\,\|\,\pi_{\mathrm{ref}}(\cdot\mid x)\right)=\mathbb{E}_{y\sim\pi_\theta}\left[\sum_{t=1}^{T}\log\frac{\pi_\theta(y_t\mid s_t)}{\pi_{\mathrm{ref}}(y_t\mid s_t)}\right] $$
+
+单条回答上的求和只是它的一个采样估计；按 token 平均还是按序列求和会改变 KL 的尺度，必须前后一致。
+
+实现里常见的做法是把惩罚摊到每个 token 的奖励：
+
+$$ \tilde r_t=-\beta\log\frac{\pi_\theta(y_t\mid s_t)}{\pi_{\mathrm{ref}}(y_t\mid s_t)}\ (t<T),\quad \tilde r_T=R(x,y)-\beta\log\frac{\pi_\theta(y_T\mid s_T)}{\pi_{\mathrm{ref}}(y_T\mid s_T)} $$
+
+再用 GAE 从 $\tilde r_t$ 计算优势，代入 PPO 的裁剪目标：
+
+$$ \rho_t(\theta)=\frac{\pi_\theta(y_t\mid s_t)}{\pi_{\mathrm{old}}(y_t\mid s_t)},\quad L^{\mathrm{CLIP}}=\mathbb{E}_t\left[\min\left(\rho_t\hat A_t,\ \mathrm{clip}(\rho_t,1-\epsilon,1+\epsilon)\hat A_t\right)\right] $$
+
+$\beta$ 决定奖励改进与偏离参考的汇率。从目标看，$\beta$ 大时 KL 贵，策略更保守、更接近 SFT；$\beta$ 小时奖励便宜，策略更敢探索奖励模型的高分区域。从解看，最优策略是参考策略按 $r/\beta$ 做指数倾斜（上一页的闭式解），$\beta$ 控制倾斜温度。注意 $\beta$ 与奖励模型尺度耦合：换一个分数大 10 倍的奖励模型却不改 $\beta$，相当于把 KL 约束放松 10 倍；比较不同 run 的 $\beta$ 前，先确认奖励归一化一致。
+
+KL 监控也有两种口径：按 token 平均的 KL 与按序列求和的 KL。前者除以回答长度，适合和每 token 的 β 对照；后者才是目标里的 KL。日志里必须注明口径，否则“KL 涨了 3 倍”可能只是回答变长了。
+
+## 一次更新的数字账本
+
+<Example title="β 如何改变一条回答的净收益">
+假设一条 200 token 的回答拿到奖励模型分数 $R=1.4$，相对参考策略的对数概率差之和为 $0.60$（按序列求和，即平均每 token 0.003）。忽略 Critic 误差，目标净值为 $1.4-\beta\times0.60$：当 $\beta=0.1$ 时为 $1.34$，当 $\beta=0.5$ 时为 $1.10$。
+
+若另一条更长的回答把奖励从 1.4 提到 1.5，但 KL 差之和涨到 1.5，取 $\beta=0.5$ 时净值从 1.10 掉到 $1.5-0.75=0.75$。多拿 0.1 分却多欠 0.9 的 KL，优化器会被这条回答拖向退化。同一组数字也说明奖励尺度：若奖励分数整体乘以 10 而不改 $\beta$，KL 惩罚相对奖励几乎可以忽略。β 必须和奖励尺度一起标定。
+</Example>
+
+## 五类常见失败
+
+RLHF 事故大多可归到五个环节：
+
+| 失败 | 现场信号 | 先查什么 |
+| --- | --- | --- |
+| 奖励模型偏差与奖励套利 | 训练 reward 涨、held-out 人评不涨；出现固定格式、变长、迎合或重复 | 偏好数据的长度、语气、位置偏差；RM 在独立集的准确率与校准；对抗样本 |
+| 奖励过优化 | 代理奖励继续升，真实质量先平后降；KL 快速上升 | 早停点、β、奖励集成、独立人评；过优化曲线 |
+| KL 失控与策略漂移 | 输出重复、语言混杂、退化；KL 与长度同涨 | β 与奖励尺度、KL 口径、参考模型是否冻结、token 模板是否一致 |
+| PPO 数值与离策略失效 | 重要性比率远离 1、裁剪比例高、值损失或梯度范数异常 | rollout 与训练的 logprob 对齐、版本滞后、优势归一化、Critic 初始化 |
+| 数据覆盖与标注伪影 | 训练分布窄、标注者一致性低、某类题分数虚高 | prompt 采样分布、标注指南、held-out 拆分、评测污染检查 |
+
+这五类里，奖励模型偏差与奖励过优化最容易被曲线掩盖：前者的症状是“代理涨、真值平”，后者的症状是“优化越强、偏离越大”，两者早期都与正常训练很像。检查它们需要独立于训练奖励的评估集、固定的人评协议，以及按长度、格式分层的切片。
+
+<Compare caption="β 大一点还是小一点">
+<CompareSide title="β 偏大">
+
+策略更贴近 SFT，KL 受控、退化少；代价是奖励信号被压制，学得慢，容易停在“安全但无用”的区域。奖励模型有偏时，大 β 只能减少暴露，不能修正偏好本身。
+
+</CompareSide>
+<CompareSide title="β 偏小">
+
+允许策略走得更远，能拿到更高代理奖励；代价是 KL 与长度快速膨胀，策略会搜奖励模型的盲区，held-out 人评可能先平后降，需要更严格的早停、奖励集成与独立评估。
+
+</CompareSide>
+</Compare>
+
+<Warning title="三个不该省的实现检查">
+1. **参考模型与策略的 logprob 口径必须逐 token 对齐。** tokenizer、chat 模板、response mask、EOS 处理与推理/训练精度只要有一处不同，KL 和重要性比率就会从第一步开始带噪声；上线前用同一批样本对比两套 logprob。
+2. **把 KL 放进奖励还是放进损失，语义不同。** 放进逐 token 奖励后，KL 会被 GAE 的折扣与后续奖励加权；作为独立损失项加在 PPO 目标旁，每项权重更直接。两种写法可以对应同一期望目标，但实现里因 λ、优势归一化与裁剪而分化；选定一种并记录。
+3. **奖励归一化要固定口径。** 按 batch 做 reward whitening 会改变优势尺度与 β 的有效强度；若同时改 batch 大小与归一化，β 的对比就失效了。
+</Warning>
+
+RLHF 把奖励模型留在目标里，因此 β 只能在偏置与漂移之间找折中；如果能从闭式最优解里把奖励模型代数消掉，就能省掉在线 PPO 循环。这正是 DPO 的起点。
+
+<Reflection>
+1. 四个模型各在什么时候更新、什么时候冻结？如果参考模型也参与更新，KL 目标会变成什么？
+2. 序列 KL 与 token 平均 KL 数值差多少？$\beta=0.05$、平均每 token KL 为 0.002、回答 1000 token 时，序列 KL 与惩罚项各是多少？
+3. 奖励模型分数整体放大 10 倍但不改 $\beta$ 与学习率，PPO 会更保守还是更激进？为什么说 $\beta$ 必须和奖励尺度一起调？
+</Reflection>
+
+<Exercise title="给一次 RLHF 更新记账" level="中级" time="35 分钟">
+假设 Atlas-7B 每个参数在 BF16 下占 2 字节，Adam 训练状态按 FP32 的权重副本、一阶矩、二阶矩与 BF16 梯度估算：
+1. 四个 7B 模型仅权重占多少 GB？策略与 Critic 可训练，优化器状态再加多少？
+2. 若奖励模型与参考模型改成 8-bit 量化，哪部分显存下降？策略与 Critic 的优化器状态受影响吗？
+3. 给定 $\beta=0.1$、奖励 1.2、序列 KL 0.8，计算净目标值；把 $\beta$ 改成 0.3 后净目标值是多少？说明哪一步让策略更保守。
+4. 列出训练监控的 4 个指标，并写出任意 2 个停止条件。
+</Exercise>
+
+<FurtherReading>
+- [RLHF 与 RLAIF](topic:core.posttrain.rlhf)：RLHF 目标、奖励模型与 PPO 流程。
+- [策略梯度实现：PPO、critic 与优势](unit:core.rl.llm-rl.pg)：PPO 与优势估计在 LLM 上的实现口径。
+- [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155)
+- [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347)
+- [Scaling Laws for Reward Model Overoptimization](https://arxiv.org/abs/2210.10760)
+</FurtherReading>

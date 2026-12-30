@@ -61,6 +61,14 @@ const CONFIG = {
     report: 'output/guide-report-posttrain.json',
     coverage: 'docs/careers/posttrain-engineer/guide-coverage.md',
   },
+  'rl-engineer': {
+    title: '强化学习工程师',
+    model: 'src/data/careers/rl-model.json',
+    interviewDir: 'src/data/careers/rl-interview',
+    frontier: 'src/data/careers/rl-frontier.json',
+    report: 'output/guide-report-rl.json',
+    coverage: 'docs/careers/rl-engineer/guide-coverage.md',
+  },
 }
 
 const argv = process.argv.slice(2)

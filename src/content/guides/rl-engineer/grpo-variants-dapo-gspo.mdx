@@ -1,0 +1,125 @@
+---
+title: DAPO、GSPO、Dr. GRPO 与序列级设计
+summary: 组相对方法的主要变体沿着四条轴改进：裁剪范围、采样策略、归一化方式与重要性比率粒度；没有免费午餐，每一项都改变偏差与稳定性。
+updated: 2026-12-30
+atoms:
+  - core.rl.policy-opt.variants
+  - core.rl.policy-opt.gspo
+  - core.rl.policy-opt.clip
+outcomes:
+  - 解释 DAPO 的四项关键改动
+  - 比较 token 级与序列级重要性比率
+  - 判断去偏、去长度偏置与熵控制分别解决什么问题
+---
+
+<Insight>
+DAPO、Dr. GRPO 与 GSPO 都没有重写策略梯度，而是在 GRPO 的同一骨架上拧四个旋钮：裁剪范围、采样与过滤、归一化、重要性比率的粒度。DAPO 用 Clip-Higher、动态采样、token 级损失和超长奖励塑形换取长 CoT 的探索与稳定；Dr. GRPO 去掉标准差与按回答长度归一化，消除难度与长度偏置；GSPO 把比率从 token 提升到序列，降低 MoE 与长序列下的方差。每项改动都解决一个问题，也带来新的偏差、成本或实现约束。
+</Insight>
+
+GRPO 把 Critic 换成组统计量后，训练并没有自动稳定：长 CoT 下熵坍缩、全对或全错组变多、长度持续上涨，MoE 的 token 级比率波动剧烈。2025 年以来的工作从不同方向修这些问题：DAPO 给出长 CoT 配方，Dr. GRPO 追问归一化偏置，GSPO 改重要性比率粒度。下面逐轴展开。
+
+## DAPO：长 CoT 的四项改动
+
+**Clip-Higher 处理裁剪范围。** PPO 与 GRPO 用对称区间 $[1-\epsilon,1+\epsilon]$，$\epsilon=0.2$。设某 token 概率为 0.01 且优势为正，上界只有 $0.01\times1.2=0.012$，低概率探索 token 很难被抬高；概率 0.9 的 token 上界 1.08，几乎不受限。DAPO 把上下界解耦为 $[1-\epsilon_{\mathrm{low}},1+\epsilon_{\mathrm{high}}]$，论文取 $\epsilon_{\mathrm{low}}=0.2$、$\epsilon_{\mathrm{high}}=0.28$，放宽正向优势的上界。代价是单步更新更大、比率方差上升；只动上界，因为瓶颈在正优势时的探索。
+
+$$ \mathrm{clip}\left(\rho_{i,t},1-\epsilon_{\mathrm{low}},1+\epsilon_{\mathrm{high}}\right) $$
+
+**Dynamic Sampling 处理采样与过滤。** GRPO 对全对或全错组优势为 0，采样白花；DAPO 过采样并过滤正确率为 0 或 1 的组，只保留正确回答数介于 0 与 $G$ 之间的组，以保持每批有效 prompt 数恒定。代价是采样量随通过率波动：若有效组占 $q$，凑够 $N$ 个有效 prompt 期望需要 $N/q$ 个 prompt。例如 $q=0.6$、目标 256 个有效 prompt 时需要约 427 个 prompt；难度分布也会向中等偏移。
+
+**Token-Level Policy Gradient Loss 处理归一化。** GRPO 先对每条回答内部按 token 平均，再对 $G$ 条回答平均，长回答里的 token 权重更低。DAPO 改为按批内总 token 数归一：
+
+$$ \mathcal{J}_{\mathrm{DAPO}}(\theta)=\mathbb{E}\left[\frac{1}{\sum_{i=1}^{G}|o_i|}\sum_{i=1}^{G}\sum_{t=1}^{|o_i|}\min\left(\rho_{i,t}\hat A_i,\ \mathrm{clip}(\rho_{i,t},1-\epsilon_{\mathrm{low}},1+\epsilon_{\mathrm{high}})\hat A_i\right)\right] $$
+
+长回答与短回答中的每个 token 权重相同，长序列对梯度贡献更大；DAPO 报告这能抑制长回答里的重复与乱码。代价是低质量长回答权重也上升。
+
+**Overlong Reward Shaping 处理超长样本。** 截断样本若直接给惩罚，会把“推理正确但太长”的样本当成错误，引入奖励噪声。DAPO 先做 overlong filtering 屏蔽截断样本的 loss，再用软惩罚把长度惩罚加到规则奖励上：
+
+$$ R_{\mathrm{length}}(y)=\begin{cases}0, & |y|\le L_{\max}-L_{\mathrm{cache}}\\ \frac{(L_{\max}-L_{\mathrm{cache}})-|y|}{L_{\mathrm{cache}}}, & L_{\max}-L_{\mathrm{cache}}\lt |y|\le L_{\max}\\ -1, & |y|\gt L_{\max}\end{cases} $$
+
+论文取生成上限 $L_{\max}=20480$、软惩罚缓存 $L_{\mathrm{cache}}=4096$：16384 以内不罚，16384 到 20480 线性扣分，超过 20480 扣 -1；规则奖励答对 +1、答错 -1。代价是引入长度先验与两个超参，设置不当会把需要长推理的正确样本压短。
+
+DAPO 还去掉了 KL 项：长 CoT 需要远离初始模型，代价是失去显式锚定，要靠独立评估、熵与长度监控防漂移。
+
+## GSPO：把重要性比率提升到序列
+
+GRPO 的比率是 token 级：
+
+$$ \rho_{i,t}(\theta)=\frac{\pi_\theta(o_{i,t}\mid q,o_{i,<t})}{\pi_{\theta_{\mathrm{old}}}(o_{i,t}\mid q,o_{i,<t})} $$
+
+GSPO 认为 token 级比率与序列级奖励、序列级优势不匹配：MoE 路由变化让逐 token 概率大起大落，比率方差与裁剪噪声随长度累积，最后导致训练崩溃。它定义长度归一化的序列似然比：
+
+$$ s_i(\theta)=\left(\frac{\pi_\theta(o_i\mid q)}{\pi_{\theta_{\mathrm{old}}}(o_i\mid q)}\right)^{1/|o_i|}=\exp\left(\frac{1}{|o_i|}\sum_{t=1}^{|o_i|}\log\frac{\pi_\theta(o_{i,t}\mid q,o_{i,<t})}{\pi_{\theta_{\mathrm{old}}}(o_{i,t}\mid q,o_{i,<t})}\right) $$
+
+目标在序列级做裁剪：
+
+$$ \mathcal{J}_{\mathrm{GSPO}}(\theta)=\mathbb{E}\left[\frac{1}{G}\sum_{i=1}^{G}\min\left(s_i(\theta)\hat A_i,\ \mathrm{clip}\left(s_i(\theta),1-\epsilon,1+\epsilon\right)\hat A_i\right)\right] $$
+
+其中 $\hat A_i$ 仍是组相对优势。整个回答只有一个比率和一个裁剪决定，所有 token 权重相同；长度归一化把不同长度回答的比率拉回同一量级，否则少数 token 的波动会让序列比率剧烈变化。GSPO 报告这稳定了 MoE 训练并用于 Qwen3；论文还给出允许 token 级优势的 GSPO-token 变体，用于多轮任务。
+
+代价是粒度变粗：关键 token 的变化被平均进整条序列，序列比率接近 1 时 token 级大幅变化可能不被裁剪；论文指出序列级比率与 token 级比率的裁剪范围通常相差一个数量级以上，不能照搬 $\epsilon=0.2$，必须按序列比率的分布重新标定。
+
+## Dr. GRPO：去掉两种归一化
+
+Dr. GRPO 从目标函数本身找偏置，指出 GRPO 的两个归一化分别带来长度偏置与难度偏置。
+
+**长度偏置**来自 $1/|o_i|$。对正优势（正确回答），短回答的每个 token 获得更大梯度，模型倾向让正确答案更短；对负优势（错误回答），长回答的每个 token 惩罚更小，模型倾向让错误回答更长。综合效果是长度被系统性推高，且主要涨在错误样本上。修复是去掉 $1/|o_i|$，把分母换成全局常数（论文用最大生成长度 $L_{\max}$）。
+
+**难度偏置**来自除以 $\sigma_r$。标准差小的题（太简单或太难、奖励几乎全 1 或全 0）获得更大权重；各题权重不再由采样数量一致决定。修复是去掉标准差，使用 $\hat A_i=r_i-\bar r$。
+
+论文报告 Dr. GRPO 在保持推理性能的同时提升 token 效率：在 Qwen2.5-Math-7B 基座上用 MATH 训练后，AIME 2024 的 pass@1 达到 43.3%（最大生成长度约 8K，口径以原文为准）。代价是失去对奖励尺度的自动归一化：混合 0/1 奖励与 0 到 10 的软奖励时梯度尺度会失衡，需要显式奖励缩放或批次级归一化；去标准差也不等于没有方差控制，组大小与温度仍决定梯度噪声。
+
+## 四条轴怎么选
+
+| 问题 | 主要机制 | 代价或风险 |
+| --- | --- | --- |
+| 熵坍缩、探索不足 | DAPO Clip-Higher 放宽正优势上界 | 单步更新更大，比率方差上升 |
+| 零方差组浪费采样 | DAPO Dynamic Sampling 过滤并重采 | 采样量随通过率上升，难度分布偏移 |
+| 长序列学习不足与长尾噪声 | DAPO token 级损失与超长软惩罚 | 长样本权重更高，长度先验需调 |
+| 难度偏置与长度偏置 | Dr. GRPO 去标准差、去按回答长度归一 | 失去自动尺度归一，需显式奖励缩放 |
+| token 级比率方差与 MoE 崩溃 | GSPO 序列级比率与裁剪 | 粒度变粗，阈值与实现需重校准 |
+
+这些改动没有免费的：DAPO 用采样与超参换稳定，GSPO 用粒度换方差，Dr. GRPO 用尺度归一化换无偏；叠加时交互很强，例如序列级比率与动态采样同用时，过滤会改变组内奖励分布，从而改变优势尺度。
+
+<Compare caption="token 级比率与序列级比率">
+<CompareSide title="token 级（GRPO / DAPO）">
+
+每个 token 一个重要性比率与裁剪决定，能对不同 token 给不同权重，细粒度、实现直接；代价是 MoE 与长序列下比率方差大，裁剪噪声随长度累积。
+
+</CompareSide>
+<CompareSide title="序列级（GSPO）">
+
+整条回答一个长度归一化的似然比、一个裁剪决定，所有 token 权重一致，训练更稳、对 MoE 更友好；代价是信用粒度粗，关键 token 的变化会被序列平均稀释，裁剪阈值需重调。
+
+</CompareSide>
+</Compare>
+
+<Warning title="变体实现里的四个坑">
+1. **把 Clip-Higher 的 $\epsilon_{\mathrm{high}}$ 同时套在下界上。** 解耦裁剪的语义是正优势用 $1+\epsilon_{\mathrm{high}}$、负优势用 $1-\epsilon_{\mathrm{low}}$；上下界一起放宽会改变负优势样本的抑制强度。
+2. **三种长度归一化混用。** GRPO 的 $1/|o_i|$、DAPO 的 $1/\sum_i|o_i|$、Dr. GRPO 的常数 $1/L_{\max}$ 是三种不同权重；换实现要对照梯度，不要只看 loss 曲线。
+3. **GSPO 序列比率不做长度归一。** 不做 $1/|o_i|$ 归一，少数 token 的变化会让整条序列的比率剧烈波动；做了长度归一后，裁剪阈值也不能沿用 token 级设置。
+4. **去掉 KL 后没有替代护栏。** DAPO 在长 CoT 中显式去掉 KL；照搬到需要保持基座能力的任务时，策略漂移与通用能力回退会更难发现，需要独立评估、熵与长度监控。
+</Warning>
+
+这些变体之后，RLVR 仍要面对验证器与奖励设计本身：再稳定的优化器也无法把错的奖励变成对的。
+
+<Reflection>
+1. Clip-Higher 为什么只放宽上界？如果把下界也放宽到 0.28，正负优势的更新会怎样改变？用概率 0.01 与 0.9 的例子说明。
+2. GSPO 的长度归一化序列比率与 GRPO 的 token 级比率，在什么情况下给出相反的裁剪决定？构造一个 100 token 的例子。
+3. Dr. GRPO 去掉标准差后，同一批里混合 0/1 奖励与 0 到 10 的软奖励会有什么问题？你会怎样补偿？
+</Reflection>
+
+<Exercise title="对比三种归一化的梯度" level="高级" time="45 分钟">
+给定一个 prompt 的 4 条回答，长度分别为 50、100、200、400 token，奖励为 $[1,0,0,0]$，优势用总体标准差：
+1. 分别按 GRPO 的 $1/|o_i|$、DAPO 的 $1/\sum_i|o_i|$、Dr. GRPO 的常数 $1/L_{\max}$（取 400）计算每条回答的总权重，比较差异；
+2. 把奖励改成 $[1,1,0,0]$，总权重如何变化？
+3. 说明 Clip-Higher 的 $\epsilon_{\mathrm{high}}=0.28$ 与 $\epsilon_{\mathrm{low}}=0.2$ 如何改变 token 概率 0.01、优势 +1 时的上界；
+4. 设计 GSPO 与 GRPO 的对照实验：固定采样、奖励与 batch，只改变比率粒度，列出 4 个监控指标与判断标准。
+</Exercise>
+
+<FurtherReading>
+- [策略优化变体](topic:core.rl.policy-opt.variants)：DAPO、Dr. GRPO 等改进路线。
+- [序列级比值：GSPO 与 off-policy 稳定性](topic:core.rl.policy-opt.gspo)：序列似然比与裁剪。
+- [DAPO: An Open-Source LLM Reinforcement Learning System at Scale](https://arxiv.org/abs/2503.14476)
+- [Group Sequence Policy Optimization](https://arxiv.org/abs/2507.18071)
+- [Understanding R1-Zero-Like Training: A Critical Perspective](https://arxiv.org/abs/2503.20783)
+</FurtherReading>

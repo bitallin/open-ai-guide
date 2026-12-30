@@ -1,0 +1,118 @@
+---
+title: Actor-Critic、GAE 与偏差—方差
+summary: Critic 用自举估计未来回报，GAE 用 λ 在 TD 与蒙特卡洛之间插值；偏差与方差的取舍决定了策略梯度能否在长时程任务上工作。
+updated: 2026-12-30
+atoms:
+  - core.rl.policy-gradient.actor-critic
+  - core.rl.policy-gradient.gae
+  - core.rl.theory
+outcomes:
+  - 写出 A2C/PPO 的 actor 与 critic 损失
+  - 推导 GAE(λ) 的递推与端点条件
+  - 解释 λ、γ 与价值误差如何改变偏差和方差
+---
+
+<Insight>
+Actor-Critic 把“往哪走”和“用多大的估计去走”拆给两个角色：actor 用优势更新策略，critic 用自举价值提供优势。GAE 把多步 TD 误差按 $(\gamma\lambda)^l$ 加权，$\lambda$ 决定每次更新愿意相信 critic 多远；$\lambda$ 调得再漂亮，也救不了一个系统性失准的 critic。
+</Insight>
+
+## 回报减基线：为什么需要 Critic
+
+策略梯度定理把目标 $J(\theta)=\mathbb{E}_{\tau\sim\pi_\theta}[G_0]$ 的梯度写成
+
+$$ \nabla_\theta J(\theta)=\mathbb{E}_{\tau\sim\pi_\theta}\left[\sum_{t=0}^{T-1}\gamma^t\nabla_\theta\log\pi_\theta(a_t\mid s_t)\,\big(G_t-b(s_t)\big)\right] $$
+
+其中 $G_t=\sum_{k=t}^{T-1}\gamma^{k-t}r_k$ 是第 $t$ 步之后的折扣回报。只要基线 $b(s_t)$ 不依赖当前动作，减去它就不改变期望：$\mathbb{E}_{a_t}[\nabla_\theta\log\pi_\theta(a_t\mid s_t)]=0$。因此基线不是“近似正确”的技巧，而是无偏的方差缩减手段。取理想基线 $b(s_t)=V^\pi(s_t)$，括号里的量就是 <Term term="优势函数" def="在状态 s 下执行动作 a 相对于状态平均水平的超额回报，A(s,a)=Q(s,a)-V(s)。" atom="core.rl.policy-gradient.actor-critic" /> $A^\pi(s_t,a_t)=Q^\pi(s_t,a_t)-V^\pi(s_t)$ 的一个样本。
+
+问题是 $G_t$ 要等到回合结束，且把后续所有随机性都算了进来。一个 1,000 步的轨迹里，第 10 步的 $G_{10}$ 方差可能大到来回抖动。Actor-Critic 的做法是学一个价值函数 $V_\phi(s)$ 代替真实 $V^\pi(s)$，再用它构造低方差的优势估计；critic 本身用自举目标训练。
+
+在 A2C 风格实现里，两个损失通常分开写（优势在反传前 detach；PPO 会把 actor 项换成比率裁剪目标）：
+
+$$ \mathcal{L}_{\text{actor}}(\theta)=-\mathbb{E}_t\left[\log\pi_\theta(a_t\mid s_t)\,\hat A_t\right],\qquad \mathcal{L}_{\text{critic}}(\phi)=\frac{1}{2}\mathbb{E}_t\left[\big(V_\phi(s_t)-\hat V_t^{\text{target}}\big)^2\right] $$
+
+$\hat V_t^{\text{target}}$ 的取法决定了 critic 的偏差：用蒙特卡洛回报 $G_t$ 无偏但方差高；用一步 TD 目标 $r_t+\gamma V_{\bar\phi}(s_{t+1})$ 方差低但有偏；PPO 常用 $V_{\bar\phi}(s_t)+\hat A_t$ 并截断梯度。实践中 actor 与 critic 可共享主干，但优势通常做批内标准化，两个头的学习率与梯度裁剪要分开设，否则 critic 的大梯度会拖着策略走。
+
+在 token 级 LLM 训练里，$s_t$ 是提示与前缀，$a_t$ 是下一个 token。一个训练步里往往同时存在稀疏的终局奖励与逐 token 的 KL 塑形，优势按 token 存储；价值头可以在每个 token 上输出，也可以只在序列末端输出。无论哪种，padding、EOS 与 mask 必须对齐，把 padding 位置算进 critic 损失会稀释有效信号；把 EOS 后的价值当作可自举的未来，则会给优势注入虚假的非零偏差，正负取决于 $V$ 的误差方向。
+
+## GAE 的递推与端点条件
+
+定义一步 TD 误差
+
+$$ \delta_t = r_t+\gamma V_\phi(s_{t+1})-V_\phi(s_t) $$
+
+Generalized Advantage Estimation（GAE）把所有未来的 TD 误差按折扣与 $\lambda$ 指数加权：
+
+$$ \hat A_t^{\text{GAE}(\gamma,\lambda)}=\sum_{l=0}^{T-t-1}(\gamma\lambda)^l\,\delta_{t+l} $$
+
+把求和从 $t$ 处拆开，立刻得到实现里真正使用的**反向递推**：
+
+$$ \hat A_t=\delta_t+\gamma\lambda\,\hat A_{t+1},\qquad \hat A_T=0 $$
+
+端点条件是这里最容易埋雷的地方。若 $s_T$ 是真正的终止状态，未来回报为零，$V_\phi(s_T)=0$，于是 $\hat A_{T-1}=\delta_{T-1}$ 完全正确；若轨迹只是被时间上限截断（time-limit truncation），后续回报并未消失，必须用 $V_\phi(s_T)$ 做自举，否则整条轨迹末尾会系统性偏低。状态被截断而当作终止处理，是长时程任务里最常见的偏差来源之一。
+
+GAE 还有一个等价的 $n$ 步解释。令
+
+$$ \Delta_t^{(n)}=\sum_{i=0}^{n-1}\gamma^i r_{t+i}+\gamma^n V_\phi(s_{t+n})-V_\phi(s_t) $$
+
+则
+
+$$ \hat A_t=(1-\lambda)\sum_{n=1}^{N-1}\lambda^{n-1}\Delta_t^{(n)}+\lambda^{N-1}\Delta_t^{(N)},\qquad N=T-t $$
+
+权重 $(1-\lambda)\lambda^{n-1}$ 和为 1。当 $V_\phi=V^\pi$ 时，每个 $\Delta_t^{(n)}$ 的条件期望都是 $A^\pi(s_t,a_t)$，所以任意 $\lambda$ 都无偏；偏差来自 $V_\phi$ 的误差，而不是 $\lambda$ 本身。两个端点也由此看清：$\lambda=0$ 只剩 $\delta_t$，最依赖 critic；$\lambda=1$ 变成 $G_t-V_\phi(s_t)$，由于 $V_\phi(s_t)$ 不依赖动作，策略梯度对任意基线都无偏，但方差回到蒙特卡洛水平。
+
+## 算例：三步轨迹上的递推
+
+取 $\gamma=1$、$\lambda=0.5$，奖励 $r_0=1,r_1=0,r_2=2$，价值估计 $V(s_0)=1.0,V(s_1)=0.5,V(s_2)=1.5$，终止状态 $V(s_3)=0$。先算 TD 误差：
+
+| $t$ | $r_t$ | $V(s_t)$ | $V(s_{t+1})$ | $\delta_t$ | $\hat A_t$ |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 2 | 1.5 | 0.0 | 0.5 | 0.5 |
+| 1 | 0 | 0.5 | 1.5 | 1.0 | $1.0+0.5\times0.5=1.25$ |
+| 0 | 1 | 1.0 | 0.5 | 0.5 | $0.5+0.5\times1.25=1.125$ |
+
+同一组数据换成 $\lambda=0$ 时优势是 $[0.5,1.0,0.5]$，换成 $\lambda=1$ 时是 $[2.0,1.5,0.5]$，恰好等于 $G_t-V(s_t)$。如果实际训练中把 $V(s_1)$ 估成 $0$，$\delta_0$ 与 $\delta_1$ 都会改变，$\lambda=0.5$ 下的 $\hat A_0$ 从 $1.125$ 变成 $0.875$；把 $\lambda$ 提高到 1，$\hat A_0=G_0-V(s_0)=2.0$ 就对中间价值的误估不敏感。这正是“用偏差换方差”的字面含义。
+
+## λ、γ 与有效信用时域
+
+$\gamma\lambda$ 同时进入权重，因此两者的乘积决定信用向后传播多远：$\sum_{l=0}^{\infty}(\gamma\lambda)^l=1/(1-\gamma\lambda)$。若把各步 TD 误差粗略看成独立、方差同为 $\sigma^2$ 的噪声，GAE 的方差约为 $\sigma^2/(1-(\gamma\lambda)^2)$，随 $\lambda$ 增大而上升；偏差则随 $\lambda$ 减小而更依赖 critic。$\gamma=1$、$\lambda=0.95$ 时有效时域约 20 步，$\lambda=0.99$ 时约 100 步。LLM 的 token 轨迹动辄上千步，若只在末尾给一个结果奖励，早期 token 的 GAE 权重会衰减到几乎为零；加入逐 token 的 KL 塑形后，奖励变稠密，$\lambda$ 可以让优势更局部，方差也更低。
+
+<Compare caption="λ 两个端点的取舍">
+<CompareSide title="λ 接近 0：相信 critic">
+
+$\hat A_t\approx\delta_t$，方差最小，允许较短的有效时域与更快的信用局部化。代价是把 critic 的偏差原样传给 actor：价值高估的地方会被当成“好状态”，系统性错误不会被平均掉。适合有稠密奖励、critic 拟合良好的场景。
+
+</CompareSide>
+<CompareSide title="λ 接近 1：相信采样回报">
+
+$\hat A_t\to G_t-V_\phi(s_t)$，策略梯度对基线误差不敏感，偏差最小，但长轨迹上方差高，梯度信噪比差。适合回合短、奖励稀疏或 critic 很难训的任务；把它用在千步轨迹上通常需要大量样本或额外方差缩减。
+
+</CompareSide>
+</Compare>
+
+<Warning title="四个会让优势悄悄变错的实现细节">
+1. **把截断当终止。** 时间上限处没有自举会让截至时刻靠后的优势偏低，训练越久越明显。
+2. **目标网络与当前网络混用。** critic 目标里的价值应 detach 并使用延迟参数，否则 critic 会追着自己的更新跑。
+3. **优势归一化掩盖尺度问题。** 批内减均值除标准差能让梯度稳定，但会改变不同 prompt 之间的相对权重；奖励尺度与组间差异要另行监控。
+4. **价值损失下降就以为 critic 准了。** 价值回归是对状态分布的加权平均，策略低概率访问的区域误差可以很大；要看 explained variance 与抽样状态上的校准。
+</Warning>
+
+GAE 只给出了优势的无偏或低方差估计，下一步是把这个优势变成参数更新时，究竟能改动策略多远。比率裁剪与 KL 约束回答的正是这个问题。
+
+<Reflection>
+1. 为什么 $G_t - V_\phi(s_t)$ 在 $\lambda=1$ 时对任意 $V_\phi$ 都无偏，而 $\delta_t$ 在 $\lambda=0$ 时会对 $V_\phi$ 的误差敏感？
+2. 一个 800 步的 LLM 轨迹只在末端给奖励，$\gamma=1$、$\lambda=0.95$ 时最早的 token 从结果奖励中得到多少权重？你会怎样调整？
+3. 如果 critic 的价值损失持续下降但策略梯度方差上升，你会先检查优势归一化、价值目标还是截断处理？为什么？
+</Reflection>
+
+<Exercise title="手算 GAE 与端点" level="中级" time="25 分钟">
+1. 对一条长度为 4 的轨迹：$r=[0,1,0,2]$，$V=[0.5,1.0,0.5,1.5]$，$V(s_4)=0$，取 $\gamma=1$。分别计算 $\lambda=0$、$\lambda=0.5$、$\lambda=1$ 的优势序列，并验证 $\lambda=1$ 与 $G_t-V(s_t)$ 一致。
+2. 若第 4 步是时间上限截断而非终止，且 $V(s_4)=1.0$，重算 $\lambda=0.5$ 的 $\hat A_0$，说明偏差来自哪里。
+3. 写出一个 actor-critic 的伪代码片段：critic 用 $V_{\text{old}}+\hat A$ 作为目标，优势在反传前 detach，并解释共享主干时需要监控哪两个量。
+</Exercise>
+
+<FurtherReading>
+- [策略梯度与 Actor-Critic](topic:core.rl.policy-gradient)：REINFORCE、基线、优势与方差缩减的系统整理。
+- [High-Dimensional Continuous Control Using Generalized Advantage Estimation](https://arxiv.org/abs/1506.02438)
+- [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347)
+- [Reinforcement Learning: An Introduction](http://incompleteideas.net/book/the-book-2nd.html)
+</FurtherReading>

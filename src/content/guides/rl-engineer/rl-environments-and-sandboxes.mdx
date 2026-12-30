@@ -1,0 +1,135 @@
+---
+title: 环境接口、沙箱与可复现性
+summary: 环境是 RL 的教科书与考官；状态、重置、终止、并发隔离与沙箱权限共同决定训练分布是否可信、实验能否复现。
+updated: 2026-12-30
+atoms:
+  - core.rl.agentic.env
+  - agt.harness.tools
+  - sys.train.rl-infra.agentic
+outcomes:
+  - 写出环境接口的最小契约
+  - 设计可复现重置、并发隔离与超时处理
+  - 识别工具与环境的安全边界与权限风险
+---
+
+<Insight>
+环境既是练习册，也是考官。它返回的每条观测、每次奖励和每个结束信号，都会被策略当成世界规律来学；接口契约含糊、重置不干净或沙箱隔离不彻底，训练分布就不再是任务本身，而是环境实现里的偶然噪音。
+</Insight>
+
+Orbit-Gym 的一个代码修复任务，在同一天里出现了三种互相矛盾的现象。同一条任务连续采样，成功率一次是 0%，一次是 70%；把超时轨迹一律记作失败后，模型开始大量“快速放弃”；并发 64 条 rollout 时，少量轨迹读到了上一条任务留下的补丁文件。三个现象分别指向 reset 不完整、失败语义与奖励耦合、共享工作目录。算法没有动过，训练数据却已经不可信了。
+
+## 最小接口契约
+
+无论任务内部多复杂，环境对训练器只应暴露一个窄接口：重置、单步、关闭。至少包含五层语义：
+
+| 接口/字段 | 语义 | 常见错误 |
+| --- | --- | --- |
+| `reset(seed)` | 返回初始观测与元数据，保证从任务快照开始 | 只清工作区，不清缓存与数据库 |
+| `step(action)` | 执行一个动作，返回新观测、奖励、终止、截断与 `info` | 把超时混进普通失败 |
+| `terminated` | 任务已有结论：成功、答错、失败 | 与截断混用 |
+| `truncated` | 到达步数、时间或长度上限，不代表任务结果 | 不标记，或当成答错 |
+| `info` | 失败码、工具调用、耗时等可审计字段 | 只塞自由文本日志 |
+
+用 Python 写出这个契约并不长：
+
+```python
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+@dataclass
+class StepResult:
+    observation: dict[str, Any]
+    reward: float
+    terminated: bool   # task outcome is decided
+    truncated: bool    # budget exhausted, outcome unknown
+    info: dict[str, Any]
+
+class Env(Protocol):
+    def reset(self, *, seed: int | None = None) -> tuple[dict[str, Any], dict[str, Any]]: ...
+    def step(self, action: dict[str, Any]) -> StepResult: ...
+    def close(self) -> None: ...
+```
+
+动作同样属于契约：工具名、参数 schema、可写路径、是否联网、最大调用次数都要写明。模型输出的动作应先做结构校验再执行，非法动作返回明确错误码，而不是让沙箱抛异常后静默结束。`info` 里的失败码至少覆盖 `timeout`、`tool_error`、`invalid_action`、`verifier_error`、`context_limit`、`success` 与 `wrong_answer`；这些码会进入轨迹，后面做归因与过滤时都靠它们。
+
+## reset、种子与可复现性
+
+一次重置要恢复到的不只是代码状态，而是任务的全部初始条件：工作区与 git 状态、数据库与缓存、临时目录与 home、环境变量、后台进程、端口占用、网络命名空间。最可靠的做法是每条 rollout 从同一份容器快照或写时复制文件系统启动，再对比初始文件树哈希，而不是在同一个容器里删几个文件。种子也要有可追踪的来源：
+
+```python
+import hashlib
+
+def derive_seed(master_seed: int, task_id: str, rollout_idx: int) -> int:
+    raw = f"{master_seed}:{task_id}:{rollout_idx}".encode()
+    return int.from_bytes(hashlib.sha256(raw).digest()[:8], "big")
+```
+
+主种子、任务种子、环境种子、工具种子与验证器种子都要写进轨迹。需要提醒的是，种子只固定随机数序列，不能自动固定网络返回、系统时钟、并发调度与非确定性算子。因此可复现性还要同时记录镜像 digest、依赖锁文件、任务版本与验证器版本，并在 CI 里做“同一任务、同一种子、三次运行初始哈希一致”的抽检；示意口径下，若 1,000 次重置出现 3 次初始状态不一致，就应视为环境缺陷而不是偶发抖动。
+
+## 并发隔离与沙箱边界
+
+64 条 rollout 跑在同一台机器上，共享的不只是 GPU，还可能是 `/tmp`、包缓存、home 目录与网络出口。并发模型必须先回答隔离边界在哪：
+
+| 边界 | 控制手段 | 失效后的后果 |
+| --- | --- | --- |
+| 文件系统 | 每轨迹独立 overlay/容器，基础镜像只读 | 轨迹间串答案、残留补丁 |
+| 进程 | 独立 PID 命名空间与进程组，超时整组终止 | 后台进程跨轨迹存活 |
+| 网络 | 默认拒绝出站，代理白名单并记录请求 | 联网搜答案、数据外传 |
+| 资源 | CPU、内存、磁盘、进程数与墙钟限制 | 一条坏轨迹拖垮整批并发 |
+| 凭据 | 短期、按任务最小授权的令牌，禁用宿主密钥 | 模型拿到不该有的权限 |
+| 验证器 | 独立进程或容器，隐藏测试不可被模型读写 | 删测试、伪造通过 |
+
+<AtomRef id="agt.harness.tools" /> 强调工具调用是能力接口，不是普通函数。只要环境能碰真实文件、真实网络或真实账号，就必须按最小权限运行：不挂载宿主 docker socket，不在环境变量里放长期密钥，出站请求留审计日志；高风险任务还应限制为只读模式或需要人工审批。验证器与隐藏测试要放在模型不可见的隔离环境中，否则策略会先学会改测试，再学会写代码。
+
+## 超时、截断与失败语义
+
+时间与步数上限是预算，不是任务结果。训练器需要 <Term term="截断" def="因步数、时间或长度预算耗尽而结束回合，任务本身尚未给出结论。" atom="core.rl.agentic.env" /> 这个标记来区分两者：终止意味着任务已经判定，截断意味着我们只知道预算用完。对带价值函数的算法，截断状态仍可自举；对 LLM / GRPO，通常应把截断样本标记出来，决定是否屏蔽或单独处理，而不是和答错共用同一个 0 分。下面的执行循环只负责如实返回结果，奖励与损失口径交给调用方决定：
+
+```python
+def run_episode(env, policy, seed, max_turns=30):
+    obs, _meta = env.reset(seed=seed)
+    for _ in range(max_turns):
+        result = env.step(policy.act(obs))
+        if result.terminated or result.truncated:
+            return {
+                "reward": result.reward,
+                "terminated": result.terminated,
+                "truncated": result.truncated,
+                "code": result.info.get("code", "ok" if result.terminated else "limit"),
+            }
+        obs = result.observation
+    return {"reward": None, "terminated": False, "truncated": True, "code": "max_turns"}
+```
+
+失败必须可分母化。假设 10,000 条 rollout 中，超时 1.2%、工具异常 0.3%、验证器异常 0.1%，合计 1.6% 的无效轨迹；如果它们都被当成奖励 0，表面通过率最多会被压低 1.6 个百分点，更糟的是模型会学到规避这些任务或尽快放弃。工程上应把无效轨迹隔离重跑，设定无效率告警线（例如超过 1% 就停训排查），并把超时、工具错误与真实答错分别统计。只有失败语义清楚了，奖励曲线才有可解释性。
+
+<Warning title="环境与沙箱的五个常见事故">
+1. **reset 只做一次 `git checkout`。** 缓存、数据库、后台进程和隐藏文件仍在，下一次轨迹从“半修复”状态开始。
+2. **超时、工具异常和答错都记 0 分。** 模型分不清“不会做”和“环境坏了”，会学会放弃、绕开或攻击失败路径。
+3. **验证器或隐藏测试放在模型可写的工作区。** 策略的第一批高奖励可能来自改测试，而不是修 bug。
+4. **为了省事共享可写目录并并发。** 轨迹之间互相污染，失败不可复现，且污染会批量发生。
+5. **给沙箱宿主凭据、公网或 docker socket。** 环境漏洞会立刻变成真实的数据与权限事故。
+</Warning>
+
+环境把轨迹从哪里开始、到哪里结束、失败如何编码固定下来；而任务本身从哪来、先给什么难度、在哪些维度上变化，决定了这些轨迹究竟覆盖什么分布，这正是任务生成器要回答的问题。
+
+<Reflection>
+1. 同一条任务同样种子，两次初始状态哈希不一致。你会先查镜像、随机源还是后台进程？如何在轨迹里留下证据？
+2. 截断样本在 GRPO 里应该屏蔽、记 0 分还是单独算损失？三种选择分别把模型推向什么行为？
+3. 一个工具类环境需要访问外网。你会如何设计出站白名单、凭据与审计日志，才能既完成任务又不把宿主暴露出去？
+</Reflection>
+
+<Exercise title="写一份环境契约与沙箱清单" level="中级" time="40 分钟">
+为一个“带工具调用的代码修复任务”写环境设计：
+1. 给出 `reset`、`step`、`terminated`、`truncated` 与 `info` 的最小字段与失败码；
+2. 列出 reset 必须恢复的六类状态，以及每类的校验方法；
+3. 画出并发 100 条 rollout 的隔离方案（文件、进程、网络、凭据、验证器），并说明每条边界的失效后果。
+</Exercise>
+
+<FurtherReading>
+- [环境与工具接口](unit:core.rl.agentic.env)：状态、动作、重置与回合契约。
+- [Agent 工具与沙箱](topic:agt.harness.tools)：工具调用的权限与执行边界。
+- [Agentic 训练系统](unit:sys.train.rl-infra.agentic)：环境、rollout 与训练器的衔接。
+- [Gymnasium API Documentation](https://gymnasium.farama.org/)
+- [τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains](https://arxiv.org/abs/2406.12045)
+</FurtherReading>

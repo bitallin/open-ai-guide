@@ -1,0 +1,147 @@
+---
+title: 从零实现 REINFORCE、基线与 GAE
+summary: 用 150 行代码在 CartPole 上实现 REINFORCE、带基线与 GAE，亲手验证基线无偏、方差下降与 λ 的偏差—方差权衡。
+updated: 2026-12-30
+atoms:
+  - core.rl.policy-gradient.reinforce
+  - core.rl.policy-gradient.gae
+  - core.rl.policy-gradient
+outcomes:
+  - 实现并验证 REINFORCE 与基线版本
+  - 实现 GAE 并观察 λ 对学习的影响
+  - 用日志说明方差、回报与稳定性的关系
+---
+
+<Insight>
+REINFORCE 与 GAE 的公式只有几行，真正花时间的是数据契约：每个时间步的观测、动作、旧对数概率、奖励、终止标记与值估计必须以一致顺序对齐。先写三个可验证不变量——回报反向递推、λ=1 时 GAE 等于蒙特卡洛优势、基线与优势必须 detach——再跑对照实验，才能把“方差下降”从感觉变成日志里的数字。
+</Insight>
+
+骨架约 150 行，任务是 CartPole-v1：观测 4 维，动作 2 个，单回合上限 500 步，每步奖励 +1。不要为 REINFORCE、基线和 GAE 各写一套采样循环；先固定一个 Rollout 缓冲区和一条计算优势的函数，只切换 advantage 选项。否则三个版本的差异会混入采样、归一化与随机种子的差异，无法归因。
+
+## 数据布局：先把形状钉死
+
+用 $N=8$ 个并行环境各采 $T=200$ 步，一个批次共 $B=N T=1600$ 个转移。所有张量先保留 `[T, N]` 的时间轴，算完回报与优势后再统一展平成 `[B]`；观测单独展平成 `[B, 4]`。展平顺序必须一致：`obs.reshape(B, -1)`、`adv.reshape(-1)`、`returns.reshape(-1)` 都按同一行优先顺序，不能一边转置一边展平。
+
+| 名称 | 形状 | dtype | 说明 |
+| --- | --- | --- | --- |
+| obs | [T, N, 4] | float32 | 展平成 `[B, 4]` 送入策略 |
+| action | [T, N] | int64 | `Categorical` 采样结果 |
+| logp | [T, N] | float32 | 采样时计算并冻结 |
+| reward | [T, N] | float32 | 每步 +1 |
+| terminated | [T, N] | float32 | 真正终止，例如杆倒下 |
+| truncated | [T, N] | float32 | 时间上限截断 |
+| value | [T, N] | float32 | $V(s_t)$ |
+| next_value | [T, N] | float32 | 重置前的 $V(s_{t+1})$ |
+
+采样时让每个环境手动 reset，避免 auto-reset 把“终止后的重置观测”误当成 bootstrap 状态：
+
+```python
+for t in range(T):
+    obs_t = torch.as_tensor(obs, dtype=torch.float32)
+    dist = torch.distributions.Categorical(logits=policy(obs_t))
+    act = dist.sample()
+    buf.obs[t], buf.act[t] = obs_t, act
+    buf.logp[t] = dist.log_prob(act)
+    buf.val[t] = critic(obs_t).squeeze(-1)
+    next_obs, rew, term, trunc, _ = step_all(envs, act)
+    buf.rew[t], buf.term[t], buf.trunc[t] = rew, term, trunc
+    next_t = torch.as_tensor(next_obs, dtype=torch.float32)
+    buf.next_val[t] = critic(next_t).squeeze(-1)
+    for i in range(N):
+        if term[i] or trunc[i]:
+            next_obs[i] = envs[i].reset()[0]
+    obs = next_obs
+```
+
+这里 `step_all` 只是把每个环境的 `step` 结果堆成数组。`next_val[t]` 在 reset 之前计算，所以截断时它仍是最终观测的价值，而不是下一条轨迹初始状态的价值；这个顺序错误在 truncation 边界会悄悄污染价值目标。
+
+## 回报、基线与 GAE 的实现
+
+REINFORCE 用折扣回报 $G_t$；GAE 用 TD 误差 $\delta_t$ 的指数加权和。推导已在理论页完成，这里只强调实现形状与掩码：
+
+$$ \delta_t = r_t + \gamma V(s_{t+1}) - V(s_t), \qquad \hat A_t = \delta_t + \gamma\lambda\,\hat A_{t+1} $$
+
+```python
+def gae(rewards, values, next_values, terminated, truncated, gamma=0.99, lam=0.95):
+    # shapes are [T, N]; next_values computed before reset
+    T, N = rewards.shape
+    adv = torch.zeros_like(rewards)
+    next_adv = torch.zeros(N, dtype=rewards.dtype)
+    ended = torch.clamp(terminated + truncated, 0.0, 1.0)
+    for t in reversed(range(T)):
+        delta = rewards[t] + gamma * next_values[t] * (1.0 - terminated[t]) - values[t]
+        next_adv = delta + gamma * lam * (1.0 - ended[t]) * next_adv
+        adv[t] = next_adv
+    return adv, adv + values
+```
+
+两个掩码的作用不同：`terminated` 决定是否用 $V(s_{t+1})$ bootstrap，`ended = terminated + truncated` 决定是否切断 $A_{t+1}$ 的递推。截断时既要用最终观测的价值 bootstrap，又不能把下一条轨迹的优势接进来；把两者混成一个 `done` 是这里最常见的错误。
+
+用一组小数字做单元测试：取 $T=3$、$\gamma=0.9$、全部未终止未截断，奖励 $[1,0,0]$，价值 $V(s_0)=0.5$、$V(s_1)=0.4$、$V(s_2)=0.2$，且 `next_values` 的末项对应 $V(s_3)=0.1$。手算与代码应得到：
+
+| $\lambda$ | $A_0$ | $A_1$ | $A_2$ |
+| --- | --- | --- | --- |
+| 0 | 0.86 | -0.22 | -0.11 |
+| 0.5 | 0.738725 | -0.2695 | -0.11 |
+| 1 | 0.5729 | -0.319 | -0.11 |
+
+$\lambda=1$ 时还必须满足 $\hat A_t = G_t - V(s_t)$，其中 $G_t$ 由后向前递推、末步用 $V(s_3)$ bootstrap；这是比“曲线看起来对”更可靠的正确性检查。结束/截断边界还可以用 $T=1$ 的短例单项验证。
+
+基线与 GAE 的损失骨架只有几行。纯 REINFORCE 用优势等于回报；带基线版本用回报减价值；GAE 版本用上面的 $\hat A$ 作为优势、$\hat A + V$ 作为价值目标。无论哪种，优势与价值目标都要 detach，价值预测本身不能 detach：
+
+```python
+adv = advantages.detach()
+if normalize:
+    adv = (adv - adv.mean()) / (adv.std() + 1e-8)
+policy_loss = -(logp * adv).mean()
+value_loss = ((values - returns.detach()) ** 2).mean()
+loss = policy_loss + vf_coef * value_loss
+```
+
+如果轨迹长度不一，所有均值、标准差与求和都要先乘 mask，再除以 `mask.sum()`；不要把 padding 位置算进去。
+
+## 三个变体与对照实验
+
+| 变体 | 优势来源 | 额外参数 | 预期现象 |
+| --- | --- | --- | --- |
+| REINFORCE | 蒙特卡洛回报 $G_t$ | 无 | 能学，但方差大、学习率难调 |
+| REINFORCE 加基线 | $G_t - V_\phi(s_t)$ | Critic | 方差下降，期望不变；Critic 不准会引入偏差 |
+| GAE | TD 误差递推 | Critic，额外 $\lambda$ | 方差更低，带 $\lambda$ 偏差；$\lambda$ 需调 |
+
+实验协议要公平：固定环境步数预算、相同随机种子集合、相同评估协议（例如每 2 万步用贪心策略跑 10 回合），报告 5 个种子的最终评估回报均值与标准差，而不是挑最好的一次。日志里除了回报，至少记录 `adv_std`、`explained_var = 1 - Var(returns - values) / Var(returns)`、`value_loss`、`grad_norm` 与 `entropy`。`explained_var` 接近 1 说明 Critic 真正解释了回报方差；为负则说明它还不如直接预测均值，此时 GAE 的低方差可能建立在错误的价值上。
+
+验证基线无偏时，不要在同一个批次上要求“带基线与不带基线的梯度相等”——单批样本上它们本来就不相等。正确做法是固定策略，独立采样多批同样规模的轨迹，比较两种梯度估计的样本均值与方差：均值差应在标准误范围内，方差应明显下降。
+
+## 常见 bug 与排查
+
+<Warning title="实现中最常见的六个 bug">
+1. **用同一个 `done` 处理 `terminated` 与 `truncated`。** CartPole 的 500 步上限只是时间截断；终止要丢掉下一状态价值，截断要 bootstrap 最终观测价值，同时两种边界都要切断 $A_{t+1}$ 递推。
+2. **先展平再算回报。** 丢掉 `[T, N]` 时间轴后，反向递推会跨 episode；或者在 reset 之后才计算下一个价值，把新轨迹的初始状态当成 bootstrap 值。
+3. **基线与目标没有 detach。** 把 `returns - values` 直接乘 `logp`，梯度会推着 Critic 改变优势，目标不再是策略梯度；`returns` 作为回归目标也要 detach，但 `values` 预测端必须保留梯度。
+4. **动作 dtype 或形状不对。** `Categorical.log_prob` 需要 `int64` 动作；连续动作的 logprob 要对动作维度求和，形状与优势对齐后才能相乘。
+5. **归一化口径混乱。** 按步、按回合、带不带 padding 参与均值，会得到不同的有效学习率；选定一种口径写进配置，并同时记录 `adv_std`。
+6. **只跑一个种子。** 单条曲线受随机种子与评估波动影响很大；固定评估集、贪心评估、多种子均值加标准差，才配拿来比较变体。
+</Warning>
+
+值函数在这里只是策略的基线；当它开始用于选择动作，问题就变成 Q 值学习与自举目标。DQN 会把回放、目标网络与过估计一起摆到桌面上。
+
+<Reflection>
+1. 为什么 GAE 里只用 `terminated` 做 continuation mask，而不把 `truncated` 也当作终止？在 `T` 步边界应如何处理 bootstrap？
+2. 同一批样本上带基线与不带基线的梯度不相等，为什么仍然说基线无偏？你会怎样用实验验证？
+3. 如果日志里 `explained_var` 为负，GAE 的方差与偏差分别可能发生什么变化？
+</Reflection>
+
+<Exercise title="在 CartPole 上跑通三个变体" level="中级" time="60 分钟">
+1. 实现 `[T, N]` 的 rollout 缓冲与 GAE 函数；用正文表格的值做单元测试，并验证 $\lambda=1$ 时 $\hat A_t = G_t - V(s_t)$；再构造一个截断边界的 $T=2$ 测试。
+2. 用相同环境步数与 5 个种子跑 REINFORCE、REINFORCE 加基线、GAE（$\lambda=0.95$），贪心评估；报告最终回报的均值与标准差，以及达到目标分数所需的样本量。
+3. 故意把 `truncated` 当 `terminated`，重跑一组，解释学习曲线与回报估计的差异。
+4. 记录 `adv_std`、`explained_var`、`grad_norm`、`entropy`，指出哪个指标最早预警学习失败，并说明理由。
+</Exercise>
+
+<FurtherReading>
+- [REINFORCE 与策略梯度定理](unit:core.rl.policy-gradient.reinforce)：策略梯度与基线。
+- [GAE 与偏差-方差权衡](unit:core.rl.policy-gradient.gae)：广义优势估计与 λ。
+- [Reinforcement Learning: An Introduction](http://incompleteideas.net/book/the-book-2nd.html)
+- [High-Dimensional Continuous Control Using Generalized Advantage Estimation](https://arxiv.org/abs/1506.02438)
+- [Gymnasium](https://gymnasium.farama.org/)
+</FurtherReading>

@@ -1,0 +1,100 @@
+---
+title: 奖励模型训练、校准与过优化
+summary: 奖励模型输出的是偏好概率的 logit，不是绝对分数；优化越强，代理奖励与真实目标偏离越大，这就是奖励过优化。
+updated: 2026-12-30
+atoms:
+  - core.posttrain.reward
+  - core.posttrain.reward.bt
+  - core.posttrain.reward.overopt
+outcomes:
+  - 推导 Bradley–Terry 损失与奖励模型校准
+  - 解释奖励过优化的 scaling 曲线与 KL 预算
+  - 设计 RM 的离线评估、集成与对抗探针
+---
+
+<Insight>
+奖励模型的标量本身没有绝对含义：只有两个标量之差才对应偏好概率的 logit，且需温度校准才有可解释的尺度。RL 把代理奖励往上推时，真实质量会先升后降；稳定区间的宽度由 RM 质量、KL 预算与策略分布偏移共同决定，不能只看 reward 曲线。
+</Insight>
+
+Meridian 的 Orbit-Judge 有一个 7B 奖励模型，用来给开放式任务的回答打分。一次 800 步的 RL 后，训练集上的平均 RM 分数从 0.2 涨到 1.8；但同一批 prompt 的独立人评胜率从 58% 降到 49%，回答长度涨了 1.7 倍。RM 并没有“坏掉”：它忠实地给了自己认为高的分；问题在于优化器把代理分数推到了模型没把握的区域（以下数字为示意）。
+
+## Bradley–Terry：RM 的标量到底是什么
+
+成对偏好数据形如 $(x, y_w, y_l)$，表示在 prompt $x$ 下 $y_w$ 比 $y_l$ 好。Bradley–Terry 模型假设偏好概率只依赖两个回答的效用差：
+
+$$ P(y_w \succ y_l \mid x) = \sigma\left(r_\phi(x,y_w) - r_\phi(x,y_l)\right) $$
+
+对应的训练损失是
+
+$$ \mathcal{L}(\phi) = -\mathbb{E}_{(x,y_w,y_l)}\left[\log\sigma\left(r_\phi(x,y_w)-r_\phi(x,y_l)\right)\right] $$
+
+这里 $r_\phi(x,y)$ 是 RM 输出的标量，$\sigma$ 是 logistic 函数。<Term term="Bradley–Terry 模型" def="一种成对比较模型：偏好概率是效用差的 logistic 函数；只有效用差可辨识，单一标量没有绝对零点。" atom="core.posttrain.reward.bt" /> 注意可辨识性：给所有 $r_\phi$ 加同一个常数，损失完全不变，所以绝对零点不可辨识；尺度也只有在校准集上才有意义。把 RM 分数当 0 到 1 的概率、或拿它设一条绝对及格线，是常见错误。
+
+成对数据还要先处理三个偏差来源：A/B 顺序随机化，避免位置偏差；长度与格式匹配，避免 RM 学到“更长就更好”；对标注者分歧与平局给出明确规则，而不是强行二选一。RL 中 reward 的绝对偏移通常会被优势基线吸收，但尺度会影响 KL 预算与组相对归一化：GRPO 的组内标准化消掉了同一题内的尺度，却会重新加权不同题，RM 的噪声水平差异因此变成题目权重差异。
+
+## 校准：从 logit 到可解释的胜率
+
+成对训练直接优化偏好似然，但模型误差与数据覆盖仍会让概率刻度偏离，高分段尤其容易过度自信。校准要在独立 held-out 偏好对上做：按 $\Delta r = r_\phi(x,y_w)-r_\phi(x,y_l)$ 分桶，比较“预测胜率” $\sigma(\Delta r/T)$ 与“实际胜率”，拟合温度 $T$，并报告 ECE 或 Brier。
+
+一个最小算例：RM 给出一对回答的差为 2.0，$\sigma(2)\approx 0.88$；但在独立 held-out 的同分桶里，真实胜率只有 0.73。由于 $\sigma(1)\approx 0.73$，温度 $T\approx 2$ 才能把 0.88 拉回 0.73。$T$ 明显大于 1 说明 RM 系统性过度自信；它不是“调风格”，而是把 logit 映射回校准概率。校准集不能来自训练对，还要按长度、题型与来源分层；否则整体 ECE 好看，高分段仍然错得离谱。
+
+## 过优化：代理奖励的峰值与 KL 预算
+
+RL 优化的目标通常写成
+
+$$ \max_\pi\ \mathbb{E}_{\pi}\left[r_\phi(x,y)\right] - \beta\, D_{\mathrm{KL}}\left(\pi\parallel\pi_{\mathrm{ref}}\right) $$
+
+Gao 等 2022 用一个固定的 gold RM 充当“人”，训练代理 RM，再分别用 best-of-n 与 RL 优化代理分数。定义 $d=\sqrt{D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{init}})}$ 后，gold 分数的经验拟合为
+
+$$ R_{\text{BoN}}(d) = d\left(\alpha_{\text{BoN}} - \beta_{\text{BoN}} d\right), \qquad R_{\text{RL}}(d) = d\left(\alpha_{\text{RL}} - \beta_{\text{RL}}\log d\right) $$
+
+两条曲线都是先升后降。系数随 RM 参数量与 RM 数据量平滑变化；策略规模主要影响整体表现与基线，对过优化幅度影响不大。该研究还发现，在其实验设置里加入 KL 惩罚虽然提高了给定 KL 下的代理得分，却没有带来可测量的 gold–KL 前沿改善。<AtomRef id="core.posttrain.reward.overopt" /> 这提醒我们：$\beta$ 是预算旋钮，不是正确性保证。
+
+<Example title="过优化曲线的示意算例">
+取 $\alpha_{\text{RL}}=1.5$、$\beta_{\text{RL}}=0.5$（示意参数，非论文拟合）：$d=1$ 时 1.50，$d=4$ 时约 3.23，$d=8$ 时约 3.68，$d=12$ 时约 3.09。曲线在 $d\approx 7.4$ 附近见顶，对应 $D_{\mathrm{KL}}\approx 55$；再加大 KL，gold 分数反而下降。
+</Example>
+
+为什么会这样：优化器会在 RM 低密度、没被训练数据覆盖的区域寻找高误差，找到之后系统性地往上推；RM 越不完美，峰值来得越早。工程上可用 RM 集成、集成方差惩罚、早停和 KL 预算来减缓，但这些手段只改变峰值位置，不能把代理变回真实目标。预算还要写清 KL 口径：token 平均、序列求和、以及在哪批 rollout 上估计，三者不能混着比较。
+
+## RM 验收：离线、校准与对抗探针
+
+| 检查 | 口径 | 通过标准（示意） | 失败信号 |
+| --- | --- | --- | --- |
+| 同分布成对准确率 | held-out 偏好对，按长度与题型分层 | 明显高于随机，接近标注者一致率上限 | 训练集高、held-out 低 |
+| 校准 | Δr 分桶实测胜率与 σ(Δr/T) 比较，报 ECE/Brier | 分桶单调、ECE 低、T 合理 | 高分段实际胜率明显低 |
+| 长度与风格探针 | 长度匹配、同义改写、格式变化对 | 分差接近 0 | 长回答或某种格式恒定加分 |
+| 对抗探针 | 事实翻转、谄媚、空话、引用堆砌 | 正确回答稳定更高，空洞自信分低 | 空洞回答拿高分 |
+| 分布偏移 | 当前策略 rollout 的分数分布与集成方差 | 方差可控、无异常高分 | 分数与方差同涨 |
+
+验收卡要带版本：RM 检查点、训练数据快照、温度 $T$、评估集 hash 与探针结果都记录。训练中每隔一段用当前策略的 rollout 重跑校准与探针；当代理分数上涨而独立人评不动、集成方差上升、长度与分数相关增强同时出现时，先冻结当前奖励版本并回看检查点，而不是继续调学习率。
+
+<Warning title="奖励模型验收的四个常见错误">
+1. **把 logit 当概率。** 用未校准的 RM 分数设阈值或直接当“80% 正确”，会让阈值在不同题上漂移。
+2. **用训练集做校准。** 训练损失会给出接近 1 的温度，ECE 假性变好；校准集必须是独立的。
+3. **只看整体准确率。** 不做长度匹配与分桶，RM 可能排名不错、概率刻度却系统性偏高。
+4. **只用同分布偏好对验收。** 不拿当前策略的 rollout 做 OOD 探针，就会在优化开始后才第一次见到分布偏移。
+</Warning>
+
+一个总评分能覆盖开放式质量，但遇到多步推理或 Agent 轨迹时，它只把信用落在最后一步。过程奖励与生成式裁判试图把信用分到每一步，也把新的偏差带进奖励服务。
+
+<Reflection>
+1. 为什么给所有 RM 分数加同一个常数不影响 Bradley–Terry 损失？这对“绝对奖励阈值”意味着什么？
+2. 若校准得到 $T=4$，说明 RM 的排名能力与概率刻度分别是什么状态？应采取什么动作？
+3. 代理分数上涨、独立人评不动、KL 同步上升，你会先停 KL 还是先换 RM？需要哪些证据？
+</Reflection>
+
+<Exercise title="训练并验收一个 Bradley–Terry 奖励模型" level="高级" time="50 分钟">
+给定 5 万条带长度的成对偏好与 2,000 条独立 held-out 集：
+1. 写出 Bradley–Terry 损失，说明为什么 A/B 顺序随机化与长度匹配对 RM 很重要；
+2. 在 held-out 上画 Δr 分桶的实际胜率曲线，拟合温度 T，报告 ECE 与 Brier；
+3. 设计三个对抗探针（长度、空洞自信、格式），写清预期分数方向与失败阈值；
+4. 若 RL 训练 400 步后代理分数涨 0.8、人评胜率降 4 个点、KL 到预算上限，给出停止、回滚或继续的判断及所需额外证据。
+</Exercise>
+
+<FurtherReading>
+- [奖励建模与偏好数据](topic:core.posttrain.reward)：偏好模型、偏好损失与奖励信号。
+- [Bradley–Terry 与偏好损失](topic:core.posttrain.reward.bt)：成对比较的可辨识性与损失推导。
+- [奖励过优化、代理失配与 Goodhart](topic:core.posttrain.reward.overopt)：代理奖励与真实目标的偏离。
+- [Scaling Laws for Reward Model Overoptimization](https://arxiv.org/abs/2210.10760)
+- [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155)
+</FurtherReading>

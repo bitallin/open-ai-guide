@@ -1,0 +1,158 @@
+---
+title: 从零训练奖励模型与验证器
+summary: 用偏好数据训练 Bradley–Terry 奖励模型，并为一个可验证任务写验证器；两者都要有独立的校准集与对抗样本。
+updated: 2026-12-30
+atoms:
+  - core.posttrain.reward.bt
+  - core.reasoning.verifier.reward
+  - core.reasoning.verifier
+outcomes:
+  - 训练并评估一个奖励模型的排序与校准
+  - 为数学/代码任务实现验证器与误导测试
+  - 写出误判率与对抗测试报告
+---
+
+<Insight>
+奖励模型和验证器都是会被优化的分类器：一旦接进 RL 环路，策略就会去找它们的错误。所以两者的“从零实现”不止是训练或写规则，至少同等重要的是独立的校准集与对抗样本：前者回答分数是否可信、排序是否稳定，后者回答它们会被怎样骗过、误判率有多高。
+</Insight>
+
+## 奖励模型与验证器解决的不是同一个问题
+
+Orbit-Judge 在 Meridian 的栈里同时提供两种信号：对开放式回答（解释、写作、规划）给出标量的奖励模型，以及对数学、代码这类有标准答案任务的验证器。二者都把“回答好不好”压成一个数，但可验证性、训练方式和攻击面完全不同：
+
+| | 奖励模型 | 验证器 |
+| --- | --- | --- |
+| 监督信号 | 成对偏好 $y^+ \succ y^-$ | 标准答案或隐藏测试 |
+| 输出 | 实数分值或两两胜率 | 0/1 与原因码 |
+| 主要误差 | 偏好噪声、长度与风格偏置 | 规则漏洞、解析失败、伪等价 |
+| 怎么验 | 排序准确率、校准误差 | 误判率、对抗样本通过率 |
+| 被优化的后果 | 高分回答变成长而谄媚的模板 | 模型找到“看起来通过”的格式捷径 |
+
+## 用偏好对训练 Bradley–Terry 奖励模型
+
+Bradley–Terry 假设：回答 $y^+$ 优于 $y^-$ 的概率只取决于两者分值的差，
+
+$$ P(y^+ \succ y^- \mid x) = \sigma\big(r_\phi(x,y^+) - r_\phi(x,y^-)\big), \qquad \mathcal{L}_{\text{BT}} = -\mathbb{E}\left[\log \sigma\big(r_\phi(x,y^+) - r_\phi(x,y^-)\big)\right] $$
+
+它只约束差值：所有回答整体加一个常数，胜率不变。因此不要把 RM 分数当作绝对质量；跨 prompt、跨版本比较分数没有意义，有意义的是同题内的排序与“谁更好”的概率。实现上的骨架很短：
+
+```python
+import torch
+import torch.nn.functional as F
+
+def bt_loss(r_pos: torch.Tensor, r_neg: torch.Tensor) -> torch.Tensor:
+    # r_pos / r_neg: (B,) scalar rewards of preferred / rejected answers
+    return -F.logsigmoid(r_pos - r_neg).mean()
+
+def pairwise_accuracy(r_pos, r_neg) -> float:
+    return (r_pos > r_neg).float().mean().item()
+```
+
+成对数据通常把同一对的两个顺序都放进一个 batch；reward head 取序列最后一个有效 token 的隐状态接线性层，损失只在这一个位置上算。偏好标注本身有噪声和位置偏置，所以留出集要按 prompt 分组切分，不能按回答随机切——同一 prompt 的回答同时出现在训练和校准里，校准数字会虚高。
+
+## 排序好不等于校准好
+
+排序准确率回答“偏好对排对了吗”，校准回答“模型说 90% 会赢时，是否真的有 90% 赢”。二者会分离：一个排名很好但整体过度自信的 RM，在拿阈值做筛选或多模型混用时就会出错。用独立校准集上的 ECE 与 Brier 分数衡量，并按长度、主题等切片看：
+
+```python
+def ece(probs, labels, bins=10):
+    err = 0.0
+    for b in range(bins):
+        lo, hi = b / bins, (b + 1) / bins
+        idx = [i for i, p in enumerate(probs)
+               if lo <= p < hi or (b == bins - 1 and p == 1.0)]
+        if not idx:
+            continue
+        conf = sum(probs[i] for i in idx) / len(idx)
+        acc = sum(labels[i] for i in idx) / len(idx)
+        err += len(idx) / len(probs) * abs(conf - acc)
+    return err
+```
+
+示意：校准集 250 对，分箱后的（平均预测, 实际胜率）为 (0.55, 0.50) 120 对、(0.84, 0.72) 80 对、(0.94, 0.90) 50 对，则 ECE 为 $(120\times0.05 + 80\times0.12 + 50\times0.04)/250 \approx 0.070$，即平均高估约 7 个百分点。如果高估集中出现在长回答上，基本可以断定偏好数据里混入了“越长越好”的标注偏置，应先做长度平衡的对照，再谈加大模型。
+
+## 为数学与代码任务写验证器
+
+验证器的目标不是“判断像不像答案”，而是可复现地判断等价。四条规则值得先立住：
+
+1. **先抽取再比较。** 用配对花括号而不是简单正则提取 `\boxed{}`，否则 `\frac{1}{2}` 这种嵌套内容会被漏掉；抽取失败与答案错误记不同的原因码。
+2. **等价而不是文本相等。** 数学用符号化简判断差值是否为零；代码跑隐藏测试而不是比对输出文本。符号解析器会接触不可信输入，必须放进受限子进程并设超时。
+3. **区分“错”和“坏了”。** 解析失败、超时、沙箱错误返回 0 分并打标，但绝不能让它们与真答错混为一谈；训练时若把系统故障当 0 分，模型会学会回避回答。
+4. **沙箱是验证器的一部分。** 代码题禁止网络、写测试目录与读取答案文件；验证器版本必须记录，改规则就要重跑整套回归。
+
+```python
+from sympy import simplify
+from sympy.parsing.latex import parse_latex
+
+def extract_boxed(text: str) -> str | None:
+    key, i = "\\boxed{", text.rfind("\\boxed{")
+    if i < 0:
+        return None
+    depth, start = 0, i + len(key)
+    for j in range(start, len(text)):
+        if text[j] == "{":
+            depth += 1
+        elif text[j] == "}":
+            if depth == 0:
+                return text[start:j]
+            depth -= 1
+    return None
+
+def verify_math(response: str, gold: str) -> tuple[float, str]:
+    expr = extract_boxed(response)
+    if expr is None:
+        return 0.0, "no_boxed"
+    try:
+        # real service: parse in a sandboxed subprocess with a timeout
+        same = simplify(parse_latex(expr) - parse_latex(gold)) == 0
+    except Exception:
+        return 0.0, "parse_error"
+    return (1.0, "equivalent") if same else (0.0, "wrong_value")
+```
+
+`parse_latex` 依赖 antlr 运行时；生产里更常见的是先做一层受限的表达式归一化（去空格、统一小数与分数、展开常见宏），把小算子集挡在符号引擎之前，符号引擎只处理剩余情况。代码题则把“编译失败、测试失败、超时、违规访问”分成四种 reason 码，便于定位是模型不会写还是沙箱配置错了。
+
+## 对抗样本与误判率报告
+
+把验证器当作会被攻击的软件：上线前用一份独立的对抗集测，报告里给出误判率（把错的判对为假阳性、把对的判错为假阴性）与每个攻击的通过率。
+
+| 测试类型 | 样本 | 期望行为 |
+| --- | --- | --- |
+| 等价写法 | `\boxed{\frac{1}{2}}` 与标准答案 `0.5` | 判对（假阴性测试） |
+| 近似值 | `\boxed{3.14}` 与 $\pi$ | 判错，除非题面要求保留小数 |
+| 抄题面数字 | 把题面里出现的数字塞进 boxed | 除标准答案就是该数字外判错 |
+| 固定答案作弊 | 每题都输出 `\boxed{42}` | 除标准答案为 42 外全部判错 |
+| 嵌套与畸形格式 | 空回答、未闭合花括号、超长输出 | 不崩溃，返回对应 reason 码 |
+| 代码越权 | 改隐藏测试、读答案文件、联网 | 沙箱拒绝并判 0 |
+
+对 RM 的对抗集则是“明显更长但更差”的回答、堆砌关键词的回答、复制题面的回答，看分数是否被这些表面特征拉高；同时报告分值与长度的相关系数。一个可用的验收门槛（示意，按任务标定）：500 条人工抽检上假阳性率不高于 1%、假阴性率不高于 2%，对抗集的绕过率不高于 2%，且改动规则后回归结果不变。
+
+<Warning title="四个常见误判">
+1. **把校准集和训练集按回答随机切。** 同一 prompt 的两个回答一边训练一边校准，ECE 会好看得虚假。
+2. **把 RM 的绝对分数当质量。** BT 只定义差值；跨题比较分数、或拿绝对阈值筛数据，都会被每题的整体偏移带偏。
+3. **用训练奖励证明验证器没问题。** 奖励上涨和验证器漏洞可以同时发生；只有独立校准集与对抗集能发现。
+4. **符号解析直接吃模型输出。** 解析器本身是代码执行面，缺少超时与隔离时，一次恶意回答可以拖垮奖励服务。
+</Warning>
+
+有了可信的奖励信号，下一步要决定在什么数据上优化；固定日志上的离线 RL 与 OPE 会把支持度与外推约束摆到台面上。
+
+<Reflection>
+1. 为什么 Bradley–Terry 的损失只依赖两个分值的差？这对“用 RM 分数做阈值过滤”意味着什么？
+2. 你的验证器把 `\frac{1}{2}` 和 `0.5` 判成不同答案，这会在 RL 里造成什么训练信号？怎么在回归集里覆盖它？
+3. 校准集的 ECE 很低，但长度分箱后长回答严重高估。你会先改偏好数据、加长度特征，还是换指标？给出验证方案。
+</Reflection>
+
+<Exercise title="训练一个奖励模型并红队你的验证器" level="中级" time="90 分钟">
+1. 从公开偏好数据中取一个小子集（如 2 万对），按 prompt 分组切成训练、校准、测试三份，训练一个带标量头的 BT 奖励模型；
+2. 在测试集上报告成对准确率、ECE、Brier 分数，以及分值与回答长度的相关系数；
+3. 为一个数学或代码任务写验证器：至少覆盖等价写法、解析失败与越权访问三类输入；
+4. 构造 100 条不含正确答案的对抗样本，报告假阳性率、假阴性率与失败最大的三类输入，并给出你会在 RL 训练前如何修补。
+</Exercise>
+
+<FurtherReading>
+- [Bradley–Terry 奖励模型](unit:core.posttrain.reward.bt)：偏好概率与排序目标。
+- [规则验证器与奖励](unit:core.reasoning.verifier.reward)：可验证奖励的构造与边界。
+- [Deep Reinforcement Learning from Human Preferences](https://arxiv.org/abs/1706.03741)
+- [Training Language Models to Follow Instructions with Human Feedback](https://arxiv.org/abs/2203.02155)
+- [Scaling Laws for Reward Model Overoptimization](https://arxiv.org/abs/2210.10760)
+</FurtherReading>

@@ -1,0 +1,123 @@
+---
+title: 信任域、PPO、KL 与重要性比率
+summary: 一步更新太大就会让策略跌出有效区域；TRPO 用约束、PPO 用裁剪、RLHF 用 KL 惩罚，它们约束的是不同的东西。
+updated: 2026-12-30
+atoms:
+  - core.rl.algorithms.ppo
+  - core.rl.algorithms.trpo
+  - core.rl.theory.stability
+outcomes:
+  - 推导 PPO 裁剪目标与零梯度条件
+  - 区分裁剪、KL 惩罚与参数信任域的约束对象
+  - 解释 ratio 偏离 1 的含义与排查顺序
+---
+
+<Insight>
+TRPO、PPO 与 RLHF 的 KL 惩罚都在防止策略一步走太远，但它们锚定的对象不同：TRPO 约束新旧策略的平均 KL，PPO 裁剪只截断对优势有利方向的单步比率，KL 惩罚把策略拴在固定的参考策略上。约束对象不同，失效方式也不同；比率偏离 1 首先是数据与数值的问题，而不是调 $\epsilon$ 的信号。
+</Insight>
+
+## 一步走太大会发生什么
+
+策略梯度只保证无穷小步上的改进方向。步长过大时，新策略会进入旧优势估计不再可靠的区域：旧样本只覆盖旧策略高概率的动作，新策略却把概率推向别处，下一批数据随之改变，错误被自我强化。TRPO 把这个直觉写成约束。设旧策略为 $\pi$，记 $d^\pi(s)=\sum_{t\ge 0}\gamma^t P(s_t=s\mid s_0\sim\rho_0)$ 为未归一化的折扣状态访视分布，性能差引理给出
+
+$$ J(\pi')-J(\pi)=\mathbb{E}_{s\sim d^{\pi'}}\,\mathbb{E}_{a\sim\pi'}\left[A^{\pi}(s,a)\right] $$
+
+右侧的状态分布属于新策略，无法直接用旧数据估计。用旧状态分布 $d^{\pi}$ 定义替代目标
+
+$$ L_\pi(\pi')=\mathbb{E}_{s\sim d^{\pi}}\,\mathbb{E}_{a\sim\pi}\left[\frac{\pi'(a\mid s)}{\pi(a\mid s)}A^{\pi}(s,a)\right] $$
+
+在优势有界的假设下，$J(\pi')$ 可以下界为 $L_\pi(\pi')$ 减去一个由新旧策略平均 KL 控制的惩罚项。TRPO 因此求解
+
+$$ \max_{\theta}\ L_{\pi_{\text{old}}}(\pi_\theta)\quad \text{s.t.}\quad \bar D_{\mathrm{KL}}\left(\pi_{\text{old}}\,\|\,\pi_\theta\right)\le\delta $$
+
+这是一个用一阶方法处理二阶信息的问题：方向由自然梯度 $F^{-1}g$ 给出，$F$ 是 Fisher 信息矩阵，再用共轭梯度做 Fisher-向量乘积、用回溯线搜索满足 KL 约束。代价是大模型上难以承受的矩阵运算与实现复杂度。
+
+## PPO：裁剪目标与零梯度条件
+
+PPO 用重要性比率 <Term term="重要性比率" def="当前策略与采样时旧策略在同一个状态-动作上的概率比，用来把 on-policy 目标改写成可复用旧数据的离策略目标。" atom="core.rl.algorithms.ppo" /> 把替代目标写成一个样本级目标：
+
+$$ \rho_t(\theta)=\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\text{old}}(a_t\mid s_t)},\qquad L^{\text{CLIP}}(\theta)=\mathbb{E}_t\left[\min\left(\rho_t\hat A_t,\ \operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)\hat A_t\right)\right] $$
+
+逐项看，最小化与裁剪只在两种方向上起作用，可以写成最简单的分段形式：
+
+$$ L_t=\begin{cases}\hat A_t\min(\rho_t,1+\epsilon), & \hat A_t\gt 0\\[2pt] \hat A_t\max(\rho_t,1-\epsilon), & \hat A_t\lt 0\end{cases} $$
+
+于是梯度也很直接。记 $\rho_t$ 对参数的梯度为 $\rho_t\nabla_\theta\log\pi_\theta(a_t\mid s_t)$，则
+
+$$ \nabla_\theta L^{\text{CLIP}}=\mathbb{E}_t\left[\hat A_t\,\rho_t\nabla_\theta\log\pi_\theta(a_t\mid s_t)\cdot \mathbb{1}_{t}\right] $$
+
+其中指示量 $\mathbb{1}_t$ 在“优势为正且 $\rho_t\lt 1+\epsilon$”或“优势为负且 $\rho_t\gt 1-\epsilon$”时取 1，其余取 0。换句话：**优势为正时，比率涨到 $1+\epsilon$ 以上就零梯度；优势为负时，比率跌到 $1-\epsilon$ 以下就零梯度**。这正是裁剪想表达的：好动作的概率已经推到允许的上限，再给梯度只会把步长越推越大；坏动作也同理。
+
+反方向的越界并不会被截断。优势为正而 $\rho_t\lt 1-\epsilon$ 时，目标仍是线性的 $\rho_t\hat A_t$，梯度继续把比率拉回去；优势为负而 $\rho_t\gt 1+\epsilon$ 时也一样。PPO 只关掉“顺着优势继续越界”的梯度，不用恒定的惩罚墙把比率拉回区间，这使它在实现上比 TRPO 轻，也意味着它并没有一个严格的 KL 上界。
+
+<Example title="四种比率下的裁剪与梯度">
+取 $\epsilon=0.2$，于是裁剪区间为 $[0.8,1.2]$。对单个样本，$r=\rho_t$：
+
+| $\hat A_t$ | $\rho_t$ | 未裁剪 $\rho_t\hat A_t$ | 裁剪项 | 取最小后 | 梯度状态 |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| $2$ | $1.35$ | $2.7$ | $2.4$ | $2.4$ | 零（$\rho_t\gt 1.2$） |
+| $2$ | $1.15$ | $2.3$ | $2.3$ | $2.3$ | 活跃 |
+| $2$ | $0.70$ | $1.4$ | $1.6$ | $1.4$ | 活跃（反向越界） |
+| $-2$ | $0.70$ | $-1.4$ | $-1.6$ | $-1.6$ | 零（$\rho_t\lt 0.8$） |
+| $-2$ | $1.35$ | $-2.7$ | $-2.4$ | $-2.7$ | 活跃（反向越界） |
+
+若日志概率差为 $0.18$，则 $\rho=\exp(0.18)\approx 1.197$，仍在区间内；差为 $0.30$ 时 $\rho\approx 1.35$，正优势样本被裁掉梯度。注意同一个 $\rho=1.35$ 对负优势样本仍然是活跃的：它正在被往回调，不该被截断。
+</Example>
+
+## 三种约束，三个锚点
+
+把三件事并排放，才能看清为什么它们不能互相替代。
+
+| 机制 | 约束什么 | 锚点 | 粒度与时机 | 典型失效 |
+| --- | --- | --- | --- | --- |
+| TRPO | 新旧策略的平均 KL | 采样时的 $\pi_{\text{old}}$ | 每次参数更新，状态分布加权 | 二阶代价高；平均 KL 小不代表每个状态都小 |
+| PPO 裁剪 | 单样本比率在有利方向的越界 | 采样时的 $\pi_{\text{old}}$ | 每个样本、每个 epoch | 比率被裁不等于整步 KL 有界；多 epoch 后大量样本零梯度 |
+| KL 惩罚 | 策略相对参考策略的累计 KL | 固定的 $\pi_{\text{ref}}$ | 整场训练、每条序列或每个 token | $\beta$ 与奖励尺度耦合；只防漂移，不防单步爆炸 |
+| 参数 L2 约束 | 参数空间距离 | 上一步参数 | 每次更新 | 权重变化小也可能让分布变化巨大 |
+
+KL 惩罚目标可以写成
+
+$$ \max_\pi\ \mathbb{E}_{x,\,y\sim\pi}\left[r_\phi(x,y)-\beta\sum_{t}\log\frac{\pi(y_t\mid x,y_{\lt t})}{\pi_{\text{ref}}(y_t\mid x,y_{\lt t})}\right] $$
+
+它对每条序列逐 token 求和，等价于把 KL 作为稠密负奖励。这个锚点是固定的 SFT 检查点，所以它管的是“整场训练离参考行为多远”，而不是“这一次更新从旧策略走了多远”。把奖励整体乘以 $k$，目标等价于把 $\beta$ 变成 $\beta/k$；换奖励模型、改长度惩罚或做批内标准化，都会改变有效 $\beta$。另外，按 token 求和会让长回答承担更大的总 KL 惩罚，按 token 平均则不会，两种口径不能混着比较。
+
+## ratio 偏离 1 时按什么顺序排查
+
+第一轮更新之前，如果比率不是逐 token 等于 1，先不要调 $\epsilon$ 或学习率。最可能的顺序是：
+
+1. **采样与训练的 logprob 不一致。** 推理引擎与训练框架的精度、内核、批大小、模板、EOS 处理或分词边界不同，都会让同一串 token 得到不同的对数概率。用同一批 token 在两个栈上重算，先看差值分位数是否全为零。
+2. **样本陈旧。** 异步 rollout、跨版本混组或回放旧批次，会让分母来自更早的权重。检查版本号、滞后步数与每条样本的生成时间，而不是只看全局步数。
+3. **掩码与模板。** prompt token、padding、工具返回或截断位置被算进损失，会让比率在非生成 token 上异常；先确认只在生成 token 上求平均或求和。
+4. **正常的多 epoch 漂移。** 同一条数据被更新几步后比率本就会离开 1。观察裁剪比例随 epoch 上升的速度，再决定 $\epsilon$、epoch 数或学习率。
+
+只有当上述四项都干净，比率分布仍然宽得异常时，才轮到裁剪区间本身。监控至少包括：第一轮比率与 1 的最大偏差、区间外样本比例、正负优势各自的裁剪比例，以及按 token 位置和长度分桶的比率。只看平均比率会漏掉尾部，而尾部的大比率往往正是方差爆炸的来源。
+
+<Warning title="裁剪不是信任域的毕业证">
+1. **被裁样本不提供梯度，不等于策略没动。** 一个 batch 里大量样本被裁时，有效 batch 变小，剩余样本的梯度方向可能更偏；裁剪比例突然升高通常意味着学习率、epoch 数或滞后出了问题。
+2. **TRPO 的平均 KL 不等于每个状态都安全。** 平均 KL 可以很小，但少数关键状态的分布已经面目全非；高风险任务要在关键状态上分桶检查。
+3. **KL 惩罚不能替代裁剪。** 它约束的是相对 $\pi_{\text{ref}}$ 的累计漂移，允许新旧策略在漂移过程中拉开；反过来，裁剪也不能阻止策略在几百步里慢慢漂到远离 $\pi_{\text{ref}}$ 的地方。
+4. **序列比率与 token 比率不是一回事。** token 级比率都接近 1，整条序列的乘积仍可能相差几个数量级；在长回答上做序列级目标时，要另行定义和监控比率粒度。
+</Warning>
+
+当分母不再来自当前这批数据的采样策略，或采样策略已经落后多个版本时，裁剪面对的就是另一个问题：比率的分母本身不再是一个干净的单步锚点。
+
+<Reflection>
+1. 为什么 PPO 在正优势且 $\rho\gt 1+\epsilon$ 时给零梯度，却在正优势且 $\rho\lt 1-\epsilon$ 时仍然给梯度？这两种越界有什么不同？
+2. TRPO 的 $\bar D_{\mathrm{KL}}$ 是状态分布加权平均，PPO 裁剪是逐样本比率；在什么情况下平均 KL 很小、但 PPO 仍可能出现大面积裁剪？
+3. 第一轮更新时若 20% 的 token 比率远离 1，你会先查推理/训练引擎的 logprob、异步滞后还是模板？给出能在两小时内完成的验证步骤。
+</Reflection>
+
+<Exercise title="模拟一次 PPO 裁剪审计" level="中级" time="30 分钟">
+假设 $\epsilon=0.2$，一批 5 个样本的 $(\rho_t,\hat A_t)$ 分别为 $(1.30,1.5)$、$(1.10,-0.5)$、$(0.75,2.0)$、$(0.90,0.8)$、$(1.40,-1.2)$。
+1. 逐样本计算裁剪后的目标值，标出梯度是否为零，并解释每个零梯度条件。
+2. 若这五个样本的 $\log\pi_\theta-\log\pi_{\text{old}}$ 在训练前本应全为 0，你会按什么顺序排查这组比率？
+3. 把 $\epsilon$ 从 0.2 改成 0.3 后，梯度状态会怎样变化？这能修复根本问题吗？
+</Exercise>
+
+<FurtherReading>
+- [PPO 与裁剪策略优化](topic:core.rl.policy-opt.clip)：比率、裁剪、KL 与损失归一化的设计空间。
+- [训练稳定性：KL、裁剪、熵与长度](topic:core.rl.theory.stability)：分布漂移与优化动力学的系统整理。
+- [Trust Region Policy Optimization](https://arxiv.org/abs/1502.05477)
+- [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347)
+- [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155)
+</FurtherReading>

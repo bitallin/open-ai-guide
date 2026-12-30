@@ -1,0 +1,126 @@
+---
+title: 离线 RL、分布偏移与 OPE
+summary: 离线 RL 只能从固定日志学习，动作一偏离数据分布，价值估计就会外推失真；OPE 用重要性采样与双重稳健方法给离线策略定价。
+updated: 2026-12-30
+atoms:
+  - core.rl.offline
+  - core.rl.offline.ope
+  - ev.res.experiment
+outcomes:
+  - 解释离线 RL 的外推误差与保守化方法（CQL/IQL）
+  - 推导 IPS、SNIPS 与双重稳健估计
+  - 设计离线评估与上线小流量验证的衔接
+---
+
+<Insight>
+离线 RL 的真正敌人不是数据少，而是数据没覆盖的动作会被价值函数随意外推，而 Bellman 备份里的“取最大”会主动挑选这些错误值。CQL 用惩罚把未见动作的价值压低，IQL 干脆只在数据动作上估计最大值；而 OPE 只能给候选策略定价，不能替代上线前的小流量随机实验。
+</Insight>
+
+## 外推误差从哪里来
+
+离线数据 $\mathcal{D}=\{(s_i,a_i,r_i,s'_i)\}$ 由行为策略 $\mu$ 产生，训练时不能再与环境交互。Q 学习的备份是
+
+$$ Q(s,a)\leftarrow r+\gamma\,\mathbb{E}_{s'}\left[\max_{a'}Q(s',a')\right] $$
+
+若某些 $a'$ 在数据里几乎没有出现，$Q(s',a')$ 就没有被目标约束过，它的值由初始化、网络平滑和偶然的泛化决定。取最大这一步会专门挑中其中被高估的那一个，错误再经自举传回前一步并累积；这就是离线 RL 的**外推误差**。策略改进时同样如此：目标策略 $\pi$ 若把概率放在数据支持之外，$\mathbb{E}_{a\sim\pi}[Q(s,a)]$ 只是在读一个未被训练过的函数值。
+
+因此离线 RL 的首要条件是**支持度**：目标策略选到的动作必须在日志里有足够覆盖，即 $\pi(a\mid s)\gt 0$ 时 $\mu(a\mid s)$ 也必须为正。即使满足，离策略自举加函数逼近的“致命三角”仍可能让训练不稳定；限制策略靠近数据分布因此成了这类算法的共同主题。
+
+## CQL：把未见动作的价值压低
+
+在离散动作下，Conservative Q-Learning 在标准 TD 损失上加一个保守化项：
+
+$$ \frac{\alpha}{N}\sum_{s\sim\mathcal{D}}\left[\log\sum_a\exp Q(s,a)-\mathbb{E}_{a\sim\mu(\cdot\mid s)}[Q(s,a)]\right]+\frac{1}{2}\mathbb{E}_{\mathcal{D}}\left[\left(Q(s,a)-\mathcal{T}Q(s,a)\right)^2\right] $$
+
+第一项是一个“软最大值减去数据动作均值”的间隙：对所有动作都往下压，但把数据里采到的动作抬回来。两者之差越大，说明模型把价值放在缺乏数据支持的动作上，惩罚也越大。$\alpha$ 控制保守程度，$\mathcal{T}Q(s,a)=r+\gamma\mathbb{E}_{a'\sim\pi}[Q(s',a')]$ 是目标备份。直观上，它倾向于让 $\pi$ 的估计价值偏低：宁可低估，也不要把未见动作的偶然高估当成机会。$\alpha$ 太小挡不住外推，太大则 Q 值普遍偏低、策略被压得只会模仿 $\mu$，需要同时监控数据动作与策略动作的 Q 值间隙。
+
+## IQL：只问数据里出现过的动作
+
+Implicit Q-Learning 换一个思路：根本不在数据之外查询 $Q$。它先只用数据动作学习状态价值：
+
+$$ L_V(\psi)=\mathbb{E}_{(s,a)\sim\mathcal{D}}\left[\rho_\tau\left(Q_{\hat\theta}(s,a)-V_\psi(s)\right)\right],\qquad \rho_\tau(u)=\left|\tau-\mathbb{1}(u\lt 0)\right|u^2 $$
+
+当 $\tau\gt 0.5$ 时，损失对“$Q$ 高于 $V$”的样本惩罚更重，因此 $V$ 被拉向数据动作价值的 $\tau$-expectile；$\tau=0.5$ 退化为均值，$\tau$ 接近 1 时近似数据内最大值，但永远不会超过已观测到的最高值。随后 Q 的备份变成 $r+\gamma V_\psi(s')$，不再对动作取最大；策略则用优势加权回归从数据中提取：
+
+$$ \max_\phi\ \mathbb{E}_{(s,a)\sim\mathcal{D}}\left[\exp\left(\beta\left(Q_{\hat\theta}(s,a)-V_\psi(s)\right)\right)\log\pi_\phi(a\mid s)\right] $$
+
+<Example title="两个动作上的 expectile">
+单状态、数据中动作 $a_1$ 与 $a_2$ 各出现一次（等权），$Q(a_1)=1$、$Q(a_2)=0$，取 $\tau=0.7$。对 $V\in[0,1]$，损失为 $0.7(1-V)^2+0.3V^2$，令导数为零得 $V=0.7$。于是优势为 $0.3$ 与 $-0.7$；取 $\beta=2$，策略权重为 $e^{0.6}\approx1.82$ 与 $e^{-1.4}\approx0.25$，归一化后 $a_1$ 约 $0.88$、$a_2$ 约 $0.12$。$V$ 落在数据区间内部，既没有被外推到 1 以上，也没有完全压到 0，这正是“保守但不失信息”的含义。
+</Example>
+
+<Compare caption="两种保守化路线">
+<CompareSide title="CQL：修正价值函数">
+
+继续做 Bellman 备份，但用显式惩罚压低未见动作的 Q 值。可以表示比数据更优的策略，代价是 $\alpha$ 敏感、OOD 动作怎么采样影响大，训练目标也多了额外超参。
+
+</CompareSide>
+<CompareSide title="IQL：改变估计目标">
+
+用 expectile 只拟合数据动作上的价值，再把策略约束在数据支持内做加权回归。实现简单、不需要 OOD 动作采样，但改进上限受日志覆盖限制；$\tau$ 太接近 1 会放大奖励噪声，$\beta$ 过大则权重集中在少数样本上。
+
+</CompareSide>
+</Compare>
+
+## OPE：用日志给候选策略定价
+
+离线策略评估要估计目标策略 $\pi$ 的价值，日志来自行为策略 $\mu$。若记录里有动作概率，单步或轨迹的重要性权重为
+
+$$ w_i=\prod_{t=0}^{T_i-1}\frac{\pi(a_{it}\mid s_{it})}{\mu(a_{it}\mid s_{it})},\qquad \hat V_{\text{IPS}}=\frac{1}{N}\sum_{i=1}^{N}w_i G_i $$
+
+在覆盖、序贯可忽略性与 $\mu$ 已知正确的假设下，IPS 无偏，但权重方差随回合长度增长，少数大权重样本会主导估计。**SNIPS** 做自归一化：
+
+$$ \hat V_{\text{SNIPS}}=\frac{\sum_i w_i G_i}{\sum_i w_i} $$
+
+它是有偏的比值估计，但通常方差更低、在奖励有界时估计有界。**双重稳健（DR）**在价值模型与 IPS 之间做插值：
+
+$$ \hat V_{\text{DR}}=\frac{1}{N}\sum_{i=1}^{N}\left[\hat V(s_{i0})+\sum_{t=0}^{T_i-1}\gamma^t\rho_{i,t}\left(r_{it}+\gamma\hat V(s_{i,t+1})-\hat Q(s_{it},a_{it})\right)\right] $$
+
+其中 $\rho_{i,t}=\prod_{k=0}^{t}\pi(a_{ik}\mid s_{ik})/\mu(a_{ik}\mid s_{ik})$。价值模型正确时，修正项条件期望为零；行为概率正确且支持覆盖时，IPS 部分无偏；标准假设下只要其中一边正确，DR 就保持一致。实践中还要做交叉拟合避免价值模型过拟合日志，并用按轨迹或用户的块状 bootstrap 给置信区间。
+
+<Example title="四条日志上的四种估计（示意）">
+设单步、动作取自 $\mu=(0.8,0.2)$，目标 $\pi=(0.5,0.5)$。日志里动作 $a$ 出现 3 次，回报为 $10,6,2$；动作 $b$ 出现 1 次，回报为 $4$。则 $w_a=0.5/0.8=0.625$，$w_b=0.5/0.2=2.5$。取价值模型 $\hat Q(a)=5$、$\hat Q(b)=4$，则 $\hat V_{\text{DM}}=0.5\times5+0.5\times4=4.5$：
+
+| 估计量 | 计算 | 结果 |
+| --- | --- | ---: |
+| IPS | $[0.625(10+6+2)+2.5\times4]/4$ | $5.313$ |
+| SNIPS | $21.25/(3\times0.625+2.5)$ | $4.857$ |
+| DM | $0.5\times5+0.5\times4$ | $4.500$ |
+| DR | $4.5+[0.625(5+1-3)+2.5(4-4)]/4$ | $4.969$ |
+
+权重和为 $4.375$，平方和为 $3\times0.625^2+2.5^2=7.422$，有效样本量 $\text{ESS}=4.375^2/7.422\approx2.58$，四条日志只相当于约两条半。若序列变长，权重连乘会让 ESS 更快坍塌；这也解释了为什么 OPE 报告必须附上权重分布与 ESS，而不是只给一个点估计。
+</Example>
+
+## 从离线评估到上线门禁
+
+OPE 的结果只能用来**筛候选**，不能直接当作上线证明。权重诊断（ESS、最大权重、权重分位数）能提示方差，却无法检验“无未观测混杂”和日志里 $\mu$ 是否被正确记录；延迟反馈、流量非平稳与策略间的交互也会破坏假设。可靠流程是：先锁定目标策略、评估指标与通过阈值，再在独立日志上比较候选与当前线上策略，报告置信区间与分层结果；通过之后进入小流量随机实验（例如 1% 到 5%），同时盯主指标与安全、延迟、成本等护栏指标，必要时做序贯监控与提前停止规则。离线涨、线上不涨时，先查支持度、日志概率与流量分布，而不是先怀疑 OPE 公式。
+
+<Warning title="离线 RL 与 OPE 的四个陷阱">
+1. **以为更多日志等于覆盖。** 日志再多，若行为策略从不尝试某类动作，目标策略依赖这些动作时仍然没有支持；覆盖是动作空间的问题，不只是样本量的问题。
+2. **把 CQL 调成纯模仿。** $\alpha$ 过大时 Q 值被全面压低，策略退回行为克隆；要监控 Q 值间隙与策略动作的 OOD 比例。
+3. **IQL 的 $\tau$ 或 $\beta$ 走向极端。** $\tau$ 越接近 1 越像取最大，会放大噪声；$\beta$ 过大让少数带噪优势的样本垄断策略更新，检查 AWR 权重的有效样本量。
+4. **用 OPE 替代随机实验。** 当日志来自非随机分配、有隐藏混杂或流量已变化时，任何 IPS/DR 都救不了；小流量随机对照仍是上线前最可靠、通常不可省略的一步。
+</Warning>
+
+把这些理论放回语言模型与 Agent 的训练回路，还要看 token、轨迹与环境如何重新画出离线与在线的边界。
+
+<Reflection>
+1. 为什么 Bellman 备份中的 $\max$ 会放大外推误差，而 IQL 的 expectile 能在数据内部近似最大值？两者各自的代价是什么？
+2. 在四条日志的例子里，IPS 是 $5.313$、SNIPS 是 $4.857$；什么情况下 SNIPS 的偏差值得用方差下降来换？如何检验它是否可信？
+3. 如果一次离线评估的 DR 置信区间跨过上线阈值，但离线均值略高于阈值，你会如何设计接下来的小流量实验与停止规则？
+</Reflection>
+
+<Exercise title="从日志到上线门禁" level="高级" time="40 分钟">
+给定一批长度为 3、由行为策略 $\mu$ 产生的日志（每条含逐 token 或逐步动作概率与回报）：
+1. 写出 IPS、SNIPS、DR 的实现要点，说明每一步权重是逐步计算还是整条轨迹连乘，以及为什么；
+2. 设计权重诊断（至少 ESS 与两个权重分位数）和报告格式，包含按轨迹块状 bootstrap 的置信区间；
+3. 为“离线通过后进入 2% 小流量实验”写出通过条件、护栏指标、样本量估计方法与停止规则；
+4. 用上面四条日志的数值，验证 IPS 与 DR 的计算，并解释两者差异的来源。
+</Exercise>
+
+<FurtherReading>
+- [离线 RL 与模仿学习](topic:core.rl.offline)：问题设定、保守值方法与序列视角。
+- [离线策略评估：IPS、双重稳健与置信区间](topic:core.rl.offline.ope)：OPE 的估计量、诊断与上线门禁。
+- [Conservative Q-Learning for Offline Reinforcement Learning](https://arxiv.org/abs/2006.04779)
+- [Offline Reinforcement Learning with Implicit Q-Learning](https://arxiv.org/abs/2110.06169)
+- [Doubly Robust Off-policy Value Evaluation for Reinforcement Learning](https://arxiv.org/abs/1511.03722)
+</FurtherReading>

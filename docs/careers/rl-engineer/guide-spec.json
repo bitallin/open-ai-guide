@@ -1,0 +1,1601 @@
+[
+  {
+    "part": "start",
+    "chapter": "orientation",
+    "slug": "what-is-rl-engineer",
+    "title": "什么是强化学习工程师",
+    "summary": "强化学习工程师把决策问题写成可优化的目标，用奖励、环境、算法与系统把策略训练成可验证的能力，并用证据证明收益真实存在。",
+    "atoms": [
+      "core.rl.foundations",
+      "core.rl.llm-rl",
+      "ev.res.artifact"
+    ],
+    "outcomes": [
+      "说清 RL 工程师的职责、交付物与七个相邻角色的边界",
+      "用“目标—反馈—优化—证据”四层框架定位一项 RL 任务",
+      "判断一个问题该用 bandit、离线 RL、RLVR 还是先修系统与评估"
+    ]
+  },
+  {
+    "part": "start",
+    "chapter": "orientation",
+    "slug": "a-day-in-rl-engineering",
+    "title": "强化学习工程师的一天",
+    "summary": "沿着 Meridian Lab 的 Orbit 训练栈与 Mara-R1 的一次 RLVR 任务，看 RL 工程师如何在奖励、环境、训练、评估与系统故障之间做决策。",
+    "atoms": [
+      "core.rl.agentic",
+      "sys.train.rl-infra",
+      "core.rl.theory"
+    ],
+    "outcomes": [
+      "描述 RL 工程师一天中的典型工作循环与决策点",
+      "识别奖励、数据、训练与系统四类问题的症状与归属",
+      "说清一次 RL 实验从假设到复盘的完整证据链"
+    ]
+  },
+  {
+    "part": "start",
+    "chapter": "evolution-map",
+    "slug": "rl-engineering-history",
+    "title": "从 TD-Gammon 到 Agentic RL：技术演进",
+    "summary": "强化学习工程经历了值函数、策略梯度、信任域、离线 RL、RLHF/DPO、RLVR 与 Agentic RL 七次重心迁移，每次都源于上一代方法的瓶颈。",
+    "atoms": [
+      "core.rl.foundations",
+      "core.rl.algorithms",
+      "core.rl.llm-rl",
+      "core.rl.agentic",
+      "core.rl.policy-opt"
+    ],
+    "outcomes": [
+      "画出 RL 从经典控制到 LLM/Agent 的演进主线",
+      "解释每次技术转向解决了什么瓶颈、又留下什么问题",
+      "区分经典理论、行业主流与前沿探索"
+    ]
+  },
+  {
+    "part": "start",
+    "chapter": "evolution-map",
+    "slug": "rl-first-principles",
+    "title": "第一性原理：带反馈的分布优化",
+    "summary": "RL 的独特之处在于数据由策略自己生成：优化会改变数据分布，奖励只是代理，泛化必须单独度量，这三件事决定了 RL 工程的全部难点。",
+    "atoms": [
+      "core.rl.theory",
+      "core.rl.foundations",
+      "core.rl.rlvr"
+    ],
+    "outcomes": [
+      "用“目标、反馈、数据、优化、证据”五个要素定义任何 RL 问题",
+      "解释 on-policy 数据分布随策略变化带来的连锁影响",
+      "指出奖励代理、分布偏移与方差三类根本风险的来源"
+    ]
+  },
+  {
+    "part": "start",
+    "chapter": "evolution-map",
+    "slug": "how-to-read-this-book",
+    "title": "阅读地图、贯穿案例与学习路线",
+    "summary": "全书用 Meridian Lab 的 Orbit RL 栈贯穿十篇内容，从问题形式化走到系统、Agentic RL 与前沿，按顺序阅读即可建立完整的 RL 工程能力。",
+    "atoms": [
+      "ev.res.method",
+      "ev.res.repro",
+      "core.rl.theory.scaling"
+    ],
+    "outcomes": [
+      "理解十篇的能力递进与先修关系",
+      "选择适合自己的阅读路线与练习节奏",
+      "识别每篇结束时应该拿出的可验证成果"
+    ]
+  },
+  {
+    "part": "foundations",
+    "chapter": "math-and-estimation",
+    "slug": "probability-and-decision-models",
+    "title": "概率、条件分布与决策问题",
+    "summary": "策略是条件分布，回报是随机变量，环境是转移分布；把这三件事写成期望，才能读懂后面所有目标函数。",
+    "atoms": [
+      "fnd.math.probability",
+      "fnd.math.probability.bayes-conditioning",
+      "agt.found.decision"
+    ],
+    "outcomes": [
+      "用条件概率与期望表达策略、回报与优势",
+      "区分随机性来自环境、策略采样还是评估样本",
+      "解释为什么“平均回报”不是唯一的优化目标"
+    ]
+  },
+  {
+    "part": "foundations",
+    "chapter": "math-and-estimation",
+    "slug": "optimization-and-function-approximation",
+    "title": "梯度、函数逼近与优化动力学",
+    "summary": "RL 优化的是一个随数据变化的非平稳目标：函数逼近带来偏差，自采数据带来反馈，学习率与批大小决定的是整个分布如何移动。",
+    "atoms": [
+      "fnd.ml.optimization",
+      "fnd.math.calculus",
+      "core.rl.policy-gradient",
+      "core.pretrain.optim"
+    ],
+    "outcomes": [
+      "说出随机梯度、Adam 与批量大小对训练动力学的影响",
+      "解释函数逼近误差如何进入策略梯度估计",
+      "区分监督学习与 RL 中目标随数据变化的差别"
+    ]
+  },
+  {
+    "part": "foundations",
+    "chapter": "math-and-estimation",
+    "slug": "statistics-and-experiment-design",
+    "title": "估计、置信区间与实验设计",
+    "summary": "RL 的收益往往只有几个百分点且方差很大；先定义总体与对照，再谈显著性和样本量，否则一次涨点只是噪声。",
+    "atoms": [
+      "ev.eval.stats",
+      "ev.res.experiment",
+      "ev.res.stats"
+    ],
+    "outcomes": [
+      "为一次 RL 实验写出可证伪的假设与主对照",
+      "计算均值、比例与 pass@k 的基本置信区间",
+      "识别混杂、选择偏差与多重比较"
+    ]
+  },
+  {
+    "part": "foundations",
+    "chapter": "math-and-estimation",
+    "slug": "rl-evaluation-metrics",
+    "title": "评估指标：成功率、pass@k、胜率与 OPE",
+    "summary": "不同指标回答不同问题：成功率看单次能力，pass@k 看搜索上限，胜率看相对偏好，OPE 看离线策略价值；选错指标会把失败藏起来。",
+    "atoms": [
+      "ev.eval.stats",
+      "core.reasoning.search",
+      "ev.eval.theory"
+    ],
+    "outcomes": [
+      "区分 pass@1、pass@k、maj@k 与平均奖励的含义",
+      "解释胜率、ELO 与校准误差各自适用的场景",
+      "为离线决策选择 OPE 指标并说明其前提"
+    ]
+  },
+  {
+    "part": "foundations",
+    "chapter": "model-and-systems",
+    "slug": "transformer-tokenizer-and-logprobs",
+    "title": "Transformer、分词与对数概率",
+    "summary": "LLM 的 RL 在 token 序列上计算对数概率：模板、分词边界、mask 与导出 logprob 的任何不一致，都会把梯度打到错误的位置。",
+    "atoms": [
+      "core.rl.llm-rl",
+      "core.posttrain.sft",
+      "fnd.math.information"
+    ],
+    "outcomes": [
+      "解释自回归分解与逐 token 对数概率",
+      "理解模板、mask 与 tokenizer 对 RL 信号的影响",
+      "说出训练与推理 logprob 不一致的常见来源"
+    ]
+  },
+  {
+    "part": "foundations",
+    "chapter": "model-and-systems",
+    "slug": "training-memory-and-parallelism",
+    "title": "显存、并行与 RL 的资源账本",
+    "summary": "一次 RL 训练同时持有策略、参考模型、奖励/价值模型与优化器状态；显存、并行与通信预算决定了算法能做到什么规模。",
+    "atoms": [
+      "sys.train.memory",
+      "sys.train.parallel",
+      "sys.train.efficiency",
+      "sys.hw.gpu",
+      "sys.train.communication"
+    ],
+    "outcomes": [
+      "估算 7B/32B 模型 RL 训练的显存构成",
+      "说清 DP、TP、PP、SP、EP 与 RL 角色的组合",
+      "用吞吐与 GPU 小时对不同算法做初步成本比较"
+    ]
+  },
+  {
+    "part": "foundations",
+    "chapter": "model-and-systems",
+    "slug": "inference-and-rollout-basics",
+    "title": "推理引擎、采样与 rollout",
+    "summary": "rollout 是 RL 的数据生产线：采样温度、批处理、KV 缓存、前缀缓存与延迟，直接决定轨迹分布和每次更新的成本。",
+    "atoms": [
+      "sys.inf.engine",
+      "sys.inf.batching",
+      "sys.inf.kv",
+      "sys.inf.spec"
+    ],
+    "outcomes": [
+      "解释采样参数与 logprob 如何决定轨迹分布",
+      "描述连续批处理、KV 缓存与长尾生成对吞吐的影响",
+      "估算一次 rollout 的时间与显存成本"
+    ]
+  },
+  {
+    "part": "foundations",
+    "chapter": "model-and-systems",
+    "slug": "rl-data-trajectories-and-environments",
+    "title": "轨迹数据、环境与可复现基础",
+    "summary": "RL 的数据不是静态语料，而是带动作、观测、奖励与版本信息的交互轨迹；环境接口与数据结构决定了这些轨迹能否被复用与审计。",
+    "atoms": [
+      "sys.train.rl-infra",
+      "core.rl.agentic",
+      "sys.train.data"
+    ],
+    "outcomes": [
+      "定义一条轨迹必须记录的字段与版本信息",
+      "解释 on-policy 数据与离线数据在存储上的区别",
+      "说出环境、任务与轨迹三者的契约关系"
+    ]
+  },
+  {
+    "part": "theory",
+    "chapter": "decision-and-value",
+    "slug": "mdps-pomdps-and-objectives",
+    "title": "MDP、POMDP 与目标定义",
+    "summary": "MDP 把决策写成状态、动作、转移与奖励；现实问题常是 POMDP 或带约束的 MDP，目标写不清，后面的优化全都会走偏。",
+    "atoms": [
+      "core.rl.foundations",
+      "agt.found.decision",
+      "core.rl.theory"
+    ],
+    "outcomes": [
+      "为一个任务写出状态、动作、转移、奖励与终止条件",
+      "区分回合制、continuing 与带约束目标",
+      "判断 LLM 任务应建模为 bandit 还是 token 级 MDP"
+    ]
+  },
+  {
+    "part": "theory",
+    "chapter": "decision-and-value",
+    "slug": "value-functions-bellman-and-dp",
+    "title": "值函数、Bellman 方程与动态规划",
+    "summary": "值函数把“未来能拿多少”压缩成当前状态的标量；Bellman 方程把长期回报拆成一步奖励加下一状态价值，是一切值方法与策略迭代的根基。",
+    "atoms": [
+      "core.rl.foundations.bellman",
+      "core.rl.foundations.dp",
+      "core.rl.foundations"
+    ],
+    "outcomes": [
+      "写出 V、Q、优势与 Bellman 期望/最优方程",
+      "用策略迭代与值迭代求解一个小型 MDP",
+      "解释折扣因子与自举在目标中的作用"
+    ]
+  },
+  {
+    "part": "theory",
+    "chapter": "decision-and-value",
+    "slug": "monte-carlo-td-and-dqn",
+    "title": "蒙特卡洛、TD 与 DQN",
+    "summary": "蒙特卡洛用完整回报估计价值，TD 用一步自举换低方差；DQN 把值函数放进神经网络，并用回放与目标网络稳定训练。",
+    "atoms": [
+      "core.rl.foundations.mc-td",
+      "core.rl.algorithms",
+      "core.rl.algorithms.dqn"
+    ],
+    "outcomes": [
+      "比较 MC 与 TD 的偏差—方差与适用条件",
+      "解释 DQN 的回放、目标网络与过估计问题",
+      "说出离线值方法在稀疏奖励下的局限"
+    ]
+  },
+  {
+    "part": "theory",
+    "chapter": "policy-gradient-and-trust",
+    "slug": "policy-gradient-and-variance",
+    "title": "策略梯度、基线与方差",
+    "summary": "策略梯度直接优化动作概率，不需要可微的环境；减去一个不依赖动作的基线能显著降方差而不引入偏差。",
+    "atoms": [
+      "core.rl.policy-gradient",
+      "core.rl.policy-gradient.variance",
+      "fnd.math.probability"
+    ],
+    "outcomes": [
+      "从轨迹期望推导 REINFORCE 梯度",
+      "证明基线不改变梯度期望并解释其降方差机制",
+      "分析回报尺度、轨迹长度与采样数对方差的影响"
+    ]
+  },
+  {
+    "part": "theory",
+    "chapter": "policy-gradient-and-trust",
+    "slug": "actor-critic-and-gae",
+    "title": "Actor-Critic、GAE 与偏差—方差",
+    "summary": "Critic 用自举估计未来回报，GAE 用 λ 在 TD 与蒙特卡洛之间插值；偏差与方差的取舍决定了策略梯度能否在长时程任务上工作。",
+    "atoms": [
+      "core.rl.policy-gradient.actor-critic",
+      "core.rl.policy-gradient.gae",
+      "core.rl.theory"
+    ],
+    "outcomes": [
+      "写出 A2C/PPO 的 actor 与 critic 损失",
+      "推导 GAE(λ) 的递推与端点条件",
+      "解释 λ、γ 与价值误差如何改变偏差和方差"
+    ]
+  },
+  {
+    "part": "theory",
+    "chapter": "policy-gradient-and-trust",
+    "slug": "trust-region-ppo-and-kl",
+    "title": "信任域、PPO、KL 与重要性比率",
+    "summary": "一步更新太大就会让策略跌出有效区域；TRPO 用约束、PPO 用裁剪、RLHF 用 KL 惩罚，它们约束的是不同的东西。",
+    "atoms": [
+      "core.rl.algorithms.ppo",
+      "core.rl.algorithms.trpo",
+      "core.rl.theory.stability"
+    ],
+    "outcomes": [
+      "推导 PPO 裁剪目标与零梯度条件",
+      "区分裁剪、KL 惩罚与参数信任域的约束对象",
+      "解释 ratio 偏离 1 的含义与排查顺序"
+    ]
+  },
+  {
+    "part": "theory",
+    "chapter": "policy-gradient-and-trust",
+    "slug": "off-policy-correction-and-staleness",
+    "title": "离策略修正、重要性采样与滞后",
+    "summary": "当数据来自旧策略，梯度必须用重要性比率修正；比率方差随轨迹长度指数增长，截断、token 级比率与滞后控制都是为它服务。",
+    "atoms": [
+      "core.rl.theory.mismatch",
+      "core.rl.theory.estimator",
+      "sys.train.rl-infra.async"
+    ],
+    "outcomes": [
+      "推导离策略策略梯度与重要性比率",
+      "解释有效样本量与比率方差随长度增长的原因",
+      "说明异步 rollout 下滞后如何转化为偏差"
+    ]
+  },
+  {
+    "part": "theory",
+    "chapter": "reward-credit-and-offline",
+    "slug": "reward-design-and-misspecification",
+    "title": "奖励设计、代理目标与失配",
+    "summary": "奖励是目标的可计算代理，不是目标本身；模型会找到代理与真实目标之间的缝隙，这种失配是 RL 的结构性风险。",
+    "atoms": [
+      "core.rl.theory",
+      "core.posttrain.reward",
+      "ev.safe.alignment.goodhart",
+      "core.posttrain.theory"
+    ],
+    "outcomes": [
+      "把一个任务目标拆成可验证的代理奖励与边界条件",
+      "解释潜力函数塑形与奖励尺度不变量",
+      "识别奖励失配、Goodhart 与规范博弈的典型形态"
+    ]
+  },
+  {
+    "part": "theory",
+    "chapter": "reward-credit-and-offline",
+    "slug": "credit-assignment-and-exploration",
+    "title": "信用分配、探索与稀疏奖励",
+    "summary": "当奖励只在很久之后出现，算法必须回答“哪一步该被奖励”与“没见过的动作怎么发现”；两者共同决定长时程任务能否学会。",
+    "atoms": [
+      "core.rl.credit",
+      "core.rl.credit.exploration",
+      "core.rl.credit.assignment"
+    ],
+    "outcomes": [
+      "区分时间信用分配与结构信用分配",
+      "说明探索、内在动机与熵正则的作用与代价",
+      "为稀疏奖励任务设计塑形、课程或过程奖励方案"
+    ]
+  },
+  {
+    "part": "theory",
+    "chapter": "reward-credit-and-offline",
+    "slug": "offline-rl-and-ope",
+    "title": "离线 RL、分布偏移与 OPE",
+    "summary": "离线 RL 只能从固定日志学习，动作一偏离数据分布，价值估计就会外推失真；OPE 用重要性采样与双重稳健方法给离线策略定价。",
+    "atoms": [
+      "core.rl.offline",
+      "core.rl.offline.ope",
+      "ev.res.experiment"
+    ],
+    "outcomes": [
+      "解释离线 RL 的外推误差与保守化方法（CQL/IQL）",
+      "推导 IPS、SNIPS 与双重稳健估计",
+      "设计离线评估与上线小流量验证的衔接"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "llm-rl-objectives",
+    "slug": "llm-as-bandit-and-token-mdp",
+    "title": "语言模型：bandit 还是 MDP",
+    "summary": "把整段回答看作一个动作就是序列 bandit，把每个 token 看作一步就是 token 级 MDP；两种建模对应不同的信用分配、KL 与实现方式。",
+    "atoms": [
+      "core.rl.llm-rl",
+      "core.rl.llm-rl.mdp",
+      "core.rl.llm-rl.objective"
+    ],
+    "outcomes": [
+      "写出 LLM RL 的 token 级 MDP 定义",
+      "比较序列 bandit 与 token MDP 的等价条件与差异",
+      "解释 KL 正则目标与最优策略的闭式形式"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "llm-rl-objectives",
+    "slug": "rlhf-ppo-reward-model-and-kl",
+    "title": "RLHF 管线：偏好、奖励模型与 PPO",
+    "summary": "经典 RLHF 先用人评偏好训练奖励模型，再用 PPO 在 KL 约束下优化策略；每一环的偏差都会在优化中被放大。",
+    "atoms": [
+      "core.posttrain.rlhf",
+      "core.rl.llm-rl.pg",
+      "core.rl.llm-rl.challenges"
+    ],
+    "outcomes": [
+      "画出 RLHF 的数据流与四个模型角色",
+      "写出 KL 正则 RLHF 目标并解释 β 的作用",
+      "列出 RLHF 训练中最常见的五类失败"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "llm-rl-objectives",
+    "slug": "dpo-and-online-preference",
+    "title": "DPO 的推导、家族与在线偏好优化",
+    "summary": "DPO 利用 KL 正则最优解的闭式表达，把奖励模型消去，直接在偏好对上优化策略；代价是偏好数据只能来自旧策略。",
+    "atoms": [
+      "core.posttrain.dpo",
+      "core.posttrain.dpo.derivation",
+      "core.rl.policy-opt"
+    ],
+    "outcomes": [
+      "从 KL 正则目标推导 DPO 损失",
+      "解释 DPO 的隐式奖励与 β 的含义",
+      "比较离线 DPO、iterative/online DPO 与 PPO 的适用条件"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "group-relative-and-rlvr",
+    "slug": "grpo-group-relative-advantage",
+    "title": "GRPO：组相对优势与无 Critic 目标",
+    "summary": "GRPO 用同一 prompt 的一组回答构造基线，省掉 Critic；方差、零梯度组与奖励尺度问题集中体现在组统计量上。",
+    "atoms": [
+      "core.rl.policy-opt.grpo",
+      "core.rl.policy-opt",
+      "core.rl.rlvr"
+    ],
+    "outcomes": [
+      "写出 GRPO 目标与组相对优势",
+      "分析组大小、标准差与奖励同质对梯度的影响",
+      "比较 GRPO 与 PPO 在显存、偏差与采样成本上的取舍"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "group-relative-and-rlvr",
+    "slug": "grpo-variants-dapo-gspo",
+    "title": "DAPO、GSPO、Dr. GRPO 与序列级设计",
+    "summary": "组相对方法的主要变体沿着四条轴改进：裁剪范围、采样策略、归一化方式与重要性比率粒度；没有免费午餐，每一项都改变偏差与稳定性。",
+    "atoms": [
+      "core.rl.policy-opt.variants",
+      "core.rl.policy-opt.gspo",
+      "core.rl.policy-opt.clip"
+    ],
+    "outcomes": [
+      "解释 DAPO 的四项关键改动",
+      "比较 token 级与序列级重要性比率",
+      "判断去偏、去长度偏置与熵控制分别解决什么问题"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "group-relative-and-rlvr",
+    "slug": "rlvr-verifier-and-reasoning",
+    "title": "RLVR、验证器与推理能力",
+    "summary": "RLVR 用规则或程序验证结果，把奖励从“像人”变成“可检验”；它擅长放大已存在的推理路径，却不自动创造新知识。",
+    "atoms": [
+      "core.rl.rlvr",
+      "core.rl.rlvr.reward",
+      "core.reasoning.rl.rlvr"
+    ],
+    "outcomes": [
+      "设计数学/代码任务的验证器与奖励分层",
+      "解释 RLVR 提升准确率却压缩多样性的机制",
+      "判断任务难度、验证器可靠性对学习信号的影响"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "group-relative-and-rlvr",
+    "slug": "cold-start-long-cot-and-curriculum",
+    "title": "冷启动、长 CoT 与难度课程",
+    "summary": "从基座直接 RL 往往学不到推理格式；冷启动数据、拒绝采样与动态难度课程，决定 RL 是激发已有能力还是在噪声里空转。",
+    "atoms": [
+      "core.reasoning.rl",
+      "core.reasoning.rl.longcot",
+      "core.rl.rlvr.dynamics"
+    ],
+    "outcomes": [
+      "设计冷启动数据与 RL 阶段的数据衔接",
+      "解释长 CoT 的正反馈与长度膨胀",
+      "用通过率分层设计动态采样与难度课程"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "group-relative-and-rlvr",
+    "slug": "length-entropy-and-stability",
+    "title": "长度、熵、裁剪与稳定性",
+    "summary": "RLVR 最常见的异常不是 loss 爆炸，而是长度上涨、熵坍缩与全对/全错批次；稳定训练首先要监控这些动力学。",
+    "atoms": [
+      "core.rl.theory.stability",
+      "core.reasoning.rl.limits",
+      "core.rl.policy-opt"
+    ],
+    "outcomes": [
+      "定义熵、长度、零方差组与 ratio 的健康区间",
+      "诊断熵坍缩与长度膨胀的原因",
+      "给出学习率、裁剪、KL、采样温度的组合调整顺序"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "reward-and-verifier-engineering",
+    "slug": "reward-model-calibration-and-overoptimization",
+    "title": "奖励模型训练、校准与过优化",
+    "summary": "奖励模型输出的是偏好概率的 logit，不是绝对分数；优化越强，代理奖励与真实目标偏离越大，这就是奖励过优化。",
+    "atoms": [
+      "core.posttrain.reward",
+      "core.posttrain.reward.bt",
+      "core.posttrain.reward.overopt"
+    ],
+    "outcomes": [
+      "推导 Bradley–Terry 损失与奖励模型校准",
+      "解释奖励过优化的 scaling 曲线与 KL 预算",
+      "设计 RM 的离线评估、集成与对抗探针"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "reward-and-verifier-engineering",
+    "slug": "process-reward-and-generative-judge",
+    "title": "过程奖励、生成式裁判与 Rubric",
+    "summary": "结果奖励稀疏时，过程奖励与生成式裁判提供更细的信用；它们更容易被语言解释绕过，也更需要在独立集上校准。",
+    "atoms": [
+      "core.reasoning.supervision",
+      "core.reasoning.verifier",
+      "ev.eval.judge",
+      "ev.eval.human"
+    ],
+    "outcomes": [
+      "比较 ORM、PRM 与生成式 rubric 的结构和成本",
+      "列出 LLM-as-a-Judge 的偏差与校准方法",
+      "设计“结果奖励 + 过程奖励”的组合与防作弊规则"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "reward-and-verifier-engineering",
+    "slug": "reward-hacking-and-audit",
+    "title": "奖励作弊的形态、检测与审计",
+    "summary": "任何代理奖励都会被优化到盲区；可靠的 RL 工程把验证器当作会被攻击的软件，用对抗测试、held-out 与审计记录持续找漏洞。",
+    "atoms": [
+      "core.rl.rlvr",
+      "core.posttrain.reward.overopt",
+      "ev.safe.alignment",
+      "ev.safe.attack"
+    ],
+    "outcomes": [
+      "列举奖励作弊的常见形态与对应信号",
+      "设计验证器对抗测试与 held-out 审计集",
+      "给出发现 hack 后的止血、修复与回归流程"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "reward-and-verifier-engineering",
+    "slug": "multi-reward-and-constrained-objectives",
+    "title": "多奖励组合、约束与拉格朗日",
+    "summary": "真实任务同时有正确性、格式、安全与成本多个目标；把它们加权成一个标量最省事，也最容易在权重与冲突之间失控。",
+    "atoms": [
+      "core.rl.theory.cmdp",
+      "ev.safe.alignment",
+      "agt.found.decision"
+    ],
+    "outcomes": [
+      "写出多目标加权与约束 MDP 两种形式",
+      "解释拉格朗日乘子更新与约束违背率",
+      "设计多奖励版本管理、冲突检测与优先级"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "rollout-env-and-async",
+    "slug": "rollout-trajectories-and-data",
+    "title": "Rollout、轨迹 Schema 与数据流",
+    "summary": "一条可训练的 rollout 必须记录 prompt、回答、逐 token logprob、奖励分解、模型版本与采样参数；缺一项，后面的归因与复现就会断链。",
+    "atoms": [
+      "core.rl.agentic.rollout",
+      "core.rl.llm-rl",
+      "sys.train.rl-infra.rollout"
+    ],
+    "outcomes": [
+      "定义轨迹 schema 与必填元数据",
+      "解释 on-policy 与 off-policy 数据的使用边界",
+      "设计轨迹过滤、重放与训练混合流程"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "rollout-env-and-async",
+    "slug": "rl-environments-and-sandboxes",
+    "title": "环境接口、沙箱与可复现性",
+    "summary": "环境是 RL 的教科书与考官；状态、重置、终止、并发隔离与沙箱权限共同决定训练分布是否可信、实验能否复现。",
+    "atoms": [
+      "core.rl.agentic.env",
+      "agt.harness.tools",
+      "sys.train.rl-infra.agentic"
+    ],
+    "outcomes": [
+      "写出环境接口的最小契约",
+      "设计可复现重置、并发隔离与超时处理",
+      "识别工具与环境的安全边界与权限风险"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "rollout-env-and-async",
+    "slug": "task-generation-curriculum-and-randomization",
+    "title": "任务生成、课程与领域随机化",
+    "summary": "训练分布不是固定数据集，而是由任务生成器不断产生；难度、覆盖与多样性决定策略学到的是一般能力还是任务捷径。",
+    "atoms": [
+      "core.rl.agentic.scaling",
+      "core.pretrain.mixture",
+      "ev.eval.dynamic"
+    ],
+    "outcomes": [
+      "设计任务生成器与质量审计流程",
+      "用通过率与多样性规划课程和领域随机化",
+      "识别任务分布漂移与过拟合"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "rollout-env-and-async",
+    "slug": "async-rl-weightsync-and-staleness",
+    "title": "异步 RL、权重同步与滞后控制",
+    "summary": "当 rollout 比训练慢一个数量级，训练器与推理引擎必须解耦；权重同步、部分 rollout、滞后与 off-policy 修正构成新的系统设计空间。",
+    "atoms": [
+      "sys.train.rl-infra.async",
+      "sys.train.rl-infra.weightsync",
+      "core.rl.theory.mismatch"
+    ],
+    "outcomes": [
+      "画出同步与异步 RL 的架构与数据流",
+      "解释权重同步、滞后与部分 rollout 的取舍",
+      "设计滞后监控与离策略修正策略"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "rollout-env-and-async",
+    "slug": "trajectory-filtering-replay-and-contamination",
+    "title": "轨迹筛选、回放与污染防护",
+    "summary": "不是所有 rollout 都值得训练：全对/全错、过长、失败、陈旧与重复的轨迹会稀释信号；训练集与评测集的重叠则会制造虚假进步。",
+    "atoms": [
+      "core.rl.agentic",
+      "ev.eval.dynamic.contamination",
+      "sys.train.data.posttrain",
+      "core.pretrain.dedup"
+    ],
+    "outcomes": [
+      "制定轨迹过滤与难例回放规则",
+      "解释选择偏差如何改变训练分布",
+      "建立训练/评测污染检查与版本隔离"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "agentic-and-multiagent",
+    "slug": "multi-turn-agentic-rl",
+    "title": "多轮 Agentic RL 与回合级信用",
+    "summary": "Agentic RL 的轨迹包含思考、工具调用、观测与多个回合，最终成败只在末尾出现；回合级奖励、mask 与优势归属决定了模型学到什么。",
+    "atoms": [
+      "core.rl.agentic",
+      "core.rl.credit.multiturn",
+      "agt.found.planning"
+    ],
+    "outcomes": [
+      "定义多轮轨迹的回合边界与可训练位置",
+      "设计回合级奖励与信用分配方案",
+      "识别 Agentic RL 中常见的因果混淆"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "agentic-and-multiagent",
+    "slug": "search-code-and-computer-use-rl",
+    "title": "搜索、代码与计算机操作任务的 RL",
+    "summary": "搜索、代码与 GUI 任务有各自的验证器、环境成本与奖励设计；它们共享多轮结构，却在可验证性、时程与反馈密度上差异很大。",
+    "atoms": [
+      "core.reasoning.tools",
+      "core.reasoning.search",
+      "core.rl.agentic.cases",
+      "app.rag.agentic"
+    ],
+    "outcomes": [
+      "比较搜索、代码与计算机操作任务的奖励与环境需求",
+      "设计各领域的验证器与沙箱",
+      "评估不同任务时程的训练成本"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "agentic-and-multiagent",
+    "slug": "long-horizon-memory-and-pomdp",
+    "title": "长时程、记忆与部分可观测",
+    "summary": "长时程任务的难点不只是步数多：观测不完整、状态不可重置、记忆需要学习，都会让信用分配与环境保真度成为瓶颈。",
+    "atoms": [
+      "core.rl.credit.longhorizon",
+      "agt.found.decision",
+      "agt.found.world",
+      "agt.found.limits",
+      "agt.found.reflection"
+    ],
+    "outcomes": [
+      "用 POMDP 描述部分可观测任务",
+      "解释长时程回报方差与折扣的作用",
+      "设计记忆、世界模型或分层策略的辅助机制"
+    ]
+  },
+  {
+    "part": "techniques",
+    "chapter": "agentic-and-multiagent",
+    "slug": "multi-agent-self-play-and-population",
+    "title": "多智能体、自博弈与种群训练",
+    "summary": "多智能体训练面对非平稳环境：对手也在学习；自博弈、种群与联盟训练用多样性对抗策略退化，也带来评估与共谋风险。",
+    "atoms": [
+      "agt.multi.learning",
+      "agt.multi.coordination",
+      "agt.multi.evolve",
+      "agt.multi.eval",
+      "agt.multi.failure"
+    ],
+    "outcomes": [
+      "解释 MARL 的非平稳性与信用分配",
+      "比较自博弈、PSRO 与种群训练",
+      "设计多智能体评估与防共谋检查"
+    ]
+  },
+  {
+    "part": "build",
+    "chapter": "build-core",
+    "slug": "build-reinforce-and-gae",
+    "title": "从零实现 REINFORCE、基线与 GAE",
+    "summary": "用 150 行代码在 CartPole 上实现 REINFORCE、带基线与 GAE，亲手验证基线无偏、方差下降与 λ 的偏差—方差权衡。",
+    "atoms": [
+      "core.rl.policy-gradient.reinforce",
+      "core.rl.policy-gradient.gae",
+      "core.rl.policy-gradient"
+    ],
+    "outcomes": [
+      "实现并验证 REINFORCE 与基线版本",
+      "实现 GAE 并观察 λ 对学习的影响",
+      "用日志说明方差、回报与稳定性的关系"
+    ]
+  },
+  {
+    "part": "build",
+    "chapter": "build-core",
+    "slug": "build-dqn-and-replay",
+    "title": "从零实现 DQN、回放与目标网络",
+    "summary": "在一个小型网格世界中实现 DQN，逐项加入经验回放、目标网络与 Double DQN，观察每个组件对收敛的影响。",
+    "atoms": [
+      "core.rl.algorithms.dqn",
+      "core.rl.algorithms",
+      "core.rl.foundations.mc-td"
+    ],
+    "outcomes": [
+      "实现带经验回放与目标网络的 DQN",
+      "复现并解释 Q 值过估计",
+      "选择合适的探索率与回放容量"
+    ]
+  },
+  {
+    "part": "build",
+    "chapter": "build-core",
+    "slug": "build-ppo-and-trust-region",
+    "title": "从零实现 PPO",
+    "summary": "在连续控制与离散控制任务上实现 PPO：重要性比率、裁剪、优势归一化、多个 epoch 与 KL 监控，一项都省不得。",
+    "atoms": [
+      "core.rl.algorithms.ppo",
+      "core.rl.policy-opt.clip",
+      "core.rl.theory.stability"
+    ],
+    "outcomes": [
+      "实现 PPO 的采样、GAE 与多 epoch 更新",
+      "调整裁剪、学习率与批大小并解释结果",
+      "建立 KL、熵与裁剪比例的训练健康指标"
+    ]
+  },
+  {
+    "part": "build",
+    "chapter": "build-core",
+    "slug": "build-grpo-rlvr-loop",
+    "title": "从零搭建 GRPO + RLVR 训练循环",
+    "summary": "用一个小型可验证任务从零拼出 GRPO：prompt 采样、组内 rollout、验证器打分、组相对优势、token 级损失与监控。",
+    "atoms": [
+      "core.rl.policy-opt.grpo",
+      "core.rl.rlvr.reward",
+      "core.rl.llm-rl"
+    ],
+    "outcomes": [
+      "实现 GRPO 的 rollout、打分与优势计算",
+      "处理全对/全错组与长度差异",
+      "产出一次可复现的小规模训练报告"
+    ]
+  },
+  {
+    "part": "build",
+    "chapter": "build-core",
+    "slug": "build-reward-model-and-verifier",
+    "title": "从零训练奖励模型与验证器",
+    "summary": "用偏好数据训练 Bradley–Terry 奖励模型，并为一个可验证任务写验证器；两者都要有独立的校准集与对抗样本。",
+    "atoms": [
+      "core.posttrain.reward.bt",
+      "core.reasoning.verifier.reward",
+      "core.reasoning.verifier"
+    ],
+    "outcomes": [
+      "训练并评估一个奖励模型的排序与校准",
+      "为数学/代码任务实现验证器与误导测试",
+      "写出误判率与对抗测试报告"
+    ]
+  },
+  {
+    "part": "build",
+    "chapter": "build-core",
+    "slug": "build-offline-rl-and-ope",
+    "title": "从零实现离线 RL 与 OPE",
+    "summary": "在固定日志上实现行为克隆、保守 Q 学习与 IPS/双重稳健评估，观察外推误差与支持度限制如何决定离线结果。",
+    "atoms": [
+      "core.rl.offline.value",
+      "core.rl.offline.ope",
+      "core.rl.offline.problem"
+    ],
+    "outcomes": [
+      "实现 BC、CQL 或 IQL 并比较",
+      "实现 IPS/SNIPS/DR 并估计置信区间",
+      "说明离线结果为何必须辅以在线小流量验证"
+    ]
+  },
+  {
+    "part": "build",
+    "chapter": "build-core",
+    "slug": "build-agentic-rl-env-and-rollout",
+    "title": "从零搭建 Agentic 环境与轨迹收集",
+    "summary": "用最小工具集搭建一个可重置的环境，收集带工具调用与观测的多轮轨迹，并记录足以复现的元数据。",
+    "atoms": [
+      "core.rl.agentic.env",
+      "core.rl.agentic.rollout",
+      "sys.train.rl-infra.orchestration"
+    ],
+    "outcomes": [
+      "实现一个带工具的多轮环境",
+      "记录并检验轨迹 schema",
+      "复现同一任务的多次 rollout 并比较"
+    ]
+  },
+  {
+    "part": "build",
+    "chapter": "assemble",
+    "slug": "build-distributed-rl-architecture",
+    "title": "组装分布式 RL 训练系统",
+    "summary": "把 rollout worker、训练 worker、奖励服务与权重同步拼成一个系统，先在单机多卡上验证同步、队列与失败恢复。",
+    "atoms": [
+      "sys.train.rl-infra",
+      "sys.train.rl-infra.weightsync",
+      "sys.train.parallel",
+      "sys.train.frameworks"
+    ],
+    "outcomes": [
+      "画出一个可运行的分布式 RL 架构",
+      "实现权重同步与队列背压",
+      "用故障注入验证恢复流程"
+    ]
+  },
+  {
+    "part": "build",
+    "chapter": "assemble",
+    "slug": "build-eval-and-run-health-harness",
+    "title": "搭建评估、台账与 run 健康面板",
+    "summary": "训练跑起来只是开始：固定评估协议、实验台账、关键指标与告警阈值，才能让结论可复现、问题可追溯。",
+    "atoms": [
+      "ev.res.repro",
+      "ev.res.artifact",
+      "ev.eval.stats"
+    ],
+    "outcomes": [
+      "建立固定评估集与配对评估脚本",
+      "记录配置、版本与随机种子",
+      "设计 run 健康指标与停止规则"
+    ]
+  },
+  {
+    "part": "production",
+    "chapter": "systems-at-scale",
+    "slug": "distributed-rl-architecture-and-scheduling",
+    "title": "解耦式 RL 架构、调度与放置",
+    "summary": "大规模 RL 的瓶颈常在资源编排：训练、rollout、奖励、环境各自需要不同硬件与弹性，放置与调度决定了利用率。",
+    "atoms": [
+      "sys.train.rl-infra.orchestration",
+      "sys.train.cluster",
+      "sys.train.parallel"
+    ],
+    "outcomes": [
+      "比较 colocated 与 disaggregated 架构",
+      "设计训练/推理/环境的资源配比",
+      "分析调度、抢占与弹性扩缩的影响"
+    ]
+  },
+  {
+    "part": "production",
+    "chapter": "systems-at-scale",
+    "slug": "memory-parallelism-and-numerics",
+    "title": "并行、显存、低精度与数值一致性",
+    "summary": "RL 同时跑训练与推理，两个栈的精度、内核与并行方式不同；logprob 不一致会把正确轨迹标成离策略，进而破坏更新。",
+    "atoms": [
+      "sys.train.memory",
+      "sys.hw.precision",
+      "sys.train.parallel",
+      "sys.train.moe"
+    ],
+    "outcomes": [
+      "估算训练与推理阶段的显存与并行需求",
+      "解释低精度下 logprob 与梯度偏差",
+      "建立训练—推理数值一致性检查"
+    ]
+  },
+  {
+    "part": "production",
+    "chapter": "systems-at-scale",
+    "slug": "rollout-throughput-and-cost-modeling",
+    "title": "Rollout 吞吐、长尾与成本建模",
+    "summary": "rollout 成本由长度分布、批处理、KV 缓存与长尾决定；把吞吐、端到端延迟与单位样本成本写进模型，才能做容量规划。",
+    "atoms": [
+      "sys.inf.engine",
+      "sys.inf.batching.continuous",
+      "sys.train.efficiency",
+      "sys.inf.reasoning"
+    ],
+    "outcomes": [
+      "建立一次 rollout 的成本模型",
+      "解释连续批处理、前缀缓存与投机解码的收益与边界",
+      "用长尾分析规划吞吐与 SLA"
+    ]
+  },
+  {
+    "part": "production",
+    "chapter": "systems-at-scale",
+    "slug": "reliability-checkpointing-and-observability",
+    "title": "容错、检查点、静默失败与可观测性",
+    "summary": "大规模 RL 的失败很少是崩溃，更多是静默变慢、logprob 漂移、奖励服务超时或轨迹缺失；可观测性与恢复设计是训练的一部分。",
+    "atoms": [
+      "sys.train.cluster.fault",
+      "sys.train.cluster.checkpoint",
+      "sys.inf.reliability.determinism"
+    ],
+    "outcomes": [
+      "设计检查点、重试与断点续训",
+      "识别静默失败的常见信号",
+      "写出 run 的指标、日志与告警清单"
+    ]
+  },
+  {
+    "part": "production",
+    "chapter": "experiment-and-production",
+    "slug": "experiment-design-and-attribution",
+    "title": "消融、对照、预算匹配与归因",
+    "summary": "一次改动带来涨点，不代表是这次改动带来的：预算匹配、控制变量与因子设计，才能把收益归因到算法、数据或系统。",
+    "atoms": [
+      "ev.res.experiment",
+      "ev.res.stats",
+      "core.rl.theory"
+    ],
+    "outcomes": [
+      "设计预算匹配的消融实验",
+      "区分主效应、交互效应与混杂",
+      "写出可复用的实验报告与负结果记录"
+    ]
+  },
+  {
+    "part": "production",
+    "chapter": "experiment-and-production",
+    "slug": "generalization-and-ood-evaluation",
+    "title": "泛化、OOD 评估与 elicitation",
+    "summary": "训练集通过率提高不等于能力变强；held-out、近域与远域任务、pass@k 与多样性，共同回答 RL 学到的是可迁移能力还是任务拟合。",
+    "atoms": [
+      "core.reasoning.rl",
+      "core.reasoning.limits",
+      "ev.eval.dynamic",
+      "ev.eval.benchmarks"
+    ],
+    "outcomes": [
+      "设计 seen/held-out/OOD 三层评估矩阵",
+      "解释 elicitation 与能力增长的争论",
+      "用 pass@k 与多样性指标检测能力同质化"
+    ]
+  },
+  {
+    "part": "production",
+    "chapter": "experiment-and-production",
+    "slug": "contamination-and-dynamic-evaluation",
+    "title": "污染、泄漏与动态评测",
+    "summary": "RL 环境与训练任务可能出现在评测集里；静态基准会随优化饱和，动态、私有与持续更新的评测是保持信号可信的前提。",
+    "atoms": [
+      "ev.eval.dynamic.contamination",
+      "ev.res.integrity",
+      "ev.eval.dynamic"
+    ],
+    "outcomes": [
+      "识别训练与评测之间的多种泄漏路径",
+      "设计去污、私有集与动态评测",
+      "建立基准饱和与版本迭代的流程"
+    ]
+  },
+  {
+    "part": "production",
+    "chapter": "experiment-and-production",
+    "slug": "statistics-for-rl-experiments",
+    "title": "pass@k、置信区间与样本量",
+    "summary": "做 RL 决策需要的不只是均值：pass@k 的无偏估计、配对检验、功效分析与序贯监控，决定你能否在有限预算下说“有效”。",
+    "atoms": [
+      "ev.eval.stats",
+      "ev.res.stats",
+      "core.reasoning.search"
+    ],
+    "outcomes": [
+      "推导 pass@k 无偏估计并计算置信区间",
+      "选择配对检验并估算所需样本量",
+      "避免多重比较与偷看结果的陷阱"
+    ]
+  },
+  {
+    "part": "production",
+    "chapter": "experiment-and-production",
+    "slug": "production-feedback-and-continual-improvement",
+    "title": "上线差距、A/B 与数据飞轮",
+    "summary": "训练成功率与线上成功率之间的差距，通常来自分布、工具、延迟与用户行为；上线评估、根因分层与数据回流才构成闭环。",
+    "atoms": [
+      "core.posttrain.eval",
+      "ev.res.experiment",
+      "core.rl.agentic",
+      "agt.harness.eval"
+    ],
+    "outcomes": [
+      "解释训练—上线差距的五类来源",
+      "设计线上 A/B、分层指标与护栏",
+      "把线上失败转成可训练的数据与环境任务"
+    ]
+  },
+  {
+    "part": "advanced",
+    "chapter": "scaling-and-generalization",
+    "slug": "rl-scaling-laws-and-compute-allocation",
+    "title": "RL 扩展律、时程与算力分配",
+    "summary": "RL 的收益随模型规模、任务时程与采样预算如何变化，决定了算力应投给更大的模型、更长的轨迹还是更多的 rollout。",
+    "atoms": [
+      "core.rl.theory.scaling",
+      "ev.res.scaling",
+      "core.rl.rlvr.dynamics",
+      "core.pretrain.scaling"
+    ],
+    "outcomes": [
+      "描述 RL scaling 的三个轴与经验规律",
+      "估算不同算力分配下的收益",
+      "判断实验结论能否从 7B 外推到更大模型"
+    ]
+  },
+  {
+    "part": "advanced",
+    "chapter": "scaling-and-generalization",
+    "slug": "rl-scaling-experiments",
+    "title": "RL scaling 实验设计与外推",
+    "summary": "从小规模实验外推到前沿规模，前提是实验覆盖了正确的变量与区间；学习率、批量、时程与数据分布的交互常让外推失效。",
+    "atoms": [
+      "ev.res.scaling.compute",
+      "ev.res.scaling.proxy",
+      "core.rl.theory.scaling"
+    ],
+    "outcomes": [
+      "设计小规模 scaling 实验矩阵",
+      "识别 proxy 实验的失真来源",
+      "写出外推假设与验证计划"
+    ]
+  },
+  {
+    "part": "advanced",
+    "chapter": "scaling-and-generalization",
+    "slug": "generalization-elicitation-and-diversity",
+    "title": "能力激发还是能力增长",
+    "summary": "RL 可能只是把基座已有的能力采样出来，也可能真正扩展能力边界；区分两者需要 held-out、OOD 与多样性证据。",
+    "atoms": [
+      "core.rl.theory.generalization",
+      "core.reasoning.rl.limits",
+      "ev.eval.dynamic"
+    ],
+    "outcomes": [
+      "解释 pass@1 上升与 pass@k 下降并存的现象",
+      "设计区分 elicitation 与能力增长的实验",
+      "用温度、熵与多样性指标监控同质化"
+    ]
+  },
+  {
+    "part": "advanced",
+    "chapter": "scaling-and-generalization",
+    "slug": "continual-learning-plasticity-and-self-training",
+    "title": "持续学习、可塑性与自训练",
+    "summary": "模型在多轮 RL 与自训练后会遗忘、失去可塑性或放大自身偏差；经验回放、蒸馏、正则与能力评估共同维持长期健康。",
+    "atoms": [
+      "core.posttrain.eval.continual",
+      "agt.multi.evolve.self-training",
+      "core.reasoning.rl.self-training",
+      "agt.found.reflection"
+    ],
+    "outcomes": [
+      "解释灾难性遗忘与可塑性丧失的机制",
+      "设计持续 RL 的回放、混合与评估方案",
+      "识别自训练闭环的漂移与安全风险"
+    ]
+  },
+  {
+    "part": "advanced",
+    "chapter": "diagnosis-and-reproducibility",
+    "slug": "reward-overoptimization-diagnosis",
+    "title": "奖励过优化：代理与真实奖励的差距",
+    "summary": "优化越强，策略越会找到奖励模型的盲区；代理奖励上涨而真实质量下降，是 RL 训练中最常见也最隐蔽的失败。",
+    "atoms": [
+      "core.posttrain.reward.overopt",
+      "core.rl.theory",
+      "ev.safe.alignment.goodhart"
+    ],
+    "outcomes": [
+      "画出代理奖励与真实奖励随优化强度的曲线",
+      "用 KL 预算与 held-out 评估诊断过优化",
+      "设计提前停止、集成与奖励更新策略"
+    ]
+  },
+  {
+    "part": "advanced",
+    "chapter": "diagnosis-and-reproducibility",
+    "slug": "training-failure-forensics",
+    "title": "训练失败取证：从症状到根因",
+    "summary": "熵坍缩、长度膨胀、全对全错、比率漂移与数值异常各有特征信号；按症状到机制的顺序排查，比盲目调参更快。",
+    "atoms": [
+      "core.rl.theory.stability",
+      "core.rl.rlvr.dynamics",
+      "core.rl.policy-opt.variants"
+    ],
+    "outcomes": [
+      "建立症状—机制—检查项的故障表",
+      "从曲线与日志定位训练不稳定根因",
+      "设计修复后的回归验证"
+    ]
+  },
+  {
+    "part": "advanced",
+    "chapter": "diagnosis-and-reproducibility",
+    "slug": "reproducibility-and-recipe-transfer",
+    "title": "可复现性、配方迁移与台账",
+    "summary": "一份 RL 配方包含数据、环境、奖励、算法、系统与评估六个版本；配方迁移到新模型或新任务时，变量必须逐项对齐。",
+    "atoms": [
+      "ev.res.repro",
+      "ev.res.repro.config",
+      "ev.res.artifact"
+    ],
+    "outcomes": [
+      "定义可复现 RL 实验的最小配置集",
+      "设计配方迁移的差异检查清单",
+      "写出让同事能复算的实验台账"
+    ]
+  },
+  {
+    "part": "advanced",
+    "chapter": "diagnosis-and-reproducibility",
+    "slug": "capacity-cost-and-cluster-economics",
+    "title": "容量、成本与集群经济学",
+    "summary": "RL 训练贵在采样、长尾与环境并发；容量规划要把 GPU 小时、沙箱并发、存储与人力一并算进去，才能决定能跑多少实验。",
+    "atoms": [
+      "sys.train.efficiency",
+      "sys.train.cluster.scheduling",
+      "sys.inf.serving.capacity"
+    ],
+    "outcomes": [
+      "估算一次 RL 实验的端到端成本",
+      "分析 rollout 与环境并发的瓶颈",
+      "为团队设计实验配额与优先级"
+    ]
+  },
+  {
+    "part": "expert",
+    "chapter": "safety-and-oversight",
+    "slug": "safety-constrained-rl",
+    "title": "约束 MDP、安全探索与风险敏感目标",
+    "summary": "安全不是事后过滤：约束 MDP、拉格朗日乘子、安全探索与 CVaR 等风险度量，把“不能怎样”直接写进目标。",
+    "atoms": [
+      "core.rl.theory.cmdp",
+      "ev.safe.alignment",
+      "core.rl.theory",
+      "ev.safe.harm"
+    ],
+    "outcomes": [
+      "写出约束 MDP 与拉格朗日形式",
+      "解释安全探索与动作屏蔽的适用条件",
+      "比较期望回报、约束与风险敏感目标"
+    ]
+  },
+  {
+    "part": "expert",
+    "chapter": "safety-and-oversight",
+    "slug": "scalable-oversight-and-ai-control",
+    "title": "可扩展监督、弱到强与 AI Control",
+    "summary": "当模型能力超过监督者，如何可靠地获得信号与防止颠覆？debate、弱到强、监控与重采样提供了一组可组合的协议。",
+    "atoms": [
+      "ev.safe.control",
+      "ev.safe.science",
+      "ev.safe.capability"
+    ],
+    "outcomes": [
+      "说明可扩展监督的核心假设",
+      "比较 debate、IDA、弱到强与 AI Control",
+      "设计监控、重采样与红队审计"
+    ]
+  },
+  {
+    "part": "expert",
+    "chapter": "safety-and-oversight",
+    "slug": "training-audit-env-security-and-governance",
+    "title": "训练审计、环境权限与治理",
+    "summary": "RL 环境往往拥有真实工具与数据权限；审计日志、最小权限、数据许可与发布门禁，决定了 RL 训练是否可控可追责。",
+    "atoms": [
+      "ev.safe.agent",
+      "ev.safe.governance",
+      "ev.safe.privacy",
+      "ev.safe.defense"
+    ],
+    "outcomes": [
+      "设计环境权限、沙箱与审计日志",
+      "识别训练数据许可、隐私与记忆风险",
+      "建立发布门禁与事故响应流程"
+    ]
+  },
+  {
+    "part": "expert",
+    "chapter": "domain-extensions",
+    "slug": "rl-for-generative-and-multimodal-models",
+    "title": "扩散、视频与多模态生成的 RL 微调",
+    "summary": "生成模型的 RL 不是选 token，而是优化去噪轨迹或连续表示；奖励加权、DPO 式目标与策略梯度需要重新推导。",
+    "atoms": [
+      "core.mm.generation.rlft",
+      "core.mm.generation",
+      "core.mm.vlm",
+      "core.mm.video"
+    ],
+    "outcomes": [
+      "解释 DDPO/DPOK 与奖励加权微调的目标",
+      "比较生成模型 RL 与 LLM RL 的差异",
+      "设计多模态生成任务的奖励与评估"
+    ]
+  },
+  {
+    "part": "expert",
+    "chapter": "domain-extensions",
+    "slug": "rl-for-control-robotics-and-games",
+    "title": "连续控制、机器人 sim-to-real 与博弈",
+    "summary": "连续控制需要处理动作相关性、样本效率与仿真—现实差距；搜索与世界模型则把规划与学习结合起来。",
+    "atoms": [
+      "core.mm.embodied",
+      "agt.found.search",
+      "agt.found.world"
+    ],
+    "outcomes": [
+      "比较连续控制算法（DDPG/TD3/SAC）的取舍",
+      "解释 sim-to-real 与领域随机化",
+      "说明 MCTS/世界模型在博弈与控制中的作用"
+    ]
+  },
+  {
+    "part": "expert",
+    "chapter": "domain-extensions",
+    "slug": "rl-for-industry-decisions",
+    "title": "推荐、定价与工业决策中的 bandit/RL",
+    "summary": "工业决策常是带延迟反馈、约束与反事实的序列决策；bandit、离线 RL 与 OPE 是主力工具，保守与线上验证是关键。",
+    "atoms": [
+      "core.rl.offline",
+      "core.rl.credit.exploration",
+      "ev.res.experiment"
+    ],
+    "outcomes": [
+      "把推荐/定价问题写成 bandit 或 MDP",
+      "处理延迟反馈与外推偏差",
+      "设计离线评估与小流量上线方案"
+    ]
+  },
+  {
+    "part": "expert",
+    "chapter": "judgment",
+    "slug": "expert-tradeoffs-and-architecture-judgment",
+    "title": "专家判断：算法、系统与风险的取舍",
+    "summary": "专家不是知道更多算法，而是能在预算、时程、数据与风险之间做出可解释的取舍，并知道哪个假设最可能先坏。",
+    "atoms": [
+      "core.rl.theory.scaling",
+      "sys.train.rl-infra",
+      "ev.safe.alignment"
+    ],
+    "outcomes": [
+      "用约束框架比较不同 RL 方案",
+      "识别方案中最脆弱的假设",
+      "写出可执行的验证与回退计划"
+    ]
+  },
+  {
+    "part": "frontier",
+    "chapter": "frontier",
+    "slug": "frontier-map",
+    "title": "前沿地图：十个正在变化的问题",
+    "summary": "十个前沿专题覆盖 Agentic RL、组相对优化、异步系统、奖励审计、scaling、泛化、多智能体、安全、持续学习与领域扩展，并标注成熟度。",
+    "atoms": [
+      "core.rl.rlvr.frontier",
+      "core.rl.theory.open",
+      "core.rl.agentic.scaling"
+    ],
+    "outcomes": [
+      "说出十个前沿专题的核心问题与成熟度",
+      "区分主流、试点与观察阶段的证据强度",
+      "选择值得持续跟踪的开放问题"
+    ]
+  },
+  {
+    "part": "frontier",
+    "chapter": "frontier",
+    "slug": "frontier-agentic-rl-and-environments",
+    "title": "前沿一：Agentic RL 与环境规模化",
+    "summary": "把 RL 从单轮答案扩展到多轮工具与真实任务，瓶颈从算法转向环境数量、保真度、验证器与训练稳定性。",
+    "atoms": [
+      "core.rl.agentic.scaling",
+      "core.reasoning.tools",
+      "agt.found.planning",
+      "sys.train.rl-infra.agentic"
+    ],
+    "outcomes": [
+      "说明 Agentic RL 的主要开放问题",
+      "评估环境规模化的质量与成本约束",
+      "设计从单轮 RLVR 迁移到 Agentic RL 的路线"
+    ]
+  },
+  {
+    "part": "frontier",
+    "chapter": "frontier",
+    "slug": "frontier-group-relative-and-sequence-level",
+    "title": "前沿二：组相对变体与序列级设计",
+    "summary": "GRPO 之后的改进集中在比率粒度、裁剪、归一化与采样策略；它们之间的交互仍在被系统研究。",
+    "atoms": [
+      "core.rl.policy-opt.variants",
+      "core.rl.policy-opt.gspo",
+      "core.rl.rlvr.frontier"
+    ],
+    "outcomes": [
+      "归纳 2025 年以来的主要变体脉络",
+      "识别哪些结论依赖特定任务与实现",
+      "设计可复现的变体对照实验"
+    ]
+  },
+  {
+    "part": "frontier",
+    "chapter": "frontier",
+    "slug": "frontier-async-rl-and-rollout-economics",
+    "title": "前沿三：异步 RL 与 rollout 经济学",
+    "summary": "解耦、异步与部分 rollout 提升了吞吐，也引入滞后、数值不一致与训练—推理差异；经济学模型决定系统设计。",
+    "atoms": [
+      "sys.train.rl-infra.async",
+      "sys.inf.engine",
+      "core.rl.theory.mismatch"
+    ],
+    "outcomes": [
+      "描述异步 RL 的前沿系统形态",
+      "解释吞吐—新鲜度—稳定性三角",
+      "评估开源框架（verl、AReaL、OpenRLHF）的设计取舍"
+    ]
+  },
+  {
+    "part": "frontier",
+    "chapter": "frontier",
+    "slug": "frontier-reward-verifier-and-hacking",
+    "title": "前沿四：奖励、验证器与 reward hacking",
+    "summary": "可验证奖励正在从数学/代码扩展到工具、搜索与开放式任务；验证器本身需要监控、对抗测试与版本管理。",
+    "atoms": [
+      "core.rl.rlvr.frontier",
+      "core.posttrain.reward.overopt",
+      "ev.eval.judge.reward"
+    ],
+    "outcomes": [
+      "说明验证器工程的最新方向",
+      "评估生成式裁判与过程奖励的可靠性",
+      "设计奖励审计的持续监控"
+    ]
+  },
+  {
+    "part": "frontier",
+    "chapter": "frontier",
+    "slug": "frontier-rl-scaling-and-generalization",
+    "title": "前沿五：RL scaling、泛化与多样性",
+    "summary": "RL 是否能扩展能力、如何从小规模外推、为什么 pass@1 上升而多样性下降，是当前最具争议也最影响路线选择的问题。",
+    "atoms": [
+      "core.rl.theory.scaling",
+      "core.reasoning.rl.limits",
+      "core.rl.theory.generalization"
+    ],
+    "outcomes": [
+      "梳理 RL scaling 的代表性证据与争议",
+      "解释泛化评估中的 elicitation 问题",
+      "设计区分能力增长与任务拟合的实验"
+    ]
+  },
+  {
+    "part": "frontier",
+    "chapter": "frontier",
+    "slug": "frontier-multi-agent-open-ended-and-continual",
+    "title": "前沿六：多智能体、开放学习与持续学习",
+    "summary": "多智能体协作、自博弈与自训练闭环展示了开放式学习的可能，也带来非平稳、共谋、遗忘与安全漂移。",
+    "atoms": [
+      "agt.multi.evolve",
+      "agt.multi.emergence",
+      "core.posttrain.eval",
+      "core.reasoning.rl",
+      "agt.multi.eval",
+      "agt.multi.failure"
+    ],
+    "outcomes": [
+      "描述多智能体与开放学习的前沿问题",
+      "识别持续学习的漂移与遗忘风险",
+      "评估自进化系统的边界与审计需求"
+    ]
+  },
+  {
+    "part": "frontier",
+    "chapter": "frontier",
+    "slug": "frontier-safety-oversight-and-domain-extensions",
+    "title": "前沿七：安全 RL、监督与领域扩展",
+    "summary": "约束 RL、可扩展监督与 AI Control 正在进入训练回路；同时 RL 正扩展到扩散、视频、机器人与工业决策。",
+    "atoms": [
+      "ev.safe.control",
+      "ev.safe.alignment",
+      "core.rl.theory.cmdp",
+      "core.mm.generation.rlft",
+      "core.mm.embodied"
+    ],
+    "outcomes": [
+      "说明安全 RL 与监督协议的前沿方向",
+      "比较不同领域扩展的假设差异",
+      "识别哪些进展适合进入生产"
+    ]
+  },
+  {
+    "part": "interview",
+    "chapter": "interview",
+    "slug": "interview-map",
+    "title": "强化学习工程师面试地图与评分逻辑",
+    "summary": "RL 工程师面试考察五层能力：概念、推导、故障分析、系统设计与研究判断；每层对应不同的准备方式。",
+    "atoms": [
+      "ev.res.method",
+      "core.rl.foundations",
+      "core.rl.theory"
+    ],
+    "outcomes": [
+      "说出五类面试题的结构与考察点",
+      "为自己的经历准备可追问的项目叙事",
+      "制定分阶段的面试准备计划"
+    ]
+  },
+  {
+    "part": "interview",
+    "chapter": "interview",
+    "slug": "interview-foundations-and-derivations",
+    "title": "基础与推导题：策略梯度到 GRPO",
+    "summary": "推导题考察的是能否从定义走到结论并说明假设；策略梯度、GAE、PPO、GRPO、DPO 与 pass@k 是最常见的六个推导。",
+    "atoms": [
+      "core.rl.policy-gradient",
+      "core.rl.policy-opt",
+      "core.rl.theory",
+      "ev.eval.stats"
+    ],
+    "outcomes": [
+      "不看资料写出六个核心推导",
+      "说明每个推导的假设与失效条件",
+      "用最小算例检查答案是否合理"
+    ]
+  },
+  {
+    "part": "interview",
+    "chapter": "interview",
+    "slug": "interview-principles-and-scenarios",
+    "title": "原理与故障题：从 KL 到 reward hacking",
+    "summary": "原理题问机制，故障题问诊断；能够从症状出发给出检查顺序、修复方案与回归验证，比背结论更有说服力。",
+    "atoms": [
+      "core.rl.theory",
+      "core.rl.rlvr",
+      "core.rl.credit",
+      "sys.train.rl-infra"
+    ],
+    "outcomes": [
+      "用机制解释 KL、方差、熵坍缩与 hacking",
+      "按症状给出可执行的排查顺序",
+      "设计修复后的验证与监控"
+    ]
+  },
+  {
+    "part": "interview",
+    "chapter": "interview",
+    "slug": "interview-system-design",
+    "title": "系统设计题：RLVR、环境与异步架构",
+    "summary": "系统设计题从需求到容量、从组件到故障逐一展开；RLVR 训练系统、环境平台与异步 RL 架构是三类高频题。",
+    "atoms": [
+      "sys.train.rl-infra",
+      "core.rl.agentic",
+      "sys.train.parallel",
+      "ev.res.repro"
+    ],
+    "outcomes": [
+      "用统一框架回答 RL 系统设计题",
+      "估算容量、吞吐与成本",
+      "补充容错、观测与安全设计"
+    ]
+  },
+  {
+    "part": "interview",
+    "chapter": "interview",
+    "slug": "interview-followups-and-communication",
+    "title": "追问、跨领域迁移与沟通",
+    "summary": "追问考察边界感与诚实：知道什么不知道、能说出假设与验证方式，比给出绝对答案更能赢得信任。",
+    "atoms": [
+      "core.rl.offline",
+      "sys.hw.precision",
+      "ev.safe.alignment"
+    ],
+    "outcomes": [
+      "应对 MoE、长序列、多轮与低精度追问",
+      "跨领域迁移时说明假设差异",
+      "用结构化表达呈现不确定性与取舍"
+    ]
+  },
+  {
+    "part": "interview",
+    "chapter": "capstone",
+    "slug": "capstone-challenges",
+    "title": "六个综合挑战：从奖励审计到异步 RL",
+    "summary": "六个贯穿式挑战把全书能力串起来：奖励与验证器审计、RLVR 复现、Agentic RL 环境、异步系统、评估实验与领域迁移。",
+    "atoms": [
+      "core.rl.rlvr",
+      "core.rl.agentic",
+      "sys.train.rl-infra",
+      "ev.res.repro"
+    ],
+    "outcomes": [
+      "选择一个挑战完成端到端方案",
+      "产出可复现的实验、审计与复盘",
+      "将成果整理成作品集与面试叙事"
+    ]
+  },
+  {
+    "part": "interview",
+    "chapter": "capstone",
+    "slug": "career-growth",
+    "title": "能力阶梯、作品集与职业成长",
+    "summary": "从 L1 起步到 L4 专家，成长体现在能定义问题、做出可解释的取舍、建立可复用的系统与培养他人，而不只是会更多算法。",
+    "atoms": [
+      "ev.res.artifact",
+      "ev.res.repro",
+      "core.rl.theory"
+    ],
+    "outcomes": [
+      "对照四级标准评估当前能力",
+      "规划作品集与研究方向",
+      "建立持续学习与季度复盘机制"
+    ]
+  }
+]

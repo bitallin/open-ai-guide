@@ -1,0 +1,111 @@
+---
+title: 离策略修正、重要性采样与滞后
+summary: 当数据来自旧策略，梯度必须用重要性比率修正；比率方差随轨迹长度指数增长，截断、token 级比率与滞后控制都是为它服务。
+updated: 2026-12-30
+atoms:
+  - core.rl.theory.mismatch
+  - core.rl.theory.estimator
+  - sys.train.rl-infra.async
+outcomes:
+  - 推导离策略策略梯度与重要性比率
+  - 解释有效样本量与比率方差随长度增长的原因
+  - 说明异步 rollout 下滞后如何转化为偏差
+---
+
+<Insight>
+当数据由旧策略采样、目标策略已经更新，正确的梯度必须乘上重要性比率。但整条轨迹的比率是每一步比率的连乘，二阶矩随轨迹长度指数增长，有效样本量随之坍塌。截断、token 级比率、版本过滤与滞后上限，本质上都在偏差和方差之间选一个可承受的切点。
+</Insight>
+
+## 从 on-policy 目标到离策略梯度
+
+设策略 $\pi_\theta$ 下轨迹 $\tau=(s_0,a_0,\dots,s_T)$ 的概率为 $p_\theta(\tau)=\prod_t \pi_\theta(a_t\mid s_t)P(s_{t+1}\mid s_t,a_t)$。目标 $J(\theta)=\mathbb{E}_{\tau\sim\pi_\theta}[R(\tau)]$ 无法用行为策略 $\mu$ 采到的数据直接估计，但可以改写为
+
+$$ J(\theta)=\mathbb{E}_{\tau\sim\mu}\left[\frac{p_\theta(\tau)}{p_\mu(\tau)}R(\tau)\right] $$
+
+环境转移项相同并消掉，剩下重要性权重
+
+$$ w(\tau)=\frac{p_\theta(\tau)}{p_\mu(\tau)}=\prod_{t=0}^{T-1}\frac{\pi_\theta(a_t\mid s_t)}{\mu(a_t\mid s_t)} $$
+
+对参数求导，转移项不含 $\theta$，得到离策略策略梯度：
+
+$$ \nabla_\theta J(\theta)=\mathbb{E}_{\tau\sim\mu}\left[w(\tau)R(\tau)\sum_{t=0}^{T-1}\nabla_\theta\log\pi_\theta(a_t\mid s_t)\right] $$
+
+这个式子要求 $\mu(a_t\mid s_t)$ 在 $\pi_\theta$ 可能选到的每个动作上都有正概率，否则分母为零、估计无从谈起，这就是**覆盖假设**。工程上还会利用因果性：第 $t$ 步的奖励 $r_t$ 只依赖前 $t$ 个动作，因此逐决策重要性采样（PDIS）只用前缀比率
+
+$$ \rho_{0:t}=\prod_{k=0}^{t}\frac{\pi_\theta(a_k\mid s_k)}{\mu(a_k\mid s_k)} $$
+
+去估计 $\rho_{0:t} r_t$。但若用 $\hat A_t$ 做离策略策略梯度，优势还依赖后续动作，严格修正需要整轨比率、未来比率或学出来的 Critic；PPO 常用的单步比率 $\rho_t$ 只是“用旧状态分布近似新状态分布”的工程近似，便宜、方差低，但在分布漂移大时偏差会累积。
+
+## 方差为什么随长度指数增长
+
+假设每个时刻的比率 $w_t=\pi/\mu$ 在状态条件下近似独立，且 $w_t$ 的均值为 1。那么
+
+$$ \mathbb{E}\left[w(\tau)^2\right]=\prod_{t=0}^{T-1}\mathbb{E}\left[w_t^2\right]=\prod_{t=0}^{T-1}\left(1+\operatorname{Var}(w_t)\right) $$
+
+只要每一步存在非零方差，这个乘积就随 $T$ 指数增长，重要性采样估计的方差随之爆炸。用对数看更直观。令 $\Delta_t=\log w_t$，在小偏差近似下 $D_{\mathrm{KL}}(\pi\|\mu)\approx \frac{1}{2}\operatorname{Var}(\Delta_t)$，二阶矩的对数满足
+
+$$ \log\mathbb{E}\left[w_t^2\right]\approx 2D_{\mathrm{KL}}(\pi\|\mu) $$
+
+于是长度为 $T$ 的轨迹有 $\log\mathbb{E}[w(\tau)^2]\approx 2\sum_t D_{\mathrm{KL},t}$：每 token 的 KL 是线性累加，但二阶矩本身按指数放大。有效样本量（Kish ESS）$\,(\sum_i w_i)^2/\sum_i w_i^2\,$ 更直接：$N$ 条独立轨迹的期望 ESS 约为 $N/\prod_t(1+\operatorname{Var}(w_t))$。即使每个 token 的 KL 只有 0.01，按小偏差近似，1,000 个 token 的序列也会让 $\mathbb{E}[w(\tau)^2]$ 升到约 $e^{20}$，把上千条样本的有效样本量压到不足一条。
+
+<Example title="二值 token 的权重爆炸">
+设某个 token 上行为策略 $\mu=(0.5,0.5)$，目标策略 $\pi=(0.75,0.25)$。在 $\mu$ 下，$w=\pi/\mu$ 以各 $0.5$ 的概率取 $1.5$ 和 $0.5$，所以 $\mathbb{E}[w]=1$、$\mathbb{E}[w^2]=1.25$、$\operatorname{Var}(w)=0.25$。把 $T$ 个这样的独立 token 连成序列：
+
+| $T$ | $\mathbb{E}[w(\tau)^2]=1.25^T$ | $N=1000$ 时的近似 ESS |
+| ---: | ---: | ---: |
+| 10 | 9.31 | 107 |
+| 20 | 86.7 | 11.5 |
+| 50 | $7.0\times 10^4$ | 0.014 |
+
+这里的单 token KL 约为 0.131 nat，已经很小；但 $T=50$ 时有效样本量不足一条。真实语言模型里 $\pi$ 与 $\mu$ 的差距通常远大于这个玩具例子，所以“整条序列乘重要性比率”在长文本上几乎不可用；这也是 token 级比率、截断与长度归一化方案流行的原因。
+</Example>
+
+## 截断、粒度与偏差—方差取舍
+
+既然完整比率的方差不可接受，就需要改变估计器。最常见的三类做法是：
+
+| 方案 | 权重形式 | 偏差 | 方差 | 典型使用 |
+| --- | --- | --- | --- | --- |
+| 单步 token 比率 | $\pi_\theta(a_t\mid s_t)/\mu(a_t\mid s_t)$ | 依赖旧状态分布，裁剪后有偏 | 低 | PPO 类 LLM 训练 |
+| 前缀/整轨比率 | $\prod_{k\le t}\pi/\mu$ 或全乘积 | 完整支持且不截断时无偏 | 随长度指数增长 | 短回合、OPE 理论 |
+| 截断比率 | $\min(w,c)$ 或 PPO 裁剪 | 有偏，截掉高权重样本 | 有界 | 异步、长序列、稳健估计 |
+| 值函数修正 | Retrace/V-trace 的 trace 截断 | 有偏但可控制 | 低 | 离策略值学习 |
+
+截断不是把估计器“修好”，而是用偏差换方差：高权重样本本来贡献最大，却最容易被砍掉，因此被截断后的梯度更靠近行为策略 $\mu$ 的方向，而不是目标策略 $\pi_\theta$ 的方向。Retrace 与 V-trace 把每步权重截在 $\bar\rho$ 以下，并让乘积只在 trace 内传播，是离策略值学习里常用的折中。序列级比率与 token 级比率也不是同一种估计：把整条序列的比率乘积做长度归一化或裁剪，会改变目标函数本身，必须明确训练损失定义在哪一层。
+
+## 异步 rollout：滞后怎样变成偏差
+
+异步系统里，rollout 用 $\mu=\pi_{\theta_{t-d}}$ 采样，训练器已经更新到 $\theta_t$。若精确使用整条轨迹比率，期望上仍可无偏，但 $d$ 越大，每步 KL 与长度乘积让方差迅速超出可用范围；若使用单步比率与裁剪，偏差主要来自两个地方：被裁剪的高比率样本不再提供梯度，以及旧样本状态分布与当前策略状态分布不一致。
+
+把每步 KL 记为 $\delta$，版本滞后 $d$ 步后行为策略与当前策略的近似距离为 $d\delta$。取 $T=100$、$d=3$、$\delta=0.005$，则 $2Td\delta=3$，$\mathbb{E}[w^2]\approx e^3\approx 20$，$N=1024$ 条样本的有效样本量约 51 条。若把 $d$ 放宽到 10，$2Td\delta=10$，$\mathbb{E}[w^2]\approx 2.2\times10^4$，ESS 只剩不到 0.05 条。滞后不是线性地“旧一点”，而是通过 KL 与长度的乘积指数地吃掉有效样本。
+
+更隐蔽的是部分轨迹跨版本生成：一条多轮工具调用可能前半段来自 v3、后半段来自 v5。若整条轨迹只记一个版本号，重要性比率会漏掉中间的分布切换；若每个 token 都记版本，又必须按段计算前缀乘积。另一类常见错误是用当前策略重算分母：这样比值在第一轮看起来全是 1，滞后的信号被抹掉，结果把偏差当成稳定。
+
+<Warning title="四条会把滞后藏起来的工程习惯">
+1. **用当前权重重算 old logprob。** 这会让第一轮比率恒为 1，同时掩盖采样引擎与训练引擎的数值差异；分母必须来自采样时的策略。
+2. **只看平均比率。** 平均值接近 1 不代表尾部安全；要按版本、token 位置与长度分桶看比率分布、裁剪比例与 ESS。
+3. **把裁剪当成无偏修正。** 裁剪降低了方差，也改变了有效目标；被裁比例高时，应视为样本分布已经偏离，而不是“PPO 在正常工作”。
+4. **同一组样本混用多个版本。** 组内比较与优势基线都假设同一分布；跨版本混组会让组相对优势失去意义，应先按版本过滤再组批。
+</Warning>
+
+比率修正处理的是“数据来自旧策略”这一层偏差；如果奖励本身就不是可靠代理，再精确的比率也无法把优化引向正确目标。下一步要检查奖励设计与代理失配。
+
+<Reflection>
+1. 为什么 $w(\tau)$ 的期望是 1，但 $\mathbb{E}[w(\tau)^2]$ 会随长度指数增长？这两件事矛盾吗？
+2. 如果每步的 $\operatorname{Var}(w_t)=0.25$，轨迹长度为 30，$N=512$ 的近似 ESS 是多少？把 token 级比率改成前缀比率会怎样改变这个数字？
+3. 异步训练中滞后 $d$ 步，你认为应该优先限制 $d$、重算 logprob，还是提高裁剪强度？各自的代价是什么？
+</Reflection>
+
+<Exercise title="给一次异步滞后算账" level="中级" time="30 分钟">
+1. 对上面的二值 token 例子，若把 $\pi$ 改为 $(0.9,0.1)$、$\mu$ 仍为 $(0.5,0.5)$，重算 $\operatorname{Var}(w)$、$\mathbb{E}[w^2]$ 与 $T=20$ 时的近似 ESS。
+2. 假设每个训练步让每 token 的 KL 增加 $\delta=0.008$，异步系统允许最大滞后 $d$ 步。写出使 $N=2048$ 条、长度 $T=80$ 的样本 ESS 不低于 256 的条件，并解出 $d$ 的上限。
+3. 设计一份监控面板：至少包含四个指标，能区分“引擎 logprob 不一致”“策略滞后”“裁剪过强”与“覆盖不足”四类问题。
+</Exercise>
+
+<FurtherReading>
+- [RL 训练系统与 Rollout](topic:sys.train.rl-infra)：异步 rollout、权重同步与滞后控制。
+- [RL 理论、方差与稳定性](topic:core.rl.theory)：策略梯度估计、离策略误差与训练稳定性。
+- [Safe and Efficient Off-Policy Reinforcement Learning](https://arxiv.org/abs/1606.02647)：Retrace 的截断离策略修正。
+- [IMPALA: Scalable Distributed Deep-RL with Importance Weighted Actor-Learner Architectures](https://arxiv.org/abs/1802.01561)：V-trace 与大规模异步训练。
+- [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347)：单步比率与裁剪目标的原始论文。
+</FurtherReading>

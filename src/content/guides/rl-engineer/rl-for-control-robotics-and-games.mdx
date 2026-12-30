@@ -1,0 +1,110 @@
+---
+title: 连续控制、机器人 sim-to-real 与博弈
+summary: 连续控制需要处理动作相关性、样本效率与仿真—现实差距；搜索与世界模型则把规划与学习结合起来。
+updated: 2026-12-30
+atoms:
+  - core.mm.embodied
+  - agt.found.search
+  - agt.found.world
+outcomes:
+  - 比较连续控制算法（DDPG/TD3/SAC）的取舍
+  - 解释 sim-to-real 与领域随机化
+  - 说明 MCTS/世界模型在博弈与控制中的作用
+---
+
+<Insight>
+连续控制、机器人与博弈把三个不同难点放到前台：动作连续且相关，学习必须样本高效；仿真与现实存在系统差距，策略要在没见过的条件下仍然稳；搜索把学到的模型、价值与规划耦合起来，模型误差会成为新的瓶颈。DDPG/TD3/SAC、sim-to-real 与 MuZero/MCTS 分别是对这三类问题的回答。
+</Insight>
+
+Meridian 的机器人组要做一个六自由度机械臂的抓取策略：先在仿真里训练，再迁到真机；每个真实回合要几秒，试错成本很高。另一组则在做棋类与策略游戏的规划器，想让模型不依赖人工规则、只靠对局数据学会搜索。两边的算法看起来完全不同，但都在处理同一个现实：数据昂贵、环境会变、模型会错。
+
+## 连续控制：DDPG、TD3 与 SAC
+
+连续动作空间不能对每个动作枚举 Q 值，主流做法是 actor-critic。**DDPG** 用确定性 actor $\mu_\theta(s)$ 和 critic $Q_\phi(s,a)$，从回放池采样本，用目标网络稳定自举：
+
+$$ y_t=r_t+\gamma(1-d_t)Q_{\bar\phi}\big(s_{t+1},\mu_{\bar\theta}(s_{t+1})\big) $$
+
+critic 最小化 $(y_t-Q_\phi(s_t,a_t))^2$，actor 最大化 $Q_\phi(s_t,\mu_\theta(s_t))$，目标网络软更新。它的探索靠给动作加外部噪声。问题也很经典：单 critic 会高估 Q，actor 一旦发现高估区域就会把动作推过去，训练变脆。
+
+**TD3** 针对这些故障做了三处修正：用两个 critic 取较小值（clipped double Q）抑制过估计；actor 更新比 critic 慢半拍（延迟更新）；给目标动作加截断噪声（目标平滑）：
+
+$$ y_t=r_t+\gamma(1-d_t)\min_{i=1,2}Q_{\bar\phi_i}\big(s_{t+1},\tilde a_{t+1}\big) $$
+
+$$ \tilde a_{t+1}=\operatorname{clip}\big(\mu_{\bar\theta}(s_{t+1})+\epsilon,\,-a_{\max},\,a_{\max}\big) $$
+
+**SAC** 则把随机性写进目标，最大化“奖励加熵”：
+
+$$ J(\pi)=\sum_t\mathbb{E}\big[r(s_t,a_t)+\alpha\mathcal{H}(\pi(\cdot\mid s_t))\big] $$
+
+critic 的目标也带熵项，actor 最小化 $\mathbb{E}_{s}\big[\alpha\log\pi_\theta(a\mid s)-Q_\phi(s,a)\big]$，其中 $a$ 由重参数化从策略采样。温度 $\alpha$ 通常自动调节，目标熵常取 $-\dim(\mathcal{A})$。随机策略与熵项让 SAC 在探索和鲁棒性上通常更好，但实现和调参也更复杂。
+
+| 算法 | 策略 | 探索 | 过估计控制 | 主要优势 | 代价与风险 |
+| --- | --- | --- | --- | --- | --- |
+| DDPG | 确定性 | 外部动作噪声 | 单 critic | 简单、推理快 | Q 高估、训练脆 |
+| TD3 | 确定性 | 外部动作噪声 | 双 critic 取小、延迟更新、目标平滑 | 更稳定 | 确定性策略探索有限 |
+| SAC | 随机 | 熵驱动 | 双 critic | 探索好、鲁棒 | 温度与实现更复杂 |
+
+一个最小例子：两个 critic 对同一目标动作给出 5.2 与 4.8，TD3 用 4.8 自举，而不是 5.2；如果只有一个 critic，目标会高估约 8%。目标平滑则避免 actor 对目标 Q 的尖峰过拟合。注意这些修正不保证全局最优，只压低已知的估计偏差。
+
+```python
+# TD3 target (sketch)
+with torch.no_grad():
+    noise = (torch.randn_like(a_next) * 0.2).clamp(-0.5, 0.5)
+    a_next = (actor_target(s_next) + noise).clamp(-act_limit, act_limit)
+    q_next = torch.min(critic_target1(s_next, a_next),
+                       critic_target2(s_next, a_next))
+    target = r + gamma * (1.0 - done) * q_next
+```
+
+## sim-to-real 与领域随机化
+
+仿真里训练好的策略到了真机常常失败，因为状态转移和观测分布变了：质量、摩擦、电机延迟、接触刚度、相机噪声、光照与纹理都可能不同。**领域随机化**（domain randomization）在每个回合采样不同的仿真参数 $\xi$，优化鲁棒目标：
+
+$$ \max_\pi\ \mathbb{E}_{\xi\sim P(\xi)}\big[J(\pi;\xi)\big] $$
+
+代表性工作把纹理、光照、相机位置与物体外观随机化，让视觉策略在真实图片上也能工作。它成立的关键假设是：真实环境的参数落在随机化分布的支撑集内。若仿真摩擦系数在 $[0.4,1.0]$ 采样，而真机实测是 0.3，策略可能从未见过这种更滑的接触，迁移就会失败；反过来，把范围放得太宽会让策略为了鲁棒而牺牲性能，或者在仿真中变得过度保守。
+
+更系统的做法包括：先用真机数据做系统辨识（system identification），再把随机化范围对准真实参数；用非对称 actor-critic，让 critic 在训练时看到质量、摩擦力等特权信息而 actor 只看到可观测输入；用教师—学生蒸馏把特权信息迁移到部署策略；对延迟、丢帧和传感器噪声做随机化；最后在真机上用受约束的微调补足残余差距。真机探索必须有安全层：力矩限幅、速度限幅、急停、人工监督与从简单工况起步，因为一次跌落或碰撞就可能让实验终止。
+
+## 搜索、世界模型与博弈
+
+棋类与控制之外，另一条路线是把规划放进学习循环。**AlphaZero** 用自博弈、蒙特卡洛树搜索（MCTS）和策略—价值网络，不依赖人类棋谱。MCTS 的每一步选择常用 PUCT：
+
+$$ U(s,a)=c_{\text{puct}}P(s,a)\frac{\sqrt{\sum_b N(s,b)}}{1+N(s,a)} $$
+
+选择分数是 $Q(s,a)+U(s,a)$，其中 $P$ 是策略网络先验，$Q$ 是搜索回报的均值，$N$ 是访问次数；根节点通常加 Dirichlet 噪声鼓励探索，搜索结束后的访问分布作为策略目标，价值作为回报目标。
+
+手算一次：两个动作的先验 $P=[0.6,0.4]$，访问数 $N=[10,2]$，平均回报 $Q=[0.5,0.8]$，$c_{\text{puct}}=1.5$。总访问数为 12，$\sqrt{12}\approx3.46$。动作 A 的分数约 $0.5+1.5\times0.6\times3.46/11\approx0.78$，动作 B 约 $0.8+1.5\times0.4\times3.46/3\approx1.49$，于是搜索会选择 B——既看平均回报，也看先验与未充分探索的加成。
+
+**MuZero** 进一步学一个潜在动力学模型：表示函数把观测变成隐状态，动力学预测下一隐状态与奖励，预测函数给出价值与策略；MCTS 完全在隐空间里展开，不需要知道游戏规则。这带来极大的通用性，也带来新风险：模型误差会在多步规划中复合，规划越深，偏差越大；训练分布外的状态会把搜索带到虚假的高回报分支。游戏中的多智能体场景还要面对非平稳性：对手也在学习，自博弈可能循环或过拟合某一对手。种群方法如 PSRO 维护一个策略种群并用博弈论元策略选择对手，评估时看对最佳响应的 exploitability（纳什间隙），并另报留出对手上的泛化，而不只看对当前种群的胜率。
+
+<Warning title="四个容易忽略的边界">
+1. **“SAC 在所有连续控制上都更强”。** 高精度任务中，熵项可能限制确定性动作；样本预算、动作噪声结构和部署延迟都会改变算法排序，DDPG/TD3 仍是重要基线。
+2. **“随机化越多，sim-to-real 越稳”。** 随机化必须覆盖真实参数，过宽会牺牲性能，过窄会过拟合；关键假设是真实参数在支撑集内。
+3. **“MuZero 不需要模型，所以没有模型误差”。** 它学的是隐式模型；误差随规划步数复合，长时程需要重新分析（reanalyze）与不确定性估计。
+4. **“自博弈收敛到均衡”。** 自博弈可能循环、共谋或只适应某一对手；要报告 exploitability 和对留出对手的泛化，而不是只看内战胜率。
+</Warning>
+
+连续控制与搜索都在“模型会错、数据昂贵”的约束下做决策，这也正是工业决策的日常；只是工业系统里还没有便宜的模拟器，只有带噪声、延迟和选择偏差的日志。
+
+<Reflection>
+1. TD3 的双 critic、延迟更新与目标平滑各解决什么问题？去掉其中任意一个会看到什么故障？
+2. 你的 sim-to-real 差距里，哪些是参数随机化能覆盖的，哪些是结构差异（延迟、接触、传感器）？
+3. MuZero 的规划步数增加时，模型误差如何影响价值估计？你会怎样诊断它是“搜索更好”还是“模型自嗨”？
+</Reflection>
+
+<Exercise title="为机械臂选择算法与迁移方案" level="高级" time="45 分钟">
+一个六自由度机械臂要在 8 小时内完成插孔任务，仿真可用，真机每次试验约 5 秒：
+1. 在 DDPG、TD3、SAC 中选一个基线并说明取舍，写出你依赖的两个假设；
+2. 为摩擦、负载和相机延迟设定随机化范围，说明如何避免过宽与过窄；
+3. 设计真机安全约束、从仿真到真机的分阶段迁移与失败回退；
+4. 用手算 PUCT 的例子说明：为什么访问次数少但 Q 高的动作会被优先探索。
+</Exercise>
+
+<FurtherReading>
+- [具身智能与端侧模型](topic:core.mm.embodied)：视觉—语言—动作、接触与灵巧操作。
+- [搜索与树搜索](topic:agt.found.search)：MCTS、树搜索与学习到的搜索。
+- [Addressing Function Approximation Error in Actor-Critic Methods](https://arxiv.org/abs/1802.09477)
+- [Soft Actor-Critic: Off-Policy Maximum Entropy Deep Reinforcement Learning with a Stochastic Actor](https://arxiv.org/abs/1801.01290)
+- [Mastering Atari, Go, Chess and Shogi by Planning with a Learned Model](https://arxiv.org/abs/1911.08265)
+</FurtherReading>

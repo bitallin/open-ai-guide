@@ -1,0 +1,127 @@
+---
+title: 从零实现 PPO
+summary: 在连续控制与离散控制任务上实现 PPO：重要性比率、裁剪、优势归一化、多个 epoch 与 KL 监控，一项都省不得。
+updated: 2026-12-30
+atoms:
+  - core.rl.algorithms.ppo
+  - core.rl.policy-opt.clip
+  - core.rl.theory.stability
+outcomes:
+  - 实现 PPO 的采样、GAE 与多 epoch 更新
+  - 调整裁剪、学习率与批大小并解释结果
+  - 建立 KL、熵与裁剪比例的训练健康指标
+---
+
+<Insight>
+PPO 的损失只有几行，错误却大多来自数据流：旧对数概率必须在采样时算好并冻结；GAE 优势必须在时间维算完再打乱；每个 epoch 的小批量更新都使用同一批固定数据。裁剪比例、近似 KL、熵与价值解释方差这组指标，比单看平均回报更早告诉你更新是否过大。
+</Insight>
+
+用两个环境把同一套 PPO 实现跑通：CartPole-v1 是离散动作，观测 4 维、动作 2 个、单回合上限 500 步；Pendulum-v1 是连续动作，观测 3 维、动作是一个有界力矩、每回合 200 步、回报为负。先把 CartPole 的数据契约与不变量钉死，再把动作分布换成高斯，其余核心不动；同时调两个任务会分不清问题来自算法还是实现。
+
+## 一次 PPO 更新的数据流
+
+用 $N=8$ 个并行环境各采 $T=256$ 步，一个 rollout 共 $B=N T=2048$ 个转移。先在 `[T, N]` 上算 GAE 与回报，再按同一顺序展平成 `[B]`；观测单独展平成 `[B, obs_dim]`。优势在整批上归一化一次，`returns` 保持原尺度作为价值目标。
+
+| 张量 | 形状 | 说明 |
+| --- | --- | --- |
+| obs | [T, N, obs_dim] 到 [B, obs_dim] | 采样与更新共用 |
+| act | [T, N] 或 [T, N, act_dim] | 离散为 `int64` |
+| logp_old | [T, N] 到 [B] | 采样时算好，整个更新冻结 |
+| adv | [T, N] 到 [B] | GAE 后整批归一化 |
+| returns | [T, N] 到 [B] | 价值回归目标，不反传 |
+| ratio | [mb] | `exp(new_logp - logp_old)` |
+
+```python
+for epoch in range(K):
+    perm = torch.randperm(B)
+    for start in range(0, B, mb):
+        idx = perm[start:start + mb]
+        dist = policy(obs[idx])
+        new_logp = dist.log_prob(act[idx])
+        if new_logp.ndim > 1:                 # sum over action dims
+            new_logp = new_logp.sum(-1)
+        ratio = (new_logp - logp_old[idx]).exp()
+        adv = advantages[idx]
+        surr = torch.min(ratio * adv, ratio.clamp(1 - eps, 1 + eps) * adv)
+        value = critic(obs[idx]).squeeze(-1)
+        value_loss = 0.5 * ((value - returns[idx]) ** 2).mean()
+        entropy = dist.entropy()
+        if entropy.ndim > 1:
+            entropy = entropy.sum(-1)
+        loss = -surr.mean() + vf_coef * value_loss - ent_coef * entropy.mean()
+        opt.zero_grad()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(params, 0.5)
+        opt.step()
+```
+
+这段循环有三个可以直接断言的不变量：第一个 epoch 的第一个小批量中，`ratio` 应全为 1（浮点误差内）、`clip_frac` 为 0、`policy_loss` 约等于 `-adv.mean()`；更新前用当前策略重算一遍采样动作的 logprob，应与 `logp_old` 在 $10^{-5}$ 内一致。任何一条不成立，先查采样与更新之间有没有多做一次归一化、换模板或提前更新参数，而不是先调超参。
+
+## 裁剪、KL 与训练健康指标
+
+取 $\epsilon=0.2$，裁剪目标在不同符号的优势下行为不同：
+
+| 优势 | 比率 $\rho$ | $\rho\hat A$ | 裁剪项 | 取最小 | 梯度 |
+| --- | --- | --- | --- | --- | --- |
+| +2 | 1.1 | 2.2 | 2.2 | 2.2 | 有 |
+| +2 | 1.5 | 3.0 | 2.4 | 2.4 | 无 |
+| -2 | 0.9 | -1.8 | -1.8 | -1.8 | 有 |
+| -2 | 0.6 | -1.2 | -1.6 | -1.6 | 无 |
+
+正优势时，比率超过 $1+\epsilon$ 的样本被截住；负优势时，比率低于 $1-\epsilon$ 的样本被截住。裁剪只限制单样本的相对变化，并不是硬性的 KL 约束：多个 epoch、多个小批量累积起来，策略仍可能漂移。因此要同时监控近似 KL：
+
+$$ \widehat{\mathrm{KL}} = \mathbb{E}\big[(\rho - 1) - \log \rho\big] $$
+
+它比 $\mathbb{E}[\rho-1]$ 更稳定且非负。一个算例：所有样本比率都是 1.1 时，近似 KL 约为 $0.1-\log 1.1 \approx 0.0047$；一半 0.8、一半 1.2 时，约为 $(0.0231+0.0177)/2 \approx 0.0204$。常见做法是把近似 KL 超过 0.01 到 0.02 视为更新偏大，提前结束当前 epoch 或降低学习率；阈值随任务与动作空间变化，应看自己的曲线而不是照搬。
+
+| 指标 | 计算 | 该看什么 |
+| --- | --- | --- |
+| approx_kl | 上式 | 每个 epoch 缓慢上升正常；持续抬高说明步子太大 |
+| clip_frac | $\lvert\rho-1\rvert > \epsilon$ 的比例 | 经验上常见 0.05 到 0.2；过高说明大量样本被截 |
+| ratio_max | 批内最大比率 | 离群样本或数值不一致的早期信号 |
+| entropy | 动作分布熵 | 缓慢下降正常；骤降意味着探索塌缩 |
+| explained_var | $1-\operatorname{Var}(R-V)/\operatorname{Var}(R)$ | 接近 1 说明 Critic 有效；为负说明它失效 |
+| eval_return | 贪心或均值动作评估 | 主指标；与训练回报分开记录 |
+
+学习率、裁剪 $\epsilon$、epoch 数 $K$ 与批大小是一组联动参数。常见起点是 $\epsilon=0.2$、$K=4$、小批量 256、学习率 $3\times10^{-4}$、$\gamma=0.99$、$\lambda=0.95$、价值系数 0.5，但这些不是定律。把学习率翻倍或把 $K$ 从 4 加到 10，通常会看到 `approx_kl` 与 `clip_frac` 先上升；若它们已经很高，再加 epoch 只会让数据更离策略。
+
+## 连续动作与有界动作
+
+连续与离散的差异集中在动作分布。离散用 `Categorical(logits)`，动作是 `int64`，`log_prob` 与 `entropy` 都是 `[B]`；连续用高斯，均值由网络输出，`log_std` 是可学习参数，`log_prob` 与 `entropy` 要在动作维度上求和。`log_std` 可以做成与状态无关的参数，实现简单且稳定；也可以由网络按状态输出，更灵活但方差更大。无论哪种，初始化都别让它过小，否则采样几乎确定、梯度消失。
+
+环境有界时，不要在算 logprob 之前把动作 clamp：被裁剪的动作并不服从原分布，梯度会对错位置。更稳妥的是用 tanh 压缩到区间并加雅可比修正，或者把动作直接交给环境裁剪、同时记录被裁剪比例。Pendulum 的动作有界、回报为负且量级随控制效果变化；此时价值损失与熵奖励的相对尺度会变，固定 `vf_coef` 与 `ent_coef` 前先看 `value_loss`、`entropy` 与回报的量级，必要时对回报做固定缩放并写进配置。
+
+## 常见 bug 与验收
+
+<Warning title="PPO 实现里最常见的七个 bug">
+1. **每个 epoch 重算旧 logprob。** 比率恒为 1，策略梯度基本消失；旧 logprob 必须来自采样时的策略与同一套观测预处理。
+2. **优势按小批量归一化。** 同一批 rollout 在不同小批量里被不同尺度缩放，目标不一致；应在展平后整批归一化一次。
+3. **展平或打乱顺序不一致。** 先打乱再算 GAE、obs 与 adv 使用不同 reshape、或忘记把 `[T, N]` 的时间轴对齐，都会让优势配到错误的状态。
+4. **GAE 的边界处理错误。** 把时间截断当终止，或截断时既 bootstrap 又把下一条轨迹的优势接进来；两种掩码要分开。
+5. **连续动作先裁剪再算 logprob。** 动作分布与实际执行动作不一致；记录裁剪比例，必要时改用带修正的有界分布。
+6. **熵系数符号写反。** 损失里写成加熵，优化器会最小化熵，探索迅速塌缩；应为减号，并观察 `entropy` 的下降速度。
+7. **评估与训练预处理不一致。** 训练时做了观测归一化、评估时没同步，或评估仍用随机动作；评估要用固定种子、确定性动作与保存下来的归一化统计。
+</Warning>
+
+PPO 的裁剪约束的是相对旧策略的一步幅度，不等价于相对参考策略的累计 KL。把它迁到语言模型上时，还要加上参考策略 KL、token 级 mask 与序列长度归一化；GRPO 会从组相对基线开始，沿用这里的比率与裁剪骨架。
+
+<Reflection>
+1. 为什么每个小批量都必须用同一份 `logp_old`？如果每个 epoch 重算，`ratio` 与学习信号会发生什么？
+2. 学习率加一倍后 `approx_kl` 上升、`clip_frac` 升到 0.4、熵一周内明显下降，你会先调哪个超参，为什么？
+3. 连续动作环境里，动作被裁剪到边界后再算 logprob 会带来什么偏差？有哪些可行处理？
+</Reflection>
+
+<Exercise title="在 CartPole 与 Pendulum 上搭建 PPO" level="中级" time="90 分钟">
+1. 实现统一的 rollout、GAE 与 PPO 更新；验证第一个小批量的三个不变量，并记录 `logp_old` 重算误差。
+2. 在 CartPole-v1 上跑通，记录 `approx_kl`、`clip_frac`、`entropy`、`explained_var`、评估回报；比较 $\epsilon=0.1$ 与 $0.3$ 的行为。
+3. 在 Pendulum-v1 上换成高斯策略，处理动作维度求和与 `log_std`；跑两组学习率，解释 KL 与回报的差异。
+4. 故意重算旧 logprob、或把优势改成按小批量归一化，比较曲线并写出修复与验证方法。
+</Exercise>
+
+<FurtherReading>
+- [PPO：裁剪目标与实现细节](unit:core.rl.algorithms.ppo)：裁剪目标、GAE 与实现。
+- [裁剪、KL 与损失归一化的设计空间](unit:core.rl.policy-opt.clip)：ϵ、KL 与归一化口径。
+- [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347)
+- [High-Dimensional Continuous Control Using Generalized Advantage Estimation](https://arxiv.org/abs/1506.02438)
+- [Gymnasium](https://gymnasium.farama.org/)
+</FurtherReading>

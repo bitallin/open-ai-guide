@@ -1,0 +1,145 @@
+---
+title: 基础与推导题：策略梯度到 GRPO
+summary: 推导题考察的是能否从定义走到结论并说明假设；策略梯度、GAE、PPO、GRPO、DPO 与 pass@k 是最常见的六个推导。
+updated: 2026-12-30
+atoms:
+  - core.rl.policy-gradient
+  - core.rl.policy-opt
+  - core.rl.theory
+  - ev.eval.stats
+outcomes:
+  - 不看资料写出六个核心推导
+  - 说明每个推导的假设与失效条件
+  - 用最小算例检查答案是否合理
+---
+
+<Insight>
+推导题考的不是默写能力，而是一条可检查的推理链：先定义符号与目标，写清假设，再逐步变形，最后用极限和小数字验算。策略梯度、GAE、PPO、GRPO、DPO 与 pass@k 这六个高频推导共用同一副骨架，区别只在各自的恒等式与边界。
+</Insight>
+
+面试官递来一张白纸：“从轨迹分布推一下策略梯度，再说 GAE 里的 $\lambda$ 在调什么。”很多人直接写出 REINFORCE 的式子，却漏掉轨迹似然、基线为什么无偏、截断轨迹要不要 bootstrap。推导题真正区分人的地方，是每一步都能说出理由，而不是最后那一行公式。
+
+## 四步骨架与评分点
+
+无论哪道推导，纸上最好都能看到四段：
+
+- **定义**：优化目标 $J(\theta)$、采样分布、符号及口径——按 token 还是按序列，求和还是平均。
+- **假设**：马尔可夫性、数据来自哪个策略、基线依赖什么、终止与截断如何处理。
+- **推导**：用对数导数技巧或配分函数消元，每一步写等式并简短注明依据。
+- **自检**：取极限（$\lambda=0/1$、$\beta\to 0$ 或 $\infty$、裁剪区间内外、组内奖励全同）、查符号方向、代一组小数字并看量级。
+
+面试官通常按这四段找证据：符号是否自洽，关键恒等式是否成立，能否主动说出假设，最后能否用边界情况检查自己。只写结果而跳过假设，会被一句“换个采样设定呢”问倒。
+
+## 基础题：定义、反例与边界
+
+F 类题只有 5–8 分钟：先给定义，再给反例，最后一句边界。被问 MDP 与 POMDP，写出 $(S,A,P,r,\gamma)$ 与回报，再指出 POMDP 只能观测 $o_t$、策略依赖信念。被问 LLM 是 MDP 还是 bandit，说明 $\gamma=1$、奖励在末尾时，整段回答当 bandit 会丢掉 token 级信用。被问 DQN，回放、目标网络与 Double Q 分别对应相关样本、目标漂移与最大化偏差。主动补一句“何时失效”，比继续展开更拿分。
+
+## 六个推导的最小骨架
+
+### 1. 策略梯度与基线
+
+设轨迹 $\tau=(s_0,a_0,\dots,s_T)$，其概率为
+$P_\theta(\tau)=\rho(s_0)\prod_t \pi_\theta(a_t\mid s_t)P(s_{t+1}\mid s_t,a_t)$。对 $J(\theta)=\mathbb{E}_{\tau\sim P_\theta}[R(\tau)]$ 求导并展开：
+
+$$\nabla_\theta J=\mathbb{E}_{\tau}\Big[\sum_t \nabla_\theta\log\pi_\theta(a_t\mid s_t)\,R(\tau)\Big]$$
+
+初始状态与转移项不含参数，求导后消失。利用因果性，$a_t$ 之前的奖励与 $a_t$ 无关，可把 $R(\tau)$ 换成未来回报 $G_t$。再减去只依赖状态的基线 $b(s_t)$：因为 $\sum_a\pi_\theta(a\mid s)\nabla_\theta\log\pi_\theta(a\mid s)=\nabla_\theta\sum_a\pi_\theta(a\mid s)=0$，期望梯度不变，合适基线能降低方差。若基线依赖动作，这个恒等式不再成立，偏差就出现了。
+
+LLM 上常把整段回答的奖励放在末尾，取 $\gamma=1$，得到逐 token 的策略梯度；理解这一点才能把 bandit 视角与 token 级 MDP 视角接起来。
+
+### 2. GAE
+
+定义一步 TD 误差与 GAE 优势：
+
+$$\delta_t=r_t+\gamma V(s_{t+1})-V(s_t),\qquad \hat A_t=\sum_{l=0}^{T-t-1}(\gamma\lambda)^l\delta_{t+l}$$
+
+$\lambda=0$ 时 $\hat A_t=\delta_t$，是低方差、但更依赖价值估计的单步估计；$\lambda=1$ 时望远镜求和消去中间价值，得到 $G_t-V(s_t)$，接近无偏但方差高。中间值是对 $k$ 步优势的指数加权平均，因此 $\lambda$ 控制偏差—方差取舍。这里必须区分终止与截断：任务真正结束时 $V(s_T)=0$；因长度预算被截断时，应保留 $\gamma V(s_T)$ 做 bootstrap，否则早期优势会被系统性压低。
+
+### 3. PPO 的裁剪目标
+
+令 $\rho_t(\theta)=\pi_\theta(a_t\mid s_t)/\pi_{\mathrm{old}}(a_t\mid s_t)$，PPO 优化
+
+$$\mathcal{L}^{\mathrm{CLIP}}=\mathbb{E}_t\Big[\min\big(\rho_t\hat A_t,\ \operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)\hat A_t\big)\Big]$$
+
+当 $\hat A_t>0$ 且 $\rho_t>1+\epsilon$，或 $\hat A_t\lt0$ 且 $\rho_t\lt1-\epsilon$ 时，该样本落在裁剪区，对参数的梯度为零；$\hat A_t=0$ 时也没有梯度。要主动说明：裁剪只是对信赖域的替代，不能保证整段序列的 KL 有界；而且比值分母是采样策略 $\pi_{\mathrm{old}}$，与 KL 约束里的参考策略 $\pi_{\mathrm{ref}}$ 不是同一个东西。多个 epoch 复用同一批 rollout 时，$\rho$ 偏离 1，假设逐渐失效。
+
+### 4. GRPO 的组相对优势
+
+对同一 prompt 采 $G$ 个回答，奖励为 $r_1,\dots,r_G$，组内优势为
+
+$$\hat A_i=\frac{r_i-\operatorname{mean}(r_{1:G})}{\operatorname{std}(r_{1:G})+\epsilon}$$
+
+目标是把序列级优势 $\hat A_i$ 代入 PPO 式 token 级裁剪项，按回答长度取平均，再减去 KL 项。组均值替代了 Critic 的基线；除以标准差让不同任务的奖励尺度可比，代价是低方差组的噪声被放大。取 $G=4$、$r=[0,1,1,0]$：均值为 $0.5$，总体标准差为 $0.5$，优势为 $[-1,+1,+1,-1]$；若四个奖励全同，标准差为零，整组没有梯度。按本书约定用总体标准差（除以 $G$）；若用样本标准差（除以 $G-1$），优势会变成原来的 $\sqrt{(G-1)/G}$ 倍。
+
+还要说明长度与实现口径：$1/\lvert o_i\rvert$ 让每个回答的总权重相近，因此短回答的单个 token 权重更大。Dr. GRPO 去掉长度与标准差归一化，DAPO 引入解耦的裁剪范围与动态采样，GSPO 改用序列级重要性比，都是针对这些偏差的具体修改。
+
+### 5. DPO
+
+从 KL 正则目标 $\max_\pi \mathbb{E}[r(x,y)]-\beta D_{\mathrm{KL}}(\pi\|\pi_{\mathrm{ref}})$ 出发，最优策略是
+
+$$\pi^*(y\mid x)=\frac{1}{Z(x)}\pi_{\mathrm{ref}}(y\mid x)\exp\!\Big(\frac{r(x,y)}{\beta}\Big)$$
+
+反解奖励得 $r(x,y)=\beta\log\frac{\pi^*(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}+\beta\log Z(x)$。对同一个 $x$ 的偏好对 $(y_w,y_l)$，$\beta\log Z(x)$ 相减抵消；再假设偏好服从 Bradley–Terry 模型，用 $\pi_\theta$ 替代 $\pi^*$，得到
+
+$$\mathcal{L}_{\mathrm{DPO}}=-\mathbb{E}\Big[\log\sigma\Big(\beta\log\frac{\pi_\theta(y_w\mid x)}{\pi_{\mathrm{ref}}(y_w\mid x)}-\beta\log\frac{\pi_\theta(y_l\mid x)}{\pi_{\mathrm{ref}}(y_l\mid x)}\Big)\Big]$$
+
+记括号内为 $z$，则 $\nabla_\theta\mathcal{L}=-\sigma(-z)\,\beta\,\big(\nabla_\theta\log\pi_\theta(y_w\mid x)-\nabla_\theta\log\pi_\theta(y_l\mid x)\big)$。必说假设：偏好由 Bradley–Terry 生成、数据与参考策略同源、离线数据覆盖目标行为、长度或位置没有系统性偏差。DPO 不是“免费的 RLHF”：它没有在线探索，也只约束同一 prompt 内的相对差，两个回答的对数概率同时下降也能让损失变小。
+
+### 6. pass@k 的无偏估计
+
+一题采 $n$ 条回答、其中 $c$ 条正确，则
+
+$$\widehat{\mathrm{pass@}k}=1-\frac{\binom{n-c}{k}}{\binom{n}{k}},\qquad n\ge k$$
+
+理由可以从计数看出：从 $n$ 条样本中无放回取 $k$ 条，若 $c$ 条正确，不含任何正确解的子集有 $\binom{n-c}{k}$ 个，总子集有 $\binom{n}{k}$ 个；由样本可交换性，这等价于从策略中独立采 $k$ 条时至少一条正确的概率，因此该估计量无偏。例：$n=8,c=2$，$k=2$ 时为 $1-15/28\approx 0.464$，$k=4$ 时为 $1-15/70\approx 0.786$。报告时必须固定 $n$ 与温度；置信区间应在题目层聚合后做配对 bootstrap，把 $nN$ 条采样当独立样本会把区间算得过窄。
+
+## 最小算例：手算两步 GAE
+
+<Example title="用一组数字检查公式与极限">
+取 $\gamma=0.9$、$\lambda=0.5$，两步奖励 $r_0=1$、$r_1=0$，价值 $V(s_0)=0.5$、$V(s_1)=0.4$、$V(s_2)=0$（终止）。
+
+$$\delta_0=1+0.9\times0.4-0.5=0.86,\qquad \delta_1=0-0.4=-0.4$$
+$$\hat A_0=\delta_0+\gamma\lambda\,\delta_1=0.86+0.45\times(-0.4)=0.68,\qquad \hat A_1=-0.4$$
+
+验算：$\lambda=1$ 时 $\hat A_0=\delta_0+\gamma\delta_1=0.5$，等于 $r_0+\gamma r_1-V(s_0)=1-0.5$；$\lambda=0$ 时退化为 $\delta_0=0.86$。两端都对得上，说明中间值没有算错。
+</Example>
+
+| 推导 | 关键假设 | 假设失效时 |
+| --- | --- | --- |
+| 策略梯度 | 轨迹来自 $\pi_\theta$；基线不依赖动作；因果性成立 | 未修正的离策略数据带来偏差；动作相关基线不再无偏 |
+| GAE | $V$ 近似可用；终止与截断分开；$\lambda\in[0,1]$ | 截断不 bootstrap 会压低早期优势；价值函数误差进入估计 |
+| PPO | 数据来自 $\pi_{\mathrm{old}}$；比值用采样 logprob；clip 非 KL 约束 | 采样与训练 logprob 不一致时比值偏离 1；多 epoch 后数据变旧 |
+| GRPO | 同 prompt 组内可比；样本独立；奖励尺度一致 | 全对或全错组零梯度；除标准差会放大低方差组的噪声 |
+| DPO | Bradley–Terry；同一参考策略；离线覆盖 | 偏好有位置或长度偏差时学到捷径；参考外行为无支持 |
+| pass@k | 题内独立同分布；$n\ge k$；同一采样配置 | 把 $nN$ 当独立会让置信区间过窄；把覆盖率当成部署准确率 |
+
+<Warning title="推导题最常见的四个失分点">
+1. **不定义符号就代数字。** KL 是 token 平均还是序列求和，组优势的 std 除以 $G$ 还是 $G-1$，小数点前差一个口径结论就变。
+2. **把近似当恒等式。** pass@k 依赖题内独立采样，GAE 依赖价值估计，DPO 依赖 Bradley–Terry 与同参考策略。
+3. **只写结论不写假设。** 面试官换个设定（截断、离策略、多 epoch）时，你要能指出哪一步先失效。
+4. **不做极限与数量级自检。** 符号错了、系数漏了，代一组数字或取 $\lambda=0/1$ 往往立刻能发现。
+</Warning>
+
+六个推导能写对，只说明你知道公式从哪里来；训练跑起来之后，真正难的是从一条异常曲线判断它为什么坏。
+
+<Reflection>
+1. 为什么基线不能依赖动作？如果强行使用，偏差从哪一项产生？
+2. GAE 的 $\lambda=0$ 与 $\lambda=1$ 分别对应什么估计量？在截断轨迹上你会怎么处理末尾？
+3. 为什么 pass@k 的置信区间要按题目聚合？把每次采样当独立会带来什么后果？
+</Reflection>
+
+<Exercise title="闭卷手推六题" level="高级" time="75 分钟">
+遮住本页，依次写出策略梯度、GAE、PPO、GRPO、DPO 与 pass@k 的推导：
+
+1. 每题先写符号表与三条假设，再写关键等式，最后给一个极限检查；
+2. 用最小数字验算：$G=4$、奖励 $[0,1,1,0]$ 的组优势；$n=8,c=2$ 的 pass@4；$n=30,c$ 从 3 到 6 时 pass@5 的变化；
+3. 挑一题讲给同伴听，让他在不打断的情况下复述你的假设；复述错了就重讲。
+</Exercise>
+
+<FurtherReading>
+- [策略梯度与 Actor-Critic](topic:core.rl.policy-gradient)：策略梯度、基线与 GAE 的完整脉络。
+- [策略优化算法家族](topic:core.rl.policy-opt)：GRPO、裁剪与序列级比值的变体。
+- [统计显著性与不确定性](topic:ev.eval.stats)：pass@k 的置信区间与样本量。
+- [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347)
+- [Direct Preference Optimization: Your Language Model is Secretly a Reward Model](https://arxiv.org/abs/2305.18290)
+</FurtherReading>
