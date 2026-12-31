@@ -85,6 +85,14 @@ const CONFIG = {
     report: 'output/guide-report-multimodal.json',
     coverage: 'docs/careers/multimodal-engineer/guide-coverage.md',
   },
+  'ai-infra-engineer': {
+    title: 'AI Infra 工程师',
+    model: 'src/data/careers/aiinfra-model.json',
+    interviewDir: 'src/data/careers/aiinfra-interview',
+    frontier: 'src/data/careers/aiinfra-frontier.json',
+    report: 'output/guide-report-ai-infra.json',
+    coverage: 'docs/careers/ai-infra-engineer/guide-coverage.md',
+  },
 }
 
 const argv = process.argv.slice(2)

@@ -1,0 +1,145 @@
+---
+title: PyTorch 执行与训练基础
+summary: PyTorch 的动态图、autograd、显存分配器与训练循环决定了系统实际执行什么；理解它才能把模型代码、框架配置与底层性能对应起来。
+updated: 2026-12-31
+atoms:
+  - fnd.dl.pytorch
+  - fnd.dl.training
+  - ev.res.scaling
+outcomes:
+  - 解释一次 forward/backward 中张量、梯度与优化器状态的生命周期
+  - 读懂 PyTorch 显存快照与常见训练配置
+  - 把训练配方与 Scaling Law 的基本直觉用于容量估算
+---
+
+<Insight>
+PyTorch 逐行执行 Python，并在前向时动态记录一张反向需要的计算图。一次训练步的显存由参数与优化器状态、为反向保存的激活、梯度以及缓存分配器共同构成；读懂张量何时出生、何时释放，才能把模型代码、`autocast`、梯度累积与分布式包装对应到真实的显存和耗时。
+</Insight>
+
+## 一次 OOM 背后的两个引用
+
+Helios Lab 的工程师在 Helion-8B 训练里加了周期性评测：每 100 步跑验证集，并把每批 loss 追加到列表。训练在第 300 步 OOM，快照显示 `reserved` 从 61 GB 涨到 78 GB，`allocated` 只有 55 GB；有人判断是显存泄漏，打算定时调用 `empty_cache()`。真正的原因有两个：评测没有包在 `torch.no_grad()` 里，带 `grad_fn` 的 loss 被列表留住；切换 `train()` 与 `eval()` 时又忘了切回训练模式。问题不在参数量，而在张量的生命周期。
+
+## 一次训练步里，张量怎样出生和死去
+
+模型参数是叶子张量，默认带 `requires_grad=True`。前向时，PyTorch 为每个算子记录 `grad_fn` 节点，并保存部分输入或输出供反向使用：矩阵乘保存输入，softmax 保存输出，归一化保存统计量。这些保存的张量构成“激活显存”的主体，在对应反向节点执行完后释放，所以峰值常出现在前向结束、反向刚开始时。
+
+`loss.backward()` 沿图逆序计算梯度，并累加到每个叶子参数的 `.grad`。默认是累加而不是覆盖，所以要选对清零时机：梯度累积要跨 micro-batch 累加，只在优化器更新前清零。反向结束后计算图默认释放；若 `retain_graph=True`，或 Python 仍引用带 `grad_fn` 的中间张量（比如把 `loss` 本身存进列表而不是 `loss.item()`），图就会留在显存里。
+
+优化器状态有另一个时点：Adam 在第一次 `step()` 时才为每个参数创建一阶与二阶矩（通常 fp32），所以第一次更新后显存会跳增一截，这不是泄漏。`step()` 与调度器在 `torch.no_grad()` 下原地更新参数。混合精度里，`autocast` 按算子选择 dtype（矩阵乘用 bf16，softmax、归一化与归约留在 fp32）；`GradScaler` 只在 fp16 下需要。
+
+| 对象 | 何时产生 | 生命周期 | Helion-8B 的混合精度账（示意） |
+| --- | --- | --- | ---: |
+| 权重与 fp32 主权重 | 初始化或加载检查点 | 整个训练 | 6 B/参数，约 48 GB |
+| 梯度 | 反向计算时 | 到下一次清零 | 2 B/参数，约 16 GB |
+| Adam 一阶/二阶矩 | 第一次 `step()` | 整个训练 | 8 B/参数，约 64 GB |
+| 保存的激活 | 前向 | 到对应反向节点 | 随层数、batch、序列长度和隐藏维度变化 |
+| 临时工作区与通信缓冲 | 算子与集合通信 | 算子或 step 内 | 依实现与并行方式而定 |
+
+按 brief 的口径，bf16 权重 2 字节、bf16 梯度 2 字节、fp32 主权重 4 字节、Adam 8 字节，合计每参数 16 字节。Helion-8B 的状态约 $16\times8\times10^9\approx128$ GB：数据并行在每张卡上复制一份，单卡放不下；切到 ZeRO-3/FSDP 后按 8 张卡均摊，每卡约 16 GB，剩下才是激活与缓冲的空间。
+
+## 读懂显存快照：allocated、reserved 与碎片
+
+`allocated` 是当前存活的张量，`reserved` 是缓存分配器向 CUDA 申请的总量，二者之差是供复用的块和碎片。reserved 大于 allocated 通常不是泄漏：下次申请同样大小的张量可以直接复用。真正的泄漏表现为 allocated 每个 step 或每轮评测单调增长；碎片则表现为 reserved 高、allocated 不高，却在申请连续大块时 OOM。
+
+常用的观测接口是 `torch.cuda.memory_allocated()`、`max_memory_allocated()`、`memory_reserved()`，以及记录一段分配时间线的快照：
+
+```python
+import torch
+
+torch.cuda.memory._record_memory_history(max_entries=100_000)
+# 只跑一个 step，避免快照过大
+train_step(...)
+torch.cuda.memory._dump_snapshot("mem_snapshot.pickle")
+torch.cuda.memory._record_memory_history(enabled=None)
+```
+
+快照能回答“哪一行代码、在什么时刻分配或释放了多大的块”，比盯 `nvidia-smi` 有用。峰值与分配时间线可以区分“激活太大”“图没释放”“碎片”和“优化器状态跳增”。
+
+| 症状 | 常见原因 | 怎么确认 |
+| --- | --- | --- |
+| 每轮评测后 allocated 上升 | 评测没开 `no_grad`，或列表存了带图的 loss | 快照看分配栈；把 loss 换成 `loss.item()` |
+| reserved 高、allocated 低，申请大块时 OOM | 分配器碎片或缓存块大小不一 | 看快照中的空洞；试小 batch 或分配器选项 |
+| 第 1 步之后显存跳一截 | Adam 状态在首次 `step()` 才创建 | 对比第 1 步前后的 allocated |
+| 评测阶段 OOM，训练正常 | 模型仍在 train 模式、batch 或序列太长 | 检查 `model.training` 与 `torch.inference_mode()` |
+
+## 训练循环与配置：代码里对应了什么
+
+一个最常见的混合精度训练循环如下。注意梯度累积时 `zero_grad` 的位置，以及只在累积边界做裁剪和更新：
+
+```python
+opt = torch.optim.AdamW(model.parameters(), lr=3e-4, betas=(0.9, 0.95), weight_decay=0.1)
+sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=total_steps)
+accum = 4  # assumes len(loader) % accum == 0
+
+for step, batch in enumerate(loader):
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        loss = model(**batch).loss / accum
+    loss.backward()  # gradients accumulate over micro-batches
+
+    if (step + 1) % accum == 0:
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+        sched.step()
+        opt.zero_grad(set_to_none=True)
+```
+
+`set_to_none=True` 让 `.grad` 回到 `None`，释放梯度缓冲区而不是原地写零；只在优化器更新后清零。`loss` 除以 `accum` 是为了让累积梯度对应平均损失。评测阶段用 `model.eval()` 切换 dropout 等行为，并用 `torch.no_grad()` 或 `torch.inference_mode()` 关闭计算图记录；后者更轻，但产生的张量不能用于自动求导。要释放图，就不要保存 `loss` 本身，记录指标用 `loss.item()` 或 `detach()`。
+
+动态图让调试和控制流很自然，代价是逐算子执行：每个小算子都发起一次 kernel，decode 这类场景的启动与 Python 开销明显。`torch.compile` 通过追踪与融合减少 launch，CUDA Graphs 把固定形状的 kernel 串录制后回放；动态形状会重编译，图断处退回 eager，调试也更难。
+
+<Compare caption="Eager 与编译：各自擅长的场景">
+<CompareSide title="Eager 动态图">
+逐行执行，随时可打印、改结构；每个算子单独发起 kernel，小算子与 decode 阶段启动开销明显。适合调试与频繁变形的训练。
+</CompareSide>
+<CompareSide title="torch.compile / CUDA Graphs">
+追踪后融合逐元素算子、减少 kernel 启动；固定形状下收益稳定，但动态形状会重编译，图断会退回 eager。适合形状稳定的主干。
+</CompareSide>
+</Compare>
+
+## 从训练配方到容量估算
+
+训练配置可以用几个式子连到集群容量。全局 batch 的 token 数为
+
+$$ B_{\text{tokens}} = d_{\text{data}}\times b\times s\times a $$
+
+其中 $d_{\text{data}}$ 是数据并行度、$b$ 是单卡 micro-batch、$s$ 是序列长度、$a$ 是梯度累积步数。总计算量仍按 $C\approx6ND$ 估算；Chinchilla 式的计算最优配比约在 $D\approx20N$，但 Llama 3 等报告用了远超 20 倍的 token 数——小模型多训一些，推理成本更低。scaling law 是经验拟合而非定律；外推到拟合范围之外，数据、架构与优化器都会改变斜率。
+
+<Example title="Helion-8B 在 1,024 张 H100 上训练 2T token">
+取 $N=8\times10^9$、$D=2\times10^{12}$，训练计算量
+
+$$ C \approx 6\times8\times10^9\times2\times10^{12} = 9.6\times10^{22}\ \text{FLOPs} $$
+
+1,024 张 H100 的 bf16 稠密峰值约 $1024\times989\times10^{12}\approx1.01\times10^{18}$ FLOPs/s；按 35% MFU 算，有效算力约 $3.54\times10^{17}$ FLOPs/s。墙钟时间约 $9.6\times10^{22}/3.54\times10^{17}\approx2.7\times10^5$ 秒，即约 75 小时（3.1 天），合计约 7.7 万 GPU 小时。这里 $D/N=250$，远高于 20，属于推理感知的长期配方；实际时间还要加故障与重启损耗。
+</Example>
+
+<Warning title="四个容易误判的现象">
+1. **把 reserved 高当成泄漏**：分配器保留缓存是为了复用；看 allocated 是否随步数或评测轮次单调上升，并用快照定位。
+2. **把 OOM 都归因于 batch 太大**：激活峰值、碎片、临时 workspace、其他进程和并行的通信缓冲都会 OOM；先看 `max_memory_allocated()` 与显存快照。
+3. **依赖 `empty_cache()` 救场**：它把缓存还给驱动，之后重新申请更慢，也不能修复图引用或碎片；只适合释放大对象后让出显存。
+4. **把 scaling law 当定律**：$D\approx20N$ 是特定损失模型与数据下的经验结论；换架构、数据或推理成本权重，最优配比都会变。
+</Warning>
+
+张量与状态在框架里的生命周期已经清楚；它们最终要跑在具体的 GPU 上，接下来从执行模型、显存层次与精度格式看硬件如何兑现这些数字。
+
+<Reflection>
+1. 为什么 Adam 的状态要到第一次 `step()` 才出现？如果你在第 1 步就 OOM，应该优先怀疑哪几块显存？
+2. 梯度累积时，`zero_grad` 放在循环的哪个位置才是正确的？提前清零或漏清分别会造成什么后果？
+3. 快照里 reserved 比 allocated 高 20 GB，你会先判断为碎片、缓存还是泄漏？还需要哪些证据？
+</Reflection>
+
+<Exercise title="给一个 8B 模型做显存与容量估算" level="中级" time="40 分钟">
+仍用 Helion-8B 的示意配置：$N=8\times10^9$，混合精度 AdamW，每参数 16 字节状态，8 张 80 GB 卡。
+1. 计算总状态显存，并比较数据并行与 ZeRO-3 下每卡的状态占用；
+2. 若单卡激活与工作区峰值约 22 GB、另需 8 GB 余量，判断 ZeRO-3 下 8 张卡能否放下；若不能，给出两种改法及各自代价；
+3. 取 $D=2\times10^{12}$ token、1,024 张 H100、35% MFU，复算总 FLOPs、训练小时数与 GPU 小时数；
+4. 给一个快照现象：“allocated 每轮增长 1.5 GB”，写出你怀疑的一个原因与一个验证步骤。
+</Exercise>
+
+<FurtherReading>
+- [PyTorch 与自动微分](topic:fnd.dl.pytorch)：动态图、反向传播与张量生命周期。
+- [小规模实验与规模化外推](topic:ev.res.scaling)：scaling law、外推风险与实验设计。
+- [PyTorch Autograd Documentation](https://pytorch.org/docs/stable/autograd.html)
+- [PyTorch AMP Documentation](https://pytorch.org/docs/stable/amp.html)
+- [Training Compute-Optimal Large Language Models](https://arxiv.org/abs/2203.15556)
+</FurtherReading>

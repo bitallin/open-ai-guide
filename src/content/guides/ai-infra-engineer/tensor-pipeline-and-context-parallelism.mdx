@@ -1,0 +1,104 @@
+---
+title: 张量、流水线与上下文并行
+summary: 张量并行切分权重并在每层通信，流水线并行按层切分模型并产生气泡，上下文并行切分序列与注意力计算；四维并行的组合决定显存、通信与吞吐。
+updated: 2026-12-31
+atoms:
+  - sys.train.parallel
+  - sys.train.communication
+  - sys.train.longctx
+outcomes:
+  - 画出 TP、PP、SP/CP 的切分对象与通信模式
+  - 推导流水线气泡与 micro-batch 数的关系
+  - 为给定模型与集群选择并解释并行组合
+---
+
+<Insight>
+数据并行解决不了“单层装不下”和“一条序列太长”这两类缺口：张量并行（TP）切层内矩阵、每层付一次 AllReduce，流水线并行（PP）按层分段、用 micro-batch 填气泡，序列与上下文并行（SP/CP）切长度维、按 KV 付通信。四维组合由三个约束决定：显存放不放得下、互联带宽够不够、气泡与通信能不能被隐藏。
+</Insight>
+
+## 70B 放得下之后，缺的是另一刀
+
+上一组手段把 Helion-70B 的状态在 64 张卡上压到 17.5 GB，但 8k 序列、$b=1$ 的激活仍有约 86 GB（按 $c=16$ 的口径），单卡还是放不下；把序列推到 64k，激活再乘 8，数据并行更帮不上忙。这时候要切的对象从“状态”变成了“层内的权重”和“序列的长度”。
+
+## 张量并行：层内切开，每层付通信
+
+Megatron-LM 式的 TP 把线性层按列或按行切给 $t$ 个 rank：MLP 第一层按列切、第二层按行切，两个部分和需要一次 AllReduce 合成；注意力在 QKV 投影与输出投影之间做同样的配对。结果是一个 Transformer 块前向需要 2 次 AllReduce，反向还有对应的 2 次，全部落在形状 $b\times s\times h$ 的激活上。
+
+按 ring 近似，一次 AllReduce 每卡搬约 $2\cdot\frac{t-1}{t}\cdot 2bsh$ 字节，于是每层前向：
+
+$$ V_{\text{TP}} \approx 8\,b s h\cdot\frac{t-1}{t}\ \text{bytes} $$
+
+算例（示意）：$b=1$、$s=8192$、$h=8192$、$t=8$、BF16，一层前向约 $8\times8192^2\times\frac{7}{8}\approx470$ MB。放在 400 GB/s 的 NVLink 域里约 1.2 ms，放到 50 GB/s 的跨节点链路上要约 9.4 ms；按每层约 $12h^2$ 参数、TP 切分后每卡算 $1/8$ 计，这一层前向的计算在 990 TFLOP/s 下约 1.7 ms（不计注意力核心）。机内通信与计算同量级，可以靠重叠压掉一部分；跨节点通信是计算的五倍以上，TP 必须留在机内，原因就在这个对比里。
+
+TP 还有两个显现存的好处：层内参数被 $t$ 等分，每卡只保存自己那份权重；Megatron 的序列并行（SP）再把 LayerNorm、dropout 等非注意力激活沿序列切开，把这块激活显存也降 $t$ 倍。代价是头数与隐藏维必须能被 $t$ 整除，以及每层那两次无法完全隐藏的 AllReduce。
+
+## 流水线并行：用 micro-batch 填气泡
+
+PP 把 $L$ 层切成 $p$ 段，每卡一次只算一个阶段。GPipe 式调度把一步拆成 $m$ 个 micro-batch，各阶段顺序推进，总时间与气泡占比为：
+
+$$ T_{\text{step}} = (m+p-1)\,t_{\text{mb}},\qquad \text{bubble}=\frac{p-1}{m+p-1} $$
+
+其中 $t_{\text{mb}}$ 是一个 micro-batch 在一个阶段上的前向加反向时间（假设各阶段均衡）。要让气泡低于比例 $b_0$，需要 $m\ge (p-1)(1-b_0)/b_0$。下表是不同 $p$ 与 $m$ 的气泡占比：
+
+| 阶段数 $p$ 与 micro-batch $m$ | 8 | 16 | 32 | 64 |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 27.3% | 15.8% | 8.6% | 4.5% |
+| 8 | 46.7% | 30.4% | 17.9% | 9.9% |
+| 16 | 65.2% | 48.4% | 31.9% | 19.0% |
+
+$p=8$ 想把气泡压到 12.5%，需要 $m\ge49$；$p=4$ 只需 $m\ge21$。micro-batch 多了，每个 micro-batch 的 token 数就少，GEMM 效率下降，所以气泡与算力利用率是一对矛盾。1F1B 调度把在飞的 micro-batch 从 $m$ 压到 $p$，气泡比例不变，激活显存从 $O(m)$ 降到 $O(p)$；交错式 1F1B 用虚拟阶段进一步减小气泡，代价是更多点对点通信。气泡的根源是填充与排空：最前和最后阶段在等，总墙钟就长于纯计算时间。调度只能缩小这段等待，不能让它消失；另一个常被忽略的来源是阶段不均衡——注意力和 MLP 的计算量不同，按层数平分会让某些阶段恒为最慢，按计算量切分才接近公式里的均衡假设。
+
+## 序列并行与上下文并行：把长度切开
+
+SP 配合 TP 切分非注意力激活；CP 更进一步，把序列切成 $c$ 份，每个 rank 只算 $s/c$ 个查询的注意力，但必须看到完整的 K/V。实现上有三条路：
+
+- AllGather KV：每层把所有 rank 的 KV 块收集成完整 KV 再算注意力，实现简单，通信量约为一份完整 KV，但通信难与注意力重叠，显存也没有按 $c$ 下降。
+- Ring Attention：把 KV 块沿环传递，每个 rank 用本地查询块依次与各 KV 块做分块注意力，通信与计算重叠；每卡每层通信约 $(c-1)/c$ 份完整 KV，显存随 $c$ 降为 $1/c$。
+- Ulysses：用 All-to-All 在“序列切分”与“头切分”之间转置，每卡每层通信量约 $8bsh\,(c-1)/c^2$ 字节（QKV 与输出四个张量，BF16），与 KV 头数无关，但要求头数能被 $c$ 整除。
+
+Ring 的通信量与 GQA 的 KV 头数 $n_{kv}$ 成正比：把 $n_{kv}$ 压到 $n_{\text{head}}/8$，KV 通信也降 8 倍。70B、$s=131072$、$n_{kv}=8$、$d_h=128$、BF16 时，一层 KV 为 $2\times131072\times8\times128\times2\approx537$ MB，Ring 在 $c=8$ 时每卡每层约搬 470 MB；若换回 64 个 KV 头，这个数变成 3.8 GB，通信就会爬上关键路径。
+
+SP 与 CP 的分工常被混淆：SP 通常指 Megatron 在 TP 组内沿序列切分非注意力算子，降低 LayerNorm、dropout 等激活显存，它不切注意力，也不减少 $s^2$ 的算力；CP 处理注意力本身，把查询或 KV 分到多卡，让每卡只算一部分 $s^2$。64k 以上的序列往往两者同时打开，再配合重计算把线性激活压住。
+
+## 把四个维度拼起来
+
+<Example title="Helion-70B 在 64 卡与 512 卡上的网格（示意算例）">
+条件：$N=70\times10^9$、$L=80$、$h=8192$、BF16、$b=1$，激活按 $c=16$ 估算，FSDP 分片记入 DP。
+- 64 卡、$s=8192$，只做 FSDP 64 路：状态 17.5 GB，激活 85.9 GB，放不下。
+- 64 卡、$s=8192$，TP 8（机内）× DP 8（FSDP）：状态 $16N/(8\times8)=17.5$ GB，激活 $85.9/8\approx10.7$ GB，合计约 30 GB，放得下。
+- 512 卡、$s=65536$，TP 8 × CP 8 × DP 8（FSDP）：状态仍是 17.5 GB；8k 的 85.9 GB 先随 $s$ 乘 8，再按 TP 与 CP 除以 64，激活约 10.7 GB，同样放得下。
+</Example>
+
+每个维度都在动同一个显存池：TP 切层内、PP 切层间、CP 切序列、DP/FSDP 切数据与状态。选组合时通常先满足显存，再看互联：TP 留在 NVLink 域（一般不超过 8），CP 也尽量放在高带宽域，PP 与 DP 承担跨节点部分。若还要引入 PP，记得用上一节的公式检查 $m$ 是否足够，否则省下的通信会被气泡吃掉。TP 与 FSDP 叠在一起时还要注意分工：TP 组内每卡只持有 $1/t$ 的参数，FSDP 在 DP 组内切的是这份已切过的参数，两层的通信域不要混；DP 组一旦跨节点，FSDP 的 AllGather 就落到 IB 上。
+
+<Warning title="三种典型失败模式">
+1. **TP 跨节点**：AllReduce 落在 50 GB/s 链路上，每层多出毫秒级等待；TP 一般留在 NVLink 域内，跨节点交给 DP 或 PP。
+2. **PP 阶段不均衡或 micro-batch 太少**：气泡按 $(p-1)/(m+p-1)$ 放大，$p=16$、$m=8$ 时是 65%；按计算量而非层数切阶段，也能少掉几个百分点。
+3. **CP 只切查询不切 KV**：naive 实现让每卡物化完整 KV，显存与通信都随 $s$ 线性涨；用 Ring 或 Ulysses 并让 GQA 压低 $n_{kv}$，通信才能藏在注意力计算之下。
+</Warning>
+
+## 小结
+
+TP 用逐层通信换层内显存，PP 用气泡换层间显存，CP 用 KV 通信换序列维显存。它们各自都有明确的适用条件，组合顺序通常由显存缺口的位置决定；若要继续放大序列长度，注意力本身的算力与激活账还会再变一次。
+
+<Reflection>
+1. TP=8 时，一次作用于 $b\times s\times h=1\times8192\times8192$ 激活的 AllReduce 要搬多少字节？在 400 GB/s 与 50 GB/s 下各需多久？
+2. 为什么 1F1B 能在气泡比例不变的前提下把激活显存从 $O(m)$ 降到 $O(p)$？
+3. 你有 8 节点 × 8 卡，要训 70B、64k 序列：TP、CP、DP 各取多少？每卡状态与激活怎么算？
+</Reflection>
+
+<Exercise title="排一个 512 卡的并行网格" level="高级" time="45 分钟">
+条件：Helion-70B，$N=70\times10^9$、$L=80$、$h=8192$、BF16，$b=1$、$s=65536$，512 张 80 GB H100（64 节点 × 8 卡），激活按 $c=16$：
+1. 计算只用 FSDP 时的每卡状态与激活，说明为什么放不下；
+2. 选择 TP、CP、DP(FSDP) 的网格，使每卡状态与激活都低于 60 GB；
+3. 若同时引入 PP=4，用气泡公式求出气泡低于 10% 所需的 micro-batch 数；
+4. 写清 TP 与 CP 分别落在哪个互联域，并各给出一个需要持续监控的指标。
+</Exercise>
+
+<FurtherReading>
+- [张量并行（TP）](unit:sys.train.parallel.tp)
+- [流水线并行（PP）](unit:sys.train.parallel.pp)
+- [序列并行与上下文并行（SP / CP）](unit:sys.train.parallel.sp-cp)
+- [Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM](https://arxiv.org/abs/2104.04473)
+- [GPipe: Efficient Training of Giant Neural Networks using Pipeline Parallelism](https://arxiv.org/abs/1811.06965)
+</FurtherReading>

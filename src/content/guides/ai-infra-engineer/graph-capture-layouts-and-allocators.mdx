@@ -1,0 +1,118 @@
+---
+title: 图捕获、布局与内存分配
+summary: 小算子密集的 decode 与训练步骤受 CPU 启动开销困扰；CUDA Graph、静态布局、内存池与异步分配减少启动与碎片，但会引入动态形状与复用约束。
+updated: 2026-12-31
+atoms:
+  - sys.hw.kernels
+  - sys.inf.engine
+outcomes:
+  - 解释 CUDA Graph 捕获与重放的收益与限制
+  - 说明张量布局、内存池与分配器对性能的影响
+  - 判断推理引擎何时需要图捕获、何时应保持动态
+---
+
+<Insight>
+小算子密集的步骤里，GPU 往往不是算得慢，而是“等 CPU 发指令”。CUDA Graph 把一串已捕获的内核与内存操作变成一次提交，静态布局与内存池让地址和形状在捕获时就固定下来。代价同样明确：形状、指针、控制流都不能变；动态请求需要分桶或回退。是否上图的判据不是“想要更快”，而是主机提交时间是否接近或超过 GPU 执行时间。
+</Insight>
+
+## 一次 decode 步的剖面：2.5 ms 的 GPU 活，为什么用了 3.0 ms
+
+Gate 上线 Helion-8B 后，单请求延迟达标，但并发从 16 提到 64，吞吐没有线性增长。Nsight Systems 时间线上，GPU 内核之间出现规律的空隙。数一下：一个 decode 步有约 300 个小内核——RMSNorm、RoPE、逐元素、注意力、MLP、采样——大量内核只跑几微秒；主机侧每提交一个都要付驱动与 Python 的开销。
+
+把数写出来：300 个内核、每次主机提交 6 µs，加上 Python 调度约 1.2 ms，主机侧约 $300\times6\ \mu s + 1.2\ \text{ms} = 3.0$ ms；GPU 执行只需 2.5 ms。GPU 必须等主机把命令塞进队列，步时间被拉到 3.0 ms，吞吐比纯 GPU 时间低约 17%。批越大、GPU 活越长，空隙占比越小；批越小，启动开销可能吞掉一半。
+
+## CUDA Graph：把一串启动压成一次提交
+
+CUDA Graph 的捕获是在一个流上执行一段工作，把期间的内核启动、内存拷贝与内存分配记成有向无环图；之后每次重放只提交一次图。主机开销从 $n \times t_{\text{launch}}$ 降到一次图提交加少量参数更新，前提是图中每个节点在捕获时就固定了地址、形状与参数。
+
+$$ T_{\text{eager}} \approx \max\bigl(T_{\text{gpu}},\; n t_{\text{launch}} + t_{\text{py}}\bigr) $$
+
+$$ T_{\text{graph}} \approx \max\bigl(T_{\text{gpu}},\; t_{\text{replay}} + t_{\text{py}}\bigr) $$
+
+捕获期间的硬约束：
+- 不能有主机同步、依赖数据的条件分支、动态 shape；`.item()` 或按张量值决定的分支会让捕获失败，必须移到图外。
+- 图持有捕获时分配的显存（图私有内存池）；图不销毁，这块内存不归还。对很多不同形状各捕获一张图会持续吃显存。
+- 输入输出地址固定；新数据先拷进静态输入缓冲，图只负责重放。
+- 随机数状态要显式管理（例如固定 Philox 种子），否则 dropout 与采样在重放间可能不一致。
+- 被捕获的内核要捕获安全，不能有 legacy 同步或在捕获中调用同步 API。
+
+PyTorch 的最小用法（示意）：
+
+```python
+import torch
+
+block = torch.nn.Linear(4096, 4096, device="cuda", dtype=torch.bfloat16)
+static_in = torch.randn(32, 4096, device="cuda", dtype=torch.bfloat16)
+
+side = torch.cuda.Stream()
+side.wait_stream(torch.cuda.current_stream())
+with torch.cuda.stream(side):
+    for _ in range(3):
+        block(static_in)
+torch.cuda.current_stream().wait_stream(side)
+
+graph = torch.cuda.CUDAGraph()
+with torch.cuda.graph(graph):
+    static_out = block(static_in)
+
+static_in.copy_(new_input)   # new_input prepared before replay
+graph.replay()
+```
+
+## 布局：访存合并、对齐与 KV 块表
+
+布局决定内核能不能跑满带宽，即使不用图也一样。行主序的连续张量里，相邻线程读相邻元素才能合并成一次访存事务；转置、切片产生的非连续视图会逼出隐式拷贝。GEMM 的 B 矩阵常按列主序存，让 K 维连续；attention 的 Q/K/V 按头维连续，头与头的 stride 对齐到 128 字节，TMA 与 Tensor Core 的向量化才不被破坏。
+
+推理的 KV 缓存通常按 `[num_blocks, block_size, n_kv, d_h]` 组织，块大小取 16 或 32 个 token；块表把逻辑块号映射到物理块号。PagedAttention 论文报告，这种分块把 KV 碎片浪费从传统连续分配的 60%–80% 压到 4% 以下（论文数据，实际随负载与块大小变化）。块太小，块表与 gather 开销高；块太大，最后一个块的内部浪费高。布局转换也不是免费的：一次转置要读一遍写一遍，能融进生产者的 epilogue 或让消费者按 stride 读，就不要落成独立 kernel。
+
+## 内存池与分配器：80 GB 卡上的 OOM 不一定是真不够
+
+GPU 显存分配比 CPU 贵得多：`cudaMalloc` 同步且可能一次几百微秒。PyTorch 的缓存分配器按大小分桶缓存已释放块，减少系统调用，却会引入碎片：空闲块被切成很多小块后，下一次申请找不到足够大的连续区间，即使总空闲足够也会报 OOM。
+
+<Example title="碎片导致的“假 OOM”（示意算例）">
+一张 80 GB 卡，权重与 KV 占 62 GB；中间激活按不同形状反复申请、释放后，剩余 18 GB 被切成 5 段，最大一段只有 3 GB。此时一个 4 GB 的临时张量就会失败，而实际空闲有 18 GB，其中 15 GB 散落在小段里。预先分配固定工作区，或用可扩展段（`expandable_segments`），可以让分配器在较大的虚拟区间上扩张，缓解这类失败；代价是常驻显存看起来更高。
+</Example>
+
+- 图捕获的临时张量进入图私有池，生命周期跟着图走；引擎一般在捕获前分配好 KV 与工作区，图只引用固定地址。
+- 跨流复用：张量在一个流分配、另一个流使用，要 `record_stream`，否则分配器可能提前复用该块，造成数据竞争。
+- 异步分配（如 `cudaMallocAsync`）把分配放进流内，降低同步，但不消除碎片；池大小与回收策略仍需调。
+
+| 手段 | 解决的问题 | 代价与约束 |
+| --- | --- | --- |
+| CUDA Graph | 启动开销与 CPU 空隙 | 静态形状与地址、图私有内存、需要重捕获 |
+| 预分配工作区 | 碎片与分配抖动 | 峰值占用上升，需设尺寸上限 |
+| 内存池/可扩展段 | 碎片导致的假 OOM | 虚拟内存管理开销，依赖版本 |
+| 分页 KV 与块表 | KV 内部碎片与共享 | 块表索引、非连续访问 |
+| 布局与对齐 | 访存合并、TMA 效率 | 转换成本，内核需配套 |
+
+## 什么时候该用图，什么时候保持动态
+
+判断规则围绕三件事：形状是否有限可枚举、是否是热路径、内核数量与时长之比。用图：只需盯住有限个 batch 与长度桶的 decode、固定尺寸的训练子图，且单步内核多而小。不上图：prefill 或大 GEMM 主导（内核少、执行长，启动开销占比小），形状每次都不同且分桶会引入大量填充，或需要按数据做分支。混合做法最常用：引擎为常见 decode batch 尺寸预捕获图，把请求补齐到桶大小，未命中走 eager 回退；训练只对固定 shape 的块上图，并注意与梯度累积、RNG 的配合。vLLM 的文档描述了这类折中：decode 用图捕获，其它形状回退到 eager，捕获尺寸可配置。
+
+<Warning title="图捕获与分配器的四个真实故障">
+1. **捕获期间同步**：调用 `.item()`、`torch.cuda.synchronize()` 或做 CPU 与 GPU 的往返，捕获直接报错，或在多卡下变成隐式全局同步。
+2. **静态输入被别处复用**：图仍引用旧地址，结果不对却不报错；新输入必须 `copy_` 进静态缓冲区，并确认拷贝发生在重放之前。
+3. **每个新 shape 都捕获一张图**：图私有池越涨越多，最终显存不足；应在启动时枚举桶，并用 LRU 淘汰旧图。
+4. **把图当永久缓存**：驱动、内核库或模型更新后，旧图仍按旧地址执行；图要随权重、工作区和版本一起重建。
+</Warning>
+
+<Reflection>
+1. 如果你的 decode 步 GPU 时间是 4 ms、主机提交是 2 ms，上 CUDA Graph 能省多少？若 GPU 时间只有 0.8 ms 呢？
+2. 为什么预分配工作区能缓解碎片，却可能让原本能跑的大 batch 跑不了？这笔占用该怎么权衡？
+3. 什么情况下，把 batch 16 补齐到桶 32 的浪费会超过图捕获的收益？你会用什么公式判断？
+</Reflection>
+
+<Exercise title="给 Gate 的 decode 路径设计图捕获方案" level="高级" time="50 分钟">
+1. 列出 3 种真实请求形状（batch、序列长度）及对应桶，估算每个桶的填充浪费与图显存；
+2. 写出捕获前的预热步骤与静态输入/输出缓冲区设计；
+3. 设计未命中桶的回退路径、图缓存淘汰策略与版本失效规则；
+4. 给出验证清单：与 eager 逐 token 对比正确性、尾延迟、显存峰值、驱动升级后的重建。
+</Exercise>
+
+<FurtherReading>
+- [推理引擎架构](topic:sys.inf.engine)
+- [CUDA Graphs - vLLM](https://docs.vllm.ai/en/latest/design/cuda_graphs.html)
+- [CUDA C++ Programming Guide](https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html)
+- [torch.compile Documentation](https://pytorch.org/docs/stable/torch.compiler.html)
+- [Efficient Memory Management for Large Language Model Serving with PagedAttention](https://arxiv.org/abs/2309.06180)
+</FurtherReading>

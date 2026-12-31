@@ -1,0 +1,100 @@
+---
+title: TTFT、TPOT 与容量规划
+summary: 推理 SLO 由首 token 延迟、每 token 延迟、吞吐与可用性共同定义；用排队模型、批处理曲线与 KV 容量把 SLO 反推成副本数、GPU 数与余量。
+updated: 2026-12-31
+atoms:
+  - sys.inf.serving
+  - sys.train.efficiency
+  - sys.hw.measure
+outcomes:
+  - 从 SLO 反推并发、批处理与副本容量
+  - 解释输入/输出长度分布对 TTFT/TPOT 的影响
+  - 为 GPU 混部与余量设计可核算的容量模型
+---
+
+<Insight>
+TTFT 由排队与 prefill 决定，TPOT 由 decode 步时间决定，二者共享同一份 GPU 算力、带宽与 KV 容量。容量规划不是“QPS 除以吞吐”，而是先把 SLO 换算成单副本可持续的 batch 与并发，再用 Little 定律、KV 账和余量系数推出副本数与 GPU 数；任何一步漏掉，P95 都会在高峰期先破防。
+</Insight>
+
+## 一页纸的容量问题
+
+Gate 对 Helion-70B 承诺：TTFT P95 不超过 500 ms、TPOT P95 不超过 50 ms、可用性 99.9%。业务给出高峰 12 req/s、平均输入 1500 token、平均输出 400 token。现有 4 个 TP=8 副本的压测报告写着“平均延迟达标”，可线上 P95 TTFT 到了 1.2 s。老板问：要不要再加 4 个副本？
+
+回答这个问题需要三张账：单副本在 TPOT 约束下能同时带多少序列（batch 曲线）、请求在系统里停留多久（Little 定律）、KV 是否放得下。下面用一套示意参数走一遍：每个 TP=8 副本在 decode batch 32 时步时间 18 ms，batch 64 时 35 ms；prefill 吞吐约 2 万输入 token/s；70B 级模型每 token KV 约 320 KiB（$L=80$、$n_{kv}=8$、$d_h=128$、BF16），TP=8 沿 KV 头切分后每卡约 40 KiB/token。
+
+## 先把 SLO 翻译成单副本的约束
+
+TTFT 与 TPOT 的定义先写清楚：
+
+$$ T_{\text{TTFT}} = W_q + T_{\text{prefill}}(S) + T_{\text{net}},\qquad T_{\text{TPOT}} \approx T_{\text{step}}(B) $$
+
+端到端延迟约为 $T_{\text{TTFT}} + (O-1)\cdot T_{\text{TPOT}}$。TPOT 约束直接给出 decode batch 的上限：步时间随 batch 增长，取 batch 32 时 18 ms、batch 64 时 35 ms，则 50 ms 的 SLO 下 64 也满足，但要留波动余量，可把单副本调度上限设在 32。这个数字决定了单副本能同时服务的序列数，也是后面所有计算的分母。
+
+TTFT 则要把时间预算拆开。按 500 ms 的 P95 目标做一张预算表：
+
+| 组成 | 预算 | 依据 |
+| --- | ---: | --- |
+| 排队等待 $W_q$ | 200 ms | 目标利用率下的排队 |
+| prefill $T_{\text{prefill}}$ | 150 ms | 1500 token 在前缀未命中时 |
+| 网络与调度开销 | 50 ms | 网关、序列化、调度延迟 |
+| 安全余量 | 100 ms | 抖动与重试 |
+
+prefill 是否放得下可以算：70B 模型 prefill 1500 token 需要 $2NS=2\times70\times10^9\times1500=2.1\times10^{14}$ FLOPs；单卡有效 400 TFLOP/s 时约 0.53 s，TP=8 按 70% 扩展效率约 95 ms，落在预算内。注意这只算了计算，加上排队后仍要以压测为准；如果平均输入变成 8k，prefill 时间线性涨到约 800 ms，TTFT 直接超预算，需要靠 chunked prefill、前缀缓存或更多 prefill 副本解决。
+
+## Little 定律与副本数
+
+按平均 TTFT 约 150 ms 计（P95 预算为 500 ms），单个请求平均停留时间为
+
+$$ W \approx T_{\text{TTFT}} + O\cdot T_{\text{TPOT}} \approx 0.15 + 400\times0.018 = 7.35\ \text{s} $$
+
+按 Little 定律，高峰平均在途请求数为
+
+$$ L = \lambda W = 12\times7.35 \approx 88 $$
+
+每个副本在 TPOT 约束下最多同时带 $B_{\max}=32$ 条序列，若目标平均槽位利用率为 $\rho_t=0.65$（为 P95 和突发留余量），所需副本数为
+
+$$ R \ge \left\lceil \frac{L}{B_{\max}\cdot\rho_t} \right\rceil = \left\lceil \frac{88}{32\times0.65} \right\rceil = \left\lceil 4.23 \right\rceil = 5 $$
+
+5 个副本对应 40 张 H100 级 GPU（示意）。4 个副本的槽位是 128，平均占用 88 时利用率已达 69%，再叠加长度方差与突发，P95 排队很容易破 500 ms，这就是压测“平均达标”而线上 P95 破线的常见原因。
+
+再校验另外两项：decode 吞吐上，每副本 32 条除以 18 ms 约 1,778 token/s，5 个副本约 8,900 token/s；需求为 $12\times400=4,800$ token/s，吞吐余量充足。prefill 上，需求 $12\times1500=18{,}000$ token/s，按每副本 20,000 token/s 计不到 1 个副本，远小于 decode 需求，这也说明系统是 decode 主导，扩 prefill 帮不上忙。KV 上，平均 88 条在途请求每条 1900 token，按每卡 40 KiB/token、5 个副本共 40 卡计算，平均每卡约 $88\times1900\times40\ \text{KiB}/40\approx163\ \text{MiB}$，看着很宽松；真正危险的是长上下文和高并发的组合。
+
+## 输入输出分布比平均值更重要
+
+上面的平均账在真实流量里常常失效。假设 12 req/s 中 10% 是长请求：输入 8000、输出 4000；其余 90% 输入 1200、输出 200。短请求占槽位约 $0.15+200\times0.018=3.75$ s，长请求约 $0.35+4000\times0.018=72$ s。两类在途数分别是 $10.8\times3.75\approx 41$ 与 $1.2\times72\approx 86$，合计 $L\approx127$，比按平均值算出的 88 多了 44%，需要 $R=\lceil127/(32\times0.65)\rceil=7$ 个副本，也就是 56 张 GPU。KV 方面，长请求 12k token 乘每卡 40 KiB 约 480 MiB，86 条摊到 56 张卡平均每卡约 6 GiB，尚不与权重争抢；但如果路由把长请求集中到同一副本，或上下文升到 32k，KV 就会成为第一道墙。
+
+因此容量模型要按桶算：至少把输入长度与输出长度各分 2–3 档，分别做 Little 定律与 KV 相加，取最坏档位的峰值而不是全量平均。极端的尾（比如 5% 的 4k 输出请求）会决定你的 KV 与副本数，平均值只是汇报用的数字。
+
+## 混部、余量与容量评审
+
+容量评审至少要同时回答五个问题：各档请求的 $\lambda$ 与 $\bar S$、$\bar O$ 是多少；TPOT 约束下 $B_{\max}$ 是多少；$L$ 与 $R$ 是多少；KV 峰值是否低于单卡预算；故障、突发与灰度时还有多少余量。余量不是拍脑袋的 20%：可用性 99.9% 在 5 个副本下意味着每月允许约 43 分钟不可用，若单副本故障恢复（重新加载权重、预热）需要 2 分钟，就要考虑 N+1 或热备；冷启动时间长还会把故障恢复时间拉长，必须把预热池与模型镜像纳入容量账。不同模型或租户混部时要按 SLO 与 KV 规模分池，池内共享 GPU 只能作为提高利用率的选项，不能以牺牲 P95 为代价。
+
+<Warning title="容量规划最常见的五个错误">
+1. **用平均延迟代替 P95 做验收**：平均达标、P95 破线是排队系统的常态；SLO 必须按分位数写进容量模型。
+2. **只算吞吐不算在途数**：拿到达率直接除以单副本吞吐得到的副本数忽略了长请求占槽位；Little 定律与槽位上限必须一起用。
+3. **忘记 KV 账**：TPOT 与 batch 达标不代表显存放得下；长上下文请求会让 KV 先于算力爆掉。
+4. **把 batch 上限当固定值**：$B_{\max}$ 随输入输出长度、模型版本、量化与内核变化，换版本后要重测曲线。
+5. **把余量当浪费**：在高利用率下省下的 GPU 往往以 P99 和重试的形式还回去；余量要对应可解释的故障与突发假设。
+</Warning>
+
+<Reflection>
+1. 一个服务 $\lambda=20$ req/s、$W=5$ s、每副本 $B_{\max}=24$、目标利用率 0.7，需要几个副本？若 $W$ 因长输出涨到 9 s，答案怎么变？
+2. 为什么 prefill 吞吐足够的服务仍可能出现 TTFT 破线？请列出至少两个原因。
+3. 你的容量评审里，KV、TPOT、TTFT 三项分别由哪张表和哪条公式支撑？缺哪一项最危险？
+</Reflection>
+
+<Exercise title="为 Gate 的 12 req/s 写一份容量评审" level="高级" time="50 分钟">
+沿用本页参数（$\lambda=12$、$\bar S=1500$、$\bar O=400$、TP=8 副本、每卡 KV 40 KiB/token、batch 上限 32、目标利用率 0.65）：
+1. 复算 $W$、$L$、$R$，并给出所需 GPU 数；
+2. 假设 10% 请求输入 8k、输出 4k，重算 $L$、KV 峰值与所需副本，指出哪一项先爆；
+3. 给出一组降级与隔离方案（分池、最大输出限制、前缀缓存、预算），并说明每项对 $L$ 或 KV 的影响；
+4. 写一页评审结论：SLO 是否能守、余量多少、下一次要测哪条曲线。
+</Exercise>
+
+<FurtherReading>
+- [服务指标、调度与容量](topic:sys.inf.serving)：TTFT、TPOT、排队、统计复用与容量规划。
+- [容量规划、功率/能源约束与 TCO 核算](unit:sys.hw.measure.capacity)：容量与成本核算。
+- [Orca: A Distributed Serving System for Transformer-Based Generative Models](https://www.usenix.org/conference/osdi22/presentation/yu)
+- [DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving](https://arxiv.org/abs/2401.09670)
+- [vLLM Metrics](https://docs.vllm.ai/en/latest/design/metrics.html)
+</FurtherReading>

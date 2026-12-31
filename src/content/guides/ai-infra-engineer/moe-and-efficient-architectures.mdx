@@ -1,0 +1,127 @@
+---
+title: MoE 与高效架构
+summary: MoE 用稀疏激活换取更大参数量，GQA/MLA、滑动窗口与线性注意力则压缩 KV 与计算；这些架构选择直接改变显存、通信与推理调度。
+updated: 2026-12-31
+atoms:
+  - core.arch.moe
+  - core.arch.efficient
+  - sys.train.moe
+outcomes:
+  - 解释 MoE 的总参数、激活参数与专家并行之间的关系
+  - 比较 GQA、MLA 与注意力变体对 KV Cache 的影响
+  - 判断一种高效架构给训练与推理系统带来的新约束
+---
+
+<Insight>
+MoE 把“总参数”和“每 token 激活参数”拆成两个数：计算量按激活参数走，显存、检查点和权重存储按总参数走。GQA、MLA 与滑动窗口则把 KV Cache 压小，但各自要用质量或内核复杂度来换。高效架构省下的是显存与带宽，同时把新约束推给通信、调度和数值验证。
+</Insight>
+
+## Helion-MoE 带来的新问题
+
+Helios Lab 准备把 Helion-70B 换成 MoE 版本：235B 总参数、约 22B 激活参数。评审会上，算法团队说“每 token 只算 22B，成本应比 70B 低”；平台团队则算出“235B 的权重加优化器状态要几 TB”。两边都没错，只是各拿了一个参数量。
+
+同一代模型还在用 GQA、MLA、滑动窗口和线性注意力压缩 KV 与长序列计算。这些选择看似是模型结构问题，落到系统上却是显存、All-to-All 通信、内核支持与调度问题。
+
+## 稀疏激活：两个参数量，两本账
+
+设 MoE 层有 $E$ 个路由专家，每个 token 选择 $k$ 个专家，另有不参与路由的稠密部分（注意力、embedding、共享专家等）。用 $N_{\text{dense}}$ 表示稠密参数、$N_{\text{expert}}$ 表示单个专家的参数，则
+
+$$ N_{\text{total}} = N_{\text{dense}} + E\,N_{\text{expert}},\qquad N_{\text{active}} = N_{\text{dense}} + k\,N_{\text{expert}} $$
+
+取一组示意数字：$N_{\text{dense}}=8$B，$E=128$，$N_{\text{expert}}=1.77$B，$k=8$。于是 $N_{\text{total}}\approx235$B，$N_{\text{active}}\approx22$B，与 Helion-MoE 的定位一致。每个 token 的前向计算约 $2N_{\text{active}}$，训练一步仍可按 $6N_{\text{active}}D$ 估算主线计算量；但显存和权重要按 $N_{\text{total}}$ 算。混合精度 AdamW 下每参数 16 字节，总状态为
+
+$$ M_{\text{state}} = 16\,N_{\text{total}} \approx 16\times235\times10^9 \approx 3.76\ \text{TB} $$
+
+平均到 1,024 张卡是每卡约 3.67 GB 状态（还要加激活与通信缓冲）；平均到 64 张卡则是每卡约 58.8 GB，激活就很紧张了。若按激活参数 22B 估，只会得到 352 GB——差了约 10.7 倍，这是 MoE 容量规划里最常见的错误。
+
+| 口径 | 决定什么 | Helion-MoE 示意 |
+| --- | --- | --- |
+| 总参数 235B | 权重、优化器状态、检查点、推理常驻显存 | 状态约 3.76 TB（bf16 混合精度 AdamW） |
+| 激活参数 22B | 每 token 的矩阵乘 FLOPs | 约为等总参稠密模型的 9.4% |
+| 路由与均衡 | 实际有效算力、负载不均 | 依赖专家分布与 token 数量 |
+
+但“激活少”不等于“更省”：为了追上稠密模型的质量，MoE 通常要见更多 token，而专家越多，每个专家分到的 token 越少。训练 FLOPs 降了，数据量与集群时间可能反而增加。
+
+## 专家并行：把专家放到不同卡上
+
+专家数一多，单卡放不下所有专家，于是把 $E$ 个专家分到 $d_{\text{ep}}$ 个 rank 上，每个 rank 只持有 $E/d_{\text{ep}}$ 个专家，这就是专家并行（Expert Parallelism，EP）。每个 token 先由路由器选出 $k$ 个专家，再通过 All-to-All 把隐藏状态发给持有这些专家的 rank，算完后再发回来做加权求和。
+
+对每个 token、每个 MoE 层，若 $k$ 个目标专家都在远端，收发量约为
+
+$$ V_{\text{comm}} \approx 2\,k\,h\,b_{\text{bytes}} $$
+
+取 $k=8$、$h=7168$、bf16（2 字节），每 token 每层约 $2\times8\times7168\times2\approx229$ KB。一个 4,096 token 的小批次、60 个 MoE 层，单步 All-to-All 总量约 $229\text{ KB}\times4096\times60\approx56$ GB（算例，忽略同卡路由与共享专家）。EP 的瓶颈往往不是矩阵乘，而是交换 token 的网络与排序开销。EP 度越大，单卡专家越少、跨卡流量比例越高；互联带宽、拓扑与计算通信重叠决定了 EP 能开多大。
+
+路由器还带来负载不均。热门专家分到更多 token，冷门专家空转，All-to-All 的尾部被最慢的 rank 拖住。常见手段有辅助均衡损失、容量因子（超限 token 丢弃或改道）与动态路由；DeepSeek-V3 的报告给出了不依赖辅助损失的偏置式均衡（2024 年，行业参考）。系统需要观测每个专家的 token 数以及计算与通信占比。
+
+<Example title="一个 MoE 推理作业的显存账">
+Helion-MoE 的 bf16 权重约 $235\times10^9\times2=470$ GB。8 张 80 GB 卡共 640 GB，权重就占 73%，留给 KV、激活和碎片的只有 170 GB；换 fp8 权重降到约 235 GB 才留出空间。另一方面，单 token 只激活 22B 参数，理想情况下只需读约 44 GB 权重；但批处理一大，一个 batch 命中的专家并集接近全部 128 个专家，读取量就会向 470 GB 靠拢。稀疏的是 FLOPs，不一定是你这一批 token 的总权重读取量。
+</Example>
+
+## 压缩 KV：GQA、MLA 与注意力变体
+
+KV Cache 的账在推理时最紧。每 token 的缓存是
+
+$$ M_{KV,\text{token}} = 2\,L\,n_{kv}\,d_h\,b_{\text{bytes}} $$
+
+MHA 中 $n_{kv}$ 等于 query 头数；GQA 让多个 query 头共享一组 K/V 头，把 $n_{kv}$ 降下来；MQA 则只剩 1 个 KV 头。以 $L=80$、$n_h=64$、$d_h=128$、bf16、$s=32{,}768$ 为例：
+
+| 方案 | 每 token（80 层） | 单序列 $s=32{,}768$ | 相对 MHA | 主要取舍 |
+| --- | ---: | ---: | ---: | --- |
+| MHA，$n_{kv}=64$ | 2.5 MiB | 85.9 GB | 1 | 基线，缓存最大 |
+| GQA，$n_{kv}=8$ | 320 KiB | 10.7 GB | 1/8 | 改动小；注意力点积次数不变 |
+| MQA，$n_{kv}=1$ | 40 KiB | 1.34 GB | 1/64 | 缓存最小；质量风险最大 |
+| MLA，潜向量 512 + RoPE 64 | 90 KiB | 3.0 GB | 约 1/28 | 压缩率最高；需投影与专用内核 |
+
+MLA（Multi-head Latent Attention）走了另一条路：把每层的 K、V 联合压成一个低秩潜向量 $c_t$，缓存只存 $c_t$ 与解耦的 RoPE 键，推理时再投影出各头的 K、V。按 DeepSeek-V2 报告的 512 维压缩加 64 维 RoPE 计算，每层每 token 只需存 576 个元素，比 MHA 少一个数量级以上。代价是额外的投影计算、矩阵吸收与自定义内核：省的是显存和带宽，付出的是实现复杂度与验证面。
+
+滑动窗口与线性注意力则改动计算本身。滑动窗口每层只关注最近 $w$ 个 token，注意力计算从 $O(s^2)$ 降到 $O(s w)$，每层只需常驻约 $w$ 个 token 的 KV；但远端信息只能靠少数全局层或跨层传播。线性注意力与状态空间模型用固定大小的状态替代随长度增长的 KV，单 token 计算与状态大小不随 $s$ 增长；代价是精确召回与长程检索通常需要专门评测。
+
+<Compare caption="GQA 与 MLA：两种压 KV 的思路">
+<CompareSide title="GQA（分组共享 KV）">
+把 query 头分组、共享 K/V 头。改动小，可从 MHA 检查点继续训练；KV 缓存与 KV 投影参数按组数下降，但 query 与 key 的点积次数、注意力核心计算不变。组数越少，缓存越小，质量风险越大。
+</CompareSide>
+<CompareSide title="MLA（低秩压缩 KV）">
+把 K、V 联合压成低秩潜向量，缓存潜向量与解耦的 RoPE 键，再按需投影。压缩率最高、质量保持较好；代价是投影计算、矩阵吸收与专用内核，训练与推理都要额外验证。
+</CompareSide>
+</Compare>
+
+## 架构选择如何改写系统约束
+
+这些架构决定不是模型团队的“内部事务”，它们会以三种方式进入 AI Infra 的账本：
+
+- **训练**：MoE 带来 EP、All-to-All、路由均衡与更大的检查点；GQA 几乎无感；滑动窗口与线性注意力需要专用注意力内核与并行扫描。
+- **推理**：MoE 权重常驻按总参数、decode 计算按激活参数；GQA/MLA 决定 KV 容量与并发上限；滑动窗口/线性注意力把 KV 问题换成状态管理。
+- **质量**：组数、压缩率、召回与远处信息都是质量与系统成本的交换，必须用长上下文检索与任务评测验证，不能只看平均 loss。
+
+<Warning title="高效架构的四个常见误判">
+1. **按激活参数算显存**：MoE 的权重、优化器状态和检查点都按总参数算；22B 激活的模型可能需要 235B 的容量。
+2. **把 GQA 当作注意力计算加速**：它省的是 KV 缓存与读取带宽，query 与 key 的点积次数基本不变。
+3. **认定 MoE 一定更便宜**：All-to-All、负载不均、专家利用率低与更多训练 token 都会吃掉节省。
+4. **默认高效架构无需内核支持**：MLA 的投影与吸收、滑动窗口的分块、线性注意力的扫描都需要匹配内核，否则省下的显存会被慢路径抵消。
+</Warning>
+
+架构账最终要在框架里兑现：PyTorch 如何记录计算图、保存激活、分配梯度与优化器状态，决定了上面这些数字以什么代价变成真实的显存和步时间。
+
+<Reflection>
+1. 为什么 MoE 的“每 token FLOPs”按激活参数算，“每卡显存”却必须按总参数算？用 235B/22B 各算一遍。
+2. 若 EP 度从 8 扩到 64，每个 rank 持有的专家数和 All-to-All 的远端比例如何变化？你会观测哪些指标判断瓶颈？
+3. GQA 把 $n_{kv}$ 从 64 降到 8，KV 缓存、decode 带宽与注意力核心计算各变成原来的多少？
+
+</Reflection>
+
+<Exercise title="为 Helion-MoE 选一个 EP 与精度配置" level="进阶" time="45 分钟">
+仍用示意配置：总参数 235B、激活 22B、128 个专家、top-8、$h=7168$、60 个 MoE 层、bf16 混合精度 AdamW。
+1. 按稠密部分 8B、单专家 1.77B 复算总参数与激活参数；
+2. 求全局状态显存，以及 256 张与 1,024 张卡平均每卡的状态占用；
+3. 估算 8,192 token 的单步 All-to-All 通信量（假设目标专家都在远端），说明它与 EP 度的关系；
+4. 给出一个 EP 与权重精度的初始方案，列出上线前必须验证的三项内容。
+</Exercise>
+
+<FurtherReading>
+- [MoE 训练系统](topic:sys.train.moe)：专家并行、路由均衡与训练框架。
+- [MoE 推理与专家并行](topic:sys.inf.moe)：推理侧专家放置、批处理与通信。
+- [Switch Transformers](https://arxiv.org/abs/2101.03961)
+- [DeepSeek-V2](https://arxiv.org/abs/2405.04434)
+- [DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437)
+</FurtherReading>

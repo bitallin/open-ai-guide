@@ -1,0 +1,117 @@
+---
+title: GPU 架构与执行模型
+summary: GPU 用大量常驻线程与 SM 内的 warp 调度隐藏访存延迟，Tensor Core 提供低精度矩阵吞吐；理解线程、块、warp、寄存器与占用率，才能解释内核行为。
+updated: 2026-12-31
+atoms:
+  - sys.hw.gpu
+  - sys.hw.kernels
+outcomes:
+  - 画出 GPU 从线程到 SM、显存与主机的工作路径
+  - 解释 warp、占用率与延迟隐藏在性能中的作用
+  - 读懂 Nsight Compute 中的执行与内存指标
+---
+
+<Insight>
+GPU 的高吞吐不来自单个线程更快，而来自 SM 上几十个常驻 warp 轮流发射指令：当一个 warp 等 HBM 时，调度器切到另一个 warp。Tensor Core 再把矩阵乘的每周期算力抬高一个量级。能用 grid、block、warp、寄存器、共享内存与占用率解释一次内核降速，才算真正读懂 GPU。
+</Insight>
+
+## 一次“调大 block 反而更慢”的排查
+
+Helios Lab 的 Foundry 团队在 H100 上优化 Helion-70B 的 RMSNorm 内核。基线用 256 线程的 block，吞吐只有峰值的 30%。工程师把 block 改成 512 线程，按“并行度更高”的直觉期待变快，结果吞吐又跌了 15%。
+
+Nsight Compute 给出两条线索：新版本每线程用了 72 个寄存器，每个 SM 只能驻留 1 个 block，理论占用率跌到 25%；同时 `long scoreboard` 停顿占了 62% 的 warp 周期。旧版本每线程 40 个寄存器，256 线程的 block 需要 10,240 个寄存器，一个 SM 可以放 6 个，共 48 个 warp，占用率 75%。多出来的寄存器把 block 数从 6 压到 1，常驻 warp 不够，HBM 延迟再也藏不住。
+
+<AtomRef id="sys.hw.kernels" /> 的内容正落在这种“配置—资源—延迟”的三角里。要解释它，先把线程到 SM 的路径画出来。
+
+## 从线程到 SM：三级并行
+
+```mermaid
+flowchart LR
+  H["主机 CPU：提交 kernel 启动"] --> G["Grid：一次启动的全部 block"]
+  G --> B["Block：最多 1024 线程，绑定一个 SM"]
+  B --> W["Warp：32 线程，调度单位"]
+  W --> T["Thread：私有寄存器与标量指令"]
+  W --> SM["SM：4 个调度器、张量核、共享内存"]
+  SM --> L2["L2 缓存"]
+  L2 --> HBM["HBM：容量池与高带宽"]
+```
+
+CUDA 的并行单位分三层。**线程**执行标量指令，持有私有寄存器；32 个线程组成一个 **warp**，在同一周期一起取指、各自处理不同数据，这叫 SIMT。分支控制流在 warp 内分叉时，两条路径会被串行执行，所以按 lane 写分支通常得不偿失。多个 warp 组成一个 **block**，一个 block 只能驻留在一个 SM 上，共享该 SM 的寄存器和共享内存；整个 kernel 启动对应一个 **grid**，block 在 SM 间独立调度，彼此不保证执行顺序。
+
+SM 是资源配额与调度的交汇点。以 H100 为例（公开规格）：132 个 SM，每个 SM 有 4 个 warp 调度器、128 个 FP32 核心、4 个张量核、256 KB 寄存器文件（65,536 个 32 位寄存器）、最多 228 KB 共享内存与 L1，最多驻留 64 个 warp（2,048 个线程）。这些上限共同决定一个 block 能放多少个、SM 能同时养多少 warp。
+
+## Warp 调度、占用率与延迟隐藏
+
+warp 调度器每个周期挑一个就绪的 warp 发射指令。一次 HBM 读需要几百个周期，单个 warp 等不起；调度器在等待期间切到其他 warp，用线程级并行把延迟盖住。占用率（occupancy）定义为活跃 warp 数除以 SM 能容纳的最大 warp 数，H100 上分母是 64。
+
+需要多少在途访存才能跑满带宽，可以用 Little 定律估算：
+
+$$ \text{bytes in flight} \approx BW \times L_{\text{mem}} $$
+
+取 $BW = 3.35\ \text{TB/s}$、$L_{\text{mem}} = 300\ \text{ns}$（示意），全卡需要约 1 MB 在途数据，分摊到 132 个 SM 约 7.6 KB。一个 warp 合并访问 32 个 4 字节元素只搬 128 B，所以每 SM 需要约 60 个在途 warp-load，接近 64 个 warp 的上限。流水线式内核之所以“吃占用率”，原因就在这里。
+
+寄存器是占用率最常见的天花板。可用寄存器总量为 65,536 时，每 SM 的 block 数为
+
+$$ \text{blocks/SM} = \min\left(\left\lfloor \frac{65536}{T_{\text{block}} \cdot r_{\text{thread}}} \right\rfloor, \frac{64}{T_{\text{block}}/32}, 32\right) $$
+
+其中 $T_{\text{block}}$ 是 block 线程数，$r_{\text{thread}}$ 是每线程寄存器数。代入 $(256, 40)$ 得 6 个 block、48 个 warp；代入 $(512, 72)$ 只剩 1 个 block、16 个 warp。几行 Python 就能把这个估算复算出来：
+
+```python
+def warps_per_sm(block, regs):
+    by_regs = 65536 // (block * regs)
+    by_threads = 2048 // block
+    blocks = max(0, min(by_regs, by_threads, 32))
+    return blocks, blocks * (block // 32)
+
+print(warps_per_sm(256, 40))  # (6, 48)
+print(warps_per_sm(512, 72))  # (1, 16)
+```
+
+还要区分理论占用率与实测占用率。grid 只有 132 个 block、每 SM 一个、每 block 8 个 warp 时，无论寄存器多宽裕，实测占用率也只有 12.5%：并行度根本不够填充 SM。这种尾效应常被误诊为“内核写得差”。
+
+## Tensor Core：把矩阵乘做成专用通路
+
+SIMT 核心负责逐元素运算与控制流，张量核执行 warp 级的小矩阵乘加。H100 的 BF16 稠密峰值约 989 TFLOPS，FP32 约 67 TFLOPS，差了一个数量级以上（公开规格）。同一份 CUDA 代码不会自动吃到这个差距：数据要先从 HBM 搬进共享内存，再按 tile 装进寄存器 fragment，矩阵指令才能接手；编译器与内核作者要安排异步拷贝与计算重叠，并避免 bank conflict。这就是“访存层次决定张量核能否吃饱”的原因，也解释了为什么 Triton 这类以 tile 为中心的语言会成为手写 CUDA 的常见替代。
+
+## 读懂 Nsight Compute 的执行与内存指标
+
+| 指标 | 回答的问题 | 读法 |
+| --- | --- | --- |
+| Grid / block 尺寸 | 并行度是否铺满 SM | grid 接近 SM 数或更小时先怀疑尾效应 |
+| Registers per thread | 是否压低了驻留 warp 数 | 用上面的公式算 block 上限；关注 local memory 溢出 |
+| Theoretical / Achieved occupancy | 理论资源与实测利用差在哪 | 理论低查寄存器/共享内存；实测低查 grid 与负载不均 |
+| Warp stall reasons | 时间花在等什么 | `long scoreboard` 等 HBM；`short scoreboard` 等共享内存；`barrier` 等同步；`math pipe throttle` 等算力 |
+| Memory throughput 与 L1/L2 命中 | 是否贴近内存带宽上限 | 同时看合并访存比例；命中低、流量大说明复用不足 |
+| Tensor pipe utilization | 矩阵指令是否吃满 | tile 太小、搬运无法重叠时偏低 |
+
+读报告的顺序比看数字本身重要：先用 stall 原因判断是访存受限、延迟受限还是算力受限；再看实际搬运字节数与理论最小字节数的比值，检查合并访存与复用；随后只改一个配置（block 大小、寄存器上限、共享内存），重跑剖面。否则你得到的是噪声。
+
+<Warning title="占用率不是越高越好">
+对 HBM 受限的流式内核，足够的在途 warp 确实是带宽的前提；但对算力受限的 GEMM，低占用率配合高寄存器复用与指令级并行仍能接近峰值。把占用率当 KPI，会诱导你缩小 tile、牺牲复用。寄存器溢出到 local memory 比低占用率更危险：代码照样能跑，访存却被悄悄放大。另一个常见误判是只看 theoretical occupancy——grid 太小的时候，提高理论值没有任何意义。
+</Warning>
+
+## 边界
+
+GPU 的执行模型不是“很多 CPU 核心”：单线程时钟更低，没有复杂分支预测，缓存一致性被削弱，换来的是巨大吞吐与显式管理的片上存储。线程级并行是默认，指令级并行与 warp 级协作要自己设计；warp 内的分支、bank conflict、未合并访存都会把理论上限打折。理解了这些，下一步才能把“容量够不够、带宽被谁吃走”的显存账本记清楚——那正是内存层次与分配器共同决定的事。
+
+<Reflection>
+1. 一个 block 用 128 线程、每线程 96 个寄存器时，每个 SM 能驻留几个 block、多少个 warp？若把 block 改成 64 线程，占用率会变好还是变差，为什么？
+2. 在什么类型的核心里，低占用率仍能接近峰值？请用寄存器和共享内存的作用解释。
+3. 你在 Nsight Compute 里见过哪类 stall 原因？它对应的硬件等待是什么，哪种改动最有针对性？
+</Reflection>
+
+<Exercise title="为一个降速内核写一页剖面解释" level="中级" time="45 分钟">
+选一个你能复跑的内核（如 LayerNorm、softmax 或一个 GEMM 变体），在两种 block 尺寸下各跑一次 Nsight Compute：
+1. 记录寄存器数、共享内存、理论与实测占用率、三类主要 stall 原因；
+2. 用本文公式算出寄存器允许的 block 上限，对比实测值；
+3. 写出一个可证伪的假设（例如“是长记分牌停顿”），给出单变量改动和预期指标变化；
+4. 若吞吐没有改善，说明你的假设错在哪，以及下一个要看的指标。
+</Exercise>
+
+<FurtherReading>
+- [GPU 架构与性能模型](topic:sys.hw.gpu)：SM、内存层次、Tensor Core 与 Roofline。
+- [GPU 编程与算子](topic:sys.hw.kernels)：CUDA/Triton 内核、共享内存与融合。
+- [CUDA C++ Programming Guide](https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html)
+- [NVIDIA Hopper Architecture In-Depth](https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/)
+- [NVIDIA Nsight Compute](https://developer.nvidia.com/nsight-compute)
+</FurtherReading>

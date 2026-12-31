@@ -1,0 +1,122 @@
+---
+title: 算力、带宽与算术强度：系统估算的第一语言
+summary: 把每个算子写成 FLOPs 与字节数，用算术强度和硬件拐点判断它受算力还是带宽约束；这是所有性能估算和优化排序的起点。
+updated: 2026-12-31
+atoms:
+  - sys.hw.measure
+  - sys.hw.gpu
+  - fnd.eng.hpc
+outcomes:
+  - 为一个矩阵乘或注意力步骤写出 FLOPs、字节与算术强度
+  - 根据硬件峰值和带宽判断计算受限或访存受限
+  - 用数量级估算在使用 profiler 前排除不合理的性能假设
+---
+
+<Insight>
+判断一个算子快慢，先别问“它有多少 FLOPs”，而要先问“每个字节支撑了多少 FLOPs”。把计算量、访存字节和硬件拐点放在同一张图上，算力受限与带宽受限的结论往往在打开 profiler 之前就已经清楚；profiler 用来验证，而不是用来猜。
+</Insight>
+
+## 一个不对劲的预期
+
+Helios Lab 的推理团队在 H100 上部署 Helion-8B，有人按 BF16 峰值 989 TFLOPS 估算：每个 token 约 16 GFLOPs，应该只要十几微秒。真实测下来，单流 decode 每个 token 却要数毫秒。差距不是内核写得差，也不是集群有问题：单流 decode 每生成一个 token 都要把约 16 GB 的 BF16 权重从 HBM 读一遍，而 H100 的 HBM 带宽约 3.35 TB/s，仅这一项下界就是约 4.8 ms（示意，未计 KV Cache 与运行时开销）。
+
+同一块 GPU，做大矩阵乘时能接近算力峰值，做单条 decode 时却只能用到峰值的百分之几。这不是实现缺陷，而是算子的**算术强度**不同。系统估算的第一课，就是把每段计算同时写成两个账本：FLOPs 账和字节账。
+
+## 把算子写成 FLOPs 与字节
+
+把算术强度定义为每读写一个字节所完成的浮点运算数，单位是 FLOPs/byte：
+
+$$ I=\frac{\text{FLOPs}}{\text{Bytes}} $$
+
+对矩阵乘 $C=AB$，$A$ 为 $M\times K$，$B$ 为 $K\times N$，乘与加各算一次浮点运算，所以
+
+$$ \text{FLOPs}=2MNK $$
+
+若 $A$、$B$、$C$ 都以 2 字节（BF16）读写，必要的字节数为
+
+$$ \text{Bytes}=2(MK+KN+MN) $$
+
+于是
+
+$$ I=\frac{MNK}{MK+KN+MN} $$
+
+当 $M=N=K=4096$ 时，$I\approx4096/3\approx1365$ FLOPs/byte。若 $M=1$，即一次 GEMV，则 $I\approx1$。同一个矩阵，只是把批量从 1 加到 4096，算术强度就变了三个数量级；所以算术强度不是算子的固定标签，它随批量、序列长度和复用方式变化。
+
+| 计算 | 形状 | FLOPs | 必要字节（BF16） | 算术强度 |
+| --- | --- | ---: | ---: | ---: |
+| GEMV | 1×4096×4096 | 33.6 MFLOPs | 33.6 MB | 约 1 |
+| 中小批量 GEMM | 256×4096×4096 | 8.59 GFLOPs | 37.8 MB | 约 228 |
+| 方阵 GEMM | 4096×4096×4096 | 137.4 GFLOPs | 100.7 MB | 约 1365 |
+
+注意力 decode 也能写成同样的账。单层、已缓存 $s$ 个 token、查询头数 $n_q$、KV 头数 $n_{kv}$、头维度 $d_h$，BF16 下计算 $QK^{T}$ 与加权求和约需 $4 s n_q d_h$ FLOPs，读取 K 与 V 需要 $4 s n_{kv} d_h$ 字节，因此
+
+$$ I_{\text{attn}}=\frac{n_q}{n_{kv}} $$
+
+标准多头注意力（MHA）里 $I\approx1$，8:1 的 GQA 也只把算术强度提到约 8。它仍然远低于 H100 的算力拐点，这解释了为什么长上下文 decode 格外容易被 KV 读取拖慢。
+
+## 拐点：算力受限还是带宽受限
+
+任何一段计算的时间都有一个理想下界：
+
+$$ T_{\min}=\max\left(\frac{\text{FLOPs}}{P_{\text{peak}}},\ \frac{\text{Bytes}}{BW}\right) $$
+
+两条约束相等的点就是硬件拐点（ridge point）：
+
+$$ I^{*}=\frac{P_{\text{peak}}}{BW} $$
+
+以 H100 级 GPU 为例，BF16 稠密峰值约 989 TFLOPS、HBM3 带宽约 3.35 TB/s，$I^{*}\approx295$ FLOPs/byte（示意，按公开规格计算）。当 $I$ 低于 295 时，带宽项决定下界，减少 FLOPs 通常不会缩短时间，应该减少字节：量化权重与 KV、融合内核以减少中间写回、提高数据复用、增大批量。当 $I$ 高于 295 时，算力项占主导，继续抠访存收益有限，应该提升 Tensor Core 利用率、减少重算，或者换用吞吐更高的精度路径。
+
+这个结论有明确的适用边界：roofline 只给出理想下界，它假设峰值算力与峰值带宽可以同时达到，忽略了缓存未命中、指令发射、依赖链、内核启动与占据率。真实的算子时间只会比 $T_{\min}$ 更大。它的价值在于排除不合理的假设和排序优化方向，而不是当作性能预测器。
+
+## 用批量看懂 decode 与 prefill
+
+<Example title="Helion-8B 的批量拐点（示意算例）">
+
+设模型有 8B 参数，BF16 权重共约 16 GB，上下文很短，先忽略 KV 与激活，只看权重读取的上界：批量 $B$ 个 token 共享一次权重读取，算术强度近似为 $I\approx B$。
+
+- $B=1$：访存下界 $16\,\text{GB}/3.35\,\text{TB/s}\approx4.8$ ms，计算下界 $16\,\text{GFLOPs}/989\,\text{TFLOPS}\approx0.016$ ms，完全访存受限。
+- $B=256$：FLOPs 约 $4.1$ TFLOPs，计算下界约 4.1 ms；访存下界仍约 4.8 ms，接近拐点。
+- $B=512$：计算下界约 8.3 ms，超过访存下界，转为算力受限。
+
+这解释了为什么连续批处理能把 decode 吞吐拉高，也解释了它的尽头：批量继续增大，时间不再由权重读取决定，而由 Tensor Core 吞吐、KV 读取与显存容量决定。真实服务还要加上随上下文长度增长的 KV 读取，拐点会向更小的批量移动。
+
+</Example>
+
+## 优化排序：先改哪一侧
+
+| 证据或手段 | 带宽受限时的含义 | 算力受限时的含义 |
+| --- | --- | --- |
+| 时间下界由谁决定 | $\text{Bytes}/BW$ | $\text{FLOPs}/P_{\text{peak}}$ |
+| 提高批量 | 摊薄权重，吞吐近似线性上升直到拐点或容量上限 | 收益很快饱和，并可能推高延迟与显存 |
+| 降低精度 | 直接减少权重与 KV 字节，通常有效 | 只有切到更高吞吐的 Tensor Core 路径才有明显收益 |
+| 融合算子 | 减少中间张量写回，收益明显 | 减少访存，收益有限 |
+| 典型负载 | 单流 decode、GEMV、归一化、KV 读写 | 大 GEMM prefill、大批量训练步 |
+
+<Warning title="算术强度的四个误用">
+1. **拿稀疏或低精度峰值算拐点。** H100 的 BF16 稠密峰值约 989 TFLOPS，稀疏标称约 1,979 TFLOPS；用错口径会把拐点高估一倍，从而把带宽受限误判成算力受限。
+2. **只算读、不算写。** GEMM 输出、KV 写入、中间张量写回都占字节；只统计输入会高估算术强度。
+3. **用整卡峰值预测单个内核。** 小矩阵、低占据率与依赖链会让算力利用率远低于峰值；roofline 给的是下界，不是实测值。
+4. **忽略批量与上下文的改变。** 把某次测量得到的“访存受限”当成算子永久属性；批量、序列长度、GQA 比例一变，瓶颈就可能换边。
+</Warning>
+
+<Reflection>
+1. 一个 8192×8192 的 BF16 方阵乘，算术强度是多少？按 H100 的 $I^{*}\approx295$ 判断，它更接近哪一侧？
+2. 为什么单流 decode 即使内核完美，也只能跑到百来 tok/s 的量级？把批量加到 256 之后，瓶颈会怎样移动？
+3. 如果一个算子的 $I=50$，团队花了两周把 FLOPs 降低 20%，步时间却几乎不变，最可能的原因是什么？下一步该先改什么？
+</Reflection>
+
+<Exercise title="给三个算子写账本" level="入门" time="30 分钟">
+沿用本文的 H100 示意参数（BF16 峰值 989 TFLOPS，带宽 3.35 TB/s），对以下三个算子分别写出 FLOPs、必要字节、算术强度、理想时间下界与瓶颈类型：
+1. GEMV：$M=1$、$K=N=8192$；
+2. GEMM：$M=256$、$K=N=8192$；
+3. 单层 decode 注意力：$n_q=32$、$n_{kv}=8$、$d_h=128$、$s=8192$。
+然后用 15 行以内 Python 复算表格，并说明你的估算忽略了哪些真实开销。
+</Exercise>
+
+<FurtherReading>
+- [GPU 架构与性能模型](topic:sys.hw.gpu)：SM、显存层次、Tensor Core 与 roofline。
+- [性能剖析、基准与能耗](topic:sys.hw.measure)：Nsight、MFU 与可复现基准。
+- [吞吐、MFU 与成本](topic:sys.train.efficiency)：MFU、goodput 与训练经济学。
+- [NVIDIA Hopper Tuning Guide](https://docs.nvidia.com/cuda/hopper-tuning-guide/index.html)
+- [Stanford CS336: Language Modeling from Scratch](https://stanford-cs336.github.io/spring2025/)
+</FurtherReading>

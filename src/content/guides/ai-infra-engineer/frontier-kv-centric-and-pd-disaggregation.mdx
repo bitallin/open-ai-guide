@@ -1,0 +1,120 @@
+---
+title: KV 中心化与 PD 分离：缓存成为一等资源
+summary: 长上下文、多轮对话与 Agent 让 KV 容量成为核心瓶颈；前缀缓存、KV 池化、分层存储、PD 分离与缓存感知路由把“KV 放哪”变成调度问题。
+updated: 2026-12-31
+atoms:
+  - sys.inf.kv
+  - sys.inf.kvcache
+  - sys.inf.distributed
+  - sys.inf.serving
+  - sys.inf.reliability
+outcomes:
+  - 解释 KV 中心化架构的组件与数据流
+  - 判断 PD 分离的收益条件与网络前提
+  - 分析缓存路由对命中率、尾延迟与隔离的影响
+---
+
+<Insight>
+当上下文从 4k 涨到 64k、会话从单轮变成多轮 Agent，KV 的容量和搬运时间开始超过算力成为主瓶颈。KV 中心化不是“加一块缓存”，而是把 KV 当作有归属、可搬运、可复用的一等资源：谁来算 prefill、KV 放在哪一层、请求路由到哪个持有前缀的实例，都变成调度决策。PD 分离把两者拆到不同资源池，收益来自解耦负载，但前提是 KV 传输和网络延迟足够低，否则省下的算力会被搬运吃掉。
+</Insight>
+
+## 一个 32k 上下文的 Agent 会话
+
+Gate 上线多轮代码助手后，Helion-70B 出现一种反常现象：GPU 算力利用率只有 55%，TTFT 的 P99 却超过 8 秒，第二轮后的 TPOT 也翻倍。拆账后发现两个原因。其一，每个会话每轮都带约 32k 历史，prefill 计算量约 $2Ns$，且与 decode 抢同一张卡，prefill 一进来 decode 就排队。其二，系统提示词与代码摘要在大量会话中重复，却没有前缀复用，被反复 prefill、反复占 KV。算力没满载，不代表工作没浪费。
+
+## 以 KV 为中心的架构：五个部件与一条数据流
+
+把 KV 当作一等资源后，服务拆成职责明确的几层：
+
+```mermaid
+flowchart LR
+    C[Client] --> R[Cache-aware Router]
+    R --> P[Prefill Pool]
+    P -->|write KV| KP[(KV Pool and Store)]
+    KP -->|read KV| D[Decode Pool]
+    R -.hit ratio.-> KP
+    P --> H[Host DRAM and NVMe Tier]
+    D --> H
+    KP --> M[Metrics and Admission]
+```
+
+- **Prefill 池**：算力密集，按 prompt 长度与缓存命中调度；前缀命中时只算新增 token。
+- **Decode 池**：带宽与 KV 容量密集，追求稳定 TPOT；从 KV 池加载状态后持续生成。
+- **KV 池/存储**：按前缀树组织块，记录归属、引用计数与层级；可驻留 HBM、主机内存或 NVMe，也可跨实例共享（Mooncake、SGLang HiCache）。
+- **缓存感知路由**：优先把请求送到已持有匹配前缀的实例，命中则跳过或缩短 prefill。
+- **准入与观测**：KV 容量、命中率、搬运耗时、抢占率与 TTFT/TPOT 同屏，才能归因。
+
+数据流的关键是“KV 写一次、读多次”。共享带来复用，也带来一致性与隔离：模型更新后旧前缀必须失效，分叉会话要写时复制，租户不能因前缀哈希碰撞读到彼此的 KV。
+
+## PD 分离：收益条件与网络前提
+
+PD 分离把 prefill 与 decode 放到不同 GPU 池，两类负载不再互相干扰：prefill 的突发长请求不会拉高 decode 的 TPOT，decode 也不必为 prefill 预留大块激活显存。收益通常表现为 goodput 提升，而非单请求延迟下降。但它引入一次 KV 传输：一个 8k 上下文、70B 级 GQA 模型（$L=80$，$n_{kv}=8$，$d_h=128$，BF16）的 KV 大小是
+
+$$ M_{KV} = 2 L s n_{kv} d_h \cdot 2\ \text{bytes} = 2\times80\times8192\times8\times128\times2 \approx 2.5\ \text{GiB} $$
+
+若两池之间只有 100 Gbps 有效带宽（约 12.5 GB/s），纯传输就要约 0.2 秒；再叠加建链与调度延迟，很容易超过一次 8k prefill 的计算时间。因此 PD 分离的收益条件是：**prefill 与 decode 的干扰损失大于 KV 搬运成本**。长上下文、高并发、prefill/decode 比例波动的负载最容易满足；短请求、低并发或跨机带宽不足时分离可能更慢。实践中常把两池放在同一 NVLink/InfiniBand 域内，或按比例弹性配池。
+
+<Disclosure title="展开：PD 分离的收支平衡怎么算" hint="最小算例">
+设单卡每秒可处理 $R_p$ 个 prefill token 或 $R_d$ 个 decode token。混合部署时二者共享一卡，prefill 突发会让 decode 的 TPOT 抖动；分离后各自有 $G_p$、$G_d$ 张卡，但请求多出搬运时间 $t_{kv}$ 和排队。令单位时间内的 prefill 总 token 数为 $\lambda s$、decode 总 token 数为 $\lambda o$（$o$ 为输出长度），分离不亏的条件近似是
+
+$$ \frac{\lambda s}{G_p R_p} + t_{kv} \le \frac{\lambda s + \lambda o}{G R_{\text{mix}}} $$
+
+左侧是分离后的端到端时间，右侧是混合部署在同等总卡数 $G$ 下的时间。当 $o$ 小（输出短）、$s$ 大（输入长）时左侧被 $t_{kv}$ 主导，分离容易亏损；当 $o$ 大、并发高、混合部署下 prefill 频繁打断 decode 时，右侧的干扰项会显著变大，分离才有明确收益。$t_{kv}$ 正比于 $s$，超长上下文需 KV 分层与就近传输配合。
+</Disclosure>
+
+## 缓存路由：命中率、尾延迟与隔离
+
+缓存感知路由的目标不是平均延迟，而是“命中前缀的请求得到低 TTFT，未命中的请求不被打到过载实例”。设路由把比例为 $h$ 的请求命中到持有前缀的实例，命中请求的 prefill 成本降为 $(1-\alpha)$，其中 $\alpha$ 为可复用比例；但热门前缀被大量共享时，承载它的实例会同时成为 KV 与算力热点。路由要在三件事之间取舍：
+
+1. **命中率**：前缀树匹配是精确前缀，路由要先查 KV 索引再选实例；索引过期会导致“以为命中、实际重算”。
+2. **负载均衡**：纯按命中路由会让热点实例过载、冷实例闲置；常见做法是给命中收益设上限，超过负载阈值后改为复制前缀。
+3. **尾延迟与隔离**：长会话持续占用 KV，与短请求混跑会拖长后者的 TTFT；按租户或会话类型做配额、把长会话隔离到专门池，是公平性的必要代价。
+
+<Compare caption="前缀复用的两种失败">
+<CompareSide title="命中率看起来很高，但 TTFT 没降">
+索引记录的前缀与实际 KV 池不一致：模型更新后旧前缀未失效、块被驱逐但索引未同步、或实例只缓存了前半段。请求跳到“命中”实例仍要重算，甚至比去空闲实例更慢。
+</CompareSide>
+<CompareSide title="命中率很低，因为路由按负载均衡">
+网关只按最少连接或最低利用率选实例，不考虑前缀归属；每个实例各有一份局部缓存，命中率被实例数切成 $1/R$。需要路由与共享 KV 索引联动，或把热门前缀复制多份。
+</CompareSide>
+</Compare>
+
+## 成熟度与观察信号
+
+<Note title="成熟度分层">
+- **主流**：分页/前缀缓存（PagedAttention、RadixAttention）、连续批处理与按块管理，已是 2024–2025 年推理引擎标配。
+- **试点到主流**：PD 分离在 vLLM、SGLang 已有官方特性与 2025 年规模化部署报告；是否采用取决于上下文长度与网络域。
+- **试点**：跨实例 KV 池与分层存储（Mooncake、SGLang HiCache）在多会话场景验证；缓存感知路由 2025 年出现独立组件，生产证据仍在积累。
+- **观察项**：KV 量化与分层结合、跨租户前缀共享、按 KV 生命周期自动扩缩容。
+</Note>
+
+公开材料多来自论文、引擎文档与厂商博客，缺少统一负载下的横向对照；命中率、TTFT 与成本之间的因果，需要用固定请求分布和单变量实验验证。开放问题：前缀索引与驱逐策略如何保持一致、跨机 KV 传输的带宽与延迟门槛、共享前缀下的租户隔离。观察信号：引擎是否把 KV 池做成独立组件、路由是否暴露前缀命中指标、报告是否同时给出命中率、P99 与带宽配额。
+
+<Warning title="KV 中心化的四个现实风险">
+1. **把 KV 池当无限缓存**：池容量再大也有热 KV 读取带宽的物理上限；正在 decode 的块放到远端会每步跨网读，TPOT 直接崩坏。
+2. **路由只看命中率**：热门前缀会把流量集中到少数实例，命中率升但尾延迟恶化；必须同时看热点实例的队列深度。
+3. **PD 分离不留回退**：两池比例按理想负载配，突发长 prompt 时 prefill 排队、decode 闲置；要有伸缩或回退混合模式的开关。
+4. **忽略模型更新与租户隔离**：旧前缀未失效会返回错误上下文，跨租户命中会泄露数据；前缀键必须包含模型版本、租户与权限域，并支持失效。
+</Warning>
+
+<Reflection>
+1. 一条 16k 请求的 KV 有多大？在 200 Gbps 与 25 Gbps 链路上各需传输多久？这如何影响 PD 分离的部署位置？
+2. 前缀命中率从 30% 提到 60%，TTFT 与 GPU 利用率会怎么变？有没有可能因为路由热点导致 P99 变差？
+3. 你的服务里，模型更新后如何让旧 KV 前缀失效？如果做不到，会发生什么？
+</Reflection>
+
+<Exercise title="为 Gate 设计一版 KV 中心化方案" level="高级" time="60 分钟">
+给定：Helion-70B，$L=80$，$n_{kv}=8$，$d_h=128$，BF16 KV；平均输入 16k（其中 60% 为可复用系统前缀），平均输出 512；目标 TTFT P95 小于 2 秒，TPOT P95 小于 50 毫秒。
+1. 计算每条请求的 KV 容量与单次传输时间（分别按 25、100、200 Gbps）。
+2. 判断是否值得引入 PD 分离，给出你的前提假设与保底方案。
+3. 设计缓存感知路由：命中判定需要哪些元数据，如何处理热点与租户隔离？
+4. 列出上线后必须监控的 5 个指标和两个告警阈值。
+</Exercise>
+
+<FurtherReading>
+- [KV Cache 与自回归解码](topic:sys.inf.kv)：KV 容量、分页与前缀复用基础。
+- [分布式推理与分离部署](topic:sys.inf.distributed)：PD 分离、KV 传输与路由。
+- [Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving](https://arxiv.org/abs/2407.00079)
+- [DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving](https://arxiv.org/abs/2401.09670)
+- [SGLang HiCache System Design and Optimization](https://docs.sglang.io/docs/advanced_features/hicache_design)
+</FurtherReading>

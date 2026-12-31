@@ -1,0 +1,128 @@
+---
+title: 性能剖析、基准与能耗
+summary: profiler 只能告诉你时间花在哪里，不能自动告诉你为什么；可复现 benchmark、关键路径分析与功率/能耗计量才能把观测变成结论。
+updated: 2026-12-31
+atoms:
+  - sys.hw.measure
+  - fnd.eng.hpc
+outcomes:
+  - 设计覆盖延迟、吞吐与能耗的可复现 benchmark
+  - 用 trace 与计数器区分计算、访存、通信与启动开销
+  - 把功率、频率与冷却约束纳入性能分析
+---
+
+<Insight>
+Profiler 只回答“时间花在哪里”，不回答“为什么”。可信的性能结论需要三层证据：trace 看时间线，计数器看瓶颈指标，对照实验排除其他变量；而功率、频率与冷却约束决定了同一段代码在不同机器上能否复现同样的数字。
+</Insight>
+
+## 一次“变慢 18%”的误判
+
+Helios-1 例行更换机柜后，Pulse 显示某 64 卡作业的 step 时间比上周高 18%。值班工程师抓了一条 Nsight Systems trace，发现 attention 内核从 1.2 ms 变成 1.9 ms，于是判断“内核回归”，准备回滚驱动。回滚前有人加了一步：在同一节点跑固定 microbenchmark，并记录 SM 时钟与功耗，发现该节点有 3 张卡风扇转速异常，SM 时钟从约 1.98 GHz 降到 1.6 GHz，功耗贴着上限。换卡并恢复风道后，step 时间回到基线。
+
+内核没有变，变的是它的运行环境。性能剖析如果只停在“哪个内核慢”，很容易把硬件、散热或降频问题误判成软件回归。
+
+## 三种工具，三种问题
+
+| 工具/方法 | 回答的问题 | 看不到什么 | 典型用法 |
+| --- | --- | --- | --- |
+| Nsight Systems（nsys） | kernel、memcpy、NCCL、CPU 空白在时间线上如何排列 | 单个 kernel 内部的停顿原因 | 找 gap、重叠失败、启动开销、通信占比 |
+| Nsight Compute（ncu） | 单 kernel 的 SOL、DRAM/L2 吞吐、occupancy、warp stall | 端到端时间与多 kernel 交互 | 判断计算/访存受限、访存合并、占用率 |
+| microbenchmark | 固定形状下的可达带宽与算力上界 | 真实负载的混合行为 | 建立基线与上界，验证 profiler 假设 |
+| 对照实验（A/B） | 改动是否真的带来因果收益 | 未控制的变量 | 固定版本、数据、时钟，只动一个变量 |
+
+Nsight Compute 会重放 kernel 多次以采集计数器，测到的是隔离后的内核时间；它还会改变缓存状态、串行化其他工作。不要把 ncu 报告的单 kernel 时间直接乘次数当成端到端时间；端到端要用 nsys 时间线或 CUDA Event 复测。
+
+## 可复现 benchmark 要固定什么
+
+| 维度 | 必须记录 | 常见错误 |
+| --- | --- | --- |
+| 硬件 | GPU 型号、SM 时钟或锁频、功耗上限、ECC、MIG、NUMA | 不锁频、不记温度 |
+| 软件 | 驱动、CUDA、cuDNN、NCCL、框架版本与 commit | 只记框架版本 |
+| 负载 | 形状、batch、序列长度、精度、输入分布、warmup | 把冷启动当稳态 |
+| 指标 | 中位数、P90/P99、吞吐、能耗 | 只报最好一次 |
+| 环境 | 邻作业、网络拥塞、机柜温度 | 把共享集群当独占 |
+
+一个最小的时间测量骨架如下。先热身让时钟与内存分配器进入稳态，再用 CUDA Event 记录 GPU 时间，报中位数与 P90，而不是单次最好值：
+
+```python
+import statistics
+import torch
+
+def bench(fn, warmup=10, iters=50):
+    for _ in range(warmup):
+        fn()
+    torch.cuda.synchronize()
+    times = []
+    for _ in range(iters):
+        start = torch.cuda.Event(enable_timing=True)
+        end = torch.cuda.Event(enable_timing=True)
+        start.record()
+        fn()
+        end.record()
+        end.synchronize()
+        times.append(start.elapsed_time(end))
+    times.sort()
+    return {"p50": statistics.median(times), "p90": times[int(0.9 * iters)]}
+```
+
+比较两个实现时，交替运行 A 与 B（A、B、A、B 各若干轮），而不是先跑完 A 再跑完 B，可以抵消集群随时间漂移的影响。需要更稳的时钟时，在权限允许下用 `nvidia-smi -lgc` 锁定频率，并记录功耗上限 `-pl`；结果里写清是否锁频、是否开启 MIG、是否与其他作业共享节点。Crucible 的回归门禁应把 commit、驱动版本、GPU 时钟与基准配置一起入库，否则同一份结果换个人就复现不了。
+
+## 把 trace 拆成四类时间
+
+对一条 step 的 trace，先按类别累加时间：计算内核、访存拷贝（H2D/D2D）、通信内核（如 NCCL 的 AllReduce）、以及内核之间的空白。空白可能来自 Python 调度、kernel launch、同步、分配器或 CPU 上的数据准备。每类时间除以 step 总能得到占比，最大的那一类就是下一个调查对象。
+
+一个示意分解：step 3.2 秒，其中计算内核 2.1 秒、NCCL 0.6 秒、memcpy 0.05 秒、空白 0.45 秒。空白占 14%，约 0.45 秒，若每步有 200 次小 kernel launch，每次 2–5 $\mu$s 就是 0.4–1.0 ms 量级，数量上对得上；此时应该先看 CPU 端调用栈、分配器与同步点，而不是继续优化 attention 内核。
+
+进入单个内核后，ncu 的 SpeedOfLight 先给两个比例：SM 吞吐与 Memory 吞吐，据此判断它更接近计算受限还是访存受限。再看 Achieved Occupancy 与 Theoretical Occupancy 的差距；最后看 warp stall 的主因——long scoreboard 表示等 HBM，barrier 表示等同步，wait 表示依赖链。把这几项和源码里的访存模式对照，才谈得上“为什么”。
+
+## 功率、频率与能耗账本
+
+能耗是功率对时间的积分。机柜与园区的口径通常写成：
+
+$$ E = P_{\text{facility}} \times t,\qquad P_{\text{facility}} = P_{\text{IT}} \times \text{PUE},\qquad E_{\text{token}} = \frac{P_{\text{GPU}} \times \text{PUE}}{\Theta} $$
+
+其中 $\Theta$ 是吞吐（tokens/s）。Helios-1 的算例（示意）：1,024 张 H100 每卡功耗上限 700 W，GPU 合计 716.8 kW；加上 CPU、内存、网卡与风扇，IT 功率按 1.3 倍估算约 932 kW；PUE 取 1.2，园区功率约 1.12 MW。满载运行 30 天、平均负载率 70%，耗电 $1.12 \times 720 \times 0.7 \approx 564$ MWh；按 0.6 元/kWh 计约 34 万元。这是电费下界，不含折旧、租金与网络。
+
+推理侧更容易算到每 token：一张 700 W 的 H100 若单卡吞吐 2,000 tokens/s，则 $700/2000 = 0.35$ J/token；乘 PUE 1.2 得 0.42 J/token，1 kWh（3.6 MJ）约可生成 857 万个 token。这个数字会随 batch、序列长度与精度大幅变化，适合用来比较部署方案，不适合当对外承诺。
+
+采样口径要写清楚。NVML 的 `power.draw` 通常以 100 ms 到 1 s 采样一次，机柜 PDU 的粒度与口径又不同；短时峰值会被平均掉。报告里同时给平均功率与 P95，并让功率、温度、SM 时钟与 step 时间使用同一时间轴，才能判断“慢”是否来自降频：
+
+```bash
+nvidia-smi --query-gpu=index,power.draw,clocks.sm,temperature.gpu \
+  --format=csv -l 1
+```
+
+GPU 频率由功耗上限与温度共同决定，大致有 $P \propto f V^2$ 的关系：功耗封顶后继续加负载，频率只会往下掉。做性能对比时，先确认两组实验的时钟与温度区间一致；做容量规划时，按功率上限而不是平均功耗留出供电与冷却余量。
+
+## 边界与误区
+
+<Warning title="性能结论的四个陷阱">
+1. **用单 kernel 时间替代端到端。** ncu 重放后的时间不含多 kernel 交互、分配与同步；端到端必须用 nsys 或 CUDA Event 复测。
+2. **benchmark 不热身、不锁频、只跑一次。** 冷启动、时钟爬升与共享集群抖动足以制造 10–20% 的假差异。
+3. **把降频当软件回归。** 先看时钟、温度与功耗曲线，再决定是否回滚；否则会在错误的版本上反复横跳。
+4. **只看平均功率。** 峰值功率决定供电与冷却设计，平均功率掩盖瞬态；PUE 也不是常数，随负载、季节与机房而变化。
+</Warning>
+
+可观测性给出的是“现在发生了什么”；要让同样的内核在不同机器上稳定复现，需要理解内核如何映射到线程、warp 与片上存储——那是 CUDA 与 Triton 的地盘。
+
+<Reflection>
+1. 你的 benchmark 报告里，哪几项是“环境”而不是“代码”？如果没有记录时钟和邻作业，哪些结论可能是假差异？
+2. 一条 trace 里 30% 的时间是空白，你会如何区分 kernel launch、Python 调度、同步等待与数据加载？
+3. 为什么 ncu 的 “DRAM throughput 35%” 不能直接推出“把块调大就好”？还需要看哪两个指标？
+</Reflection>
+
+<Exercise title="为一次 decode 性能回归设计排查" level="中级" time="40 分钟">
+某 Helion-70B 解码服务在升级驱动后 TPOT 从 45 ms 升到 58 ms，TTFT 基本不变。
+1. 列出你会固定的五个 benchmark 条件，以及各自不固定时可能造成的假象；
+2. 设计一条排查路径，区分“内核变慢”“时钟/功耗下降”“邻作业干扰”“KV 缓存命中率变化”；
+3. 给出需要采集的三类数据（trace、计数器、功率/时钟）及每类数据要看的一个关键指标；
+4. 若确认是时钟从 1.8 GHz 降到 1.5 GHz，写出一周内的处置与回归门禁方案。
+</Exercise>
+
+<FurtherReading>
+- [性能剖析、基准与能耗](topic:sys.hw.measure)：Nsight、MFU、功率与基准口径。
+- [GPU 架构与性能模型](topic:sys.hw.gpu)：SM、存储层次与 Roofline。
+- [NVIDIA Nsight Systems](https://developer.nvidia.com/nsight-systems)
+- [NVIDIA Nsight Compute](https://developer.nvidia.com/nsight-compute)
+- [Power Hungry Processing: Watts Driving the Cost of AI Deployment?](https://arxiv.org/abs/2311.16863)
+</FurtherReading>

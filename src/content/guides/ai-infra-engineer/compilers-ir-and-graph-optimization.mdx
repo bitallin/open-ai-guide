@@ -1,0 +1,108 @@
+---
+title: 计算图、IR 与编译器
+summary: 训练与推理框架先构建计算图，再经 IR、算子融合、布局转换与代码生成落到硬件；理解 pass 管线与图切分，才能解释 torch.compile 的收益与回退。
+updated: 2026-12-31
+atoms:
+  - sys.hw.compilers
+  - fnd.dl.pytorch
+outcomes:
+  - 解释计算图、IR 与 lowering 的基本流程
+  - 说出融合、重写、布局转换与图切分优化的作用
+  - 诊断 torch.compile/XLA 动态形状、重编译与回退问题
+---
+
+<Insight>
+编译器把张量程序变成设备代码，收益主要来自三处：把中间结果留在片上、把重复计算消掉、把布局与并行方式匹配硬件。PyTorch 的路径是 Dynamo 捕获 FX 图、AOTAutograd 补齐反向、Inductor 降到 Triton/C++；一旦遇到图断裂、形状变化或后端不支持的算子，编译器回退到 eager，收益随之消失。诊断编译问题，先看捕获到了多少、重编译了几次，再看生成的 kernel。
+</Insight>
+
+## 一次“编译了但没快多少”的训练步
+
+Forge 在 Helion-70B 上开 `torch.compile`，预期是 1.3 倍，实测稳态只有 1.05 倍，且每轮 eval 切换序列长度时停顿两秒。打开日志后看到三件事：训练循环里的 loss 记录调用了 `.item()`，每步都把图断成两段；数据加载器用 Python 列表拼 batch，图里混进一段 eager；eval 序列长度从 4096 变到 8192 时重新编译。三件事都不是编译器“不行”，而是它拿到的图不完整、形状不稳定。
+
+## 从 PyTorch 到设备代码：四层工具链
+
+1. **捕获（TorchDynamo）**：拦截 Python 字节码，把能追踪的张量运算记成 FX 图；遇到不支持的语法、数据相关分支、`.item()` 或第三方 Python 代码，就在断点处回到 eager，这叫 graph break。
+2. **变换（AOTAutograd 与分解）**：把前向图与反向图一起追踪，把原地修改函数化，把高层算子分解成 aten 级算子，并标注需要保存给反向的张量；激活重计算在这个阶段被识别。
+3. **降低（Inductor）**：把 FX 图降到循环级 IR，做调度、融合、内存规划与布局选择，再生成 Triton（GPU）或 C++（CPU）代码；对生成的 kernel 可以做配置搜索。
+4. **缓存与守卫**：为每个形状与属性组合缓存编译结果；运行时用 guard 检查 dtype、device、维数、形状、stride、requires_grad 等，不满足就重编译或回退。
+
+XLA（JAX/TensorFlow）走另一条路：全程序 HLO、静态形状、全局融合与 SPMD 分片都在编译期决定，适合 TPU 这类静态加速器；代价是编译时间长、对动态形状不友好。torch.compile 选择在 Python 运行时内做局部图捕获，保留 eager 语义与动态性，代价是图边界与重编译。
+
+## pass 在做什么：融合、重写、布局与切分
+
+| pass 类别 | 典型动作 | 收益 | 风险与边界 |
+| --- | --- | --- | --- |
+| 代数重写 | 常量折叠、公共子表达式消除、算子分解、`addmm` 合并 | 少算、少发射 | 依赖算子语义，数值可能与 eager 不同 |
+| 算子融合 | 逐元素纵向融合、GEMM epilogue 融合、归约融合 | 省去中间张量读写与启动 | 寄存器与共享内存压力可能降低占用率 |
+| 布局传播 | 为消费者选 stride、channels_last、消除转置 | 合并访存、满足 Tensor Core 对齐 | 边界处的布局转换 kernel 可能抵消收益 |
+| 内存规划 | 缓冲区复用、峰值分析 | 降低显存 | 生命周期判断错误会导致别名 bug |
+| 图切分 | 按设备、后端或图捕获边界切图并插入通信 | 支持多后端与分布式 | 切分点两侧无法跨边界融合 |
+
+融合是最大的一块收益。对一组逐元素操作，eager 每一步都要把整个张量写回 HBM 再读出来；融合后一个 kernel 读一次、写一次。取一个 $8192\times4096$ 的 BF16 激活，大小 64 MiB。5 个逐元素 kernel 各读 64 MiB、写 64 MiB，共 640 MiB；归约那一步再读 64 MiB，合计约 700 MiB。按 3.35 TB/s 计约 0.22 ms。融合成一个 kernel 后是读一次、写一次，共 128 MiB，约 0.04 ms，算子本身快约 5.5 倍。
+
+端到端收益服从阿姆达尔定律：
+
+$$ S_{\text{end}} = \frac{1}{(1-f) + f / S_{\text{local}}} $$
+
+$f$ 是被优化部分占的时间比例。这类融合在 Helion-70B 每层出现一次；若它原本占单层 0.22 ms、80 层共 17.6 ms，而单步 4 s，则 $f \approx 0.0044$，局部快 5.5 倍也只让整步快约 0.4%。内核快几倍与训练快几成是不同的问题：定位瓶颈先看 $f$，再谈局部优化。
+
+## 动态形状、重编译与图断裂
+
+- **守卫与特化**：Dynamo 默认把 Python 值与张量属性当常量特化，形状会变成 guard 里的具体整数，每个新形状触发一次重编译。`torch._dynamo.config.cache_size_limit` 默认是 8，超过后该代码对象直接回退 eager。
+- **动态形状**：`torch.compile(dynamic=True)` 或 `torch._dynamo.mark_dynamic(x, 0)` 让形状变成符号量，减少重编译；但 guard 仍可能按“能否整除 8”等条件特化，符号约束也可能让部分融合无法进行。
+- **图断裂的常见来源**：`.item()`、`.tolist()`、numpy 转换、数据相关 `if`、`print`、未注册的自定义算子、第三方库的 Python 逻辑；`fullgraph=True` 会把断裂变成编译错误，方便开发期暴露问题。
+- **编译时间与缓存**：首次编译通常是秒级；在线服务每个新形状都可能带来一次停顿，要么预热全部形状，要么持久化编译缓存并监控命中率。
+
+最小示例（示意）：
+
+```python
+import torch
+
+def rms_block(x, w):
+    h = x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + 1e-6)
+    return h * w
+
+fn = torch.compile(rms_block, fullgraph=True, dynamic=False)
+x = torch.randn(8192, 4096, device="cuda", dtype=torch.bfloat16)
+w = torch.ones(4096, device="cuda", dtype=torch.bfloat16)
+y = fn(x, w)
+```
+
+诊断时先看 `torch._dynamo.explain` 返回的图数量与断裂原因，再用 `TORCH_LOGS="graph_breaks,recompiles"` 看重编译记录；确认图完整后，才值得去看 Inductor 生成的代码。
+
+<Warning title="编译器的四个误用">
+1. **拿含编译期的数字当稳态收益**：首次调用包含秒级编译；要分开报告编译时间、稳态步时间与重编译次数。
+2. **把 `fullgraph=True` 直接上生产**：图断裂会变成硬错误；生产应允许回退，或先修掉断裂点再逐步收紧。
+3. **把动态形状当万金油**：`dynamic=True` 减少重编译，却可能牺牲特化内核；固定形状的热路径保留特化往往更快，长尾形状再走动态。
+4. **忽略数值与可复现性差异**：融合改变归约顺序，快速数学可能降低精度；回归测试按容差比对，并固定种子与编译配置。
+</Warning>
+
+## 怎么判断“该不该编”
+
+- 计算密集、逐元素链长、形状稳定：编译收益大，融合与去启动开销都能兑现。
+- 大 GEMM 主导、算子数少：收益有限，编译还可能选到不如手写库的配置。
+- 形状频繁变化、控制流依赖数据：先修图断裂或做分桶，否则编译反而增加停顿。
+- 训练与推理侧重点不同：训练看重反向图的融合与重计算；推理 decode 看重 `mode="reduce-overhead"` 的图捕获，prefill 更接近大 GEMM。
+
+编译器能决定在哪融合、生成什么形态的代码，但块大小、warp 数和流水级数这些具体参数从哪里来？这是自动调优要回答的问题。
+
+<Reflection>
+1. 你最近一次看到“开了编译没提速”，图中有多少节点被捕获、断了多少次？如果不知道，怎么查？
+2. 为什么一个逐元素融合能让算子快 5.5 倍，端到端只有 0.4%？把场景换成 decode，$f$ 会变成多少？
+3. 动态形状与特化之间如何取舍？请用“形状分布 + 编译代价”的关系说明。
+</Reflection>
+
+<Exercise title="给一段 PyTorch 代码做编译诊断" level="中级" time="40 分钟">
+1. 写一个含 RMSNorm、残差与 `loss.item()` 记录的训练步，用 `torch._dynamo.explain` 与 `TORCH_LOGS="graph_breaks,recompiles"` 观察图数与断点数；
+2. 修掉 `.item()` 与数据相关分支后复测，比较编译时间与稳态时间；
+3. 构造 4 个不同序列长度，记录重编译次数，再分别试 `dynamic=True` 与分桶；
+4. 写一段结论：哪个改动带来端到端收益，哪个只是把开销挪了位置。
+</Exercise>
+
+<FurtherReading>
+- [计算图与编译器](topic:sys.hw.compilers)
+- [PyTorch 与自动微分](topic:fnd.dl.pytorch)
+- [torch.compile Documentation](https://pytorch.org/docs/stable/torch.compiler.html)
+- [Triton language and compiler documentation](https://triton-lang.org/main/index.html)
+- [PyTorch Autograd Documentation](https://pytorch.org/docs/stable/autograd.html)
+</FurtherReading>

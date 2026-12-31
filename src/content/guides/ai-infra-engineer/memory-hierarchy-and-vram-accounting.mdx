@@ -1,0 +1,107 @@
+---
+title: 内存层次与显存账本
+summary: 显存由参数、梯度、优化器状态、激活、临时缓冲与通信缓冲组成；HBM 容量与带宽、SRAM 复用与显存碎片共同决定可训练规模与速度。
+updated: 2026-12-31
+atoms:
+  - sys.hw.gpu
+  - sys.train.memory
+outcomes:
+  - 逐项列出训练与推理的显存组成并估算总量
+  - 解释寄存器、共享内存、L2 与 HBM 的分工
+  - 识别显存碎片、峰值分配与 OOM 的常见来源
+---
+
+<Insight>
+训练显存不是“参数量乘二字节”，而是参数、梯度、优化器状态、激活、logits、临时缓冲与通信缓冲的总和；推理显存则由权重和随并发增长的 KV Cache 主导。寄存器与共享内存决定内核能复用多少数据，HBM 容量决定能放下多少状态，HBM 带宽决定数据送得多快。账本要按峰值与最坏样本算：OOM 几乎总是峰值问题，而不是平均值问题。
+</Insight>
+
+## 一次“还剩 20 GB”却 OOM 的复盘
+
+Helios Lab 的 Helion-8B 训练在 8 张 80 GB H100 上跑了三周，配置为 BF16 混合精度、ZeRO-2、序列长度 4096，单步显存稳定在约 45 GB。有人把序列长度提到 16384 做长上下文实验，同时在同一进程里打开了评估循环，忘了加 `torch.no_grad()`。第一个评估 step 就 OOM。
+
+`nvidia-smi` 显示占用 77 GB，但 `torch.cuda.memory_allocated()` 只有 50 GB 出头。其中一部分是缓存分配器保留的空闲块，一部分是评估时保留的计算图，还有一部分是没被释放的临时缓冲。要读懂这三个数字的差，得先知道 GPU 的内存层次，再把训练与推理的账逐项列出来。
+
+## 内存层次：寄存器、SRAM、L2 与 HBM
+
+GPU 的存储不是一层，而是从快到慢、从片内到片外的阶梯。以 H100 为例（公开规格，延迟为量级示意）：
+
+| 层级 | 容量 | 延迟量级 | 谁管理 | 职责 |
+| --- | --- | --- | --- | --- |
+| 寄存器 | 每 SM 256 KB（65,536 个 32 位寄存器） | 约 1 周期 | 编译器与线程 | 保存标量与矩阵 fragment，最快 |
+| 共享内存 / L1 | 每 SM 最多 228 KB，可配置分区 | 数十周期 | 程序员显式声明 + 硬件 | GEMM tile 复用、注意力分块、warp 协作 |
+| L2 | 整卡约 50 MB | 约 200 周期 | 硬件 | 跨 SM 复用、缓存权重与激活 |
+| HBM | 80 GB，3.35 TB/s | 约 500 周期 | 全局分配器 | 容量池：参数、激活、KV |
+| 主机内存与 NVMe | 每节点 1–2 TB / 数 TB | 微秒级，经 PCIe | 应用与操作系统 | 检查点、卸载、数据供给 |
+
+关键不是“越大越快”，而是容量与带宽的分工。H100 的 BF16 脊点是 $I^* = P_{\text{peak}}/BW \approx 989/3.35 \approx 295$ FLOPs/byte：算术强度低于它的算子受限于 HBM 带宽，高于它的才可能接近算力峰值。GEMM 通过 tile 把权重与激活反复搬进共享内存和寄存器，把 HBM 流量摊薄；逐元素算子没有复用，算术强度只有几个 FLOPs/byte，天然是访存瓶颈。FlashAttention 用同样的思路避免把 $S \times S$ 注意力矩阵写回 HBM：以 $B=1$、32 头、$S=8192$、BF16 计，单层物化需 $32 \times 8192^2 \times 2 \approx 4.3$ GB，分块放进 SRAM 后这部分显存就不存在了。
+
+## 训练显存账本
+
+训练显存可以分解为
+
+$$ M_{\text{train}} = M_{\text{state}} + M_{\text{act}} + M_{\text{logits}} + M_{\text{buf}} + M_{\text{frag}} $$
+
+模型状态是最大且最确定的一项。BF16 混合精度加 AdamW 时，每个参数对应 BF16 权重 2 字节、BF16 梯度 2 字节、FP32 主权重 4 字节、Adam 一阶与二阶矩各 4 字节，合计 16 字节：
+
+| 状态 | 精度 | 字节/参数 | Helion-8B（$N=8\times10^9$） |
+| --- | --- | ---: | ---: |
+| 权重 | BF16 | 2 | 16 GB |
+| 梯度 | BF16 | 2 | 16 GB |
+| 主权重 | FP32 | 4 | 32 GB |
+| Adam 一阶/二阶矩 | FP32 | 8 | 64 GB |
+| 合计 | — | 16 | 128 GB |
+
+8 张卡放不下 128 GB，因此要切分。设数据并行度为 $d$，ZeRO-2 把梯度与优化器状态按 $d$ 切分、权重保留副本，每卡状态为
+
+$$ M_{\text{state}}(d) = N\left(b_w + \frac{b_g + b_o}{d}\right) $$
+
+其中 $b_w=2$、$b_g=2$、$b_o=12$ 字节。$d=8$ 时每参数字节为 $2+14/8=3.75$，Helion-8B 每卡 30 GB；ZeRO-3 连权重也切分，降为 $16/8=2$ 字节、16 GB。
+
+激活与 logits 随序列长度放大。未开激活重计算时，一个便于心算的口径是
+
+$$ M_{\text{act}} \approx c \cdot L \cdot B \cdot S \cdot h $$
+
+BF16 下 $c$ 约在 10–20 字节之间（随实现与融合变化，取 16 作示意）。Helion-8B 取 $L=32$、$h=4096$、$B=1$：$S=4096$ 时激活约 8.6 GB，$S=8192$ 时 17.2 GB，$S=16384$ 时 34.4 GB。词表 128,000 的 logits 若整块物化，$S=16384$ 时需要 $16384 \times 128000 \times 2 \approx 4.2$ GB；分块交叉熵可以按块计算，不必一次留存。
+
+把 $S=16384$ 的账合起来：ZeRO-2 状态 30 GB，激活 34.4 GB，logits 4.2 GB，通信与临时缓冲按 4–5 GB 估，合计约 73–74 GB。80 GB 卡扣除 CUDA 上下文与 NCCL 后可用约 78–79 GB，于是“平均 50 GB”的配置会在最长样本上撞线。若再用同卡做评估且保留梯度图，余量立即消失。
+
+## 推理账本：权重与 KV Cache
+
+推理省掉了梯度与优化器状态，但多出随上下文与并发线性增长的 KV Cache：
+
+$$ M_{\text{infer}} \approx N b_w + B_{\text{seq}} \cdot 2 L n_{kv} d_h S \cdot b_{kv} + M_{\text{act}} + M_{\text{frag}} $$
+
+Helion-8B 以 BF16 部署，权重 16 GB；取 $L=32$、$n_{kv}=8$、$d_h=128$、$S=8192$、$b_{kv}=2$，单条序列的 KV 为 $2 \times 32 \times 8 \times 128 \times 8192 \times 2 = 1$ GiB，即每 token 约 128 KiB。32 条并发序列要 32 GiB，总占用约 48 GB；64 条就要 64 GiB，加权重超过 80 GB。KV 随并发线性增长，权重不随并发变化，这解释了为什么长上下文服务里显存规划的关键变量是并发与上下文长度，而不是模型大小本身。
+
+<Warning title="让显存账本失真的四个来源">
+1. **把 reserved 当 allocated**：PyTorch 缓存分配器会保留已释放的块，`nvidia-smi` 看到的是 reserved 加上下文。判断真实压力要同时看 `memory_allocated`、`memory_reserved` 与 `max_memory_allocated`；需要时可用 `expandable_segments` 缓解大块碎片。
+2. **按平均长度算激活**：同一 batch 里长短样本混合时，峰值由最长样本决定；不按长度分桶或打包，账本会在长尾样本上失真。评估阶段忘开 `torch.no_grad()` 或使用 `training=True` 的归一化层，也会多出一倍以上的图与激活。
+3. **漏掉临时与通信缓冲**：logits、显式注意力矩阵、优化器 step 的临时张量、NCCL 归约缓冲、流水线并行同时驻留的多个 micro-batch、CUDA Graph 的私有内存池，都属于 $M_{\text{buf}}$；它们的峰值常常不在前向，而在反向结束到优化器更新之间。
+4. **把碎片当异常**：块大小不一致时，释放的 1.9 GB 块满足不了 2 GB 的新请求，总量够也会 OOM。持续 OOM 往往不是总量算错，而是峰值时刻找不到连续的大块；先消除变长与峰值叠加，比反复调小 batch 更有效。
+</Warning>
+
+## 账本怎么变成动作
+
+显存账本的价值在于提前选择代价最小的杠杆：状态不够就切 ZeRO/FSDP 或卸载优化器；激活不够就开重计算、按长度分桶、减小最长序列；logits 不够就分块交叉熵；推理 KV 不够就减少并发、用 GQA、压缩 KV 或做分页管理。每个杠杆都有时间或通信代价，先算清它换来多少 GB，再决定值不值。
+
+<Reflection>
+1. Helion-8B 用 ZeRO-2、$d=8$ 训练，序列长度从 4096 升到 16384 时，哪几项显存各增长了多少？你会先动哪一项？
+2. 为什么寄存器与共享内存的容量没变，一个内核的 HBM 流量却会随 tile 尺寸变化？请用算术强度解释。
+3. 推理时把并发从 32 提到 64，显存增量来自权重还是 KV？若要把并发再翻倍，列出三种办法及各自的质量或吞吐代价。
+</Reflection>
+
+<Exercise title="为 Helion-8B 填一张训练与推理的显存账单" level="中级" time="40 分钟">
+假设 $N=8\times10^9$、$L=32$、$h=4096$、词表 128,000、8 张 80 GB H100，BF16 混合精度 AdamW：
+1. 填出 ZeRO-1、ZeRO-2、ZeRO-3 在 $d=8$ 时每卡的状态显存；
+2. 用 $c=16$ 估算 $B=1$、$S=4096/8192/16384$ 的激活，并加上 logits 与 4 GB 缓冲，判断哪一档开始逼近可用上限；
+3. 推理场景：权重加 32 条并发、每条 8192 token 的 KV 共多少？若并发升到 64，先加卡、减上下文还是换 GQA，各自的代价是什么；
+4. 写出你在 `torch.cuda` 里能拿到的三个显存数字，并解释它们的差。
+</Exercise>
+
+<FurtherReading>
+- [显存管理与重计算](topic:sys.train.memory)：混合精度、激活检查点、卸载与峰值控制。
+- [GPU 架构与性能模型](topic:sys.hw.gpu)：SM、内存层次、Tensor Core 与 Roofline。
+- [ZeRO: Memory Optimizations Toward Training Trillion Parameter Models](https://arxiv.org/abs/1910.02054)
+- [FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness](https://arxiv.org/abs/2205.14135)
+- [PyTorch AMP Documentation](https://pytorch.org/docs/stable/amp.html)
+</FurtherReading>

@@ -1,0 +1,95 @@
+---
+title: KV Cache 生命周期、压缩与分层
+summary: KV 不是静态显存：请求结束、会话超时、抢占与驱逐都要求明确的生命周期策略；量化、压缩、分层存储与卸载把容量和带宽之间的取舍摆上台面。
+updated: 2026-12-31
+atoms:
+  - sys.inf.kvcache
+  - sys.inf.kv
+  - sys.inf.reliability
+outcomes:
+  - 设计 KV 的分配、驻留、驱逐与回收策略
+  - 比较量化、压缩、分层与卸载的收益与损失
+  - 解释长会话与多轮 Agent 的 KV 风险
+---
+
+<Insight>
+KV 不是一次分配完就静止的显存，而是一份有归属、有引用计数、会过期也会被抢占的缓存。请求结束、会话挂起、取消、超时、内存压力与模型更新，都会改变块该留在 HBM、搬到主存、被压缩还是被回收。压缩和分层能扩大可管理的容量，但正在 decode 的请求每生成一个 token 都要读取整段序列的 KV，把热 KV 搬离 HBM 只会把瓶颈从显存带宽换成 PCIe 或网络带宽。
+</Insight>
+
+## 一只没被回收的会话
+
+Helion-8B 的 Gate 上线了多轮 Agent：用户一次会话可以持续半小时，中间穿插工具调用与长思考。两周后，P99 的 TTFT 从 0.8 秒涨到 3 秒多，而 GPU 利用率并没有下降。把 KV 块按归属拆开，值班工程师看到三类“不该在”的占用：40% 的块属于超过 20 分钟没有新消息的会话，15% 属于客户端已断开但取消信号没有传到调度器的请求，还有一部分是并行采样分叉后引用计数没有归零的共享块。块都被 pin 住，新的请求只能排队或触发抢占，抢占后又通过重算把延迟推得更高。
+
+问题不在某个内核，而在生命周期没有人负责：块何时算“活着”，谁有权释放，内存吃紧时先动谁，都没有明确规则。
+
+## 生命周期：五个状态与一条引用链
+
+一个 KV 块从 prefill 写入开始，到被回收结束，期间在不同状态间迁移：
+
+```mermaid
+stateDiagram-v2
+    [*] --> Active: prefill allocates blocks
+    Active --> Shared: prefix hit or fork, refcount up
+    Shared --> Active: copy-on-write on divergence
+    Active --> Idle: request finished or session idle
+    Idle --> Active: cache hit, pin
+    Idle --> [*]: eviction or TTL expiry
+    Active --> Preempted: memory pressure
+    Preempted --> Active: swap-in or recompute
+```
+
+**Active** 是被某个正在运行的请求固定、每一步 decode 都会读取的块；**Shared** 表示同一批物理块被多个逻辑序列引用，典型来源是前缀缓存与并行采样，任何一方要写入都必须先做写时复制；**Idle** 是请求已经结束、但仍留在前缀缓存里等待复用的块；**Preempted** 是显存不足时被换出或标记待重算的块，重新调度时要么从主机内存换入，要么丢掉内容重新 prefill。每个块至少需要三种元数据：归属（请求、会话、租户）、状态、引用计数。释放只发生在引用计数归零且状态允许回收之后，否则会出现“看起来空闲、其实仍被某条序列使用”的悬空引用。
+
+抢占策略要在延迟和带宽之间选：**换出**把块拷到主机内存，恢复快但占用 PCIe 与主存，还要计入后续换入时间；**重算**丢弃块、等调度回来时重做 prefill，省下传输与主存，代价是白算一遍并可能拉长 TTFT。两种方式都应在指标里留下痕迹，否则尾延迟的来源会被误判成模型变慢。
+
+## 压缩：省下的是字节，丢掉的是什么
+
+压缩的收益可以直接换算成容量。设每 token 的 KV 字节数为 $b_{kv}$，把 KV 从 16 位压到 $b$ 位后，占用变为原来的 $b/16$。对 Helion-8B 的 128 KiB/token：
+
+| 精度 | 每 token | 8k 会话 | 相对 BF16 容量 |
+| --- | ---: | ---: | ---: |
+| BF16，16 位 | 128 KiB | 1 GiB | 1 倍 |
+| FP8/INT8，8 位 | 64 KiB | 512 MiB | 2 倍 |
+| INT4，4 位 | 32 KiB | 256 MiB | 4 倍 |
+| 2 位（研究口径） | 16 KiB | 128 MiB | 8 倍 |
+
+数值压缩之外，还有两类常见手段。一类是**量化**：KIVI 对 Key 按通道、对 Value 按 token 做非对称 2 位量化，KVQuant 处理 Key 的通道离群值与不均匀分布；FP8 KV 在部分引擎中已有实现，通常需要专门的注意力内核。另一类是**压缩与稀疏保留**：CacheGen 把 KV 按层打包、编码后传输，适合前缀在实例间搬运；按注意力重要性丢弃部分 token 的做法会直接减少条目数，代价是远距离召回下降。所有方案都要回答两个问题：反量化发生在每一步 decode 的哪里，误差会不会随生成步数累积。
+
+压缩不是无损的。KV 一旦被量化或丢弃，之后每个 decode step 都要基于它计算注意力，早期的小误差会通过 softmax 与后续层放大；长上下文检索、精确数字复述、结构化输出往往比平均困惑度更早暴露问题。敏感层、首个与最后一个块、近期 token 保持较高精度是常见的混合策略，但收益与风险需要按模型和任务实测，不能把某篇论文的 2 位结论当成通用配方。
+
+## 分层与卸载：热在 HBM，冷在别处
+
+显而易见的分层是把 KV 放到 HBM、主机 DRAM、NVMe 甚至远端 KV 池。难点在访问频率。对 8k 上下文的 Helion-8B，一条序列的 KV 是 1 GiB；decode 每生成一个 token，都要把整段 KV 读一遍。HBM 约 3 TB/s 时这一步耗时约 0.33 ms；若 KV 在主机内存、每次经 PCIe（有效带宽按 25 GB/s 示意）读取，单 token 就要约 40 ms，慢两个数量级，而且多个会话会争抢同一条 PCIe。把正在 decode 的热 KV 放到 CPU 或 NVMe，看似省了显存，实际上把服务变成了互联带宽受限。
+
+因此分层适合的是**冷数据**：挂起等用户回复的会话、被抢占而暂时不跑的请求、以及将来可能被复用的前缀缓存。它们只在恢复或命中时搬运一次，成本可以摊薄。仍以 1 GiB 的 8k 前缀为例，经 PCIe 搬一次约 40 ms，经 NVMe（约 7 GB/s）约 150 ms；与之相比，从零重算 8k prefill 的投影计算约 $2 N s = 1.3\times10^{14}$ FLOPs，按有效 400 TFLOP/s 估算超过 0.3 秒，搬运仍可能更划算。这个比较依赖上下文长度、有效算力与链路争用，不能只看单次带宽。SGLang HiCache 描述的就是 GPU—CPU—存储的多级层次，Mooncake 则把 KV 池扩展到多个实例之间，用网络换容量与复用；两者都要求把命中率、搬运耗时与驱逐策略放在同一张账上。
+
+<Warning title="卸载与驱逐的四个真实风险">
+1. **卸载正在 decode 的 KV**：每步全序列读取会被 PCIe 或网络放大，吞吐可能掉一个数量级；只有冷数据或一次性恢复才适合分层。
+2. **TTL 拍得太长或太短**：太长会把显存钉在闲置会话上，太短会让仍在对话的会话反复重算，表现为 TTFT 尖刺与重复 prefill。
+3. **共享块被就地修改**：并行采样、前缀缓存和分叉序列共享物理块，任何写入前必须写时复制并递减/递增引用计数。
+4. **只看总占用不看 pinned**：pinned 与 evictable 混在一起时，占用 80% 可能已经无块可用；要分别监控并告警。
+</Warning>
+
+多轮 Agent 把这些问题放大：会话持续时间长、上下文逐轮增长、工具输出可能一次追加数千 token、空闲时仍占着块、并行采样还会分叉共享。可靠的做法是给每个会话设置明确的最长空闲时间与最大上下文，取消信号从网关一路传到调度器，取消后释放；驱逐策略在共享前缀树上按子树、按引用计数决策，而不是简单对单块做 LRU。容量、命中率、抢占率与各层搬运耗时应该和 TTFT、TPOT 放在同一张面板上，才能区分“容量不够”和“生命周期没收干净”。
+
+<Reflection>
+1. 一个请求被取消后，哪些资源会自动释放，哪些需要显式归还？在你的系统里如何验证没有泄漏？
+2. 为什么 2 位 KV 量化在长上下文任务上的风险通常高于短对话？请从误差累积与注意力分布的角度回答。
+3. 对一条 8k 上下文的热会话，把它换出到主机内存需要多久恢复？这段时间内 TTFT 会怎样变化？
+</Reflection>
+
+<Exercise title="为多轮 Agent 设计 KV 生命周期" level="高级" time="45 分钟">
+假设 80 GB 卡上 Helion-8B 的 KV 池为 60 GiB，流量中有 30% 是平均 6 轮、每轮间隔 2 分钟的多轮会话，其余为一次性问答；8k 会话的 KV 约 1 GiB。
+1. 画出块的分配、共享、挂起、抢占、回收状态图，标出引用计数变化；
+2. 选一个 TTL 与抢占策略，估算需要为挂起会话预留多少 HBM，以及 PCIe 换入换出的额外流量；
+3. 若把挂起会话卸载到 NVMe，估算恢复一条 8k 会话的延迟，并说明何时比重新 prefill 更差；
+4. 列出 5 个监控指标与两条告警规则。
+</Exercise>
+
+<FurtherReading>
+- [KV Cache 压缩、分层与生命周期](topic:sys.inf.kvcache)：压缩、驱逐、分层与隔离的系统视角。
+- [KV Cache 与自回归解码](topic:sys.inf.kv)：先理解页表、块表与解码时读取 KV 的方式。
+- [KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache](https://arxiv.org/abs/2402.02750)
+- [SGLang HiCache System Design and Optimization](https://docs.sglang.io/docs/advanced_features/hicache_design)
+- [Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving](https://arxiv.org/abs/2407.00079)
+</FurtherReading>

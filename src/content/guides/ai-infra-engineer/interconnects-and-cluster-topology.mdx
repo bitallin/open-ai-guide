@@ -1,0 +1,106 @@
+---
+title: 节点内互联与集群拓扑
+summary: NVLink/NVSwitch、PCIe、InfiniBand 与 RoCE 构成多层通信域；拓扑决定哪些通信便宜、哪些昂贵，也决定并行切分与调度放置的边界。
+updated: 2026-12-31
+atoms:
+  - sys.hw.accelerators
+  - fnd.eng.networks
+outcomes:
+  - 说清节点内与节点间互联的带宽、延迟层级
+  - 画出 fat-tree、rail-optimized 等常见集群拓扑
+  - 解释拓扑感知的并行切分与作业放置为何重要
+---
+
+<Insight>
+集群不是一块均匀的算力池，而是按带宽与延迟逐级缩小的通信域：HBM 最宽，NVLink 次之，跨节点 InfiniBand/RoCE 最窄。并行维度只有落在匹配的域里才便宜；作业放置不是调度器的附属功能，而是决定训练吞吐的一等变量。
+</Insight>
+
+## 一次“TP 跨了节点”的慢作业
+
+Helios-1 刚上线时，一个 64 卡 Helion-70B 作业设了 TP=8，按设计每个张量并行组应落在同一台 8 卡服务器内。Atlas 按“先到先得”把这 64 张卡摊到了 8 台机器上，rank 0–7 分属 8 个节点。作业能跑，loss 也正常，但每层的 AllReduce 从 NVLink 掉到了 InfiniBand，step 时间从 1.4 秒涨到 3.1 秒，MFU 从 38% 掉到 17%。
+
+这个故障里没有坏卡，也没有 bug，错的只是“谁和谁挨着”。要讲清它，需要一张带宽阶梯、两种节点间拓扑，以及一条把并行切分映射到物理位置的规则。
+
+## 带宽阶梯：从 HBM 到以太网
+
+GPU 节点能用的通信通道可以排成一张阶梯。下表的带宽取自公开规格的数量级，延迟只作量级示意：
+
+| 通信域 | 每 GPU/端口带宽 | 延迟量级 | 典型通信 |
+| --- | --- | --- | --- |
+| HBM（片内显存） | 3.35–8 TB/s | 数百纳秒 | 读写权重与激活 |
+| NVLink 4 / 5 | 0.9–1.8 TB/s（双向） | 亚微秒到微秒 | TP、EP、机内 AllReduce |
+| PCIe Gen5 x16 | 128 GB/s（双向） | 微秒级 | CPU–GPU、网卡、NVMe |
+| InfiniBand NDR | 50 GB/s 每端口（400 Gb/s） | 数微秒到十微秒 | 跨节点梯度与参数 |
+| RoCEv2 200G / 400G | 25–50 GB/s 每端口 | 数微秒到十微秒 | 跨节点（以太网） |
+
+有两条细节容易被忽略。NVLink 4 的 900 GB/s 是双向合计，而 NCCL 报告的算法带宽通常按单向口径，所以看到“900”和“450”并不矛盾。跨节点链路按端口计：一台只有一张 400G 网卡的 8 卡节点，每卡可分到的跨节点带宽只有约 $50/8 = 6.25$ GB/s，此时 TP 跨节点不是慢一点，而是慢一个数量级。
+
+## 节点内：NVLink、NVSwitch 与 PCIe
+
+常见训练节点是 8 张 GPU。每张卡通过多条 NVLink 连到 NVSwitch，8 张卡之间形成全带宽（full bisection）域，H100/H200 的 NVLink 4 为每 GPU 双向 900 GB/s。Blackwell 的 NVLink 5 把每 GPU 双向带宽提高到 1.8 TB/s；NVL72 进一步把 72 张 GPU 放进同一个 NVLink 域，整柜聚合带宽约 130 TB/s（公开规格，数量级示意）。机内高带宽域因此不再止于 8 卡。
+
+GPU 与 CPU、网卡之间走 PCIe。PCIe 交换机、CPU NUMA 节点与 GPU 的相对位置决定了数据是否绕路：若网卡与 GPU 不在同一个 PCIe 交换机下，GPUDirect RDMA 的流量会经过主机内存，带宽和延迟都变差。数据加载、检查点写入与跨节点通信共用这条路径，排障时要一起看。一个常见误配是“8 卡节点只插 1 张网卡”，或者“GPU 0 与网卡同 NUMA、GPU 4 跨了 socket”，前者限制跨节点带宽，后者让同一次集合通信里有的 rank 快、有的 rank 慢。
+
+## 节点间：fat-tree 与 rail-optimized
+
+fat-tree 用 leaf–spine 分层，任意两个节点之间的路径长度固定，便于做无阻塞（1:1）设计；规模继续变大时再加一层 super-spine，代价是光模块和交换机数量随端口数快速增长。超额订阅比 3:1 表示三个下行端口共享一个上行端口，最坏情况下跨 pod 带宽只有接入带宽的三分之一。对 AllReduce 这种全局同步操作，最慢的那条跨 pod 路径会拖住整个作业。
+
+rail-optimized 更贴近训练负载：每个节点有 8 张网卡，GPU i 只连到第 i 条 rail 的交换机，所有节点的 GPU i 共享同一条 rail。配线整齐、扩展性好，而且 TP 留在机内后，跨节点的 DP AllReduce 可以让 8 张 GPU 各走各的网卡，聚合出 8 倍端口带宽。代价是跨 rail 通信要绕到更高的交换层，且作业的 local rank 必须与 rail 编号对齐；调度器若不理解这一点，pod 顺序一变，rail 上的流量就会错位。
+
+```mermaid
+graph LR
+  A0[节点 0 · GPU 0] --> R0[Rail 0 交换机]
+  B0[节点 1 · GPU 0] --> R0
+  A1[节点 0 · GPU 1] --> R1[Rail 1 交换机]
+  B1[节点 1 · GPU 1] --> R1
+  R0 --> SP[Spine]
+  R1 --> SP
+```
+
+| 维度 | fat-tree | rail-optimized |
+| --- | --- | --- |
+| 结构 | leaf–spine 分层，任意节点对等可达 | 每个 GPU 索引独占一条 rail，rail 内独立组网 |
+| 优点 | 通用，任意通信模式带宽均衡 | 配线简单、易扩展、与 GPU 索引天然对齐 |
+| 代价 | 规模大时交换机与光模块成本高 | 跨 rail 通信要绕行，依赖 rank 映射 |
+| 适用 | 多租户通用集群 | 大规模训练，TP 机内 + DP/PP 跨节点 |
+
+## 把并行切分放到拓扑上
+
+Helios-2 有 8,192 张 GPU、1,024 个节点。一个 4,096 卡作业若取 TP=8、PP=4，则 DP 为 $4096/(8\times 4) = 128$ 个副本，每个副本 32 卡、占 4 个节点。TP 组一旦跨节点，每层 AllReduce 就离开 NVLink；流水线阶段若被放到不同 pod，激活的 P2P 传输要穿过 spine；DP 的 128 个副本则要尽量摊到所有 rail 上，才能用满 8 张网卡。
+
+Atlas 因此至少要拿到四类标签：节点（NVLink 域）、rail、leaf 交换机、pod。放置策略有三条硬约束和一条软约束：一个 TP 组必须落在同一节点；一个流水线副本的 4 个阶段尽量落在同一 leaf 下；整个作业必须成组（gang）调度，不能先给一部分；DP 副本尽量均匀分布在所有 rail 上。4,096 卡作业占 512 个节点、64 个 8 节点 pod，靠零散空闲卡拼凑会在 leaf 层留下碎片，让下一个大作业排不进来。
+
+更隐蔽的是 rank 映射。NCCL 的拓扑探测按 rank 顺序构建环与树；同样的 8 卡 TP，如果 rank 0–7 落在 8 个节点，NCCL 只能把通信修在两层的网络上。调度器要在启动前保证“rank 连续等于物理相邻”，而不是让应用层事后猜。
+
+## 边界与误区
+
+<Warning title="拓扑规划里的四个常见误判">
+1. **把双向带宽当单向用。** NVLink 4 的 900 GB/s 是双向合计；按单向 900 GB/s 估算 AllReduce，会把时间低估一半。
+2. **以为所有 8 卡节点都长一样。** 有无 NVSwitch、几张网卡、网卡与 GPU 的 NUMA 关系，都会让同样的“8 卡”跨节点效率差出数倍。
+3. **只看平均带宽，不看 rank 映射。** 拓扑探测和集合算法都依赖 rank 到物理位置的对应；local rank 与 rail 错位，聚合带宽可能只剩一半。
+4. **把放置只当调度问题。** 放置同时决定故障域、电力与冷却边界，以及后续能否驱逐或缩容；它和并行配置是同一张设计图。
+</Warning>
+
+这些通信域的具体代价，最终要落到集合通信的字节数与时间上：环、树与分层算法如何选，是下一笔要算的账。
+
+<Reflection>
+1. 为什么同样是 TP=8，跨节点与机内的 step 时间可能差一倍以上？用 NVLink 与 InfiniBand 的带宽比说明。
+2. 一个只有一张 400G 网卡的 8 卡节点，跨节点 AllReduce 的每卡带宽上限是多少？要跑满 TP 跨节点，你会先改什么？
+3. rail-optimized 集群里，调度器需要哪些标签才能保证 DP 用满所有 rail？如果缺少 local rank 约束，故障会以什么形式出现？
+</Reflection>
+
+<Exercise title="为 Helios-2 的 4,096 卡作业写放置约束" level="中级" time="30 分钟">
+Helios-2 为 8,192 卡、1,024 个 8 卡节点，采用 rail-optimized 网络，每 GPU 一张 400G 网卡。现在要提交一个 4,096 卡作业，配置为 TP=8、PP=4、DP=128：
+1. 算出每个模型副本占多少节点，作业共占多少节点与 pod（每 pod 8 节点）；
+2. 列出调度器必须检查的四类拓扑标签，以及三条硬约束、一条软约束；
+3. 若集群只剩 600 个节点空闲但分布零散，估算还能否放下该作业，并说明碎片出现在哪一层；
+4. 给出一条监控指标，能在作业运行时发现“某个 TP 组实际跨了节点”。
+</Exercise>
+
+<FurtherReading>
+- [专用加速器与互联](topic:sys.hw.accelerators)：NVLink、InfiniBand、TPU 互联与拓扑。
+- [集合通信与拓扑](topic:sys.train.communication)：环、树、分层算法与慢卡。
+- [NVIDIA NCCL User Guide](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/)
+- [NVIDIA Hopper Architecture In-Depth](https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/)
+- [MegaScale: Scaling Large Language Model Training to More Than 10,000 GPUs](https://arxiv.org/abs/2402.15627)
+</FurtherReading>

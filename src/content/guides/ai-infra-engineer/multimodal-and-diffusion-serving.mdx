@@ -1,0 +1,94 @@
+---
+title: 多模态与扩散推理服务
+summary: 多模态模型有编码器、变长视觉 token 与多阶段流水线；扩散模型有迭代去噪与不同并行形态。它们的服务编排、显存与批处理方式不同于纯文本 LLM。
+updated: 2026-12-31
+atoms:
+  - sys.inf.multimodal
+  - sys.inf.engine
+  - sys.hw.measure
+outcomes:
+  - 描述多模态推理的编码、预填充与解码阶段
+  - 比较扩散服务与自回归服务在批处理上的差异
+  - 为多模态/扩散负载做显存与延迟估算
+---
+
+<Insight>
+多模态与扩散服务不能只用“有多少 token”来排班：多模态请求由编码器、视觉 token 预填充与文本解码三段异构计算组成，扩散请求是固定步数的反复去噪。延迟由最慢的一段决定，显存由变长视觉 token 或 latent 批决定，批处理必须按瓶颈阶段分组，而不是整请求一视同仁。
+</Insight>
+
+## 一个按文本长度打包就失控的批次
+
+Gate 接入了 Vela-V（文档问答）和 Mosaic（图像生成）。Vela-V 的请求带 1 到 8 张图，每张 1024×1024 的图经 16×16 patch 切成 4096 个 patch，再经 2×2 合并成 1024 个视觉 token；文本部分只有 100 到 400 token。调度器沿用文本服务的做法，按文本长度把请求打包，结果同一批里视觉 token 数从 1024 到 8192 不等，最长的那条把整批 prefill 拉到 4 倍时间，GPU 大部分时间在等它。
+
+Mosaic 一侧是另一个故事：1024×1024 图、30 步去噪、CFG 引导系数大于 1 时每步跑两次前向；batch 8 时显存报警，batch 1 时 GPU 利用率很低。两条流量的共同点是，LLM 服务的“token 均匀”假设失效了。
+
+## 多模态请求的三段：编码、预填充、解码
+
+多模态推理可以拆成三段，每段吃不同的资源：
+
+| 阶段 | 计算特征 | 主要成本 | 可变性 |
+| --- | --- | --- | --- |
+| 编码器 | 视觉/音频的卷积或 ViT，计算密集 | 每图一次编码前向 | 图像数量、分辨率 |
+| 预填充 | 视觉 token 与文本 token 一起做注意力 | 二次注意力与 KV 写入 | 视觉 token 数差异大 |
+| 解码 | 自回归生成文本 | 每步读权重与 KV | 输出长度 |
+
+编码器可以独立成池（Encode–Prefill–Decode，EPD 分离）：编码器与语言模型对显存、batch 形状和并行方式的要求不同，把编码集中放在少数 GPU 上，再把 embedding 送到 prefill 池，可以避免编码器拖慢 decode，也能让视觉编码按图批处理。2025 年的 vLLM-Omni 与 SGLang Diffusion 等系统文档开始把多模态与扩散纳入统一的 serving 编排，这属于快速演进的工程实践。
+
+视觉 token 是这条链上的放大器。以 Helion-8B 级多模态模型为例，设 $L=32$、$n_{kv}=8$、$d_h=128$、BF16，每 token KV 为
+
+$$ m_{KV}=2\cdot32\cdot8\cdot128\cdot2=128\ \text{KiB/token} $$
+
+一张图 1024 视觉 token 加 300 文本 token、输出 300 token，合计 1624 token，每请求 KV 约 203 MiB；100 个并发约 19.8 GiB。预填充算力为 $2N(N_v+N_t)$ FLOPs；$N=8\times10^9$、视觉加文本 1324 token 时约 $2.1\times10^{13}$ FLOPs，按有效 300 TFLOP/s 计约 70 ms，而输出 300 token 在每步 12 ms 下约 3.6 s。若把并发提到 100，decode 是否仍受带宽限制、batch 能否撑住 TPOT，会决定真正瓶颈在哪里。
+
+## 扩散服务：固定步数下的另一套批处理
+
+扩散模型的生成过程是 $N_{\text{step}}$ 次迭代去噪，引导系数 $s$ 大于 1 时条件与无条件分支通常拼成一个 batch，每步前向次数为 $n_{\text{cfg}}(s)$（$s$ 大于 1 时为 2，否则为 1）。单张图的延迟近似为
+
+$$ T_{\text{gen}}\approx N_{\text{step}}\cdot n_{\text{cfg}}(s)\cdot t_{\text{step}}(B, N_{\text{lat}}) $$
+
+其中 $N_{\text{lat}}$ 是 latent token 数，$t_{\text{step}}$ 是单步前向时间，随 batch 与 latent 分辨率增长。与自回归 LLM 相比，扩散有三个不同：
+
+| 维度 | 自回归 LLM | 扩散图像/视频 |
+| --- | --- | --- |
+| 批处理单位 | 变长序列，连续批处理 | 固定 latent 尺寸与步数，按步对齐 |
+| 状态占用 | KV 随 $S+O$ 增长 | 每步激活随 $B\cdot N_{\text{lat}}$ 增长，无 KV |
+| 延迟构成 | TTFT 加输出步数乘 TPOT | 步数乘每步时间，加 VAE 解码 |
+| 吞吐旋钮 | batch 与输出长度 | batch、分辨率、步数、CFG |
+| SLO 口径 | TTFT/TPOT 与超时率 | time-to-image 与质量验收 |
+
+以 2B 级 DiT 为例（示意）：$N_{\text{lat}}=4096$、BF16 权重约 4 GiB、batch 1 每 NFE 约 65 ms、batch 8 每 NFE 约 330 ms。batch 8 把 8 张图的总时间从 $8\times30\times2\times65\text{ ms}=31.2$ s 压到 $30\times2\times330\text{ ms}=19.8$ s，吞吐约 1.6 倍，但单张图在 batch 里的等待从 3.9 s 变成 19.8 s。扩散服务的延迟—吞吐取舍比 LLM 更直接：加大 batch 换吞吐，用户等的是整批；按步调度（step-level batching）可以把新请求插入后续步，但要求步数、分辨率与 CFG 组合可对齐。
+
+显存估算同样按项列出：权重 4 GiB；单步激活与注意力临时量用 $B\cdot N_{\text{lat}}\cdot h\cdot 2$ bytes 乘若干缓冲估计。$h=2048$、$B=8$ 时单个 hidden 张量约 128 MiB，乘以 10–20 个同时存活的缓冲就是 1.3–2.5 GiB，再叠加 VAE 解码与工作区；这些必须用实测校准，不能拿文本服务的“每 token 字节数”经验直接套。视频生成还要把帧数乘进 $N_{\text{lat}}$，且帧间去噪会进一步放大激活与注意力成本。
+
+## 工程落点：按阶段分开算，再拼回端到端
+
+多模态与扩散的容量规划可以按四个动作落地。第一，给视觉 token 设预算：限制单请求图片数与分辨率上限，超限时降采样或拒绝，而不是让最长样本决定整批时间。第二，按 token 长度分桶并打包，或使用支持变长序列的打包格式，减少 padding 浪费；同时把编码器与 LLM 分开排队。第三，扩散侧按分辨率、步数、CFG 三个维度分组，组内共享步进，组间不混批；记录 time-to-image 的 P50/P95 与端到端失败率，而不是只看 GPU 利用率。第四，把端到端延迟拆成编码、prefill、decode（或去噪步）上报，一旦某段变慢能直接定位，而不是在总延迟里猜。
+
+<Warning title="多模态与扩散服务的常见误判">
+- **按文本 token 打包多模态请求**：视觉 token 差异可达 8 倍，整批时间由最长样本决定，短请求被白白拖慢。
+- **把视觉 token 当便宜**：视觉 token 进注意力与 KV，既抬高 prefill 的二次成本，也缩短可并发数。
+- **扩散 batch 越大越好**：batch 放大吞吐但按整批交付延迟，不同分辨率和步数混批会浪费计算或无法对齐。
+- **只看 GPU 利用率**：利用率高可能来自 padding 与重复编码；必须同时看每请求阶段耗时、time-to-image 的 P95 与质量指标。
+</Warning>
+
+<Reflection>
+1. 一张 2048×2048 图按 16×16 patch 切分、再 2×2 合并，得到多少视觉 token？对 $L=32$、GQA 8 头、BF16 的模型，它占多少 KV？
+2. 为什么多模态请求按文本长度打包会导致批次效率下降？请给出两种修法。
+3. 扩散服务中 batch 从 1 加到 8，吞吐与单请求延迟各怎么变？哪些负载适合大 batch、哪些不适合？
+</Reflection>
+
+<Exercise title="为 Vela-V 与 Mosaic 做一次容量与延迟估算" level="中级" time="45 分钟">
+Vela-V：平均每请求 4 张 1024×1024 图（每图 1024 视觉 token）、文本 300 token、输出 300 token；模型按 Helion-8B（$L=32$、$n_{kv}=8$、$d_h=128$、BF16）示意；Mosaic：1024×1024、30 步、CFG=2、batch 1 每 NFE 65 ms、batch 8 每 NFE 330 ms：
+1. 计算 Vela-V 单请求的平均视觉与文本 token 数、KV 大小，以及 50 并发时的 KV 总量；
+2. 估算 prefill FLOPs（按 $2N\cdot\text{token}$）与有效算力 300 TFLOP/s 下的 prefill 时间；
+3. 计算 Mosaic 在 batch 1 与 batch 8 下的单图时间与吞吐，说明选择 batch 的依据；
+4. 列出四项必须分别上报的阶段指标，并说明如何设置视觉 token 上限。
+</Exercise>
+
+<FurtherReading>
+- [多模态与扩散推理服务](topic:sys.inf.multimodal)：编码器、EPD 分离与扩散并行缓存。
+- [推理引擎架构](topic:sys.inf.engine)：请求生命周期、调度与后端适配。
+- [Announcing vLLM-Omni](https://blog.vllm.ai/2025/11/30/vllm-omni.html)
+- [SGLang Diffusion](https://lmsys.org/blog/2025-11-07-sglang-diffusion/)
+- [SGLang: Efficient Execution of Structured Language Model Programs](https://arxiv.org/abs/2312.07104)
+</FurtherReading>

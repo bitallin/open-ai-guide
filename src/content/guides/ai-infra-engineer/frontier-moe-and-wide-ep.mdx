@@ -1,0 +1,105 @@
+---
+title: MoE 与 Wide EP：专家并行、All-to-All 与服务
+summary: MoE 用稀疏激活扩大参数，却把通信、负载均衡与显存推成瓶颈；宽专家并行、通信内核与推理 EP 让 MoE 在训练和服务两端都成为独立的系统问题。
+updated: 2026-12-31
+atoms:
+  - sys.train.moe
+  - sys.inf.moe
+  - sys.inf.distributed
+  - sys.hw.accelerators
+outcomes:
+  - 解释 Wide EP 的通信域与负载均衡挑战
+  - 比较训练 EP 与推理 EP 的目标差异
+  - 评估 MoE 服务的容量、延迟与成本
+---
+
+<Insight>
+MoE 把 FLOPs 从总参数里解放出来，却把两件事推到了系统中心：总参数决定的显存与权重读取量，以及每个 token 跨卡路由带来的 All-to-All。Wide EP 把专家分散到更大的通信域，用网络带宽换单卡显存与更大 batch，但通信域一旦跨出机内 NVLink，All-to-All 的带宽、延迟和尾分布就成为决定吞吐的变量；同时，热门专家造成的负载不均会让整个 EP 组被最慢的 rank 拖住。训练 EP 追求吞吐与显存摊平，推理 EP 追求单 token 延迟与容量，两者的最优切分并不相同。
+</Insight>
+
+## 一次 EP 扩容评审
+
+Helion-MoE 有 235B 总参数、约 22B 激活参数、128 个路由专家、每 token 选 8 个。初版训练在 Helios-1 的 64 卡上做 EP=8（每卡 16 个专家），推理在 8 张 H200 上做 EP=8。两边都遇到了问题：训练侧单卡权重加状态吃紧、EP 组内通信占比 25%；推理侧 8 卡放 FP8 权重勉强够，但 batch 一大，All-to-All 延迟就超过矩阵乘本身，TPOT 抖动明显。提案是“把 EP 开到 64 乃至跨机”，争论集中在两点：跨机 All-to-All 能否撑住，负载不均会不会吃掉收益。
+
+## Wide EP 改变了什么
+
+先看显存账。设总参数 $N_{\text{total}}$，权重精度每参数字节 $b_w$，专家并行度 $d_{\text{ep}}$，假设稠密部分在各卡复制、专家均匀切分，则每卡权重约为
+
+$$ M_{\text{per GPU}} \approx \frac{N_{\text{expert}}\,b_w}{d_{\text{ep}}} + M_{\text{dense}} $$
+
+Helion-MoE 取 $N_{\text{total}}=235$B、FP8 权重（1 字节）、$d_{\text{ep}}=8$：总权重 235 GB，平均每卡约 29 GB；$d_{\text{ep}}=64$ 时每卡专家的部分降到约 3.7 GB（稠密部分仍复制）。对训练，还要叠加 16 字节/参数的优化器状态（FP8 混合精度下按实际配方不同，这里仍用 16 字节做示意）：3.76 TB 总状态在 64 卡上每卡约 59 GB，开 EP=64 并不能减少优化器状态，除非同时做 ZeRO/FSDP 分片——**EP 切的是专家计算和权重，不是优化器状态**，这是扩容评审里最容易混淆的一点。
+
+把专家分片到跨机规模的 GPU 组，就是<Term term="宽专家并行" def="把专家分片到比单机更大的 GPU 组（可跨节点）上，每层通过 All-to-All 交换 token 的专家并行方式。" atom="sys.inf.moe.ep" />：它用网络带宽换单卡显存与更大 batch。
+
+| 维度 | EP 小（机内） | Wide EP（跨机） |
+| --- | --- | --- |
+| 每卡专家权重 | 高，可能放不下 | 低，权重摊薄 |
+| All-to-All 范围 | NVLink 域，带宽高、延迟低 | 跨节点 IB/RoCE，带宽与延迟更紧 |
+| 单卡可承载 batch | 小 | 大，专家命中的并集更满 |
+| 故障域 | 单机 | 多机，任一慢节点拖累全局 |
+| 主要风险 | 显存不足 | 通信尾延迟、负载不均、拓扑放置 |
+
+## All-to-All 的账：字节数、尾延迟与重叠
+
+对每个 token、每个 MoE 层，若它选中的 $k$ 个专家都在远端，dispatch 与 combine 的收发量约为
+
+$$ V \approx 2\,k\,h\,b_a $$
+
+其中 $h$ 是隐藏维度，$b_a$ 是激活字节数。取 $k=8$、$h=7168$、FP8 激活（1 字节），每 token 每层约 $2\times8\times7168 = 114{,}688$ B ≈ 112 KiB。若一个 decode batch 有 512 个 token、60 个 MoE 层，单步总流量约 $112\ \text{KiB}\times512\times60 \approx 3.4$ GB；按每卡 400 Gbps（50 GB/s）的有效带宽，即使完全不重叠也要约 68 毫秒，已经超过许多场景的 TPOT 预算。这就是 Wide EP 必须配通信内核与计算重叠的原因：把 token 按目标专家排序、合并小包、用 NVSHMEM/IBGDA 类机制做异步传输，让 All-to-All 与专家 GEMM 流水起来。
+
+但字节数只是平均账，真实耗时由最慢的 rank 决定。设某层各 rank 收到的 token 数为 $n_1,\dots,n_d$，平均为 $\bar n$，则不平衡系数为
+
+$$ \beta = \frac{\max_i n_i}{\bar n} $$
+
+若 $\beta=1.5$，即使平均流量有 30% 的带宽余量，这一层仍会被最热的 rank 卡住 1.5 倍时间；在跨机拓扑里，热点 rank 还会加剧链路上的 incast。常见对策是辅助负载均衡损失、容量因子与 token 丢弃/改道、以及推理侧的冗余专家（把热门专家复制多份）与动态路由。DeepSeek-V3 报告了无辅助损失的偏置式均衡与推理端冗余专家（2024，行业参考）；这些手段各有代价：均衡损失可能损害模型质量，丢弃 token 损失信息，冗余专家占用额外显存。
+
+## 训练 EP 与推理 EP：两套目标函数
+
+<Compare caption="同一套 EP，不同的优化目标">
+<CompareSide title="训练 EP：吞吐与显存摊平">
+训练关心整个 step 的有效吞吐（goodput）与能否装下状态。EP 常与 DP/TP/PP 组合，通信可以与计算重叠；一次 All-to-All 的延迟被大量 token 摊薄，负载不均表现为 step 尾部变长。切分往往先在机内做大规模 TP/EP，再跨机做 DP；Wide EP 训练需要同时解决优化器状态分片、检查点与故障恢复，2025 年的实践更多是“机内 EP + 跨机 DP/FSDP”的组合。
+</CompareSide>
+<CompareSide title="推理 EP：延迟、容量与成本">
+推理关心 TPOT/TTFT 与每卡能服务多少并发。Wide EP 让权重摊到多卡、单卡显存腾给 KV 与大 batch，但每生成一个 token 都要走一遍 All-to-All，通信延迟直接进入关键路径。推理侧的 EP 常与注意力 TP 分离：专家并行跨机、注意力留在机内或用 PD 分离，把 KV 传输与 All-to-All 分开规划（MegaScale-Infer 2025 预印本讨论了分离式专家并行；SGLang/vLLM 的宽 EP 部署博客也报告了跨机实践）。
+</CompareSide>
+</Compare>
+
+## 容量、延迟与成本怎么估
+
+MoE 服务的成本不能只用“激活参数少”来推。每 token 的计算量约 $2N_{\text{active}}$，但每 token 需要读取的权重取决于 batch 命中的专家并集：小 batch 时接近 $k$ 个专家，大 batch 时迅速逼近全部专家。于是单位 token 成本呈现 U 形：batch 太小，权重读取摊不薄、GPU 利用率低；batch 太大，权重读取量逼近全量、KV 与排队又成为瓶颈。容量规划要同时估计三个量：权重显存（由 $N_{\text{total}}$ 与 $d_{\text{ep}}$ 决定）、KV 显存（由模型层数与上下文决定）、以及 All-to-All 的每 token 流量与目标带宽比。延迟上，decode 每步至少包含一次“路由—dispatch—专家计算—combine”，EP 越大通信跳数越多，P99 比平均值更值得盯。
+
+<Note title="成熟度、证据与开放问题">
+- **主流**：MoE 架构本身（Mixtral、DeepSeek 系列等公开报告）与训练中的专家并行已是成熟工程；机内 EP、辅助均衡损失、容量因子有多年实践。
+- **试点到前沿**：跨机 Wide EP 推理在 2025 年由引擎团队与模型团队公开部署（规模从数十到上百张卡），证据多来自技术报告与工程博客；收益高度依赖互联拓扑、模型专家数与负载。
+- **观察项**：训练侧的跨机 Wide EP 与优化器状态分片协同、推理侧冗余专家的自动扩缩、专家级故障隔离与弹性。
+开放问题：极端不均衡下的尾延迟控制、跨机 All-to-All 与 KV 传输争抢同一张网时的优先级、以及 MoE 服务如何给出可信的成本归因（按专家、按租户）。观察信号：新集群的 NVLink 域大小与跨机带宽、引擎是否原生支持宽 EP 与冗余专家、公开报告是否给出 P99 与负载不均系数而不只是平均吞吐。
+</Note>
+
+<Warning title="Wide EP 的四个工程陷阱">
+1. **把 EP 当显存优化器**：EP 只切专家权重与计算；优化器状态、梯度和检查点若不分片，千卡作业仍会因状态爆掉。
+2. **只看平均 All-to-All 带宽**：最热 rank 与 incast 决定这一层耗时；不看 $\beta$ 与 P99 的容量模型会高估吞吐。
+3. **跨机 EP 与 KV 抢网**：PD 分离的 KV 传输和 MoE 的 All-to-All 共享网卡与交换机队列，混跑时相互拖慢；需要带宽预留或隔离。
+4. **忽略小 batch 的权重读取**：推理 batch 很小时，每个 token 要读多个专家的权重，稀疏激活省下的是 FLOPs，不是权重带宽。
+</Warning>
+
+<Reflection>
+1. 一个 128 专家、$k=8$ 的 MoE，batch 从 8 涨到 512 时，命中的专家并集大概怎么变？这对权重读取量意味着什么？
+2. 把 EP 从 8 扩到 64，每卡权重降到 1/8，但 All-to-All 从 NVLink 变成跨机；你会用什么实验判断净收益？
+3. 你的服务里，负载不均系数 $\beta$ 与 TPOT 的 P99 有什么关系？如何在不损害模型质量的前提下缓解？
+</Reflection>
+
+<Exercise title="给 Helion-MoE 的推理做 EP 方案对比" level="高级" time="60 分钟">
+给定：235B 总参数、22B 激活、128 专家、$k=8$、FP8 权重；单机 8 张 H200（80 GB，机内 NVLink），跨机 200 Gbps；目标 TPOT P95 不超过 80 毫秒。
+1. 计算 EP=8 与 EP=64 时每卡权重显存，以及留给 KV 与激活的空间。
+2. 用 $V \approx 2kh b_a$ 估算 batch=64 与 512 时单步 All-to-All 流量，并换算 200 Gbps 下的纯传输时间。
+3. 说明你选 EP=8、EP=64 还是注意力/专家分离方案，给出负载不均与尾延迟的保底设计。
+4. 列出上线后要监控的指标（至少包含平均与 P99、每专家 token 数、通信占比）。
+</Exercise>
+
+<FurtherReading>
+- [MoE 训练系统](topic:sys.train.moe)：专家并行、通信、均衡与训练内核。
+- [MoE 推理与专家并行](topic:sys.inf.moe)：推理 EP、负载均衡与分离式部署。
+- [DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437)
+- [MegaScale-Infer: Serving Mixture-of-Experts at Scale with Disaggregated Expert Parallelism](https://arxiv.org/abs/2504.02263)
+- [vLLM Large Scale Serving: DeepSeek @ 2.2k tok/s/H200 with Wide-EP](https://blog.vllm.ai/2025/12/17/large-scale-serving.html)
+</FurtherReading>

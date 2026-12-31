@@ -1,0 +1,116 @@
+---
+title: 集群网络与集合通信基础
+summary: AllReduce、AllGather、ReduceScatter 与 All-to-All 的通信量由消息大小与拓扑决定；Ring、Tree 与分层算法在不同规模下各有最优区间。
+updated: 2026-12-31
+atoms:
+  - sys.hw.accelerators
+  - sys.train.communication
+outcomes:
+  - 推导常见集合通信的理论通信量
+  - 比较 Ring、Tree 与分层集合算法及其适用规模
+  - 解释 NCCl 拓扑探测、带宽与延迟恶化的排查方向
+---
+
+<Insight>
+一次集合通信的时间由三件事共同决定：消息多大、每个设备要搬多少份、这些字节落在多宽的链路上。环算法在每设备流量上接近最优，树算法在轮数上接近最优，分层算法让大部分字节留在 NVLink 域内；选错算法或选错通信域，算力再高也会被通信拖住。
+</Insight>
+
+## 从 5.6 秒的 AllReduce 说起
+
+Helios-1 的 70B 训练用 64 卡做数据并行，BF16 梯度共约 140 GB。一次梯度 AllReduce 实测 5.6 秒，而前向加反向只要 3.8 秒。工程师先怀疑网络故障，但用 nccl-tests 的 all_reduce_perf 复测：小消息延迟正常，大消息带宽 48 GB/s，接近 400G 端口的线速。
+
+问题于是变成算术。64 卡环 AllReduce，每卡发送 $2\times(63/64)\times 140 \approx 275.6$ GB；环上每一轮都要经过 8 条跨节点链路，瓶颈带宽为 50 GB/s，时间正好约 5.5 秒。同样的 64 卡若按 8 节点乘 8 卡做分层，跨节点字节数降到 1/8，时间约 1.2 秒。网络没坏，是算法没有利用拓扑。下面先把“搬多少字节”算清楚，再讨论算法与排障。
+
+## 先算字节：四种集合操作的通信量
+
+令 $M$ 为参与归约的张量总字节数，$N$ 为组内设备数。环算法把数据切成 $N$ 片，经过 $N-1$ 步归约与 $N-1$ 步广播，每设备发送量为：
+
+$$ \text{AllReduce}: \frac{2(N-1)}{N}M,\qquad \text{ReduceScatter}: \frac{N-1}{N}M,\qquad \text{AllGather}: \frac{N-1}{N}M,\qquad \text{AllToAll}: \frac{N-1}{N}M $$
+
+| 操作 | 语义 | 每设备流量 | 全局流量 | 典型用途 |
+| --- | --- | --- | --- | --- |
+| AllReduce | 求和，所有设备拿到完整结果 | $\frac{2(N-1)}{N}M$ | $2(N-1)M$ | DP 梯度同步 |
+| AllGather | 各设备分片拼成完整张量 | $\frac{N-1}{N}M$ | $(N-1)M$ | FSDP 参数收集 |
+| ReduceScatter | 求和后每设备保留一片 | $\frac{N-1}{N}M$ | $(N-1)M$ | FSDP/ZeRO 梯度归约 |
+| AllToAll | 每个设备向所有对端各发一片 | $\frac{N-1}{N}M$ | $(N-1)M$ | MoE 路由、上下文并行 |
+
+AllReduce 正好等于 ReduceScatter 加 AllGather，所以它的流量是后两者的两倍。AllToAll 的总字节数与前两者相同，但每个对端的消息更小、目的地更分散，对拥塞和负载不均最敏感。把“每设备流量”和“全局流量”分开记很重要：设计带宽看每设备，评估交换机与链路扩容看全局。
+
+时间为“字节除以带宽”再加延迟。环算法的每一步送 $M/N$ 字节，共 $2(N-1)$ 步，若单步固定延迟为 $\alpha$，则
+
+$$ T_{\text{ring}} \approx \frac{2(N-1)}{N}\frac{M}{B} + 2(N-1)\alpha $$
+
+第一项随消息线性增长，第二项随设备数线性增长。大消息看第一项，小消息看第二项，这就是 Ring 与 Tree 分工的根源。
+
+## 环、树与分层：三种算法各自的区间
+
+**Ring（环）** 的每设备流量接近 $2M$，与 $N$ 几乎无关，是带宽最优的算法；代价是 $2(N-1)$ 轮同步，64 卡就有 126 轮。**Tree（递归倍增或二叉树）** 把轮数降到 $O(\log N)$，但每设备流量随 $\log N$ 增长，根或中间节点的带宽压力也更大，适合带宽不是主要矛盾的小消息。NCCL 用双二叉树同时使用上下行方向，并按消息大小在 Ring 与 Tree 之间选择。
+
+| 算法 | 每设备流量（大消息） | 轮数 | 最优区间 | 备注 |
+| --- | --- | --- | --- | --- |
+| Ring | 约 $2M$ | $2(N-1)$ | 大消息、带宽受限 | NCCL Ring |
+| Tree | 随 $\log N$ 增长 | $O(\log N)$ | 小消息、延迟受限 | NCCL 双二叉树 |
+| 分层 | 跨节点部分降为 $1/k$ | 节点内加节点间 | 多节点、节点内带宽远高于节点间 | 需节点对齐的 rank 映射 |
+
+分层算法不是新的集合原语，而是把一次集合拆成两段。设每节点 $k$ 张 GPU：先在节点内做 ReduceScatter，把每卡数据缩到 $M/k$；跨节点对 $M/k$ 做 AllReduce；最后节点内 AllGather 还原完整结果。跨节点行程只走 $1/k$ 的字节，其余都留在 NVLink 域内。前提是 rank 映射与物理节点对齐；如果 TP 组或 DP 组被打散，分层会退化成跨节点环。
+
+## 算例：140 GB 梯度的平铺环与 8×8 分层
+
+<Example title="同样 64 卡，5.5 秒与 1.2 秒">
+条件（示意）：$M=140$ GB，$N=64$ 卡，8 节点每节点 8 卡；机内有效带宽 400 GB/s，跨节点有效带宽 50 GB/s，忽略延迟。
+
+平铺环：每卡发送 $2\times(63/64)\times 140 = 275.6$ GB；环上 8 条跨节点链路每轮都要经过，瓶颈在 50 GB/s，时间 $275.6/50 \approx 5.51$ 秒。
+
+分层，三步：
+1. 节点内 ReduceScatter：$\frac{7}{8}\times 140 = 122.5$ GB，时间 $122.5/400 \approx 0.31$ 秒；
+2. 跨节点 AllReduce，消息缩到 $140/8=17.5$ GB，每卡发送 $2\times\frac{7}{8}\times 17.5 = 30.6$ GB，时间 $30.6/50 \approx 0.61$ 秒；
+3. 节点内 AllGather：再走 122.5 GB，约 0.31 秒。
+
+合计约 1.23 秒。每卡总字节仍是 275.6 GB，但其中约 245 GB 从 50 GB/s 的网卡挪到了 400 GB/s 的 NVLink 上。这就是“算法没变、带宽域变了”带来的 4.5 倍差异。
+</Example>
+
+## 小消息为什么慢：延迟、协议与拓扑探测
+
+把 $M=1$ MB、$N=64$ 代入环公式：带宽项 $2\times(63/64)\times 1\text{ MB}/50\text{ GB/s} \approx 39\ \mu\text{s}$；若每轮同步延迟约 1.5 $\mu$s，126 轮就是 189 $\mu$s。延迟项是带宽项的近五倍。此时换 Tree，轮数降到 6 轮左右，即使每设备流量略高，总时间也明显下降。NCCL 的 LL 协议针对小消息压低延迟，Simple 协议面向大消息吞吐，`NCCL_PROTO` 可以查看或限定选择。
+
+NCCL 启动时会做拓扑探测：读取 GPU 与网卡的 PCIe、NVLink、NUMA 关系，按 rank 顺序构建 ring 与 tree。`NCCL_DEBUG=INFO` 会打印“Ring 00”“Tree 00”和 channel 数量；`NCCL_TOPO_DUMP_FILE` 可以导出拓扑 XML 供核对。常见恶化来源包括：IOMMU/ACS 导致 GPU 间 P2P 被禁用，GPU 与网卡不在同一 NUMA，`NCCL_IB_HCA` 选错网卡，容器里没挂载 `/dev/infiniband`，以及多 rail 场景下 rank 未按 rail 对齐。以下命令可以快速复现大消息带宽：
+
+```bash
+NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,NET \
+  ./all_reduce_perf -b 1M -e 1G -f 2 -g 8 -n 100
+```
+
+排障顺序可以固定下来：用消息大小和 $T_{\text{ring}}$ 估一个理论时间；确认 rank 是否节点对齐、该走 NVLink 的通信是否落在 NVLink；再看 NCCL 选了哪种算法、几个 channel；必要时用 nccl-tests 与每 rank 的通信时间分布找慢卡或拥塞。nccl-tests 报告里的 algbw 是算法口径带宽，busbw 会按算法乘一个系数；大消息的 busbw 应接近链路有效带宽的八成到九成，小消息则应看延迟列。
+
+## 边界与误区
+
+<Warning title="估算与排障时的四个坑">
+1. **把标称线速当有效带宽。** 400 Gb/s 端口的有效吞吐受协议、消息大小与拥塞影响，小消息更达不到；用实测 busbw 校准模型。
+2. **双层带宽口径混用。** 网卡与 NVLink 有单向、双向两种标法；NCCL 的 algbw 与 busbw 也不是一个口径，比较前先对齐定义。
+3. **以为 NCCL 自动选的就一定对。** 算法与协议依赖拓扑探测和消息大小；rank 映射错了，再好的算法也只能跨节点。
+4. **只看平均带宽。** 同步集合由最慢的 rank 决定；一个降频 GPU 或一条拥塞链路就能让 64 卡的平均值看起来正常、step 时间却周期抖动。
+</Warning>
+
+集合通信的字节账算清之后，下一步是判断这些时间是否真的落在关键路径上：一个 kernel 是算力受限还是带宽受限，通信能否被计算盖住，需要 Roofline 来回答。
+
+<Reflection>
+1. 用环公式估算 8 卡、1 GB 张量在 NVLink（400 GB/s）与跨节点（50 GB/s）下的 AllReduce 时间，差多少倍？
+2. 为什么 AllReduce 的全局流量是 AllToAll 的 $2(N-1)$ 倍，而两者常被说成“差不多大”？请从每设备流量与网络总流量两个口径解释。
+3. 一个 64 卡作业的大消息 busbw 只有 22 GB/s，但小消息延迟正常。你会按什么顺序检查：rank 映射、NCCL 算法、网卡选择还是慢卡？
+</Reflection>
+
+<Exercise title="复现并解释一次 64 卡 AllReduce" level="中级" time="35 分钟">
+环境：64 张 GPU、8 节点每节点 8 卡，跨节点有效带宽按 50 GB/s，机内 400 GB/s，BF16 梯度 140 GB。
+1. 用环公式算出平铺与分层的理论时间，并列出每卡每步的字节数；
+2. 写出你在集群上运行的 nccl-tests 命令，说明 `-b`、`-e`、`-g` 各自控制什么；
+3. 若实测平铺时间与你算的一致，但分层实现只有 2 倍收益而不是 4.5 倍，列出三个可能原因；
+4. 给出两条监控指标，用于在训练中区分“算法选错”和“慢卡拖累”。
+</Exercise>
+
+<FurtherReading>
+- [集合通信与拓扑](topic:sys.train.communication)：集合算法、通信量、重叠与慢卡。
+- [专用加速器与互联](topic:sys.hw.accelerators)：NVLink、InfiniBand 与集群拓扑。
+- [NVIDIA NCCL User Guide](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/)
+- [Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM](https://arxiv.org/abs/2104.04473)
+- [MegaScale: Scaling Large Language Model Training to More Than 10,000 GPUs](https://arxiv.org/abs/2402.15627)
+</FurtherReading>

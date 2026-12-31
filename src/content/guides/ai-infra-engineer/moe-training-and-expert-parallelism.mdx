@@ -1,0 +1,93 @@
+---
+title: MoE 训练与专家并行
+summary: MoE 的参数规模由专家数决定，计算由激活专家决定；专家并行带来 All-to-All 通信、负载不均与容量因子问题，是稀疏模型训练的核心系统难题。
+updated: 2026-12-31
+atoms:
+  - sys.train.moe
+  - core.arch.moe
+  - sys.train.parallel
+outcomes:
+  - 解释 EP 的 All-to-All 通信与负载均衡机制
+  - 估算专家容量因子与 token 丢弃的代价
+  - 判断 MoE 训练的瓶颈在计算、通信还是负载不均
+---
+
+<Insight>
+MoE 用稀疏路由把“总参数”和“每 token 计算”拆开：显存按总参数算，FLOPs 按激活参数算。专家并行（EP）把专家分散到多卡，每个 MoE 层用 All-to-All 交换 token；决定吞吐的往往不是平均 FLOPs，而是容量因子、最慢的专家和 All-to-All 的延迟。
+</Insight>
+
+## 235B 参数、22B 计算：一本拆不太开的账
+
+Helion-MoE 总参数 235B、每 token 激活约 22B。一步的 FLOPs 近似 $6N_{\text{active}}D$，但权重、梯度和优化器状态仍按 $N_{\text{total}}$ 占显存：$235\times10^9\times16\approx3.76$ TB，是同样激活规模的稠密模型的十倍以上。按 80 GB 卡算，光状态就要 47 张卡；因此 MoE 从第一天起就离不开 <Term term="专家并行" def="把不同专家放到不同 GPU 上，每层用 All-to-All 把 token 送到目标专家所在的卡、算完再送回原卡。" atom="sys.train.parallel.ep" /> 与 ZeRO 类分片。
+
+每个 MoE 层的结构是：路由器给每个 token 打分、选 top-$k$ 个专家，token 按专家重排后做分组 GEMM，再按原顺序合并。稠密部分（注意力、共享专家等）照常用 TP 或 DP，专家部分按 EP 铺开，两类并行在一层里交织。
+
+## 专家并行：一层要搬多少 token
+
+设一层有 $E$ 个专家、每 token 选 top-$k$，EP 组大小为 $e$，每卡持有 $E/e$ 个专家。每个 rank 把 $b s k$ 个 token 的隐藏向量（维度 $h$，BF16）按路由送出去，算完再收回来。路由均匀时，每层每卡的 All-to-All 通信量约为：
+
+$$ V_{\text{A2A}} \approx 4\,b s k h\cdot\frac{e-1}{e}\ \text{bytes} $$
+
+dispatch 与 combine 各一份，每份 $b s k h\times2$ 字节。
+
+<Example title="Helion-MoE 一层的 All-to-All 账（示意算例）">
+取 BF16、每卡 $b s=8192$ token、$k=2$、$h=7168$、$e=64$：一层每卡约 $4\times8192\times2\times7168\times\frac{63}{64}\approx462$ MB，32 个 MoE 层一步约 14.8 GB。按每卡 50 GB/s 的 IB 计约 0.30 秒，按 400 GB/s 的 NVLink 计约 37 毫秒。把 22B 激活参数摊到 32 个 MoE 层（每层约 0.69B，示意），一层计算 $6\times0.69\times10^9\times8192\approx3.4\times10^{13}$ FLOPs，按 990 TFLOP/s 约 34 毫秒，32 层约 1.1 秒。IB 上不重叠的 All-to-All 约占计算时间的 27%，再加上 All-to-All 自身的延迟，通信成了头号嫌疑。
+</Example>
+
+EP 与 TP 的通信模式不同：TP 是每层两次 AllReduce，参与者通常是机内 8 卡；EP 是每层一次 All-to-All，参与者可能铺到几十上百张卡。EP 组越大，每卡 token 越少、单条消息越碎，延迟越显眼。常见做法是把专家组做成层次结构（先机内、再跨节点），或限制每个 token 最多路由到几个节点（节点受限路由），并让 TP 专门承担机内的稠密部分。
+
+## 容量因子：给最慢的专家留位置
+
+经典容量式路由给每个专家固定数量的槽位：
+
+$$ C=\left\lceil \frac{b s k}{E}\,\alpha\right\rceil $$
+
+其中 $\alpha$ 是容量因子。超过 $C$ 的 token 会被丢弃（或改走残差、第二专家），不足则补零。以 $b s=8192$、$k=2$、$E=64$ 为例，每专家平均 256 个 token；均匀随机路由下每专家收到的数量近似二项分布，标准差约 $\sqrt{16384\times\frac{1}{64}\times\frac{63}{64}}\approx16$，即 6.2%。$\alpha=1.0$ 时约有一半专家溢出，期望丢弃约 $64\times16/\sqrt{2\pi}\approx406$ 个 token-专家对，占 2.5%；$\alpha=1.25$（$C=320$，约均值加 4 个标准差）时溢出几乎为零，但在按容量填充的实现里，专家槽位利用率只有 $1/1.25=80\%$，多出的 25% 算力与缓冲都被预留占掉。真实路由比随机分布更偏斜，生产系统会把均衡损失或路由偏置（如 DeepSeek-V3 报告的 aux-free 动态偏置平衡）与容量因子放在一起调。
+
+被丢弃的不只是一个 token 的前向，还有它对应的梯度：如果某些专家长期溢出，这批样本几乎学不到该专家的表示，训练 loss 可能看不出异常，下游评估却变差。因此丢弃率要作为与 loss 并列的告警指标，写进每一步的训练日志；无容量限制的 dropless 内核能消掉丢弃，但换来的是每种专家负载都要动态分配的显存与更复杂的调度。
+
+## 瓶颈判断：算力、通信还是慢专家
+
+| 嫌疑 | 先看什么 | 典型根因 | 可试动作 |
+| --- | --- | --- | --- |
+| 计算受限 | 专家 GEMM 占比高，专家间 token 数接近均值，等待占比低 | 本地 token 充足、EP 适度 | 增大 micro-batch，提高激活 token 数 |
+| 通信受限 | All-to-All 与等待占比高，随 EP 与跨节点比例上升 | EP 跨节点、每卡 token 少、消息碎 | 缩 EP 或做层次化通信、增大本地 batch、与计算重叠 |
+| 负载不均 | 专家 token 数的 max/mean 高、丢弃率上升、某些 rank 在等 | 路由塌缩、数据分布偏斜 | 调均衡损失或路由偏置、容量因子、冗余专家放置 |
+| 显存受限 | 状态接近上限，激活余量不足 | 按激活参数而非总参数估显存 | EP 加 ZeRO/FSDP、优化器分片、重计算 |
+
+判断顺序建议先看 max/mean 与丢弃率，再看 All-to-All 等待占比，最后看 GEMM 利用率。三者会互相伪装：路由偏斜会被误判为“通信慢”，实际是其他 rank 在等最慢的专家；All-to-All 慢也会让 GEMM 看起来“没吃饱”。
+
+<Warning title="关于 MoE 吞吐的三个误区">
+1. **用总参数算 MFU**：$6ND$ 里的 $N$ 必须是激活参数；拿 235B 代入会把 MFU 算小一个量级，把 40% 报成 4%。
+2. **容量因子 1.0 等于不丢弃**：均匀随机路由就有约 2.5% 的槽位溢出，真实路由更偏斜；要么留余量，要么用不设固定容量的 dropless 内核。
+3. **只看平均 token 数**：最慢的专家决定一层何时结束；max/mean 从 1.15 涨到 1.45，即使总 token 不变，端到端也可能慢 20% 以上（示意）。
+</Warning>
+
+## 小结
+
+MoE 把计算与显存解耦，也把系统问题从“一张卡的 GEMM”变成“一组卡之间的路由与同步”。理解了 EP 的通信、容量与不均衡，才能判断该把 EP 留在机内、扩到多节点，还是先改路由与放置策略。
+
+<Reflection>
+1. EP=64、$k=2$、$h=7168$、每卡 8192 token 时，一层 All-to-All 搬多少字节？50 GB/s 与 400 GB/s 各需多久？
+2. 若 max/mean 从 1.1 涨到 1.4，在容量因子 1.25 下会发生什么？你会先调路由还是先加卡？
+3. “MoE 的显存看总参数、算力看激活参数”对显存预算和 MFU 口径分别意味着什么？
+</Reflection>
+
+<Exercise title="诊断一次 MoE 训练变慢" level="高级" time="40 分钟">
+Helion-MoE 在 1,024 张卡上训练，最近每步时间上涨 30%：
+- 各 MoE 层的 All-to-All 等待时间从 8% 涨到 22%；
+- 专家 token 数的 max/mean 从 1.15 升到 1.45；
+- 每微批的本地 token 数没变，路由器输出分布有变化。
+1. 用 235B/22B 与本节假设分别估算计算与 All-to-All 时间，说明变慢的可能来源；
+2. 提出三个可验证假设（路由偏斜、网络拥塞、某节点慢卡），并各给一个最小验证实验；
+3. 按均匀随机近似，计算容量因子 1.0 与 1.25 下的丢弃比例，并解释真实值为什么更高；
+4. 给出本周可执行的缓解方案，并说明它牺牲了什么。
+</Exercise>
+
+<FurtherReading>
+- [专家并行与 All-to-All 通信](unit:sys.train.moe.comm)
+- [负载均衡、容量因子与路由稳定性](unit:core.arch.moe.balance)
+- [Switch Transformers](https://arxiv.org/abs/2101.03961)
+- [DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437)
+- [DeepSpeed-MoE](https://arxiv.org/abs/2201.05596)
+</FurtherReading>

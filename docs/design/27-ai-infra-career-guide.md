@@ -1,5 +1,8 @@
 # 27 AI Infra 工程师职业指南：数据模型、页面与验收
 
+> 2026-12-31 增补：在参考手册之上新增岗位指南技术书 `/guides/ai-infra-engineer/`（10 篇 / 26 章 / 101 页），按 `docs/design/34-guide-system.md` 的通用容器组织，复用同一套页面、组件、清单与报告脚本；课程设计见 [docs/careers/ai-infra-engineer/guide-plan.md](../careers/ai-infra-engineer/guide-plan.md)。参考手册的 55 项能力、52 个职业主题、36 道面试题与 10 个前沿专题通过页面 `atoms` 与指南映射。
+
+
 [返回文档索引](../../README.md) · [岗位指南入口](../../src/pages/careers/index.astro) · [多模态算法工程师指南设计](26-multimodal-career-guide.md)
 
 ## 目标

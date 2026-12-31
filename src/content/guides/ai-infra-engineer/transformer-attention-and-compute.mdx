@@ -1,0 +1,122 @@
+---
+title: Transformer、注意力与计算量
+summary: Transformer 的 FLOPs 主要来自线性层与注意力；序列长度、隐藏维度、层数与批次共同决定训练与推理的计算账，也是并行切分的对象。
+updated: 2026-12-31
+atoms:
+  - core.arch.attention
+  - core.arch.families
+  - sys.hw.measure
+outcomes:
+  - 写出前向/反向与注意力的 FLOPs 估算式
+  - 解释 prefill 与 decode 两种计算形态的差异
+  - 从计算图识别可融合、可切分与可重计算的算子
+---
+
+<Insight>
+Transformer 的计算量几乎全部来自线性层与注意力的矩阵乘：前向时每个 token 的线性层约为 $2N$ 次浮点运算，注意力核心则随序列长度平方增长。训练一步的时间由 $6ND$ 给出数量级；推理分成并行的 prefill 与逐 token 的 decode 两种形态，后者常常被显存带宽而不是算力卡住。
+</Insight>
+
+## 两个必须回答的容量问题
+
+Helios Lab 在评审 Helion-70B 时被问到两个问题：在 1,024 张 H100 上，一个 400 万 token 的 step 理论上要几秒；同一个模型上线后，为什么长 prompt 的 prefill 一秒内能返回首 token，而逐 token 生成却很慢。两个问题看似一个是训练、一个是推理，实际上都要回到同一张计算账：每一层有多少次矩阵乘，注意力要做多少对 query 与 key 的点积。
+
+下面的算例采用一组示意配置：$L=80$ 层、$h=8192$、64 个注意力头（$d_h=128$）、8 个 KV 头、$d_{ff}=28672$、词表 128,256，参数量约 70B。数字用于手算，不代表某个具体模型的精确值。
+
+## 用参数换 FLOPs：6ND 的来历
+
+一次 $m\times k$ 乘 $k\times n$ 的矩阵乘需要 $2mkn$ 次浮点运算。对线性层来说，每个参数在每个 token 上被使用一次，所以前向的浮点运算数约等于参数量的两倍：
+
+$$ C_{\text{fwd}} \approx 2N \quad \text{per token},\qquad C_{\text{train}} \approx 3\,C_{\text{fwd}} \approx 6N \quad \text{per token} $$
+
+乘以训练 token 数 $D$，得到常用的训练总量估算
+
+$$ C_{\text{train}} \approx 6ND $$
+
+反向约为前向的两倍，是因为它要同时计算对输入的梯度和对权重的梯度。这个式子忽略了 embedding 查表、归一化、激活函数、通信和重计算，后面会逐项补上边界。
+
+<Example title="Helion-70B 一个 step 的理论时间">
+取 $N\approx7.0\times10^{10}$、每 step 处理 $4\times10^{6}$ 个 token：
+
+$$ C_{\text{step}} = 6\times7.0\times10^{10}\times4\times10^{6} = 1.68\times10^{18}\ \text{FLOPs} $$
+
+1,024 张 H100 的 bf16 稠密峰值约为 $989$ TFLOPS/卡，总峰值 $1.01\times10^{18}$ FLOPs/s。按 40% MFU 计算，有效算力约 $4.05\times10^{17}$ FLOPs/s，一个 step 的下界约 $1.68\times10^{18}/4.05\times10^{17}\approx4.2$ 秒。这里没有算通信、数据加载与重计算，所以它是乐观下界，不是承诺。
+</Example>
+
+## 注意力：与 $s^2$ 成正比的那一项
+
+注意力核心有两次矩阵乘：$QK^{\top}$ 与对 $V$ 的加权。对单层、单序列，前向的注意力运算量为
+
+$$ C_{\text{attn}} \approx 4Ls^2h $$
+
+推导很直接：$QK^{\top}$ 对每个头做 $s\times d_h$ 与 $d_h\times s$ 的矩阵乘，共 $2s^2d_h$ 次运算，乘以 $n_h$ 个头得到 $2s^2h$；再乘一次 $V$ 得到另一个 $2s^2h$，两项相加即 $4Ls^2h$。这里 $h=n_h d_h$，与 KV 头数无关：GQA 减少的是 KV 的存储与投影，不是 query 与 key 的点积次数。
+
+把它与线性层的前向 $2Ns$ 相比，比值约为 $2Lsh/N$。代入示意配置：序列长度 4,096 时注意力只占约 8%，到 32,768 时占到约 61%，到 131,072 时注意力已经是线性层的两倍多。也就是说，“注意力是 $O(s^2)$ 所以永远是大头”只在长序列成立；短序列时线性层才是主要工作量。
+
+| 序列长度 $s$ | 前向注意力 FLOPs | 前向线性层 FLOPs | 注意力/线性 |
+| ---: | ---: | ---: | ---: |
+| 4,096 | 44 TFLOP | 573 TFLOP | 7.7% |
+| 32,768 | 2,815 TFLOP | 4,588 TFLOP | 61% |
+| 131,072 | 45,030 TFLOP | 18,350 TFLOP | 245% |
+
+这张表也解释了为什么显式物化注意力分数不可行。单层注意力分数有 $n_h s^2$ 个元素，bf16 下 $s=4{,}096$ 时已是 $64\times4096^2\times2\approx2.1$ GB；$s=32{,}768$ 时约 137 GB。FlashAttention 一类内核按 tile 计算并维护在线 softmax，把显存降到与 $s$ 成正比，代价是反向时重算注意力分数。
+
+## Prefill 与 decode：同一个模型，两种形态
+
+推理时，模型先并行处理整段 prompt，再逐 token 生成。前者叫 prefill，后者叫 decode；它们用的是同一组权重，但计算形态完全不同。
+
+| 形态 | 计算量 | 主要读取 | 算术强度（约） | 瓶颈 |
+| --- | --- | --- | ---: | --- |
+| Prefill，$s=4096$ | 617 TFLOP/序列 | 权重 140 GB，读一次 | 4,400 FLOP/byte | 算力 |
+| Decode，$s=4096$，单请求 | 151 GFLOP/token | 权重 140 GB 加 KV 约 1.3 GB | 1.1 FLOP/byte | 显存带宽 |
+
+Prefill 把整段序列当成一个大矩阵乘，形状是 $s\times h$ 乘 $h\times h$，Tensor Core 容易吃满，单卡 50% MFU 下处理 4,096 token 的前向约需 1.2 秒。Decode 每次只生成一个 token：线性层变成矩阵乘向量，计算量只有约 $2N=140$ GFLOP，却要把全部 140 GB 的 bf16 权重从显存读一遍；再加上 1.3 GB 的 KV 读取，按 H100 约 3.35 TB/s 的带宽，单请求每 token 至少约 42 ms，也就是二十多个 token 每秒。算术强度只有 1 FLOP/byte 左右，而 H100 的算力与带宽平衡点约 295 FLOP/byte，差距超过两个数量级。
+
+批量能摊薄权重的读取：同一份权重读一次，可以服务 $B$ 个请求的 token，算术强度大致随 $B$ 上升；但 KV 读取也随 $B$ 增长，长上下文时尤其明显。Prefill 与 decode 对算力和带宽的需求方向相反，这也是后来 PD 分离与连续批处理的出发点。
+
+<Compare caption="Prefill 与 decode：两种计算形态">
+<CompareSide title="Prefill（并行处理 prompt）">
+输入长度 $s$ 是矩阵乘的一个维度，计算密集、并行度高；时间决定 TTFT（首 token 延迟）。长 prompt 时注意力占比上升，需要分块注意力与序列并行。
+</CompareSide>
+<CompareSide title="Decode（逐 token 生成）">
+每步只有一个新 token，权重与 KV 反复从显存读取；受显存带宽限制，时间决定 TPOT（每 token 延迟）。提高吞吐主要靠批处理、KV 压缩与减少权重读取。
+</CompareSide>
+</Compare>
+
+## 从计算图看融合、切分与重计算
+
+把一层 Transformer 摊开，可以看到三类不同的操作。以 RMSNorm、QKV 投影、RoPE、注意力、输出投影、残差、门控 MLP 为例：
+
+- **可融合**：RMSNorm 的归约与缩放、残差加法、激活函数与逐元素乘法、注意力的 softmax 与两次矩阵乘。它们要么是访存受限的逐元素链，要么共享同一批中间结果；融合成一个 kernel 能少走几趟显存。SwiGLU 里的 gate、up 与 SiLU 乘法是典型例子。
+- **可切分**：线性层的输出维度或输入维度（张量并行）、注意力头（头并行）、层（流水线并行）、序列（上下文并行）、batch（数据并行）。切分维度的选择决定了每次切分后要做什么通信：列切分后通常要在行切分处做 AllReduce，按头切分则只需在注意力之后汇总。
+- **可重计算**：注意力的分数矩阵、softmax 中间量、归一化前的激活。这些张量在反向时可以由输入重新算出，用算力换显存；重算成本低于重新做一次大矩阵乘时更划算，所以反向时重算注意力分数比重算整个 MLP 更常见。
+
+<Warning title="FLOPs 账本的四个边界">
+1. **6ND 不含注意力**：序列越长，$4Ls^2h$ 越不能忽略；长上下文容量估算必须把这一项单独加上。
+2. **FLOPs 是下界不是时间**：MFU、显存带宽、kernel 启动、通信、负载不均都会把实际时间推高；decode 的 MFU 往往只有峰值的很小一部分，上面的算例里不足 1%。
+3. **参数量会骗人**：GQA 减少的是 KV 投影参数和 KV 缓存，不减少 query 与 key 的点积；MoE 的“参数量”还要区分总参数与激活参数。
+4. **别把显式注意力分数算进常驻显存**：$s^2$ 的中间矩阵应由分块内核在线计算；一旦被物化，长序列会先在显存上崩掉。
+</Warning>
+
+模型的结构决定了 FLOPs 和显存怎样分布；当参数被拆成“总参数”和“每 token 激活参数”，这笔账会出现两个不同的数字，通信与调度也会随之改变。
+
+<Reflection>
+1. 用示意配置估算：序列长度从 8,192 翻到 16,384，注意力的 FLOPs 与 KV 缓存各变成原来的几倍？
+2. 为什么 decode 阶段加 batch 能提升吞吐，但单请求延迟未必下降？KV 读取在其中扮演什么角色？
+3. 在一层 Transformer 里，哪些算子适合融合，哪些适合重计算？请各举两个，并说明判断依据。
+</Reflection>
+
+<Exercise title="给 Helion-70B 画一张计算账" level="中级" time="45 分钟">
+仍用示意配置 $L=80$、$h=8192$、$n_h=64$、$d_h=128$、$n_{kv}=8$、$N=70$B、词表 128,256：
+1. 写出 $s=8{,}192$ 时单序列前向的线性层 FLOPs 与注意力 FLOPs，并求注意力占比；
+2. 计算 $s=8{,}192$ 时单层显式注意力分数所需的显存（bf16）；
+3. 若 decode 阶段单请求每秒生成 25 个 token，权重读取 140 GB，估算所需显存带宽，并判断瓶颈在算力还是带宽；
+4. 列出两个能降低 decode 每 token 读取量的架构或系统手段，各写一条适用边界。
+</Exercise>
+
+<FurtherReading>
+- [注意力机制](topic:core.arch.attention)：注意力变体、复杂度与实现。
+- [模型家族与结构设计](topic:core.arch.families)：层数、宽度、头数与 KV 头的配置取舍。
+- [Attention Is All You Need](https://arxiv.org/abs/1706.03762)
+- [FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness](https://arxiv.org/abs/2205.14135)
+- [The Llama 3 Herd of Models](https://arxiv.org/abs/2407.21783)
+</FurtherReading>

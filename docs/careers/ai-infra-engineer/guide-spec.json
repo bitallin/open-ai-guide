@@ -1,0 +1,1954 @@
+[
+  {
+    "part": "start",
+    "partTitle": "入门 · 岗位认知",
+    "chapter": "orientation",
+    "chapterTitle": "认识这个岗位",
+    "slug": "what-is-ai-infra-engineer",
+    "title": "什么是 AI Infra 工程师",
+    "summary": "AI Infra 工程师把硬件峰值变成可复现、可运营的有效算力：在显存、带宽、通信、延迟、可靠性与成本约束下，为训练、RL 与推理建设可度量的系统底座。",
+    "atoms": [
+      "sys.hw.gpu",
+      "sys.train.efficiency",
+      "sys.train.cluster",
+      "ev.res.experiment"
+    ],
+    "outcomes": [
+      "说清 AI Infra 工程师的职责、交付物与相邻角色边界",
+      "用“负载—约束—账本—证据”四层框架定位任何一项基础设施问题",
+      "区分算法、系统、可靠性、成本与产品需求，判断问题应由谁负责"
+    ]
+  },
+  {
+    "part": "start",
+    "partTitle": "入门 · 岗位认知",
+    "chapter": "orientation",
+    "chapterTitle": "认识这个岗位",
+    "slug": "a-day-in-ai-infra",
+    "title": "AI Infra 工程师的一天",
+    "summary": "沿着 Helios Lab 的 Atlas 调度、Forge 训练、Gate 推理与 Pulse 观测，看一次训练步时间退化与推理尾延迟告警如何被拆成可验证的系统假设。",
+    "atoms": [
+      "sys.train.cluster",
+      "sys.inf.serving",
+      "sys.hw.measure",
+      "sys.train.efficiency"
+    ],
+    "outcomes": [
+      "描述 AI Infra 工程师一天中的典型工作循环与关键决策点",
+      "识别硬件、内核、通信、调度、推理与观测六类问题的症状与归属",
+      "说清一次系统问题从基线到复盘证据链的完整闭环"
+    ]
+  },
+  {
+    "part": "start",
+    "partTitle": "入门 · 岗位认知",
+    "chapter": "evolution-map",
+    "chapterTitle": "演进、原理与阅读地图",
+    "slug": "ai-infra-history",
+    "title": "从 GPU 内核到万卡平台：技术演进主线",
+    "summary": "AI Infra 经历 GPU 编程、模型并行、千卡集群、KV 中心化推理、超大规模可靠性与平台化运营六次重心迁移，每次都由上一代瓶颈推动。",
+    "atoms": [
+      "sys.hw.gpu",
+      "sys.train.parallel",
+      "sys.inf.kv",
+      "sys.train.cluster",
+      "sys.train.rl-infra",
+      "sys.hw.accelerators"
+    ],
+    "outcomes": [
+      "画出 AI Infra 六次重心迁移及其驱动瓶颈",
+      "解释并行、KV 中心化、可靠性与 RL Infra 各自解决了什么问题",
+      "判断一项新技术在演进谱系中的位置与适用条件"
+    ]
+  },
+  {
+    "part": "start",
+    "partTitle": "入门 · 岗位认知",
+    "chapter": "evolution-map",
+    "chapterTitle": "演进、原理与阅读地图",
+    "slug": "ai-infra-first-principles",
+    "title": "第一性原理：把系统问题写成时间、显存与可靠性账本",
+    "summary": "AI Infra 的所有判断都可以还原为三本账：时间花在哪里、显存被谁占用、有效产出被什么损耗；先把问题写成可计算对象，再谈优化与选型。",
+    "atoms": [
+      "sys.hw.measure",
+      "sys.train.memory",
+      "sys.inf.serving",
+      "ev.res.method"
+    ],
+    "outcomes": [
+      "把任意系统问题写成时间、显存与可靠性三本账",
+      "区分物理上界、实现损耗与测量口径三类差距",
+      "用一个可证伪假设组织排查，而不是凭经验换配置"
+    ]
+  },
+  {
+    "part": "start",
+    "partTitle": "入门 · 岗位认知",
+    "chapter": "evolution-map",
+    "chapterTitle": "演进、原理与阅读地图",
+    "slug": "how-to-read-this-book",
+    "title": "如何阅读这本书：课程地图与实践路径",
+    "summary": "全书十篇按“认知 → 基础 → 硬件与内核 → 分布式训练 → 集群平台 → 推理服务 → RL 与平台 → 技术判断 → 前沿 → 面试”递进；每页一个核心问题，顺着目录读即可建立完整能力。",
+    "atoms": [
+      "sys.hw.gpu",
+      "sys.train.parallel",
+      "sys.inf.serving",
+      "sys.train.cluster"
+    ],
+    "outcomes": [
+      "说清全书十篇的先后依赖与每篇的核心产出",
+      "按自身基础选择零基础、算法转系统或后端转 Infra 的阅读路线",
+      "用贯穿案例与练习建立可验证的学习闭环"
+    ]
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 必要的系统语言",
+    "chapter": "measurement-math",
+    "chapterTitle": "算力、排队与测量",
+    "slug": "compute-bytes-and-arithmetic-intensity",
+    "title": "算力、带宽与算术强度：系统估算的第一语言",
+    "summary": "把每个算子写成 FLOPs 与字节数，用算术强度和硬件拐点判断它受算力还是带宽约束；这是所有性能估算和优化排序的起点。",
+    "atoms": [
+      "sys.hw.measure",
+      "sys.hw.gpu",
+      "fnd.eng.hpc"
+    ],
+    "outcomes": [
+      "为一个矩阵乘或注意力步骤写出 FLOPs、字节与算术强度",
+      "根据硬件峰值和带宽判断计算受限或访存受限",
+      "用数量级估算在使用 profiler 前排除不合理的性能假设"
+    ]
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 必要的系统语言",
+    "chapter": "measurement-math",
+    "chapterTitle": "算力、排队与测量",
+    "slug": "queueing-littles-law-and-tail-latency",
+    "title": "排队论、Little 定律与尾延迟",
+    "summary": "吞吐、延迟与并发由排队关系连接：Little 定律给出平均在途请求数，M/M/c 与利用率曲线解释为什么高利用率会让 P99 迅速恶化。",
+    "atoms": [
+      "sys.inf.serving",
+      "fnd.eng.networks",
+      "sys.inf.batching"
+    ],
+    "outcomes": [
+      "用 Little 定律从到达率与停留时间估算并发需求",
+      "解释利用率升高时排队延迟与尾延迟的非线性变化",
+      "为 SLO 与容量余量给出可计算的依据"
+    ]
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 必要的系统语言",
+    "chapter": "measurement-math",
+    "chapterTitle": "算力、排队与测量",
+    "slug": "measurement-statistics-and-benchmark-inference",
+    "title": "测量、统计与性能实验推断",
+    "summary": "性能数字都是估计量：重复次数、方差、预热、环境漂移与多重比较决定一次对比是否可信；先冻结口径，再决定对照与停止规则。",
+    "atoms": [
+      "ev.res.experiment",
+      "ev.res.repro",
+      "sys.hw.measure"
+    ],
+    "outcomes": [
+      "设计一次可复现的性能 A/B 对照实验",
+      "区分真实回归与测量噪声、环境漂移",
+      "报告效应量、区间与失败样本，而不是只报最好一次"
+    ]
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 必要的系统语言",
+    "chapter": "systems-foundations",
+    "chapterTitle": "计算机系统基础",
+    "slug": "operating-systems-processes-and-memory",
+    "title": "操作系统、进程与内存",
+    "summary": "训练与推理作业最终落在进程、虚拟内存、页缓存、线程与文件描述符上；理解 CPU 调度、NUMA 与内存映射，才能解释数据加载、host 瓶颈与容器行为。",
+    "atoms": [
+      "fnd.eng.os",
+      "sys.hw.storage"
+    ],
+    "outcomes": [
+      "解释训练进程的内存组成与虚拟内存映射",
+      "判断 CPU 调度、页缓存、NUMA 与 I/O 对吞吐的影响",
+      "把容器资源限制与真实硬件行为对应起来"
+    ]
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 必要的系统语言",
+    "chapter": "systems-foundations",
+    "chapterTitle": "计算机系统基础",
+    "slug": "networks-rdma-and-distributed-basics",
+    "title": "网络、RDMA 与分布式基础",
+    "summary": "分布式训练与推理的通信建立在 TCP/IP、RDMA、拥塞控制与分布式一致性之上；理解带宽、延迟、丢包与集合语义，才能定位跨节点性能问题。",
+    "atoms": [
+      "fnd.eng.networks",
+      "sys.hw.accelerators",
+      "sys.train.communication"
+    ],
+    "outcomes": [
+      "解释 RDMA 与 TCP 路径的差异及其对训练通信的意义",
+      "区分带宽受限、延迟受限与拥塞/重传导致的通信退化",
+      "说出分布式系统中超时、重试与幂等的基本约束"
+    ]
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 必要的系统语言",
+    "chapter": "systems-foundations",
+    "chapterTitle": "计算机系统基础",
+    "slug": "algorithms-complexity-and-parallel-thinking",
+    "title": "算法、复杂度与并行思维",
+    "summary": "系统性能由算法复杂度、并行度、工作划分与同步成本共同决定；Amdahl 定律、数据依赖与负载均衡解释了为什么“加机器”不一定变快。",
+    "atoms": [
+      "fnd.eng.algorithms",
+      "fnd.eng.hpc",
+      "sys.hw.kernels"
+    ],
+    "outcomes": [
+      "用复杂度与 Amdahl 定律估算并行加速上限",
+      "识别并行算法中的数据依赖、同步与负载不均",
+      "把算法结构映射到 GPU 线程、块与访存模式"
+    ]
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 必要的系统语言",
+    "chapter": "systems-foundations",
+    "chapterTitle": "计算机系统基础",
+    "slug": "numerical-computing-and-floating-point",
+    "title": "数值计算、浮点与精度",
+    "summary": "浮点数不是实数：舍入、累积误差、动态范围与非结合律影响训练收敛与推理结果；理解 fp32、tf32、bf16、fp16、fp8 与 fp4 的表示差异是低精度系统的前提。",
+    "atoms": [
+      "fnd.eng.hpc",
+      "sys.hw.precision",
+      "fnd.dl.training"
+    ],
+    "outcomes": [
+      "解释浮点格式的指数位、尾数位与动态范围差异",
+      "分析累加顺序、混合精度与缩放对数值误差的影响",
+      "判断一个低精度方案需要哪些正确性验证"
+    ]
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 必要的系统语言",
+    "chapter": "model-compute",
+    "chapterTitle": "模型与计算",
+    "slug": "transformer-attention-and-compute",
+    "title": "Transformer、注意力与计算量",
+    "summary": "Transformer 的 FLOPs 主要来自线性层与注意力；序列长度、隐藏维度、层数与批次共同决定训练与推理的计算账，也是并行切分的对象。",
+    "atoms": [
+      "core.arch.attention",
+      "core.arch.families",
+      "sys.hw.measure"
+    ],
+    "outcomes": [
+      "写出前向/反向与注意力的 FLOPs 估算式",
+      "解释 prefill 与 decode 两种计算形态的差异",
+      "从计算图识别可融合、可切分与可重计算的算子"
+    ]
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 必要的系统语言",
+    "chapter": "model-compute",
+    "chapterTitle": "模型与计算",
+    "slug": "moe-and-efficient-architectures",
+    "title": "MoE 与高效架构",
+    "summary": "MoE 用稀疏激活换取更大参数量，GQA/MLA、滑动窗口与线性注意力则压缩 KV 与计算；这些架构选择直接改变显存、通信与推理调度。",
+    "atoms": [
+      "core.arch.moe",
+      "core.arch.efficient",
+      "sys.train.moe"
+    ],
+    "outcomes": [
+      "解释 MoE 的总参数、激活参数与专家并行之间的关系",
+      "比较 GQA、MLA 与注意力变体对 KV Cache 的影响",
+      "判断一种高效架构给训练与推理系统带来的新约束"
+    ]
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 必要的系统语言",
+    "chapter": "model-compute",
+    "chapterTitle": "模型与计算",
+    "slug": "pytorch-execution-and-training-basics",
+    "title": "PyTorch 执行与训练基础",
+    "summary": "PyTorch 的动态图、autograd、显存分配器与训练循环决定了系统实际执行什么；理解它才能把模型代码、框架配置与底层性能对应起来。",
+    "atoms": [
+      "fnd.dl.pytorch",
+      "fnd.dl.training",
+      "ev.res.scaling"
+    ],
+    "outcomes": [
+      "解释一次 forward/backward 中张量、梯度与优化器状态的生命周期",
+      "读懂 PyTorch 显存快照与常见训练配置",
+      "把训练配方与 Scaling Law 的基本直觉用于容量估算"
+    ]
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、性能模型与内核",
+    "chapter": "accelerator-memory",
+    "chapterTitle": "加速器、内存与数据供给",
+    "slug": "gpu-architecture-and-execution-model",
+    "title": "GPU 架构与执行模型",
+    "summary": "GPU 用大量常驻线程与 SM 内的 warp 调度隐藏访存延迟，Tensor Core 提供低精度矩阵吞吐；理解线程、块、warp、寄存器与占用率，才能解释内核行为。",
+    "atoms": [
+      "sys.hw.gpu",
+      "sys.hw.kernels"
+    ],
+    "outcomes": [
+      "画出 GPU 从线程到 SM、显存与主机的工作路径",
+      "解释 warp、占用率与延迟隐藏在性能中的作用",
+      "读懂 Nsight Compute 中的执行与内存指标"
+    ]
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、性能模型与内核",
+    "chapter": "accelerator-memory",
+    "chapterTitle": "加速器、内存与数据供给",
+    "slug": "memory-hierarchy-and-vram-accounting",
+    "title": "内存层次与显存账本",
+    "summary": "显存由参数、梯度、优化器状态、激活、临时缓冲与通信缓冲组成；HBM 容量与带宽、SRAM 复用与显存碎片共同决定可训练规模与速度。",
+    "atoms": [
+      "sys.hw.gpu",
+      "sys.train.memory"
+    ],
+    "outcomes": [
+      "逐项列出训练与推理的显存组成并估算总量",
+      "解释寄存器、共享内存、L2 与 HBM 的分工",
+      "识别显存碎片、峰值分配与 OOM 的常见来源"
+    ]
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、性能模型与内核",
+    "chapter": "accelerator-memory",
+    "chapterTitle": "加速器、内存与数据供给",
+    "slug": "precision-formats-and-numerical-correctness",
+    "title": "低精度格式与数值正确性",
+    "summary": "FP8、FP4 与块缩放把吞吐和显存优势兑现给大规模训练，但动态范围、舍入误差与累积偏差会改变收敛与最坏输入行为；低精度必须与数值验证一起设计。",
+    "atoms": [
+      "sys.hw.precision",
+      "fnd.dl.training"
+    ],
+    "outcomes": [
+      "区分 BF16、FP16、FP8 E4M3/E5M2 与 FP4 的精度和范围",
+      "解释缩放、主权重与随机舍入在低精度训练中的作用",
+      "设计低精度改动的正确性与收敛验证清单"
+    ]
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、性能模型与内核",
+    "chapter": "accelerator-memory",
+    "chapterTitle": "加速器、内存与数据供给",
+    "slug": "accelerator-landscape-and-programmability",
+    "title": "加速器版图与可编程性",
+    "summary": "GPU、TPU、自研 ASIC 与各类加速器在峰值、互联、内存与编程模型上差异巨大；可移植性、编译器成熟度与生态决定一套系统能否跨硬件复用。",
+    "atoms": [
+      "sys.hw.accelerators",
+      "sys.hw.compilers"
+    ],
+    "outcomes": [
+      "比较 GPU、TPU 与自研加速器的架构与软件栈取舍",
+      "解释 CUDA、ROCm、Triton 与厂商编译器的边界",
+      "判断一个工作负载跨硬件迁移时的主要风险"
+    ]
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、性能模型与内核",
+    "chapter": "accelerator-memory",
+    "chapterTitle": "加速器、内存与数据供给",
+    "slug": "storage-hierarchy-and-data-supply",
+    "title": "存储层次与数据供给",
+    "summary": "训练吞吐不只由 GPU 决定：数据要从对象存储、并行文件系统、本地 NVMe 与页缓存一路供给到 GPU；存储带宽、元数据与数据布局会变成隐性瓶颈。",
+    "atoms": [
+      "sys.hw.storage",
+      "sys.train.data"
+    ],
+    "outcomes": [
+      "估算训练所需的数据带宽并与存储能力对照",
+      "解释分片、预取、缓存与本地盘在数据管线中的分工",
+      "定位 dataloader wait 与 I/O 饥饿的常见原因"
+    ]
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、性能模型与内核",
+    "chapter": "interconnect-performance",
+    "chapterTitle": "互联、网络与性能模型",
+    "slug": "interconnects-and-cluster-topology",
+    "title": "节点内互联与集群拓扑",
+    "summary": "NVLink/NVSwitch、PCIe、InfiniBand 与 RoCE 构成多层通信域；拓扑决定哪些通信便宜、哪些昂贵，也决定并行切分与调度放置的边界。",
+    "atoms": [
+      "sys.hw.accelerators",
+      "fnd.eng.networks"
+    ],
+    "outcomes": [
+      "说清节点内与节点间互联的带宽、延迟层级",
+      "画出 fat-tree、rail-optimized 等常见集群拓扑",
+      "解释拓扑感知的并行切分与作业放置为何重要"
+    ]
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、性能模型与内核",
+    "chapter": "interconnect-performance",
+    "chapterTitle": "互联、网络与性能模型",
+    "slug": "datacenter-networks-and-collective-communication",
+    "title": "集群网络与集合通信基础",
+    "summary": "AllReduce、AllGather、ReduceScatter 与 All-to-All 的通信量由消息大小与拓扑决定；Ring、Tree 与分层算法在不同规模下各有最优区间。",
+    "atoms": [
+      "sys.hw.accelerators",
+      "sys.train.communication"
+    ],
+    "outcomes": [
+      "推导常见集合通信的理论通信量",
+      "比较 Ring、Tree 与分层集合算法及其适用规模",
+      "解释 NCCl 拓扑探测、带宽与延迟恶化的排查方向"
+    ]
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、性能模型与内核",
+    "chapter": "interconnect-performance",
+    "chapterTitle": "互联、网络与性能模型",
+    "slug": "roofline-and-bottleneck-modeling",
+    "title": "Roofline 与瓶颈建模",
+    "summary": "Roofline 把算子性能写成算术强度与硬件拐点的函数，帮助区分计算受限、带宽受限与延迟受限；它是优化排序与解释 MFU 的通用框架。",
+    "atoms": [
+      "sys.hw.measure",
+      "sys.hw.gpu"
+    ],
+    "outcomes": [
+      "为一个 kernel 画出 Roofline 并标出当前位置",
+      "解释融合、分块与重计算如何改变算术强度",
+      "区分理想上界、可达上界与实际实现损耗"
+    ]
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、性能模型与内核",
+    "chapter": "interconnect-performance",
+    "chapterTitle": "互联、网络与性能模型",
+    "slug": "profiling-benchmarking-and-energy",
+    "title": "性能剖析、基准与能耗",
+    "summary": "profiler 只能告诉你时间花在哪里，不能自动告诉你为什么；可复现 benchmark、关键路径分析与功率/能耗计量才能把观测变成结论。",
+    "atoms": [
+      "sys.hw.measure",
+      "fnd.eng.hpc"
+    ],
+    "outcomes": [
+      "设计覆盖延迟、吞吐与能耗的可复现 benchmark",
+      "用 trace 与计数器区分计算、访存、通信与启动开销",
+      "把功率、频率与冷却约束纳入性能分析"
+    ]
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、性能模型与内核",
+    "chapter": "kernels-compilers",
+    "chapterTitle": "内核与编译",
+    "slug": "cuda-and-triton-kernel-foundations",
+    "title": "CUDA/Triton 内核基础",
+    "summary": "GPU 内核的性能由访存合并、分块、共享内存复用、寄存器压力与占用率共同决定；Triton 用块级抽象降低了编写高性能内核的门槛，但不会替你消除这些约束。",
+    "atoms": [
+      "sys.hw.kernels",
+      "fnd.dl.pytorch"
+    ],
+    "outcomes": [
+      "写出一个最小的 CUDA 或 Triton 内核并解释其访存模式",
+      "用分块与共享内存减少重复访存的思路分析性能",
+      "判断一个算子是否值得自定义内核"
+    ]
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、性能模型与内核",
+    "chapter": "kernels-compilers",
+    "chapterTitle": "内核与编译",
+    "slug": "attention-moe-and-fused-kernels",
+    "title": "注意力、MoE 与融合内核",
+    "summary": "FlashAttention 用 IO 感知的分块避免物化注意力矩阵，融合 MoE 与通信内核把访存和路由开销压到最低；这些内核是长上下文与稀疏模型可行的前提。",
+    "atoms": [
+      "sys.hw.kernels",
+      "core.arch.attention",
+      "core.arch.moe"
+    ],
+    "outcomes": [
+      "解释 FlashAttention 的在线 softmax 与 IO 复杂度",
+      "说明 decode 注意力、Paged KV 与分组查询的访存特点",
+      "识别融合 MoE、门控与归一化内核的优化机会"
+    ]
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、性能模型与内核",
+    "chapter": "kernels-compilers",
+    "chapterTitle": "内核与编译",
+    "slug": "graph-capture-layouts-and-allocators",
+    "title": "图捕获、布局与内存分配",
+    "summary": "小算子密集的 decode 与训练步骤受 CPU 启动开销困扰；CUDA Graph、静态布局、内存池与异步分配减少启动与碎片，但会引入动态形状与复用约束。",
+    "atoms": [
+      "sys.hw.kernels",
+      "sys.inf.engine"
+    ],
+    "outcomes": [
+      "解释 CUDA Graph 捕获与重放的收益与限制",
+      "说明张量布局、内存池与分配器对性能的影响",
+      "判断推理引擎何时需要图捕获、何时应保持动态"
+    ]
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、性能模型与内核",
+    "chapter": "kernels-compilers",
+    "chapterTitle": "内核与编译",
+    "slug": "low-precision-kernels-and-verification",
+    "title": "低精度内核与数值验证",
+    "summary": "FP8/FP4 GEMM、块缩放、量化/反量化与混合精度累加是低精度吞吐的来源；工程难点在于缩放布局、溢出保护与逐层数值验证，而不是格式本身。",
+    "atoms": [
+      "sys.hw.precision",
+      "sys.hw.kernels"
+    ],
+    "outcomes": [
+      "说清 FP8 训练内核中缩放因子与主权重的职责",
+      "设计逐层对照与最坏输入测试来验证低精度内核",
+      "判断精度损失来自格式、缩放还是累加顺序"
+    ]
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、性能模型与内核",
+    "chapter": "kernels-compilers",
+    "chapterTitle": "内核与编译",
+    "slug": "compilers-ir-and-graph-optimization",
+    "title": "计算图、IR 与编译器",
+    "summary": "训练与推理框架先构建计算图，再经 IR、算子融合、布局转换与代码生成落到硬件；理解 pass 管线与图切分，才能解释 torch.compile 的收益与回退。",
+    "atoms": [
+      "sys.hw.compilers",
+      "fnd.dl.pytorch"
+    ],
+    "outcomes": [
+      "解释计算图、IR 与 lowering 的基本流程",
+      "说出融合、重写、布局转换与图切分优化的作用",
+      "诊断 torch.compile/XLA 动态形状、重编译与回退问题"
+    ]
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、性能模型与内核",
+    "chapter": "kernels-compilers",
+    "chapterTitle": "内核与编译",
+    "slug": "autotuning-and-automatic-kernel-generation",
+    "title": "自动调优、内核生成与验证",
+    "summary": "自动调优在分块、流水线与调度空间里搜索配置，Agent 驱动的方法进一步生成内核；但搜索的收益必须用正确性契约和跨硬件可复现性来兜底。",
+    "atoms": [
+      "sys.hw.autokernel",
+      "sys.hw.compilers",
+      "sys.hw.kernels"
+    ],
+    "outcomes": [
+      "解释搜索空间、代价模型与实测调优的取舍",
+      "说明 Agent 生成内核的验证、归因与责任边界",
+      "判断自动调优在哪些场景值得引入、何时不划算"
+    ]
+  },
+  {
+    "part": "distributed-training",
+    "partTitle": "关键技术 · 分布式训练系统",
+    "chapter": "parallelism-memory",
+    "chapterTitle": "并行策略与显存",
+    "slug": "data-parallel-zero-and-fsdp",
+    "title": "数据并行、ZeRO 与 FSDP",
+    "summary": "数据并行复制模型、切分批次；ZeRO 与 FSDP 进一步切分优化器状态、梯度与参数，用通信换显存。理解每级分片的显存收益与通信代价是规模化训练的第一课。",
+    "atoms": [
+      "sys.train.parallel",
+      "sys.train.memory",
+      "sys.train.frameworks"
+    ],
+    "outcomes": [
+      "计算不同 ZeRO 级别与 FSDP 的每卡显存",
+      "推导 AllGather/ReduceScatter 的通信量与重叠机会",
+      "判断何时应从 DDP 升级到 FSDP/ZeRO"
+    ]
+  },
+  {
+    "part": "distributed-training",
+    "partTitle": "关键技术 · 分布式训练系统",
+    "chapter": "parallelism-memory",
+    "chapterTitle": "并行策略与显存",
+    "slug": "tensor-pipeline-and-context-parallelism",
+    "title": "张量、流水线与上下文并行",
+    "summary": "张量并行切分权重并在每层通信，流水线并行按层切分模型并产生气泡，上下文并行切分序列与注意力计算；四维并行的组合决定显存、通信与吞吐。",
+    "atoms": [
+      "sys.train.parallel",
+      "sys.train.communication",
+      "sys.train.longctx"
+    ],
+    "outcomes": [
+      "画出 TP、PP、SP/CP 的切分对象与通信模式",
+      "推导流水线气泡与 micro-batch 数的关系",
+      "为给定模型与集群选择并解释并行组合"
+    ]
+  },
+  {
+    "part": "distributed-training",
+    "partTitle": "关键技术 · 分布式训练系统",
+    "chapter": "parallelism-memory",
+    "chapterTitle": "并行策略与显存",
+    "slug": "moe-training-and-expert-parallelism",
+    "title": "MoE 训练与专家并行",
+    "summary": "MoE 的参数规模由专家数决定，计算由激活专家决定；专家并行带来 All-to-All 通信、负载不均与容量因子问题，是稀疏模型训练的核心系统难题。",
+    "atoms": [
+      "sys.train.moe",
+      "core.arch.moe",
+      "sys.train.parallel"
+    ],
+    "outcomes": [
+      "解释 EP 的 All-to-All 通信与负载均衡机制",
+      "估算专家容量因子与 token 丢弃的代价",
+      "判断 MoE 训练的瓶颈在计算、通信还是负载不均"
+    ]
+  },
+  {
+    "part": "distributed-training",
+    "partTitle": "关键技术 · 分布式训练系统",
+    "chapter": "parallelism-memory",
+    "chapterTitle": "并行策略与显存",
+    "slug": "activation-checkpointing-and-memory-budget",
+    "title": "激活重计算与显存预算",
+    "summary": "激活值往往比参数更占显存；选择性重计算、卸载、混合精度与分片共同把显存压进预算，但每一次节省都会换来计算或通信开销。",
+    "atoms": [
+      "sys.train.memory",
+      "sys.train.parallel"
+    ],
+    "outcomes": [
+      "逐项计算参数、梯度、优化器、激活与缓冲的显存",
+      "比较全量重计算、选择性重计算与卸载的代价",
+      "为一个给定集群写出可训练的模型/序列配置上界"
+    ]
+  },
+  {
+    "part": "distributed-training",
+    "partTitle": "关键技术 · 分布式训练系统",
+    "chapter": "parallelism-memory",
+    "chapterTitle": "并行策略与显存",
+    "slug": "long-context-and-multimodal-training",
+    "title": "长上下文与多模态训练系统",
+    "summary": "序列变长使注意力的计算与激活显存呈平方增长，变分辨率与变模态又带来打包、掩码与负载不均；长上下文训练是并行、重计算与数据组织的联合设计。",
+    "atoms": [
+      "sys.train.longctx",
+      "sys.inf.multimodal",
+      "sys.train.parallel"
+    ],
+    "outcomes": [
+      "分析序列长度对注意力 FLOPs、激活与通信的影响",
+      "解释序列并行、Ring Attention 与变长打包的取舍",
+      "为长上下文或多模态训练设计显存与吞吐方案"
+    ]
+  },
+  {
+    "part": "distributed-training",
+    "partTitle": "关键技术 · 分布式训练系统",
+    "chapter": "communication-frameworks",
+    "chapterTitle": "通信、框架与数据",
+    "slug": "collective-communication-and-overlap",
+    "title": "集合通信与计算通信重叠",
+    "summary": "集合通信的时间由消息大小、拓扑与算法决定；把通信切桶、选择通信域、用异步集合与计算重叠，是提高训练效率和扩展性的主要手段。",
+    "atoms": [
+      "sys.train.communication",
+      "sys.hw.accelerators"
+    ],
+    "outcomes": [
+      "估算 bucket、梯度累积与 AllReduce 的通信时间",
+      "解释通信与计算重叠的条件与瓶颈",
+      "用 NCCL/trace 定位通信退化与拓扑错配"
+    ]
+  },
+  {
+    "part": "distributed-training",
+    "partTitle": "关键技术 · 分布式训练系统",
+    "chapter": "communication-frameworks",
+    "chapterTitle": "通信、框架与数据",
+    "slug": "training-frameworks-and-composed-parallelism",
+    "title": "训练框架与组合并行",
+    "summary": "Megatron-LM、DeepSpeed、FSDP、JAX 与 TorchTitan 各有抽象与取舍；真实训练是并行策略、优化器、检查点、精度与数据管线的组合，框架选择必须回到系统约束。",
+    "atoms": [
+      "sys.train.frameworks",
+      "sys.train.parallel",
+      "sys.train.efficiency"
+    ],
+    "outcomes": [
+      "比较主流训练框架的抽象与适用场景",
+      "读懂一个 4D 并行训练配置并检查显存/通信一致性",
+      "判断框架能力缺口与需要自研的边界"
+    ]
+  },
+  {
+    "part": "distributed-training",
+    "partTitle": "关键技术 · 分布式训练系统",
+    "chapter": "communication-frameworks",
+    "chapterTitle": "通信、框架与数据",
+    "slug": "data-loading-determinism-and-reproducibility",
+    "title": "数据加载、确定性与可复现",
+    "summary": "数据管线要在正确的时间把正确的样本送到正确的 rank：分片、打乱、打包、预取与检查点游标都要可恢复；否则吞吐与复现会同时出问题。",
+    "atoms": [
+      "sys.train.data",
+      "sys.hw.storage",
+      "fnd.dl.training"
+    ],
+    "outcomes": [
+      "设计支持断点续训的数据分片与游标方案",
+      "解释预取、打包与变长批处理对吞吐的影响",
+      "给出训练可复现所需的最小确定性与版本约束"
+    ]
+  },
+  {
+    "part": "distributed-training",
+    "partTitle": "关键技术 · 分布式训练系统",
+    "chapter": "efficiency",
+    "chapterTitle": "效率、成本与诊断",
+    "slug": "mfu-goodput-and-training-cost",
+    "title": "MFU、Goodput 与训练成本",
+    "summary": "MFU 衡量模型 FLOPs 占硬件峰值的比例，goodput 衡量有效训练进展占总时间的比例；两者把 kernel、通信、故障、重启与排队统一到同一张成本账上。",
+    "atoms": [
+      "sys.train.efficiency",
+      "sys.hw.measure",
+      "ev.res.scaling"
+    ],
+    "outcomes": [
+      "分别计算 MFU 与 goodput 并解释差异来源",
+      "把故障、重启、排队与数据等待折算成有效训练时间",
+      "用时间到目标质量比较不同训练系统方案"
+    ]
+  },
+  {
+    "part": "distributed-training",
+    "partTitle": "关键技术 · 分布式训练系统",
+    "chapter": "efficiency",
+    "chapterTitle": "效率、成本与诊断",
+    "slug": "scaling-efficiency-and-parallel-selection",
+    "title": "扩展效率与并行选择",
+    "summary": "增加 GPU 不必然线性加速：通信、重计算、气泡、数据与调度都会稀释扩展效率；选择并行策略是在显存、通信和可实现吞吐之间的约束优化。",
+    "atoms": [
+      "sys.train.parallel",
+      "sys.train.efficiency",
+      "ev.res.scaling"
+    ],
+    "outcomes": [
+      "用扩展效率曲线解释规模化的收益递减",
+      "为给定模型、序列和集群给出并行策略与理由",
+      "识别“更多卡反而更慢”的常见原因"
+    ]
+  },
+  {
+    "part": "distributed-training",
+    "partTitle": "关键技术 · 分布式训练系统",
+    "chapter": "efficiency",
+    "chapterTitle": "效率、成本与诊断",
+    "slug": "distributed-training-debugging-and-regression",
+    "title": "分布式训练排障与回归",
+    "summary": "步时间退化、OOM、loss spike 与 rank 间不一致，往往来自多个层次；有效的排障顺序是先冻结变量、建立基线，再用单变量消融把假设逐一排除。",
+    "atoms": [
+      "sys.train.frameworks",
+      "sys.train.parallel",
+      "ev.res.experiment"
+    ],
+    "outcomes": [
+      "为一个步时间退化建立分层诊断树",
+      "设计单变量消融与跨节点对照实验",
+      "把修复固化为回归门禁与 runbook"
+    ]
+  },
+  {
+    "part": "cluster-platform",
+    "partTitle": "关键技术 · 集群平台、可靠性与可观测",
+    "chapter": "scheduling-capacity",
+    "chapterTitle": "调度、多租户与容量",
+    "slug": "job-scheduling-gang-and-topology-placement",
+    "title": "作业调度、Gang 与拓扑放置",
+    "summary": "大模型训练作业要求所有 worker 同时就绪并尽量落在高带宽拓扑域内；Gang 调度、队列、优先级与拓扑感知放置共同决定排队时间与利用率。",
+    "atoms": [
+      "sys.train.cluster",
+      "fnd.eng.networks",
+      "sys.train.parallel"
+    ],
+    "outcomes": [
+      "解释 Gang 调度与普通作业调度的差异",
+      "为并行作业设计拓扑感知的放置策略",
+      "比较 FIFO、优先级、回填与公平队列的取舍"
+    ]
+  },
+  {
+    "part": "cluster-platform",
+    "partTitle": "关键技术 · 集群平台、可靠性与可观测",
+    "chapter": "scheduling-capacity",
+    "chapterTitle": "调度、多租户与容量",
+    "slug": "multi-tenant-quotas-isolation-and-fairness",
+    "title": "多租户配额、隔离与公平",
+    "summary": "多租户平台要同时支持配额、优先级、公平与性能隔离；资源碎片、noisy neighbor、缓存与带宽争用会以“性能抖动”的形式出现。",
+    "atoms": [
+      "sys.train.cluster",
+      "sys.inf.reliability",
+      "ev.safe.privacy"
+    ],
+    "outcomes": [
+      "设计配额、优先级与公平性的组合规则",
+      "识别 CPU、GPU、网络与存储层的 noisy neighbor 来源",
+      "用隔离与限流把租户间干扰变成可测量指标"
+    ]
+  },
+  {
+    "part": "cluster-platform",
+    "partTitle": "关键技术 · 集群平台、可靠性与可观测",
+    "chapter": "scheduling-capacity",
+    "chapterTitle": "调度、多租户与容量",
+    "slug": "capacity-planning-elasticity-and-preemption",
+    "title": "容量规划、弹性与抢占",
+    "summary": "容量不是 GPU 数，而是满足 SLO 的有效产能；排队、故障、碎片、功率与预留共同决定容量，弹性伸缩与抢占需要在收益和作业损失之间权衡。",
+    "atoms": [
+      "sys.train.cluster",
+      "sys.train.efficiency",
+      "sys.hw.measure"
+    ],
+    "outcomes": [
+      "把利用率、排队与故障纳入有效容量模型",
+      "判断扩缩容与抢占策略的收益边界",
+      "为训练与推理混合负载分配容量预算"
+    ]
+  },
+  {
+    "part": "cluster-platform",
+    "partTitle": "关键技术 · 集群平台、可靠性与可观测",
+    "chapter": "reliability-recovery",
+    "chapterTitle": "故障、恢复与可观测",
+    "slug": "failure-taxonomy-slow-gpus-and-silent-errors",
+    "title": "故障分类、慢卡与静默错误",
+    "summary": "万卡训练的故障是常态：GPU、NVLink、IB、主机、存储与软件各有特征，慢卡与静默数据损坏比硬故障更隐蔽；识别信号与误报同样重要。",
+    "atoms": [
+      "sys.train.cluster",
+      "sys.hw.measure",
+      "fnd.eng.os"
+    ],
+    "outcomes": [
+      "建立故障分类、检测信号与隔离策略的对应表",
+      "识别慢卡、降频、ECC 与 SDC 的典型表现",
+      "设计最小对照实验以区分硬件、网络与软件问题"
+    ]
+  },
+  {
+    "part": "cluster-platform",
+    "partTitle": "关键技术 · 集群平台、可靠性与可观测",
+    "chapter": "reliability-recovery",
+    "chapterTitle": "故障、恢复与可观测",
+    "slug": "distributed-checkpointing-and-recovery",
+    "title": "分布式检查点与恢复",
+    "summary": "检查点是训练可靠性的最后防线：并行写、版本一致性、保存优化器/RNG/数据游标与并行布局，以及检查点间隔的最优化，都直接影响 goodput。",
+    "atoms": [
+      "sys.train.cluster",
+      "sys.hw.storage",
+      "sys.train.frameworks"
+    ],
+    "outcomes": [
+      "解释分布式检查点的组成与一致性要求",
+      "推导检查点间隔与回滚损失的权衡",
+      "设计低停顿的异步/分层检查点方案"
+    ]
+  },
+  {
+    "part": "cluster-platform",
+    "partTitle": "关键技术 · 集群平台、可靠性与可观测",
+    "chapter": "reliability-recovery",
+    "chapterTitle": "故障、恢复与可观测",
+    "slug": "checkpointless-elastic-reconfiguration-and-fast-restart",
+    "title": "Checkpointless、弹性重配与快速重启",
+    "summary": "故障后快速恢复需要少依赖保存点：冗余副本、内存快照、热备、弹性重配与增量恢复可以显著缩短 RTO，但会带来一致性、资源与复杂度成本。",
+    "atoms": [
+      "sys.train.cluster",
+      "sys.train.parallel",
+      "sys.train.communication"
+    ],
+    "outcomes": [
+      "比较 checkpoint、checkpointless 与冗余副本的 RTO/成本",
+      "解释弹性重配时并行布局与优化器状态的重分片",
+      "判断快速恢复方案的一致性与适用边界"
+    ]
+  },
+  {
+    "part": "cluster-platform",
+    "partTitle": "关键技术 · 集群平台、可靠性与可观测",
+    "chapter": "reliability-recovery",
+    "chapterTitle": "故障、恢复与可观测",
+    "slug": "observability-attribution-and-auto-remediation",
+    "title": "可观测性、归因与自动修复",
+    "summary": "从“有监控”到“能归因”需要跨层信号：GPU 指标、XID/ECC、NCCL、步时间、每 rank 吞吐、日志与 trace 要能对齐到同一时间线和结论。",
+    "atoms": [
+      "sys.train.cluster",
+      "sys.hw.measure",
+      "sys.inf.reliability"
+    ],
+    "outcomes": [
+      "设计覆盖硬件、运行时、作业与服务层的指标与告警",
+      "把一次性能退化归因到具体层与时间窗口",
+      "定义自动修复的触发条件、护栏与人工升级路径"
+    ]
+  },
+  {
+    "part": "cluster-platform",
+    "partTitle": "关键技术 · 集群平台、可靠性与可观测",
+    "chapter": "lifecycle-operations",
+    "chapterTitle": "集群生命周期与运营",
+    "slug": "node-onboarding-burn-in-and-acceptance",
+    "title": "节点上线、验收与 Burn-in",
+    "summary": "新节点从裸机到可调度要经过镜像、驱动、固件、网络、健康检查与 burn-in；不经验收的节点会把配置漂移和早期故障带进生产集群。",
+    "atoms": [
+      "sys.train.cluster",
+      "sys.hw.accelerators",
+      "sys.hw.measure"
+    ],
+    "outcomes": [
+      "设计节点上线的分阶段检查与验收标准",
+      "用压力、通信与故障注入做 burn-in",
+      "识别配置漂移与早期失效的观测信号"
+    ]
+  },
+  {
+    "part": "cluster-platform",
+    "partTitle": "关键技术 · 集群平台、可靠性与可观测",
+    "chapter": "lifecycle-operations",
+    "chapterTitle": "集群生命周期与运营",
+    "slug": "change-management-fault-injection-and-postmortems",
+    "title": "变更管理、演练与故障复盘",
+    "summary": "平台的大部分事故来自变更：内核、驱动、调度器与网络配置都可能引入回归；灰度、回滚、故障演练与无责复盘把事故变成可复用知识。",
+    "atoms": [
+      "sys.train.cluster",
+      "ev.res.repro",
+      "sys.inf.reliability"
+    ],
+    "outcomes": [
+      "设计变更分级、灰度与回滚门禁",
+      "用故障注入验证检测、隔离与恢复链路",
+      "把复盘输出为可执行的修复项与回归测试"
+    ]
+  },
+  {
+    "part": "cluster-platform",
+    "partTitle": "关键技术 · 集群平台、可靠性与可观测",
+    "chapter": "lifecycle-operations",
+    "chapterTitle": "集群生命周期与运营",
+    "slug": "cluster-network-operations-and-fabric-debugging",
+    "title": "集群网络运维与 Fabric 排障",
+    "summary": "集合通信的退化经常源自单个 link、拥塞、ECN/PFC 配置或拓扑错配；理解 fabric 的队列、路由与重传机制，才能把“训练变慢”定位到具体端口。",
+    "atoms": [
+      "sys.hw.accelerators",
+      "fnd.eng.networks",
+      "sys.train.cluster"
+    ],
+    "outcomes": [
+      "解释 RoCE/InfiniBand 的拥塞与无损机制",
+      "设计从 node 到 fabric 的分层排障流程",
+      "把网络健康指标与训练步时间关联起来"
+    ]
+  },
+  {
+    "part": "inference-serving",
+    "partTitle": "关键技术 · 推理系统与服务容量",
+    "chapter": "engine-kv",
+    "chapterTitle": "引擎、KV Cache 与调度",
+    "slug": "kv-cache-paged-attention-and-prefix-reuse",
+    "title": "KV Cache、分页注意与前缀复用",
+    "summary": "自回归 decode 需要缓存每层的历史 K/V；PagedAttention 用页表消除碎片，前缀缓存复用公共提示。KV 的容量、布局与生命周期决定并发上限。",
+    "atoms": [
+      "sys.inf.kv",
+      "sys.inf.kvcache",
+      "sys.inf.batching"
+    ],
+    "outcomes": [
+      "推导每 token KV Cache 的显存公式",
+      "解释分页、块表与内存碎片的关系",
+      "判断前缀复用的命中条件与收益边界"
+    ]
+  },
+  {
+    "part": "inference-serving",
+    "partTitle": "关键技术 · 推理系统与服务容量",
+    "chapter": "engine-kv",
+    "chapterTitle": "引擎、KV Cache 与调度",
+    "slug": "kv-cache-lifecycle-compression-and-tiering",
+    "title": "KV Cache 生命周期、压缩与分层",
+    "summary": "KV 不是静态显存：请求结束、会话超时、抢占与驱逐都要求明确的生命周期策略；量化、压缩、分层存储与卸载把容量和带宽之间的取舍摆上台面。",
+    "atoms": [
+      "sys.inf.kvcache",
+      "sys.inf.kv",
+      "sys.inf.reliability"
+    ],
+    "outcomes": [
+      "设计 KV 的分配、驻留、驱逐与回收策略",
+      "比较量化、压缩、分层与卸载的收益与损失",
+      "解释长会话与多轮 Agent 的 KV 风险"
+    ]
+  },
+  {
+    "part": "inference-serving",
+    "partTitle": "关键技术 · 推理系统与服务容量",
+    "chapter": "engine-kv",
+    "chapterTitle": "引擎、KV Cache 与调度",
+    "slug": "continuous-batching-and-inference-scheduling",
+    "title": "连续批处理与推理调度",
+    "summary": "请求在不同时间到达、长度各异；连续批处理在每个 decode step 动态加入与移除请求，显著提高吞吐，但会增加调度开销并可能恶化尾延迟。",
+    "atoms": [
+      "sys.inf.batching",
+      "sys.inf.serving",
+      "sys.inf.reasoning"
+    ],
+    "outcomes": [
+      "解释 continuous batching 与静态批处理的差异",
+      "分析 chunked prefill、抢占与公平调度对 TTFT/TPOT 的影响",
+      "为混合长短请求设计调度策略与观察指标"
+    ]
+  },
+  {
+    "part": "inference-serving",
+    "partTitle": "关键技术 · 推理系统与服务容量",
+    "chapter": "engine-kv",
+    "chapterTitle": "引擎、KV Cache 与调度",
+    "slug": "inference-engine-runtime-and-hardware-adaptation",
+    "title": "推理引擎 Runtime 与硬件适配",
+    "summary": "推理引擎把模型图、调度、KV 管理、内核与通信编排成 runtime；图捕获、内存池、多硬件后端与在线更新决定真实吞吐与可运维性。",
+    "atoms": [
+      "sys.inf.engine",
+      "sys.inf.reliability",
+      "sys.hw.compilers"
+    ],
+    "outcomes": [
+      "说出推理引擎从请求到 token 流的主要组件",
+      "解释图捕获、内存池与后端适配的收益与限制",
+      "评估不同引擎在延迟、吞吐与功能上的取舍"
+    ]
+  },
+  {
+    "part": "inference-serving",
+    "partTitle": "关键技术 · 推理系统与服务容量",
+    "chapter": "inference-optimization",
+    "chapterTitle": "优化与分布式服务",
+    "slug": "quantization-and-low-precision-serving",
+    "title": "量化与低精度服务",
+    "summary": "量化减少权重与 KV 的显存和带宽，但精度损失、反量化开销与内核支持决定它是否真的更快；PTQ、AWQ/GPTQ、FP8 KV 与混合精度需要按层验证。",
+    "atoms": [
+      "sys.inf.quant",
+      "sys.hw.precision",
+      "sys.inf.kvcache"
+    ],
+    "outcomes": [
+      "比较权重量化、激活量化与 KV 量化的收益与代价",
+      "解释校准、分组、缩放与反量化对精度的影响",
+      "设计量化服务的质量与性能对照方案"
+    ]
+  },
+  {
+    "part": "inference-serving",
+    "partTitle": "关键技术 · 推理系统与服务容量",
+    "chapter": "inference-optimization",
+    "chapterTitle": "优化与分布式服务",
+    "slug": "speculative-decoding-and-parallel-decoding",
+    "title": "投机解码与并行解码",
+    "summary": "投机解码用廉价草稿模型提出多个 token 再由目标模型验证，在保持分布一致的前提下减少串行步数；接受率、草稿成本与验证开销决定真实加速比。",
+    "atoms": [
+      "sys.inf.spec",
+      "sys.inf.kv",
+      "sys.inf.engine"
+    ],
+    "outcomes": [
+      "推导接受率与期望接受 token 数对加速比的影响",
+      "比较 draft model、Medusa、EAGLE、MTP 等路线",
+      "判断投机解码在何种负载和硬件上划算"
+    ]
+  },
+  {
+    "part": "inference-serving",
+    "partTitle": "关键技术 · 推理系统与服务容量",
+    "chapter": "inference-optimization",
+    "chapterTitle": "优化与分布式服务",
+    "slug": "distributed-inference-pd-disaggregation-and-moe",
+    "title": "分布式推理、PD 分离与 MoE 服务",
+    "summary": "当单卡放不下模型或 prefill/decode 资源冲突时，需要张量并行、PD 分离、KV 传输与专家并行；分离能解耦资源配比，但引入网络、缓存与调度复杂度。",
+    "atoms": [
+      "sys.inf.distributed",
+      "sys.inf.moe",
+      "sys.inf.multimodal"
+    ],
+    "outcomes": [
+      "比较 colocated 与 PD 分离的适用条件",
+      "解释 KV 传输、缓存感知路由与 MoE EP 的成本结构",
+      "为多模型/多租户服务设计分布式部署拓扑"
+    ]
+  },
+  {
+    "part": "inference-serving",
+    "partTitle": "关键技术 · 推理系统与服务容量",
+    "chapter": "inference-optimization",
+    "chapterTitle": "优化与分布式服务",
+    "slug": "reasoning-and-test-time-scaling-serving",
+    "title": "推理负载与 Test-Time Scaling 服务",
+    "summary": "思维链、采样、搜索与验证器把推理从单次前向变成多步计算；服务系统要面对长输出、并发下降、KV 增长与成本上升，需要预算、并行与调度协同。",
+    "atoms": [
+      "sys.inf.reasoning",
+      "sys.inf.serving",
+      "sys.inf.batching"
+    ],
+    "outcomes": [
+      "解释推理负载的延迟、吞吐与成本特征",
+      "设计支持长输出与并行采样的调度与配额",
+      "在质量收益与 token 成本之间建立可度量取舍"
+    ]
+  },
+  {
+    "part": "inference-serving",
+    "partTitle": "关键技术 · 推理系统与服务容量",
+    "chapter": "inference-optimization",
+    "chapterTitle": "优化与分布式服务",
+    "slug": "multimodal-and-diffusion-serving",
+    "title": "多模态与扩散推理服务",
+    "summary": "多模态模型有编码器、变长视觉 token 与多阶段流水线；扩散模型有迭代去噪与不同并行形态。它们的服务编排、显存与批处理方式不同于纯文本 LLM。",
+    "atoms": [
+      "sys.inf.multimodal",
+      "sys.inf.engine",
+      "sys.hw.measure"
+    ],
+    "outcomes": [
+      "描述多模态推理的编码、预填充与解码阶段",
+      "比较扩散服务与自回归服务在批处理上的差异",
+      "为多模态/扩散负载做显存与延迟估算"
+    ]
+  },
+  {
+    "part": "inference-serving",
+    "partTitle": "关键技术 · 推理系统与服务容量",
+    "chapter": "serving-platform",
+    "chapterTitle": "SLO、路由与平台治理",
+    "slug": "ttft-tpot-slos-and-capacity-planning",
+    "title": "TTFT、TPOT 与容量规划",
+    "summary": "推理 SLO 由首 token 延迟、每 token 延迟、吞吐与可用性共同定义；用排队模型、批处理曲线与 KV 容量把 SLO 反推成副本数、GPU 数与余量。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.train.efficiency",
+      "sys.hw.measure"
+    ],
+    "outcomes": [
+      "从 SLO 反推并发、批处理与副本容量",
+      "解释输入/输出长度分布对 TTFT/TPOT 的影响",
+      "为 GPU 混部与余量设计可核算的容量模型"
+    ]
+  },
+  {
+    "part": "inference-serving",
+    "partTitle": "关键技术 · 推理系统与服务容量",
+    "chapter": "serving-platform",
+    "chapterTitle": "SLO、路由与平台治理",
+    "slug": "routing-multi-tenancy-and-release-reliability",
+    "title": "路由、多租户与发布可靠性",
+    "summary": "服务网关把请求路由到模型、LoRA 适配器与副本；租户配额、缓存局部性、熔断、降级与灰度发布决定尾延迟与可用性，而不只是负载均衡。",
+    "atoms": [
+      "sys.inf.reliability",
+      "sys.inf.serving",
+      "app.product.api"
+    ],
+    "outcomes": [
+      "设计缓存感知、负载感知与租户感知的路由策略",
+      "解释多租户限流、熔断与降级的配合",
+      "为模型/LoRA 更新设计无中断发布方案"
+    ]
+  },
+  {
+    "part": "inference-serving",
+    "partTitle": "关键技术 · 推理系统与服务容量",
+    "chapter": "serving-platform",
+    "chapterTitle": "SLO、路由与平台治理",
+    "slug": "inference-gateway-and-model-routing",
+    "title": "推理网关与模型路由",
+    "summary": "生产入口不仅是反向代理：它承担鉴权、计量、限流、模型选择、流式转发与多供应商回退；网关的设计决定成本、体验与故障隔离边界。",
+    "atoms": [
+      "app.product.api",
+      "app.product.architecture",
+      "sys.inf.reliability"
+    ],
+    "outcomes": [
+      "列出推理网关的核心职责与指标",
+      "设计跨模型、跨区域的回退与超时策略",
+      "把 token 计量与成本归因嵌入网关"
+    ]
+  },
+  {
+    "part": "inference-serving",
+    "partTitle": "关键技术 · 推理系统与服务容量",
+    "chapter": "serving-platform",
+    "chapterTitle": "SLO、路由与平台治理",
+    "slug": "serving-reliability-fault-tolerance-and-cold-start",
+    "title": "服务可靠性、容错与冷启动",
+    "summary": "推理服务必须处理副本故障、模型加载慢、缓存冷启动与流量突增；健康检查、预热、模型镜像与降级路径决定恢复时间与尾延迟稳定性。",
+    "atoms": [
+      "sys.inf.reliability",
+      "sys.inf.engine",
+      "sys.inf.serving"
+    ],
+    "outcomes": [
+      "设计副本健康检查、熔断与自动恢复机制",
+      "解释模型加载与缓存预热对冷启动的影响",
+      "为突发流量与故障设计降级与过载保护"
+    ]
+  },
+  {
+    "part": "rl-platform",
+    "partTitle": "高级进阶 · RL 后训练基础设施与平台工程",
+    "chapter": "rl-infra",
+    "chapterTitle": "RL 与后训练基础设施",
+    "slug": "rl-infrastructure-rollout-and-training-orchestration",
+    "title": "RL Rollout 与训练编排",
+    "summary": "RL 训练是“生成样本—评分—更新策略”的循环：rollout 引擎的吞吐与长尾、样本调度、奖励/验证器延迟与训练步的同步，决定系统是否跟得上。",
+    "atoms": [
+      "sys.train.rl-infra",
+      "sys.inf.engine",
+      "core.rl.rlvr"
+    ],
+    "outcomes": [
+      "画出 RL 训练的数据流与系统组件",
+      "解释 rollout 生成长尾与批处理的关系",
+      "设计 rollout 与训练引擎的资源配比与编排"
+    ]
+  },
+  {
+    "part": "rl-platform",
+    "partTitle": "高级进阶 · RL 后训练基础设施与平台工程",
+    "chapter": "rl-infra",
+    "chapterTitle": "RL 与后训练基础设施",
+    "slug": "weight-synchronization-and-training-inference-consistency",
+    "title": "权重同步与训推一致性",
+    "summary": "RL 中训练引擎更新权重后，rollout 引擎必须拿到同一版本；重分片、广播、量化与内核差异会让“同权重”产生不同 logprob，进而污染学习信号。",
+    "atoms": [
+      "sys.train.rl-infra",
+      "sys.train.parallel",
+      "sys.inf.reliability"
+    ],
+    "outcomes": [
+      "解释训推权重同步的路径与停顿来源",
+      "分析精度、内核与并行布局导致的 logprob 差异",
+      "设计权重版本契约与数值一致性验证"
+    ]
+  },
+  {
+    "part": "rl-platform",
+    "partTitle": "高级进阶 · RL 后训练基础设施与平台工程",
+    "chapter": "rl-infra",
+    "chapterTitle": "RL 与后训练基础设施",
+    "slug": "asynchronous-rl-and-policy-lag",
+    "title": "异步 RL 与策略滞后",
+    "summary": "异步 RL 让 rollout 与训练并行以提高吞吐，但样本来自旧策略形成策略滞后；需要控制滞后窗口、重要性采样与 stale 样本比例，否则吞吐上升而训练不稳。",
+    "atoms": [
+      "sys.train.rl-infra",
+      "sys.train.cluster",
+      "core.rl.llm-rl"
+    ],
+    "outcomes": [
+      "解释异步 RL 的吞吐收益与策略滞后代价",
+      "判断 stale 样本、off-policy 校正与稳定性的关系",
+      "设计异步度、资源配额与回退到同步的开关"
+    ]
+  },
+  {
+    "part": "rl-platform",
+    "partTitle": "高级进阶 · RL 后训练基础设施与平台工程",
+    "chapter": "rl-infra",
+    "chapterTitle": "RL 与后训练基础设施",
+    "slug": "agentic-rl-and-environment-execution",
+    "title": "Agentic RL 与环境执行",
+    "summary": "Agentic RL 把工具调用、沙箱、多轮环境与奖励验证纳入训练循环；环境执行的隔离、延迟、可复现与故障处理成为训练系统的新瓶颈。",
+    "atoms": [
+      "sys.train.rl-infra",
+      "core.rl.agentic",
+      "sys.inf.reliability"
+    ],
+    "outcomes": [
+      "描述 Agentic RL 的环境执行与奖励接口",
+      "识别沙箱隔离、超时与不可复现的风险",
+      "为环境集群设计调度、限速与故障恢复"
+    ]
+  },
+  {
+    "part": "rl-platform",
+    "partTitle": "高级进阶 · RL 后训练基础设施与平台工程",
+    "chapter": "rl-infra",
+    "chapterTitle": "RL 与后训练基础设施",
+    "slug": "rl-platform-observability-and-reproducibility",
+    "title": "RL 平台可观测性与复现",
+    "summary": "RL 的非确定性来自采样、环境、异步与数值；平台必须记录策略版本、样本来源、奖励分布与关键中间量，才能复现一次“为什么变差”。",
+    "atoms": [
+      "sys.train.rl-infra",
+      "sys.train.efficiency",
+      "ev.res.repro"
+    ],
+    "outcomes": [
+      "列出 RL 训练必须记录的最小可复现信息",
+      "设计 rollout、奖励与训练的观测指标与告警",
+      "把一次不稳定回归拆成可复现实验"
+    ]
+  },
+  {
+    "part": "rl-platform",
+    "partTitle": "高级进阶 · RL 后训练基础设施与平台工程",
+    "chapter": "platform-economics",
+    "chapterTitle": "平台、多云与成本",
+    "slug": "platform-apis-self-service-and-developer-experience",
+    "title": "平台 API、自助与开发者体验",
+    "summary": "训练平台的价值取决于研究者多快能从想法到可复现实验：作业提交、排队反馈、镜像环境、日志与产物接口决定了平台的采用率与隐性成本。",
+    "atoms": [
+      "app.product.api",
+      "app.product.architecture",
+      "sys.inf.reliability"
+    ],
+    "outcomes": [
+      "设计训练/推理自助平台的核心 API 与状态模型",
+      "识别排队、权限、环境与产物管理中的体验瓶颈",
+      "用开发者旅程指标衡量平台改进"
+    ]
+  },
+  {
+    "part": "rl-platform",
+    "partTitle": "高级进阶 · RL 后训练基础设施与平台工程",
+    "chapter": "platform-economics",
+    "chapterTitle": "平台、多云与成本",
+    "slug": "multi-cluster-multicloud-and-portability",
+    "title": "多集群、多云与可移植性",
+    "summary": "容量受限、价格差异与供应风险推动多集群/多云；但网络、存储、硬件与调度差异会削弱可移植性，需要抽象层与一致性验证。",
+    "atoms": [
+      "sys.train.cluster",
+      "sys.hw.accelerators",
+      "fnd.eng.networks"
+    ],
+    "outcomes": [
+      "比较多云与多集群的容量、成本与风险收益",
+      "设计屏蔽硬件/云差异的抽象与接口",
+      "验证跨环境迁移时的性能与数值一致性"
+    ]
+  },
+  {
+    "part": "rl-platform",
+    "partTitle": "高级进阶 · RL 后训练基础设施与平台工程",
+    "chapter": "platform-economics",
+    "chapterTitle": "平台、多云与成本",
+    "slug": "cost-attribution-tco-and-budget-governance",
+    "title": "成本归因、TCO 与预算治理",
+    "summary": "GPU 小时不是成本的全部：利用率、排队、故障、存储、网络、能源与人力共同构成 TCO；只有把成本归因到团队、作业与 token，预算治理才可执行。",
+    "atoms": [
+      "sys.train.efficiency",
+      "sys.hw.measure",
+      "sys.inf.serving"
+    ],
+    "outcomes": [
+      "拆解训练与推理的单位成本与 TCO 构成",
+      "设计按团队/作业/token 的成本归因",
+      "识别浪费来源并排序优化项"
+    ]
+  },
+  {
+    "part": "rl-platform",
+    "partTitle": "高级进阶 · RL 后训练基础设施与平台工程",
+    "chapter": "platform-economics",
+    "chapterTitle": "平台、多云与成本",
+    "slug": "power-energy-and-capacity-economics",
+    "title": "功率、能耗与容量经济",
+    "summary": "功率上限、散热与电价正在成为算力扩张的硬约束；性能优化必须同时看每 token 能耗、功率封顶与单位有效算力的总成本。",
+    "atoms": [
+      "sys.hw.measure",
+      "sys.train.efficiency",
+      "sys.train.cluster"
+    ],
+    "outcomes": [
+      "解释功率封顶、降频与性能的关系",
+      "计算单位 token 的能耗与成本",
+      "在容量规划中纳入功率与散热约束"
+    ]
+  },
+  {
+    "part": "rl-platform",
+    "partTitle": "高级进阶 · RL 后训练基础设施与平台工程",
+    "chapter": "platform-security",
+    "chapterTitle": "隔离、权限与供应链",
+    "slug": "multi-tenant-isolation-confidential-computing-and-weight-protection",
+    "title": "多租户隔离、机密计算与权重保护",
+    "summary": "GPU 共享、显存残留、KV 缓存与模型权重都是攻击面；多租户隔离、机密计算、访问审计与权重加密要让“隔离”成为可验证属性。",
+    "atoms": [
+      "sys.inf.reliability",
+      "ev.safe.privacy",
+      "ev.safe.defense"
+    ],
+    "outcomes": [
+      "列出 GPU 多租户隔离的主要威胁与边界",
+      "解释机密计算与权重保护的适用场景和开销",
+      "设计租户隔离与数据残留验证方案"
+    ]
+  },
+  {
+    "part": "rl-platform",
+    "partTitle": "高级进阶 · RL 后训练基础设施与平台工程",
+    "chapter": "platform-security",
+    "chapterTitle": "隔离、权限与供应链",
+    "slug": "permissions-supply-chain-and-audit",
+    "title": "权限、供应链与审计",
+    "summary": "AI Infra 的权限从集群凭证延伸到镜像、驱动、内核、模型与数据集；最小权限、制品签名、依赖溯源与不可抵赖审计决定平台的安全上限。",
+    "atoms": [
+      "ev.safe.defense",
+      "ev.safe.governance",
+      "fnd.eng.os"
+    ],
+    "outcomes": [
+      "设计覆盖人、服务与作业的最小权限模型",
+      "识别镜像/驱动/模型供应链的信任边界",
+      "把审计日志变成可查询、可追责的证据"
+    ]
+  },
+  {
+    "part": "judgment",
+    "partTitle": "高级进阶 · 技术判断、实验与专家实践",
+    "chapter": "experiments-benchmarks",
+    "chapterTitle": "实验、基准与协同判断",
+    "slug": "performance-hypotheses-and-causal-inference",
+    "title": "性能假设与因果判断",
+    "summary": "“优化后快了 20%”只是相关性；性能结论需要明确的对照、单变量改动、环境冻结与失败样本，才能把收益归因到方法而不是噪声。",
+    "atoms": [
+      "ev.res.experiment",
+      "ev.res.repro",
+      "sys.hw.measure"
+    ],
+    "outcomes": [
+      "把性能猜测写成可证伪假设与最小实验",
+      "设计控制变量、对照组与随机化顺序",
+      "识别环境漂移、选择偏差与混杂因素"
+    ]
+  },
+  {
+    "part": "judgment",
+    "partTitle": "高级进阶 · 技术判断、实验与专家实践",
+    "chapter": "experiments-benchmarks",
+    "chapterTitle": "实验、基准与协同判断",
+    "slug": "benchmarks-regression-gates-and-reproducibility",
+    "title": "Benchmark、回归门禁与可复现",
+    "summary": "一个可信的 benchmark 要能代表真实负载、稳定复现并捕捉回归；它既是优化目标，也是防止“今天快、明天慢”的发布门禁。",
+    "atoms": [
+      "ev.res.repro",
+      "sys.hw.measure",
+      "sys.train.efficiency"
+    ],
+    "outcomes": [
+      "设计覆盖负载分布、尾延迟与能耗的 benchmark 套件",
+      "为 CI 建立回归阈值、噪声带与豁免流程",
+      "记录硬件、软件与配置元数据以保证可复现"
+    ]
+  },
+  {
+    "part": "judgment",
+    "partTitle": "高级进阶 · 技术判断、实验与专家实践",
+    "chapter": "experiments-benchmarks",
+    "chapterTitle": "实验、基准与协同判断",
+    "slug": "architecture-system-co-design-and-scaling-judgment",
+    "title": "架构—系统协同与扩展判断",
+    "summary": "模型架构决定通信、显存与内核形态，系统约束又反过来塑造架构；理解两者的协同，才能判断一个新架构能否在目标集群上高效落地。",
+    "atoms": [
+      "core.arch.efficient",
+      "core.arch.families",
+      "sys.train.efficiency"
+    ],
+    "outcomes": [
+      "分析注意力/MoE 等架构变化对系统的影响",
+      "用扩展效率与可实现吞吐评估架构路线",
+      "判断何时应改系统、何时应改模型"
+    ]
+  },
+  {
+    "part": "judgment",
+    "partTitle": "高级进阶 · 技术判断、实验与专家实践",
+    "chapter": "judgment",
+    "chapterTitle": "技术判断与风险",
+    "slug": "hardware-generation-and-roadmap-evaluation",
+    "title": "硬件代际与技术路线评估",
+    "summary": "新硬件的峰值提升未必转化为端到端收益：内存、互联、精度、软件栈与供给决定真实性能；代际评估要区分标称指标、微基准与真实负载。",
+    "atoms": [
+      "sys.hw.gpu",
+      "sys.hw.accelerators",
+      "core.pretrain.scaling"
+    ],
+    "outcomes": [
+      "设计新硬件的小规模试点与端到端评估",
+      "区分峰值算力、内存容量、互联带宽与软件成熟度的影响",
+      "把 TCO、供应与迁移成本纳入代际决策"
+    ]
+  },
+  {
+    "part": "judgment",
+    "partTitle": "高级进阶 · 技术判断、实验与专家实践",
+    "chapter": "judgment",
+    "chapterTitle": "技术判断与风险",
+    "slug": "reliability-risk-release-and-degradation-decisions",
+    "title": "可靠性风险、发布与降级判断",
+    "summary": "高可用不是“不出错”，而是明确错误预算、故障域与降级路径；变更前要回答最坏情况是什么、如何发现、如何回滚以及谁有权停。",
+    "atoms": [
+      "sys.train.cluster",
+      "sys.inf.reliability",
+      "ev.res.repro"
+    ],
+    "outcomes": [
+      "为一次重大变更写出风险清单与回滚方案",
+      "定义降级梯度、触发阈值与恢复条件",
+      "用错误预算和演练结果做发布决策"
+    ]
+  },
+  {
+    "part": "judgment",
+    "partTitle": "高级进阶 · 技术判断、实验与专家实践",
+    "chapter": "judgment",
+    "chapterTitle": "技术判断与风险",
+    "slug": "incident-response-and-blameless-postmortems",
+    "title": "事故响应与无责复盘",
+    "summary": "事故中的每分钟都在做信息收集与决策；清晰的指挥、时间线、通信模板与无责复盘能把一次故障变成平台能力，而不是一次追责。",
+    "atoms": [
+      "sys.train.cluster",
+      "sys.inf.reliability",
+      "ev.res.repro"
+    ],
+    "outcomes": [
+      "组织一次事故的时间线、角色与沟通机制",
+      "写出可验证的根因分析与行动项",
+      "把复盘结论转化为测试、监控与 runbook"
+    ]
+  },
+  {
+    "part": "judgment",
+    "partTitle": "高级进阶 · 技术判断、实验与专家实践",
+    "chapter": "influence",
+    "chapterTitle": "协作、写作与平台决策",
+    "slug": "cross-team-collaboration-and-knowledge-transfer",
+    "title": "跨团队协作与知识迁移",
+    "summary": "AI Infra 的价值通过算法、数据、产品与业务团队兑现；接口、SLA、评审、文档与轮岗决定知识是否能沉淀为团队能力。",
+    "atoms": [
+      "ev.res.repro",
+      "ev.res.experiment",
+      "app.product.architecture"
+    ],
+    "outcomes": [
+      "为跨团队接口定义 SLA、责任边界与交接物",
+      "设计可复用的 runbook、ADR 与复盘知识库",
+      "把个人经验转成团队可执行的检查项"
+    ]
+  },
+  {
+    "part": "judgment",
+    "partTitle": "高级进阶 · 技术判断、实验与专家实践",
+    "chapter": "influence",
+    "chapterTitle": "协作、写作与平台决策",
+    "slug": "technical-writing-runbooks-and-design-reviews",
+    "title": "技术写作、Runbook 与设计评审",
+    "summary": "一份好的设计文档让读者在 10 分钟内理解问题、约束、方案与代价；runbook 让凌晨值班的人能在压力下做出正确动作。",
+    "atoms": [
+      "ev.res.repro",
+      "sys.train.cluster",
+      "sys.inf.reliability"
+    ],
+    "outcomes": [
+      "写出包含问题、约束、备选与回滚的设计文档",
+      "把故障处置写成可执行、可演练的 runbook",
+      "组织一次聚焦证据与风险的设计评审"
+    ]
+  },
+  {
+    "part": "judgment",
+    "partTitle": "高级进阶 · 技术判断、实验与专家实践",
+    "chapter": "influence",
+    "chapterTitle": "协作、写作与平台决策",
+    "slug": "build-vs-buy-and-platform-boundaries",
+    "title": "自研、采购与平台边界",
+    "summary": "哪些能力应该自研、哪些用开源或云服务？答案取决于差异化、控制点、团队能力与 TCO；错误的自研会拖慢主线，错误的采购会锁死路线。",
+    "atoms": [
+      "app.product.architecture",
+      "sys.train.efficiency",
+      "sys.hw.accelerators"
+    ],
+    "outcomes": [
+      "用差异化、控制点与总成本评估自研 vs 采购",
+      "识别供应商锁定与技术债的迁移成本",
+      "定义平台与业务团队之间的责任边界"
+    ]
+  },
+  {
+    "part": "frontier",
+    "partTitle": "研究前沿 · 正在变化的问题",
+    "chapter": "frontier",
+    "chapterTitle": "前沿专题",
+    "slug": "frontier-map",
+    "title": "前沿地图：十个正在变化的问题",
+    "summary": "AI Infra 的前沿不是孤立的新技术，而是可靠性、低精度、KV 中心化、RL Infra、MoE、长上下文、可观测性、自动内核、能源与异构云十股力量的交汇。",
+    "atoms": [
+      "sys.hw.gpu",
+      "sys.train.cluster",
+      "sys.inf.serving",
+      "sys.hw.measure",
+      "sys.train.efficiency"
+    ],
+    "outcomes": [
+      "说出十个前沿专题的核心问题与成熟度",
+      "用证据与观察信号区分主流、试点与观察项",
+      "建立一个季度级的跟踪与复核方法"
+    ]
+  },
+  {
+    "part": "frontier",
+    "partTitle": "研究前沿 · 正在变化的问题",
+    "chapter": "frontier",
+    "chapterTitle": "前沿专题",
+    "slug": "frontier-checkpointless-and-auto-recovery",
+    "title": "超大规模可靠性：checkpointless、快速恢复与自动网络修复",
+    "summary": "万卡以上训练的故障间隔以小时计；checkpointless、内存快照、冗余副本、弹性重配与自动故障隔离把恢复从分钟级压到秒级，但一致性与成本仍是开放问题。",
+    "atoms": [
+      "sys.train.cluster",
+      "sys.hw.storage",
+      "sys.hw.measure",
+      "ev.res.repro"
+    ],
+    "outcomes": [
+      "解释 checkpointless 与快速恢复的机制和代价",
+      "判断一致性、RTO 与资源冗余之间的权衡",
+      "设计小规模故障注入来验证恢复链路"
+    ]
+  },
+  {
+    "part": "frontier",
+    "partTitle": "研究前沿 · 正在变化的问题",
+    "chapter": "frontier",
+    "chapterTitle": "前沿专题",
+    "slug": "frontier-low-precision-fp8-fp4",
+    "title": "FP8/FP4 低精度：速度、误差与系统协同",
+    "summary": "FP8 已成为主流训练与推理选项，FP4 进入试点；块缩放、微缩放格式、混合精度与内核支持共同决定能否在可接受误差内兑现吞吐。",
+    "atoms": [
+      "sys.hw.precision",
+      "sys.hw.kernels",
+      "sys.inf.quant",
+      "sys.train.efficiency"
+    ],
+    "outcomes": [
+      "区分 FP8/FP4 的训练与推理收益来源",
+      "解释缩放格式、内核与数值稳定性的协同",
+      "设计低精度落地的验证与回退方案"
+    ]
+  },
+  {
+    "part": "frontier",
+    "partTitle": "研究前沿 · 正在变化的问题",
+    "chapter": "frontier",
+    "chapterTitle": "前沿专题",
+    "slug": "frontier-kv-centric-and-pd-disaggregation",
+    "title": "KV 中心化与 PD 分离：缓存成为一等资源",
+    "summary": "长上下文、多轮对话与 Agent 让 KV 容量成为核心瓶颈；前缀缓存、KV 池化、分层存储、PD 分离与缓存感知路由把“KV 放哪”变成调度问题。",
+    "atoms": [
+      "sys.inf.kv",
+      "sys.inf.kvcache",
+      "sys.inf.distributed",
+      "sys.inf.serving",
+      "sys.inf.reliability"
+    ],
+    "outcomes": [
+      "解释 KV 中心化架构的组件与数据流",
+      "判断 PD 分离的收益条件与网络前提",
+      "分析缓存路由对命中率、尾延迟与隔离的影响"
+    ]
+  },
+  {
+    "part": "frontier",
+    "partTitle": "研究前沿 · 正在变化的问题",
+    "chapter": "frontier",
+    "chapterTitle": "前沿专题",
+    "slug": "frontier-rl-infra-training-inference-consistency",
+    "title": "RL 后训练基础设施：训推协同、异步与数值一致",
+    "summary": "RL Infra 把 rollout、训练、奖励与环境编排成持续生产系统；异步提高吞吐却引入策略滞后，训推数值差异又会影响学习信号，一致性与效率需要共同设计。",
+    "atoms": [
+      "sys.train.rl-infra",
+      "sys.train.efficiency",
+      "core.rl.agentic",
+      "ev.res.repro"
+    ],
+    "outcomes": [
+      "说清 RL Infra 的核心组件与瓶颈",
+      "分析异步程度、策略滞后与稳定性的关系",
+      "设计训推一致性的验证与回退机制"
+    ]
+  },
+  {
+    "part": "frontier",
+    "partTitle": "研究前沿 · 正在变化的问题",
+    "chapter": "frontier",
+    "chapterTitle": "前沿专题",
+    "slug": "frontier-moe-and-wide-ep",
+    "title": "MoE 与 Wide EP：专家并行、All-to-All 与服务",
+    "summary": "MoE 用稀疏激活扩大参数，却把通信、负载均衡与显存推成瓶颈；宽专家并行、通信内核与推理 EP 让 MoE 在训练和服务两端都成为独立的系统问题。",
+    "atoms": [
+      "sys.train.moe",
+      "sys.inf.moe",
+      "sys.inf.distributed",
+      "sys.hw.accelerators"
+    ],
+    "outcomes": [
+      "解释 Wide EP 的通信域与负载均衡挑战",
+      "比较训练 EP 与推理 EP 的目标差异",
+      "评估 MoE 服务的容量、延迟与成本"
+    ]
+  },
+  {
+    "part": "frontier",
+    "partTitle": "研究前沿 · 正在变化的问题",
+    "chapter": "frontier",
+    "chapterTitle": "前沿专题",
+    "slug": "frontier-long-context-and-million-token",
+    "title": "长上下文与百万 token：注意力、并行与显存墙",
+    "summary": "上下文从 128K 走向百万 token，注意力 FLOPs、KV 显存与调度都会被放大；Ring/序列并行、稀疏/线性注意力、分层 KV 与缓存管理是当前主要路线。",
+    "atoms": [
+      "sys.train.longctx",
+      "sys.inf.kv",
+      "sys.inf.batching",
+      "core.arch.efficient"
+    ],
+    "outcomes": [
+      "计算百万 token 的注意力与 KV 成本上界",
+      "比较并行、稀疏注意力与缓存分层的路线",
+      "判断长上下文服务的真实容量与退化条件"
+    ]
+  },
+  {
+    "part": "frontier",
+    "partTitle": "研究前沿 · 正在变化的问题",
+    "chapter": "frontier",
+    "chapterTitle": "前沿专题",
+    "slug": "frontier-observability-and-auto-remediation",
+    "title": "可观测性与自动恢复：从看板到可执行归因",
+    "summary": "GPU fleet 的可观测性正从指标告警走向跨层归因与自动处置：把 XID、ECC、NCCL、步时间与拓扑对齐，才能自动隔离慢卡与网络退化。",
+    "atoms": [
+      "sys.train.cluster",
+      "sys.hw.measure",
+      "sys.inf.reliability",
+      "ev.res.repro"
+    ],
+    "outcomes": [
+      "设计跨层可观测性的数据模型与时间线",
+      "识别自动恢复的误报、护栏与升级边界",
+      "用历史事故回放验证归因规则"
+    ]
+  },
+  {
+    "part": "frontier",
+    "partTitle": "研究前沿 · 正在变化的问题",
+    "chapter": "frontier",
+    "chapterTitle": "前沿专题",
+    "slug": "frontier-automatic-kernels-and-agent-optimization",
+    "title": "自动内核生成与 Agent 驱动优化：搜索、验证与责任边界",
+    "summary": "编译器自动调优与 Agent 生成内核开始进入生产候选；它们能探索巨大搜索空间，但正确性、可移植性与可解释性必须由验证契约兜底。",
+    "atoms": [
+      "sys.hw.autokernel",
+      "sys.hw.compilers",
+      "sys.hw.kernels",
+      "ev.res.repro"
+    ],
+    "outcomes": [
+      "描述自动内核生成的搜索、反馈与验证闭环",
+      "判断 Agent 优化在哪些场景可靠、哪些场景高风险",
+      "为自动生成产物设计正确性与回归门禁"
+    ]
+  },
+  {
+    "part": "frontier",
+    "partTitle": "研究前沿 · 正在变化的问题",
+    "chapter": "frontier",
+    "chapterTitle": "前沿专题",
+    "slug": "frontier-energy-economics-and-heterogeneous-cloud",
+    "title": "能源、算力经济与异构多云：约束下的运营",
+    "summary": "功率上限、电价、散热与硬件供给正在重塑容量规划；异构加速器与多云让可移植性成为一等能力，成本、隔离与合规进入技术路线本身。",
+    "atoms": [
+      "sys.hw.measure",
+      "sys.train.efficiency",
+      "sys.train.cluster",
+      "sys.hw.accelerators",
+      "ev.safe.privacy"
+    ],
+    "outcomes": [
+      "把功率与能耗纳入容量和 TCO 模型",
+      "评估异构硬件与多云的可移植性成本",
+      "判断能源/供给约束下的技术路线与风险"
+    ]
+  },
+  {
+    "part": "interview",
+    "partTitle": "面试与综合挑战",
+    "chapter": "interview",
+    "chapterTitle": "面试体系",
+    "slug": "interview-map",
+    "title": "面试地图：六类问题与六维评分",
+    "summary": "AI Infra 面试用基础、原理、推导、场景、系统设计与追问六类问题，考察估算、机制、归因、取舍与可验证性；回答要带假设、数量级与边界。",
+    "atoms": [
+      "sys.hw.measure",
+      "sys.train.efficiency",
+      "sys.inf.serving",
+      "ev.res.experiment"
+    ],
+    "outcomes": [
+      "说清六类面试题各自考察什么",
+      "用六维评分组织一次可追问的回答",
+      "把项目经历写成带证据与取舍的案例"
+    ]
+  },
+  {
+    "part": "interview",
+    "partTitle": "面试与综合挑战",
+    "chapter": "interview",
+    "chapterTitle": "面试体系",
+    "slug": "interview-foundations-and-derivations",
+    "title": "基础与推导：从 Roofline 到检查点间隔",
+    "summary": "基础题考概念边界，推导题考能否把系统写成公式：显存、FLOPs、通信、KV、排队、检查点与投机解码的估算，是 AI Infra 的通用语言。",
+    "atoms": [
+      "sys.hw.measure",
+      "sys.train.memory",
+      "sys.train.parallel",
+      "sys.inf.kv",
+      "sys.inf.serving",
+      "sys.train.cluster",
+      "sys.train.communication",
+      "sys.hw.storage"
+    ],
+    "outcomes": [
+      "手算 70B 训练显存、FLOPs 与通信估算",
+      "推导流水线气泡、KV 容量、排队与检查点间隔",
+      "在推导中明确假设、单位与结论的适用边界"
+    ]
+  },
+  {
+    "part": "interview",
+    "partTitle": "面试与综合挑战",
+    "chapter": "interview",
+    "chapterTitle": "面试体系",
+    "slug": "interview-principles-and-scenarios",
+    "title": "原理与场景：从机制到故障归因",
+    "summary": "原理题追问“为什么”，场景题追问“如何定位”；连续批处理、PagedAttention、PD 分离、量化、投机解码与 RL 一致性，都要能从机制推到故障树。",
+    "atoms": [
+      "sys.inf.batching",
+      "sys.inf.kv",
+      "sys.inf.distributed",
+      "sys.inf.quant",
+      "sys.inf.spec",
+      "sys.train.rl-infra",
+      "sys.inf.serving",
+      "sys.train.efficiency",
+      "sys.train.cluster",
+      "sys.hw.measure"
+    ],
+    "outcomes": [
+      "用机制解释常见推理与服务现象",
+      "按分层诊断树拆解 MFU、故障与尾延迟问题",
+      "给出最小验证实验与回退条件"
+    ]
+  },
+  {
+    "part": "interview",
+    "partTitle": "面试与综合挑战",
+    "chapter": "interview",
+    "chapterTitle": "面试体系",
+    "slug": "interview-system-design-and-followups",
+    "title": "系统设计与追问：平台、服务与基准",
+    "summary": "系统设计题考的是约束、组件、容量与失败模式，追问考的是边界：训练平台、推理平台、PD 集群、RL 平台、跨云容量与基准发布体系都要能画图、算账、讲取舍。",
+    "atoms": [
+      "sys.train.cluster",
+      "sys.train.parallel",
+      "sys.train.frameworks",
+      "sys.hw.storage",
+      "sys.inf.serving",
+      "sys.inf.reliability",
+      "sys.inf.distributed",
+      "sys.inf.moe",
+      "sys.train.rl-infra",
+      "core.rl.agentic",
+      "sys.hw.accelerators",
+      "ev.res.repro",
+      "sys.hw.measure"
+    ],
+    "outcomes": [
+      "为六类系统设计题给出架构、容量与取舍",
+      "回答关于量化、PD、多租户与恢复的追问",
+      "识别设计中的单点、隐性成本与失败模式"
+    ]
+  },
+  {
+    "part": "interview",
+    "partTitle": "面试与综合挑战",
+    "chapter": "capstone",
+    "chapterTitle": "综合挑战与成长",
+    "slug": "capstone-challenges",
+    "title": "六个综合挑战：从 MFU 到 TCO 的闭环",
+    "summary": "六个挑战覆盖 MFU 退化、训练可靠性、推理 SLO、长上下文 KV、RL 不稳定与新集群上线；每个挑战都要求基线、假设、实验、判决规则与回滚。",
+    "atoms": [
+      "sys.train.efficiency",
+      "sys.train.cluster",
+      "sys.inf.serving",
+      "sys.train.rl-infra",
+      "sys.hw.measure",
+      "ev.res.repro"
+    ],
+    "outcomes": [
+      "按判决规则完成一个端到端系统挑战",
+      "把实验、监控、回滚与复盘写成可验证闭环",
+      "在资源与时间约束下排序优化项"
+    ]
+  },
+  {
+    "part": "interview",
+    "partTitle": "面试与综合挑战",
+    "chapter": "capstone",
+    "chapterTitle": "综合挑战与成长",
+    "slug": "career-growth-and-portfolio",
+    "title": "职业成长、能力阶梯与作品集",
+    "summary": "AI Infra 的成长从单点优化走向平台与路线判断：L1 到 L4 的差别不是知识量，而是能否定义问题、量化结果、承担风险并让团队复用。",
+    "atoms": [
+      "sys.train.efficiency",
+      "sys.train.cluster",
+      "sys.inf.serving",
+      "ev.res.repro",
+      "ev.res.experiment"
+    ],
+    "outcomes": [
+      "用 L1–L4 标准评估自己的当前能力与下一步",
+      "把项目整理成问题—约束—实验—结果—复用的作品集",
+      "设计持续学习与反馈回路"
+    ]
+  },
+  {
+    "part": "interview",
+    "partTitle": "面试与综合挑战",
+    "chapter": "capstone",
+    "chapterTitle": "综合挑战与成长",
+    "slug": "ai-infra-writing-and-communication",
+    "title": "技术写作、评审与跨团队沟通",
+    "summary": "一份可信的 AI Infra 文档要让读者快速看到问题、证据、代价与下一步；写作、评审与事故沟通是把系统能力变成组织能力的方式。",
+    "atoms": [
+      "ev.res.repro",
+      "ev.res.experiment",
+      "sys.train.cluster",
+      "sys.inf.serving"
+    ],
+    "outcomes": [
+      "写出可用于决策的设计文档与性能报告",
+      "把复杂故障讲成清晰的时间线、证据与行动",
+      "在跨团队评审中处理分歧与风险"
+    ]
+  }
+]

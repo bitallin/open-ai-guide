@@ -1,0 +1,114 @@
+---
+title: 集合通信与计算通信重叠
+summary: 集合通信的时间由消息大小、拓扑与算法决定；把通信切桶、选择通信域、用异步集合与计算重叠，是提高训练效率和扩展性的主要手段。
+updated: 2026-12-31
+atoms:
+  - sys.train.communication
+  - sys.hw.accelerators
+outcomes:
+  - 估算 bucket、梯度累积与 AllReduce 的通信时间
+  - 解释通信与计算重叠的条件与瓶颈
+  - 用 NCCL/trace 定位通信退化与拓扑错配
+---
+
+<Insight>
+通信能不能被藏住，不取决于网卡带宽的数字，而取决于还有多少计算能与它并行。把梯度切成合适的桶、让通信域与物理拓扑对齐、在独立流上异步发起集合操作，暴露在关键路径上的通信才可能接近“最后一个桶”的时间；否则带宽再宽，也只会把 step 时间一分不少地加上去。
+</Insight>
+
+## 一次只藏住三分之一的 AllReduce
+
+Helios-1 上 Helion-70B 的 64 路数据并行作业，每个优化器步的反向计算合计 3.4 秒，BF16 梯度共 140 GB。按 8 节点、每卡 50 GB/s 的跨节点有效带宽估算，一次环 AllReduce 约 5.5 秒。工程师打开了异步通信，step 时间却只从 8.9 秒降到 7.8 秒：看起来重叠了，实际只有约 1.1 秒的通信被计算盖住。
+
+翻出 trace 才看清：这份配方为省显存用了 3 个 micro-batch 的梯度累积，前两个 micro-batch 在 `no_sync` 下跳过同步，只有最后一个 micro-batch 的反向（约 1.1 秒）能掩护通信，其余 4.4 秒全落在关键路径上。要理解这个数字，需要把集合通信的时间、桶的粒度与可重叠的计算放在同一条时间轴上。
+
+## 先把通信时间写出来
+
+对消息大小 $M$、组内设备数 $d$ 的环形 AllReduce，时间是字节除以带宽加上每一步的固定延迟：
+
+$$T_{\mathrm{AR}}(M) \approx \frac{2(d-1)}{d}\frac{M}{BW} + 2(d-1)\alpha$$
+
+取 $M=140$ GB、$d=64$、$BW=50$ GB/s、$\alpha=1.5\ \mu s$，带宽项为 $2\times 63/64\times 140/50 \approx 5.51$ 秒，延迟项只有约 0.19 毫秒。大消息由带宽主导，小消息由延迟主导，这一点决定了后面所有取舍。
+
+把 140 GB 切成 $K_b$ 个桶，每桶 $M/K_b$，若能与通信并行的计算长度为 $T_{\text{ov}}$，在理想流水下，关键路径上的暴露通信近似为
+
+$$T_{\text{exposed}} \approx \max\!\left(T_{\mathrm{AR}}\!\left(\frac{M}{K_b}\right),\ T_{\mathrm{AR}}(M) - T_{\text{ov}}\right)$$
+
+第一项是最后一个桶无法被计算覆盖的尾巴，第二项是“总通信减去计算能盖住的部分”。桶的大小由这两项夹出来：桶太大，第一项变大，通信起步太晚；桶太多太小，每次调用都要付延迟与启动开销，$K_b$ 个桶的延迟会从 $2(d-1)\alpha$ 累加到 $K_b$ 倍，NCCL kernel 的启动与流切换也会占据时间。
+
+Helion-70B 实际把梯度按层切成约 32 个桶，每桶 4.4 GB。桶级通信约 0.17 秒；而总通信减反向为 $5.51-3.4=2.11$ 秒，暴露量由第二项主导。要让这个数继续下降，只能延长可重叠的计算，或者减少要同步的字节。
+
+## 重叠成立需要三个条件
+
+从时间轴看，重叠不是打开一个开关，而是三个条件同时满足：
+
+1. **依赖允许**：某个桶的梯度已经算完，集合操作才能发起。反向从输出层往输入层走，先就绪的是靠近输出的层，只有这些桶能覆盖后续层的反向计算。
+2. **执行流允许**：集合操作要发在独立的 CUDA stream 上，主线程不能在中间插入同步。不少“开了异步却没效果”的作业，都是被 `loss.item()`、日志打印、CPU 侧同步或框架默认通信流挡住了。
+3. **资源允许**：NCCL kernel 本身也占 SM、显存带宽与 NVLink 带宽。计算与通信并发时，GEMM 的指令发射与访存会和 NCCL 抢资源；当计算已接近饱和，塞进去的通信可能让两者一起变慢。
+
+第三点常被忽略：重叠不是零成本的“隐藏”，而是资源在两者之间重新分配。NCCL 的 channel 数、域内直连与消息大小都会改变它占用多少 SM，所以实测总时间通常落在 $\max(T_{\text{compute}}, T_{\text{comm}})$ 与 $T_{\text{compute}}+T_{\text{comm}}$ 之间，而不是教科书里的理想下界。
+
+## 不同的并行，重叠的难度不同
+
+| 通信 | 发起时机 | 可与什么重叠 | 主要限制 |
+| --- | --- | --- | --- |
+| DP 梯度 AllReduce / ReduceScatter | 反向中逐桶就绪 | 后续层反向计算 | 依赖链、桶粒度、最后桶暴露 |
+| FSDP 参数 AllGather | 前向与反向逐层 | 当前层或相邻层计算 | 预取深度、峰值显存 |
+| TP AllReduce | 每层前向与反向内部 | 同层其他算子或调度空隙 | 消息小、频率高、延迟敏感 |
+| PP 点对点激活传递 | stage 边界 | 其他 stage 的计算 | 流水线气泡、micro-batch 数 |
+| CP / SP 注意力通信 | 注意力分块计算中 | 当前分块的计算 | 序列长度、依赖结构 |
+
+DP 梯度通信天然适合重叠：反向逐层产生梯度，通信跟在后面跑。TP 的每一层都要 AllReduce，消息小、次数多，延迟和同步是主要矛盾，更依赖 NVLink 域与低延迟算法，而不是靠“藏”。FSDP 要在计算前把下一层参数 AllGather 回来，重叠的是“取参数”与“算当前层”：预取太深挤占显存，太浅则暴露等待。
+
+## 梯度累积改变的是比例，不是字节
+
+梯度累积常被当作省显存的技巧，但它对通信账的作用更微妙。设每个 micro-batch 的反向耗时为 $t_b$，累积 $K$ 个 micro-batch 后更新一次。一次更新要同步的梯度仍是 $M$，与 $K$ 无关；而能在同步期间掩护通信的，通常只有最后一个 micro-batch 的 $t_b$（前 $K-1$ 个在 `no_sync` 下不通信）。
+
+拿开头那次作业做对照：同一次更新共 3.4 秒反向，取 $K=3$ 时 $t_b \approx 1.13$ 秒，暴露通信约 $5.51-1.13=4.38$ 秒，更新总时间约 7.8 秒；若显存放得下、改回 $K=1$，$t_b=3.4$ 秒，暴露通信回到 2.11 秒，更新总时间约 5.5 秒。$K=1$ 时单次更新处理的 token 更少，但重叠窗口更大。
+
+换一个口径看：若 $K=4$ 同时把全局 batch 扩大了 4 倍，单次更新总计算 13.6 秒，$t_b=0.85$ 秒，暴露通信约 4.66 秒，更新总时间 18.3 秒；分摊到每个 token 上，通信暴露从每份 2.11 秒降到 1.17 秒。梯度累积买到的是“每 token 更低的同步成本”，付出的是一步更长、可重叠窗口更短。如果显存允许，增大 micro-batch、减少累积步数通常比重叠调参更有效；如果显存不允许，就要接受最后那个 micro-batch 的尾巴。
+
+## 排障：让暴露的通信现形
+
+当 step 时间比预期多出一截，先问它是不是通信，再问它为什么没被藏住。三层证据足够：
+
+```bash
+# 1. NCCL 拓扑与算法选择
+NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,COLL \
+  python -m forge.train --config configs/helion70b_dp64.yaml
+
+# 2. 时间线：NCCL kernel 与 GEMM 是否交错
+nsys profile -t cuda,nvtx -o helion_step --force-overwrite true \
+  python -m forge.train --config configs/helion70b_dp64.yaml
+nsys stats helion_step.nsys-rep
+```
+
+第一层看 NCCL 日志里的 ring/tree 选择、channel 数与通信域，确认跨节点的字节有没有被放进本应机内的 TP 组；第二层看 trace 中 NCCL kernel 是否与计算交错、通信尾巴落在哪一段；第三层用 `nccl-tests` 的 `all_reduce_perf` 在大消息下复测带宽，把“拓扑或慢卡”和“框架调度”分开。
+
+<Warning title="重叠优化的四个坑">
+1. **把带宽公式当唯一真相。** 大消息看带宽项，小消息看延迟项；TP 每层的小消息 AllReduce 常常是延迟主导，套用大消息的估算会低估成本。
+2. **以为开了异步就重叠。** 同一条流、隐式同步、`no_sync` 使用不当、Python 侧阻塞都会让通信回到关键路径；要看 trace，不看参数名。
+3. **桶越小越好。** 桶数增多会放大每次集合的启动与延迟开销，也让通信流频繁切换；桶大小要按带宽、延迟与反向长度一起定。
+4. **忽视 NCCL 与计算抢资源。** 重叠后计算变慢、通信变慢都可能是 SM 与带宽竞争；这时应调 channel 数或退回更粗的桶，而不是继续加并发。
+</Warning>
+
+<Reflection>
+1. 对 $M=140$ GB、$d=64$、$BW=50$ GB/s 的梯度，若可重叠计算只有 1.2 秒，暴露通信的下界是多少？把桶数从 32 加到 128 能帮上忙吗？
+2. 为什么 FSDP 的参数 AllGather 与 DP 梯度 AllReduce 的重叠策略不同？各自由什么决定预取深度？
+3. 你在自己的训练作业里见过“通信没藏住”吗？trace 上是缺依赖、缺 stream，还是资源竞争？
+</Reflection>
+
+<Exercise title="为 64 卡作业设计梯度桶与重叠预算" level="中级" time="45 分钟">
+条件（示意）：$M=140$ GB BF16 梯度，$d=64$，跨节点有效带宽 50 GB/s，每轮同步延迟 $1.5\ \mu s$，一次更新的反向计算共 3.4 秒。
+1. 计算 $T_{\mathrm{AR}}(M)$，并分别取桶数 $K_b=8,32,128$ 估算桶级通信时间与暴露通信，指出“桶太小”开始付出代价的位置；
+2. 取 micro-batch 累积 $K=1,3,4$，用 $t_b=3.4/K$ 估算暴露通信与更新总时间，解释为什么 $K$ 增大时每 token 同步成本下降但 step 变长；
+3. 若要在不增加显存的前提下扩大重叠窗口，列出两种改法及各自风险；
+4. 设计验证方案：给出 NCCL 日志、trace 与 `nccl-tests` 各一个具体信号，并说明如何区分“拓扑错配”和“桶切得不好”。
+</Exercise>
+
+<FurtherReading>
+- [集合通信与拓扑](topic:sys.train.communication)：集合算法、通信量、重叠与慢卡。
+- [并行策略](topic:sys.train.parallel)：DP、TP、PP、CP 与通信域选择。
+- [NVIDIA NCCL User Guide](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/)
+- [Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM](https://arxiv.org/abs/2104.04473)
+- [NVIDIA Nsight Systems](https://developer.nvidia.com/nsight-systems)
+</FurtherReading>

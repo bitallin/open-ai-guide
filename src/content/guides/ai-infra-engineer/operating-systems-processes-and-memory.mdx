@@ -1,0 +1,120 @@
+---
+title: 操作系统、进程与内存
+summary: 训练与推理作业最终落在进程、虚拟内存、页缓存、线程与文件描述符上；理解 CPU 调度、NUMA 与内存映射，才能解释数据加载、host 瓶颈与容器行为。
+updated: 2026-12-31
+atoms:
+  - fnd.eng.os
+  - sys.hw.storage
+outcomes:
+  - 解释训练进程的内存组成与虚拟内存映射
+  - 判断 CPU 调度、页缓存、NUMA 与 I/O 对吞吐的影响
+  - 把容器资源限制与真实硬件行为对应起来
+---
+
+<Insight>
+GPU 只负责计算，作业的其余部分活在进程、虚拟内存、页缓存、线程与 cgroup 里。显存没满却被 OOM、GPU 等数据、容器里 CPU 只跑到配额，这些“不是 GPU 的问题”几乎都能在操作系统层找到可测量的原因；把 host 账本和 GPU 账本分开记，才能定位真正的瓶颈。
+</Insight>
+
+## 显存还空着，进程却被杀了
+
+Helios-1 上一个 8 卡训练作业在第二个 epoch 被 Kubernetes 标记为 OOMKilled。监控显示 GPU 显存还有 40 GB，大家先怀疑是显存问题，查了半天才发现是宿主机内存：8 个 DataLoader worker 各自的私有 RSS 约 2 GB，页缓存涨到 20 GB，`/dev/shm` 里还堆着几 GB 尚未释放的共享张量，容器 64 GB 的内存上限被一次冷启动同时打满。GPU 侧毫无异常，被杀的是 host 进程。
+
+要解释这类问题，得把进程的地址空间、页缓存、NUMA 与容器限制放到一张图上。
+
+## 进程的地址空间里有什么
+
+每个进程看到的是独立的虚拟地址空间，由页表映射到物理页。对 AI 作业，常见区域如下：
+
+| 区域 | 典型内容 | 行为与计费 |
+| --- | --- | --- |
+| text / rodata | 二进制、CUDA 与 Python 共享库 | 多进程共享，RSS 会重复计 |
+| heap / 匿名页 | Python 对象、CPU tensor、分配器缓存 | 容器内存的主要部分，压力下可回收或换出 |
+| 文件映射 mmap | 数据集、safetensors、共享库 | 计入页缓存，干净页可回收；首次访问触发缺页 |
+| 线程栈 | 每线程栈（常预留数 MB 虚拟空间） | 线程多时虚拟内存大，RSS 通常小 |
+| 锁定内存 | `cudaHostAlloc`、`pin_memory` | 不可换出，计入 host 内存 |
+| 设备内存 | GPU HBM | 不在 host RSS 内，由 CUDA 驱动单独管理 |
+
+几个口径容易混：VSZ 是虚拟大小，包含大量未触碰的预留；RSS 是常驻页，但共享页在每个进程里各算一次；PSS 按共享比例分摊，更接近真实占用。比较“进程实际用了多少”时，应看 PSS 或 cgroup 账本，而不是把每个 worker 的 RSS 直接相加。host 内存可以写成一张粗账：
+
+$$ M_{\text{host}}\approx M_{\text{base}}+\sum_i M_{\text{private},i}+M_{\text{pinned}}+M_{\text{shmem}}+M_{\text{cache,reclaimable}} $$
+
+page cache 在内存紧张时可以回收；shmem（tmpfs、`/dev/shm`）在没有 swap 时通常不可回收，最容易把 limit 永久吃掉。CUDA context 同样占 host 内存，每个使用 GPU 的进程通常有数百 MB 到 1 GB 量级的驱动与运行时开销（随驱动、版本与库变化，示意）。这就是“容器 limit 等于模型权重大小”几乎必然出错的原因。
+
+## 页缓存与数据管线
+
+训练和推理的数据通常先读进页缓存，再由进程映射或拷贝。数据集小于内存时，第一个 epoch 读盘、后续 epoch 命中缓存，看起来“第二遍快很多”；数据集远大于内存时，每遍都要从存储流式读取，缓存只是临时缓冲。顺序大块读能利用预读；海量小文件会放大元数据与寻址开销，既慢又占文件描述符。数据管线需要的持续带宽可以这样估：
+
+$$ \text{BW}_{\text{data}}=\text{sample\_rate}\times\text{bytes\_per\_sample} $$
+
+示意算例：8 卡节点每秒处理 2,000 个多模态样本，每个样本约 1 MB，数据管线需要约 2 GB/s 的持续读取；这已经接近单块本地 NVMe 的量级，若多个节点共享一个存储池，还要乘上节点数并留余量。训练侧还要看有效 token 率：GPU 算得越快，数据管线越容易成为瓶颈。预取、分片与足够的 worker 只是手段，判据始终是 GPU 有没有在等 batch。
+
+<Warning title="mmap 不等于免费">
+`mmap` 读取大文件看起来零拷贝，但缺页、页表维护与 page cache 回收都会在训练中途造成延迟抖动；容器里 page cache 仍计入 cgroup 内存，回收压力会触发直接回收甚至 OOM。高吞吐流式读取需要评估 `O_DIRECT`、预取深度与分片大小，别把“用了 mmap”当作性能结论。
+</Warning>
+
+## CPU 调度、线程与 NUMA
+
+GPU 是异步设备，host 必须持续把 kernel 和数据喂进队列；host 一旦卡住，GPU 就空转。常见原因有：Python 与数据解析的 CPU 开销、worker 太少供不上、worker 太多导致调度与缓存抖动，以及容器 CPU 配额节流。配额由 cgroup 控制，例如 `cpu.max` 写入 `800000 100000` 表示每 100 ms 周期最多使用 800 ms CPU，即 8 个核的当量。Python 的 `os.cpu_count()` 往往返回宿主机核数而不是配额；直接按它创建 worker 和 OpenMP 线程，会在容器里被大量节流。
+
+<Example title="按 cgroup 配额决定线程与 worker 数">
+一个容器看到宿主机 128 核，但配额只有 8 核。若 PyTorch 默认开 64 个 OpenMP 线程、DataLoader 再开 8 个 worker（每个 worker 又可能开多线程），可运行线程远超 8 核配额，结果是频繁上下文切换与 `cpu.stat` 中的 throttling 飙升。正确顺序是先读配额与亲和性，再显式设置 `OMP_NUM_THREADS`、`torch.set_num_threads` 和 worker 数，并留一两个核给数据拷贝与调度。
+
+```python
+import os
+
+def cpu_budget(default: int = 8) -> int:
+    try:
+        quota, period = open("/sys/fs/cgroup/cpu.max").read().split()
+        if quota != "max":
+            return max(1, int(int(quota) / int(period)))
+    except (FileNotFoundError, ValueError):
+        pass
+    try:
+        return max(1, len(os.sched_getaffinity(0)))
+    except AttributeError:
+        return default
+```
+</Example>
+
+NUMA 是另一个常被忽略的因素。双路服务器上，每个 CPU 有本地内存，跨插槽访问要走互联，延迟更高、可用带宽更低。进程第一次写某页时在哪个 NUMA 节点分配，之后通常就留在那里，这叫 first-touch。若 DataLoader worker 或 pinned buffer 全部分配在插槽 0，而 GPU 挂在插槽 1，H2D 拷贝就要跨插槽；表现是拷贝带宽下降、host 端等待变长。调优时先看 `numactl --hardware` 和 GPU 的 PCIe/NUMA 亲和性，再决定是否用 `numactl` 或线程绑定对齐。盲目绑定可能把 worker 挤到少数核上，比不绑更糟。
+
+## 文件描述符与共享内存
+
+数据集以大量小文件存放时，每个 worker 都要打开文件、索引与日志；Linux 默认的 `ulimit -n` 常是 1024，分片数到几万就可能在训练中途报 `Too many open files`。修法不是无脑调大上限：优先减少文件数（合并成 tar 或 WebDataset 分片）、让 worker 复用句柄，再评估提高软硬限制。
+
+PyTorch 多进程 DataLoader 在进程间传 tensor 时使用共享内存（`/dev/shm`）。容器默认的 `/dev/shm` 往往只有 64 MB，批量稍大就会报 `bus error` 或 `No space left on device`；即使宿主机内存充裕，`/dev/shm` 仍是独立的 tmpfs 限制。可以在容器启动时调大 `--shm-size`，或减少共享张量大小、改用文件系统共享策略，后者的代价是磁盘 I/O 与清理。排查时看 `/proc/<pid>/fd`、`df -h /dev/shm`，以及 cgroup `memory.stat` 中的 `shmem` 一项。
+
+## 把容器限制与硬件行为对上
+
+容器不是轻量虚拟机，而是 cgroup 加命名空间：CPU 配额、内存上限、进程数上限与设备可见性都由内核强制执行。排查“容器里慢”的作业，可以按下面的顺序对齐：
+
+| 现象 | 先查 | 可能的解释 |
+| --- | --- | --- |
+| GPU 利用率低、CPU 高 | `cpu.stat` throttling、线程数 | CPU 配额不足或线程过载 |
+| 显存够却 OOMKilled | cgroup `memory.current/stat` | shmem、pinned、worker 与 page cache |
+| 拷贝带宽低 | `numactl --hardware`、进程亲和性 | 跨 NUMA 访问或 PCIe 拓扑不匹配 |
+| 偶发 `bus error` | `/dev/shm` 使用量 | 共享内存满 |
+| 打开文件失败 | `ulimit -n`、`/proc/<pid>/fd` | 分片过多或句柄泄漏 |
+
+容器里看到的 `/proc/cpuinfo` 与 `nproc` 可能仍是宿主机视图，限流与 OOM 却按 cgroup 配额结算。把这两套视图分开记录，能少走很多“系统看起来没满、进程却被杀”的弯路。
+
+<Reflection>
+1. 为什么同一个 8 卡节点上，4 个 worker 和 16 个 worker 都可能让 GPU 利用率不高？它们分别对应哪类瓶颈？
+2. 你的训练容器内存 limit 是怎么定的？是否把 page cache、shmem、pinned buffer 与 CUDA context 算进去了？
+3. 在双路 NUMA 机器上，如何验证 H2D 拷贝是否跨插槽？你会改什么、如何设计对照？
+</Reflection>
+
+<Exercise title="拆一次容器的 host 内存账" level="中级" time="40 分钟">
+一个 8 卡训练容器内存上限 48 GB，观测到：8 个 DataLoader worker 私有内存各 1.5 GB；共享库等按 PSS 分摊每进程 0.2 GB；pinned buffer 共 3 GB；8 个 CUDA context 每个约 0.6 GB；`/dev/shm` 中有 4 GB 共享张量；page cache 15 GB。
+1. 区分不可回收部分与可回收部分，估算稳态 host 内存占用与余量；
+2. 若冷启动时 page cache 与共享张量同时上涨，是否可能触发 OOM？解释 cgroup 的行为；
+3. 给出两项优先改动，并说明每项改动的代价与验证方法。
+</Exercise>
+
+<FurtherReading>
+- [操作系统、内存与并发](topic:fnd.eng.os)：进程、虚拟内存、页表与并发同步。
+- [存储层次与数据供给](topic:sys.hw.storage)：存储带宽、数据加载与预取。
+- [数据预处理与加载系统](topic:sys.train.data)：分片、流式读取与数据管线。
+- [Kubernetes Documentation: Concepts](https://kubernetes.io/docs/concepts/)
+- [NVIDIA Nsight Systems](https://developer.nvidia.com/nsight-systems)
+</FurtherReading>

@@ -1,0 +1,109 @@
+---
+title: Roofline 与瓶颈建模
+summary: Roofline 把算子性能写成算术强度与硬件拐点的函数，帮助区分计算受限、带宽受限与延迟受限；它是优化排序与解释 MFU 的通用框架。
+updated: 2026-12-31
+atoms:
+  - sys.hw.measure
+  - sys.hw.gpu
+outcomes:
+  - 为一个 kernel 画出 Roofline 并标出当前位置
+  - 解释融合、分块与重计算如何改变算术强度
+  - 区分理想上界、可达上界与实际实现损耗
+---
+
+<Insight>
+Roofline 不是性能预测器，而是一张排序表：$P_{\text{attainable}} \le \min(P_{\text{peak}}, BW \cdot I)$ 只告诉你一个算子被哪堵墙挡住、理论上最多能跑多快。把理想上界、可达上界与实测值分开，才能把剩下的差距归到访存、占用率、尾块还是启动开销上。
+</Insight>
+
+## 带宽只跑出 35% 的融合内核
+
+Foundry 给 Helion-8B 写了一个融合 RMSNorm 与残差加的 kernel。Nsight Compute 报告 DRAM 吞吐只有 35%，SM 吞吐只有 12%；工程师的第一反应是“没吃满带宽，把 block 调大”，把每块线程数从 256 提到 1024 后，时间反而涨了。
+
+这个算子的 Roofline 位置其实很清楚：每个输入读一次、输出写一次，算术强度只有几个 FLOP/byte，是典型带宽受限。35% 不是算子太难，而是访存合并、占用率与尾块效应叠加的结果。先把它画到 Roofline 上，再决定调什么。
+
+## 算术强度与拐点
+
+算术强度定义为单位字节访存所对应的浮点运算数：
+
+$$ I = \frac{\text{FLOPs}}{\text{Bytes moved}},\qquad P_{\text{attainable}} \le \min\left(P_{\text{peak}},\; BW \cdot I\right) $$
+
+两条上限的交点是拐点（ridge point）：$I^* = P_{\text{peak}} / BW$。算术强度高于它时，理论上被算力挡住；低于它时，被带宽挡住。用公开规格估算几代 GPU 的 BF16 拐点：
+
+| GPU | BF16 稠密峰值 | HBM 带宽 | 拐点 $I^*$ |
+| --- | --- | --- | --- |
+| H100 SXM | 989 TFLOP/s | 3.35 TB/s | 295 FLOP/B |
+| H200 | 989 TFLOP/s | 4.8 TB/s | 206 FLOP/B |
+| B200 | 2.25 PFLOP/s | 8 TB/s | 281 FLOP/B |
+
+低精度会同时改变两个量。H100 的 FP8 峰值约翻倍到 1,979 TFLOP/s，带宽不变，拐点随之升到约 590 FLOP/B。算力长得比带宽快，拐点右移，原本算力受限的算子可能掉进带宽受限区间；这也是 FP8 时代访存优化比过去更重要的原因。
+
+## 三层上界：理想、可达与实测
+
+只看“峰值乘算术强度”会得到过于乐观的结论。一个可操作的分解是：
+
+$$ T_{\text{ideal}} = \max\left(\frac{\text{FLOPs}}{P_{\text{peak}}},\; \frac{\text{Bytes}}{BW}\right),\qquad T_{\text{actual}} = \frac{T_{\text{ideal}}}{\eta} + T_{\text{tail}} + T_{\text{launch}} + T_{\text{sync}} $$
+
+**可达上界**受延迟隐藏限制。要跑满带宽，在途字节数至少是 $BW \times L_{\text{mem}}$。H100 取 3.35 TB/s 与约 500 ns 的 HBM 延迟，需要约 1.68 MB 在途；132 个 SM 平摊，每个 SM 约 12.7 KB，按 128 字节缓存行约 99 个并发请求。如果每 SM 只有 256 个活跃线程、每人一个 16 字节请求，在途只有 4 KB，带宽自然跑不满。占用率与指令级并行决定能否凑够这些请求。
+
+**尾块（wave quantization）**是第二个常见损耗。H100 有 132 个 SM；若某内核共 300 个块、每 SM 只能驻留 1 块，就需要 3 波，有效利用率为 $300/(3\times 132)=75.8\%$。块数恰好比 132 的整数倍多一点，是最差情况之一；把网格切成更细的块或做持久化内核可以缓解。
+
+**启动开销**对短内核同样致命。一次 kernel launch 约 2–5 $\mu$s；一个只有 10 $\mu$s 的逐元素内核，启动就占掉两三成。融合多个小内核或用 CUDA Graph 捕获，收益往往来自这里，而不是算子本身变快。
+
+## FlashAttention：算术强度是被实现改写的
+
+以 Helion-8B 的一个注意力头为例：$s=4096$、$d_h=128$、BF16、单头单层。注意力核心计算量为 $4s^2 d_h \approx 8.59$ GFLOP。
+
+标准实现把 $s \times s$ 的分数矩阵写回 HBM 再读回：Q、K、V 共约 3.1 MB，写入加读取分数矩阵约 $2 \times 4096^2 \times 2 \approx 67.1$ MB，写输出约 1 MB，合计约 71 MB。算术强度 $8.59\times10^9 / 71\times10^6 \approx 121$ FLOP/B，低于 H100 的 295，属于带宽受限，带宽理想时间约 21 $\mu$s。
+
+FlashAttention 把分数块留在共享内存与寄存器里，不再物化完整矩阵：只读 Q、K、V 并写输出，约 4.2 MB，算术强度升到约 2,045 FLOP/B，越过拐点，变成算力受限；算力理想时间约 8.7 $\mu$s。（示意：忽略在线 softmax 的额外运算与各头复用差异。）同一份数学，只改数据搬运，性能上限就降了约 2.4 倍。
+
+<Example title="128×128×32 的 BF16 分块把强度提高多少">
+一个 GEMM 块取 $B_M=B_N=128$、$B_K=32$、BF16。每块从 HBM 读 $A$、$B$ 各 $(128\times32)$ 个元素，共 $(128+128)\times32\times2=16$ KB；块内做 $2\times128\times128\times32 \approx 1.05$ MFLOP。块级算术强度 $1.05\times10^6 / 16{,}384 \approx 64$ FLOP/B。
+
+不分块时，每个输出元素要做 $2K$ 次运算、从 HBM 读 $A$ 的一行与 $B$ 的一列共 $4K$ 字节，算术强度只有 $0.5$ FLOP/B。分块带来约 128 倍提升，但 64 仍低于 H100 的拐点 295；真实 GEMM 还要靠 L2 缓存与多级分块继续提高复用，才能进入算力受限区。
+</Example>
+
+## 融合、分块与重计算改变了什么
+
+| 手段 | 改变的量 | 对 $I$ 的影响 | 代价与边界 |
+| --- | --- | --- | --- |
+| 算子融合 | 消除中间张量写回与重读 | 分母下降，$I$ 上升 | 寄存器与共享内存压力，占用率可能下降 |
+| 分块（tiling） | 数据在片上被多次复用 | 分母按复用次数下降 | 块过大溢出到 HBM，过小则复用不足 |
+| 重计算 | 前向不存中间量，反向重算 | 分子上升、HBM 分母不变，$I$ 上升 | 可能把带宽受限变成算力受限 |
+| 低精度 | 带宽与算力同时变化 | 分母减半，拐点约翻倍 | 数值稳定性、缩放开销与硬件支持 |
+| 增大 batch | 权重与 KV 的复用提高 | 权重相关 $I$ 上升 | 激活与 KV 显存、尾延迟变差 |
+
+这些手段都不是免费的。融合与分块受片上容量限制；重计算多花的 FLOPs 会挤占真正的计算时间；低精度还要通过收敛与正确性验证。Roofline 的作用是告诉你在动手前，哪一项最可能把时间从哪堵墙里挪出来。
+
+## 边界与误区
+
+<Warning title="Roofline 的四个边界">
+1. **假设稳态与完美重叠。** Roofline 不含依赖链、指令延迟与同步，对几微秒的短内核解释力弱；短内核要加 $T_{\text{launch}}$ 与延迟项。
+2. **用厂商峰值当 $P_{\text{peak}}$。** 标称 TFLOPS 对应大矩阵与理想时钟，标称带宽也高于可持续带宽；用实测 microbenchmark 校准可达上界。
+3. **把算术强度当模型固有属性。** 同一层可以因实现不同相差百倍：标准注意力 121 FLOP/B，FlashAttention 超过 2,000。
+4. **只画 HBM 一条斜线。** L2、共享内存与寄存器各有自己的小 Roofline；只盯 HBM 会漏掉片上带宽、共享内存 bank conflict 与寄存器溢出。
+</Warning>
+
+Roofline 解释的是“为什么这个内核最多只能这么快”；要确认它实际慢在哪、能耗多少、结论能否复现，还得靠剖析、基准与功率计量。
+
+<Reflection>
+1. 一个逐元素内核读取 1 亿个 BF16 元素、每个元素做一次乘法后写回，算术强度是多少？它在 H100 上是哪类受限？
+2. 为什么 300 个块、每 SM 驻留 1 块的内核只有 75.8% 的波效率？如果改成 264 个块，效率变成多少？
+3. 重计算增加了 FLOPs，为什么有时反而让端到端更快？请用 Roofline 的语言说明它何时有效、何时无效。
+</Reflection>
+
+<Exercise title="给一个 decode GEMV 画 Roofline" level="中级" time="30 分钟">
+设 Helion-8B 某层权重为 $4096\times4096$ 的 BF16 矩阵，解码时 batch 为 32，激活为 $32\times4096$ 的 BF16。
+1. 计算 GEMV 的 FLOPs 与最少 HBM 字节数（权重读一次、激活读一次、输出写一次）；
+2. 求算术强度，判断在 H100 上是算力受限还是带宽受限；
+3. 分别算出算力理想时间与带宽理想时间，并给出主导项；
+4. 若把 batch 从 32 提到 256，算术强度与瓶颈如何变化？需要付出什么显存代价？
+</Exercise>
+
+<FurtherReading>
+- [GPU 架构与性能模型](topic:sys.hw.gpu)：SM、存储层次、Tensor Core 与 Roofline。
+- [性能剖析、基准与能耗](topic:sys.hw.measure)：Nsight、MFU、功率与基准口径。
+- [FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness](https://arxiv.org/abs/2205.14135)
+- [NVIDIA Hopper Architecture In-Depth](https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/)
+- [Benchmarking and Dissecting the Nvidia Hopper GPU Architecture](https://arxiv.org/abs/2402.13499)
+</FurtherReading>

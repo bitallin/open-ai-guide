@@ -2,6 +2,8 @@
 
 状态：**已完成并通过全部自动验收**（2026-12-26，证据见 [qa-log.md](qa-log.md) 与 [final-report.md](final-report.md)）· 范围：岗位能力建模、学习路径、面试体系、研究前沿、知识缺口补齐与站点集成。
 
+> 岗位指南（完整在线技术书）：`/guides/ai-infra-engineer/`，10 篇 / 26 章 / 101 页。课程设计与执行见 [guide-plan.md](guide-plan.md)，写作简报见 [guide-brief.md](guide-brief.md)，进度见 [guide-progress.md](guide-progress.md)，覆盖报告见 [guide-coverage.md](guide-coverage.md)，验收见 [guide-final-report.md](guide-final-report.md)。
+
 ## 目标
 
 把站内「AI Infra 工程师」从一条 4 阶段/24 核心主题的岗位路径升级为完整职业指南：岗位全景、能力模型、知识树、技术演进、先修图、多基础学习路线、能力矩阵、学习成果、36 题面试体系与研究前沿；所有知识复用全站唯一主题，缺失深度回补到所属知识单元。
@@ -17,6 +19,12 @@
 | [coverage.md](coverage.md) | 自动生成的逐能力、逐主题覆盖清单 |
 | [qa-log.md](qa-log.md) | 数据、理论审计、构建、链接、渲染、无障碍与浏览器验收记录 |
 | [final-report.md](final-report.md) | 最终提交：成果、验收证据、残余缺口与维护建议 |
+| [guide-plan.md](guide-plan.md) | 岗位指南逆向教学设计、10 篇 26 章 101 页课程地图与验收约定 |
+| [guide-brief.md](guide-brief.md) | 岗位指南写作简报：硬约束、贯穿案例、符号、已核验来源 |
+| [guide-progress.md](guide-progress.md) | 岗位指南建设进度、批次与一致性约定 |
+| [guide-coverage.md](guide-coverage.md) | 岗位指南 101 页逐页统计与 55 能力 / 52 主题 / 36 面试题 / 10 前沿覆盖（脚本生成） |
+| [guide-final-report.md](guide-final-report.md) | 岗位指南最终报告：规模、四视角审校、验收证据与维护规则 |
+| [guide-spec.json](guide-spec.json) | 101 页机器可读规格（part/chapter/title/summary/atoms/outcomes） |
 | [设计文档 27](../../design/27-ai-infra-career-guide.md) | 数据模型、页面结构、校验与设计取舍 |
 | [机器报告 ../../../output/career-aiinfra-report.json](../../../output/career-aiinfra-report.json) | 校验脚本生成的覆盖与统计 JSON |
 | [调研原始岗位数据 ../../../output/research/ai-infra-jobs.json](../../../output/research/ai-infra-jobs.json) | 30 条官方岗位抓取元数据（组织、title、url、地点/日期） |
@@ -24,6 +32,7 @@
 ## 站点入口
 
 - `/careers/`：岗位职业指南入口（十份指南：预训练、Agent 应用、Agent Harness、Agent Infra、大模型数据工程、大模型后训练工程、强化学习工程、大模型算法研究、多模态算法工程、AI Infra）
+- `/guides/ai-infra-engineer/`：岗位指南在线技术书（10 篇 / 26 章 / 101 页）
 - `/careers/ai-infra-engineer/`：岗位全景
 - `/careers/ai-infra-engineer/{competency,knowledge-tree,evolution,prerequisites,roadmap,matrix,outcomes,interview,frontier,sources}/`：十个专题章节
 - `/paths/ai-infra/`：升级后的岗位路径卡（6 个核心阶段 / 4 个进阶组 / 2 个前沿组 / 14 道面试重点，覆盖职业指南全部 52 个主题）

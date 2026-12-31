@@ -1,0 +1,137 @@
+---
+title: CUDA/Triton 内核基础
+summary: GPU 内核的性能由访存合并、分块、共享内存复用、寄存器压力与占用率共同决定；Triton 用块级抽象降低了编写高性能内核的门槛，但不会替你消除这些约束。
+updated: 2026-12-31
+atoms:
+  - sys.hw.kernels
+  - fnd.dl.pytorch
+outcomes:
+  - 写出一个最小的 CUDA 或 Triton 内核并解释其访存模式
+  - 用分块与共享内存减少重复访存的思路分析性能
+  - 判断一个算子是否值得自定义内核
+---
+
+<Insight>
+GPU 内核的性能约束只有几项：从 HBM 搬了多少字节、访问是否合并、每个线程块能否复用片上数据、以及寄存器与共享内存让多少 warp 同时驻留。Triton 用块级编程隐藏了线程索引，但没有消除这些约束；是否值得写自定义内核，取决于它能否减少真实的数据搬运。
+</Insight>
+
+## 七个小内核和一次 2.5 倍加速
+
+Helion-8B 的解码预处理里有 RoPE、RMSNorm、残差加与类型转换。PyTorch 默认每步启动 7 个小内核，每个都从 HBM 读输入、写输出。nsys 显示这些内核各只有 5–8 $\mu$s，但相邻内核之间有启动间隙，整段占 step 的 22%。Foundry 把它们融成一个 Triton 内核后，HBM 往返从 7 次降到 1 次，整段从 140 $\mu$s 降到 55 $\mu$s。
+
+值得写这个内核，不是因为“手写更快”，而是因为融合消除了中间张量在 HBM 上的往返。要把这件事做对，需要理解三件事：线程如何映射到数据、块如何复用片上存储、Triton 把这些抽象成了什么。
+
+## 从线程到 warp：一个最小的 CUDA 内核
+
+```cuda
+__global__ void add_kernel(const float* a, const float* b, float* c, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < n) c[i] = a[i] + b[i];
+}
+// launch: add_kernel<<<(n + 255) / 256, 256>>>(a, b, c, n);
+```
+
+grid 是一维块数组，block 是线程组，warp 是 32 个相邻线程的调度单位。上面这行 `i` 让相邻线程访问相邻的 4 字节元素，32 个线程合起来是 128 字节，正好一次合并事务；若改成按固定 stride 跳着访问，一次 128 字节事务会分裂成多次，有效带宽可能掉到十分之一。`if (i < n)` 保证尾部不越界，但块大小不是 32 的倍数时，最后一个 warp 会部分空闲。
+
+资源决定一个 SM 能同时驻留多少工作。H100 每个 SM 最多 2,048 个线程（64 warp）、65,536 个 32 位寄存器和约 228 KB 共享内存。若内核每线程用 64 个寄存器、每块 256 线程，则每块占 16,384 个寄存器，每 SM 最多 4 块，即 1,024 线程，占用率 50%。把每块改成 1,024 线程后，每块正好吃满寄存器文件，每 SM 仍只能放 1 块、占用率仍是 50%，但块粒度变粗，尾块损失更大；寄存器再多一点就会溢出到片外 local memory。
+
+## Triton 的块级抽象
+
+```python
+import torch
+import triton
+import triton.language as tl
+
+@triton.jit
+def add_kernel(x_ptr, y_ptr, out_ptr, n, BLOCK: tl.constexpr):
+    pid = tl.program_id(0)
+    offs = pid * BLOCK + tl.arange(0, BLOCK)
+    mask = offs < n
+    x = tl.load(x_ptr + offs, mask=mask)
+    y = tl.load(y_ptr + offs, mask=mask)
+    tl.store(out_ptr + offs, x + y, mask=mask)
+
+def add(x, y):
+    out = torch.empty_like(x)
+    n = x.numel()
+    grid = (triton.cdiv(n, 1024),)
+    add_kernel[grid](x, y, out, n, BLOCK=1024)
+    return out
+```
+
+一个 program 实例负责一个 BLOCK 的元素，`tl.arange` 生成块内偏移，mask 处理尾部越界。线程索引、向量化加载与合并访问由编译器生成，开发者用 `num_warps`、`num_stages` 调整并行度与流水级数，用 `tl.dot` 调用 Tensor Core。约束并没有消失：BLOCK 太小学不到足够的并行，太大则寄存器溢出；输入若来自转置或切片、指针步长不连续，按 `offs` 加载会变成跨步访存，编译器没法把它变成合并事务。Triton 减少的是样板代码，不是访存规律。
+
+## 分块、共享内存与复用的账
+
+GEMM 是理解分块的入口。不分块时，每个输出元素要做 $2K$ 次运算，从 HBM 读 $A$ 的一行与 $B$ 的一列共 $4K$ 字节，算术强度只有 0.5 FLOP/B。把输出切成 $B_M \times B_N$ 的块、沿 $K$ 以 $B_K$ 为步长搬进共享内存后，每个块读 $(B_M+B_N)B_K$ 个元素，做 $2B_M B_N B_K$ 次运算：
+
+$$ I_{\text{tile}} = \frac{2 B_M B_N B_K}{(B_M + B_N) B_K \cdot \text{bytes}} = \frac{2 B_M B_N}{(B_M + B_N)\cdot \text{bytes}} $$
+
+取 $B_M=B_N=128$、BF16（2 字节），$I_{\text{tile}} = 2\times128\times128 / (256\times2) = 64$ FLOP/B，是不分块的 128 倍；共享内存每级需要 $(128+128)\times B_K\times2$ 字节，$B_K=32$ 时是 16 KB，双缓冲就是 32 KB。64 已接近但仍低于 H100 的拐点 295，实际 GEMM 还要靠 L2 复用与更大的块继续抬高算术强度。
+
+| 资源 | H100 每 SM 上限（公开规格） | 影响 | 调参后果 |
+| --- | --- | --- | --- |
+| 线程 / warp | 2,048 线程，64 warp | 并行度与延迟隐藏 | 块太小，启动多、尾块多 |
+| 寄存器 | 65,536 个 32 位寄存器 | 每线程可用寄存器数 | 太多则占用率下降或溢出 |
+| 共享内存 | 约 228 KB | 分块复用与双缓冲 | 开太大，驻留块数减少 |
+| warp 调度 | 32 线程/warp | 合并访存单位 | 分支发散、跨步访问浪费事务 |
+
+共享内存按 bank 组织：32 个 bank、每 bank 4 字节，连续 32 个 float 正好无冲突；若线程访问的步长是 32 的倍数，多个线程会撞到同一 bank，访问被串行化。把矩阵按 33 的 stride 填充或用 swizzle 布局，是消除 bank conflict 的常规手法。
+
+## 什么时候值得写自定义内核
+
+| 信号 | 先试 | 何时自定义 |
+| --- | --- | --- |
+| 逐元素链（Norm、激活、Cast） | `torch.compile` 或现成融合内核 | 中间张量大、库中没有对应融合 |
+| 注意力变体 | FlashAttention、FlashInfer、框架内置 | 新掩码、新精度、新布局或分页 KV |
+| GEMM 及其变体 | cuBLASLt、框架 GEMM | 特殊 epilogue、小形状或 MoE 分组 |
+| 解码期 GEMV / attention | vLLM、SGLang 的内核 | 低延迟形状、投机解码、跨卡 KV 布局 |
+| 新硬件或新精度 | 编译器自动代码生成 | 需要 TMA、warp specialization、持久化内核 |
+
+判断标准可以落到一句话：预计减少的 HBM 字节乘以带宽的倒数，是否大于开发、验证与长期维护的成本。一个占 step 30% 且大部分时间在 HBM 往返上的算子，融合后可能省 10%；一个只占 3% 的内核，写得再快也救不了整体。
+
+<Compare caption="Triton 与 CUDA C++ 的分工">
+<CompareSide title="Triton">
+
+块级编程、Python 集成、编译器自动处理合并访问与向量化，调优 `num_warps`、`num_stages` 即可迭代；适合融合算子、中等复杂度的 attention 与新形状试验。对线程级调度、cluster、TMA 等底层控制有限。
+
+</CompareSide>
+<CompareSide title="CUDA C++">
+
+线程、共享内存、warp 特化、异步拷贝与多 GPU 通信都可以直接表达；适合极致性能与复杂流水线。代价是开发慢、验证重、每代架构都要重新调优。
+
+</CompareSide>
+</Compare>
+
+## 边界与误区
+
+<Warning title="写内核时的四个误区">
+1. **把共享内存开大当优化。** 共享内存与寄存器共同决定驻留块数；块太大，SM 上的 warp 不够，HBM 延迟藏不住。
+2. **以为融合一定更快。** 融合提高寄存器压力，可能把占用率从 50% 压到 12.5%；中间量能否留在片上，要看块大小与片上容量。
+3. **用“谁更底层”选工具。** Triton 与 CUDA 都能写出接近峰值的 kernel；选择取决于控制粒度、开发成本与团队维护能力，而不是抽象层级高低。
+4. **只看内核时间，不看端到端。** 内核快 20% 但启动次数或同步变多，step 反而变慢并不罕见；用 nsys 与 CUDA Event 验证端到端。
+</Warning>
+
+内核决定单个算子能跑多快；当多个内核被组合成注意力、MoE 与整层计算时，融合边界与数据布局会带来新的取舍，那是下一站要讨论的内容。
+
+<Reflection>
+1. 一个逐元素内核每线程读 4 个 float、写 1 个 float，相邻线程地址相差 32 字节。它的事务合并情况如何？怎样改布局？
+2. 为什么分块能把 GEMM 的算术强度从 0.5 提到 64 FLOP/B？如果要越过 H100 的 295，还需要哪两级复用？
+3. 一个只占 step 5% 的算子，你会在什么条件下决定为它写自定义内核？请给出可量化的判断式。
+</Reflection>
+
+<Exercise title="写一个融合 add + ReLU 的 Triton 内核" level="中级" time="40 分钟">
+给定两个连续存储的 BF16 张量 $x$、$y$，长度 $n=10^8$，输出 $z=\max(x+y, 0)$。
+1. 用 Triton 写出单内核实现，选择 BLOCK=1024，并解释 mask 与 grid 的边界处理；
+2. 计算该内核的 FLOPs、最少 HBM 字节数与算术强度，判断在 H200 上属于哪类受限；
+3. 与 PyTorch 的 `torch.relu(x + y)` 比较：后者会启动几个内核、多出多少 HBM 往返？
+4. 用 CUDA Event 写 10 行 benchmark，给出验证两者结果一致的最小检查。
+</Exercise>
+
+<FurtherReading>
+- [GPU 内核与算子优化](topic:sys.hw.kernels)：CUDA、Triton、融合与 FlashAttention 内核。
+- [GPU 架构与性能模型](topic:sys.hw.gpu)：SM、存储层次、Tensor Core 与 Roofline。
+- [CUDA C++ Programming Guide](https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html)
+- [Triton language and compiler documentation](https://triton-lang.org/main/index.html)
+- [FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness](https://arxiv.org/abs/2205.14135)
+</FurtherReading>

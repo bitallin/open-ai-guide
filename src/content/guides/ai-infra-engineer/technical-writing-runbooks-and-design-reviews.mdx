@@ -1,0 +1,118 @@
+---
+title: 技术写作、Runbook 与设计评审
+summary: 一份好的设计文档让读者在 10 分钟内理解问题、约束、方案与代价；runbook 让凌晨值班的人能在压力下做出正确动作。
+updated: 2026-12-31
+atoms:
+  - ev.res.repro
+  - sys.train.cluster
+  - sys.inf.reliability
+outcomes:
+  - 写出包含问题、约束、备选与回滚的设计文档
+  - 把故障处置写成可执行、可演练的 runbook
+  - 组织一次聚焦证据与风险的设计评审
+---
+
+<Insight>
+设计文档不是方案说明书，而是一份决策备忘录：读者要在 10 分钟内判断问题是否值得解、约束是否成立、备选是否被公平比较、失败能否回滚。Runbook 也不是知识文章，而是给凌晨三点、信息不全、压力很大的人使用的决策树：每条分支给出判据、动作、时限与升级条件，并定期演练。
+</Insight>
+
+## 凌晨 03:17 的一次卡顿
+
+Helios-2 上一个 512 卡的 Helion-70B 作业 step time 翻了 4 倍，日志没有报错。值班同学打开团队 wiki，找到三份文档：一份 40 页的训练系统介绍、一份 2024 年的旧 runbook、一张写着“检查网络”的截图。他花了 20 分钟翻聊天记录，又花了 15 分钟确认不是数据问题，才在 Pulse 上看到一台节点 GPU 吞吐只有同组的一半。问题不复杂，难的是在压力下快速找到正确的下一步。
+
+好的 runbook 应该让他在 3 分钟内走到同一页面：触发条件是什么，先看哪三个指标，什么情况下直接摘除节点，什么情况下必须升级。这里先看设计文档，再看 runbook，因为前者决定系统长什么样，后者决定出事时人怎么做。
+
+## 10 分钟读完的设计文档
+
+设计文档的目标读者通常只有 10 分钟：可能是一位要批资源的负责人，也可能是一位被拉来评审的同级工程师。按每分钟 300 字的阅读速度，10 分钟约 3,000 字；因此正文应控制在两三千字以内，细节放进附录。文档开头就该给出结论与建议，而不是从背景讲起：
+
+| 章节 | 读者要能回答的问题 | 必备证据 |
+| --- | --- | --- |
+| 问题与影响 | 为什么现在要解，代价是什么 | 基线数据、故障记录、受影响范围 |
+| 约束与假设 | 哪些条件不能动，哪些假设可能失效 | 容量/带宽/预算上限、依赖版本 |
+| 备选方案 | 至少两个可行选项，包括“不做” | 各自的收益、成本、风险与适用条件 |
+| 推荐与代价 | 为什么是它，代价何时兑现 | 最小算例、实验数据、迁移与回滚 |
+| 未决问题 | 哪些需要评审拍板或继续验证 | owner、截止日期、验证方法 |
+
+“至少两个备选”不是形式主义。只有一个方案的文档，读者无法判断作者是否比较过更便宜的路径；把“维持现状”也列成备选，更容易暴露真实的迁移成本。回滚方案要具体到动作：回滚到哪个版本、由谁触发、最长多久恢复、数据或权重如何回退。没有回滚的“上线计划”只是单向门，评审时必须标红。
+
+<Quote source="PyTorch Reproducibility Documentation">
+Completely reproducible results are not guaranteed across PyTorch releases, individual commits, or different platforms.
+</Quote>
+
+引用这类约束时，设计文档不要写“可复现”这种无法验收的词，而要写清在什么版本、硬件与种子条件下可复现，以及差异如何检测。例如“同镜像 digest、同硬件、同全局批大小下，100 步内 loss 差值不超过 $10^{-4}$；跨版本升级不承诺逐位一致”。这种写法让评审者能直接追问证据，而不是陷入语义争论。
+
+## Runbook 是可执行的决策树
+
+runbook 的读者不是学习者，而是正在灭火的人。它要按“症状—判据—动作—验证—升级”组织，每条动作都能复制执行，每个分支都有停止条件。下面是一条“训练作业 step time 退化”的骨架：
+
+```yaml
+id: RB-TRAIN-STEP-SLOW
+owner: forge-oncall
+severity: sev2
+last_drilled: 2026-11-18
+trigger: step_time_p95 > 2x baseline for 5 minutes
+steps:
+  - check: pulse query job_step_time --window 15m
+  - if: single node throughput < 50% of peer median
+    action: drain node and requeue job from last checkpoint
+  - if: all nodes slow and checkpoint write active
+    action: defer checkpoint, confirm step recovery
+  - else: collect nccl debug and escalate to fabric oncall within 5 minutes
+verify: step_time_p95 back within 10% of baseline for 10 minutes
+```
+
+注意其中没有“检查网络”这种无法验收的步骤：要么给出具体命令和判据，要么明确交给谁。时间边界同样重要，超过 5 分钟没有结论就升级，能避免值班者孤军奋战。每个 runbook 还应带 `last_drilled` 与最近一次演练结果；超过一个季度未演练的步骤，默认按过时处理。
+
+## 评审会只解决分歧
+
+设计评审最常见的失败，是把它开成宣讲或辩论：作者讲 40 分钟，参会者提零散意见，会议结束时没有决定。更有效的做法是评审前 24 小时发出文档，参会者先书面标注“同意/有异议/缺证据”；会议只讨论有异议的部分。主持人先确认问题与约束是否对齐，再逐条检查证据是否支持结论，并在结束前给每个未决问题指定 owner 与截止日期。
+
+评审时最有价值的问题往往不是“我觉得不好”，而是三类可证伪的追问：哪个假设一旦不成立，方案就会失败？最坏情况的代价是多少，谁承担？如果两周后必须回滚，具体步骤是什么？对不可逆决定（数据格式、权重布局、供应商接口），宁可多花一天评审；对可逆的小改动，设一个简单的检查表即可，不必把所有变更都送进大评审。
+
+<Compare caption="三种文档，三种读者状态">
+<CompareSide title="设计文档">
+读者在规划阶段，有时间思考；关心问题、约束、备选与代价；成功标准是做出可追溯的决定。
+</CompareSide>
+<CompareSide title="Runbook">
+读者在故障现场，时间以分钟计；关心判据、动作、时限与升级；成功标准是在压力下做对动作。
+</CompareSide>
+<CompareSide title="复盘报告">
+读者在事后，需要理解完整因果链；关心时间线、根因、影响与改进项；成功标准是防止同类问题再次发生，而不是找出责任人。
+</CompareSide>
+</Compare>
+
+## 边界与误区
+
+文档不是越多越好。一个团队如果同时维护 wiki、Notion、代码注释和聊天记录四个版本，最终没人知道哪个是准的；更稳妥的原则是单一可信源加自动生成：runbook 放在值班工具能直接打开的位置，设计文档与代码同仓并随变更更新，指标口径只在监控系统定义一次。
+
+<Warning title="文档与评审的四个常见失败">
+1. **设计文档写成方案宣传。** 只列推荐方案的优点，不写备选与代价；评审只能表决，无法判断。
+2. **runbook 写成培训教材。** 先讲原理再给步骤，故障时根本翻不到；步骤必须前置、命令可直接复制。
+3. **评审会没有决策记录。** 会后只发“已讨论”，没写决定了什么、谁负责、什么条件下重新审议。
+4. **文档从不随系统更新。** 版本一换，命令和阈值就失效；没有 last verified 与演练的 runbook 比没有更危险。
+</Warning>
+
+设计文档审的是“该不该做、怎么做”，runbook 管的是“出了事怎么做”，两者都建立在同一件事上：把关键判断写下来并接受他人检验。再往前一步，团队还要决定哪些能力值得自己写、哪些应该交给开源或供应商。
+
+<Reflection>
+1. 你最近读过的一份设计文档，能否在 10 分钟内回答“问题、约束、备选、代价、回滚”？缺了哪一项？
+2. 你团队的 runbook 里，有多少步骤是“检查网络”这类无法验收的描述？如何改写成带命令和时限的动作？
+3. 你上一次设计评审产出了哪些决定与未决问题？如果三个月后回看，哪些假设被证伪了？
+</Reflection>
+
+<Exercise title="把一次故障改写成 runbook 与设计评审清单" level="中级" time="45 分钟">
+选一次你经历过的训练或推理故障：
+1. 用“症状—判据—动作—验证—升级”五行写出一条 runbook，动词必须可执行，并给出至少一个时间边界；
+2. 写出这次故障暴露出的一个设计缺陷，按“问题—约束—两个备选—推荐与回滚”写成一页设计文档提纲；
+3. 为这份文档设计 3 个评审问题，要求每个问题都能用证据回答；
+4. 说明你会怎样演练这条 runbook，以及演练通过的标准。
+</Exercise>
+
+<FurtherReading>
+- [可复现性与实验管理](topic:ev.res.repro)：配置、版本与实验记录。
+- [可靠性、容错与多租户](topic:sys.inf.reliability)：故障检测、更新回滚与降级。
+- [PyTorch Reproducibility Documentation](https://pytorch.org/docs/stable/notes/randomness.html)：随机性与可复现性约束。
+- [Robust LLM Training Infrastructure at ByteDance](https://arxiv.org/abs/2509.16293)：2025 年预印本，大规模训练的故障与恢复实践。
+- [Kubernetes Documentation: Concepts](https://kubernetes.io/docs/concepts/)：声明式资源与控制器模型。
+</FurtherReading>

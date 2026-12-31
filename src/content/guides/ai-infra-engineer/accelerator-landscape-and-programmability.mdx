@@ -1,0 +1,107 @@
+---
+title: 加速器版图与可编程性
+summary: GPU、TPU、自研 ASIC 与各类加速器在峰值、互联、内存与编程模型上差异巨大；可移植性、编译器成熟度与生态决定一套系统能否跨硬件复用。
+updated: 2026-12-31
+atoms:
+  - sys.hw.accelerators
+  - sys.hw.compilers
+outcomes:
+  - 比较 GPU、TPU 与自研加速器的架构与软件栈取舍
+  - 解释 CUDA、ROCm、Triton 与厂商编译器的边界
+  - 判断一个工作负载跨硬件迁移时的主要风险
+---
+
+<Insight>
+GPU、TPU 与自研 ASIC 的差别不在峰值 TOPS 一项，而在内存容量与带宽、互联拓扑、精度支持和软件栈成熟度。可编程性决定你能改什么，编译器决定自动化能走多远；跨硬件迁移真正的风险通常不是“跑不起来”，而是性能、数值与运维行为发生静默偏移。选型要拿工作负载的形状去匹配约束，而不是拿峰值去赌。
+</Insight>
+
+## Helios-2 扩容评审上的三个问题
+
+Helios Lab 准备把 Helios-2 扩到 8,192 张加速器，并保留一个 4,096 卡的单作业。评审会上同时冒出三个问题：采购想比较 H100/B200 级 GPU、TPU v4 pod 与自研 ASIC 的单位有效算力；平台团队想“一套 Triton 内核跑遍所有硬件”；训练团队关心现在跑通的 Helion-MoE 并行方案能否原样搬过去。
+
+这三个问题分别对应架构、可编程性与迁移风险。
+
+## 版图：四类加速器的结构差异
+
+| 类型 | 计算组织 | 内存与互联 | 软件栈 | 强项 | 主要代价 |
+| --- | --- | --- | --- | --- | --- |
+| NVIDIA GPU | 上百个 SM；SIMT 线程 + Tensor Core，可通用编程 | HBM 高带宽；NVLink/NVSwitch 机内互联，InfiniBand 集群 | CUDA、Triton、cuBLAS/cuDNN/NCCL、Nsight | 算子可控、生态与调优工具完整 | CUDA 生态锁定，供给与价格波动 |
+| AMD GPU | SIMD 阵列 + 矩阵单元 | HBM；Infinity Fabric | ROCm/HIP、Triton 后端 | 源码可移植、第二供应源 | 库覆盖与调优成熟度、通信实现差异 |
+| TPU | 128×128 MXU 阵列，BF16 输入、FP32 累加；显式 SPMD | HBM；3D 环面，TPU v4 用 OCS 把 4,096 芯片重配成不同拓扑 | XLA/JAX 图编译、自动分片与集合通信插入 | 大稠密矩阵的编译协同、规模扩展 | 绑定 Google Cloud，内核自由度低 |
+| 自研 ASIC / NPU | 固定数据通路或专用矩阵单元 | 视设计而定，内存与互联常是短板 | 厂商编译器与专有库 | 特定负载的能效与成本 | 编译器与算子覆盖、迁移和供货风险 |
+
+结构差异会直接变成性能差异。GPU 的灵活性来自线程级编程与可定制的片上存储，代价是每个新算子都要人写人调；TPU 把矩阵运算交给脉动阵列，让 XLA 在整张计算图上做切分、融合与通信插入，稠密 Transformer 更容易接近硬件上限，但出现非常规算子或动态形状时，退化往往发生在编译器层，工程师能直接干预的空间更小。自研 ASIC 更依赖“负载形状已稳定”的前提，需求一变，编译器与算子库就要重做。
+
+## 可编程性阶梯：从 CUDA 到图编译器
+
+| 层级 | 代表 | 你控制什么 | 工具链负责什么 | 可移植性 |
+| --- | --- | --- | --- | --- |
+| 底层内核 | CUDA C++/PTX、HIP | 线程、warp、共享内存、异步拷贝、指令选择 | 寄存器分配、指令调度、代码生成 | CUDA 只限 NVIDIA；HIP 源码可移植，性能需重调 |
+| 块级 DSL | Triton | tile 大小、归约、融合、autotune 配置 | 线程映射、合并访存、流水线 | 覆盖 NVIDIA 与 AMD 等后端，受后端能力限制 |
+| 图编译器 | XLA、torch.compile | 计算图、分片方式、布局、dtype 策略 | 融合、内存规划、集合通信插入、SPMD 切分 | 受后端实现约束，形状变化可能触发重编译 |
+| 厂商库 | cuBLAS/cuDNN/NCCL、ROCm 对应库 | 调用方式与超参 | 算子实现与通信算法 | API 与性能行为不同，难以跨厂商 |
+
+CUDA 给出最大的控制面：warp shuffle、共享内存、异步拷贝与内联 PTX 都能用，Nsight 能直接看到停顿原因。它的边界同样清楚：只跑在 NVIDIA GPU 上，代际之间的指令与最佳 tile 也会变化，旧内核通常要重调。
+
+ROCm/HIP 在源码层面对齐 CUDA 运行时，迁移工具能把大部分 CUDA 代码翻成 HIP；但 AMD CDNA 的 wavefront 是 64 个 lane，NVIDIA warp 是 32 个，矩阵指令形状、共享内存布局与集合通信实现也不同。源码能编译只是起点，性能需要按目标架构重新测量。
+
+Triton 把“写一个 warp 如何在共享内存里搬数据”提升到“写一个 block 如何对 tile 做运算”，由编译器生成线程映射与流水线，并支持 autotune。它很适合融合逐元素算子、LayerNorm 与注意力原型，PyTorch 的 Inductor 后端也以 Triton 为主要 GPU 代码生成器。边界在于：它表达不了任意 warp 级调度与跨卡通信，性能依赖编译器版本，且没有 TPU/ASIC 后端，因此“一套 Triton 跑遍所有硬件”并不成立。
+
+图编译器走另一条路。XLA 面向 TPU（也支持 GPU）做整图融合、内存规划与自动分片，工程师用 JAX 描述单程序，编译器插入跨芯片集合通信；代价是动态形状会触发重编译、调试要下沉到 HLO 层。torch.compile 捕获 PyTorch 图后交给 Inductor，常见路径生成 Triton 或 C++，遇到不支持的算子会退回 eager，guard 失效又会重新编译，所以它也不是跨厂商的万能抽象。
+
+## 迁移风险：先重算脊点，再对齐数值与算子
+
+先看一个只涉及算力与带宽的指标。任何加速器的 Roofline 脊点是
+
+$$ I^* = \frac{P_{\text{peak}}}{BW} $$
+
+H100 的 BF16 稠密峰值约 989 TFLOPS、HBM 带宽 3.35 TB/s，$I^* \approx 295$ FLOPs/byte；B200 约 2.25 PFLOPS、8 TB/s，$I^* \approx 281$ FLOPs/byte。矩阵乘经过 tile 复用后算术强度可达数百到数千 FLOPs/byte，能贴近峰值；逐元素算子、softmax 与归一化的算术强度只有个位数，永远受带宽限制。换硬件时脊点、HBM 容量、SRAM 容量与支持的数据格式都会变，原来“算力受限”的内核可能变成“访存受限”，原来能放下的激活也可能放不下。
+
+| 风险 | 典型表现 | 先验证什么 | 缓解 |
+| --- | --- | --- | --- |
+| 算子覆盖 | 注意力、MoE、量化内核缺失或慢数倍 | 关键算子清单与基准 | 保留 fallback、提前手写关键内核 |
+| 数值语义 | 归约顺序、累加精度、TF32 默认值、随机数不同 | 固定输入对比 logits 与梯度最大误差 | 统一 dtype 策略、设容差门禁 |
+| 通信与拓扑 | AllReduce/AllToAll 带宽与摆放不同 | 集合通信微基准、拓扑图 | 调整并行映射与外层切分 |
+| 框架与检查点 | 权重与优化器状态布局无法加载 | 端到端转换与恢复演练 | 统一中间格式、版本化 |
+| 运维与观测 | profiler、指标口径、故障恢复缺失 | 同名指标对照与演练 | 迁移验收清单与回滚开关 |
+
+<Compare caption="通用 GPU 与专用阵列的取舍">
+<CompareSide title="通用 GPU">
+- 线程级可编程，能承载新算子、MoE 动态路由与 RL rollout 等不规则负载。
+- 工具链与社区覆盖广，排障经验多。
+- 代价：每代都要重调内核，供应与价格受外部约束。
+</CompareSide>
+<CompareSide title="TPU / 自研 ASIC">
+- 阵列与编译器协同设计，稳定的大稠密矩阵负载上限高、能效好。
+- SPMD 自动分片降低手工并行成本。
+- 代价：内核自由度低，图变化可能重编译，生态与供给绑定更强。
+</CompareSide>
+</Compare>
+
+<Warning title="评估跨硬件迁移时的四个误区">
+1. **用峰值算力直接换算训练时间**：忽略内存带宽、容量与互联，会把访存受限的负载高估数倍。
+2. **把源码可编译当性能可迁移**：HIP 与 Triton 都能跨后端，但 wavefront 大小、共享内存容量与通信实现不同，必须重测、重调。
+3. **只看单算子**：单算子快不代表端到端快；集合通信、数据管线、重编译与 checkpoint 都可能吃掉收益。
+</Warning>
+
+<Reflection>
+1. 为什么 TPU 在稠密 Transformer 上容易接近峰值，却对非常规算子更不友好？请从计算组织和编译器两层回答。
+2. 若一个内核在 H100 上算力受限、在另一颗加速器上变成访存受限，可能是哪两个硬件参数变了？请用脊点公式说明。
+3. 你的团队若要用 Triton 统一多后端内核，哪些算子适合，哪些必须保留厂商库或手写代码？
+</Reflection>
+
+<Exercise title="为一个模型做跨硬件迁移评估" level="高级" time="60 分钟">
+选一个你熟悉的工作负载（例如 Helion-8B 训练或 Gate 的 8B 推理），假设要从 H100 迁到另一类加速器：
+1. 列出关键算子、精度需求、集合通信模式、显存与上下文约束；
+2. 用公开规格估算两边的脊点，标出哪些阶段会从算力受限变成访存受限；
+3. 画一张风险表，至少覆盖算子覆盖、数值语义、通信拓扑、检查点与可观测五类，并写出每类的验证实验；
+4. 给出迁移/不迁移的决策条件与回滚方案。
+</Exercise>
+
+<FurtherReading>
+- [专用加速器与互联](topic:sys.hw.accelerators)：GPU、TPU、ASIC 与互联拓扑。
+- [计算图与编译器](topic:sys.hw.compilers)：计算图、IR、融合与编译优化。
+- [CUDA C++ Programming Guide](https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html)
+- [Triton language and compiler documentation](https://triton-lang.org/main/index.html)
+- [TPU v4: An Optically Reconfigurable Supercomputer](https://arxiv.org/abs/2304.01433)
+</FurtherReading>

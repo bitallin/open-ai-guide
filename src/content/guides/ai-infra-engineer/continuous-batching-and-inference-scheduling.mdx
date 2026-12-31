@@ -1,0 +1,92 @@
+---
+title: 连续批处理与推理调度
+summary: 请求在不同时间到达、长度各异；连续批处理在每个 decode step 动态加入与移除请求，显著提高吞吐，但会增加调度开销并可能恶化尾延迟。
+updated: 2026-12-31
+atoms:
+  - sys.inf.batching
+  - sys.inf.serving
+  - sys.inf.reasoning
+outcomes:
+  - 解释 continuous batching 与静态批处理的差异
+  - 分析 chunked prefill、抢占与公平调度对 TTFT/TPOT 的影响
+  - 为混合长短请求设计调度策略与观察指标
+---
+
+<Insight>
+连续批处理把“批”从请求生命周期中解耦：每一个 decode step，调度器重新决定哪些请求进入这一步、每个请求贡献多少 token，完成的请求立即让位给等待者。它把固定权重的读取摊到更多 token 上，从而抬高吞吐；代价是调度器同时成了 TTFT、TPOT 与公平性的分配者——长 prefill 的插入、KV 不足时的抢占和推理型长输出，都可能把尾延迟推高。
+</Insight>
+
+## 八条请求，为什么只用了三成算力
+
+Gate 最初用静态批处理服务 Helion-8B：攒够 8 条请求就一起出发，等这一批全部结束再收下一批。压测时 8 条请求的输出长度分别是 50、100、150、200、300、400、500、800 个 token，总有效工作量是 2,500 个 token；但整批必须跑到最长的第 800 步，8 条序列共占用了 $8\times800=6,400$ 个“批内槽位”，只有 39% 的槽位真正在生成 token。更糟的是，短请求在第 50 步就结束了，它的 KV 与槽位却要空等到第 800 步，新请求只能排队。
+
+把批的粒度缩小到每一步，问题就变成另一副样子：完成的请求可以立刻退出，等待的请求可以下一步加入。这就是连续批处理，也叫迭代级调度；Orca 在 2022 年系统化了这一思路，现代推理引擎的调度器大多围绕它构建。
+
+## 静态批与连续批的差别
+
+| 维度 | 静态批处理 | 连续批处理 |
+| --- | --- | --- |
+| 成员变化 | 整批开始后固定 | 每个 decode step 可加入、移除 |
+| 结束条件 | 等批内最长请求结束 | 每条请求各自结束 |
+| 填充浪费 | 常按最长长度补齐 | 按实际 token 数参与 |
+| 新请求 | 等当前批结束 | 下一步即可进入（受预算限制） |
+| 主要代价 | GPU 槽位空转 | 调度、KV 预留与抢占更复杂 |
+
+连续批处理提高吞吐，前提是**有等待队列可以补位**。负载很低时，请求完成后批会自然缩小，权重读取仍然按步发生，单 token 成本反而上升；负载很高时，批被填满，同样的权重读取摊到更多 token 上，吞吐才明显抬升。它改善的是批量效率与排队利用，不是凭空增加算力。
+
+## 调度器每天在权衡什么
+
+一次调度迭代至少受三种预算约束：**token 预算**（一步最多处理多少 token，包括 prefill 与 decode）、**序列预算**（同时运行的请求数）和**KV 预算**（还能分配多少块）。调度器从等待队列选请求做 prefill，从运行队列选请求做 decode；显存不足时先拒绝新请求，或对已有请求做抢占——丢掉 KV 等以后再重算，或换出到主机内存。
+
+decode 阶段通常是访存受限的：每一步都要读一遍权重，再读运行批内所有序列的 KV。忽略计算与启动开销，步时间可近似为
+
+$$ t_{\text{step}} \approx \frac{M_{\text{weights}} + M_{\text{KV,batch}}}{BW_{\text{HBM}}}, \qquad \text{throughput} \approx \frac{B}{t_{\text{step}}} $$
+
+以 BF16 的 Helion-8B 为例：权重约 16 GB，每 token KV 128 KiB，2k 上下文每条 0.27 GB，HBM 带宽按 3 TB/s 估算（示意，忽略计算与 CPU 开销）：
+
+| decode 批大小 $B$ | 本步 KV 读取 | 估算步时间 | TPOT | 生成吞吐 |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.27 GB | 5.4 ms | 5.4 ms | 约 185 token/s |
+| 32 | 8.6 GB | 8.2 ms | 8.2 ms | 约 3,900 token/s |
+| 128 | 34.4 GB | 16.8 ms | 16.8 ms | 约 7,600 token/s |
+
+这张表说明两件事：增大批确实能摊薄权重读取、抬高总吞吐；但每个 token 的延迟也随批线性上升，到了长上下文，KV 读取会逐渐盖过权重读取。批不是越大越好，调度器需要在 SLO 与吞吐之间划线。
+
+另一个容易忽略的干扰来自 prefill。一个 4,000 token 的 prefill 需要约 $2 N s = 6.4\times10^{13}$ FLOPs，按有效 400 TFLOP/s 估算约 0.16 秒；如果它独占 GPU，正在 decode 的 32 条请求就要停 0.16 秒，TPOT 的尾延迟立刻炸开。**chunked prefill** 把长 prefill 切成若干块，与 decode 混在同一个批里，用 token 预算限制每一步的额外计算：代价是新请求的 TTFT 被拉长，换来的是已有请求的 TPOT 更平稳。prefill 偏计算、decode 偏访存，混合后也更容易把 GPU 的两类资源同时用起来，vLLM V1 等引擎把 chunked prefill 作为核心调度能力之一。
+
+## 尾延迟、公平与推理型负载
+
+连续批处理把请求的生命周期打开后，排队效应会直接进入延迟指标。设到达率为 $\lambda$、服务率为 $\mu$，利用率 $\rho=\lambda/(c\mu)$ 越接近 1，等待时间与尾延迟越陡；Little 定律 $L=\lambda W$ 给出了在途请求数与延迟的关系。生产上更该看的是 **SLO goodput**：同时满足 TTFT 与 TPOT 阈值的请求占比，而不是 GPU 忙不忙。
+
+公平性同样会出问题。FCFS 简单且不会饿死，但一个很长的请求会占住批与 KV；优先级调度能让交互请求插队，却可能让低优先级请求长期得不到服务。推理型负载（长思维链、并行采样）把输出长度拉长，KV 随生成长大，一条请求可能占着槽位几十秒。常见的应对是：为不同租户或请求类型设配额与独立队列，限制单请求最大输出与最大上下文，对超长请求做截断、分期或降级；在显存压力下优先抢占低优先级或可重算的请求，并把抢占次数纳入 SLO 报表。
+
+<Warning title="调度的四个指标误区">
+1. **把 max_num_seqs 拉满就是优化**：批更大能提吞吐，但 TPOT 与抢占率一起上升；要用目标并发下的 P99 与 goodput 验收。
+2. **只看平均 TTFT/TPOT**：平均值掩盖 prefill 插入与抢占造成的尖刺；必须同时看 P50、P95、P99 和分位数随时间的变化。
+3. **让 prefill 无预算地插入**：长 prefill 会把一批 decode 卡住几十到上百毫秒；chunked prefill 的块大小是在 TTFT 与 TPOT 之间做选择。
+4. **忽略低负载时的退化**：没有等待请求补位时，连续批会缩成小批，单 token 成本上升；容量规划要按实际到达率与长度分布算，而不是按峰值吞吐。
+</Warning>
+
+调度器的预算参数，最终要落到排队、KV、抢占和延迟四组观测上：running/waiting 队列长度、KV 利用率与可驱逐块数、抢占次数、每步 token 数与 chunk 数量，以及按请求类型拆分的 TTFT/TPOT 分位数。把这些数字和业务 SLO 对齐，才能判断该加副本、调批大小，还是该改变路由或限制单请求长度。
+
+<Reflection>
+1. 同一组 8 条长度不一的请求，静态批和连续批分别浪费了多少槽位？若等待队列始终为空，连续批还有多少收益？
+2. 为什么 chunked prefill 会改善 TPOT 尾延迟却恶化 TTFT？在什么 SLO 下这种交换不划算？
+3. 你的服务里“长请求”主要来自哪里：长输入、长输出还是多轮 Agent？对应应该调 token 预算、输出上限还是路由隔离？
+</Reflection>
+
+<Exercise title="给混合长短请求排一次调度" level="中级" time="40 分钟">
+取 Helion-8B 示意参数：权重 16 GB、每 token KV 128 KiB、HBM 3 TB/s。假设 4 条请求在 $t=0$ 同时到达，输入各 500 token，输出长度分别为 100、200、400、800；第 3 条请求到达时又来了第 5 条，输入 2,000 token、输出 50。
+1. 画出静态批与连续批（最大同时 4 条）的甘特图，标出每步的批大小与完成时刻；
+2. 用简化步时间公式估算两种方式的完成时间与总吞吐；
+3. 若第 5 条的长 prefill 直接插入，估算它会让已有请求的 TPOT 多出多少；再给出 chunked prefill 的分块方案；
+4. 写出你建议的 4 个监控指标与对应告警阈值。
+</Exercise>
+
+<FurtherReading>
+- [连续批处理与内存管理](topic:sys.inf.batching)：迭代级调度、chunked prefill、抢占与显存预算。
+- [服务指标、调度与容量](topic:sys.inf.serving)：TTFT/TPOT、排队与容量规划。
+- [Orca: A Distributed Serving System for Transformer-Based Generative Models](https://www.usenix.org/conference/osdi22/presentation/yu)
+- [vLLM V1: A Major Upgrade to vLLM's Core Architecture](https://blog.vllm.ai/2025/01/27/v1-alpha-release.html)
+- [Inside vLLM: Anatomy of a High-Throughput LLM Inference System](https://blog.vllm.ai/2025/09/05/anatomy-of-vllm.html)
+</FurtherReading>

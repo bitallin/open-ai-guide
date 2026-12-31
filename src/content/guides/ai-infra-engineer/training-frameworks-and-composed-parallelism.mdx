@@ -1,0 +1,117 @@
+---
+title: 训练框架与组合并行
+summary: Megatron-LM、DeepSpeed、FSDP、JAX 与 TorchTitan 各有抽象与取舍；真实训练是并行策略、优化器、检查点、精度与数据管线的组合，框架选择必须回到系统约束。
+updated: 2026-12-31
+atoms:
+  - sys.train.frameworks
+  - sys.train.parallel
+  - sys.train.efficiency
+outcomes:
+  - 比较主流训练框架的抽象与适用场景
+  - 读懂一个 4D 并行训练配置并检查显存/通信一致性
+  - 判断框架能力缺口与需要自研的边界
+---
+
+<Insight>
+框架之间真正的差别，不在 API 像不像，而在它把哪些并行维度做成一等公民、把哪些状态留给用户自己拼。一个真实的训练配置是一张并行网格加一本开销账：先由显存决定要切多少，再由拓扑决定哪些维度能留在机内，最后用数据与流水线把集群填满；框架选择就是看它的抽象能否让这张网格自洽。
+</Insight>
+
+## 两份都能启动的配置，只有一份账是平的
+
+Helios Lab 的 Forge 要把 Helion-70B 放到 512 张 H100 上，序列长度 8192，目标全局 batch 为 256 条序列。两组工程师各自提交了一份配置，作业都能“跑起来”，但问题不同。
+
+第一组用 Megatron-LM 的组合并行，配了 TP=4、PP=4、CP=2、DP=16。作业在几十步后 OOM。他们把 70B 的模型状态除以 TP×PP×CP，以为每卡只剩 35 GB，实际每卡是 70 GB：CP 切的是序列与注意力计算，默认并不分片权重。
+
+第二组用 FSDP2 加 TP=4，显存宽裕，但因为没开流水线与上下文并行，8K 序列的激活与逐层 AllGather 的预取把单卡显存推高，他们只好把 micro-batch 压到 1，又发现 step 时间比第一组慢。两份配置都不是“框架坏了”，而是对同一张并行网格算了不同的账。下面先看各框架把什么抽象成配置，再用一份 4D 配置把账算平。
+
+## 五条路线：抽象不同，账本也不同
+
+| 框架 | 一等抽象 | 覆盖的并行 | 检查点与状态 | 典型适用 |
+| --- | --- | --- | --- | --- |
+| Megatron-LM / Megatron-Core | Transformer 层、并行组与训练循环 | TP、PP、CP、DP，MoE 下扩展 EP | 自有分布式格式，并行度变更需重切分 | 追求吞吐的大规模预训练 |
+| DeepSpeed | ZeRO 引擎与 JSON 配置，按 stage 切优化器、梯度、参数 | ZeRO-1/2/3、流水线与 MoE，支持 CPU/NVMe 卸载 | 自带 checkpoint，stage 或并行度变更需重分片 | 单机或机内放不下、希望低改造接入 |
+| PyTorch FSDP / FSDP2 | `fully_shard` 等原生 API 与 DTensor device mesh | 以 FSDP 为主，可组合 TP、PP、CP | DCP 与分布式 state dict，贴合 PyTorch 生态 | 已有 PyTorch 栈、少引入外部依赖 |
+| JAX / XLA（含 Pathways 调度） | 函数式地声明 sharding，由编译器推导 SPMD 切分 | 数据、模型与流水线切分由注解和编译决定 | Orbax 或自定义；编译缓存按形状管理 | 研究团队、声明式并行与大规模编译 |
+| TorchTitan | PyTorch 原生 4D 并行参考实现（2025 起试点） | TP、PP、FSDP、CP 的组合配置 | DCP | 评估 PyTorch 组合并行能力的对照基线 |
+
+表格只给轮廓。实际选型时更常问的是：我的模型、序列和集群上，哪一种抽象能让显存、通信和检查点同时成立？Megatron-LM 把层切分和通信调度做得很深，代价是自有 checkpoint 与较高的二次开发门槛；DeepSpeed 的 ZeRO 配置改造成本低，但 stage 3 的 AllGather 通信与卸载带宽需要单独核算；FSDP2 把并行组合交给 device mesh，生态顺手，但流水线、上下文并行与 MoE 的细节要自己补齐或依赖上游。JAX 路线把切分写成声明，靠 XLA 生成通信，适合愿意接受编译时间和调试方式的团队。TorchTitan 这类参考实现的可贵之处在于给出一条可复现的 PyTorch 4D 基线，而不是宣称替代所有生产栈。
+
+## 读懂一份 4D 配置：五次核对
+
+下面是一份示意配置（数值为教学选择，不是生产标准）：
+
+```yaml
+model: helion-70b
+parallel:
+  tensor: 4
+  pipeline: 4
+  context: 2
+  data: 16        # world_size = 4 * 4 * 2 * 16 = 512
+micro_batch: 1
+grad_accum: 16    # global_batch = 1 * 16 * 16 = 256 sequences
+seq_len: 8192
+```
+
+| 核对项 | 规则或公式 | 本例 | 判定 |
+| --- | --- | --- | --- |
+| world 一致 | world = TP × PP × CP × DP × EP | 4 × 4 × 2 × 16 = 512 | 通过 |
+| 全局 batch | micro_batch × DP × grad_accum | 1 × 16 × 16 = 256 序列，2.10M token | 通过 |
+| 模型状态 | 16N / (TP × PP)，不计 ZeRO | 1.12 TB / 16 = 70 GB 每卡 | 80 GB 卡只剩 10 GB，需 FSDP/ZeRO 或增大 PP |
+| 流水线气泡 | (p − 1) / (m + p − 1)，1F1B 近似 | 3 / 19 ≈ 16% | m = 16 刚够，再增 p 会恶化 |
+| 拓扑与检查点 | TP 组留机内；CP/DP 跨节点；检查点可重切分 | 每节点 8 卡放 2 个 TP=4 组 | rank 映射与恢复方案需实测 |
+
+第一项是算术：并行度乘积必须等于 world size，任何一项写错都会在初始化时静默变成另一种切分，或者直接报错。第二项把优化器更新与 token 数对齐：带流水线时 DP 不包含 PP 维，micro_batch 是每个 stage 单次处理的序列数，grad_accum 同时就是每个 stage 的 micro-batch 数 m：
+
+$$\text{GBS} = b \times \text{DP} \times g,\qquad \text{bubble} \approx \frac{p-1}{m+p-1}$$
+
+第三项最常算错。$N=70\times10^9$，每参数 16 字节状态共 1.12 TB；无 ZeRO 时只有 TP 与 PP 分片状态，故每卡 70 GB。CP 默认复制权重，不能放进分母。再取 $h=8192$、$L=80$，CP 把序列降到 4096、TP 把隐藏维降到 2048、PP 每段 20 层，未开重计算时单卡激活约为 $16\times20\times4096\times2048\approx2.7$ GB（示意），加上 logits、通信缓冲与碎片，80 GB 卡上余量很紧张。把 FSDP/ZeRO 跨 DP 组开起来，状态降到 $70/16\approx4.4$ GB，才真正留出激活空间；代价是每层前后多出 AllGather 与 ReduceScatter 通信。
+
+第四项看气泡，第五项看拓扑和恢复。TP=4 可以留在单节点内，但调度器必须按 TP-CP-DP-PP 的 rank 顺序分配，别让 TP 组跨了节点；检查点则要能接受并行度变更，否则换卡、换节点或调整配置后无法续训。
+
+## 能力缺口：先改配置，再考虑自研
+
+大多数“框架不行”的判断，其实停在第一层：配置没吃透。先确认框架是否原生表达目标组合，再看能否用 hook、自定义模块或优化器补上，最后才评估 fork 或自研。一个实用的判断表：
+
+<Compare caption="先问是配置问题还是能力缺口">
+<CompareSide title="留在框架内">
+
+并行维度与调度都能由配置或扩展点表达；上游活跃，升级路径清楚；与框架内置调度相比吞吐差距在可接受范围；团队有人能读通信与检查点代码。
+
+</CompareSide>
+<CompareSide title="需要自研或深度改造">
+
+出现框架没有的并行维度，例如动态路由的专家并行与自定义负载均衡；需要把异步检查点、弹性恢复和调度器联成一体；吞吐瓶颈卡在框架固定的通信顺序上；或模型结构要求层内自定义调度。
+
+</CompareSide>
+</Compare>
+
+经验上，自研的成本不只在写代码，更在长期维护：fork 会随上游漂移，checkpoint 格式、数值行为与优化器状态都要自己兜底。Helios Lab 的做法是把内核与算子留在 Foundry，把调度与数据管线留给 Forge，训练框架只保留薄薄一层 patch，并给每个 patch 写明上游合入路径与回退版本。真正需要自研的信号通常有两条同时出现：现有框架的扩展点无法表达，且这个缺口正好压在吞吐或可靠性的关键路径上。
+
+<Warning title="组合并行的四个误区">
+1. **把 CP 当权重分片。** CP 切序列与注意力计算，权重通常仍复制；要省参数和优化器状态，得靠 FSDP/ZeRO。
+2. **以为 TP 放哪都行。** TP 每层都要 AllReduce，必须留在 NVLink 域内；TP 组跨节点时，通信量不变、带宽掉一个数量级。
+3. **“支持某维度”不等于“支持所有组合”。** CP × PP × EP × 卸载的组合在框架间差异很大，先在 16–32 卡上单变量验证，再放大。
+4. **换框架只算 API 迁移。** 检查点格式、优化器状态、数据游标与数值行为都会变；重切分与恢复是最容易出事的环节。
+</Warning>
+
+<Reflection>
+1. 一份配置写 TP=8、PP=2、CP=4、DP=8，world size 应是多大？若模型 70B、无 ZeRO，每卡模型状态约多少？
+2. 为什么同一个 70B 模型用 FSDP2 能把状态摊到 4.4 GB，而加大 CP 却几乎不省显存？
+3. 你所在团队最近一次“要自研训练基础设施”的决定，落在上面判断表的哪一侧？当时缺的是能力还是配置？
+</Reflection>
+
+<Exercise title="审查一份 4D 并行配置" level="中级" time="40 分钟">
+用上面的示意配置（TP=4、PP=4、CP=2、DP=16、micro_batch=1、grad_accum=16、seq_len=8192，512 卡）：
+1. 算出 world size、全局 batch 的序列数与 token 数、每个 stage 的 micro-batch 数 m 与气泡比例；
+2. 用 16 字节/参数估算无 ZeRO 与 FSDP 跨 DP 两种情形下的每卡模型状态，并判断 80 GB 卡是否放得下；
+3. 若把 CP 从 2 提到 4、DP 降到 8，其余不变，哪些账变了、哪些没变？逐项写出；
+4. 列出三条你在放大到 512 卡前必须验证的组合能力（例如 CP 与 PP 同开、检查点重切分），并各写一个验证方法。
+</Exercise>
+
+<FurtherReading>
+- [训练框架与组合并行](topic:sys.train.frameworks)：框架抽象、组合并行与工程边界。
+- [并行策略](topic:sys.train.parallel)：DP、TP、PP、CP 与 MoE 的取舍。
+- [Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM](https://arxiv.org/abs/2104.04473)
+- [ZeRO: Memory Optimizations Toward Training Trillion Parameter Models](https://arxiv.org/abs/1910.02054)
+- [PyTorch Fully Sharded Data Parallel (FSDP) documentation](https://docs.pytorch.org/docs/stable/fsdp.html)
+</FurtherReading>

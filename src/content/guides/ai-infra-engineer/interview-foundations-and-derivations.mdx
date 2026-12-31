@@ -1,0 +1,113 @@
+---
+title: 基础与推导：从 Roofline 到检查点间隔
+summary: 基础题考概念边界，推导题考能否把系统写成公式：显存、FLOPs、通信、KV、排队、检查点与投机解码的估算，是 AI Infra 的通用语言。
+updated: 2026-12-31
+atoms:
+  - sys.hw.measure
+  - sys.train.memory
+  - sys.train.parallel
+  - sys.inf.kv
+  - sys.inf.serving
+  - sys.train.cluster
+  - sys.train.communication
+  - sys.hw.storage
+outcomes:
+  - 手算 70B 训练显存、FLOPs 与通信估算
+  - 推导流水线气泡、KV 容量、排队与检查点间隔
+  - 在推导中明确假设、单位与结论的适用边界
+---
+
+<Insight>
+基础题和推导题用的是同一套语言：符号、单位、数量级与假设。能背出 16P、6ND 和 KV 公式只是起点；面试官要看你能否在给定参数下算出一张时间、显存与通信账本，并指出哪个假设一改，结论就会翻转。
+</Insight>
+
+## 一道 D 题的全过程
+
+D01 的题面是：70B 参数、8K 序列、1024 张 GPU，每个优化器步骤处理 4M token，BF16 混合精度 AdamW。要求估算训练状态显存、每步有效 FLOPs 与理想时间、FSDP 通信量，并给出一个可行的并行方向。
+
+先别急着报数。把符号摆在桌上：$N=70\times10^9$，$D_{\text{tok}}=4\times10^6$，$P_{\text{peak}}=1$ PFLOP/s（每卡 BF16 稠密峰值，示意值），$\eta=0.3$，$d=1024$。然后逐项算：
+
+| 项目 | 公式 | 代入结果（示意） |
+| --- | --- | --- |
+| 训练状态显存 | $16N$ | $16\times70\times10^9=1.12$ TB |
+| 每卡状态（ZeRO-3 切 $d=1024$） | $16N/d$ | 约 1.1 GB |
+| 每步有效 FLOPs | $6 N D_{\text{tok}}$ | $6\times70\times10^9\times4\times10^6=1.68\times10^{18}$ |
+| 理想计算时间 | $6ND_{\text{tok}}/(d P_{\text{peak}}\eta)$ | 约 5.5 s |
+| FSDP 通信量（每卡每步） | $4N(1-1/d)$ bytes | 约 280 GB |
+
+这里有两个容易被忽略的换算。其一，$1.68\times10^{18}$ FLOPs 除以 $1024\times10^{15}\times0.3=3.07\times10^{17}$ FLOPs/s，得到约 5.5 s；如果把 MFU 当 100% 用，就会错算成 1.6 s。其二，280 GB 的通信量按 400 Gb/s（约 50 GB/s）的网卡读，需要约 5.6 s，和计算时间几乎相同——所以这一步必须通信与计算重叠，否则步时间接近翻倍。这张账本直接把“并行怎么选”变成了可比较的问题。
+
+## 一条公式，三种口径
+
+<AtomRef id="sys.train.communication" /> 讲集合通信与重叠。推导题里最危险的不是不会公式，而是把不同口径混在一起。下面几条公式各自带着前提：
+
+| 公式 | 口径 | 假设与边界 |
+| --- | --- | --- |
+| $16N$ | 训练状态字节 | BF16 权重 2 + 梯度 2 + FP32 主权重 4 + Adam 两个矩 8；换优化器、精度或卸载即变 |
+| $6ND$ | 有效模型 FLOPs | dense 前向加反向，按每参数每 token 6 次浮点运算；不计重计算、padding 与长序列注意力附加项 |
+| $4N(1-1/d)$ | FSDP 每卡每步通信字节 | 每次 all-gather 参数、reduce-scatter 梯度；反向是否再次 all-gather、bucket 与预取都会改变系数 |
+| $2 L n_{kv} d_h$ bytes | 每 token KV 字节 | 含 K、V 两份；GQA 用 KV 头数 $n_{kv}$ 而非 query 头数；量化时另计 scale 与元数据 |
+| $I^*=P_{\text{peak}}/BW$ | <Term term="Roofline 脊点" def="峰值算力与峰值带宽之比，即算术强度拐点；低于它说明访存受限。" atom="sys.hw.measure" /> | 用可达峰值与带宽；$I$ 小于 $I^*$ 时上界由带宽决定 |
+
+每参数 16 字节这个口径不是定律。若用 FP8 权重和梯度，或把优化器状态改成 8-bit，状态字节会降到 10 字节上下；若做 CPU/NVMe 卸载，单卡显存还会进一步下降，但把成本转移到 PCIe 与主机内存。面试时先声明口径，再谈结论。
+
+## 从公式到结论：D01 的手算顺序
+
+把四问串成一条线，答案就自然出来了：
+
+1. **状态**：$16N=1.12$ TB；若只在 1024 卡上做 ZeRO-3，每卡约 1.1 GB，显存不再是主要矛盾，通信变成主要矛盾。
+2. **算力**：每步有效 FLOPs $1.68\times10^{18}$；30% MFU 下理想步时间约 5.5 s。
+3. **通信**：每卡每步约 280 GB；按 50 GB/s 网络需要 5.6 s，必须与计算重叠，或把部分流量留在机内 NVLink。
+4. **并行方向**：机内 TP=8，机间 PP=4、DP=32，DP 组内再做 ZeRO-3/FSDP；PP=4 把层分到 4 个 stage，DP=32 上分片后每卡状态约 $16N/(4\times32)\approx8.8$ GB（TP 还会切权重与梯度），而 FSDP 只在 DP 组内 all-gather，跨机流量受控。
+5. **还缺的量**：激活显存（取决于 micro-batch、序列长度与是否重计算）、logits 峰值、all-gather 瞬时缓冲、流水线气泡、拓扑与真实网络带宽、检查点与存储带宽。没有这些，只能说“方向可行”，不能说“配置最优”。
+
+这里有一个可复算的敏感度：若把每步 token 从 4M 提到 8M，FLOPs 与理想时间都翻倍，但 16N 的状态显存不变；FSDP 通信量也基本不变（按每步一次估计）。所以大 batch 能摊薄通信和权重读取，代价是激活显存上升——这正是面试官爱追问的“增大 batch 帮你还是害你”。
+
+## 三个推导题的隐藏假设
+
+<Disclosure title="展开：检查点最优间隔 T* 的求导" hint="D05 的核心结论">
+设检查点间隔为 $T$，同步写一次阻塞 $c$，平均无故障间隔为 MTBF，故障按泊松近似且回滚平均损失 $T/2$。长期有效训练时间占比为
+
+$$ G(T)=\frac{1}{1+c/T+T/(2\,\text{MTBF})} $$
+
+要最大化 $G$，等价于最小化 $f(T)=c/T+T/(2\,\text{MTBF})$。令导数为零：
+
+$$ -\frac{c}{T^2}+\frac{1}{2\,\text{MTBF}}=0 \quad\Rightarrow\quad T^*=\sqrt{2c\cdot\text{MTBF}} $$
+
+取 $c=120$ s、MTBF $=10{,}000$ s，得 $T^*\approx1549$ s（约 26 分钟）。此时检查点开销 $c/T$ 与回滚损失 $T/(2\text{MTBF})$ 各约 7.7%，有效时间约 86.6%。若把间隔压到 5 分钟，检查点开销升到 40%，回滚只降到 1.5%，有效时间降到约 70.7%，反而更差。这个结论依赖“同步、固定开销、均匀回滚、无相关故障”四个假设；异步检查点把 $c$ 移出关键路径，RTO、损坏检查点与相关故障会改写模型。
+</Disclosure>
+
+<AtomRef id="sys.train.memory" /> 和 <AtomRef id="sys.train.parallel" /> 里的显存与并行取舍，在推导题里往往以“还缺哪些量”的形式出现。答出公式只是及格，主动说出假设才是区分度。
+
+## 推导题最常见的五个错误
+
+<Warning title="考官最常纠正的五个推导习惯">
+1. **单位混用**：GB 与 GiB、bytes 与 bits 相差 8 倍；写公式时先把单位写出来，再换算。
+2. **把 6ND 当硬件执行 FLOPs**：重计算会让实际执行量增加 10–30% 以上；MFU 分母是否计入重计算，必须说明，否则数字不可比。
+3. **把 16N 当绝对定律**：混合精度、优化器、卸载和并行都会改变每参数字节；先报口径再报数。
+4. **忽略通信的可行性**：算出显存够就宣布可行，却没算 all-gather 峰值与每步通信时间；70B 的例子说明通信可能和计算同量级。
+5. **把最优值当固定常数**：检查点间隔、micro-batch 数、并发上限都随 MTBF、网络、SLO 和硬件变化，要说明敏感度。
+</Warning>
+
+推导题的落点不是一串数字，而是一个判断：显存够不够、通信藏不藏得住、故障间隔该多长、某个结论在什么条件下翻转。面试时把“假设—公式—算例—边界”四件事讲清，哪怕数量级有偏差，面试官也能看见你的推理路径。
+
+<Reflection>
+1. 70B、4M token、1024 卡、MFU 30% 时，理想步时间约多少？若 MFU 降到 20%，步时间变多少？
+2. 为什么 FSDP 每卡通信量是 $4N(1-1/d)$ 而不是 $4N/d$？这对“多切一点省显存”的直觉意味着什么？
+3. 若把同步检查点换成异步检查点，$c$ 减半，最优间隔和有效时间怎么变？还有哪些量没进公式？
+</Reflection>
+
+<Exercise title="手算三张账本：D01、D02 与 D05" level="中级" time="45 分钟">
+1. 用 D01 的参数算出 70B 模型的状态显存、每步 FLOPs、30% MFU 步时间与 FSDP 每卡通信量，并写出你的所有假设；
+2. 取 $p=8$，用气泡公式 $B=(p-1)/(m+p-1)$ 计算 $m=16,32,64$ 时的气泡比例，判断“气泡小于 10%”需要多少 micro-batch；
+3. 取 MTBF $=10{,}000$ s、$c=120$ s，求最优检查点间隔与有效时间占比；再把 $c$ 改成 60 s 重算，比较两者；
+4. 用 10 行 Python 复算上面的数字，并写出一个会让你的结论翻转的条件。
+</Exercise>
+
+<FurtherReading>
+- [显存管理与重计算](topic:sys.train.memory)：参数状态、激活、卸载与峰值控制。
+- [并行策略](topic:sys.train.parallel)：DP/FSDP、TP、PP、SP/CP 与 EP 的取舍。
+- [集合通信与重叠](topic:sys.train.communication)：AllReduce、AllGather、分桶与通信隐藏。
+- [ZeRO: Memory Optimizations Toward Training Trillion Parameter Models](https://arxiv.org/abs/1910.02054)
+- [PyTorch Fully Sharded Data Parallel (FSDP) documentation](https://docs.pytorch.org/docs/stable/fsdp.html)
+</FurtherReading>

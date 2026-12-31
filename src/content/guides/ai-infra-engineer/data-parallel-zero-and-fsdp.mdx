@@ -1,0 +1,113 @@
+---
+title: 数据并行、ZeRO 与 FSDP
+summary: 数据并行复制模型、切分批次；ZeRO 与 FSDP 进一步切分优化器状态、梯度与参数，用通信换显存。理解每级分片的显存收益与通信代价是规模化训练的第一课。
+updated: 2026-12-31
+atoms:
+  - sys.train.parallel
+  - sys.train.memory
+  - sys.train.frameworks
+outcomes:
+  - 计算不同 ZeRO 级别与 FSDP 的每卡显存
+  - 推导 AllGather/ReduceScatter 的通信量与重叠机会
+  - 判断何时应从 DDP 升级到 FSDP/ZeRO
+---
+
+<Insight>
+数据并行（DDP）在每个数据并行 rank 上复制完整的模型状态，只切分批次；ZeRO 与 FSDP 把优化器状态、梯度、参数依次切给 $d$ 个 rank，用每步的 AllGather 与 ReduceScatter 换显存。判断要不要升级，先算 16 字节/参数的状态账，再算每卡 $4N$ 或 $6N$ 字节的通信账，最后看重叠之后还暴露多少。
+</Insight>
+
+## 64 张卡也放不下的 70B
+
+Helios-1 的 64 张 H100（80 GB）上，Helion-70B 用 DDP 启动，第一个 step 就 OOM。原因不是激活，而是每张卡都有一份完整状态：$70\times10^9$ 个参数乘 16 字节，约 1,120 GB，是单卡显存的 14 倍。把同样的作业换成 ZeRO-3 或 PyTorch FSDP，每卡状态降到 17.5 GB，讨论才回到“还能给激活和缓冲区留多少”。
+
+这是规模化训练的第一课：数据并行不省显存，它只是把状态复制 $d$ 份，让每张卡算不同的 batch。要省状态，必须切分状态本身。
+
+## 16 字节的账，与每一级切走的字节
+
+BF16 混合精度 AdamW 下，每个参数保存四类状态：BF16 权重 2 字节、BF16 梯度 2 字节、FP32 主权重 4 字节、Adam 一阶与二阶矩共 8 字节，合计 16 字节（示意口径）。设数据并行度为 $d$，ZeRO 三级依次切分优化器状态、梯度、参数：
+
+$$ \text{ZeRO-1}: 2+2+\frac{12}{d},\qquad \text{ZeRO-2}: 2+\frac{14}{d},\qquad \text{ZeRO-3}: \frac{16}{d} $$
+
+取 Helion-70B（$N=70\times10^9$）、$d=64$：
+
+| 策略 | 每参数字节 | 每卡状态显存 | 80 GB 卡上能否放下 |
+| --- | ---: | ---: | --- |
+| DDP | 16 | 1,120 GB | 否 |
+| ZeRO-1 | 4.19 | 293 GB | 否 |
+| ZeRO-2 | 2.22 | 155 GB | 否 |
+| ZeRO-3 / FSDP | 0.25 | 17.5 GB | 能，余约 62 GB 给激活与缓冲 |
+
+70B 在 64 张卡上只有 ZeRO-3/FSDP 放得下状态；如果只有 8 张卡，连 ZeRO-3 也要每卡 140 GB。张量并行（TP）可以把一层的参数在机内先切开，FSDP 再切剩下部分，这是后一页要展开的组合。
+
+## 省下的显存，付出去的通信
+
+集合通信按 ring 算法近似：payload 为 $S$ 字节的 AllReduce 每卡搬约 $2S$，AllGather 或 ReduceScatter 约 $S$。梯度与参数按 BF16 计，$N$ 个参数即 $2N$ 字节，于是每步每卡通信量约为：
+
+| 策略 | 每步主要通信 | 每卡通信量（bytes/step） |
+| --- | --- | ---: |
+| DDP | 梯度 AllReduce | $2\times 2N = 4N$ |
+| ZeRO-1 | 梯度 AllReduce，外加更新后参数同步 | 约 $4N$ 起，常数项略增 |
+| ZeRO-2 | 梯度 ReduceScatter + 参数 AllGather | $2N + 2N = 4N$ |
+| ZeRO-3 / FSDP | 前向 AllGather 参数 + 反向 AllGather 参数 + 梯度 ReduceScatter | $6N$，约为 DDP 的 1.5 倍 |
+
+<Example title="70B 在 64 卡上的通信下界（示意算例）">
+取 $N=70\times10^9$、FSDP、BF16。每卡每步要搬 $6N=420$ GB。全靠跨节点 InfiniBand（按每卡 50 GB/s 计）时，通信下界 $420/50=8.4$ 秒；如果分片域只在机内 8 卡 NVLink（按 400 GB/s 计），下界约 1.05 秒。作为对照，global batch 取 4M token，计算量 $6ND=6\times70\times10^9\times4\times10^6=1.68\times10^{18}$ FLOPs，64 张 H100 按每卡 990 TFLOP/s 峰值需约 26.5 秒，按 35% MFU 实测则约 76 秒。8.4 秒通信若完全串行，约占步时间 11%；global batch 缩到 1M token 时，35% MFU 下计算约 19 秒，通信占比升到 44%。这正是 FSDP 要按层预取下一层参数的 AllGather、把通信叠到当前层计算上的原因。
+</Example>
+
+实际 profile 里看到的等待往往小于 $6N$ 的纸面值：FSDP 在每层计算前发起 AllGather，并预取后面几层的参数，反向时同样预取；梯度 ReduceScatter 与反向计算分桶重叠。能盖住多少取决于单层计算时间与单层参数 AllGather 时间的比值，以及分片域有多大、是否跨节点。每卡 token 太少、单层计算太短时，AllGather 来不及被掩盖，等待就会出现在时间线上；先量这个比值，再谈要不要换分片域。
+
+## 什么时候不升级，什么时候必须升级
+
+DDP 的通信是按 bucket 融合的一次 AllReduce，简单、容易与反向重叠；FSDP 每层多一次 AllGather，通信更碎、总量高 50%，跨节点时尤其吃亏。选择顺序通常是：
+
+- 先按 $16N$ 判断 DDP 是否放得下：80 GB 卡上，4B 模型状态 64 GB，只剩约 16 GB 给激活与缓冲，已经偏紧；8B 模型要 128 GB，必须至少 ZeRO-2。
+- 放不下但差距不大：ZeRO-1/2 保持参数复制，通信量与 DDP 同量级。Helion-8B 在 8 卡上，ZeRO-1 每卡 44 GB，ZeRO-2 每卡 30 GB，都能给激活留出空间。
+- 差距很大或要跑长序列：直接 FSDP/ZeRO-3，并用分片域控制通信。HYBRID_SHARD 一类层次化分片在节点内切分、节点间复制，把高通信量留在 NVLink 域内。
+
+还有两件事值得提前算：一是分片域的边界，FSDP 在 8 卡节点内分片与在全集群分片，显存省得一样多，但通信域不同，跨节点分片只能用 IB；二是检查点，不同分片度保存的检查点不能按普通 state_dict 直接加载，分布式检查点要按分片读写，否则扩缩容时会多出一笔昂贵的重分片成本。
+
+<Compare caption="DDP 与 FSDP 的取舍">
+<CompareSide title="DDP / ZeRO-1 / ZeRO-2">
+- 参数（ZeRO-1/2）或全部状态（DDP）复制，每步通信约 $4N$ 字节/卡；
+- 计算前不必等参数 AllGather，单层内核效率高；
+- 显存下限由 $16$ 或 $2+14/d$ 决定，8B 以上很快不够。
+</CompareSide>
+<CompareSide title="FSDP / ZeRO-3">
+- 状态每卡 $16N/d$，能放下几十 B 到上百 B 的模型；
+- 每层前向、反向各一次参数 AllGather，通信约 1.5 倍，依赖预取重叠；
+- 需要额外处理分片域、分布式检查点与通信调优。
+</CompareSide>
+</Compare>
+
+<Warning title="四个容易算错的点">
+1. **把 16 字节当永久口径**：换成 8-bit 优化器（约 10 字节/参数）、FP8 或 SGD 动量，每参数字节都会变，预算要按实际优化器重算。
+2. **以为 FSDP 一定更快**：小模型用 FSDP 只会多出逐层 AllGather 的延迟；先确认是不是显存受限，再看通信能否被重叠。
+3. **只算稳态不算峰值**：表里的状态是平均值，logits、激活、通信缓冲区与分配器碎片会让峰值再高几 GB；预算至少留 10%–20% 余量。
+4. **忽略优化器与内核的实际行为**：8-bit 优化器、融合 Adam 与 CPU 优化器都会改变状态字节数和单步时间；纸面公式至少要拿一次真实 step 的显存采样来校核。
+</Warning>
+
+## 小结
+
+DDP 用复制换简单，ZeRO/FSDP 用通信换显存，每升一级都同时改写显存与通信两本账。当单层权重或单条序列本身就装不下时，只切状态已经不够，接下来要看层内、层间与序列维的切分。
+
+<Reflection>
+1. 一个 13B 模型用 BF16 + FP32 AdamW，在 8 张 80 GB 卡上分别用 DDP、ZeRO-2、ZeRO-3，每卡状态各多少？哪一种不加其他手段能放下？
+2. ZeRO-3 每卡通信量为什么是 DDP 的约 1.5 倍？哪一项通信可以在反向里被预取掩盖？
+3. 如果把 FSDP 的 sharding group 从全集群缩到单节点，显存与通信分别怎么变？
+</Reflection>
+
+<Exercise title="为 Helion-70B 选一个起步配置" level="中级" time="30 分钟">
+用 $N=70\times10^9$、$d=64$、80 GB/卡、BF16 混合精度 AdamW：
+1. 填出 DDP、ZeRO-1、ZeRO-2、ZeRO-3 的每卡状态显存，判断哪些能在 80 GB 卡上运行；
+2. 按 $6N$ 字节/卡估算 FSDP 每步通信量，用 50 GB/s 与 400 GB/s 各算一次时间下界；
+3. 假设 MFU 只有 35%，用 $6ND$ 估算 global batch 为 1M 与 4M token 时的步时间，说明通信占比如何随 batch 变化；
+4. 写出你的起步配置与理由，并列出上线前要验证的三个指标。
+</Exercise>
+
+<FurtherReading>
+- [数据并行（DP / FSDP）](unit:sys.train.parallel.dp)
+- [显存管理与重计算](topic:sys.train.memory)
+- [ZeRO: Memory Optimizations Toward Training Trillion Parameter Models](https://arxiv.org/abs/1910.02054)
+- [PyTorch Fully Sharded Data Parallel (FSDP) documentation](https://docs.pytorch.org/docs/stable/fsdp.html)
+- [ZeRO-Offload](https://arxiv.org/abs/2101.06840)
+</FurtherReading>

@@ -1,0 +1,99 @@
+---
+title: 分布式推理、PD 分离与 MoE 服务
+summary: 当单卡放不下模型或 prefill/decode 资源冲突时，需要张量并行、PD 分离、KV 传输与专家并行；分离能解耦资源配比，但引入网络、缓存与调度复杂度。
+updated: 2026-12-31
+atoms:
+  - sys.inf.distributed
+  - sys.inf.moe
+  - sys.inf.multimodal
+outcomes:
+  - 比较 colocated 与 PD 分离的适用条件
+  - 解释 KV 传输、缓存感知路由与 MoE EP 的成本结构
+  - 为多模型/多租户服务设计分布式部署拓扑
+---
+
+<Insight>
+分布式推理解决的从来不是同一个问题：张量并行把一份权重摊到多卡，PD 分离把 prefill 与 decode 的 SLO 分开，专家并行把 MoE 的专家容量摊开。每一种切分都把本地计算换成网络传输、缓存协调与负载均衡；收益是否成立，取决于你要保护的是显存、尾延迟还是吞吐，以及网络是否真的便宜。
+</Insight>
+
+## 一个混部池的三重冲突
+
+Gate 上 Helion-70B 同时承接两类流量：RAG 请求平均 6k 输入、200 输出；聊天请求平均 500 输入、400 输出。两者放同一个 TP=8 池，长 prefill 一来，正在 decode 的聊天请求 TPOT 从 18 ms 抖到 60 ms。运维先试 chunked prefill，干扰少了些，但峰值时 prefill 和 decode 的 GPU 时间仍互相挤占。再往上，Helios-2 上线 Helion-MoE（235B 总参、22B 激活），单卡放不下 470 GB 的 BF16 权重，必须引入专家并行。
+
+三个问题分别对应三种切分：单卡容量不够用 TP/PP/EP，资源冲突用 PD 分离，专家负载与 all-to-all 用 EP 与调度。把它们混为一谈，就会得出“加卡就能解决”的错误答案。
+
+## 张量并行与 PD 分离：先算清 KV 与资源比
+
+单卡放不下时，TP 把每层矩阵切给 $d$ 张卡，每层做两次 all-reduce。对 batch $B$、隐藏维度 $h$、BF16，每次 all-reduce 的数据量约为 $B\cdot h\cdot 2$ bytes，层数 $L$ 时每步通信量约为 $4LBh$ bytes。小 batch 的 decode 带宽受限，all-reduce 的固定延迟可能和计算持平，因此 TP 通常留在 NVLink 域内（8 卡），跨机 TP 需要更谨慎的实测。
+
+PD 分离的前提是一个观察：prefill 是计算密集、一次处理 $S$ 个 token；decode 带宽密集、每步只处理 1 个新 token 却要读全部权重与 KV。两者混在一个池里，长 prefill 会打断 decode 的节奏，decode 的高并发又让 prefill 排队。拆成两个池后，prefill 池与 decode 池可以各自扩缩容。资源比可以用两个吞吐量估算：
+
+$$ R_P=\frac{\lambda\bar S}{T_P},\qquad R_D=\frac{\lambda\bar O}{T_D} $$
+
+其中 $T_P$ 是每个 prefill 副本每秒处理的输入 token 数，$T_D$ 是每个 decode 副本每秒产出的输出 token 数。取 $\lambda=20$ req/s、$\bar S=3000$、$\bar O=300$、$T_P=40{,}000$、$T_D=4{,}000$，得 $R_P=R_D=1.5$；若流量变成 6k 输入、150 输出，$R_P$ 翻倍而 $R_D$ 减半。混部池只能按最大需求配，分离池能按实际比例配，这是 PD 分离最朴素的经济理由。
+
+代价在 KV 传输。KV 大小按
+
+$$ M_{KV}=2L n_{kv} d_h s \cdot \text{bytes} $$
+
+以 70B 级模型 $L=80$、$n_{kv}=8$、$d_h=128$、BF16 为例，每 token 的 KV 约 320 KiB；4k 上下文就是约 1.25 GiB。走 400 Gb/s（约 50 GB/s）RDMA，单条请求传输约 27 ms；走 200 Gb/s 则约 54 ms，还没算建链与协议开销。对 TTFT 预算 300 ms 的服务，这是一笔不能忽略的成本；上下文越长、QPS 越高，KV 传输越可能吃掉分离带来的收益。常用的缓解办法是缓存感知路由：前缀哈希命中同一 decode 副本时直接复用 KV，未命中才传输；以及把 KV 放进分层存储或 KV 缓存池（Mooncake、SGLang HiCache 等路线，属 2024–2025 年的系统论文与文档）。
+
+## MoE 服务：专家并行的容量与通信
+
+Helion-MoE 的 235B 总参、22B 激活意味着每 token 只经过一小部分专家，但所有专家的权重都必须常驻。BF16 下 235B 权重约 470 GB，按 EP=16 摊开后每卡约 29 GB 权重，余量留给 KV 与激活；与 TP 不同，EP 的通信只发生在被选中的专家上：每个 MoE 层所有 rank 做两次 all-to-all（dispatch 与 combine）。
+
+每次 all-to-all 的通信量可以心算。设隐藏维度 $h=7168$、每 token 选 $k=8$ 个专家、58 个 MoE 层、BF16：每 token 每层发送 $k\cdot h\cdot 2$ bytes，dispatch 与 combine 合计
+
+$$ 4 k h L_{\text{MoE}} \approx 13\ \text{MB/token} $$
+
+这里是上界示意，假设专家均匀分布在 EP 组内、无本地命中；实际随层数、专家粒度与实现变化。decode batch 为 64 时每步约 850 MB 的 all-to-all 流量；这时瓶颈往往不是 FLOPs，而是每层集合通信的延迟、跨机链路的带宽与热专家造成的长尾。EP 组越大，单卡权重越省，但 all-to-all 参与者和跳数越多；因此常见做法是先在机内 NVLink 域做 EP，再跨机扩展，并用冗余专家或容量因子吸收专家热点。2025 年的 MegaScale-Infer 等工作进一步把 attention 与 expert 拆到不同 GPU 池，属于预印本层面的架构探索；vLLM 与 SGLang 在 2025 年也分别给出了宽 EP 与 Paged Experts 的系统实践。
+
+## 多模型、多租户的拓扑怎么选
+
+| 场景 | 首选结构 | 关键校验 |
+| --- | --- | --- |
+| 模型可单卡/单机放下，延迟达标 | 机内 TP 副本，colocated | KV 余量、batch–TPOT 曲线 |
+| 长 prefill 与 decode 互相干扰 | PD 分离，独立扩缩容 | KV 传输时间、前缀命中率 |
+| 模型权重超过单机显存 | EP（MoE）或 TP/PP | all-to-all 带宽与专家均衡 |
+| 多个模型共享集群 | 按 SLO 分池，池内混部 | 内存隔离、抢占与配额 |
+| 多租户不同前缀 | cache-aware 路由 | 命中率与负载均衡的取舍 |
+
+一个可执行的起点是：能单机 TP 解决时不要先上 PD；只有测量到 prefill 干扰 decode 的 SLO 时才拆，并且先在同一节点内用 NVLink 传 KV，再考虑跨机 RDMA。MoE 先估权重能否在机内放完，再把 EP 域控制在机内；跨机扩展前测 all-to-all 的 P99 与最热专家的排队。分离之后，KV 传输、all-to-all、缓存命中率要像 TTFT/TPOT 一样进入监控面板，否则容量账会在故障时突然失衡。
+
+<Compare caption="colocated 混部 vs PD 分离">
+<CompareSide title="colocated：共享一个池">
+实现简单、无 KV 传输、资源利用率高；但长 prefill 会阻塞 decode，prefill 与 decode 无法独立扩缩容，适合输入输出较短、SLO 较宽松或流量稳定的服务。
+</CompareSide>
+<CompareSide title="PD 分离：两类资源解耦">
+prefill 与 decode 分别扩缩容、分别调优 batch 与并行度，尾延迟更可控；代价是 KV 传输、缓存一致性与更复杂的路由，且必须有足够请求量摊薄固定开销。
+</CompareSide>
+</Compare>
+
+<Warning title="分离与专家并行最常见的误解">
+- **PD 分离总是更快**：低 QPS、短上下文时，KV 传输与两套调度开销可能超过收益；先算传输时间再决定。
+- **EP 越大越省**：EP 降低每卡权重，却增加 all-to-all 跳数与延迟；跨机 EP 之前先在机内验证带宽。
+- **专家负载天然均衡**：路由分布随数据域漂移，热点专家会让整个 EP 组等待；容量因子、冗余专家与监控缺一不可。
+- **KV 传输是后台小事**：它直接进入 TTFT，也会占用 decode 侧入口带宽，必须与 prefill 容量一起算。
+</Warning>
+
+<Reflection>
+1. 一套 70B 服务平均输入 4k、输出 300，QPS 15，prefill 与 decode 副本的吞吐分别取 30k 与 4k token/s，估算两个池各需几个副本；如果输入涨到 8k 而输出不变，比例怎么变？
+2. 为什么说 PD 分离的收益在长上下文时可能被 KV 传输吃掉？用 4k 与 16k 两个例子估算传输时间。
+3. 一个 MoE 服务把 EP 从 8 扩到 64，单卡权重省了 8 倍，但可能变慢的三项原因是什么？
+</Reflection>
+
+<Exercise title="为 Helion-MoE 与长上下文 RAG 画部署拓扑" level="进阶" time="50 分钟">
+Helios-2 上要同时服务两类负载：长上下文 RAG（平均输入 6k、输出 200，10 req/s）与聊天（输入 600、输出 400，20 req/s），模型为 Helion-MoE（235B 总参、22B 激活，示意 $h=7168$、$k=8$、58 层 MoE）：
+1. 判断哪些负载适合 colocated、哪些需要 PD 分离，并给出理由；
+2. 估算 EP=16 时的每卡权重显存与每 token 的 all-to-all 流量；
+3. 按 4k 与 16k 上下文分别估算单请求 KV 传输时间（按 400 Gb/s），说明路由与缓存策略；
+4. 写出上线后需要持续监控的四项指标与各自的告警阈值来源。
+</Exercise>
+
+<FurtherReading>
+- [分布式推理与分离部署](topic:sys.inf.distributed)：TP/PP/EP、PD 分离与 KV 传输。
+- [MoE 推理与专家并行](topic:sys.inf.moe)：专家并行、负载均衡与 attention–expert 解耦。
+- [DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving](https://arxiv.org/abs/2401.09670)
+- [Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving](https://arxiv.org/abs/2407.00079)
+- [MegaScale-Infer: Serving Mixture-of-Experts at Scale with Disaggregated Expert Parallelism](https://arxiv.org/abs/2504.02263)
+</FurtherReading>
