@@ -1,0 +1,104 @@
+---
+title: DPO 的推导与假设：不用强化学习，代价是什么
+summary: DPO 利用 KL 正则最优策略的闭式关系，把奖励写成策略与参考策略的对数比，从而直接在偏好对上优化策略；它省掉了奖励模型与在线采样，但继承了 Bradley–Terry 与离线数据的假设。
+updated: 2026-12-31
+atoms:
+  - core.posttrain.dpo.derivation
+  - core.posttrain.dpo.practice
+  - core.posttrain.rlhf.pipeline
+  - core.posttrain.theory.preference
+outcomes:
+  - 从 KL 正则最优策略推导 DPO 损失
+  - 说清 DPO 的四个关键假设及其违反后果
+  - 比较 DPO 与 PPO 在数据、稳定性与分布覆盖上的差异
+---
+
+<Insight>
+DPO 的巧妙之处不是发明了新目标，而是发现：在 KL 正则的偏好优化里，最优策略与奖励之间存在一一对应的对数比关系。把奖励模型替换成这个关系，偏好损失就只依赖策略本身。**它没有消除假设，只是把奖励模型和在线 RL 的难题换成了离线偏好数据与参考策略的难题。**
+</Insight>
+
+## 从 RLHF 最优解出发
+
+上一页得到：对 KL 正则目标，最优策略满足
+
+$$
+r(x,y)=\beta\log\frac{\pi^*(y|x)}{\pi_{\mathrm{ref}}(y|x)}+\beta\log Z(x).
+$$
+
+现在考虑两个回答 $y_w$ 与 $y_l$，用 Bradley–Terry 模型表示偏好：
+
+$$
+P(y_w\succ y_l\mid x)=\sigma\big(r(x,y_w)-r(x,y_l)\big).
+$$
+
+把 $r$ 的表达式代入。因为两项都含 $\beta\log Z(x)$，而 $Z(x)$ 只依赖提示，它正好抵消：
+
+$$
+r(x,y_w)-r(x,y_l)=\beta\log\frac{\pi^*(y_w|x)}{\pi_{\mathrm{ref}}(y_w|x)}-\beta\log\frac{\pi^*(y_l|x)}{\pi_{\mathrm{ref}}(y_l|x)}.
+$$
+
+于是偏好概率可以完全用策略与参考策略表示。对偏好数据 $(x,y_w,y_l)$ 取负对数似然，得到 DPO 损失：
+
+$$
+\mathcal{L}_{\mathrm{DPO}}(\theta)=-\mathbb{E}_{(x,y_w,y_l)}
+\left[\log\sigma\left(\beta\log\frac{\pi_\theta(y_w|x)}{\pi_{\mathrm{ref}}(y_w|x)}-\beta\log\frac{\pi_\theta(y_l|x)}{\pi_{\mathrm{ref}}(y_l|x)}\right)\right].
+$$
+
+实际实现中常用 $\beta$ 或省略（取决于代码把 $\beta$ 放在哪里）；训练时同时计算 $\log\pi_\theta$ 与 $\log\pi_{\mathrm{ref}}$，参考模型冻结。这个损失对 $y_w$ 与 $y_l$ 的 log-prob 差做梯度更新，不需要显式奖励模型、也不需要在线采样。
+
+## 四个关键假设
+
+**1. 偏好满足 Bradley–Terry，且奖励可写成一个共享标量。** 如果人类偏好有循环、依赖呈现顺序、或标注者对“正确”有不可调和的冲突，单一隐式奖励无法表示。DPO 会把冲突压成平均。
+
+**2. 存在一个固定的参考策略，且 KL 约束定义明确。** DPO 的对数比是相对于 $\pi_{\mathrm{ref}}$ 的；如果参考模型换了、或训练中使用了不同版本，隐式奖励的含义会漂移。在线迭代 DPO 需要小心处理参考模型与数据分布。
+
+**3. 偏好数据来自要优化的策略分布或足够覆盖它。** 离线数据如果只包含旧策略的样本，DPO 更新的策略可能走到数据没有覆盖的区域。因为 DPO 没有在线探索，它对分布外区域的行为缺乏约束，容易出现过度优化或奖励黑客，只是表现形式不同。
+
+**4. 序列级 log-prob 可以被准确计算。** 长文本、截断、摘要式 log-prob 近似、长度偏差都会影响损失；同一对回答可能长度差异很大，DPO 对长度有隐含偏好（取决于 β 与数据）。
+
+## DPO 与 PPO 的对比
+
+| 维度 | PPO/在线 RLHF | DPO |
+| --- | --- | --- |
+| 奖励信号 | 显式奖励模型，在线采样 | 隐式奖励，离线偏好对 |
+| 数据 | 当前策略生成，可迭代 | 静态或半静态偏好数据 |
+| 稳定性 | 对超参、KL 估计敏感 | 通常更稳定，容易实现 |
+| 探索 | 在线探索与覆盖 | 无在线探索，受数据分布限制 |
+| 失败模式 | 奖励过优化、模式坍塌 | 分布外漂移、长度偏差、对参考模型依赖 |
+| 成本 | 训练奖励模型 + RL | 单阶段监督式训练 |
+
+DPO 论文报告了与 PPO 相当或更好的结果，但后续研究也发现，在分布覆盖、长度控制与迭代训练上，在线方法仍有优势。实践中常见混合：先用 DPO 或 SFT 做对齐，再用在线偏好或可验证奖励做进一步优化。
+
+<Example title="同一偏好数据上的长度差异">
+若 $y_w$ 平均比 $y_l$ 长 40 个 token，且 $\log\pi_\theta$ 对长序列天然更负，DPO 损失可能更偏好“把获胜答案写长”。如果数据中长度与质量相关，模型会学到长度捷径。检查方法是按长度分层看效应，或在训练时控制长度；如果控制后效应消失，说明一部分“对齐”只是长度偏差。
+</Example>
+
+<Warning title="四种对 DPO 的误解">
+1. **“DPO 不需要假设，因为它没有奖励模型”**：它把奖励模型换成了隐式奖励，Bradley–Terry 等假设仍在。
+2. **“DPO 一定比 PPO 安全”**：离线方法可能缺少分布外约束，失败模式不同。
+3. **“DPO 只用一次，不需要迭代”**：静态数据会限制策略改进；迭代 DPO 是常见扩展。
+4. **“β 只是学习率参数”**：β 控制隐式奖励的尺度与相对参考策略的偏离。
+</Warning>
+
+## 变体与边界
+
+DPO 之后出现了多种偏好优化变体：IPO（处理过拟合与确定性偏好）、KTO（只用二元反馈）、ORPO（把 SFT 与偏好合在一起）、SimPO（长度归一化的隐式奖励）等。它们大多在修改偏好损失、参考策略或长度归一化，以处理 DPO 的某个具体失效模式。理解原始推导后，看变体时只需问：它改了哪个假设，代价是什么？
+
+<Reflection>
+1. 从 RLHF 闭式解推导 DPO 时，$\log Z(x)$ 为什么能消掉？如果偏好模型不是 Bradley–Terry，还能消掉吗？
+2. DPO 的离线数据覆盖不足时，会出现什么失败？你会怎样检测？
+3. 如果 DPO 训练后回答变长，如何区分“质量提高”与“长度偏差”？
+
+</Reflection>
+
+<Exercise title="对照推导 DPO" level="高级" time="45 分钟">
+不看正文，从 KL 正则目标与 Bradley–Terry 似然推导 DPO 损失。标出每一步使用的假设；再选一个 DPO 变体（IPO/KTO/ORPO/SimPO 之一），说明它修改了哪个假设，预期解决什么失败模式。
+</Exercise>
+
+<FurtherReading>
+- [直接偏好优化的闭式推导](unit:core.posttrain.dpo.derivation)：推导细节。
+- [训练细节、偏置与取舍](unit:core.posttrain.dpo.practice)：实现中的偏差。
+- [RLHF 三阶段流水线与 KL 约束目标](unit:core.posttrain.rlhf.pipeline)：与 PPO 对比。
+- [Direct Preference Optimization](https://arxiv.org/abs/2305.18290)：DPO 原始论文。
+- [A Survey of RLHF](https://arxiv.org/abs/2312.14925)：偏好优化方法的上下文。
+</FurtherReading>

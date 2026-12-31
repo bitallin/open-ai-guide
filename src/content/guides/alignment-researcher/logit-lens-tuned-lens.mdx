@@ -1,0 +1,91 @@
+---
+title: Logit Lens 与 Tuned Lens：中间层“已经知道”多少
+summary: Logit Lens 把中间残差流直接投影到词表，Tuned Lens 为每层学习一个仿射变换再读出；它们能显示信息何时可用，但读出的是近似预测，不是模型真实计算的全部。
+updated: 2026-12-31
+atoms:
+  - ev.safe.mech.lens
+  - core.arch.block.residual
+  - core.arch.block.norm-placement
+  - ev.safe.interp.probes
+outcomes:
+  - 写出 Logit Lens 与 Tuned Lens 的读出公式与训练目标
+  - 解释残差流、归一化与表示旋转对读出结果的影响
+  - 判断“某层已经知道答案”这一说法能支持到什么程度
+---
+
+<Insight>
+Logit Lens 的直觉是：如果残差流在每一层都累积信息，那么把中间层的激活提前投影到词表，应该能看到模型“正在形成的答案”。Tuned Lens 通过为每层学习一个小的仿射变换，减少中间表示与最终层之间的不匹配，让读出更可靠。**它们是有用的探测工具，但读出分布不是模型的决策，也不保证模型在该层“已经决定了”答案。**
+</Insight>
+
+## Logit Lens
+
+设第 $l$ 层的残差流为 $h_l$，最终层归一化与解嵌入矩阵为 $\mathrm{LN}$ 与 $W_U$。Logit Lens 直接计算
+
+$$
+p_l(y\mid x)=\operatorname{softmax}\big(W_U\,\mathrm{LN}(h_l)\big).
+$$
+
+如果某一层 $l$ 的 $p_l$ 已经把正确答案排在前面，我们就说该层“已包含答案信息”。随着层数增加，这个分布通常会逐渐接近最终输出。中间层的读出可以揭示信息何时出现、哪些 token 被提前预测。
+
+但直接投影有三个问题：中间层的残差流与最终层所处的表示基底可能不同；层归一化的尺度在中间层与最终层不一致；模型可能在后续层大幅改写表示。因此，Logit Lens 的早期层读出可能非常嘈杂，甚至产生误导性的“预测”。
+
+## Tuned Lens
+
+Tuned Lens 为每一层学习一个仿射变换 $T_l(h)=A_l h+b_l$，再投影到词表：
+
+$$
+p_l^{\text{tuned}}(y\mid x)=\operatorname{softmax}\big(W_U\,\mathrm{LN}(T_l(h_l))\big).
+$$
+
+训练目标是让每层的读出分布接近最终层的输出分布。给定输入 $x$，最小化
+
+$$
+\mathcal{L}_l=\sum_{y} q(y\mid x)\log\frac{q(y\mid x)}{p_l^{\text{tuned}}(y\mid x)},
+$$
+
+其中 $q$ 是最终层的分布。对每个层训练一个 $T_l$，通常共享数据与模型，计算成本可控。Tuned Lens 的论文报告它比 Logit Lens 更稳定地追踪预测演化，但**它仍然是近似**：变换是为了匹配最终输出，不代表模型内部的“真实中间预测”。
+
+## 一个最小读法
+
+假设在某个三分类任务中，最终层概率为 $(0.05, 0.10, 0.85)$，词表里第 3 类对应正确标签。Logit Lens 在第 10 层读出 $(0.2, 0.3, 0.5)$，在第 16 层读出 $(0.05, 0.1, 0.85)$。可以说：“在该样本上，正确答案的信息在第 10 层已可读出，并在第 16 层与最终输出一致。”不能说：“模型在第 10 层就决定了答案。”后续层仍可能改变结果，尤其在困难或分布外样本上。
+
+<Example title="读出早了，不等于决定了">
+在某道多步推理题上，第 12 层的 Tuned Lens 已经把正确选项排在第一，但最终答案错了。查看后续层发现，第 20 层后另一个候选的概率上升，最终覆盖了早期读出。这个例子说明：中间层的“预测”可以是候选，而不是承诺；要判断它是否被使用，需要看后续计算与干预，而不能只看某一层的读出曲线。
+</Example>
+
+## 常见误读
+
+- **把早期读出当最终信念**：中间层可能只是候选，后续计算会修正。
+- **忽略层的差异**：不同层表示被训练来服务不同的后续计算，不一定都“面向词表”。
+- **把读出变化当机制**：从第 10 层到第 16 层概率上升，可能是因为某一电路写入，也可能只是读出变换对齐；需要干预才能说因果。
+- **跨模型比较**：不同模型、不同归一化与 tokenizer 下，中间读出不可直接比较。
+
+<Warning title="四种 Logit/Tuned Lens 的误用">
+1. **“第 5 层已经知道答案”**：只能说在该读出下信息可预测，不能说模型已决定。
+2. **“Tuned Lens 证明了某种算法”**：它追踪预测分布，不揭示具体电路。
+3. **用早期读出解释错误**：后续层可能修复或覆盖早期信号。
+4. **忽略随机种子与训练数据**：Tuned Lens 的变换本身是学出来的，需检查稳定性。
+</Warning>
+
+## 什么时候它很有用
+
+Logit Lens/Tuned Lens 适合回答“信息何时变得可用”“某层是否已经区分正确答案与干扰项”“在事实回忆任务中，中间表示是否已包含实体信息”等问题。它们可以作为机制研究的起点：如果某层出现明显变化，再去看那一层的注意力头、MLP 或特征；如果干预某层改变了后续读出，就能把“可读”推进到“因果”。
+
+<Reflection>
+1. 为什么直接对中间层做 Logit Lens 可能得到噪声很大的分布？
+2. Tuned Lens 的训练目标为什么是匹配最终层分布？这是否会掩盖中间层的独立计算？
+3. 如果第 8 层的读出已经很高，你还需要什么证据才能说“模型在第 8 层做出决定”？
+
+</Reflection>
+
+<Exercise title="比较 Logit Lens 与 Tuned Lens" level="中级" time="35 分钟">
+选一个模型与一个事实回忆任务。记录每层的 Logit Lens 与 Tuned Lens 对正确答案的概率。比较两条曲线：哪层开始上升、是否稳定、在错误样本上是否出现“早期正确后被改写”。写一段不超过 150 字的结论，避免“已决定”这类词。
+</Exercise>
+
+<FurtherReading>
+- [Logit Lens、Tuned Lens 与中间读出](unit:ev.safe.mech.lens)：方法与限制。
+- [残差流与块结构](unit:core.arch.block.residual)：残差流。
+- [Post-LN、Pre-LN 与归一化稳定性](unit:core.arch.block.norm-placement)：归一化的影响。
+- [Eliciting Latent Predictions from Transformers with the Tuned Lens](https://arxiv.org/abs/2303.08112)：Tuned Lens 原始论文。
+- [A Primer on the Inner Workings of Transformer-based Language Models](https://arxiv.org/abs/2405.00208)：机制可解释性综述。
+</FurtherReading>

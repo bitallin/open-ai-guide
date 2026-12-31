@@ -32,3 +32,13 @@ node scripts/eval-audit.mjs --write
 npm run check && npm run build && npm test
 CHROMIUM_PATH=/root/.cache/ms-playwright/chromium-1148/chrome-linux/chrome npm run test:browser
 ```
+
+## 岗位指南（Guide）
+
+- 正文：`src/content/guides/alignment-researcher/*.mdx`（10 篇 / 28 章 / 100 页）
+- 课程设计：[guide-plan.md](guide-plan.md)
+- 创作简报：[guide-brief.md](guide-brief.md)
+- 建设进度：[guide-progress.md](guide-progress.md)
+- 覆盖与质量报告：[guide-coverage.md](guide-coverage.md)
+- 验收报告：[guide-final-report.md](guide-final-report.md)
+- 本地验收：`npm run guide:report:alignment`、`npm run guide:lint:alignment`、`node --test tests/guides.test.mjs`

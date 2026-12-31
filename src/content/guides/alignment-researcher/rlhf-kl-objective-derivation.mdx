@@ -1,0 +1,126 @@
+---
+title: RLHF 的 KL 正则目标：从偏好奖励到策略，再到 DPO 的桥
+summary: 带 KL 约束的 RLHF 目标有一个闭式最优策略；理解这个解，既能解释 β 的作用、奖励平移的不影响，也能自然推出 DPO 的损失。
+updated: 2026-12-31
+atoms:
+  - core.posttrain.rlhf.pipeline
+  - core.rl.llm-rl.objective
+  - core.rl.llm-rl.pg
+  - core.posttrain.theory.preference
+outcomes:
+  - 推导 KL 正则目标的闭式最优策略
+  - 解释 β、参考策略与奖励尺度各自控制什么
+  - 说清 PPO 实现中的奖励塑造、KL 估计与假设
+---
+
+<Insight>
+RLHF 不是在真空中最大化奖励，而是在“别离参考策略太远”的约束下最大化奖励。这个约束把无限奖励追求变成一个有限、可计算的最优策略：**新策略的概率与参考策略的概率之比，等于奖励的指数化再归一化**。RLHF 的许多行为与 DPO 的推导，都来自这一个式子。
+</Insight>
+
+## 目标函数
+
+给定提示 $x$ 与回答 $y$，奖励模型给出 $r(x,y)$，参考策略为 $\pi_{\mathrm{ref}}$。RLHF 优化
+
+$$
+\max_{\pi_\theta}\; \mathbb{E}_{x\sim\mathcal{D},\,y\sim\pi_\theta(\cdot|x)}
+\left[r(x,y)-\beta\log\frac{\pi_\theta(y|x)}{\pi_{\mathrm{ref}}(y|x)}\right].
+$$
+
+第二项是 KL 惩罚的样本形式：它让新策略不要在某条回复上把概率变得过高或过低。$\beta$ 越大，策略越接近参考策略；$\beta$ 越小，越激进地追求奖励，也越容易过优化。
+
+## 闭式解
+
+忽略对 $x$ 的分布，对每个 $x$ 分别最大化
+
+$$
+\sum_y \pi(y|x)\left[r(x,y)-\beta\log\frac{\pi(y|x)}{\pi_{\mathrm{ref}}(y|x)}\right]
+\quad \text{s.t.}\quad \sum_y \pi(y|x)=1.
+$$
+
+构造拉格朗日函数，对 $\pi(y|x)$ 求导并令其为零，得到
+
+$$
+\log \pi^*(y|x)=\log \pi_{\mathrm{ref}}(y|x)+\frac{r(x,y)}{\beta}-1-\frac{\lambda(x)}{\beta}.
+$$
+
+令归一化项 $\log Z(x)=\log\sum_y \pi_{\mathrm{ref}}(y|x)\exp(r(x,y)/\beta)$，就得到
+
+$$
+\pi^*(y|x)=\frac{1}{Z(x)}\pi_{\mathrm{ref}}(y|x)\exp\!\left(\frac{r(x,y)}{\beta}\right).
+$$
+
+这个解说明：奖励越高的回复，概率按指数放大；但放大被参考策略的原始概率限制，且所有回复共享归一化常数 $Z(x)$。$Z(x)$ 通常无法精确计算（需要枚举全部回答），所以不能直接把 $\pi^*$ 当成采样分布；这也是为什么需要 PPO 这样的近似优化，以及 DPO 为什么从另一条路绕开它。
+
+## 从最优解反推奖励
+
+对上面的式子取对数并整理：
+
+$$
+r(x,y)=\beta\log\frac{\pi^*(y|x)}{\pi_{\mathrm{ref}}(y|x)}+\beta\log Z(x).
+$$
+
+这个恒等式非常有用。它说明任何 KL 正则最优策略都对应一个“隐式奖励”，它等于策略与参考策略的对数比，加上只依赖 $x$ 的常数。因为 Bradley–Terry 损失只看两条回复的奖励差，$x$ 相关的常数会抵消，于是可以直接用策略的对数概率差构造偏好损失——这正是 DPO 的出发点，第 4 页会展开。
+
+<Example title="β 与概率比">
+若某条回复的奖励比另一条高 1.0，$\beta=0.1$，则两条回复在最优策略下的概率比（相对参考策略）相差 $e^{1.0/0.1}=e^{10}\approx 22026$。若 $\beta=1$，只相差 $e^{1}\approx 2.72$。所以 β 控制“奖励差异被放大成多大行为差异”。这也意味着同一个奖励模型配不同 β，行为会完全不同。
+</Example>
+
+## PPO 实际在优化什么
+
+PPO（Proximal Policy Optimization）用策略梯度优化上述目标，并通过裁剪（clipping）限制每次更新的幅度。通常把它写成一个 token 级 MDP：
+
+- 状态是提示与前缀；
+- 动作是下一个 token；
+- 奖励在序列末尾给出，加上每个 token 的 KL 惩罚；
+- 价值网络估计基线，优势函数由 GAE 计算。
+
+实现中有几个常被忽略的细节：
+
+1. **奖励归一化**：奖励模型输出常被标准化（减均值除标准差），使不同 batch 的尺度稳定；这改变了有效 β。
+2. **KL 估计**：常用 $k_1=\log(\pi/\pi_{\mathrm{ref}})$ 或 $k_3=(\pi_{\mathrm{ref}}-\pi)/\pi_{\mathrm{ref}}$ 的估计；它们有偏但方差不同，选择会影响训练动态。
+3. **逐 token 还是序列 KL**：逐 token 惩罚会随长度累加，可能造成长度偏差；序列级 KL 更符合目标但方差更大。
+4. **截断与终止**：最大长度截断、EOS 处理、拒答模板都会改变奖励与 KL 的分布。
+
+这些细节不是“工程小问题”；它们会改变最优解与模型行为，必须在实验记录里固定。
+
+## 奖励平移与尺度
+
+若把奖励改为 $r'(x,y)=r(x,y)+c(x)$，其中 $c(x)$ 只依赖提示，则
+
+$$
+\pi^*(y|x)=\frac{\pi_{\mathrm{ref}}(y|x)\exp((r+c)/\beta)}{\sum_{y'}\pi_{\mathrm{ref}}(y'|x)\exp((r(y')+c)/\beta)}=\frac{\pi_{\mathrm{ref}}\exp(r/\beta)}{Z(x)}.
+$$
+
+最优策略不变。这个不变性解释了为什么奖励模型可以按提示中心化，也解释了为什么“奖励绝对值”没有意义。反过来，若把奖励乘以 $k$，等价于把 $\beta$ 除以 $k$，所以“奖励变大”可能只是改变优化激进程度。
+
+<Warning title="四种对 RLHF 目标的误解">
+1. **“最大化奖励就会得到好模型”**：只有在参考策略与 KL 约束下，且在奖励可靠分布内，才有这个含义。
+2. **“β 只是超参数，不影响方法”**：β 直接决定奖励差异到概率差异的映射。
+3. **“KL 为 0 就说明没变”**：序列级 KL 小可能掩盖某些模式的剧烈变化；还要看行为切片。
+4. **“最优策略是唯一的”**：在上述目标下，给定奖励与参考策略的解唯一；但奖励模型本身不确定，所以实际最优解不唯一。
+</Warning>
+
+## 为什么 PPO 仍然需要
+
+既然有闭式解，为什么不直接采样？因为 $Z(x)$ 需要对所有可能回答求和，搜索空间指数大；而策略梯度只需要在线采样并估计梯度。PPO 的价值在于用样本近似这个优化，配合裁剪与 KL 控制更新幅度。代价是：它优化的是近似目标，训练不稳定，超参数敏感，容易在奖励高的区域过优化。
+
+这也为 DPO 提供了动机：如果能绕开显式的奖励模型与在线 RL，直接用偏好对优化策略，是否可以得到同一个最优解？下一节推导 DPO，会看到答案在很大程度上是肯定的——但代价是新的假设。
+
+<Reflection>
+1. 从目标函数推导闭式解时，哪一步用了“逐提示独立”？如果提示分布也在变，会怎样？
+2. 为什么奖励加一个只依赖提示的常数不影响最优策略？乘以一个常数呢？
+3. PPO 中逐 token KL 与序列级 KL 有什么行为差异？你会选哪个用于长回答任务？
+
+</Reflection>
+
+<Exercise title="推一遍闭式解并算概率比" level="中级" time="35 分钟">
+不看正文，从 KL 正则目标推导最优策略，写出每一步使用的约束。然后取两条回复奖励差为 0.6、β 为 0.2，计算相对参考策略的概率比；再说明如果奖励模型存在 0.3 的系统性偏置，概率比会怎样变化。
+</Exercise>
+
+<FurtherReading>
+- [RLHF 三阶段流水线与 KL 约束目标](unit:core.posttrain.rlhf.pipeline)：目标与流程。
+- [KL 正则目标与奖励塑形](unit:core.rl.llm-rl.objective)：优化视角。
+- [在语言模型上实现 PPO 的细节](unit:core.rl.llm-rl.pg)：实现细节。
+- [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155)：InstructGPT 系统。
+- [Fine-Tuning Language Models from Human Preferences](https://arxiv.org/abs/1909.08593)：早期 RLHF 目标。
+</FurtherReading>

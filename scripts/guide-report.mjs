@@ -117,6 +117,14 @@ const CONFIG = {
     report: 'output/guide-report-eval-safety.json',
     coverage: 'docs/careers/eval-safety-engineer/guide-coverage.md',
   },
+  'alignment-researcher': {
+    title: '对齐与可解释性研究员',
+    model: 'src/data/careers/alignment-model.json',
+    interviewDir: 'src/data/careers/alignment-interview',
+    frontier: 'src/data/careers/alignment-frontier.json',
+    report: 'output/guide-report-alignment.json',
+    coverage: 'docs/careers/alignment-researcher/guide-coverage.md',
+  },
 }
 
 const argv = process.argv.slice(2)
