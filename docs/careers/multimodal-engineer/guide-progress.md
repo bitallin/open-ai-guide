@@ -70,3 +70,8 @@
 - `npm test`：171/171 通过。
 - `CHROMIUM_PATH=... npm run test:browser`：`browser checks passed`。
 - 审校修复：2 处算例算术（数据污染示例、误拒成本反转点）；5 处模糊页码引用；4 页引号样式统一；Vela-M2.x 版本命名统一；补 EPD 释义；补 Quote/Callout/Tip 组件；压缩 frontier-map 至 2,099 字并消除超长警告。详见 `guide-final-report.md`。
+
+## 5. 87 端口部署记录
+
+- 部署时间：2026-12-31。旧站备份 `output/lan/previous-1798683255`，新站从 `dist/` 同步至 `output/lan/public/`，重启 `python3 -I output/lan/server.py`（`nobody`，PID 32643，PID 写入 `output/lan/server.pid`）。
+- 抽查：`/guides/multimodal-engineer/` 200 且含“10 篇 · 25 章 · 98 页”；98/98 页面 HTTP 200；`/catalog.json` 含 `guide.multimodal-engineer`（`pages: 98`）与 98 条页面条目；未知路径 404；首页、`/guides/`、其余已上线指南与 `/careers/` 均 200。
