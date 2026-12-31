@@ -1,0 +1,128 @@
+---
+title: Decode Attention、KV 布局与访存
+summary: Decode attention 每步读取整个历史 KV，是典型的低算术强度访存内核；KV 布局、分页表、GQA 与 split-KV 决定它能否接近带宽上界。
+updated: 2026-12-31
+atoms:
+  - sys.hw.kernels
+  - sys.inf.kv
+  - sys.hw.gpu
+  - sys.inf.batching
+outcomes:
+  - 计算 decode attention 的 KV 读取字节与带宽下界
+  - 解释 paged KV、block table 与 GQA 对内核的影响
+  - 判断何时使用 split-KV/flash-decoding 与何时受限于延迟
+---
+
+<Insight>
+Decode attention 每生成一个 token，都要为 batch 中每个请求读取它的全部历史 KV。它的算术强度只有 $H_q/H_{kv}$（BF16 口径），远低于 H100 的 295 FLOP/B 拐点，因此是典型的带宽受限内核。KV 布局、分页表、GQA 共享与 split-KV 共同决定它能否接近带宽上界；只算权重、不算 KV，会在长上下文与大 batch 下把账算错。
+</Insight>
+
+## 每步到底读多少 KV
+
+KV Cache 每 token 的字节数由层数、KV 头数、头维与元素字节决定：
+
+$$\text{KV bytes/token}=2\times L\times H_{kv}\times d_h\times b_{kv}$$
+
+因子 2 来自 K 与 V，$L$ 是层数，$H_{kv}$ 是 KV 头数，$d_h$ 是头维，$b_{kv}$ 是每个元素的字节数。代入 Atlas-8B（$L=32$、$H_{kv}=8$、$d_h=128$、FP16 即 $b_{kv}=2$）：
+
+$$2\times32\times8\times128\times2=131{,}072\ \text{B}=128\ \text{KiB/token}$$
+
+Atlas-70B（$L=80$、$H_{kv}=8$、$d_h=128$、FP16）为 $2\times80\times8\times128\times2=327{,}680$ B $=320$ KiB/token。于是 Atlas-8B 在 $S=4096$ 时每序列 KV 是 $128\ \text{KiB}\times4096=512$ MiB，$S=32768$ 时是 4 GiB，$S=131072$ 时是 16 GiB。
+
+Decode 每步对批量 $B$、各请求上下文长度为 $S$ 的读取字节为
+
+$$D_{\text{KV}}=B\times S\times \text{KV bytes/token}$$
+
+取 $B=1$、$S=4096$：每步读 512 MiB。按 H100 的 3.35 TB/s 标称带宽，时间下界约 153 µs（把 512 MiB 按十进制 512 MB 估算；严格按 512 MiB 约 160 µs）。取 $B=32$：每步 16 GiB，约 4.8 ms（十进制粗算；按 16 GiB 约 5.1 ms）。这只是 KV 的读取，不含权重、计算与任何效率损失。
+
+再看算术强度。每层每个查询头做两次 $S\times d_h$ 的乘加（$QK^{\top}$ 与 $AV$），FLOPs 为 $4S d_h$；$H_q$ 个头、$L$ 层合计 $4S d_h H_q L$。KV 字节是 $2S d_h H_{kv} L b_{kv}$，两者相除：
+
+$$I_{\text{attn}}=\frac{4S d_h H_q L}{2S d_h H_{kv} L b_{kv}}=\frac{2H_q}{H_{kv}b_{kv}}$$
+
+BF16/FP16 时 $b_{kv}=2$，于是 $I_{\text{attn}}=H_q/H_{kv}$。Atlas-8B 是 $32/8=4$ FLOP/B，MHA 是 1，MQA 也只有 32，全都远低于 295。以 $B=32$、$S=4096$ 为例，attention 计算约 $4\times4096\times128\times32\times32\times32\approx68.7$ GFLOP，在 989 TFLOP/s 下不到 0.1 ms，而 KV 读取约 4.8 ms：这一步在等内存，不在等算力。
+
+```mermaid
+flowchart LR
+  Q["当前 token 的 Q：B x H_q x d_h"] --> A["按 block table 逐块 gather KV"]
+  KV["分页 KV：逻辑块经 block table 映射到物理块"] --> A
+  A --> P["每个 KV 块计算部分统计量 m、l、O"]
+  P --> R["split-KV 归约：合并各段的 m、l、O"]
+  R --> O["输出 B x H_q x d_h，写入下一层"]
+```
+
+## 权重与 KV：谁先成为主项
+
+Decode 的一步既读一次权重，也读每个请求的 KV。权重对所有请求只读一次，KV 随 batch 与上下文线性增长。令两者相等，可以得到 KV 与权重持平的 batch $B^*$：
+
+$$B^*=\frac{W}{\text{KV bytes/token}\times S}$$
+
+以 Atlas-8B 的 BF16 权重 $W\approx16$ GB 为例：
+
+| 上下文 $S$ | 每序列 KV | $B^*$（与 16 GB 权重持平） |
+| ---: | ---: | ---: |
+| 4096 | 512 MiB | 约 30 |
+| 8192 | 1 GiB | 约 16 |
+| 16384 | 2 GiB | 约 8 |
+| 32768 | 4 GiB | 约 4 |
+| 131072 | 16 GiB | 约 1 |
+
+这张表给出一条直接可用的规则：上下文越长，越少并发就能让 KV 超过权重。$B=1$、$S=4096$ 时权重 16 GB 约 4.8 ms，KV 512 MiB 约 0.15 ms，权重是主项；$B=32$、$S=4096$ 时 KV 约 4.8 ms，与权重同量级，合计读取下界约 9.6 ms；$B=32$、$S=32768$ 时 KV 达到 128 GiB，约 38–41 ms，是权重的 8 倍。此时再优化权重格式，收益会被 KV 吃掉；应该先看 GQA/MLA、KV 量化、分页布局与 split-KV。
+
+## GQA、分页与 KV 布局
+
+GQA（分组查询注意力）让一组查询头共享同一组 KV 头，KV 体积与每步读取字节按 $H_{kv}/H_q$ 缩小，算术强度按同一比例提高。Atlas-8B 的 32 个查询头只有 8 个 KV 头：
+
+| 变体（Atlas-8B，32 层、$d_h=128$、FP16） | $H_{kv}$ | KV/token | 每步算术强度 | 4K 序列每步 KV |
+| --- | ---: | ---: | ---: | ---: |
+| MHA | 32 | 512 KiB | 1 FLOP/B | 2 GiB |
+| GQA（Atlas-8B） | 8 | 128 KiB | 4 FLOP/B | 512 MiB |
+| MQA | 1 | 16 KiB | 32 FLOP/B | 64 MiB |
+
+MQA 把 KV 压到最小，但质量风险更高；MLA（多头潜在注意力）走另一条路，把 KV 压缩成低维潜向量，推理时需要把投影吸收进 Q/O 计算，布局与普通 GQA 不同，后文 KV 治理一篇会展开。GQA 的收益是容量与带宽两方面的：它让同样显存能容纳 4 倍序列，同时把 attention 的算术强度提高 4 倍，但离 H100 的 295 仍有两个数量级。
+
+分页 KV 用固定大小的块（常见 16 或 32 个 token）存储 KV，块表把逻辑块号映射到物理块号。对 decode 内核有三个影响：
+
+1. **间接寻址**：每个请求要按块表逐块 gather，块大小决定每次连续读取的长度。Atlas-8B 的 16-token 块是 $16\times128\ \text{KiB}=2$ MiB；块越大，单次连续读取越长，块表越小；块越小，内部浪费越少，但 gather 次数越多。
+2. **块表本身很小**：$S=4096$、块大小 16 时每序列 256 个块，每项 4 字节，共 1 KiB；相对 512 MiB 的 KV 可以忽略，但每次访问都要多一次索引读取，块表在 L2 中的命中与 TLB 行为会影响吞吐。
+3. **物理布局与局部性**：分页打散了逻辑连续的 KV，若分配器把相邻逻辑块放在相邻物理地址，L2 与 DRAM 行缓冲命中更好；反过来，随机分散会让带宽效率下降。块大小、分配器与访问顺序要一起调。
+
+布局上常见两种选择：块内 token 主序 `[num_blocks, block_size, H_kv, d_h]` 与块内头主序 `[num_blocks, H_kv, block_size, d_h]`。前者让同一 token 的多个 KV 头连续，后者让同一 KV 头的多个 token 连续。对 decode 来说，内核通常按“一个查询头读取一整段 KV”的方式遍历，头主序能给出更长的连续读取；但 prefill 或其他后端可能更偏好 token 主序。没有放之四海皆准的答案：必须看目标内核的实现、head dim 的对齐（128 维 BF16 是 256 B，正好对齐）以及是否能把 K/V 打包或分开。切换布局往往要重写内核或做一次转换，不能只改张量形状。
+
+## split-KV：并行度不够时沿序列切分
+
+Decode 的 grid 通常是 $B\times H_q$ 个 block。$B=1$、$H_q=32$ 时只有 32 个 block，而 H100 有 132 个 SM；每个 block 独占一个 SM，带宽很可能跑不满。split-KV（也常见于 FlashDecoding 类方案）把序列长度 $S$ 切成 $P$ 段，grid 变成 $B\times H_q\times P$，每个 block 只处理一段 KV 并输出部分统计量，再用一个归约 kernel 合并：
+
+$$m=\max_p m_p,\qquad \ell=\sum_p \ell_p e^{m_p-m},\qquad O=\frac{\sum_p O_p\,\ell_p e^{m_p-m}}{\ell}$$
+
+其中 $m_p$、$\ell_p$、$O_p$ 是第 $p$ 段的运行最大值、指数和与归一化输出。对 $B=1$、$H_q=32$，取 $P=4$ 得到 128 个 block，接近 132 个 SM；若 $B=8$，$B\times H_q=256$ 已经超过 SM 数，再 split 只会增加归约开销。
+
+代价有三项：部分结果要写出再读回（每段每个查询头保存 $m$、$\ell$ 与 $O$，$O$ 用 FP32 累加），归约 kernel 有额外启动与同步，以及每段的计算量变短后可能吃不满流水。以 $B=1$、$H_q=32$、$d_h=128$、$P=4$ 为例，部分 $O$ 约 $4\times32\times128\times4=64$ KiB，相对 512 MiB 的 KV 可忽略；但归约 kernel 的几微秒在 $S=512$（attention 约 19 µs）时可能占 20% 以上。因此判断规则是：
+
+- 当 $B\times H_q$ 远小于 SM 数、且 $S$ 足够长（每段仍有可观工作量）时，split-KV 能显著提高带宽利用；
+- 当 batch 已经很大、SM 已铺满，或 $S$ 很短时，split 只增加归约与启动成本；
+- 当单请求延迟是 SLO 关键时，宁可多一次归约也要把单步 KV 读取压到带宽下界附近；当吞吐优先时，优先把 batch 做大。
+
+<Warning title="忽略 KV 读取，只算权重">
+Atlas-8B 在 batch 1、2K 上下文时，KV 只有 256 MiB（约 80 µs），权重 16 GB（约 4.8 ms）确实占主导；但 batch 32、4K 时 KV 约 16 GiB，与权重同量级；batch 32、32K 时 KV 达 128 GiB，是权重的 8 倍。忽略 KV 会同时错估两件事：最大并发与优化优先级。长上下文服务里，继续压缩权重的收益有限，应该先看 GQA/MLA、KV 量化、分页布局与 split-KV；反过来，在小 batch 短上下文里盲目上 KV 量化，可能只换来很小的端到端收益。
+</Warning>
+
+<Reflection>
+1. 对 Atlas-70B（80 层、8 KV 头、$d_h=128$、FP16 KV），$S=8192$ 时每序列 KV 是多少？batch 8 每步读取多少、在 H100 上时间下界多少？
+2. 为什么 GQA 把 KV 缩小 4 倍后，attention 的算术强度提高 4 倍，却仍然受带宽限制？请用 $H_q/H_{kv}$ 与 295 的比较回答。
+3. 在 $B=32$、$S=32768$ 时，你会优先做 split-KV 还是 KV 量化？各自的收益上界与代价是什么？
+</Reflection>
+
+<Exercise title="给 decode attention 写一份带宽账与 split 方案" level="中级" time="45 分钟">
+用 Atlas-8B（32 层、32 Q heads、8 KV heads、$d_h=128$、FP16 KV）：
+1. 计算 $S=2048、4096、32768$ 时每序列 KV 与每步读取字节；取 $B=1、8、32$，分别估算 H100 上的带宽下界；
+2. 设权重 16 GB，计算每种 $S$ 下 KV 与权重持平的 batch $B^*$；
+3. 对 $B=1$、$S=4096$，设计 split-KV 的 $P$ 与归约布局，估算部分结果字节与归约开销；
+4. 比较 MHA、GQA、MQA 的 KV 字节与算术强度，说明你会如何在质量与容量之间做取舍。
+</Exercise>
+
+<FurtherReading>
+- [KV Cache 与自回归解码](topic:sys.inf.kv)
+- [GPU 编程与算子](topic:sys.hw.kernels)
+- [Efficient Memory Management for Large Language Model Serving with PagedAttention](https://arxiv.org/abs/2309.06180)
+- [GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints](https://arxiv.org/abs/2305.13245)
+</FurtherReading>

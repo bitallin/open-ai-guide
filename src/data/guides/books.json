@@ -3210,6 +3210,334 @@
           ]
         }
       ]
+    },
+    {
+      "role": "inference-engineer",
+      "title": "推理优化工程师",
+      "bookTitle": "成为推理优化工程师",
+      "subtitle": "把模型与请求流变成可预测的延迟、吞吐与单位成本",
+      "description": "从岗位定义与第一性原理出发，沿着负载与数学、硬件与内核、KV 与显存、批处理与引擎、量化与质量、投机与长上下文、分布式与 PD、容量可靠性与治理，一直走到研究前沿、面试与综合挑战。全书十篇顺序递进，每一页都用一个核心问题、一个可计算的例子和一组练习，带你建立可估算、可验证、可运营的推理优化能力。",
+      "status": "published",
+      "updated": "2026-12-31",
+      "outcomes": [
+        "说清推理优化工程师的职责、边界、交付物与技术演进主线",
+        "用 KV/显存、FLOPs/带宽、Roofline、排队与 goodput 建立可证伪的性能模型",
+        "组合批处理、KV 管理、量化、投机、长上下文与分布式推理，改善延迟、吞吐与成本",
+        "设计 PD/EP/缓存感知路由与容量方案，在峰值、故障与多租户下守住 SLO",
+        "建立质量回归、灰度、回滚与单位 token 成本体系，让优化可上线、可审计",
+        "掌握前沿判断、六类面试题、综合挑战与跨团队表达"
+      ],
+      "parts": [
+        {
+          "id": "start",
+          "title": "入门 · 岗位认知",
+          "description": "先看清岗位、交付物与技术演进主线，再拿到整本书的阅读地图。",
+          "chapters": [
+            {
+              "id": "orientation",
+              "title": "认识这个岗位",
+              "pages": [
+                "what-is-inference-engineer",
+                "a-day-in-inference-optimization"
+              ]
+            },
+            {
+              "id": "evolution-map",
+              "title": "演进、原理与阅读地图",
+              "pages": [
+                "inference-history",
+                "inference-first-principles",
+                "how-to-read-this-book"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "foundations",
+          "title": "基础 · 负载、数学与测量",
+          "description": "补齐负载、SLO、排队、prefill/decode、显存、Roofline 与测量归因的最小语言，为后续每个优化结论提供共同词汇。",
+          "chapters": [
+            {
+              "id": "workload-slo",
+              "title": "负载、SLO 与排队",
+              "pages": [
+                "inference-workload-and-distributions",
+                "slo-tail-latency-and-goodput",
+                "queueing-little-law-and-inference-load"
+              ]
+            },
+            {
+              "id": "compute-memory",
+              "title": "计算、显存与 Roofline",
+              "pages": [
+                "prefill-decode-compute-and-intensity",
+                "kv-weight-activation-memory-ledger",
+                "roofline-and-inference-bottlenecks"
+              ]
+            },
+            {
+              "id": "measurement",
+              "title": "测量、归因与剖析",
+              "pages": [
+                "inference-benchmarks-and-statistics",
+                "request-tracing-and-attribution",
+                "profiling-kernels-and-memory-for-serving"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hardware-kernels",
+          "title": "核心理论 · 硬件、内核与编译",
+          "description": "从 GPU 微架构、数值格式、Attention/GEMM/MoE 内核到 CUDA Graph、编译与自动调优，回答计算时间到底花在哪里。",
+          "chapters": [
+            {
+              "id": "accelerators",
+              "title": "加速器与数值路径",
+              "pages": [
+                "gpu-microarchitecture-for-inference",
+                "heterogeneous-accelerators-and-portability",
+                "numeric-formats-and-precision-path"
+              ]
+            },
+            {
+              "id": "kernels",
+              "title": "内核与后端",
+              "pages": [
+                "attention-gemm-moe-kernels",
+                "attention-backends-and-kernel-selection",
+                "decode-attention-and-kv-layout-kernels"
+              ]
+            },
+            {
+              "id": "execution",
+              "title": "执行、图与自动优化",
+              "pages": [
+                "cuda-graphs-compilation-and-launch-overhead",
+                "autotuning-and-auto-kernels"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "kv",
+          "title": "关键技术 · KV Cache 与显存治理",
+          "description": "从 KV 布局与容量、PagedAttention、前缀复用，到压缩、分层与生命周期，管理推理最稀缺的资源。",
+          "chapters": [
+            {
+              "id": "capacity-layout",
+              "title": "结构、容量与分页",
+              "pages": [
+                "kv-cache-layouts-and-concurrency",
+                "paged-attention-fragmentation-and-preemption"
+              ]
+            },
+            {
+              "id": "reuse-compression",
+              "title": "复用、压缩与生命周期",
+              "pages": [
+                "prefix-caching-and-cache-aware-reuse",
+                "kv-compression-quantization-and-sparsity",
+                "tiered-kv-offload-and-cache-centers",
+                "kv-cache-lifecycle-eviction-and-isolation"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "engine",
+          "title": "关键技术 · 批处理、调度与推理引擎",
+          "description": "从连续批处理、Chunked Prefill、抢占与内存配置，到引擎生命周期、结构化输出与选型调优，把内核组织成可服务系统。",
+          "chapters": [
+            {
+              "id": "batching-scheduling",
+              "title": "批处理与调度",
+              "pages": [
+                "continuous-batching-and-iteration-scheduling",
+                "chunked-prefill-and-mixed-batches",
+                "preemption-priority-and-fair-queueing"
+              ]
+            },
+            {
+              "id": "engine-runtime",
+              "title": "引擎、内存与配置",
+              "pages": [
+                "inference-engine-request-lifecycle",
+                "memory-budget-kv-allocator-and-concurrency",
+                "structured-output-and-constrained-decoding",
+                "inference-engine-selection-adaptation",
+                "engine-configuration-benchmarking-and-tuning"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "quantization",
+          "title": "关键技术 · 量化、压缩与精度治理",
+          "description": "从映射、粒度、GPTQ/AWQ、W8A8/FP8 到 FP4 与硬件协同，再到系统收益与质量门禁，让压缩真正可上线。",
+          "chapters": [
+            {
+              "id": "methods",
+              "title": "量化方法与低精度路径",
+              "pages": [
+                "quantization-mapping-granularity-and-calibration",
+                "weight-only-quantization-gptq-awq",
+                "w8a8-fp8-and-kv-quantization",
+                "fp4-nvfp4-and-hardware-co-design"
+              ]
+            },
+            {
+              "id": "compression-economics",
+              "title": "压缩收益与质量门禁",
+              "pages": [
+                "sparsity-distillation-and-efficient-structures",
+                "compression-end-to-end-benefit",
+                "quantization-quality-regression-and-release-gates",
+                "numerical-correctness-determinism-and-consistency"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "decode-workloads",
+          "title": "高级进阶 · 解码加速与模型—系统协同",
+          "description": "从投机解码、草稿模型与长上下文，到推理模型、多模态/扩散与 Agentic 会话，按负载重塑解码路径。",
+          "chapters": [
+            {
+              "id": "speculative",
+              "title": "投机与并行解码",
+              "pages": [
+                "speculative-decoding-theory-and-acceptance",
+                "draft-models-medusa-eagle-lookahead-mtp",
+                "speculative-decoding-production-economics"
+              ]
+            },
+            {
+              "id": "long-context",
+              "title": "长上下文与高效结构",
+              "pages": [
+                "efficient-attention-and-architecture-co-design",
+                "long-context-serving-and-context-parallelism"
+              ]
+            },
+            {
+              "id": "workload-co-design",
+              "title": "推理、Agent 与多模态负载",
+              "pages": [
+                "reasoning-and-test-time-scaling-serving",
+                "multimodal-and-diffusion-serving",
+                "agentic-workload-and-session-scheduling"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "distributed",
+          "title": "高级进阶 · 分布式推理与大规模服务",
+          "description": "从 TP/PP/EP、PD 分离、MoE 服务、KV 传输到缓存感知路由与弹性，把服务扩展到多机多池。",
+          "chapters": [
+            {
+              "id": "parallel-pd",
+              "title": "并行与分离部署",
+              "pages": [
+                "inference-tp-pp-ep-and-communication",
+                "prefill-decode-disaggregation-and-pool-sizing",
+                "moe-serving-expert-parallelism-and-caching"
+              ]
+            },
+            {
+              "id": "kv-routing-elastic",
+              "title": "KV 传输、路由与弹性",
+              "pages": [
+                "kv-transfer-cache-centers-and-distributed-prefix-reuse",
+                "cache-aware-routing-load-balancing-and-elasticity",
+                "elastic-scaling-warm-pools-and-capacity-scheduling",
+                "multi-model-lora-and-statistical-multiplexing"
+              ]
+            },
+            {
+              "id": "operations-case",
+              "title": "分布式运维与案例",
+              "pages": [
+                "distributed-inference-failure-domains-and-degradation",
+                "large-scale-disaggregated-deployment-case"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "production",
+          "title": "专家实践 · 容量、可靠性与治理",
+          "description": "从过载、容量、TCO 与能源，到冷启动、故障降级、可观测、隔离与选型，守住线上 SLO 与成本。",
+          "chapters": [
+            {
+              "id": "capacity-cost",
+              "title": "容量、排队与成本",
+              "pages": [
+                "inference-queueing-capacity-and-load-shedding",
+                "capacity-planning-peak-factors-and-redundancy",
+                "tco-unit-economics-and-energy"
+              ]
+            },
+            {
+              "id": "reliability-ops",
+              "title": "可靠性与变更",
+              "pages": [
+                "cold-start-model-loading-updates-and-rollback",
+                "fault-degradation-retries-and-determinism",
+                "observability-drift-and-regression-gates"
+              ]
+            },
+            {
+              "id": "governance",
+              "title": "隔离、安全与选型",
+              "pages": [
+                "multi-tenant-isolation-cache-security-and-confidential-inference",
+                "hardware-model-selection-and-roadmap"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "frontier-interview",
+          "title": "研究前沿、面试与综合挑战",
+          "description": "十个前沿专题、六类面试题、两个综合挑战与职业成长，把全书收束为可验证的判断与表达能力。",
+          "chapters": [
+            {
+              "id": "frontier",
+              "title": "前沿地图与主线",
+              "pages": [
+                "frontier-map-and-tracking-method",
+                "frontier-kv-memory-and-disaggregated-serving",
+                "frontier-low-precision-and-hardware-co-design",
+                "frontier-speculative-and-agentic-serving",
+                "frontier-long-context-heterogeneous-and-energy",
+                "frontier-confidentiality-and-automated-optimization"
+              ]
+            },
+            {
+              "id": "interview",
+              "title": "面试体系",
+              "pages": [
+                "interview-map-and-answer-framework",
+                "interview-foundations-and-derivations",
+                "interview-principles-and-scenarios",
+                "interview-system-design-and-followups"
+              ]
+            },
+            {
+              "id": "capstone",
+              "title": "综合挑战与成长",
+              "pages": [
+                "capstone-challenge-p99-recovery",
+                "capstone-challenge-quality-and-incident",
+                "inference-career-growth-and-portfolio",
+                "inference-writing-and-communication"
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

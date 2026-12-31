@@ -1,0 +1,77 @@
+---
+title: 前沿：投机解码与 Agentic 服务
+summary: 投机/并行解码正从离线算法变成按 batch/任务自适应的生产特性；Agentic 与推理负载则把调度单位从单请求推向会话与程序。
+updated: 2026-12-31
+atoms:
+  - sys.inf.spec
+  - sys.inf.engine
+  - sys.inf.serving
+  - sys.inf.reasoning
+outcomes:
+  - 综述投机自适应、MTP 与生产集成趋势
+  - 解释 Agentic 负载为何需要会话级调度与缓存
+  - 设计相应评测（接受率、goodput、任务成本）与试点
+---
+
+<Insight>
+投机解码正在从“固定草稿长度的离线技巧”变成按 batch 与负载自适应的生产特性，Agentic 负载则进一步把调度单位从单请求推向会话与程序；两者的共同点是收益高度依赖负载，离线峰值不能直接外推到线上 goodput。
+</Insight>
+
+## F4 主流：投机从固定 γ 走向自适应
+
+草稿来源经历了三代变化：独立小模型、特征级草稿（EAGLE/EAGLE-2/EAGLE-3、Medusa），以及写进训练目标的多 token 预测（MTP，DeepSeek-V3 类模型）。EAGLE-3 用多层特征融合与 training-time test 提升接受长度；MTP 让目标模型自身具备草稿能力，通常只保留轻量模块；SGLang 等引擎则按 batch 分档、用滑动平均接受率动态调草稿步数 γ，必要时关闭投机。这些机制已进入主流引擎的功能列表，但“启用”和“默认开启”之间还隔着负载判断。
+
+收益可用一个简化模型看：若每个草稿 token 近似独立地以概率 α 被接受，最多接受 γ 个，再加验证后目标模型自己产生的一个 token，则期望接受长度为 $\mathbb{E}[L]=(1-\alpha^{\gamma+1})/(1-\alpha)$，加速比约 $\mathbb{E}[L]/(1+c\gamma)$，其中 c 是草稿单步相对目标前向的成本。取 α=0.7、γ=4，得 $\mathbb{E}[L]=1+0.7+0.49+0.343+0.2401\approx2.773$；c=0.05 时加速比约 2.31，c=0.15 时降到约 1.73。高 batch 会把目标模型推向更接近算力受限的区域，验证更长序列的注意力与 MLP 成本上升，c 变大；长上下文还会放大验证的 KV 读取。MagicDec 等工作分析的正是这个收益边界。因此生产需要在线估计接受率与草稿成本，按 batch/上下文/输出类型切换 γ，而不是一个固定值走到底。
+
+## F5 试点：Agentic 把调度单位变成会话与程序
+
+Agentic 负载把一次任务拆成多轮模型调用、工具等待、重试、并行分支与长思维链（CoT）。单请求视角下，每轮只看到一段 prompt；会话视角下，前一轮的 KV 是后一轮的资产，工具等待期间是否保留、失败重试是否复用、多个分支能否共享前缀，都会改变显存水位与任务成本。Autellix 一类工作提出把整个 Agent 程序作为调度单位；2026 年的 KV Metastability 预印本讨论 KV 压力如何让 Agent 服务突然失稳；SGLang 等引擎支持程序级执行与缓存复用。整体仍是试点：缺统一的会话级 SLO、配额与计量，工具延迟与推理调度的接口也未标准化。
+
+## 算一笔账：多轮 Agent 的缓存收益与 KV 水位
+
+设一个 Agent 会话共享 20K token 的系统提示与检索上下文，平均 10 轮、每轮输出 2K token，用 Atlas-8B（128 KiB/token）且开启前缀缓存。共享前缀占 $20{,}000\times128\text{ KiB}=2.5$ GiB；每轮追加 2K 输出，10 轮后会话累计 40K token，KV 约 5 GiB。前缀缓存让 20K 只存一份，命中时省掉每轮约 $2Ns=2\times8\times10^9\times2\times10^4=3.2\times10^{14}$ FLOPs 的 prefill；按 300 TFLOP/s 的有效算力约 1.07 s，10 轮就是 10.7 s 的算力时间。
+
+但 KV 水位才是容量约束。若有 10 个会话同时进行，末端共需约 50 GiB；8 张 H100 每张留 48 GiB 给 KV，总池 384 GiB，按末端水位只能放约 76 个会话，按平均水位可放约 150 个。更隐蔽的是工具等待：若会话以 0.2 个/秒到达、平均等待工具 30 s，约 6 个会话正处于等待，若每个都保留 2.5–5 GiB 的活跃 KV，就会占掉 15–30 GiB，相当于一张卡的三到六成 KV 池。于是“等待时释放还是保留”变成一个可算的取舍：释放省显存但下一轮要重算约 1.07 s 的 prefill，保留省时间却可能在高峰挤掉别的会话。
+
+| 策略 | 显存占用 | 下一轮成本 | 适用条件 |
+| --- | --- | --- | --- |
+| 等待时保留活跃 KV | 高，按会话长度 | 最低，直接复用 | 低峰、短等待、高价值会话 |
+| 保留前缀、驱逐未用输出 | 中，约共享前缀 | 重算输出段 | 高峰、长等待、多租户 |
+| 卸载到 CPU/SSD | 低 HBM、占主机/存储 | 取回时间加在 TTFT | 长等待且带宽充足 |
+| 结束后清空 | 最低 | 全量重算 | 会话稀疏、前缀无复用 |
+
+## 评测与试点设计
+
+投机侧要按 batch、上下文长度、输出类型与接受率分桶，报告每 GPU 有效输出 token、goodput、TBT/P99 与质量一致性；离线接受率只用于排序，不能外推线上。Agentic 侧要准备包含多轮、工具延迟、重试与并行分支的 trace，用任务完成率、每任务成本、会话级 P95 与缓存命中验收；再构造“工具延迟翻倍”“一组会话同时到达”的压力场景，看 KV 是否被等待中的会话锁死。试点应以秒级开关隔离：高 batch 自动关闭投机，等待超时自动分层或释放，缓存按租户配额。
+
+开放问题集中在三处：如何在线估计未知负载的接受率与草稿成本并无抖动切换；树验证/并行解码与 CUDA Graph、量化 KV、PD、多租户批处理如何协同；会话级 SLO、公平性与工具等待时 KV 的释放/恢复如何定义。观察信号包括：引擎把自适应投机、按 batch 分档与动态关闭做成稳定特性；岗位要求把投机/并行解码讲成服务收益；公开 trace/基准开始覆盖多轮 Agent 与工具延迟，而不是只测单轮问答。
+
+<Warning title="投机与 Agentic 的四个误区">
+1. **把 Agent 当单轮请求。** 忽略多轮 KV 生命周期与工具等待，会低估显存水位、高估缓存命中，并在高峰出现会话级雪崩。
+2. **用离线接受率外推线上。** 换模型、量化、领域文本或树配置都会改变接受率；高并发下验证成本还会上升。
+3. **只看单流 token/s。** 单流加速 2× 可能换来高 batch 下 goodput 下降；要按有效输出与 SLO 计。
+4. **默认启用投机。** 固定 γ 在长上下文、推理模型与高并发池上可能负收益，必须按负载自适应并留回退。
+</Warning>
+
+<Reflection>
+1. 用 α=0.7、γ=4，草稿成本从 c=0.05 升到 0.15，加速比从多少变到多少？你的线上落在哪个区间？
+2. 你的 Agent 会话工具等待时，KV 是保留还是释放？算一下保留 30 s 会占多少显存。
+3. 共享 20K 前缀的缓存，命中率从 80% 降到 40%，每会话多出多少 prefill 时间？
+</Reflection>
+
+<Exercise title="估算一个多轮 Agent 服务的缓存与 KV 水位" level="高级" time="90 分钟">
+用你的模型与硬件参数，构造一个包含 5 轮、每轮 1–2 次工具调用、平均等待 20 s 的 Agent trace：
+1. 写出每轮输入/输出长度、共享前缀比例与累计 KV 字节；
+2. 计算前缀缓存开启/关闭时的 prefill 时间与算力节省；
+3. 计算峰值并发与等待会话占用的 KV 水位，给出限流与驱逐阈值；
+4. 设计投机开关与缓存策略的 A/B 评测，列出接受率、goodput、任务完成率与成本指标。
+</Exercise>
+
+<FurtherReading>
+- [投机解码与并行解码](topic:sys.inf.spec)：接受规则、EAGLE/MTP 与收益边界。
+- [推理负载与 Test-Time Scaling 服务](topic:sys.inf.reasoning)：推理模型与长输出负载的服务特征。
+- [EAGLE-3: Scaling up Inference Acceleration of Large Language Models via Training-Time Test](https://arxiv.org/abs/2503.01840)
+- [MagicDec: Breaking the Latency-Throughput Tradeoff for Long Context Generation with Speculative Decoding](https://arxiv.org/abs/2408.11049)
+- [Autellix: An Efficient Serving Engine for LLM Agents as General Programs](https://arxiv.org/abs/2502.13965)
+- [Accelerating SGLang with Multiple Token Prediction](https://lmsys.org/blog/2025-07-17-mtp/)：引擎博客，MTP 的生产集成示例。
+</FurtherReading>

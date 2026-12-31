@@ -1,0 +1,106 @@
+---
+title: W8A8、FP8 与 KV 量化
+summary: W8A8/FP8 同时降低权重与激活带宽并利用低精度 Tensor Core；KV 量化则直接扩大长上下文并发，但两者的误差来源和内核约束不同。
+updated: 2026-12-31
+atoms:
+  - sys.inf.quant
+  - sys.inf.kv
+  - sys.hw.precision
+  - sys.hw.kernels
+outcomes:
+  - 解释 SmoothQuant 的通道缩放与 FP8 缩放策略
+  - 计算 W8A8/FP8 对显存、带宽与算力的影响
+  - 设计 KV 量化的粒度、校准与质量回归
+---
+
+<Insight>
+W8A8/FP8 把权重与激活都压到 8 位：既少读权重字节，也让矩阵乘进入低精度 Tensor Core 的高吞吐路径。KV 量化只压 KV，用上下文容量换质量风险。两者难点不同：激活量化怕通道离群值，KV 量化怕长序列上的误差累积；内核不支持时，纸面收益一分也兑现不了。
+</Insight>
+
+## SmoothQuant：把激活离群值迁移给权重
+
+INT8 激活量化的麻烦在于激活的通道分布：少数通道的幅度可能是典型通道的几十倍，per-tensor 的 scale 被它们拉大，其余通道只剩几个台阶。SmoothQuant 利用线性层的等价变换，在量化前按通道缩放：
+
+$$
+Y=\left(X\,\mathrm{diag}(s)^{-1}\right)\left(\mathrm{diag}(s)\,W^{\mathsf T}\right),\qquad
+s_j=\frac{\max|X_{:,j}|^{\alpha}}{\max|W_{j,:}|^{1-\alpha}}
+$$
+
+$\alpha\in[0,1]$ 控制难度分配：$\alpha=1$ 把离群压力全部推给权重，$\alpha=0$ 全留给激活，常用 0.5。若某通道激活最大幅度 50、对应权重最大幅度 0.02，取 $\alpha=0.5$ 得 $s_j=\sqrt{50/0.02}=50$：激活除以 50 后最大为 1，权重乘 50 后最大也为 1，两边都回到 8 位可表示的合理范围。缩放是精确等价变换，不改变全精度输出；工程上通常配合 per-token 动态激活 scale 与 per-channel 权重 scale，把激活缩放折叠进前一层。
+
+## FP8：E4M3、E5M2 与缩放策略
+
+FP8 不是单一格式。E4M3 用 4 位指数、3 位尾数，最大可表示 448，没有 Inf，溢出以 NaN 表示；E5M2 用 5 位指数、2 位尾数，最大 57344，保留 Inf/NaN，动态范围更接近 FP16。推理的权重与激活通常用 E4M3，E5M2 更多出现在训练梯度等需要大范围的场景。尾数位决定相对舍入上界：E4M3 约 $2^{-4}=6.25\%$，E5M2 约 $2^{-3}=12.5\%$。
+
+FP8 仍需要 scale，只是浮点格式本身的动态范围比整数宽，离群通道的破坏力小一些。缩放策略有四类选择：权重多为静态 per-tensor 或 per-block；激活动态 per-tensor、per-token，或按 128 元素分块；延迟缩放用上一步的 amax 服务当前步，省一次归约但要防突然变大的输入；块缩放把 scale 粒度降到 128×128 权重块或 1×128 激活块。DeepSeek-V3 技术报告公开的 FP8 方案采用 128×128 权重块与 1×128 激活块（预印本，具体实现依框架而异），并让 GEMM 的缩放布局与内核分块对齐。
+
+以 Atlas-70B 为例，BF16 权重约 140 GB，压到 8 位后约 70 GB；单卡 decode、batch 1 时权重读取时间从 $140/3.35\approx41.8$ ms 降到 $70/3.35\approx20.9$ ms。算力侧，每 token 权重矩阵乘约 $2N=140$ GFLOP，H100 标称 BF16 989 TFLOP/s、FP8 1979 TFLOP/s，对应约 0.14 ms 与 0.07 ms；batch 256 时升到约 36 ms 与 18 ms。规模一上来，计算受限阶段才真正吃到 FP8 的 2 倍吞吐。
+
+INT8 与 FP8 的选择也不是一条直线。INT8 的 Tensor Core 吞吐与 FP8 同量级，但需要更细致地处理激活离群值；FP8 的动态范围更宽容，却依赖硬件原生支持（Hopper、Blackwell 及之后）与缩放布局对齐。A100 没有 FP8 Tensor Core，FP8 权重在它上面要么反量化为 FP16 再计算，要么只起存储压缩作用。选型时先查目标 GPU 的指令集与框架支持，再决定 W8A8 走 INT8 还是 FP8。
+
+| 配置 | Atlas-70B 权重 | KV / token | 理想单步权重读取 | 矩阵乘路径 |
+| --- | ---: | ---: | ---: | --- |
+| BF16 | 140 GB | 320 KiB | 41.8 ms | BF16 |
+| W8A8 INT8 | 70 GB | 320 KiB | 20.9 ms | INT8 Tensor Core |
+| FP8 W8A8 | 70 GB | 320 KiB | 20.9 ms | FP8 E4M3 |
+| FP8 W8A8 + FP8 KV | 70 GB | 160 KiB | 20.9 ms | FP8 E4M3 |
+
+## KV 量化：容器、粒度与非线性误差
+
+KV Cache 每 token 字节数为 $2\times L\times H_{kv}\times d_h\times b_{kv}$。Atlas-70B 的 FP16 KV 是 320 KiB/token，8K 上下文约 2.5 GiB；换 FP8 后降到 160 KiB/token、约 1.25 GiB。对 Atlas-8B，128 KiB/token 变 64 KiB。容量账直接决定了同样 80 GB 卡上能放多少条长请求。
+
+KV 量化的误差不是均匀的。K 沿通道方向常有离群值，适合按通道或按 head 取 scale；V 的分布更均匀，常按 token 或按 head。FP8 KV 的内核通常按 head 或按 token 提供 scale；更激进的 2-bit 路径以 KIVI 为代表：Key 按通道、Value 按 token 做非对称量化，同时保留最近若干 token 的高精度残差窗口，论文报告无需调参；KVQuant 则在通道离群值抑制上做文章，并把 1000 万上下文作为研究目标。这些是研究或特定内核路径，生产默认仍以经过验证的 FP8 KV 为主。
+
+KV 量化会按生成步累积误差：当前步的注意力输出偏一点，下一步的 K/V 又基于带偏差的隐状态算出，长上下文里这种偏差逐步放大。它还会与 GQA、滑动窗口、前缀复用交互：共享前缀的 KV 若用同一套量化参数，租户之间的精度边界需要重新评估。
+
+## 组合验证与回退
+
+W8A8/FP8 与 KV 量化可以叠加，但验证要分层做：先确认 GEMM 的数值路径，再看 KV，最后看组合后的长上下文与吞吐。
+
+| 对象 | 数值与质量检查 | 性能断言 | 失败处理 |
+| --- | --- | --- | --- |
+| W8A8 INT8 | 逐层相对 L2、NaN 计数、留出集 PPL | 确认 INT8 内核生效，batch 与 prefill 均测 | 敏感层回退 FP16，或改 FP8 |
+| FP8 GEMM | 缩放布局、amax 来源、溢出比例 | 形状覆盖 prefill 与 decode | 调整块大小与 scale 策略 |
+| FP8 KV | 按 head 的 K/V 误差、长上下文检索 | 并发与 KV 容量达到预期 | 仅量化部分层或回退 BF16 KV |
+| 组合方案 | RULER/LongBench 类长上下文、MoE 与推理任务 | 端到端 TPOT 与 goodput | 回退单项，保留已验证组合 |
+
+```yaml
+# 一份可审计的量化配置示例
+quantization:
+  weights: fp8_e4m3       # 另有 int8 per-channel
+  activations: fp8_e4m3   # 动态 per-token scale
+  kv_cache: fp8_e4m3       # 可按层覆盖
+  ignored_layers: [embed_tokens, lm_head, layers.0, layers.31]
+  calibration: calib_v3.jsonl   # 记录哈希与来源
+  kernel_version: pinned-commit
+```
+
+<Warning title="W8A8/FP8/KV 量化的四个陷阱">
+1. **忽略 scale 更新与归约开销**：per-token 动态 scale 每次都要算 amax，小 batch 下这两次归约可能吃掉加速；延迟缩放则要防分布突跳。
+2. **内核不支持却按 FP8 报速度**：某些形状或算子没有低精度内核，运行时回退 FP16，压测数字可能来自未量化的路径。
+3. **认为 FP8 KV 无损**：长上下文检索和注意力汇聚对 KV 误差敏感，必须按长度与任务回归，必要时只量化部分层。
+4. **忽视激活量化的敏感场景**：MoE 路由、长上下文与推理模型对激活误差更敏感，W8A8 的退化可能不在 PPL 上显现。
+</Warning>
+
+8 位路径把权重与激活都压到 1 字节，KV 也有了 8 位版本。下一步是把位宽继续降到 4 位：FP4 能否兑现，取决于块缩放格式与硬件是否原生支持。
+
+<Reflection>
+1. SmoothQuant 中 $\alpha$ 从 0.5 调到 0.8，激活与权重各自的量化难度如何变化？你会用什么数据决定 $\alpha$？
+2. Atlas-70B 上 FP8 权重让单卡能放更多 KV 吗？把权重与 KV 两笔账分别算出来。
+3. 为什么 Key 更适合按通道量化而 Value 更适合按 token 量化？如果反过来会怎样？
+</Reflection>
+
+<Exercise title="为 Atlas-70B 设计 W8A8 + FP8 KV 方案" level="高级" time="50 分钟">
+沿用 $N=70\times10^9$、$L=80$、$H_{kv}=8$、$d_h=128$：
+1. 计算 BF16、W8A8、W8A8 + FP8 KV 三种配置的权重、8K 与 32K 上下文的 KV 占用；
+2. 估算 batch 1 与 batch 128 下权重读取与矩阵乘时间，指出哪种配置在哪个 batch 开始受算力限制；
+3. 写出 KV 量化的粒度方案（K 与 V 分别怎么选）与校准策略；
+4. 设计一张覆盖数值、短上下文、长上下文与工具调用的验收表，并给出回退层级。
+</Exercise>
+
+<FurtherReading>
+- [量化与压缩](topic:sys.inf.quant)：W8A8、FP8 与 KV 量化的系统视角。
+- [KV Cache 与自回归解码](topic:sys.inf.kv)：KV 容量、布局与压缩。
+- [SmoothQuant](https://arxiv.org/abs/2211.10438)
+- [FP8 Formats for Deep Learning](https://arxiv.org/abs/2209.05433)
+</FurtherReading>

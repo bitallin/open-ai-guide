@@ -1,0 +1,114 @@
+---
+title: 面试：基础与推导题
+summary: 基础与推导题检验数量级感和闭环推导：KV 容量、prefill/decode FLOPs/带宽、排队、投机加速比、量化与 PD 配比都能在几分钟内手算。
+updated: 2026-12-31
+atoms:
+  - sys.inf.kv
+  - sys.hw.gpu
+  - sys.inf.serving
+  - sys.inf.spec
+  - sys.hw.measure
+outcomes:
+  - 手算 KV/显存、FLOPs/字节、排队与副本数、投机与量化收益
+  - 在推导中检查单位、假设和边界条件
+  - 把数字转成优化排序与风险判断
+---
+
+<Insight>
+基础与推导题考的是同一件事：把模型、硬件与负载写成可复算的账本，并在几分钟内给出数量级、假设与边界；公式背得再熟，不写单位和假设，结论也无法被检验。
+</Insight>
+
+## 先写账本，再写数字
+
+拿到题先声明符号与口径：参数量 $N$、层数 $L$、KV 头数 $H_{kv}$、头维 $d_h$、每元素字节 $b$、batch $B$、上下文 $C$。常被引用的五个关系是：KV 每 token $=2LH_{kv}d_hb$；prefill 线性 FLOPs $\approx2Ns$；decode 每 token 权重 FLOPs $\approx2N$；roofline 下界 $\max(F/P_{\text{peak}},B_{\text{bytes}}/BW)$；排队用 Little 定律与 M/M/1 等待。下面六题都按“已知—公式—代入—结果—边界”写。
+
+## 六道完整手算
+
+### D01 70B GQA 的 KV 容量与并发
+
+**已知**：80 层、8 个 KV 头、$d_h=128$、BF16 KV；4 张 80 GB GPU，TP=4，每卡权重加工作区 43 GB，留 1 GB 余量。
+**公式**：$KV_{\text{tok}}=2LH_{kv}d_hb$；TP 下每卡为 $KV_{\text{tok}}/TP$；每请求 $KV_{\text{tok}}s/TP$。
+**代入**：$2\times80\times8\times128\times2=327{,}680$ B $=320$ KiB；TP=4 每卡 80 KiB/token，4K 请求为 320 MiB $=0.3125$ GiB；每卡 KV 预算 $80-43-1=36$ GiB。
+**结果**：理论并发 $\lfloor36/0.3125\rfloor=115$；FP8 KV 减半后约 230。TP=8 时每卡 40 KiB、预算约 53.5 GiB，4K 请求 160 MiB，约 342。
+**边界**：输出会继续增长，分页最后一块有内部碎片，`max_num_seqs` 与 token budget 会截断；TP 通信随卡数上升，并发数不等于吞吐。FP8 KV 还要内核、scale 与长上下文质量门禁。
+
+### D02 7B decode 的 FLOPs、字节与时间下界
+
+**已知**：$N=7\times10^9$、32 层、32 个 query 头、$d_h=128$、BF16；batch=32、上下文 4K；H100 带宽 3.35 TB/s、BF16 峰值 990 TFLOP/s。缺少 KV 头数，假设 GQA 8 头。
+**公式**：权重 FLOPs $2NB$；注意力每请求约 $4LH_qd_hC$；字节 $=$ 权重 $+B\cdot KV_{\text{tok}}C$；时间下界取算力与带宽两项的大者。
+**代入**：$2\times7\times10^9\times32=448$ GFLOP；注意力 $4\times32\times32\times128\times4096\approx2.15$ GFLOP/请求，batch 共 68.7 GFLOP；总计约 517 GFLOP。权重 14 GB，KV 每 token 128 KiB，4K 每请求 0.5 GiB，32 个共 16 GiB $=17.2$ GB；总字节约 31.2 GB。
+**结果**：算力项 $517/990{,}000\approx0.52$ ms；带宽项 $31.2/3.35\approx9.3$ ms，**带宽受限**。若按 MHA 32 个 KV 头，KV 变 4 倍，带宽项约 24.7 ms。
+**边界**：这是满带宽、无调度开销的下界；分页非连续、softmax、采样、CUDA Graph 与批内长度差异会让实测更慢。改 GQA/MLA、KV 量化或提高权重复用比换更高 FLOPS 更对症。
+
+### D03 投机解码的期望接受长度与加速比
+
+**已知**：草稿每 token 近似独立接受率 $\alpha=0.7$，草稿长度 $\gamma=4$，草稿单步成本 $c=0.05$，随后升到 $c=0.15$。
+**公式**：$\mathbb{E}[L]=(1-\alpha^{\gamma+1})/(1-\alpha)$；加速比 $S\approx\mathbb{E}[L]/(1+c\gamma)$。
+**代入**：$\mathbb{E}[L]=1+0.7+0.49+0.343+0.2401\approx2.773$；$c=0.05$ 时 $S\approx2.773/1.2=2.31$；$c=0.15$ 时 $S\approx2.773/1.6=1.73$。
+**结果**：草稿成本升高会迅速吞掉收益，盈亏平衡要求 $\mathbb{E}[L]>1+c\gamma$。
+**边界**：接受率并非独立同分布，验证长度增加会抬高注意力与 KV 读取，高 batch 下目标模型本已摊薄权重；树验证、量化、CUDA Graph 与流式口径都会改变实际结果，因此单流加速比不能直接外推 goodput。
+
+### D04 排队模型、尾延迟与副本数
+
+**已知**：单副本平均服务时间 2 s，变异系数 $c_s=1.5$；泊松到达 $\lambda=0.4$ req/s；要求利用率不超过 0.7。
+**公式**：$\rho=\lambda E[S]$；M/G/1 的 $\mathbb{E}[W_q]=\lambda\mathbb{E}[S^2]/[2(1-\rho)]$，其中 $\mathbb{E}[S^2]=(1+c_s^2)(E[S])^2$。
+**代入**：$\rho=0.8$；$\mathbb{E}[S^2]=(1+2.25)\times4=13$ s²；$W_q=0.4\times13/(2\times0.2)=13$ s。
+**结果**：单副本平均排队 13 s。若 $\rho\le0.7$，每副本最多承受 $0.7/2=0.35$ req/s，需要 $\lceil0.4/0.35\rceil=2$ 个副本。
+**边界**：若误用 M/M/1（$c_s=1$）只会算到 8 s，低估了服务时间方差的影响；真实到达有突发、服务时间是长尾且随输出长度变化，模型只用于方向与量级，生产要按 trace 仿真并留 N+1 与冷启动余量。
+
+### D05 4-bit 权重与 KV 的带宽和单位成本
+
+**已知**：7B 模型 BF16 权重 14 GB，W4 权重约 3.7 GB；单请求 4K KV BF16 0.5 GiB，FP8 KV 减半；H100 3.35 TB/s；GPU 3 美元/小时。
+**公式**：每步下界 $T\approx B_{\text{bytes}}/BW$；吞吐上界 $X\approx1/T$；每百万 token 成本 $C_{1M}=c_{\text{GPU-h}}/(X\times3600)\times10^6$。
+**代入**：BF16 权重加 KV 约 $14+0.537=14.54$ GB，$T=4.34$ ms，$X\approx230$ token/s，成本约 3.62 美元/百万 token。W4 加 FP8 KV 约 $3.7+0.268=3.97$ GB，$T=1.19$ ms，$X\approx840$ token/s，成本约 0.99 美元/百万 token。
+**结果**：账面上约 3.6 倍加速，但这是满带宽、零反量化开销的乐观上界。
+**边界**：实际有效带宽、分页 KV、反量化与缩放指令、启动/调度、采样，以及质量门禁要求的回退都会降低收益；batch>1 时权重被分摊，瓶颈会迁移。
+
+### D06 PD 分离的容量配比与单位成本
+
+**已知**：20 req/s，平均输入 2000 token、输出 400 token；单卡 SLO 下 prefill 吞吐 40,000 输入 token/s、decode 吞吐 2,000 输出 token/s；利用率 0.7；单卡 3 美元/小时。
+**公式**：$\Lambda_{in}=\lambda n_{in}$，$\Lambda_{out}=\lambda n_{out}$；$N_P=\lceil\Lambda_{in}/(uR_P)\rceil$，$N_D=\lceil\Lambda_{out}/(uR_D)\rceil$；单位输出成本 $=3(N_P+N_D)/(\Lambda_{out}\times3600)\times10^6$。
+**代入**：$\Lambda_{in}=40{,}000$、$\Lambda_{out}=8{,}000$ token/s；$N_P=\lceil40{,}000/28{,}000\rceil=2$，$N_D=\lceil8{,}000/1{,}400\rceil=6$，共 8 张。
+**结果**：每小时有效输出 28.8M token，成本约 $24/28.8\approx0.83$ 美元/百万输出 token（不含 KV 传输、冗余与失败）。
+**边界**：输入长度翻倍后输入速率变为 80,000 token/s，$N_P=\lceil80{,}000/28{,}000\rceil=3$，总卡 9；输出翻倍则 $N_D=\lceil16{,}000/1{,}400\rceil=12$，总卡 14。所以配比不是固定常数。共置方案的 goodput 要由 SLO 压测给出，不能把两类吞吐简单相加；还要算两池 N+1、突发与 KV 传输。
+
+## 附：从峰值流量估副本
+
+**已知**：日均 1 亿请求，峰值系数 5，平均输入 2K、输出 300 token；单副本在目标 SLO 下 goodput 15 req/s，规划利用率 0.7，要求 N+1 冗余。
+**公式**：$\lambda_{\text{peak}}=(R_{\text{day}}/86400)\times k_{\text{peak}}$，其中 $R_{\text{day}}$ 为日请求数、$k_{\text{peak}}$ 为峰值系数；$N=\lceil\lambda_{\text{peak}}/(u\cdot g)\rceil$。
+**代入**：日均 $1157$ req/s，峰值约 $5787$ req/s；$5787/(0.7\times15)\approx551.1$，向上取整 552，再留 N+1 为 553。
+**结果**：至少约 553 个副本。再用 token 交叉检查：峰值输出约 $5787\times300=1.74$M token/s，decode 资源可能比请求数更紧。
+**边界**：goodput 必须与目标负载同分布测得；还要检查 KV 并发、长尾输出、扩缩冷启动与故障域粒度，N+1 是副本、机架还是可用区要明确。
+
+## 把数字变成判断
+
+六题有一个共同顺序：先确认假设，再写公式与单位，再代入，最后说清哪个量一改结论就翻转。推导题的失分多数不是算错，而是单位混用（GB/GiB、bytes/bits）、把峰值当有效值、漏掉 KV/工作区，或把上界当承诺。
+
+<Warning title="推导题的四个高频错误">
+1. **单位混用。** 1 GiB $=1.0737$ GB，bits 与 bytes 差 8 倍；报告里写清口径。
+2. **漏掉 KV 与工作区。** 容量只算权重，会把并发高估数倍；decode 只算 FLOPs，会漏掉带宽主瓶颈。
+3. **把理想上界当实测。** 排队与 roofline 给的是方向；真实值受内核、调度、分桶与突发影响。
+4. **换算例边界。** 不说明假设（精度、头数、batch、利用率、冗余），数字就无法复算或迁移。
+</Warning>
+
+<Reflection>
+1. 不查资料，重算 D01 与 D06；你的结果与文中差多少，差异来自哪个假设？
+2. D02 若把 KV 换成 MHA，时间下界怎么变？这说明 GQA/MLA 的价值在哪？
+3. D03 中 c 增加到多少时加速比降到 1？这个阈值对高 batch 服务意味着什么？
+</Reflection>
+
+<Exercise title="限时 40 分钟完成六道手算" level="中级" time="50 分钟">
+合上页面，只保留题面，独立完成 D01–D06：
+1. 每题先写“已知—假设”，再写公式、代入与结果；
+2. 用 Python 或计算器复算，并检查 GiB/GB 与 ms/s 的单位；
+3. 对每题补一个“让结论翻转”的条件：例如 KV 精度、KV 头数、到达率、利用率或长度比；
+4. 把 D06 的成本改成含 20% 冗余后重算，并说明这对 PD 决策的影响。
+</Exercise>
+
+<FurtherReading>
+- [KV Cache 与自回归解码](topic:sys.inf.kv)：KV 公式、GQA/MLA 与解码账本。
+- [GPU 架构与性能模型](topic:sys.hw.gpu)：带宽、算力与 roofline。
+- [投机解码与并行解码](topic:sys.inf.spec)：接受长度与加速比边界。
+- [DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving](https://arxiv.org/abs/2401.09670)
+- [Efficient Memory Management for Large Language Model Serving with PagedAttention](https://arxiv.org/abs/2309.06180)
+</FurtherReading>

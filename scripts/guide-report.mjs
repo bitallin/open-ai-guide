@@ -93,6 +93,14 @@ const CONFIG = {
     report: 'output/guide-report-ai-infra.json',
     coverage: 'docs/careers/ai-infra-engineer/guide-coverage.md',
   },
+  'inference-engineer': {
+    title: '推理优化工程师',
+    model: 'src/data/careers/inference-model.json',
+    interviewDir: 'src/data/careers/inference-interview',
+    frontier: 'src/data/careers/inference-frontier.json',
+    report: 'output/guide-report-inference.json',
+    coverage: 'docs/careers/inference-engineer/guide-coverage.md',
+  },
 }
 
 const argv = process.argv.slice(2)

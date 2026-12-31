@@ -263,6 +263,30 @@ test('guide manifest and content files are valid and complete', () => {
     assert.equal(aiInfraResolved.pages[i].prev.slug, aiInfraResolved.pages[i - 1].slug)
     assert.equal(aiInfraResolved.pages[i - 1].next.slug, aiInfraResolved.pages[i].slug)
   }
+
+  const inferenceGuide = guideBooks.find((b) => b.role === 'inference-engineer')
+  assert.ok(inferenceGuide, 'Inference Optimization book')
+  assert.equal(inferenceGuide.status, 'published')
+  const inferenceResolved = resolveGuideBook(inferenceGuide, entries)
+  assert.equal(inferenceResolved.parts.length, 10)
+  assert.equal(inferenceResolved.pages.length, 83)
+  assert.deepEqual(inferenceResolved.parts.map((p) => p.chapters.length), [2, 3, 3, 2, 2, 2, 3, 3, 3, 3])
+  assert.equal(inferenceResolved.parts.reduce((n, p) => n + p.chapters.length, 0), 26)
+  for (const page of inferenceResolved.pages) {
+    assert.ok(page.atoms.length >= 2, page.slug + ' atoms')
+    assert.ok(page.outcomes.length >= 2, page.slug + ' outcomes')
+    assert.ok(page.summary.length >= 20, page.slug + ' summary')
+    assert.equal(page.href, guideHref('inference-engineer', page.slug))
+    const entry = entries.get(page.entryId)
+    assert.ok(entry, page.entryId)
+    assert.ok(entry.data.title.length >= 2)
+  }
+  assert.equal(inferenceResolved.pages[0].prev, undefined)
+  assert.equal(inferenceResolved.pages.at(-1).next, undefined)
+  for (let i = 1; i < inferenceResolved.pages.length; i++) {
+    assert.equal(inferenceResolved.pages[i].prev.slug, inferenceResolved.pages[i - 1].slug)
+    assert.equal(inferenceResolved.pages[i - 1].next.slug, inferenceResolved.pages[i].slug)
+  }
   for (const page of multimodalResolved.pages) {
     assert.ok(page.atoms.length >= 2, page.slug + ' atoms')
     assert.ok(page.outcomes.length >= 2, page.slug + ' outcomes')
@@ -535,12 +559,36 @@ test('AI Infra book covers the required authoring primitives', () => {
     assert.ok(bodies.some((b) => b.includes('<' + component)), component + ' used')
 })
 
+test('Inference Optimization book covers the required authoring primitives', () => {
+  const entriesForBook = [...entries.entries()].filter(([id]) => id.startsWith('inference-engineer/'))
+  assert.equal(entriesForBook.length, 83)
+  const all = entriesForBook.map(([, e]) => e)
+  const bodies = all.map((e) => e.body)
+  assert.ok(bodies.some((b) => /\$\$[\s\S]+\$\$/.test(b)), 'display math')
+  assert.ok(bodies.some((b) => /```mermaid/.test(b)), 'mermaid diagram')
+  assert.ok(bodies.some((b) => /```(python|ts|yaml|json|bash)/.test(b)), 'code blocks')
+  assert.ok(bodies.some((b) => /\n\|[^\n]+\|\n\|\s*---/.test(b)), 'table')
+  for (const [id, entry] of entriesForBook) {
+    const body = entry.body
+    assert.ok(body.length > 1200, 'substantive article: ' + id)
+    assert.ok(/^## /m.test(body), 'article section: ' + id)
+    for (const tag of ['Insight', 'Reflection', 'Exercise', 'FurtherReading'])
+      assert.ok(body.includes('<' + tag), `${id} uses <${tag}>`)
+    assert.ok(body.includes('<Warning') || body.includes('<Compare'), `${id} has boundary note`)
+    assert.ok(entry.data.outcomes.length >= 2, `${id} outcomes`)
+  }
+  for (const component of ['Insight', 'Compare', 'Disclosure', 'Reflection', 'Exercise', 'FurtherReading', 'Figure', 'Quote'])
+    assert.ok(bodies.some((b) => b.includes('<' + component)), component + ' used')
+  for (const component of ['Term', 'AtomRef', 'Note', 'Tip', 'Warning', 'Example', 'Callout'])
+    assert.ok(bodies.some((b) => b.includes('<' + component)), component + ' used')
+})
+
 test('guide landing and article pages are built, complete and navigable', (t) => {
   if (!existsSync('dist/guides/index.html')) return t.skip('dist not built')
   const hub = load(readFileSync('dist/guides/index.html', 'utf8'))
   assert.equal(hub('h1').length, 1)
   assert.equal(hub('.guide-book-row').length, roles.length)
-  assert.equal(hub('.guide-book-row.ready').length, 10)
+  assert.equal(hub('.guide-book-row.ready').length, 11)
   assert.ok(hub('.guide-book-row.ready').text().includes('Agent Harness 工程师'))
   assert.ok(hub('.guide-book-row.ready').text().includes('Agent 应用工程师'))
   assert.ok(hub('.guide-book-row.ready').text().includes('Agent Infra 工程师'))
@@ -551,6 +599,7 @@ test('guide landing and article pages are built, complete and navigable', (t) =>
   assert.ok(hub('.guide-book-row.ready').text().includes('大模型算法研究员'))
   assert.ok(hub('.guide-book-row.ready').text().includes('多模态算法工程师'))
   assert.ok(hub('.guide-book-row.ready').text().includes('AI Infra 工程师'))
+  assert.ok(hub('.guide-book-row.ready').text().includes('推理优化工程师'))
   assert.equal(hub(`.guide-book-list a[href$="${guideHref('agent-harness-engineer')}"]`).length >= 1, true)
   // every role has a guide landing (published book or reference landing)
   for (const role of roles) {
@@ -1311,6 +1360,81 @@ test('AI Infra guide landing and article pages are built, complete and navigable
   assert.ok(totals.katex >= 10)
 })
 
+test('Inference Optimization guide landing and article pages are built, complete and navigable', (t) => {
+  if (!existsSync('dist/guides/inference-engineer/index.html')) return t.skip('dist not built')
+  const manifest = guideBooks.find((b) => b.role === 'inference-engineer')
+  const resolved = resolveGuideBook(manifest, entries)
+  const landing = load(readFileSync('dist/guides/inference-engineer/index.html', 'utf8'))
+  assert.equal(landing('h1').length, 1)
+  assert.equal(landing('.guide-page-list li').length, 83)
+  assert.equal(landing('.guide-sidebar').length, 1)
+  assert.equal(landing('.guide-sidebar a[data-guide-link]').length, 83)
+  assert.equal(landing('[data-guide-continue]').length, 1)
+  assert.equal(landing('.guide-book-contents .guide-part-block').length, 10)
+  assert.ok(landing('main').text().includes('10 篇 · 26 章 · 83 页'))
+
+  const totals = {
+    insight: 0, callout: 0, compare: 0, disclosure: 0, reflection: 0, exercise: 0,
+    further: 0, figure: 0, quote: 0, term: 0, atom: 0, related: 0, pager: 0,
+    mermaid: 0, code: 0, table: 0, katex: 0,
+  }
+  for (const page of resolved.pages) {
+    const file = `dist/guides/inference-engineer/${page.slug}/index.html`
+    assert.ok(existsSync(file), 'missing page ' + page.slug)
+    const $ = load(readFileSync(file, 'utf8'))
+    assert.equal($('h1').length, 1, page.slug + ' h1')
+    assert.equal($('.guide-prose').length, 1, page.slug + ' prose')
+    assert.equal($('.guide-sidebar').length, 1, page.slug + ' sidebar')
+    assert.equal($('.guide-sidebar a[data-guide-link][aria-current="page"]').length, 1, page.slug + ' current')
+    assert.equal($('.guide-toc').length, 1, page.slug + ' toc')
+    assert.ok($('.guide-toc a').length >= 3, page.slug + ' toc links')
+    assert.equal($('.guide-pager').length, 1, page.slug + ' pager')
+    assert.equal($('.guide-pager a').length, 2, page.slug + ' pager links')
+    assert.equal($('.guide-related').length, 1, page.slug + ' related')
+    assert.equal($('.katex-error').length, 0, page.slug + ' katex error')
+    const prose = $('.guide-prose').clone()
+    prose.find('.katex, code, pre, script, style, svg').remove()
+    const text = prose.text()
+    assert.ok(!text.includes('$'), page.slug + ' raw $')
+    assert.doesNotMatch(text, /\\[A-Za-z]+/, page.slug + ' raw TeX')
+    assert.ok(!text.includes('undefined'), page.slug + ' undefined')
+    assert.ok(!text.includes('[object Object]'), page.slug + ' object')
+    totals.insight += $('.guide-insight').length
+    totals.callout += $('.guide-callout').length
+    totals.compare += $('.guide-compare').length
+    totals.disclosure += $('.guide-disclosure').length
+    totals.reflection += $('.guide-reflection').length
+    totals.exercise += $('.guide-exercise').length
+    totals.further += $('.guide-further').length
+    totals.figure += $('.guide-figure img').length
+    totals.quote += $('.guide-quote').length
+    totals.term += $('.guide-term').length
+    totals.atom += $('.guide-atom-ref').length
+    totals.related += $('.guide-related-list li').length
+    totals.pager += $('.guide-pager a').length
+    totals.mermaid += $('.guide-prose pre[data-language="mermaid"]').length + $('.guide-prose .mermaid').length
+    totals.code += $('.guide-prose pre[data-language]:not([data-language="mermaid"])').length
+    totals.table += $('.guide-prose table').length
+    totals.katex += $('.katex').length
+  }
+  assert.ok(totals.insight >= 83)
+  assert.ok(totals.reflection >= 83)
+  assert.ok(totals.exercise >= 83)
+  assert.ok(totals.further >= 83)
+  assert.ok(totals.compare >= 1)
+  assert.ok(totals.disclosure >= 1)
+  assert.ok(totals.figure >= 1)
+  assert.ok(totals.quote >= 1)
+  assert.ok(totals.term >= 1)
+  assert.ok(totals.atom >= 1)
+  assert.ok(totals.related >= 166)
+  assert.equal(totals.pager, 166)
+  assert.ok(totals.mermaid >= 1)
+  assert.ok(totals.code >= 4)
+  assert.ok(totals.table >= 2)
+  assert.ok(totals.katex >= 10)
+})
+
 test('guide entries are indexed in the catalog and old hub redirects to guides', (t) => {
   if (!existsSync('dist/catalog.json')) return t.skip('dist not built')
   const { entries: catalog } = JSON.parse(readFileSync('dist/catalog.json', 'utf8'))
@@ -1431,6 +1555,19 @@ test('guide entries are indexed in the catalog and old hub redirects to guides',
   const aiInfraResolvedCatalog = resolveGuideBook(guideBooks.find((b) => b.role === 'ai-infra-engineer'), entries)
   for (const page of aiInfraResolvedCatalog.pages) {
     const entry = catalog.find((e) => e.uid === guidePageUid('ai-infra-engineer', page.slug))
+    assert.ok(entry, page.slug)
+    assert.equal(entry.href, builtBase + page.href)
+    assert.equal(entry.kind, '岗位指南')
+  }
+
+  const inferenceBook = catalog.find((e) => e.uid === guideBookUid('inference-engineer'))
+  assert.ok(inferenceBook)
+  assert.equal(inferenceBook.kind, '岗位指南')
+  assert.equal(inferenceBook.pages, 83)
+  assert.equal(inferenceBook.href, builtBase + guideHref('inference-engineer'))
+  const inferenceResolvedCatalog = resolveGuideBook(guideBooks.find((b) => b.role === 'inference-engineer'), entries)
+  for (const page of inferenceResolvedCatalog.pages) {
+    const entry = catalog.find((e) => e.uid === guidePageUid('inference-engineer', page.slug))
     assert.ok(entry, page.slug)
     assert.equal(entry.href, builtBase + page.href)
     assert.equal(entry.kind, '岗位指南')

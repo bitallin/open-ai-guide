@@ -2,7 +2,7 @@
 
 评审入口：[README](../../README.md) · 维护契约：[CONTRIBUTING](../../CONTRIBUTING.md) · 内容规范：[src/content/guides/README.md](../../src/content/guides/README.md)
 
-更新于 2026-12-31 · 状态：通用系统完成，Agent Harness 工程师（10 篇 / 27 章 / 73 页）、Agent 应用工程师（10 篇 / 30 章 / 69 页）、Agent Infra 工程师（10 篇 / 23 章 / 80 页）、大模型预训练工程师（10 篇 / 22 章 / 86 页）、大模型数据工程师（10 篇 / 23 章 / 89 页）、大模型后训练工程师（10 篇 / 22 章 / 80 页）、强化学习工程师（10 篇 / 24 章 / 92 页）、大模型算法研究员（10 篇 / 21 章 / 92 页）、多模态算法工程师（10 篇 / 25 章 / 98 页）与 AI Infra 工程师（10 篇 / 26 章 / 101 页）十本完整技术书上线
+更新于 2026-12-31 · 状态：通用系统完成，Agent Harness 工程师（10 篇 / 27 章 / 73 页）、Agent 应用工程师（10 篇 / 30 章 / 69 页）、Agent Infra 工程师（10 篇 / 23 章 / 80 页）、大模型预训练工程师（10 篇 / 22 章 / 86 页）、大模型数据工程师（10 篇 / 23 章 / 89 页）、大模型后训练工程师（10 篇 / 22 章 / 80 页）、强化学习工程师（10 篇 / 24 章 / 92 页）、大模型算法研究员（10 篇 / 21 章 / 92 页）、多模态算法工程师（10 篇 / 25 章 / 98 页）、AI Infra 工程师（10 篇 / 26 章 / 101 页）与推理优化工程师（10 篇 / 26 章 / 83 页）十一本完整技术书上线
 
 ## 1. 目标与问题
 
@@ -395,18 +395,28 @@ outcomes:
 
 内容规模（`node scripts/guide-report.mjs --role ai-infra-engineer --strict`）：101 页、正文 198,501 汉字（平均 1,965 字/页，约 820 分钟）；55 项能力 55/55、52 个职业主题 52/52、36 道面试题 36/36、10 个研究前沿 10/10 被页面 atoms 覆盖；结构问题 0、提示 0。详见 [docs/careers/ai-infra-engineer/guide-final-report.md](../careers/ai-infra-engineer/guide-final-report.md) 与 [docs/careers/ai-infra-engineer/guide-plan.md](../careers/ai-infra-engineer/guide-plan.md)。
 
-### 9.11 自动化与浏览器验收
+### 9.11 推理优化工程师完整技术书（83 页）
 
-- `tests/guides.test.mjs`：manifest 完整性与损坏检测、frontmatter/原子校验、73/69/80/86/89/80/92/92/98/101 页章节结构、每页必需组件（Insight / Warning 或 Compare / Reflection / Exercise / FurtherReading）与 2+ outcomes、构建页面的 h1/目录/上下篇/无未渲染数学/组件计数、`catalog.json` 索引、`/careers/` 重定向。
+- 规模：10 篇 / 26 章 / 83 页；正文 153,714 汉字（平均 1,852 字/页）；预计阅读约 685 分钟。
+- 覆盖：55/55 能力、43/43 职业主题、36/36 面试题、10/10 前沿（F1–F10）；结构问题 0、提示 0。
+- 结构：岗位认知（5）→ 负载、数学与测量（9）→ 硬件、内核与编译（8）→ KV 与显存治理（6）→ 批处理、调度与引擎（8）→ 量化、压缩与质量（8）→ 解码、长上下文与 Agent（8）→ 分布式与 PD/EP（9）→ 容量、可靠性与治理（8）→ 前沿、面试与综合挑战（14）。
+- 贯穿案例：Aurora 推理平台与 Atlas-8B/70B/MoE/Reasoner/VL；每页 1 个 Insight + 可手算例子 + Warning/Compare + Reflection/Exercise/FurtherReading。
+- 写作原语：Insight 83、Warning 84、Compare 7（14 个 CompareSide）、Example 9、Callout/Note/Tip/Disclosure/Quote/Term/AtomRef 各 1、Reflection/Exercise/FurtherReading 各 83、Figure 1、Mermaid 33、代码 107、表格 161、公式 96。
+- 集成：`books.json`、`scripts/guide-report.mjs`、`npm run guide:report:inference` / `guide:lint:inference`、`public/guides/inference-optimization-map.svg`、`tests/guides.test.mjs`、`tests/browser.mjs`；无岗位专属页面或组件硬编码。
+- 详见 [docs/careers/inference-engineer/guide-plan.md](../careers/inference-engineer/guide-plan.md) 与 [guide-final-report.md](../careers/inference-engineer/guide-final-report.md)。
+
+### 9.12 自动化与浏览器验收
+
+- `tests/guides.test.mjs`：manifest 完整性与损坏检测、frontmatter/原子校验、73/69/80/86/89/80/92/92/98/101/83 页章节结构、每页必需组件（Insight / Warning 或 Compare / Reflection / Exercise / FurtherReading）与 2+ outcomes、构建页面的 h1/目录/上下篇/无未渲染数学/组件计数、`catalog.json` 索引、`/careers/` 重定向。
 - `scripts/guide-report.mjs`：逐页统计、AtomRef/Term 原子校验、站内链接校验、各书能力/职业主题/面试题/前沿覆盖；`--strict` 作为收紧门禁。
 - `tests/catalog.test.mjs`：全站内部链接与锚点在根路径和项目路径下解析；Pagefind 页数、公式与代码、目录链接可达；JS 初始预算。
 - `tests/career*.test.mjs`：旧参考页面继续完整构建（不再要求旧 `/careers/` 聚合页）。
-- `tests/browser.mjs`：指南库、十本书的落地页/文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；73/69/80/86/89/80/92/92/98/101 页目录读数与进度总数；原有学习记录、路径、参考页回归继续执行。
+- `tests/browser.mjs`：指南库、十一本书的落地页/文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；73/69/80/86/89/80/92/92/98/101/83 页目录读数与进度总数；原有学习记录、路径、参考页回归继续执行。
 - 视觉检查：1440px 桌面浅/深色、390×844 移动端浅/深色（截图保存在忽略目录 `output/playwright/guides/`）。
 
 ## 10. 已知边界与后续
 
-1. Agent Harness（73 页）、Agent 应用（69 页）、Agent Infra（80 页）、大模型预训练（86 页）、大模型数据工程（89 页）、大模型后训练工程（80 页）、强化学习工程（92 页）、大模型算法研究员（92 页）、多模态算法工程师（98 页）与 AI Infra 工程师（101 页）已完成完整技术书；其余 6 个岗位仍为「本书正在编写」参考版落地页，正文按同一规范与逆向设计流程后续编写。
+1. Agent Harness（73 页）、Agent 应用（69 页）、Agent Infra（80 页）、大模型预训练（86 页）、大模型数据工程（89 页）、大模型后训练工程（80 页）、强化学习工程（92 页）、大模型算法研究员（92 页）、多模态算法工程师（98 页）、AI Infra 工程师（101 页）与推理优化工程师（83 页）已完成完整技术书；其余 5 个岗位仍为「本书正在编写」参考版落地页，正文按同一规范与逆向设计流程后续编写。
 2. 阅读进度保存在浏览器本地，不跨设备同步；继续沿用导出/导入 JSON 方案。
 3. 代码复制由 Expressive Code 提供，在非安全上下文自动回退 `execCommand('copy')`；Mermaid 依赖浏览器端渲染，禁用 JS 时仍保留源码文本可读（容器可见），渲染后的 SVG 自动补充 `role="img"` 与基于图类型/图注的 `aria-label`。
 4. 后续可为每本书增加术语索引页、能力与章节映射视图、以及基于 Pagefind 的“本书内搜索”；不改变现有内容模型。

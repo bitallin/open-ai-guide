@@ -86,3 +86,13 @@
 - 面试答案按结构化教学答案编写，不宣称企业标准答案；12 道含公式题覆盖 KV/并发、FLOPs/AI、接受率/加速比、M/G/1 排队、有效位宽/单位 token 成本、PD/容量配比与 PD 规划；6 道 D 类全部要求手算与边界检查。
 - 面试页行内公式渲染仅服务本指南的 `$...$` 教学内容，不改变其他指南页面与全局 Markdown 渲染；宽度用独立滚动容器约束，先保证窄屏不溢出再保证可读性。
 - 安全与治理：多租户隔离、共享 KV/前缀缓存残留、机密推理开销、权重与数据保护作为独立能力；强调推理优化工程师提供性能/容量/隔离落地证据，不替代安全/合规最终裁决。
+
+## 岗位指南（Guide）集成
+
+- 在 `/guides/inference-engineer/` 上线第 11 本完整在线技术书：**10 篇 / 26 章 / 83 页**，正文约 15.4 万汉字（平均 1,852 字/页）。课程设计、写作简报、逐页规格与验收见 [guide-plan](../../careers/inference-engineer/guide-plan.md)、[guide-brief](../../careers/inference-engineer/guide-brief.md)、[guide-spec](../../careers/inference-engineer/guide-spec.json)、[guide-final-report](../../careers/inference-engineer/guide-final-report.md)。
+- 十篇顺序：岗位认知 → 负载、数学与测量 → 硬件、内核与编译 → KV 与显存治理 → 批处理、调度与引擎 → 量化、压缩与质量 → 解码加速与负载协同 → 分布式与大规模服务 → 容量、可靠性与治理 → 研究前沿、面试与综合挑战。
+- 复用 `books.json`、`src/lib/guides.ts`、Guide 页面/组件/搜索/进度，无推理岗位专属组件或路由；仅新增 `public/guides/inference-optimization-map.svg` 与 `books.json` 书籍条目。`scripts/guide-report.mjs` 新增 `inference-engineer` 配置，`npm run guide:report:inference` / `guide:lint:inference` 可独立复跑。
+- 覆盖门禁：55/55 能力、43/43 职业主题、36/36 面试题、10/10 前沿专题；每页 ≥1100 汉字、1 个 Insight、Warning/Compare、Reflection、Exercise、FurtherReading 与 2 条以上 atoms；83 页全部通过。
+- 教学设计：以 Aurora 平台与 Atlas 模型族为贯穿案例（Atlas-8B/70B/MoE/Reasoner/VL）；每页一个核心问题 + 可手算例子 + 边界 + 练习；两个综合挑战对应“把 P99 打回 SLO”与“质量回退与流量突增”。实践为离线可复算的账本、配置与压测设计，不依赖特定 GPU 或框架版本。
+- 测试：`tests/guides.test.mjs` 增加推理书的结构、组件、构建页与 catalog 断言；`tests/browser.mjs` 增加桌面/320px 的目录、进度、Mermaid、Figure、KaTeX、收藏与搜索检查；`/guides/` 已上线书目断言更新为 11 本。
+- 维护：页面修改后运行 `npm run guide:lint:inference`、`node scripts/guide-report.mjs --role inference-engineer --strict --write`、`npm run guide:check`；新增/删除页面同步 `books.json`、测试中的 83 页断言与浏览器检查；外部引用应可回溯到 `sources.json` 或写作简报中的核验来源。

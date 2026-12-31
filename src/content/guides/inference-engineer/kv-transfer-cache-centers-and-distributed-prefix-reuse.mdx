@@ -1,0 +1,107 @@
+---
+title: KV 传输、缓存中心与分布式前缀复用
+summary: 多实例、多轮与 PD 场景下 KV 跨节点流动；缓存中心把 KV 变成可寻址资源，但网络/存储传输、一致性、命中率与隔离决定它是否真的节省成本。
+updated: 2026-12-31
+atoms:
+  - sys.inf.distributed
+  - sys.inf.kvcache
+  - sys.hw.storage
+  - fnd.eng.networks
+outcomes:
+  - 计算 KV 传输时间与重算 prefill 的盈亏平衡
+  - 解释 KV 池/缓存中心的寻址、分层与一致性模型
+  - 设计跨实例前缀复用与 PD 的传输/预取/回退
+---
+
+<Insight>
+KV 一旦离开 GPU，就变成需要寻址、传输、淘汰与隔离的数据。跨实例复用是否值得，先看一个不等式：传输时间 $M_{KV}/BW$ 是否小于重算 prefill 的时间 $S/T_P$；低于盈亏平衡带宽时，重算更省。缓存中心把 KV 变成全局可寻址资源，但命中率、网络尾延迟与一致性决定它是节省成本，还是制造新的单点。
+</Insight>
+
+## KV 有多大，搬运要多久
+
+KV 体积随上下文线性增长：$M_{KV}=S\times k_{token}$。Atlas-70B 的 $k_{token}=320$ KiB，Atlas-8B 是 128 KiB。跨实例搬运通常走 RDMA，200–400 Gb/s 是常见起步带宽；缓存中心还会用到主机 DRAM、NVMe 与对象存储，有效带宽可能只有数 GB/s。
+
+| 上下文 | Atlas-8B 体积 | Atlas-70B 体积 | 70B @50 GB/s | 70B @5 GB/s |
+| ---: | ---: | ---: | ---: | ---: |
+| 4K | 512 MiB | 1.25 GiB | 约 27 ms | 约 268 ms |
+| 8K | 1 GiB | 2.5 GiB | 约 54 ms | 约 537 ms |
+| 32K | 4 GiB | 10 GiB | 约 215 ms | 约 2.1 s |
+
+（带宽按有效吞吐计，未计建链、协议、多请求并发争用与接收端写 HBM 的时间。NVLink/RDMA 的实际有效带宽需要实测。）
+
+长上下文很快把“搬运”从毫秒级推到秒级：32K 的 10 GiB 在 50 GB/s 下要 215 ms，在 5 GB/s 下要 2.1 s。对 TTFT 预算 800 ms 的服务，前者可以通过按层传输与 prefill 重叠大半，后者几乎必然成为主瓶颈。
+
+## 传输还是重算：先算盈亏平衡
+
+设 prefill 副本每 GPU 每秒处理 $T_P$ 个输入 token，则重算一条 $S$ token 请求的时间为 $S/T_P$，传输时间为 $S\,k_{token}/BW$。令两者相等，得到盈亏平衡带宽
+
+$$BW^{*}=k_{token}\times T_P$$
+
+Atlas-70B 取 $T_P=10{,}000$ tok/s，即每 token 0.1 ms，$BW^{*}=327{,}680\ \text{B}/0.1\ \text{ms}\approx3.3$ GB/s；Atlas-8B 若 $T_P=50{,}000$ tok/s，则 $BW^{*}\approx6.6$ GB/s。域内 RDMA（数十 GB/s）远高于该线，传输划算；跨地域链路、慢速对象存储或拥塞严重的共享网络可能低于该线，此时重算更便宜，也更可控。
+
+若缓存命中率为 $h$，命中时实际耗时取传输与重算的较小者，则平均首 token 前的 KV 时间为
+
+$$E[T]=h\min(T_{xfer},T_{recompute})+(1-h)T_{recompute}$$
+
+取 8K、$T_{recompute}=0.8$ s、$T_{xfer}=54$ ms、$h=0.7$：$E[T]=0.7\times54+0.3\times800\approx278$ ms，比全部重算省 65%。若链路降到 5 GB/s，$T_{xfer}=537$ ms，$E[T]\approx616$ ms，收益只剩 23%。所以“有缓存中心”不等于“有收益”，要先测有效带宽与真实命中率。
+
+## 缓存中心：寻址、分层与一致性
+
+缓存中心的第一件事是定义全局 key。至少包含：模型 ID 与权重版本、tokenizer 与 chat 模板、RoPE/上下文扩展配置、adapter 版本、租户，以及按块（例如 64 token）计算的链式前缀哈希。缺一项就可能把另一个模型或另一个租户的 KV 当成命中。第二件事是记录位置：GPU HBM、主机 DRAM、本地 NVMe、远端存储或另一台实例，并区分元数据与数据。
+
+| 层级 | 典型容量 | 读延迟/带宽 | 适合放什么 |
+| --- | --- | --- | --- |
+| GPU HBM | 每条实例数十 GB | 微秒级、TB/s | 当前运行与刚完成请求的 KV |
+| 主机 DRAM | 每节点数百 GB 起 | 数十微秒、数十 GB/s | 热前缀、近期被驱逐的 KV |
+| 本地 NVMe / 分布式存储 | 每节点 TB 起 | 百微秒到毫秒、数 GB/s | 长尾前缀、跨实例共享的 KV |
+| 远端内存池 | 集群级 | 取决于网络 | 跨节点复用与 PD 交接 |
+
+Mooncake 是这条路线常被引用的系统：把 prefill 与 decode 分到不同集群，同时把 GPU 集群里闲置的 CPU、DRAM 与 SSD 组织成统一的 KVCache 资源，由以 KVCache 为中心的调度器在满足延迟 SLO 的前提下提高有效吞吐，并在过载时做基于预测的提前拒绝（2024 预印本）。SGLang HiCache 则给出更具体的分层机制：用 HiRadixTree 维护 GPU 与主机内存中的页表，cache controller 在 GPU、CPU 与外部存储（Mooncake、3FS、NIXL 等后端）之间搬运页面；CPU 命中时按层重叠加载，存储命中时预取，写策略有 write-through、按命中计数选择热的 write-through-selective 与 write-back 三种（2025 官方博客）。LMCache 是同一思路的开源 KV 缓存层实现。
+
+```mermaid
+flowchart LR
+  R[请求 · prefix hash] --> IDX[缓存索引<br/>模型版本/租户/块哈希]
+  IDX -->|命中| G[GPU HBM]
+  IDX -->|命中| C[主机 DRAM]
+  IDX -->|未命中| P[Prefill 计算]
+  C -.->|换入换出| S[NVMe / 分布式存储]
+  P -->|写入| G
+  G -->|淘汰| C
+  C -->|淘汰| S
+```
+
+一致性要靠版本与失效策略，而不是祈祷：模型权重、tokenizer、RoPE 配置或 adapter 变更必须让旧 KV 不可达；不同引擎、不同精度路径算出的 KV 未必逐位一致，跨引擎复用时要做数值校验。淘汰常用 LRU/LFU 或命中计数，但多租户下还要有配额，防止一个租户的长前缀把别人的缓存冲掉。安全侧同样不能忽略：KV 缓存与主机内存的换入换出已被证明会形成提示泄漏的侧信道（2026 预印本）；共享缓存池前应完成租户隔离与访问审计。
+
+## PD 与跨实例复用：传、预取与回退
+
+在 PD 分离中，P 池生成 KV，D 池在开始 decode 前必须拿到它。常见流程是：调度器为请求分配 P 与 D；P 完成一层就通知并传输一层，D 侧按层就绪；传输完成后 D 才把请求加入 decode batch。实现上可以是 D 主动拉取或 P 推送给 D，但都需要请求 ID、块列表、偏移、版本与校验，以及超时机制。若传输超时或校验失败，最稳妥的回退是让 D 池（或备用 P）重算这段前缀；这要求 D 实例具备 prefill 能力，或者有可调用的 P 副本，不能在架构上假设“KV 一定到”。
+
+跨实例前缀复用则把“路由”和“传输”合并：先做 prefix hash 查找，命中某实例或缓存层就把请求送过去；若实例忙，则比较“排队等待+传输”与“换实例重算”。预取的价值在长上下文与多轮对话：当上一轮还在生成时，下一轮的前缀已知，就可以提前把 KV 搬到更可能服务下一轮的实例；风险是预取落空会浪费带宽，因此需要 TTL、取消与限额。
+
+<Warning title="KV 缓存中心的四个坑">
+- **把缓存池当无限容量**：缓存命中率随容量与淘汰策略变，未命中时还要付查找与预取开销；容量、带宽、命中率要一起做容量规划。
+- **key 不含模型/adaptor/租户**：版本或租户漂移会返回错误 KV，输出看似正常却与请求不符，排查成本极高。
+- **忽略尾延迟与单点**：所有请求都查同一个索引或远端池，索引抖动会同时拖慢 TTFT；需要本地缓存、限流与降级到重算。
+- **把未命中当异常**：未命中是常态；关键是未命中路径不能比“没有缓存”更慢，并且命中率要作为产品指标持续观测。
+</Warning>
+
+<Reflection>
+1. 用 $BW^{*}=k_{token}T_P$ 算出你熟悉模型的盈亏平衡带宽；你的集群里哪一段链路会低于它？
+2. 命中率从 70% 降到 30%，8K 上下文、50 GB/s 传输下平均 KV 时间怎么变？还能覆盖缓存维护成本吗？
+3. 如果模型权重升级，缓存里的 KV 应如何失效？哪些“看起来还能用”的场景其实会悄悄产生错误输出？
+</Reflection>
+
+<Exercise title="设计一个 8K 前缀复用的 KV 传输策略" level="中级" time="45 分钟">
+Aurora 的 RAG 服务有 2000 个共享 8K 前缀，Atlas-70B 在 4 个 P 实例与 4 个 D 实例间传 KV，RDMA 有效带宽 40 GB/s，重算吞吐 $T_P=10{,}000$ tok/s。
+1. 计算单个前缀的 KV 体积、传输时间与重算时间，判断传输是否划算；
+2. 若只保留 20% 的热前缀在主机内存，估算工作量加权后的平均 KV 时间（假设命中后仍需传到 D）；
+3. 写出缓存 key 的字段清单与淘汰策略，说明如何限制单个租户的占用；
+4. 设计传输超时后的回退路径，并指出哪一步会产生重复计算。
+</Exercise>
+
+<FurtherReading>
+- [KV Cache 与自回归解码](topic:sys.inf.kvcache)：KV 分层、共享与淘汰。
+- [分布式推理与分离部署](topic:sys.inf.distributed)：PD 分离与 KV 传输。
+- [Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving](https://arxiv.org/abs/2407.00079)
+- [SGLang HiCache: Fast Hierarchical KV Caching with Your Favorite Storage Backends](https://lmsys.org/blog/2025-09-10-sglang-hicache/)
+</FurtherReading>

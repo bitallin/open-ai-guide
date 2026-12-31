@@ -1,0 +1,83 @@
+---
+title: 前沿：低精度与硬件协同设计
+summary: 低精度从权重走向激活、KV 与 4-bit 块缩放，硬件 Tensor Core（FP8/FP4）与内核协同决定真实收益；2026 的关键矛盾是“格式存在”与“端到端可用”。
+updated: 2026-12-31
+atoms:
+  - sys.hw.precision
+  - sys.inf.quant
+  - sys.hw.gpu
+  - sys.inf.kv
+outcomes:
+  - 区分 FP8、MX/NVFP4 与低比特 KV 的成熟度与硬件依赖
+  - 评估端到端质量/性能/TCO 证据而不是峰值
+  - 设计低精度路线试点与回退条件
+---
+
+<Insight>
+低精度的真实收益由四件事共同决定：硬件是否有原生低比特 Tensor Core、内核能否把反量化与缩放藏进计算、模型在该精度下的质量是否过门禁、以及单位 token 成本是否真的下降；2026 年的关键矛盾不是“有没有 4-bit 格式”，而是“格式存在”与“端到端可用”之间还隔着内核、质量与工具链。
+</Insight>
+
+## 三档成熟度：从 FP8 到 NVFP4 与 4-bit KV
+
+FP8 权重与激活已进入 Hopper/Blackwell 的主流推理路径，多数引擎提供稳定开关与回归工具；FP8 KV 在长上下文场景也越来越常见，但仍要按模型与内核验收。再往下走，成熟度明显分层：
+
+| 路线 | 硬件与内核条件 | 主要收益 | 主要风险 | 成熟度 |
+| --- | --- | --- | --- | --- |
+| FP8 权重/激活 | Hopper 及以后原生 FP8 Tensor Core，引擎有融合内核 | 权重带宽约减半，prefill GEMM 可走低精度算力 | 激活离群、校准集偏移、非融合路径回退 | 主流 |
+| NVFP4/MXFP4 权重 | Blackwell 原生 FP4；块缩放（NVFP4 每 16 值、MXFP4 每 32 值） | 权重带宽再减半，显存可放大模型或 batch | 有效位宽高于 4 bit，缩放元数据与内核支持 | 试点 |
+| W4A8 混合 | 4-bit 权重配 8-bit 激活，部分走 FP8 Tensor Core | 显存友好，prefill 仍可用 FP8 计算 | 反量化指令、布局与精度损失 | 试点 |
+| 4-bit KV | 需专门 attention/反量化内核；Hopper 无原生 FP4 | KV 容量与读取带宽大幅下降，利于长上下文 | K/V 误差累积、长上下文质量、侧信道与隔离 | 试点 |
+
+Blackwell 的 FP4/NVFP4 路线、SGLang 的 NVFP4 KV 报告、TensorBridge 把 NVFP4 权重桥接到 FP8 Tensor Core、以及 Hopper 上 4-bit KV 的指令预算研究，都应以“预印本/厂商博客、条件依赖”对待：它们给出机制与观察信号，不应直接写进你的容量模型。
+
+## 误差从哪里来：权重、激活、KV 各不相同
+
+FP8 常见 E4M3 与 E5M2：前者尾数更多、动态范围较小，后者范围更大、精度更低；权重与激活通常按张量、通道或块配 scale，累加仍用 FP32。误差主要来自离群值与校准分布偏差，而非位数本身。4-bit 权重格式 E2M1 可表示的值很少，必须配合块缩放；NVFP4 每 16 个值一个缩放并带二级缩放，MXFP4 每 32 个值用 E8M0 缩放，所以有效位宽常在 4.25–4.5 bit，而不是严格的 4 bit。
+
+KV 的误差结构又不同：K 的离群多在通道维且受 RoPE 影响，V 的分布更偏 token 维，常见做法是分组、保留离群或残差；长上下文会把误差逐 token 累积。硬件路径同样重要：Hopper 有原生 FP8 但没有原生 FP4，4-bit 权重可能需要桥接或模拟，解包、乘 scale 与重排的指令预算可能吞掉带宽收益；Blackwell 才有直接的 FP4 路径。因此“位数减半”不能推出“延迟减半”。
+
+## 算一笔账：Atlas-70B 的三档组合
+
+Atlas-70B 的 BF16 权重约 140 GB，FP8 约 70 GB，W4A8 约 35 GB（按块缩放元数据算约 37 GB）。单卡 H100 80 GB 放不下 BF16，FP8 也几乎占满；用 TP=4 时每卡权重分别约 35 GB、17.5 GB 与 9.25 GB。batch=1 decode 的读取下界按每卡 HBM 3.35 TB/s 估算：
+
+| 档位（TP=4） | 每卡权重 | 每步权重读取下界 | 8K 输入单请求每卡 KV（BF16） | 是否留得下工作区 |
+| --- | ---: | ---: | ---: | --- |
+| BF16 | 35 GB | 约 10.4 ms | 0.625 GiB | 可以 |
+| FP8 权重/激活 | 17.5 GB | 约 5.2 ms | 0.625 GiB（FP8 KV 减半） | 可以 |
+| W4A8 | 约 9.3 GB | 约 2.8 ms | 0.625 GiB | 余量最大 |
+
+这些只是带宽下界，未计 TP 通信、KV 读取、内核效率与调度。它们说明低精度首先买的是显存与带宽，其次才是算力：prefill 还要看低精度 Tensor Core 的效率，W4A8 若仍需大量反量化，prefill 可能不升反降。质量上，WikiText PPL 正常并不能证明业务安全；必须按任务分层检查长上下文检索、代码、数学、结构化 JSON/工具调用与拒答，做配对比较并报告置信区间。
+
+## 试点设计与回退条件
+
+一条可执行的路线是三级门禁。离线阶段固定基线版本与解码参数，在公共套件加目标分布上检查“关键任务退化不超过阈值”，同时记录显存、TTFT/TPOT、goodput 与单位 token 成本；影子阶段复制真实流量只比对输出与性能，不影响用户；金丝雀阶段按租户或流量比例放量，设置自动回退阈值。回退要具体：FP8 失败退回 BF16；4-bit KV 失败先退回 FP8 KV；W4A8 失败退回 FP8 权重配 FP16/FP8 激活；敏感层或注意力头可保留更高位宽，而不是全模型一刀切。
+
+<Warning title="低精度评估的四个陷阱">
+1. **把 FP4 峰值当服务加速。** 标称 FP4 算力只有在模型、形状、batch 与内核都匹配时才可兑现；Hopper 上的模拟/桥接还受指令预算限制。
+2. **把格式支持当端到端可用。** 权重能加载不等于 attention、量化 KV、投机解码与 CUDA Graph 都能组合；组合路径常是回退源头。
+3. **只看 PPL。** 长尾事实、长上下文、工具调用参数与拒答行为对量化更敏感，必须分桶与配对评测。
+4. **忘记元数据成本。** 块缩放、零点和布局会抬高有效字节；只按“4 bit”估容量，会在显存账上留下 5%–15% 的缺口。
+</Warning>
+
+观察信号包括：主流引擎是否提供可复现的 FP4/NVFP4 权重与 KV 路径及公开质量对比；硬件路线图是否明确原生支持；生产岗位是否要求跨硬件的 4-bit 验证。开放问题仍是：权重/激活/KV 的最优位宽组合如何随模型与任务迁移，4-bit 下如何统计可靠地保证长尾质量，以及缺原生 FP4 的硬件上桥接方案何时值得。
+
+<Reflection>
+1. 在你的硬件上，Atlas-70B 的 BF16、FP8、W4A8 各需要几张卡才能留出 KV？瓶颈是显存还是带宽？
+2. 如果你的 FP8 KV 让 PPL 不变但长上下文检索下降 8%，你会先检查哪些任务分层与内核路径？
+3. 什么条件下你会接受 W4A8 的显存收益，却拒绝它的 prefill 收益？
+</Reflection>
+
+<Exercise title="为 Atlas-70B 写一份三档低精度试点方案" level="高级" time="90 分钟">
+1. 计算 BF16、FP8、W4A8 三档在 H100 80GB 上的权重、KV 与工作区显存，给出最小 TP 与最大并发；
+2. 画出质量门禁：至少覆盖长上下文、代码、JSON/工具调用、拒答四类任务，写明样本量、基线、阈值与统计方法；
+3. 为每档写出性能验收指标（goodput、P99 TTFT/TPOT、单位 token 成本）与失败条件；
+4. 设计分阶段试点（离线、影子、金丝雀）与回退路径，标出谁有权停止放量。
+</Exercise>
+
+<FurtherReading>
+- [低精度数值格式与训练数值](topic:sys.hw.precision)：FP8/FP4、块缩放与数值误差。
+- [量化与压缩](topic:sys.inf.quant)：权重量化、KV 量化与质量门禁。
+- [NVIDIA Blackwell Architecture](https://www.nvidia.com/en-us/data-center/technologies/blackwell-architecture/)：FP4/NVFP4 的硬件背景。
+- [Accelerating Long-Context and Agentic Inference with NVFP4 KV Cache](https://lmsys.org/blog/2026-09-16-nvfp4-kv-cache/)：厂商博客，条件依赖的 KV 低比特实践。
+- [GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers](https://arxiv.org/abs/2210.17323)
+</FurtherReading>

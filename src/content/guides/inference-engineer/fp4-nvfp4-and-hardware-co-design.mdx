@@ -1,0 +1,122 @@
+---
+title: FP4、NVFP4 与硬件协同
+summary: FP4 把权重/激活压到 4-bit，但需要块缩放、合适的累加精度与硬件支持才能真正兑现；没有 Blackwell 等原生路径时，收益可能停留在纸面。
+updated: 2026-12-31
+atoms:
+  - sys.inf.quant
+  - sys.hw.precision
+  - sys.hw.gpu
+  - sys.inf.kv
+outcomes:
+  - 解释 E2M1 与两级块缩放（NVFP4/MX）的表示与误差
+  - 判断目标硬件是否有可用的 FP4 内核与端到端路径
+  - 设计 W4A8/W4A4/KV4 混合精度方案的验证矩阵
+---
+
+<Insight>
+FP4 的收益不来自"4-bit 数字"本身，而来自硬件能否以 4-bit 读取并以更高吞吐完成 GEMM。E2M1 只有 1 位尾数、最大可表示 6，必须靠块缩放才能承载真实分布；NVFP4 用每 16 元素一个 E4M3 scale 再加一个 FP32 tensor scale。没有原生 FP4 内核的硬件上，省下的带宽可能被反量化与缩放开销吃掉。
+</Insight>
+
+## E2M1：一个必须被缩放的格式
+
+FP4 在推理语境里通常指 E2M1：1 位符号、2 位指数、1 位尾数。它能表示的正幅值只有 $0,0.5,1,1.5,2,3,4,6$ 八个格点，最大 6。尾数只有 1 位意味着相邻格点之间的相对间隔很大，舍入到最近时相对误差上界约 25%。
+
+| 格式 | 位宽 | 最大可表示 | 相对舍入上界 | 典型用途 |
+| --- | ---: | ---: | ---: | --- |
+| FP8 E4M3 | 8 | 448 | 6.25% | 权重、激活、KV |
+| FP8 E5M2 | 8 | 57344 | 12.5% | 需要大范围的场景 |
+| FP4 E2M1 | 4 | 6 | 25% | 需块缩放，试点与原生硬件 |
+
+若整张权重矩阵共用一个 scale，只要出现一个 6 左右的数，稍小的值就会被压成 0。块缩放把矩阵切成小块，每块单独求 scale；NVFP4 的块大小是 16，块 scale 本身用 FP8 E4M3 存储，再加一个 per-tensor 的 FP32 scale：
+
+$$
+x \approx s_{\text{tensor}}\cdot s_{\text{block}}\cdot d,\qquad
+d\in\{0,\pm0.5,\pm1,\pm1.5,\pm2,\pm3,\pm4,\pm6\}
+$$
+
+两级缩放各管一件事：$s_{\text{block}}$ 每 16 个元素共享，负责把块内幅度拉到 E2M1 的格点上；$s_{\text{tensor}}$ 负责张量之间的整体尺度。有效位宽是 $4+8/16=4.5$ bit/权重。OCP 的 MXFP4 则用 32 元素一块、E8M0（共享指数、2 的幂）做 scale，有效位宽 4.25 bit；块更小、scale 更能贴合局部离群值的是 NVFP4，代价是元数据略多。
+
+<Example title="同一组数，有无块缩放的差别">
+设一块 16 个元素的权重最大值是 3.0，其中还有 0.02、0.05、0.2 这类小值；另一块的最大值是 48，于是全局 $s_{\text{tensor}}=48/6=8$。
+
+只用全局 scale 时，$3.0/8=0.375$ 舍入到 $0.5$，反量化得 4.0，误差 1.0；$0.02/8$ 与 $0.05/8$ 都舍入到 0，整块小值消失。
+
+加块缩放：$s_{\text{block}}=3.0/6=0.5$（E4M3 可精确表示）。$3.0/0.5=6$ 精确；$0.2/0.5=0.4$ 舍入到 $0.5$，反量化 0.25，误差 0.05；$0.02/0.5=0.04$ 仍舍入到 0。块缩放救回了大部分中值，但 E2M1 的 1 位尾数决定了 0.02 这种量级仍会消失。两级缩放扩展的是范围，不是精度。
+</Example>
+
+## 硬件：原生 FP4 何时成立
+
+NVFP4 的原生路径从 NVIDIA Blackwell 的第五代 Tensor Core 开始：B200 标称 BF16 约 2.25 PFLOP/s、FP8 约 4.5 PFLOP/s、FP4 约 9 PFLOP/s（均为稠密峰值，实际可达取决于形状、batch 与内核）。TensorRT-LLM 等栈提供 NVFP4 权重与内核，但原生 FP4 的吞吐优势要在 FP4 GEMM 占主导、batch 足够大的阶段才能体现；attention、softmax、KV 读取仍走 FP8/FP16，端到端很难等于峰值倍数。
+
+Hopper（H100）没有原生 FP4 Tensor Core。做法通常是软件模拟：把 FP4 权重解包、反量化到 FP8，再交给 FP8 Tensor Core；或者只在访存受限的 decode 里把 4-bit 当存储格式，用反量化与计算重叠来换带宽。2026 年的 TensorBridge 预印本讨论把 microscaled FP4 权重桥接到 FP8 Tensor Core，FP4 KV 在 Hopper 上的解码工作也报告了快于 FP8 的结果——这些都是条件依赖的前沿尝试，不能推导为"H100 上 FP4 总是更快"或"总是更慢"。
+
+体积账要算清楚。Atlas-70B 的 BF16 权重约 140 GB，FP8 约 70 GB；NVFP4 按 4.5 bit 计约 $70\times10^9\times4.5/8\approx39.4$ GB，比 GPTQ 式 W4A16 group 128 的 37.2 GB 还略大，因为每 16 个元素要存 1 字节的 E4M3 块 scale。NVFP4 相对 W4A16 的价值是把计算也变成 4-bit，而不只是省显存。
+
+| 表示（Atlas-70B） | 有效位宽 | 权重体积 | H100 理想单步读取 | B200 理想单步读取 | 计算路径 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| BF16 | 16 | 140 GB | 41.8 ms | 17.5 ms | BF16 |
+| FP8 | 8 | 70 GB | 20.9 ms | 8.8 ms | FP8 |
+| W4A16，group 128 | 4.25 | 37.2 GB | 11.1 ms | 4.7 ms | 反量化后 16 位 |
+| NVFP4 | 4.5 | 39.4 GB | 11.8 ms | 4.9 ms | 原生 FP4 / 模拟 |
+
+## W4A8、W4A4 与 KV4 的混合精度
+
+4 位权重并不要求激活也用 4 位。W4A8 保留 4-bit 权重，用 8 位激活与 FP8/INT8 计算，在 Hopper 上就能获得权重带宽收益，精度风险比 W4A4 小；QServe 展示了 W4A8 与 KV4 组合的系统协同路线。激活降到 4 位更敏感：激活的离群值和逐层放大让 25% 的舍入误差迅速累积，MoE 路由、长上下文与推理型模型尤其明显。KV4 则把每 token 的 KV 再减半，SGLang 在 2026 年公开了 NVFP4 KV Cache 的长上下文与 Agentic 场景报告（试点性质），但注意力精度、内核覆盖与长上下文退化仍需单独验证。
+
+| 方案 | 权重 | 激活 | KV | 计算路径 | 前置条件 |
+| --- | ---: | ---: | ---: | --- | --- |
+| W4A16 | 4 | 16 | 16 | 反量化后 BF16 | 通用，无 FP4 硬件也可 |
+| W4A8 | 4 | 8 | 16 | FP8/INT8 | 4-bit 权重解压 + 8 位 GEMM |
+| W4A4 | 4 | 4 | 16 | FP4 Tensor Core | Blackwell 原生；Hopper 需模拟 |
+| W8A8 + KV8 | 8 | 8 | 8 | FP8 | Hopper 及之后 |
+| W4A8 + KV4 | 4 | 8 | 4 | 8 位 GEMM + 低位 KV 内核 | 专用内核、长上下文回归 |
+
+```python
+# NVFP4 的有效位宽与块 scale 估算（示意）
+block_bits = 4 + 8 / 16            # 4-bit E2M1 + 每 16 元素 1 字节 E4M3 scale
+w70b_gb = 70e9 * block_bits / 8    # 约 39.4 GB，不含 per-tensor scale
+s_block = round_to_e4m3(amax_block / 6.0)
+q = nearest_e2m1(block / s_block)
+```
+
+## 验证矩阵：先证明能跑对，再证明更快
+
+FP4 方案的验证要横跨格式、内核与质量三层。建议按下面的矩阵组织实验，每一格都给出通过标准，而不是只看一个端到端数字。
+
+| 配置 | 数值检查 | 质量检查 | 性能断言 | 主要失败模式 |
+| --- | --- | --- | --- | --- |
+| W4A8 | 逐层相对 L2、scale 溢出比例 | PPL、通用任务、长上下文 | 低比特内核确实生效 | 解压变慢、权重 scale 失配 |
+| W4A4 / NVFP4 | 块 scale 精度、NaN、累加精度 | 能力切片、JSON 合法率、推理任务 | 与 FP8 在 batch 扫描上对比 | 激活误差放大、峰值不可达 |
+| W4A8 + KV4 | KV 按 head 的误差 | RULER 类长上下文、多跳检索 | 长上下文并发与 TPOT | 长上下文检索退化 |
+| 混合精度回退 | 敏感层 FP8/FP16 参照 | 回退后与 FP16 基线对照 | 回退层不拖慢整体 | 逐层配置管理失控 |
+
+<Warning title="FP4 选型的四个误区">
+1. **把标称 FP4 峰值当成模型可达吞吐**：峰值假设大矩阵、高利用率；小 batch 仍受权重与 KV 带宽限制，attention 也不在 FP4 路径上。
+2. **忽略 scale 与布局开销**：NVFP4 每 16 元素一个 E4M3 scale，实际是 4.5 bit/权重；scale 布局还要与 GEMM 分块对齐。
+3. **硬件有指令就等于有内核**：算子是否融合、形状是否覆盖、框架是否支持，决定 FP4 能否走到端到端路径。
+4. **把研究结果当生产默认**：KV4、Hopper 上的 FP4 模拟、W4A4 激活量化多来自预印本与试点，默认配方仍应以验证过的 FP8/W8/W4A16 组合为主。
+</Warning>
+
+FP4 把权重和激活的位宽继续压低，但收益上限仍受硬件与内核约束。另一条路是从模型结构本身下手：稀疏、蒸馏与高效结构改变的是计算图，而不仅是存储格式。
+
+<Reflection>
+1. NVFP4 的 4.5 bit 与 W4A16 group 128 的 4.25 bit，本质差别是什么？什么时候前者值得多付这点体积？
+2. 在 H100 上做 W4A8，你会选择哪条计算路径？需要哪些 profiler 证据才敢说它比 FP8 快？
+3. 如果 NVFP4 KV 的长上下文检索掉了 5 个百分点，你会先改粒度、改层选择，还是放弃？
+
+</Reflection>
+
+<Exercise title="为 NVFP4 设计硬件评估与验证矩阵" level="高级" time="55 分钟">
+假设 Aurora 要在 B200 与 H100 两种卡上评估 Atlas-70B 的 NVFP4 权重方案：
+1. 分别计算 BF16、FP8、NVFP4 的权重体积与 batch 1 理想读取时间，并算上 8K 上下文的 KV；
+2. 写出每 16 元素块缩放的手算过程：给一组含离群值的 16 个数，比较仅全局 scale 与 NVFP4 两级 scale 的反量化误差；
+3. 列出在两种硬件上必须确认的内核、算子覆盖与回退路径；
+4. 设计一张 W4A8 与 W4A4 的对比矩阵，覆盖数值、质量、性能和失败处理。
+</Exercise>
+
+<FurtherReading>
+- [量化与压缩](topic:sys.inf.quant)：FP4/NVFP4 与混合精度路径的系统位置。
+- [低精度数值格式与训练数值](topic:sys.hw.precision)：E2M1、E4M3 与块缩放格式。
+- [NVIDIA Blackwell Architecture](https://www.nvidia.com/en-us/data-center/technologies/blackwell-architecture/)
+- [TensorBridge](https://arxiv.org/abs/2612.39491)
+</FurtherReading>

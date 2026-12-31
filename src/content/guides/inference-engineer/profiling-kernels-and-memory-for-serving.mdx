@@ -1,0 +1,118 @@
+---
+title: 剖析内核、显存与 Host 开销
+summary: 剖析要同时看设备时间线、内核吞吐、显存分配与 Host 侧调度；推理服务中大量“慢”来自小内核启动、同步、动态分配与 CPU 瓶颈，而非单个大算子。
+updated: 2026-12-31
+atoms:
+  - sys.hw.gpu
+  - sys.hw.measure
+  - sys.hw.kernels
+  - fnd.eng.os
+outcomes:
+  - 读懂 Nsight Systems/Compute 的关键视图并列出三类瓶颈
+  - 把端到端延迟分解为设备执行、Host 调度、同步与分配
+  - 设计只改一个因素的剖析实验
+---
+
+<Insight>
+剖析要同时看设备时间线、内核吞吐、显存分配与 Host 调度。推理服务里大量“慢”不是某个大算子慢，而是小内核启动、同步、动态分配与 CPU 线程瓶颈叠加出来的空隙；只盯 kernel 时间会漏掉它们。
+</Insight>
+
+## Nsight Systems：先看时间线
+
+Nsight Systems（`nsys`）记录 CPU 线程、CUDA API、GPU 内核、内存拷贝与 NVTX（在时间线上打标签的区间）标注，回答“这段时间 GPU 在不在干活”。先抓一段短时间线，再在时间线上找四类东西：内核之间的空隙、堆积的 CUDA API、稳态中的 H2D/D2H 拷贝，以及被某个线程占满的 CPU 核。
+
+```bash
+# 用 NVTX 标出 tokenize / schedule / prefill / decode_step / detokenize
+nsys profile --trace=cuda,nvtx,osrt --sample=cpu -o /tmp/aurora_decode \
+  python serve_aurora.py --model atlas-8b --max-batch 8
+nsys stats --report cuda_gpu_kern_sum,cuda_api_sum /tmp/aurora_decode.nsys-rep
+```
+
+如果时间线里两个 kernel 之间有一条明显的空白，先看 CPU 侧在做什么：是 Python 的 tokenizer 在跑，是调度线程在分配请求，还是 CUDA API 本身在等待。GPU 利用率 70% 不等于“30% 是浪费在计算里”，那 30% 可能全是 Host 追不上设备留下的空隙。Python 侧的 CPU 占用可以用 py-spy 看调用栈：
+
+```bash
+py-spy top --pid 12345
+py-spy record -o /tmp/aurora-flame.svg --pid 12345 --duration 30
+```
+
+## Nsight Compute：再看内核内部
+
+Nsight Compute（`ncu`）对单个内核做更细的计数器采集：SM 吞吐、DRAM 吞吐、achieved occupancy、各类 stall、L2 命中、每请求扇区数、共享内存 bank conflict。它回答“这个 kernel 为什么只跑到带宽的 35%”。常用入口是 SpeedOfLight 与 Occupancy 两个视图。
+
+```bash
+ncu --set basic --kernel-name regex:"gemv|attention" --launch-count 20 \
+  python bench_decode.py --batch 8 --context 2048
+```
+
+`ncu` 默认会重放内核来收集多组指标，重放会改变缓存状态、占用率与时钟；要用 `--clock-control base` 锁定时钟，限制采集的内核数与次数，并短跑多次取中位数。容器与生产环境里，剖析本身就会改变性能，绝不要把 profiling 工具常驻在线上。
+
+| 症状 | 看哪里 | 计数器或视图 | 下一步 |
+| --- | --- | --- | --- |
+| GPU 时间线有高频空隙 | Nsight Systems | CPU 线程 100%、launch gap | 减少 Python 与调度开销、CUDA Graph |
+| DRAM 吞吐低（例如 35%） | Nsight Compute | DRAM%、L2 命中、扇区/请求 | 合并访存、向量化、调 block |
+| 占用率低、stall long scoreboard | Nsight Compute | achieved occupancy、stall reasons | 增并行、预取、减寄存器或共享内存 |
+| 每步多次 `cudaMalloc` | Nsight Systems | malloc/free 次数与耗时 | caching allocator、预分配、CUDA Graph |
+| 稳态出现 H2D/D2H | Nsight Systems | memcpy 字节与频率 | pinned memory、异步、去掉同步 |
+| 内核很多但每个很短 | Nsight Systems | kernel 时长中位数 | 融合、CUDA Graph、避免动态 shape 重编译 |
+| 单核 CPU 100% | py-spy | Python 调用栈与线程占用 | tokenizer 异步或并行、调度线程卸载 |
+
+## Aurora 的 12 ms decode 步
+
+Aurora 的 Atlas-8B 在 batch 8、上下文 2048 时，一个 decode 步实测 12 ms，吞吐只有每步 8 token，即约 667 tok/s；但按权重 16 GB 加 8 条序列的 KV（每条 256 MiB，共 2 GiB）计算，H100 3.35 TB/s 的理想带宽下界约 5.4 ms。用 nsys 把这一步切开：
+
+| 组成 | 优化前 | 优化后 |
+| --- | ---: | ---: |
+| kernel 执行（GEMM、attention、norm 等） | 7.6 ms | 7.6 ms |
+| 内核间 launch gap | 2.4 ms | 0.3 ms |
+| 每步 `cudaMalloc`/`cudaFree` | 1.2 ms | 0.0 ms |
+| 同步与 Host 等待 | 0.8 ms | 0.1 ms |
+| 步长合计 | 12.0 ms | 8.0 ms |
+| 吞吐（8 token/步） | 约 667 tok/s | 1,000 tok/s |
+
+原因有三个，且都不在 kernel 内部：tokenizer 与调度线程占满了一个 CPU 核，拖慢内核发射；每步为临时张量做多次 `cudaMalloc`，分配器同步抽走了时间；主线程在关键路径上调用同步接口等结果。处理方式是给 decode 步做 CUDA Graph 捕获、换用内存池预分配、把 tokenizer 移出关键路径并去掉不必要的同步。kernel 时间一毫秒没变，端到端步长却从 12 ms 降到 8 ms，吞吐提高 50%。
+
+这里也能看到 Roofline 的影子：7.6 ms 的 kernel 执行离 5.4 ms 的带宽下界还有约 41% 的差距，这部分才需要进入内核实现与硬件特性的世界；而在 12 ms 里占 4.4 ms 的空隙，属于 Host 与运行时，是 CUDA Graph 和工程代码能直接拿回来的。先修哪一块，取决于它在时间线里的占比，而不是它听起来是否底层。
+
+## 只改一个因素的剖析实验
+
+剖析实验和基准实验一样，必须先固定基线：固定 batch、固定输入输出长度、预热足够步数、采集多次、取中位数。然后在时间线上定位最大的一块，每次只改一个因素：
+
+| 实验 | 单变量 | 预测 | 观察 | 结论 |
+| --- | --- | --- | --- | --- |
+| CUDA Graph | 捕获 decode 步 | launch gap 2.4 降到 0.3 ms | 步长降到约 8 ms | 采纳 |
+| 预分配缓冲 | 换用内存池 | malloc 次数降为 0 | 再降约 1 ms | 采纳 |
+| 异步 tokenizer | 移出关键路径 | CPU 单核占用降到一半 | 部分改善 | 采纳 |
+| 去掉同步 | 删除 `.item()` 等调用 | Host 等待下降 | 视代码而定 | 逐项验证 |
+
+如果只能改两个因素又必须归因，就做析因矩阵而不是串行试错；如果改动后步长没有变化，先检查这个 kernel 在总时间里占多少，避免为一个只占 2% 的算子做两天优化。判断优先级仍用前面那条规则：潜在收益乘以受影响的时间占比，再除以实现成本。
+
+<Warning title="剖析的四个误区">
+1. **只看 kernel 时间**：时间线里的 launch gap、同步、分配与 memcpy 同样算端到端时间；本例中它们占了 12 ms 里的 4.4 ms，比任何单个 kernel 都大。
+2. **把 profiling 当免费观察**：ncu 的重放、clock control 与指标采集都会改变缓存、占用率与频率；剖析要短跑、多次、取中位数，并记录使用的工具版本。
+3. **一次采样下结论**：GPU 频率、功耗与后台任务会带来漂移；至少重复三次，并用前面的基准页的配对与区间方法确认差异。
+4. **把吞吐问题都归到 kernel**：tokenizer、调度、日志、metrics 导出和 Python 的 GIL 都可能占满 Host 线程；先看 nsys 与 py-spy，再决定是否进入 ncu。
+</Warning>
+
+到这里，第 2 篇把负载、SLO、排队、两阶段计算、显存账本、Roofline、基准、trace 与剖析连成了一条线：先算上界，再量分布，再追到请求，再钻进内核。下一步进入第 3 篇的硬件与内核：为什么一个带宽受限的 GEMV 只能跑到 35% 的 HBM 带宽，BF16、FP8、FP4 如何改变拐点，Attention、GEMM 与 MoE 内核怎样组织，CUDA Graph 又如何把 Host 的开销压下去。带着 7.6 ms 与 5.4 ms 这个差距去读，硬件篇的每个概念都会落到具体的时间上。
+
+<Reflection>
+1. 在 nsys 时间线上看到两个 kernel 之间有 2 ms 空隙，你会用哪三个信号区分“CPU 不够快”“launch 太多”和“GPU 在等同步”？
+2. ncu 报告某 kernel 的 DRAM 吞吐 35%、occupancy 20%、stall 主要是 long scoreboard，你的下一步实验是什么？为什么不能直接调大 block？
+3. 为什么在 12 ms 的步长里，先修 4.4 ms 的 Host 空隙通常比追 7.6 ms 的 kernel 更快见效？什么情况下结论会反过来？
+</Reflection>
+
+<Exercise title="为一个 decode 步做时间分解与单变量实验" level="高级" time="50 分钟">
+在单卡 H100 上运行 Atlas-8B，固定 batch 8、上下文 2048、输出 64 token。给定时长数据：一个 decode 步 12 ms，其中 kernel 合计 7.6 ms、launch gap 2.4 ms、每步 cudaMalloc 1.2 ms、同步 0.8 ms。
+1. 计算理想带宽下界（权重 16 GB + 8 条 2K 上下文 KV，H100 3.35 TB/s），并与 7.6 ms 的 kernel 时间比较；
+2. 用 nsys 的视图设计一次采集，列出你会打开的 trace 项与 NVTX 区间；
+3. 按“只改一个因素”设计 CUDA Graph、内存池、异步 tokenizer 三组实验，写出预测与判定标准；
+4. 用 ncu 采集 GEMM 与 attention 各一个内核，记录 SM%、DRAM%、occupancy 与主要 stall，并给出下一步；
+5. 估算修复 launch gap 与分配之后的理论步长与吞吐提升，说明剩余差距应交给内核、精度还是调度。
+</Exercise>
+
+<FurtherReading>
+- [性能剖析、基准与能耗](topic:sys.hw.measure)：nsys、ncu、MFU 与基准口径。
+- [GPU 编程与算子](topic:sys.hw.kernels)：内核、占用率与访存优化。
+- [NVIDIA Nsight Systems](https://developer.nvidia.com/nsight-systems)
+- [NVIDIA Nsight Compute](https://developer.nvidia.com/nsight-compute)
+</FurtherReading>

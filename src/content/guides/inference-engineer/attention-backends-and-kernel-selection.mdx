@@ -1,0 +1,128 @@
+---
+title: Attention 后端与内核选择
+summary: Attention 后端并非越新越好：FlashAttention、FlashInfer、paged/ragged 内核、厂商库各有形状与功能覆盖，错误回退会把优化悄悄抵消。
+updated: 2026-12-31
+atoms:
+  - sys.hw.kernels
+  - sys.inf.engine
+  - sys.hw.compilers
+  - core.arch.efficient
+outcomes:
+  - 列出影响后端选择的形状、掩码、KV 布局与精度因素
+  - 设计后端兼容性矩阵并检测运行时慢路径回退
+  - 在长上下文、投机树与量化 KV 下验证后端正确性与性能
+---
+
+<Insight>
+Attention 后端没有“最新即最好”：FlashAttention、FlashInfer、paged/ragged 内核与厂商库各自覆盖不同的形状、掩码、KV 布局和精度组合。正确做法是先列功能需求，再对照所装版本的兼容性矩阵，最后用真实形状基准验证；运行时的慢路径回退必须被当成可观测的故障，而不是配置里的一个名字。
+</Insight>
+
+## 一次“升级后端后 P99 变差”的复盘
+
+Aurora 升级推理引擎后，Atlas-8B 在固定输入 2048、batch 8 的基准里 TPOT 略有改善，线上 P99 却变差了。排查发现：新版本默认后端支持 causal、GQA 与 paged KV，但线上同时开启了投机解码，验证阶段需要树形掩码；该组合没有专用内核，引擎静默回退到通用实现，把一棵验证树拆成多次调用。基准没有覆盖树掩码，所以没暴露。另一个隐患是 chunked prefill：变长片段进入同一个 batch 时需要 ragged/变长内核，若后端不做变长处理，就会按最长片段填充，短请求白白多算。
+
+这两个例子指向同一个结论：选型不是选“后端名字”，而是选“后端版本 × 功能组合 × 形状分布”。
+
+## 能力矩阵：先列需求，再看后端
+
+| 维度 | 需要问的问题 | 不满足时的后果 |
+| --- | --- | --- |
+| 头配置 | MHA、GQA、MQA 还是 MLA？head dim 是 64、80、96、128 还是 256？头数是否特殊？ | 回退到通用内核，或要重排 KV、复制头 |
+| 掩码 | causal、双向、sliding window、ALiBi、RoPE 位置、树掩码、块稀疏？ | 树验证拆成多次调用；窗口外仍计算，浪费算力 |
+| KV 布局 | 连续、paged 块表、ragged、FP8/INT8/FP4 KV、前缀共享？块大小多少？ | 逐块 gather 或反量化落在慢路径 |
+| batch 形态 | prefill 变长、decode 定长、混合 batch、chunked prefill、投机树？ | 填充浪费、调度退化、尾延迟抖动 |
+| 精度 | BF16/FP16、FP8 权重与激活、FP8 KV、FP32 累加？ | 精度回退，或输出误差超门禁 |
+| 硬件代际 | Ampere、Hopper、Blackwell？是否依赖 TMA、WGMMA、TMEM？ | 编译失败，或走未优化的 fallback |
+| 附加输出 | 返回 log-sum-exp、注意力 sinks、logits softcap？ | 前缀缓存无法复用，或需要额外 kernel |
+
+这些维度要一起看。比如“GQA + paged KV + FP8 KV + 变长 prefill”的每个单项都可能被支持，组合起来却可能只有一条慢路径；因此兼容性矩阵的粒度必须是组合，而不是单点。
+
+| 后端家族 | 设计侧重点 | 适合的场景 | 主要约束 |
+| --- | --- | --- | --- |
+| FlashAttention 系列 | IO 感知的稠密注意力分块，FA3/FA4 面向 Hopper/Blackwell 的异步与低精度 | 固定形状的 prefill、训练与常规推理 | 新掩码、量化 KV 与特殊布局的覆盖随版本变化 |
+| FlashInfer | 面向推理服务的可组合注意力模板，强调 paged KV、ragged batch 与可定制调度 | 需要分页 KV、变长 batch 的服务引擎 | 具体组合的支持与性能依版本而异，需查源码与测试 |
+| Triton 自写内核 | 形状与掩码定制最灵活，tile、流水与归约可调 | 新掩码、实验特性、特殊 head dim | 性能依赖调优，维护成本高，易在形状变化时退化 |
+| 厂商专用内核（如 TensorRT-LLM） | 与引擎和模型编译深度结合，针对固定形状做特化 | 模型与硬件组合稳定、追求极限吞吐 | 定制性与可移植性弱，新模型需要等待支持 |
+| 框架内置后端 | 与调度器、KV 管理器集成，升级方便 | 快速上线、常规模型 | 功能覆盖保守，遇到新特性常回退 |
+
+表中是方向性对比，不是某一版本的准确清单；具体支持必须以所装版本的文档、测试与实测为准。例如 vLLM 与 SGLang 都提供多种 attention 后端切换（FlashAttention、FlashInfer、Triton 等，具体组合随版本变化），TensorRT-LLM 则使用与引擎绑定的专用内核；切换后必须重新跑兼容性矩阵。
+
+## 选择流程与回退检测
+
+```mermaid
+flowchart LR
+  A["固定模型形状与精度"] --> B["列出功能需求：掩码、KV、batch 形态"]
+  B --> C{"候选后端在该版本支持？"}
+  C -- 否 --> X["换后端或补内核"]
+  C -- 是 --> D["数值正确性测试：边界位置与形状"]
+  D -- 否 --> X
+  D -- 是 --> E["真实长度分布下的微基准与端到端基准"]
+  E -- 否 --> X
+  E -- 是 --> F["灰度并持续监控回退计数"]
+```
+
+选型顺序可以概括为四步：模型形状（头数、head dim、层数）→ 功能需求（掩码、KV 布局、量化、投机）→ 所装版本的可用内核 → 在真实形状与并发上的基准。前两步决定“能不能用”，后两步决定“值不值得用”。
+
+回退检测不能只相信配置项。引擎可能因为一个未满足的条件悄悄换用通用内核，配置里仍写着期望的后端名。可用的信号包括：启动时与运行时的警告日志、每个后端调用次数或回退次数的指标、profiler 里的内核名称，以及黄金用例的性能回归。下面是一段伪代码，用来在每个配置变更后验证实际命中的内核：
+
+```python
+# 伪代码：用黄金用例检查是否发生了静默回退
+def assert_expected_backend(engine, cases, expected_matcher):
+    for case in cases:
+        engine.run(case)
+        trace = engine.last_kernel_trace()   # 来自引擎日志、trace 或 profiler
+        attn = [k for k in trace if k.op == "attention"]
+        if not attn:
+            raise AssertionError(f"{case.name}: no attention kernel")
+        if not any(expected_matcher(k) for k in attn):
+            raise AssertionError(f"{case.name}: fallback kernel {attn[0].name}")
+```
+
+黄金用例至少覆盖：短 prefill（如 1、128、1024 token）、长 prefill（2K、32K）、decode batch 1/8/32、非整除的序列长度、树形验证、FP8 KV，以及每种掩码的边界位置。任何一项命中回退，都应视为配置失败；把回退计数作为监控指标，在发布后也能及时发现版本升级或路由变化带来的退化。
+
+## 形状尾部：那些基准里看不见的成本
+
+即使后端支持同一功能，不同序列长度下的分块浪费也不同。以 128×128 的因果注意力 tile 为例，若 $S$ 是 128 的整数倍，块数 $n=S/128$，计算的对数约为 $128^2\cdot n(n+1)/2$，而精确的因果对数只有 $S(S+1)/2$：
+
+| 序列长度 $S$ | 块数 $n$ | 计算对数（tile 近似） | 精确因果对数 | 额外计算占比 |
+| ---: | ---: | ---: | ---: | ---: |
+| 128 | 1 | 16,384 | 8,256 | 98.4% |
+| 1024 | 8 | 589,824 | 524,800 | 12.4% |
+| 2048 | 16 | 2,228,224 | 2,097,152 | 6.25% |
+| 4096 | 32 | 8,650,752 | 8,390,656 | 3.10% |
+
+（按 128×128 tile 的示意算例；实际内核可能用更小的对角块或跳过部分块。）序列越短，对角块的浪费占比越高；单 token 的首步或 chunked prefill 的小片段若也走大 tile，浪费会被放大到两个数量级。因此后端选择必须覆盖短序列与小 batch，而不能只看 4K/8K 的漂亮曲线。
+
+## 长上下文、投机与量化 KV 的验证
+
+- **长上下文**：在 32K 与 128K 下确认没有静默截断，检查 sliding window 的边界与块表跨块访问；记录显存峰值、TPOT 与 attention 内核时间。
+- **投机树**：用一棵包含多条分支的验证树对比逐分支 eager 结果，检查掩码是否正确、接受长度是否符合预期、树大小不同时是否触发回退。
+- **量化 KV**：与 BF16 KV 对比 logits 的最大误差、相对误差与 top-k 一致率；确认反量化路径在 kernel 内完成，而不是每次读 KV 都落一次额外 kernel；检查缩放因子布局与块大小对齐。
+- **正确性回归**：至少覆盖非对齐 head dim、非整除序列长度、$S=1$、最大上下文、空 batch 或单请求；对每个后端组合保留 golden logits 与 golden 时延。
+
+<Warning title="关于后端的三个常见误判">
+1. **“新后端一定更快”**：新版本可能针对新硬件或新形状优化，在旧卡、短序列或小 batch 上反而更慢；必须以你的形状分布复测。
+2. **只看配置项，不追踪实际内核**：静默回退会让配置看起来完全正确；没有内核级追踪与回退计数，性能退化会被归因到“模型变慢了”。
+3. **忽略首 token、尾部和 batch 变化**：基准固定 2K 输入与 batch 8，线上却大量出现 1-token chunk、32K 长文本与变长 prefill；这些角落决定 P99。
+</Warning>
+
+<Reflection>
+1. 为什么“GQA + paged KV + FP8 KV + ragged prefill”要作为一个组合去验证，而不要拆成四项单独打勾？
+2. 若一个后端在 $S=4096$ 时快 20%，在 $S=128$ 时慢 50%，而线上 60% 的 prefill 片段短于 256 token，你会怎么选？
+3. 除了日志和 profiler，你还能用哪些运行时指标发现静默回退？请给出 3 个可落地的信号。
+</Reflection>
+
+<Exercise title="为 Atlas-8B 建一张注意力后端兼容性矩阵" level="中级" time="50 分钟">
+选你手边的两个注意力后端（可以是 FlashAttention、FlashInfer、Triton 或框架内置）：
+1. 按文中的七个维度列出它们在你的模型与版本上的支持情况，标注证据来源（文档、测试或实测）；
+2. 设计 8 个黄金用例，覆盖短/长 prefill、decode 小/大 batch、非整除长度、树掩码与量化 KV；
+3. 用伪代码式的检查流程验证每个用例是否命中预期内核，并记录回退信号；
+4. 对至少一个不支持的组合，写出回退路径与修复优先级。
+</Exercise>
+
+<FurtherReading>
+- [GPU 编程与算子](topic:sys.hw.kernels)
+- [FlashInfer: Efficient and Customizable Attention Engine for LLM Inference Serving](https://arxiv.org/abs/2501.01005)
+- [FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision](https://arxiv.org/abs/2407.08608)
+- [vLLM documentation](https://docs.vllm.ai/en/latest/)
+</FurtherReading>

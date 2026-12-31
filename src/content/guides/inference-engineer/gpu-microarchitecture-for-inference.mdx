@@ -1,0 +1,100 @@
+---
+title: GPU 微架构与推理执行
+summary: 推理内核的表现由 SM、寄存器、共享内存、HBM、Tensor Core 与异步执行共同决定；理解硬件资源账本才能判断一个内核能否被隐藏延迟、跑满带宽。
+updated: 2026-12-31
+atoms:
+  - sys.hw.gpu
+  - sys.hw.precision
+  - sys.hw.accelerators
+outcomes:
+  - 解释 SM/occupancy、寄存器与共享内存如何限制 kernel
+  - 用 HBM 带宽与在途请求估算访存延迟隐藏需求
+  - 判断某推理形状是否适合 Tensor Core 与异步拷贝
+---
+
+<Insight>
+推理内核的行为可以用三本账解释：每个 SM 能驻留多少 warp（寄存器与共享内存决定）、每字节 HBM 要配多少在途请求（带宽乘延迟决定）、每个矩阵形状能填满多少 Tensor Core 行（对齐决定）。任何一项算不出来，“这个 kernel 慢了”就只能靠猜。
+</Insight>
+
+## 一个只有 32 个 block 的 decode 内核
+
+Atlas-8B 在 H100 上做 decode，常见实现让一个 warp 负责一个查询头：32 个查询头就是 32 个 block。H100 SXM 有 132 个 SM，这一拍只用上 32 个，约占 24%。每个 block 只有 1 个 warp，而每个 SM 最多可驻留 64 个 warp，占用率不到 2%。这时即便每个 warp 的访存都完美合并，也凑不出足够的在途请求去填满 3.35 TB/s 的 HBM 带宽。问题不是“warp 写得差”，而是 grid 太小、并行度不够。
+
+把多个头放进同一个 block 能提高每 SM 的 warp 数，但 block 总数仍然只有 32 个；要铺满 SM，要么沿 KV 序列切分（split-KV，见 decode attention 一篇），要么扩大 batch，让 grid 随 batch 增长。
+
+```mermaid
+flowchart TD
+  H["HBM：80 GB，3.35 TB/s"] --> L2["L2 缓存"]
+  L2 --> SM["SM：最多 64 warp、65,536 个寄存器、228 KB 共享内存与 L1"]
+  SM --> RF["寄存器文件：线程私有"]
+  SM --> SH["共享内存：block 内复用"]
+  SM --> TC["Tensor Core：warp 级矩阵乘"]
+  TC --> OUT["写回 HBM"]
+```
+
+## 资源账本：什么限制了驻留 warp 数
+
+H100 每个 SM 有 4 个 warp 调度器、65,536 个 32 位寄存器、最多 228 KB 共享内存与 L1，最多驻留 64 个 warp（2,048 线程）。一个 block 的线程数 $T$、每线程寄存器数 $r$ 和共享内存 $s$ 会同时约束：
+
+$$\text{blocks/SM} = \min\left(\left\lfloor \frac{65536}{T\cdot r}\right\rfloor,\ \frac{64}{T/32},\ \left\lfloor \frac{\text{SMEM}_{\text{SM}}}{s}\right\rfloor\right)$$
+
+若一个 block 用 256 线程、每线程 64 个寄存器，则寄存器允许 $65536/(256\times64)=4$ 个 block，即 32 个 warp，理论占用率 50%；若每线程涨到 128 个寄存器，则只剩 2 个 block、16 个 warp（25%）。共享内存给出同样的上限：每 block 用 64 KB 时，228 KB 只够 3 个 block。decode attention 常为了缓存 K/V 块用掉大量共享内存，结果占用率被压在 10%–25%，属于典型的低占用率内核。
+
+寄存器账还有一个更隐蔽的失败模式：编译器把放不下的变量溢出到 local memory，而 local memory 落在 L2 与 HBM 上。代码仍能运行，寄存器数字看起来也正常，但每次溢出读写都变成几十上百字节的额外访存。对逐元素与归约内核，这类溢出往往比占用率本身更伤；排查时先看每线程寄存器数与 local memory 流量，再看 block 大小是否合理。
+
+## HBM 在途字节：延迟隐藏的硬需求
+
+带宽不是“接口速率”，而是“每单位时间有多少字节在搬运”。要让流水线不断流，必须有足够的字节在途。按 Little 定律：
+
+$$B_{\text{in-flight}} \approx BW \times L_{\text{mem}}$$
+
+取 $BW=3.35\ \text{TB/s}$、HBM 延迟 $L_{\text{mem}}\approx 500\ \text{ns}$（示意），需要 $3.35\times10^{12}\times500\times10^{-9}\approx 1.7\ \text{MB}$ 在途。分摊到 132 个 SM 约 12.6 KB/SM。一次合并的 warp 读取 128 B，于是每 SM 需要约 $12.6\ \text{KB}/128\ \text{B}\approx 100$ 个在途的 128 B 请求。一个 warp 同一时刻通常只有 1–2 个未完成的长延迟 load，因此需要几十个常驻 warp，或者让每个 warp 一次发出多个独立 load（提高指令级并行），再配合足够大的 block 数。这解释了低占用率内核为什么带宽上不去，也解释了大 tile、多级流水为何能反哺带宽。
+
+<Warning title="标称 TFLOPS 不能直接用来算小形状">
+H100 的 989 TFLOP/s 是 BF16 稠密、大矩阵、理想时钟下的标称上界。Tensor Core 的指令形状对 $M/N/K$ 有对齐要求（Hopper 的 WGMMA 以 64 行、16 列等粒度工作），decode 的 $M=1$ 会把大部分行槽位浪费掉；FP8 的标称吞吐又是 BF16 的两倍，不能与 BF16 横比。小形状、异常 head 维（如 96、192）、非 128 对齐的 $K$ 都可能掉进慢路径。看到“kernel 只跑了峰值的 30%”时，先判断分母是不是那个根本用不上的峰值。
+</Warning>
+
+## Tensor Core 与异步流水：形状对了才算力
+
+Tensor Core 做的是 warp 级或 warpgroup 级的小矩阵乘加，要求数据先以正确的 tile 布局从 HBM 经共享内存进入寄存器片段。H100 引入 TMA（Tensor Memory Accelerator，张量内存加速器）作为独立异步引擎搬运多维张量，并用 mbarrier 做流水同步；WGMMA 让 warpgroup 异步发射矩阵乘，计算与搬运可以重叠。对推理的影响是：prefill 的 GEMM 和 attention 很容易排成三级以上流水，接近算力上限；decode 的单步矩阵是窄矩阵，tile 的 $M$ 维填不满，TMA 搬来的数据大多只参与一次计算，吞吐由带宽而非 Tensor Core 决定。
+
+把 HBM、TMA、共享内存与 Tensor Core 的分工记住，就能判断一个形状“有没有资格”谈算力峰值：先看 $M$、$N$、$K$ 是否对齐，再看每个 tile 的复用是否足以让 HBM 字节被摊薄。
+
+| 硬件（公开标称） | 显存 | HBM 带宽 | BF16 稠密峰值 | 拐点 $I^*=P/BW$ |
+| --- | ---: | ---: | ---: | ---: |
+| H100 SXM 80GB | 80 GB | 3.35 TB/s | 989 TFLOP/s | 约 295 FLOP/B |
+| H200 SXM | 141 GB | 4.8 TB/s | 989 TFLOP/s | 约 206 FLOP/B |
+| B200 | 192 GB | 8 TB/s | 约 2.25 PFLOP/s | 约 281 FLOP/B |
+
+表中数值均为公开标称上界，实际可达取决于形状、精度、稀疏口径、时钟与散热；B200 的代际差异主要在更大显存与 FP4 能力，不能把 FP4 峰值当成 BF16 的加速比。H100 的 295 FLOP/B 是全书常用的拐点：Atlas-8B 的 decode 只有约 1 FLOP/B，离它差两个数量级。
+
+## 算一笔账：Atlas-8B 的 decode 到底在等什么
+
+Atlas-8B 的 BF16 权重约 16 GB。batch 1 每生成一个 token，要把 16 GB 权重从 HBM 读一遍，FLOPs 约 $2N=16$ GFLOP。于是
+
+$$I \approx \frac{2N\ \text{FLOP}}{2N\ \text{bytes}} \approx 1\ \text{FLOP/B}$$
+
+$$t_{\text{mem}} \approx \frac{16\ \text{GB}}{3.35\ \text{TB/s}} \approx 4.8\ \text{ms}, \qquad t_{\text{compute}} \approx \frac{16\ \text{GFLOP}}{989\ \text{TFLOP/s}} \approx 16\ \mu\text{s}$$
+
+4.8 ms 与 16 µs 的差距说明了全部：decode 的每一拍几乎都在等 HBM。batch 增大时，权重读取被分摊，FLOPs 变为 $2NB$，但 KV 读取也随批次与序列长度增长；这笔账在 decode attention 一篇里展开。当前能做的判断是：任何号称能加速 decode 的手段，都要先回答它减少了多少 HBM 字节，或者把多少工作移出了关键路径。
+
+<Reflection>
+1. 一个 block 用 128 线程、每线程 96 个寄存器、共享内存 48 KB，在 H100 上每 SM 能驻留几个 block、多少 warp？限制来自哪一项？
+2. 若 HBM 延迟从 500 ns 降到 350 ns，所需在途字节变成多少？这对 warp 数要求意味着什么？
+3. 为什么 decode 的 GEMM 用 Tensor Core 也未必快？请用 $M$、对齐与算术强度三个词回答。
+</Reflection>
+
+<Exercise title="给一个 decode attention 内核做资源账本" level="中级" time="40 分钟">
+用 Atlas-8B 的配置（32 层、32 Q heads、8 KV heads、head dim 128、序列长度 4096、BF16 KV、H100）：
+1. 计算每 token 的 KV 字节与每请求的 KV 总字节；
+2. 假设 warp-per-head 得到 32 个 block，估算 SM 利用率；若把 KV 沿序列切成 4 段，block 数变成多少？
+3. 用 Little 定律估算该内核跑满 3.35 TB/s 所需的在途字节；给一个合理的每 SM warp 数与每 warp 在途 load 数的组合；
+4. 写出你会用 Nsight Compute 观察的 3 个指标，并说明如何判断“带宽没跑满是因为占用率还是访问模式”。
+</Exercise>
+
+<FurtherReading>
+- [GPU 架构与性能模型](topic:sys.hw.gpu)
+- [GPU 编程与算子](topic:sys.hw.kernels)
+- [NVIDIA Hopper Architecture In-Depth](https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/)
+- [NVIDIA Hopper Tuning Guide](https://docs.nvidia.com/cuda/hopper-tuning-guide/index.html)
+</FurtherReading>

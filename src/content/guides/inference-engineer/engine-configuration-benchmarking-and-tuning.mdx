@@ -1,0 +1,128 @@
+---
+title: 引擎配置、压测与调优顺序
+summary: 引擎调优不是同时改十个参数，而是按“正确性→容量→调度→内核→量化→分布式”的顺序，一次只动一个变量，并让每次变更都通过 SLO 与质量门禁。
+updated: 2026-12-31
+atoms:
+  - sys.inf.engine
+  - sys.inf.batching
+  - sys.inf.serving
+  - sys.hw.measure
+outcomes:
+  - 为一份引擎配置建立基线、变更记录与回滚点
+  - 按收益/风险排序调优步骤并设计单变量实验
+  - 用真实/合成 trace 做开环压测与容量回归
+---
+
+<Insight>
+引擎调优的难点不是不知道参数，而是参数彼此耦合、指标互相拉扯：提高并发能抬吞吐却恶化 TPOT，开 chunked prefill 能稳住 TBT 却拉长 TTFT，开 prefix caching 能省算力却占用 KV。可靠的做法是先 profile 找当前瓶颈，再按“正确性 → 容量 → 调度 → 内核 → 量化 → 分布式”的顺序推进，一次只改一个变量，每步都用固定的负载与质量门禁验收，并保留可回滚的基线。
+</Insight>
+
+## 先把旋钮和它们的作用写清楚
+
+| 旋钮 | 主要影响 | 与谁耦合 | 调过头的风险 | 先看什么 |
+| --- | --- | --- | --- | --- |
+| `max_num_seqs` | 并发序列数、批大小 | KV 块数、token 预算 | 抢占率升高、TPOT 抖动 | KV 利用率、抢占次数 |
+| `max_num_batched_tokens` | 每步 prefill+decode 总量、步时间 | chunked prefill、激活显存 | TBT 尖刺、激活峰值 OOM | 每步 token、TBT P99 |
+| chunked prefill | TBT 平滑度、TTFT | token 预算、注意力内核 | 小矩阵效率低、TTFT 变长 | TBT、TTFT、内核效率 |
+| prefix caching | 共享前缀的 TTFT 与 KV 复用 | 缓存容量、版本键 | 缓存污染、版本串扰 | 命中率、KV 占用 |
+| `gpu_memory_utilization` | KV 池大小 | 激活/图/通信余量 | OOM、碎片 | 启动日志、块数 |
+| CUDA graph | 内核启动开销、小批 TPOT | 批桶、动态形状 | 未覆盖形状回退 eager | 捕获命中、回退路径 |
+| speculative decoding | 高接受率下的 TPOT | 草稿模型、结构化 mask、批 | 低接受率时白算算力 | 接受长度、TPOT |
+| 量化 | 显存与带宽、吞吐 | 内核与精度 | 质量回退、慢速回退 | 质量回归、内核路径 |
+| TP/PP/EP/PD | 容量、延迟隔离与扩展 | 通信、KV 传输 | 通信成为瓶颈、复杂度上升 | 扩展效率、传输延迟 |
+
+参数名与默认值随引擎版本变化，上表描述的是**机制**。拿到新版本时，先读 release notes 与参数文档，再在目标硬件上验证，不要把任何一版的默认值当永恒事实。
+
+## 调优顺序：先低风险，后高风险
+
+```mermaid
+flowchart LR
+    A[正确性 / 质量基线] --> B[容量：KV 与并发]
+    B --> C[调度：批、chunk、前缀]
+    C --> D[内核：后端、图捕获]
+    D --> E[量化：精度与质量门禁]
+    E --> F[分布式：TP/PP/EP/PD]
+    F --> G[峰值开环、灰度与回归]
+```
+
+这个顺序按“可逆性与风险”排：质量基线和容量是地基；调度参数改起来便宜、见效快；内核与图捕获收益大但依赖形状；量化会动输出分布，必须有质量门禁；分布式最重，通信与部署形态都会变。每一轮只改一个变量，记录配置 diff、指标变化与结论；没达标就回滚，而不是叠加下一个变更去“救”。
+
+Profile 要先于调参。把请求时间拆成排队、tokenize、prefill、decode、采样与流式，观察 GPU 利用率、KV 使用率、抢占次数、队列长度与每步 token 数：排队/CPU 占大头时调 batch 没用，应先扩副本或改前端；decode 步长且 GPU 打不满时再看内核与图捕获；KV 满导致抢占时先解决容量与长度分布。
+
+## 算例：Aurora 的一轮单变量调参
+
+SLO：P95 TTFT ≤ 800 ms、P95 TPOT ≤ 50 ms。基线 `max_num_seqs=32`、token 预算 8192、未开 chunked prefill 与 prefix caching，按吞吐与 SLO 达成率定义 goodput（满足两条 SLO 的请求数/分钟）：
+
+| 轮次 | 单变量变更 | TTFT P95 | TPOT P95 | 吞吐（req/min） | goodput（req/min） | 结论 |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| 基线 | 默认调度配置 | 780 ms | 56 ms | 1,050 | 819（78%） | TPOT 违约 |
+| R1 | `max_num_seqs` 32→24 | 760 ms | 50 ms | 1,000 | 850（85%） | 保留，先止血 |
+| R2 | 开 chunked prefill，预算 2048 | 830 ms | 42 ms | 1,050 | 924（88%） | TPOT 达标，TTFT 超线，待 R3 |
+| R3 | 开 prefix caching（命中率 62%） | 610 ms | 41 ms | 1,080 | 994（92%） | 保留，goodput +21% |
+| R4 | 开 CUDA graph | 605 ms | 38 ms | 1,120 | 1,042（93%） | 保留，goodput +27% |
+| R5 | 开投机解码（接受长度 1.6） | 600 ms | 44 ms | 1,090 | 1,014（93%） | TPOT 变差、KV 升，回滚 |
+| R6 | FP8 权重量化 | 560 ms | 29 ms | 1,350 | 1,256（93%） | 质量门禁通过后保留 |
+
+每轮同时记录 P50/P99、KV 使用率与错误率（上表为简洁只列关键列，各轮错误率均低于 0.1%）。R2 的 TTFT 超线说明 chunked prefill 的取舍必须和前缀复用或容量调整一起看；但表里每行只改一个变量，所以归因清楚。R5 的接受长度不高时，投机解码增加的计算与 KV 没有换来 TPOT 收益，及时回滚。goodput 比“吞吐”更能反映真实产出：R3 吞吐只涨 3%，goodput 却涨 21%，因为更多请求同时满足两条 SLO。
+
+## 压测：开环、真实 trace 与容量回归
+
+<Compare caption="闭环压测与开环压测">
+<CompareSide title="闭环（closed-loop）">
+固定并发客户端，收到响应才发下一条。实现简单，但服务变慢时到达率自动下降，排队与过载被掩盖，容易高估容量。
+</CompareSide>
+<CompareSide title="开环（open-loop）">
+按 trace 的到达时间发请求，不等待响应。能暴露队列增长、尾延迟与 goodput 下降，但要有准确的请求时间戳，并避免协调遗漏（coordinated omission）低报延迟。
+</CompareSide>
+</Compare>
+
+压测至少准备三类负载：**真实 trace 回放**（保留到达时间、输入输出长度分布、共享前缀比例、取消行为）、**合成压力**（恒定到达、泊松、突发尖峰）与**长稳测试**（soak，观察内存、缓存与日志是否漂移）。固定模型、精度、tokenizer、聊天模板与评测集；先预热 5–10 分钟，再取稳态窗口，重复 3 次并报告波动。指标至少包括 TTFT/TPOT/TBT 的 P50/P95/P99、goodput、错误率、队列长度、KV 利用率、抢占次数、每步 token 数与单位 token 成本。
+
+```yaml
+benchmark:
+  trace: aurora_prod_2026q4.jsonl   # 开环回放，自带到达时间戳
+  arrival: open_loop
+  warmup_min: 5
+  duration_min: 30
+  repeats: 3
+  slo:
+    ttft_p95_ms: 800
+    tpot_p95_ms: 50
+  gates:
+    goodput_ratio_min: 0.90
+    quality_delta_max: 0.005
+    error_rate_max: 0.001
+  rollback_on:
+    - p95_regression_gt_10pct
+    - quality_gate_fail
+```
+
+容量回归应当进入 CI 或夜间任务：固定 trace 与阈值，和上一稳定版本对比，出现回退就阻断发布；上线走影子流量或小比例灰度，给每个变更保留配置快照与回滚点。这样“参数调优”才不是一次性的手工活，而是可复现、可审计的工程流程。
+
+<Warning title="调参的四个陷阱">
+1. **一次开三个优化**：同时开 prefix caching、chunked prefill 与投机解码，指标变好或变坏都说不清是谁的功劳，回滚也无法定位。
+2. **只在合成短请求上调**：短输入短输出掩盖 prefill 与 KV 压力；要用真实长度分布，至少覆盖长尾与共享前缀。
+3. **用闭环压测定容量**：闭环在过载时自动减压，看起来“稳定”；容量必须用开环 trace 验证，并看 P99 与 goodput；同时警惕只对固定评测集调参，换一批长度分布就失效。
+4. **把默认值当通用最优**：版本、硬件、模型、量化与负载都会改变最优点；任何调参结论都要带配置、版本与负载条件。
+</Warning>
+
+<Reflection>
+1. 你的服务当前瓶颈在排队、prefill、decode、KV 还是 CPU？需要哪三个指标才能判定？
+2. 为什么 goodput 可能比吞吐涨得多？举一个你的负载里“吞吐不变但 goodput 提升”的配置变化。
+3. 若一次发布同时升级了引擎版本并调了 3 个参数，出现回归时你如何归因与回滚？
+</Reflection>
+
+<Exercise title="设计一次单变量调优与容量回归" level="高级" time="60 分钟">
+选 Atlas-8B 单卡服务，SLO 为 P95 TTFT ≤ 800 ms、P95 TPOT ≤ 50 ms。
+1. 写一份基线记录：配置、版本、负载分布、指标 P50/P95/P99、goodput、KV 使用率；
+2. 按“容量→调度→内核→量化”的顺序列 5 个单变量实验，每个写明假设、预期影响、门禁与回滚条件；
+3. 设计一份开环 trace（到达时间、输入/输出长度、共享前缀比例、突发系数），说明如何避免协调遗漏；
+4. 用表格模拟 3 轮结果并计算 goodput 变化，指出哪一轮应回滚。
+</Exercise>
+
+<FurtherReading>
+- [推理引擎架构](topic:sys.inf.engine)：引擎配置、执行后端与性能路径。
+- [服务指标、调度与容量](topic:sys.inf.serving)：TTFT/TPOT、goodput 与容量模型。
+- [性能剖析、基准与能耗](topic:sys.hw.measure)：剖析、基准设计与测量口径。
+- [MLPerf Inference: Datacenter Benchmark](https://mlcommons.org/benchmarks/inference-datacenter/)
+</FurtherReading>

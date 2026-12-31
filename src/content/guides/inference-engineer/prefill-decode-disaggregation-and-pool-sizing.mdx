@@ -1,0 +1,104 @@
+---
+title: Prefill-Decode 分离与资源池配比
+summary: Prefill 与 decode 的算力/带宽/显存特征不同，共池会相互干扰；PD 分离把两阶段放到独立资源池，用 KV 传输连接，但只有负载与 SLO 匹配时收益才大于传输成本。
+updated: 2026-12-31
+atoms:
+  - sys.inf.distributed
+  - sys.inf.serving
+  - sys.inf.kv
+  - sys.hw.accelerators
+outcomes:
+  - 解释 PD 共池干扰与分离收益的来源
+  - 根据输入/输出长度比、SLO 与硬件计算 P/D 池配比
+  - 判断何时不应做 PD 分离，并估算 KV 传输成本
+---
+
+<Insight>
+prefill 是一次处理全部输入的计算密集型阶段，decode 是每步只生成一个 token、却要反复读权重与 KV 的带宽密集型阶段。共池时，长 prefill 会把 decode 的节奏拖慢，decode 的高并发又让 prefill 排队。PD 分离把两个阶段放到独立资源池、各自选择并行度与扩缩策略，用 KV 传输连接；但传输、排队与故障域是新增成本，只有输入/输出长度比或 SLO 让两池需求明显不同、且 KV 搬运能被隐藏时，收益才大于代价。
+</Insight>
+
+## 共池：两个阶段的瓶颈不同
+
+Atlas-70B 上，prefill 处理输入 $S$ 时，权重矩阵乘的 FLOPs 约为 $2NS$，算力是主瓶颈；decode 每一步只处理 1 个新 token，却要读全部权重和每条请求的历史 KV，显存带宽是主瓶颈。共池运行连续批处理时，一条 4K 输入请求的 prefill 可能占住 GPU 数百毫秒，正在 decode 的请求被迫等待，TPOT 出现尖峰；反过来，为了提高 decode 并发而抬高 batch，又会让 prefill 的批变小、TTFT 变长。chunked prefill 把 prefill 切块、与 decode 混排，能缓解但不能消除资源争抢，因为两者仍在同一批 GPU 上抢 SM 与 HBM 带宽。
+
+DistServe 用 goodput 来度量这种冲突：在 TTFT 与 TPOT 双 SLO 下，每张 GPU 每秒最多能服务多少请求。论文报告，在其评测的模型、负载与 SLO 下，分离并分别优化并行度与放置后，可服务的请求率或 SLO 收紧幅度显著优于当时的共池系统；这些数字依赖具体模型与 SLO，不应直接外推。其核心判断是：一旦两阶段的最优并行度、batch 与扩缩方向不同，共池就不是“省了传输”，而是“让两边都按对方的约束配置”。
+
+## 两池配比：用工作量算，不靠感觉
+
+设到达率 $\lambda$（req/s），平均输入 $\bar S$、平均输出 $\bar O$（token），单个 prefill 副本每秒处理 $T_P$ 个输入 token，单个 decode 副本每秒产出 $T_D$ 个输出 token，则满足平均需求所需的副本数为
+
+$$R_P=\frac{\lambda\bar S}{T_P},\qquad R_D=\frac{\lambda\bar O}{T_D}$$
+
+配比 $R_P:R_D$ 只取决于 $\bar S/\bar O$ 与副本吞吐之比。取 $\lambda=10$ req/s，一个 TP=4 的 prefill 副本 $T_P\approx10{,}000$ tok/s，一个 TP=4 的 decode 副本在 batch 64、4K 上下文下 $T_D\approx4{,}000$ tok/s（均为教学假设）。于是：
+
+| 负载 | 输入 $\bar S$ | 输出 $\bar O$ | $R_P$ | $R_D$ | 配比 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| RAG 问答 | 8000 | 150 | 8 | 0.375 | 约 20:1 |
+| 普通聊天 | 1000 | 500 | 1 | 1.25 | 约 4:5 |
+| 长文生成 | 500 | 2000 | 0.5 | 5 | 约 1:10 |
+
+同一套硬件，负载从 RAG 变成长文生成，P/D 配比就从 40:1 反转到 1:10。共池方案只能按两者叠加后的 GPU 工作总量配置，且难以在负载结构变化时把 prefill 资源挪给 decode；分离池可以各自按 $R_P$、$R_D$ 独立扩缩，代价是副本粒度。上例中 RAG 负载若按 8 条 P 副本 + 1 条 D 副本配置，D 副本只用了约 37.5% 能力，剩下的就是粒度造成的闲置；更合理的做法是给 D 池设置更小的 TP 或按需合并多个模型。
+
+## KV 传输：分离的固定过路费
+
+分离之后，P 池必须把每条请求的 KV 交给 D 池。单请求 KV 体积为
+
+$$M_{KV}=S \times k_{token}$$
+
+Atlas-70B 的 $k_{token}=320$ KiB。4K 输入即 $4096\times320\ \text{KiB}=1.25$ GiB；8K 输入是 2.5 GiB。400 Gb/s RDMA 约 50 GB/s，4K 传输约 27 ms，8K 约 54 ms；200 Gb/s 下翻倍。对 TTFT 预算 800 ms 的服务，4K 的 27 ms 约 3%，看似可以忽略；但 32K 输入就是 10 GiB、约 215 ms，叠加 P 池排队后足以改写 SLO。
+
+更隐蔽的是传输与计算的串行关系。若 D 池必须等整段 KV 到达才开始第一步 decode，传输时间就直接加到 TTFT 上；把 KV 按层切块、P 算完第 $i$ 层就发给 D，可以让传输与 prefill 计算重叠，只剩最后一层的尾部暴露。若跨池带宽不足，还有重算这条退路：以 $T_P=10{,}000$ tok/s 计，8K 重算约 0.8 s；当端到端有效带宽低于约 3.3 GB/s 时，重算反而比搬运便宜。这一盈亏平衡点在第 4 篇会展开。
+
+```mermaid
+flowchart LR
+  R[入口路由] --> P[Prefill 池<br/>TP=4 · 按 TTFT 配]
+  P -->|按层 KV 传输 · RDMA| D[Decode 池<br/>TP=4 · 按 TPOT 配]
+  P -.-> C[(KV 缓存中心)]
+  C -.-> D
+  D --> O[流式输出]
+```
+
+## 成本账：省下的是什么，多付的是什么
+
+分离不会减少单位 token 的 FLOPs，它改变的是资源能否按 SLO 配置。设每个 GPU 每小时成本为 $c$，总 GPU 数为 $G$，输出速率为 $Y$（输出 token/s），则单位输出 token 成本为
+
+$$C_{\text{out}}=\frac{cG}{Y\times3600}$$
+
+按上例峰值 $\lambda=20$ req/s、$\bar O=400$：P 池 8 条副本、D 池 2 条副本，每副本 TP=4，共 40 张 H100，$c=3$ 美元/小时，$Y=8000$ tok/s，则 $C_{\text{out}}=120/(8000\times3600)\times10^6\approx4.17$ 美元/百万输出 token（教学假设）。分离后的总成本还要加：KV 传输占用的网卡与流量、D 池入口排队、两套调度与监控、以及池间比例失配时的闲置 GPU。只有当分离带来的 goodput 提升（或更紧的 SLO 允许更高定价）能覆盖这些项时，分离才在账面上成立。
+
+## 什么时候不该分离
+
+- **QPS 低、输入短**：每个请求的 KV 只有几十到几百 MiB，传输固定开销和两套调度相对收益更大。
+- **TTFT 预算极紧且带宽有限**：KV 必须先到齐才能开始 decode；传输直接挤占本来就不多的首 token 预算。
+- **负载结构稳定、峰值不高**：共池加 chunked prefill 已经能满足双 SLO，分离只是把复杂度搬到运维。
+- **没有跨机 KV 通路或带宽不可预测**：跨可用区的网络抖动会把传输尾延迟放大成 TTFT 尖峰。
+
+一个务实的顺序是：先测量共池下 prefill 对 decode 的干扰是否真实违反 SLO；若违反，先用 chunked prefill 与调度调参；仍不够，再在同一节点 NVLink 域内拆池，最后才考虑跨机 RDMA 与缓存中心。
+
+<Warning title="PD 分离的常见误区">
+- **默认上 PD**：低负载、短上下文时，KV 传输与两套调度的成本可能超过收益；先算传输时间再决定。
+- **按平均负载配池**：P/D 配比随 $\bar S/\bar O$ 变化，峰值与低谷的配比可能差数倍；需要按峰值与分桶折算。
+- **只看吞吐不看 goodput**：分离后总吞吐涨了，但 TTFT 或 TPOT 违反 SLO 的请求变多，实际 goodput 可能下降。
+- **忽略粒度闲置**：副本有最小粒度，1.6 条副本的需求按 2 条配，闲置成本要计入单位 token 成本。
+</Warning>
+
+<Reflection>
+1. 若 $\bar S$ 从 4K 涨到 8K、$\bar O$ 不变，$R_P$ 与 $R_D$ 各变化多少倍？此时 P/D 配比应向哪边倾斜？
+2. 8K 输入的 KV 在 50 GB/s 与 5 GB/s 两种网络下分别传输多久？在哪种情况下重算更划算？
+3. 什么指标能表明“分离后的 goodput 真的提高了”，而不是仅仅总吞吐提高了？
+</Reflection>
+
+<Exercise title="为 Aurora 估算 PD 两池配置" level="中级" time="40 分钟">
+Aurora 要服务 Atlas-70B，峰值 $\lambda=20$ req/s，平均输入 4000、输出 400；单个 TP=4 副本 $T_P=10{,}000$ tok/s、$T_D=4{,}000$ tok/s；H100 按 3 美元/小时计，RDMA 有效带宽 50 GB/s。
+1. 计算峰值下 $R_P$、$R_D$ 及按副本向上取整后的 GPU 数；
+2. 计算 4K 与 32K 输入的 KV 体积与传输时间，说明是否应做按层重叠；
+3. 计算单位输出 token 成本，并与“共池 20 张卡不回退 SLO”的假设比较；
+4. 写出你会监控的三个比例指标，以及何时触发 P/D 池之间的重新配比。
+</Exercise>
+
+<FurtherReading>
+- [分布式推理与分离部署](topic:sys.inf.distributed)：TP/PP/EP、PD 分离与 KV 传输。
+- [服务指标、调度与容量](topic:sys.inf.serving)：TTFT/TPOT/goodput 与容量模型。
+- [DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving](https://arxiv.org/abs/2401.09670)
+- [Splitwise: Efficient generative LLM inference using phase splitting](https://arxiv.org/abs/2311.18677)
+</FurtherReading>

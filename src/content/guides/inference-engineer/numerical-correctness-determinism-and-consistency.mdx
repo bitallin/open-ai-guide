@@ -1,0 +1,107 @@
+---
+title: 数值正确性、确定性与一致性
+summary: 优化会改变浮点运算顺序、内核与并行划分，从而改变逐 token 输出；对质量评估、RL、Agent 重放与审计而言，“结果可复现”本身是系统能力。
+updated: 2026-12-31
+atoms:
+  - sys.hw.precision
+  - ev.res.repro
+  - sys.inf.reliability
+  - sys.inf.quant
+outcomes:
+  - 区分 bitwise 确定性、语义一致性与统计等价
+  - 解释 batch、归约顺序、内核与量化如何改变输出
+  - 设计确定性开关、容忍窗口与回归基线
+---
+
+<Insight>
+优化会改写浮点运算的顺序、批量形状与内核路径，逐 token 输出变化是常态而不是异常。要分清三件事：同配置逐位一致（bitwise 确定性）、跨 batch 或跨并行划分仍保持同一语义（一致性）、数据集上的统计等价。把它们混为一谈，要么把正常浮点差异当 bug，要么把系统性退化放过去。
+</Insight>
+
+## 同一个 prompt，为什么输出会变
+
+Atlas-8B 上固定温度 0、固定 prompt，batch 1 与 batch 32 各跑一次，前 17 个 token 相同，第 18 个开始分叉；再换到 W4A16 加投机解码，分叉点又变了。推理工程师需要解释的不是"LLM 有随机性"这句话，而是具体哪一步改了什么数。
+
+来源可以分成四层。**归约顺序**：split-K、attention 分块与 `atomicAdd` 让浮点加法以不同顺序累加，结果末位不同。**批处理与形状**：continuous batching 让每步的 batch 组成变化，GEMM 的 tile、内核选择、填充与 CUDA Graph 捕获形状随之变化。**内核与版本**：cuBLAS、FlashAttention 实现、编译器优化与 GPU 架构不同，同形状也可能选不同算法。**量化与解码路径**：per-tensor 动态 scale 随 batch 变化，反量化舍入改变 logits；投机解码的接受与否依赖 logits 比较，微小差异会改变接受路径。
+
+贪心解码并不等于逐位确定。设 top-1 与 top-2 的 logit 差为 $\Delta$，两次执行的扰动各不超过 $\varepsilon$，当 $\Delta>2\varepsilon$ 时排序不会翻转；否则可能换 token。例：logits 为 5.00 与 4.82，$\Delta=0.18$，若批量切换带来 0.10 的扰动，$2\varepsilon=0.20$ 已越过间隔，换 token 完全可能；若 $\Delta=0.01$，几乎任何内核差异都能翻转。一个 token 翻转后，后续条件分布整体改变，整段序列随之分叉。
+
+## 三个层次：逐位、语义与统计
+
+| 层次 | 定义 | 测试方法 | 典型用途 | 代价 |
+| --- | --- | --- | --- | --- |
+| bitwise 确定性 | 同输入、同配置、同硬件与并行度下，token 与 logits 完全一致 | 重复执行比对哈希、逐位比较 | 调试、审计、RL rollout 重放 | 高：固定形状、避免原子加、确定性内核 |
+| 语义一致性 | 同输入跨 batch、调度或并行划分，输出 token 一致或 logprob 在窗口内 | batch 1 与 batch N、TP1 与 TP2 对照 | 在线服务、跨副本一致性 | 中：批不变内核、固定归约顺序 |
+| 统计等价 | 数据集层面的分布与指标不劣于基线 | PPL、pass@k、置信区间、任务门禁 | 模型与量化版本发布 | 低：无运行时约束，但无法保证单条请求 |
+
+bitwise 确定性的"同配置"必须把 batch 形状、TP/EP 度、内核版本、CUDA 版本、驱动与硬件都算进去；只固定 prompt 与种子不够。语义一致性比它弱一层，但更有工程价值：同一请求不管进哪个副本、和谁拼批，结果都不变。SGLang 公开的确定性推理方案通过批不变调度与固定归约顺序实现这类一致性，服务于可复现的 RL 训练（2025 年博客与文档）；vLLM 也公开了训练—推理逐位一致的 on-policy RL 方案；SamePath 等工作则把跨 GPU 代际与厂商的确定性作为 2026 年的研究目标（预印本）。这些是条件依赖的实现，不是所有引擎的默认行为。
+
+## 设计确定性开关与容忍窗口
+
+确定性开关应按场景分层，而不是全局打开：
+
+- **审计与 RL 重放**：固定温度 0、固定种子、固定 batch 形状或批不变内核，关闭依赖原子加的 split-K，固定 CUDA Graph；记录每条请求的 token ID、逐 token logprob、模型与配置哈希。
+- **在线对话**：允许统计与语义层面的容差，但要求任务门禁与格式合法率不退化；确定性模式可配置在排障或高风险租户上。
+- **离线评估**：固定解码参数与随机种子，用配对样本比较，同时对 logprob 差分位数做监控。
+
+一个最小回归基线如下：
+
+```python
+def generate(engine, prompt, **kw):
+    return engine.generate(prompt, temperature=0.0, seed=0, **kw)
+
+a = generate(engine, prompt, deterministic=True, batch_invariant=True)
+b = generate(engine, prompt, deterministic=True, batch_invariant=True)
+assert a.token_ids == b.token_ids
+assert max(abs(x - y) for x, y in zip(a.logprobs, b.logprobs)) == 0.0
+
+# 批不变性检查：同一组 prompt 在 batch 1 与 batch 32 下的差异
+outs = {bs: engine.generate_batch(prompts, batch_size=bs, deterministic=True)
+        for bs in (1, 8, 32)}
+compare_tokens(outs[1], outs[32])       # 目标：一致率与 logprob 差分位数
+```
+
+容忍窗口要由基线定义，而不是拍脑袋。量化前后用同一批 prompt、温度 0，记录 token 一致率、logprob 差的均值与 P99、任务指标；若差异落在基线分布内且任务指标通过门禁，视为正常浮点差异；若差值系统性越界、出现 NaN/格式错误或任务指标下降，按质量回退处理。量化会引入新的差异来源：静态 weight scale 固定，但动态激活 scale 若按 batch 求 amax，就会让输出依赖 batch 组成；这类设计在一致性敏感场景应改为 per-token 或无批依赖的缩放。
+
+<Warning title="确定性与一致性的四个误判">
+1. **把任何浮点差异当 bug**：那会逼着团队关掉所有优化；先看差异是否超出基线、任务指标是否变化，再判断是不是缺陷。
+2. **温度 0 就等于确定**：贪心只去掉采样随机性；归约顺序、批形状与内核仍会让 logits 改变，近 tie 时 token 会翻转。
+3. **一次测完就放心**：内核升级、CUDA 更新、量化配置变化、batch 策略调整都会破坏一致性，回归基线要进 CI 并随版本重跑。
+4. **确定性没有代价**：固定 batch、禁用原子加与批不变内核会限制 continuous batching 与吞吐；要按场景决定是否为确定性付费。
+</Warning>
+
+## 回归基线与一致性治理
+
+一致性治理的核心是可比较的基线。建议维护一组固定 prompt（覆盖短问答、长上下文、代码、JSON 与多语言），在以下维度形成矩阵，每个版本自动重跑并归档：
+
+| 对照 | 目的 | 指标 | 处置 |
+| --- | --- | --- | --- |
+| 同配置重复 | 验证 bitwise 确定性 | token 一致率、logit 最大差 | 不一致：排查原子加、内核与图捕获 |
+| batch 1 与 batch N | 验证批不变性 | token 一致率、logprob 差 P99 | 越界：切批不变内核或限制拼批 |
+| TP1 与 TP2 | 验证并行划分一致性 | token 一致率、任务指标 | 越界：记录为部署约束 |
+| FP16 与量化版 | 区分浮点差异与质量回退 | logprob 差、任务门禁 | 任务下降：拒绝上线 |
+| 内核/版本升级 | 防止升级悄悄改变行为 | 与上版基线逐项对照 | 回归：回滚或重新校准 |
+
+一致性能力要写进上线契约：哪些场景必须 bitwise、哪些只需要语义一致、哪些只看统计等价；每种场景对应什么开关、什么容忍窗口、谁来批准例外。这样优化团队才能在大胆改内核、改量化、改调度的同时，知道哪些结果不能变。
+
+压缩与精度治理到这里结束。下一篇进入解码加速：投机解码用更小的草稿模型减少解码步数，但它同样会改变接受路径与数值一致性，正好用得上这一页的基线方法。
+
+<Reflection>
+1. 你当前的评估流程固定了 batch 形状与内核版本吗？如果量化后的 token 一致率是 97%，你会把它当正常差异还是回退？
+2. 对一个 RL 训练系统，为什么训练端与推理端的 logprob 逐位一致很重要？不一致会在哪些环节放大？
+3. 如果启用批不变内核让低负载吞吐下降 20%，你会把它设为默认、按租户开启，还是只在审计链路开启？
+</Reflection>
+
+<Exercise title="搭建一套确定性与一致性回归基线" level="高级" time="60 分钟">
+用任意开源小模型与一个推理引擎（vLLM、SGLang 或 TensorRT-LLM）：
+1. 固定 50 条覆盖短问答、长上下文、代码与 JSON 的 prompt，在温度 0、固定种子下重复跑两遍，记录 token 一致率与 logprob 最大差；
+2. 分别跑 batch 1 与 batch 32，以及可用时的不同 TP 配置，比较 token 一致率与 logprob 差的 P99；
+3. 对同一模型做一个量化版本，按"同配置、跨 batch、跨版本"三维度填写对照表；
+4. 为对话、RL 重放与审计三类场景各写一条确定性开关、容忍窗口与回滚规则。
+</Exercise>
+
+<FurtherReading>
+- [可复现性与实验管理](topic:ev.res.repro)：确定性、种子、版本控制与实验追踪。
+- [可靠性、容错与多租户](topic:sys.inf.reliability)：线上多租户与版本治理。
+- [Towards Deterministic Inference in SGLang and Reproducible RL Training](https://lmsys.org/blog/2025-09-22-sglang-deterministic/)
+- [SamePath: Full-Stack Deterministic LLM Inference Across GPU Generations and Vendors](https://arxiv.org/abs/2612.11575)
+</FurtherReading>

@@ -1,0 +1,135 @@
+---
+title: KV、权重与激活：推理显存账本
+summary: 推理显存由权重、KV Cache、激活/临时缓冲、通信与框架开销组成；KV 随 token×并发线性增长，是并发上限与成本的第一约束。
+updated: 2026-12-31
+atoms:
+  - sys.inf.kv
+  - core.arch.attention
+  - sys.hw.gpu
+  - core.arch.moe
+outcomes:
+  - 用 KV 字节公式手算最大并发与上下文上限
+  - 在 80GB 显存上拆出权重、KV、激活与碎片预算
+  - 解释 GQA/MLA、精度与张量并行如何改变账本
+---
+
+<Insight>
+推理显存有五类科目：权重、KV Cache、激活与临时缓冲、通信与框架开销、预留。KV 按 $2L H_{\text{kv}} d_h b_{\text{kv}}$ 随 token 与并发线性增长，是并发上限的第一约束；把 80GB 当成全部可用，会系统性高估并发。
+</Insight>
+
+## 五类显存科目
+
+推理进程占用的显存不是“模型参数大小”一项。把账本拆开，至少要看五类科目：
+
+| 科目 | 决定因素 | Atlas-8B 量级 | 随并发增长 |
+| --- | --- | --- | --- |
+| 权重 | 参数量 × 每元素字节 | 8B × 2 B ≈ 16 GB | 否 |
+| KV Cache | KV 公式 × 上下文 × 并发 | 128 KiB/token | 是，线性 |
+| 激活与临时缓冲 | batch token 数、序列长度、内核 workspace | 数 GB | 是 |
+| 通信 buffer | TP/EP/PP 的 all-reduce、传输与融合 | 0.5–2 GB | 部分 |
+| 框架与图 | CUDA Graph、allocator、碎片 | 1–3 GB | 部分 |
+| 预留 | 峰值波动、新请求、安全边际 | 2–4 GB | — |
+
+权重是一次性成本，请求长短不变；KV 是变动成本，每多一个 token、每多一条并发序列都要多占一份。Atlas-8B 的 KV 公式是
+
+$$\text{KV bytes}=2\times L\times H_{\text{kv}}\times d_h\times b_{\text{kv}}\times S\times B$$
+
+系数 2 表示 K 与 V 各存一份；$L$ 是层数，$H_{\text{kv}}$ 是 KV 头数，$d_h$ 是每头维度，$b_{\text{kv}}$ 是 KV 元素字节数（FP16 取 2），$S$ 是每条序列的 token 数，$B$ 是并发序列数。代入 Atlas-8B 的 $L=32$、$H_{\text{kv}}=8$、$d_h=128$：
+
+$$2\times32\times8\times128\times2=131{,}072\ \text{B}=128\ \text{KiB/token}$$
+
+4096 token 的序列正好 512 MiB，16 条并发就是 8 GiB。Atlas-70B 取 $L=80$、$H_{\text{kv}}=8$、$d_h=128$，得到 327,680 B 即 320 KiB/token，8192 token 的序列占 2.5 GiB。记住“每 1K token 占 128 MiB”这个尺子，现场估算很快。
+
+## 80GB 卡上的 Atlas-8B 预算
+
+H100 标称 80GB，但可寻址容量、系统保留、激活、CUDA Graph、通信缓冲和 allocator 碎片都要先扣掉。为便于心算，下面用 80 GiB 的工程粗账展示各项比例；80GB 标称约合 74.5 GiB，这个差额请按实际 `nvidia-smi` 读数并计入预留，不要把粗账当成可分配承诺。权重按 8B × 2 B 记作 16 GiB：
+
+| 项目 | 预算（GiB） | 说明 |
+| --- | ---: | --- |
+| BF16 权重 | 16 | 8B × 2 B |
+| 激活与工作区 | 6 | 随 batch token 与内核变化 |
+| CUDA Graph 与捕获缓冲 | 1 | 静态输入输出与图 |
+| 通信与 workspace | 1 | TP、NCCL 与临时张量 |
+| 框架、allocator 碎片与 gaps | 2 | 分配器预留与空洞 |
+| 预留 | 4 | 峰值、新请求与异常 |
+| KV 池 | 50 | 真正可分配给 KV 的部分 |
+| 合计 | 80 | |
+
+最大并发由 KV 池除以每条序列的 KV 决定：
+
+$$B_{\max}=\left\lfloor\frac{M_{\text{KV}}}{k\cdot S_{\text{eff}}}\right\rfloor$$
+
+其中 $k$ 是每 token 的 KV 字节，$S_{\text{eff}}$ 要按输入长度加预留输出（如 `max_tokens`）算，不能用平均输出。50 GiB 池、Atlas-8B 的结果：
+
+| 上下文 $S$ | 每序列 KV | 最大并发 |
+| ---: | ---: | ---: |
+| 2K | 256 MiB | 200 |
+| 4K | 512 MiB | 100（块尾与安全边际下约 97） |
+| 8K | 1 GiB | 50 |
+| 32K | 4 GiB | 12 |
+| 128K | 16 GiB | 3 |
+
+如果每条请求按 2K 输入加 300 输出预留 2,300 token，每条约 287.5 MiB，50 GiB 可以容纳约 178 条；这已经比 4K 口径的 100 条多出近八成。容量规划一定要写清用哪个 $S_{\text{eff}}$，否则同一张卡会算出相差几倍的“最大并发”。
+
+## GQA、MLA、精度与张量并行
+
+结构决定 KV 系数。把 Atlas-8B 的 32 个查询头保持不动，只改 KV 头数（MHA 为多头注意力，GQA 为分组查询注意力，MQA 为多查询注意力）：
+
+| 结构 | $H_{\text{kv}}$ | KV/token | 4K 每序列 | 相对 GQA |
+| --- | ---: | ---: | ---: | ---: |
+| MHA | 32 | 512 KiB | 2 GiB | 4× |
+| GQA（Atlas 默认） | 8 | 128 KiB | 512 MiB | 1× |
+| MQA | 1 | 16 KiB | 64 MiB | 1/8 |
+
+GQA 把 KV 头从 32 降到 8，KV 字节直接降到四分之一，而查询头的注意力计算量基本不变，所以它在 decode 上几乎是白拿的带宽与容量收益。MLA（Multi-head Latent Attention，多头潜在注意力）换了一条路：不逐头存完整的 K/V，而是存压缩后的低秩潜向量与解耦的 RoPE（旋转位置编码）键，推理时再上投影还原；DeepSeek-V2 报告它显著压缩了 KV 占用，代价是额外的投影计算与更复杂的实现。KV 量化（FP8/INT8）把 $b_{\text{kv}}$ 从 2 字节减到 1 字节，KV 字节随之减半；更低比特（如 4-bit KV）才继续往四分之一走。收益与精度损失都需要实测，细节在 KV 与量化两篇展开。
+
+权重精度改的是权重账，不改 KV：把权重从 BF16 换成 FP8，16 GB 变成 8 GB，多出来的 8 GiB 可以放进 KV 池；KV 本身仍是 FP16，除非同时做 KV 量化。张量并行（Tensor Parallelism，TP）要同时看权重与 KV 的切分。Atlas-70B 的权重约 140 GiB，单卡放不下，必须 TP：
+
+| TP | 每卡权重 | 每卡 KV 头 | 8K 每序列 KV/卡 | 每卡 KV 池 | 8K 并发/副本 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 70 GiB | 4 | 1.25 GiB | 6 GiB | 约 4 |
+| 4 | 35 GiB | 2 | 0.625 GiB | 41 GiB | 约 65 |
+| 8 | 17.5 GiB | 1 | 0.3125 GiB | 58.5 GiB | 约 187 |
+
+（每卡扣除 4 GiB 非 KV 开销；TP 必须整除 KV 头数，超过头数时有的实现会复制 KV 头，容量不再线性增长。）TP 从 2 提到 4，每卡权重减半、每序列 KV 也减半，KV 池从 6 GiB 跳到 41 GiB，8K 并发从 4 条到 65 条；这是容量视角下 TP 的收益。代价是每层 all-reduce 的通信与同步会吃掉一部分 decode 时间，TP 不是越高越好。
+
+MoE（Mixture of Experts，混合专家）的账要分开看：总权重是全部专家之和，常驻显存大；但每个 token 只激活少数专家，计算量按激活参数量算。KV 由注意力的层数与 KV 头数决定，不因专家稀疏而缩小。一个 64 专家、top-2 路由的 MoE 可以显著降低每 token 的 FLOPs，却不会自动降低 KV 显存；权重不够时要用 EP（Expert Parallelism）或分层卸载，这部分在第 8 篇展开。
+
+## 从账本到并发与成本
+
+并发上限取三个约束的最小值：KV 容量、调度与计算能力、请求协议的并发或连接限制。以 4K 上下文、100 条并发为例，一步要读 16 GiB 权重加 50 GiB KV，合计约 70.9 GB；H100 在 3.35 TB/s 下的理想时间是 21 ms，若有效带宽只有标称的 60%，就是约 35 ms，已经接近 Aurora 的 50 ms TPOT 目标。容量算完，还要把单位 token 成本接上：
+
+$$C_{\text{tok}}=\frac{C_{\text{hour}}}{3600\cdot R_{\text{out}}\cdot U}$$
+
+其中 $C_{\text{hour}}$ 是整卡或实例的小时成本，$R_{\text{out}}$ 是每秒有效输出 token，$U$ 是可利用比例。KV 上限决定每卡能并行多少请求，进而决定 $R_{\text{out}}$ 与成本；所以省显存的优化（GQA、KV 量化、权重压缩）最终要落到“多容纳多少并发或多快一步”这两件事上。
+
+<Warning title="显存账本的四个误区">
+1. **只看参数量，不看 KV**：8B 权重只有 16 GB，很多人就认为 80GB 卡能开 64 GB 的并发；实际 4K 请求一多，KV 先撞墙。
+2. **把 80GB 全部当可用**：激活、CUDA Graph、通信 buffer、allocator 碎片与预留合计常占 10–15 GiB，不做 profiling 就把显存利用率拉满，容易 OOM 或频繁抢占。
+3. **按平均长度预留**：平均 300 token 的请求在 P99 会是 2000 token；按均值算并发会让尾部请求不断触发抢占与重算。
+4. **以为 TP 减少总 KV**：TP 把 KV 分摊到每张卡，副本的总 KV 不变；它提升的是每卡可用容量与单副本吞吐，代价是通信。
+</Warning>
+
+显存账本回答了“一张卡能同时装下多少请求”。下一步的 Roofline 把字节与 FLOPs 换成时间上界，回答“这些请求每步最快能跑多快”，并指出先改内核、调度还是通信。
+
+<Reflection>
+1. Atlas-70B 做 TP=8 时，每卡 8K 序列的 KV 是 320 MiB；如果 KV 改成 FP8，能容纳的并发如何变化？还需要什么质量验证？
+2. 为什么 GQA 能把 KV 降到四分之一，却几乎不改变注意力矩阵乘的 FLOPs？这对 decode 的带宽与算力分别意味着什么？
+3. 如果你要把 128K 上下文的并发从 3 提到 10，会优先动哪三项？各自的代价和前提是什么？
+</Reflection>
+
+<Exercise title="给 Atlas-70B 做一张显存预算表" level="高级" time="50 分钟">
+Atlas-70B 为 80 层、8 个 KV 头、head dim 128、BF16 KV，权重约 140 GiB；单卡 H100 80GB，每卡预留 4 GiB 非 KV 开销。分别考虑 TP=4 与 TP=8。
+1. 计算每卡权重、每卡 KV 池与每 token 每卡 KV；
+2. 计算 8K 与 32K 上下文下每个副本的最大并发；
+3. 若把 KV 改成 FP8，重算上表，并说明对质量回归的最低要求；
+4. 用 4K 上下文、每卡 50 GiB KV 池的场景，估算单步读取字节与 TPOT 下界（有效带宽按 60% 计）；
+5. 比较 TP=4 与 TP=8 的并发、通信与单副本吞吐，给出你的选型建议。
+</Exercise>
+
+<FurtherReading>
+- [KV Cache 与自回归解码](topic:sys.inf.kv)：KV 的存储、访问与容量。
+- [注意力机制](topic:core.arch.attention)：MHA、GQA 与 MLA 的结构背景。
+- [DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model](https://arxiv.org/abs/2405.04434)
+- [Efficient Memory Management for Large Language Model Serving with PagedAttention](https://arxiv.org/abs/2309.06180)
+</FurtherReading>

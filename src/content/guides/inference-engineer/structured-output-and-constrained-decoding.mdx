@@ -1,0 +1,126 @@
+---
+title: 结构化输出与受限解码
+summary: JSON Schema、正则与工具调用要求每一步都只能采样合法 token；受限解码在采样前屏蔽非法 token，把“事后解析重试”变成“生成时保证”。
+updated: 2026-12-31
+atoms:
+  - sys.inf.engine
+  - sys.inf.kv
+  - app.prompt.structured
+  - sys.inf.serving
+outcomes:
+  - 解释有限状态机/语法编译与 logits mask 的受限解码
+  - 估算 mask 计算、编译缓存与状态推进的开销
+  - 为 Agent 工具调用设计语法、缓存与失败回退
+---
+
+<Insight>
+结构化输出不是“让模型更听话”，而是把语法约束变成采样器的一部分：把 JSON Schema、正则或工具参数格式编译成语法状态机，每一步按当前状态算出合法 token 集合，在采样前把非法 token 的 logits 屏蔽掉。于是“解析失败再重试”变成“生成时就合法”。代价是编译、每步 mask 计算与状态推进的开销，以及约束对输出分布的改变；它保证语法，不保证语义正确。
+</Insight>
+
+## 先算清“重试”有多贵
+
+Aurora 的客服 Agent 需要模型返回固定结构：`intent` 是 5 个枚举值之一，`order_id` 是 10 位数字，外加 2 个必填字段。没有约束时，模型首轮产出可解析 JSON 的比例约 70%，剩下 30% 要么字段缺失、要么枚举写错、要么多废话。若失败后整段重试，期望尝试次数是 $1/0.7\approx1.43$ 次；按每次输出 300 token、TPOT 20 ms 估算，期望生成耗时从 $300\times20=6$ s 涨到约 $1.43\times6=8.6$ s，还要叠加重试的排队与用户等待。
+
+加上受限解码后，语法错误导致的解析失败基本消失，但每一步要额外计算 mask 并推进语法状态。若每步多 1 ms，即 $20\rightarrow21$ ms，300 token 的耗时为 6.3 s，只增加 5%；再考虑重试的消除，端到端反而更短、更可预测。这个账是否划算，取决于**不合法输出的比例、重试成本与 mask 开销**；若模型本身的合法率已有 99%，却要为复杂语法每步付出 10 ms，收益就为负。
+
+## 受限解码怎样工作
+
+流程可以拆成三步：**编译**、**推进**、**屏蔽**：
+
+```mermaid
+flowchart LR
+    A[JSON Schema / 正则 / 工具签名] --> B[编译为语法与状态机]
+    B --> C{编译缓存?}
+    C -- 命中 --> E[取语法状态]
+    C -- 未命中 --> D[编译并缓存<br/>键含 tokenizer 与版本]
+    D --> E
+    E --> F[按当前状态计算合法 token 集合]
+    F --> G[logits 加 mask 后采样]
+    G --> H[推进语法状态]
+    H --> F
+```
+
+在每一步 $t$，当前语法状态 $q_t$ 决定允许的 token 集合 $A(q_t)\subseteq\mathcal{V}$。对词表大小为 $|\mathcal{V}|$ 的 logits 向量 $z$，采样前做：
+
+$$ \tilde{z}_k=\begin{cases} z_k, & k\in A(q_t) \\ -\infty, & k\notin A(q_t)\end{cases}, \qquad p(k)=\frac{\exp(\tilde{z}_k/T)}{\sum_{j}\exp(\tilde{z}_j/T)} $$
+
+采样得到 token $k_t$ 后，状态机按 $k_t$ 的字符串推进到 $q_{t+1}$；如果 token 跨多个语法位置（例如 BPE 把 `"name":` 合成一个 token），合法集合必须包含“整个 token 字符串都符合当前状态转移”的那些 token，否则会把合法表达误杀。JSON Schema 通常先转成正则或上下文无关语法（CFG），再编译成有限状态机（FSM）或等价自动机；枚举、数字长度、字段顺序等约束越具体，自动机越简单。
+
+| 约束形式 | 表达力 | 编译成本 | 每步开销 | 典型场景 |
+| --- | --- | --- | --- | --- |
+| 枚举 / `enum` | 低 | 很低，可预计算 | 极低 | 分类、路由、工具选择 |
+| 正则 | 中 | 中 | 低到中 | 订单号、日期、固定格式 |
+| JSON Schema | 中高 | 中到高，嵌套/组合子会放大 | 中 | 工具参数、API 响应 |
+| CFG | 高 | 高 | 中到高 | 代码、复杂格式 |
+| 工具调用签名 | 中高 | 每工具一份，可缓存 | 中 | Agent function calling |
+
+主流实现如 xgrammar、Outlines 与 llguidance 都把“语法编译”和“按步 mask”作为核心；不同项目的算法、支持语法子集与内核路径不同，具体性能取决于 schema 复杂度、tokenizer、批大小与引擎版本，需要实测。
+
+## 开销在哪里：一个词表级算例
+
+以 $|\mathcal{V}|=128{,}000$、批大小 $B=64$ 为例。每步需要的 mask 若用布尔张量表示，是 $64\times128{,}000$ 个元素；用位图则约 1 MB，用 fp32 加性 mask 则约 32 MB。单看显存带宽，32 MB 在 3.35 TB/s 上只需要约 10 µs，几乎可以忽略。真正贵的是 **CPU 侧**：
+
+- 为批内每条请求推进语法状态、生成 mask，若串行处理每请求 0.2–1 ms，64 条就是十几到几十毫秒，可能直接吃掉整个 TPOT；
+- 复杂 schema 的首次编译可能耗时数十到数百毫秒，必须缓存，不能每请求重新编译；
+- 某些实现需要 CPU 与 GPU 同步来确认状态，或每步启动额外内核，批小、步短时尤其明显。
+
+因此生产上要做三件事：**缓存编译结果**（缓存键包含 schema 内容、tokenizer、模板与引擎版本）、**预热热点 schema**、以及让状态推进与 mask 计算尽量批量化或放到 GPU 侧。某些引擎还支持 jump-forward：遇到确定的字面量片段（如固定的 JSON 键名）时直接补 token，减少采样步数，但它依赖引擎与语法实现的支持程度，也会改变流式输出的节奏。
+
+## 为 Agent 工具调用设计约束与回退
+
+工具调用的 schema 是长期演进的接口，不是一次性的 prompt。建议把约束当作配置管理：
+
+```yaml
+structured_output:
+  mode: json_schema              # 或 regex / grammar / json_object
+  schema_id: create_ticket_v3    # 版本化，变更即换 id
+  grammar_cache: true
+  prewarm: [create_ticket_v3, search_docs_v2]
+  fallback:
+    on_compile_error: json_mode_validate
+    on_validation_error: retry_once
+  max_retries: 1
+```
+
+- **schema 设计**：少用深层 `oneOf`/`anyOf` 与无界字符串；能枚举就枚举，能限长就限长。过于复杂的 schema 会放大编译时间与状态数，也可能把模型逼进它不擅长的结构。
+- **编译缓存**：缓存键必须含 schema 内容（可用哈希）、tokenizer、聊天模板版本与引擎版本；任一项变化都要失效，否则会把旧语法套到新词表上，出现“合法 token 被判非法”或反之。
+- **失败回退**：编译失败或 grammar 不受支持时，退到 JSON mode 加客户端校验；校验失败时最多重试一次，并把错误信息作为反馈；仍失败则返回结构化错误，而不是无限重试。流式场景要能容忍不完整的 JSON 片段，并在结束时做完整校验。
+- **与投机解码、量化的组合**：投机解码的草稿 token 必须同样满足 mask，验证时非法草稿会被拒绝；量化改变 logits 分布，mask 仍能保证语法，但语义质量与拒答率可能变化，需要回归。
+- **与程序级执行配合**：Agent 多轮调用常共享系统提示与工具说明，SGLang 类引擎用前端语言组织多步执行，并借前缀复用减少重复 prefill；语法约束仍是每一步的采样门槛。
+
+| 故障场景 | 检测点 | 默认动作 | 对外表现 |
+| --- | --- | --- | --- |
+| schema 编译失败或语法过复杂 | 提交或预热阶段 | 降级到 JSON mode 加客户端校验 | 仍返回 JSON，但可能重试 |
+| 运行时 mask 或状态推进异常 | 采样前 | 退回无约束采样并记录告警 | 请求不中断，语法保证暂时失效 |
+| 输出通过语法但校验失败 | 流式结束后 | 带错误信息最多重试一次 | 成功或返回结构化错误 |
+| 流式片段不完整 | 客户端解析时 | 缓冲到字段闭合再下发 | 首字节略晚，最终结构完整 |
+
+<Warning title="受限解码的四个边界">
+1. **语法正确不等于语义正确**：mask 只排除非法 token，不保证字段值与用户意图一致；不要用“JSON 能解析”代替质量评估。
+2. **约束会改变输出分布**：强制枚举或固定字段顺序可能让模型少想一步；对推理型任务，过紧的语法会降低答案质量，需要做有无约束的对照。
+3. **缓存键漏掉 tokenizer 或版本**：同一 schema 在不同 tokenizer 下合法 token 集合不同；升级引擎后旧缓存可能失效或行为漂移。
+4. **把 JSON mode 当严格 schema**：某些服务的 JSON mode 只保证输出是合法 JSON，不保证符合你的字段与类型；需要 schema 级校验或明确的受限解码开关。
+</Warning>
+
+下一篇从单个请求转向选型：这些能力在不同推理引擎里覆盖到什么程度，以及换硬件时该怎么验证。
+
+<Reflection>
+1. 若首轮合法率 95%、每次重试成本是正常生成的 1.5 倍、mask 每步开销 8%，受限解码还划算吗？请算期望耗时。
+2. 为什么同一个 JSON Schema 在不同 tokenizer 下的合法 token 集合不同？缓存键应包含哪些字段？
+3. 工具调用 schema 里有哪些设计会让编译或每步 mask 变得昂贵？你会如何改写？
+</Reflection>
+
+<Exercise title="为一个工具设计受限解码方案" level="高级" time="45 分钟">
+为 Aurora 的“查询订单”工具设计参数 schema：`order_id` 为 10 位数字，`reason` 为 4 个枚举之一，`note` 为不超过 100 字的可选字符串。
+1. 写出 JSON Schema，并指出哪些字段适合枚举/正则、哪些必须允许自由文本；
+2. 估算无约束时若合法率 80%、每次重试成本 1.4 倍，期望耗时比受限解码（每步 +1 ms、TPOT 20 ms）高还是低；
+3. 设计编译缓存键、预热列表与编译失败时的回退链；
+4. 列出 3 个质量回归指标，验证约束没有伤害语义正确性。
+</Exercise>
+
+<FurtherReading>
+- [结构化输出与约束](topic:app.prompt.structured)：JSON、枚举、工具调用与受限解码路径。
+- [推理引擎架构](topic:sys.inf.engine)：采样、流式与引擎扩展点。
+- [XGrammar: Flexible and Efficient Structured Generation Engine for Large Language Models](https://arxiv.org/abs/2411.15100v3)
+- [JSON Schema](https://json-schema.org/)
+</FurtherReading>

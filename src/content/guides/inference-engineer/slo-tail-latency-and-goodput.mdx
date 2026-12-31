@@ -1,0 +1,149 @@
+---
+title: SLO、尾延迟与 goodput
+summary: SLO 不是平均延迟，而是对分位数、时间窗口与统计口径的联合约束；goodput 只计算在预算内完成的请求，是把延迟与吞吐接起来的核心指标。
+updated: 2026-12-31
+atoms:
+  - sys.inf.serving
+  - sys.hw.measure
+  - ev.eval.stats
+  - app.product.api
+outcomes:
+  - 把业务体验翻译成 TTFT/TPOT/TBT、错误率与可用性的可测 SLO
+  - 计算不同口径下的 goodput 并识别多指标联合违约
+  - 设计 SLO 报表与告警的最小口径
+---
+
+<Insight>
+SLO 不是平均延迟，而是分位数、时间窗口与统计口径的联合约束；goodput 只统计在预算内完成的请求，它把延迟与吞吐接成一个指标。判断一次优化是否有效，要看 goodput 是否提高，而不是看均值降了多少。
+</Insight>
+
+## 把体验翻译成可测指标
+
+用户说“卡”，可能是第一句话等太久，也可能是中间停顿，也可能是整段回答太长。服务端需要把这三个体验分别翻译成可测指标：
+
+- **TTFT**（Time To First Token，首 token 延迟）：从请求发出到客户端收到第一个可见 token。服务端口径从请求到达调度器算起，客户端口径还包含网络、网关与首包，两者必须写清。
+- **TPOT**（Time Per Output Token，每输出 token 时间）：生成阶段的平均 token 间隔，通常用 $(T_{\text{E2E}}-T_{\text{TTFT}})/(n_{\text{out}}-1)$；它描述“平均说得多快”。
+- **TBT**（Time Between Tokens，相邻 token 间隔）：每个相邻 token 的真实间隔。TPOT 是平均值，TBT 的 P95/P99 才抓得到“说到一半卡住”。
+- **E2E**：从请求开始到最后一个 token 的端到端时间。
+- **goodput**：单位时间内在全部约束内完成的请求数或 token 数。它是延迟与吞吐的乘积关系在 SLO 口径下的落地。
+- **可用性**：非 5xx 成功请求的比例，按较长窗口统计，与延迟 SLO 分开记账。
+
+Aurora 的流式聊天接口把 SLO 定义成下面这张卡。注意每行都写明了统计口径与测量点；没有测量点的 SLO 无法验收。
+
+| 指标 | 口径 | 目标 | 窗口 | 说明 |
+| --- | --- | --- | --- | --- |
+| TTFT P95 | 客户端发出到首个 token | $\le$ 800 ms | 5 分钟滚动 | 含排队 |
+| TPOT P95 | 生成段平均间隔 | $\le$ 50 ms | 5 分钟滚动 | 按请求加权 |
+| TBT P99 | 相邻 token 间隔 | $\le$ 120 ms | 5 分钟滚动 | 抓卡顿 |
+| E2E P95 | 完整响应 | $\le$ 20 s | 5 分钟滚动 | 按业务分层 |
+| 错误率 | 5xx、超时、异常流 | $\le$ 0.5% | 1 小时 | 客户端取消单列 |
+| goodput | 同时满足上述四项 | $\ge$ 110 req/s | 5 分钟 | 峰时段 |
+| 可用性 | 成功响应比例 | $\ge$ 99.9% | 30 天 | error budget |
+
+## 分位数、窗口与两种加权
+
+第 $p$ 百分位不是“把最高的几个去掉再平均”，而是最小的 $t$ 使得至少 $p$ 的观测不超过 $t$。分位数对样本量敏感：只有几十个请求时，P99 基本是一个随机数；报表必须同时给出窗口内样本数与置信区间（置信区间见后面的基准一篇）。
+
+窗口决定 SLO 的含义。5 分钟滚动窗口抓尖峰，适合告警；30 天窗口衡量可用性与长期体验。单次突发可能拉坏 5 分钟 P95，却不会动摇月可用性；反过来，持续的小幅退化在短窗口里看不出，却会耗尽月度 error budget。用两个时间尺度同时看，才不会被单窗口骗过去。
+
+同一个请求集合，按请求加权和按 token 加权会给出不同结论。设 10,000 条请求中有 9,500 条达标，平均输出 150 token；500 条违约，平均输出 1,000 token。请求加权 goodput 是 95%，但 token 加权 goodput 是
+
+$$\frac{9500\times150}{9500\times150+500\times1000}=\frac{1{,}425{,}000}{1{,}925{,}000}\approx74.0\%$$
+
+交互式聊天更关心“有多少人拿到了合格回答”，通常看请求加权；按 token 计费或有吞吐承诺的 API，可能需要同时看 token 加权。两个口径都要写在 SLO 卡上，不能挑有利的那个报。
+
+goodput 的关键是“联合”：只要请求在 TTFT、TPOT、TBT、E2E 中任意一项超标，它就只贡献延迟样本，不贡献 goodput。对 $t$ 时刻的窗口 $\Delta t$，令 $R_t$ 为窗口内请求集合：
+
+$$\operatorname{goodput}(t)=\frac{1}{\Delta t}\sum_{i\in R_t}\mathbf{1}\!\left[T_i^{\text{TTFT}}\le S_{\text{TTFT}}\land T_i^{\text{TPOT}}\le S_{\text{TPOT}}\land T_i^{\text{TBT}}\le S_{\text{TBT}}\land T_i^{\text{E2E}}\le S_{\text{E2E}}\right]$$
+
+联合判定会暴露“单指标看起来还行”的假象。例如长 prefill 被插进 decode 批次时，某个请求的 TTFT 可能只有 700 ms，但生成阶段被拖出 70 ms 的 TPOT，用户感受是答得慢；只看 TTFT 的报表会把它算作成功。
+
+## 平均降 20%、P99 恶化：怎么判
+
+Aurora 灰度了一个更激进的批处理配置。报表显示平均 TTFT 从 640 ms 降到 512 ms，正好降了 20%；但完整分布是这样的：
+
+| 指标 | 改动前 | 改动后 | 判定 |
+| --- | ---: | ---: | --- |
+| 平均 TTFT | 640 ms | 512 ms | 看似更好 |
+| P50 TTFT | 480 ms | 400 ms | 变好 |
+| P95 TTFT | 760 ms | 880 ms | 越过 800 ms 目标 |
+| P99 TTFT | 1.5 s | 2.1 s | 明显恶化 |
+| TPOT P95 | 44 ms | 47 ms | 仍达标 |
+| goodput | 112 req/s | 96 req/s | 下降约 14% |
+| 结论 | 达标 | 拒绝 | 联合 SLO 违约 |
+
+判定规则要提前写好：SLO 是 P95 TTFT 不超过 800 ms 且 goodput 不低于 110 req/s，那么改动后两个硬指标同时失败，p50 的改善不能抵消。更常见的情况是“均值改善来自快速路径占比提高，长请求被推入更长的队列”，于是 P50 与均值好看、P95 与 P99 恶化。只看平均会得出完全相反的结论。
+
+还要排除口径污染：如果报表只统计成功请求，超时和取消被丢出延迟分布，P95/P99 会被系统性地美化；如果压测只跑短输出请求，也会低估长请求的尾部。SLO 报表必须同时报告“进入系统的请求数、成功数、超时数、取消数、被拒绝数”，并让 goodput 把失败请求算作未达标，而不是把它们从统计里删掉。
+
+## SLO 定义卡与最小报表
+
+把定义写成机器可读的卡片，避免每次复盘重新争论口径：
+
+```yaml
+slo:
+  name: aurora-chat-v3
+  scope: {route: /v1/chat, model: atlas-8b, stream: true}
+  window: 5m
+  measure_point: client
+  metrics:
+    ttft_ms: {p95: 800}
+    tpot_ms: {p95: 50, weight: request}
+    tbt_ms: {p99: 120}
+    e2e_ms: {p95: 20000}
+  error_rate: {max: 0.005, window: 1h, exclude: client_cancel}
+  goodput_rps: {min: 110, requires: [ttft_ms, tpot_ms, tbt_ms, e2e_ms]}
+```
+
+对应的 goodput 计算可以简化成下面几行伪代码。按速率报表时，分母是时间窗口；按比例报表时，分母是进入系统且未由客户端主动取消的请求。失败请求与客户端取消要分开计数，不能从进入量里悄悄删掉：
+
+```python
+SLO = dict(ttft=800, tpot=50, max_tbt=120, e2e=20000, window_s=300)
+
+def goodput(events):
+    eligible = [e for e in events if e.cancelled_by != "client"]
+    ok = 0
+    for e in eligible:
+        if (e.status == "ok" and
+            e.ttft_ms <= SLO["ttft"] and
+            e.tpot_ms <= SLO["tpot"] and
+            e.max_tbt_ms <= SLO["max_tbt"] and
+            e.e2e_ms <= SLO["e2e"]):
+            ok += 1
+    rate = ok / SLO["window_s"]          # 达标请求/秒
+    ratio = ok / len(eligible) if eligible else 0.0  # 达标比例
+    return rate, ratio
+```
+
+最小报表至少要有：按路由与模型拆分的每阶段 P50/P95/P99、联合 goodput、按错误类型的失败率、进入量与完成量、冷启动与热启动分开的 TTFT。告警建议分成两层：5 分钟快速窗口看是否正在烧 error budget，1 小时慢窗口看是否持续退化；只用一个瞬时阈值，会被个别慢请求或一次发布抖动反复触发。
+
+<Warning title="SLO 报表的四个陷阱">
+1. **平均与 P50 陷阱**：均值下降 20% 而 P99 恶化，在 LLM 服务里并不矛盾；必须先定义以哪个分位数为准。
+2. **幸存者偏差**：超时、取消和失败请求如果被排除在延迟分位数之外，报表会变好看；goodput 必须把失败计入分母。
+3. **多指标联合违约**：TTFT 合格不代表 TPOT 合格；只设一个指标会让“长 prefill 阻塞 decode”这类问题漏网。
+4. **口径漂移**：比较两个版本时如果窗口、加权方式或测量点不同，结论不成立；SLO 卡要版本化，变更要重算基线。
+</Warning>
+
+SLO 回答了“是否达标”，但没有解释“为什么在高利用率下尾延迟先失控”。下一节用 Little 定律与排队论，把并发、到达率、服务时间与利用率连成可以手算的关系。
+
+<Reflection>
+1. 如果一个优化把平均 TTFT 降了 20%，但 P95 TPOT 从 44 ms 涨到 47 ms，而 goodput 不变，你会接受吗？取决于哪两个业务条件？
+2. 为什么 goodput 的联合判定比分别看四个分位数更能代表用户体验？请举一个只有联合判定才能发现的例子。
+3. 对于按 token 计费的 API，请求加权与 token 加权的 goodput 哪个更接近收入口径？为什么仍要同时监控另一个？
+</Reflection>
+
+<Exercise title="给一个接口写 SLO 卡并计算 goodput" level="中级" time="35 分钟">
+拿到一份 10,000 条请求的日志，字段包含客户端发送时间、首 token 到达时间、各 token 到达时间、结束时间、状态码与输出 token 数。
+1. 写出 TTFT、TPOT、TBT、E2E 的测量公式，并明确测量点；
+2. 设定一组数值目标，填成 SLO YAML 卡；
+3. 分别计算请求加权与 token 加权 goodput，并解释差值；
+4. 找出至少 3 条“TTFT 达标但 TPOT 超标”的请求，判断是否应算作违约；
+5. 画一张 1 分钟粒度的 goodput 与错误率时间线，标出一处可能的发布窗口。
+</Exercise>
+
+<FurtherReading>
+- [服务指标、调度与容量](topic:sys.inf.serving)：TTFT、TPOT、goodput 与容量模型。
+- [模型 API、流式与成本](topic:app.product.api)：流式协议、客户端测量与服务端口径。
+- [统计显著性与不确定性](topic:ev.eval.stats)：分位数置信区间、方差与比较方法。
+- [vLLM Metrics](https://docs.vllm.ai/en/latest/design/metrics.html)
+</FurtherReading>

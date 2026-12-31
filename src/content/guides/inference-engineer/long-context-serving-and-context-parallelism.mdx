@@ -1,0 +1,100 @@
+---
+title: 长上下文服务与上下文并行
+summary: 100K–1M token 的服务需同时解决 prefill 的二次计算、KV 容量、并行切分与超长请求的排队；上下文并行、KV 分层与检索/RAG 选择都是系统答案的一部分。
+updated: 2026-12-31
+atoms:
+  - sys.inf.distributed
+  - sys.inf.kv
+  - core.arch.position
+  - sys.inf.kvcache
+outcomes:
+  - 估算长上下文请求的 prefill 时间、KV 容量与 TPOT 下界
+  - 解释上下文并行（CP/Ring/Chunked）的切分、通信与负载均衡
+  - 为长上下文服务选择并行、压缩、路由与 RAG 组合
+---
+
+<Insight>
+100K 以上的上下文要同时算三笔账：prefill 的 $O(s^2)$ 计算、KV 的容量与每步读取、超长请求对队列的占用。上下文并行与分块流水分摊计算和容量，分层缓存与检索减少真正进入模型的 token；没有任何单项能把三笔账同时消掉。
+</Insight>
+
+## Atlas-70B 的 128K 请求：三笔账
+
+Atlas-70B 有 80 层、$d=8192$、8 个 KV 头、head dim 128、FP16 KV，每 token 占用 $2\times80\times8\times128\times2=327{,}680$ B，即 320 KiB。128K 上下文的一条请求，KV 为 $320\ \text{KiB}\times131072\approx40$ GiB。权重 BF16 约 140 GB，单张 80 GB 卡连权重都放不下；按 TP=8 部署，每卡权重 17.5 GB，KV 分摊后每卡 5 GiB。
+
+prefill 的计算分两块。权重矩阵乘约 $2Ns=2\times70\times10^9\times131072\approx18.4$ PFLOP；因果注意力项约 $2Lds^2=2\times80\times8192\times131072^2\approx22.5$ PFLOP。两项合计约 40.9 PFLOP：单卡按 989 TFLOP/s 标称峰值理想都要约 41 s；8 卡、按 40% 有效率估算约 12.9 s，仍未计激活、通信与内核开销。
+
+把常见上下文放在一张表里（教学假设：TP=8，每卡可用 KV 50 GiB，H100 989 TFLOP/s、有效率 40%）：
+
+| 长度 | 单请求 KV | 每卡 KV | KV 并发上限 | Prefill FLOPs | 8 卡 prefill 时间 | 单请求每步读取（KV + 权重） |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32K | 10 GiB | 1.25 GiB | 40 | 6.0 PFLOP | 1.9 s | 5.6 ms |
+| 128K | 40 GiB | 5 GiB | 10 | 40.9 PFLOP | 12.9 s | 6.8 ms |
+| 256K | 80 GiB | 10 GiB | 5 | 126.8 PFLOP | 40.1 s | 8.4 ms |
+| 1M | 320 GiB | 40 GiB | 1 | 1588 PFLOP | 502 s | 18.0 ms |
+
+最后一列每卡读取 17.5 GB 权重加该请求的 KV 分片，按单卡 HBM 3.35 TB/s 估算。并发会放大 KV 部分：128K 下 batch 8 时每卡读 40 GiB KV，加上权重共约 18 ms；batch 10 约 21 ms。所以“支持 128K”的真实含义是：一个 8 卡节点最多放约 10 条这样的请求，而每条 prefill 要十几秒；请求速率稍高，队列就会排在 prefill 前面。
+
+## 上下文并行：按序列切，而不是按头切
+
+TP 按注意力头切分，但 GQA 模型只有 8 个 KV 头，TP 超过 8 后 KV 要么复制、要么另想办法。上下文并行（Context Parallelism，CP）改按序列维切分：每张卡保存 $s/P$ 段序列的激活与 KV，各自计算本段的注意力。因果注意力需要看到更早位置的 KV，于是 Ring Attention 把 KV 块沿环形在卡间轮转，边传边用块级在线 softmax 累积；Ulysses 则用 all-to-all 在序列维与头维之间换轴，适合头数多的模型。两种方式都不减少总 FLOPs，只是把 40.9 PFLOP 摊到更多卡上，代价是通信与负载均衡：因果掩码让后段 token 的注意力工作量更大，块调度要做均衡，否则先算完的卡会空等。
+
+decode 也可以用 CP：每张卡只算本地 KV 分片上的部分注意力，再用 log-sum-exp 合并部分结果，每步多一次小规模归约。它的消息量不大，但对延迟敏感；在中等上下文下 TP 往往更简单，CP 主要用于单请求 KV 超过单卡容量，或 TP 已被 KV 头数卡住的场景。
+
+另一条路线是分块流水。把长 prompt 切成若干 chunk，前一块的 prefill 还在进行时就开始下一块，甚至让后面的块与前一块的 decode 重叠，以缩小流水气泡、降低 TTFT 对整段 prefill 的依赖。SGLang 在 2026 年的公开报告里给出了 chunked pipeline 的工程实现（公开报告，收益依赖模型与拓扑，需要按自家版本复核）。它解决的是“长 prefill 把解码卡住”的时间结构问题，不改变 KV 容量与总 FLOPs。
+
+```mermaid
+flowchart LR
+  A[长上下文请求] --> B{长度路由}
+  B -->|短| C[交互池]
+  B -->|长| D[长上下文池]
+  D --> E[Chunked prefill / CP]
+  D --> F[前缀缓存与分层 KV]
+  E --> G[Decode]
+  F --> G
+```
+
+## 组合拳：路由、缓存、压缩与 RAG
+
+| 手段 | 主要省哪笔账 | 代价与前提 |
+| --- | --- | --- |
+| 长度路由与分池 | 隔离长请求，保护短请求 TTFT | 需要长度/类型预测与预算 |
+| 上下文并行（Ring/Ulysses） | 单请求计算与 KV 分片 | 通信、负载均衡、实现复杂度 |
+| Chunked pipeline | prefill 气泡与 TTFT | 流式调度与中间状态管理 |
+| 前缀缓存 | 重复前缀的 prefill | 命中率决定收益，唯一文档几乎为零 |
+| 分层 KV（HBM/DRAM/NVMe/远端） | HBM 容量 | 搬运延迟、命中率与一致性 |
+| KV 量化 | KV 容量与每步读取 | 质量回退与内核支持，需要评测 |
+| RAG / 上下文压缩 | 真正进入模型的 token 数 | 召回质量、评测口径与任务适配 |
+
+一个重要的产品判断是：不是所有请求都值得 128K。按长度分桶后，多数问答只需 8K–32K，可用 RAG 取回相关片段或先做摘要压缩；确需整卷通读的请求才进入长上下文池，并接受更大的 TTFT。前缀缓存和分层 KV 的收益完全取决于复用程度：同一份合同被反复查询时，命中缓存能省掉整段 prefill；每份文档都不同时，首次访问仍要付出全部 40.9 PFLOP。分层 KV 把冷数据从 HBM 移到 CPU、NVMe 或远端（Mooncake、HiCache 等公开报告），搬运时间与命中率必须一起算，不能只看“容量变大了”。
+
+<Warning title="长上下文服务的四个陷阱">
+1. **用 128K 做所有请求。** 长上下文的 prefill 以十几秒计，KV 并发只有个位数；如果路由器把短请求也送进长上下文池，短请求的 TTFT 会被一起拖垮。
+2. **只算 prefill，不算 KV 读取与 CP 通信。** 128K 单请求每步权重加 KV 约 6.8 ms，看似宽裕，但 batch 放大后 KV 读取线性上升，再叠加 CP 归约与 TP 通信，TPOT 很容易突破 50 ms。
+3. **把上下文窗口当有效上下文。** 模型“能放进去”不等于“能用好”；长文检索、跨段指代与位置外推都会随长度退化，容量规划要同时看质量回落曲线。
+4. **把 1M 当可运营容量。** 上表里 1M 每条请求要 320 GiB KV、8 卡节点仅能放 1 条、prefill 约 500 s；它适合演示与少量离线任务，不适合当默认线上档位。
+</Warning>
+
+长上下文的容量不是单一数字，而是“长度 × 并发 × 并行方式 × 质量”的联合约束。下一步，把视线从“单个请求多长”转到“负载在生成期如何演化”：推理模型、多模态与 Agent 会话会持续拉长输出与 KV 生命周期，调度与预算需要另一套账。
+
+<Reflection>
+1. 对 128K 的 Atlas-70B，prefill 的权重项与注意力项各占多少？为什么单卡理想时间与 8 卡实测估算差这么多？
+2. Ring Attention 与 Ulysses 各按什么维度切分？在 GQA 只有 8 个 KV 头时，它们分别受什么限制？
+3. 在什么条件下前缀缓存对长上下文服务几乎无收益？你会用哪两个指标判断该不该投入分层 KV？
+
+</Reflection>
+
+<Exercise title="给 128K 与 32K 做一次容量上界" level="中级" time="45 分钟">
+沿用 Atlas-70B 教学设定（320 KiB/token、TP=8、每卡可用 KV 50 GiB、8 卡有效率 40%）：
+1. 复算 32K、128K、256K 三种长度的每卡 KV、KV 并发上限与 prefill 时间；
+2. 128K 下若并发 8 条，每步读取 KV 与权重各占多少毫秒？对照 TPOT 目标 50 ms，说明还能不能再加并发；
+3. 若把 128K 请求的 60% 改为 RAG 后的 16K，KV 与 prefill 各节省多少？列出两项质量风险；
+4. 设计一条路由规则：哪些请求进长上下文池、哪些进交互池，并写出长上下文池的 SLO 与降级路径。
+</Exercise>
+
+<FurtherReading>
+- [分布式推理与分离部署](topic:sys.inf.distributed)：TP/PP/EP、PD 分离与通信。
+- [KV Cache 与自回归解码](topic:sys.inf.kv)：KV 容量、分页与读取带宽。
+- [KV Cache 压缩、分层与生命周期](topic:sys.inf.kvcache)：分层缓存、量化与淘汰。
+- [Pipeline Parallelism in SGLang: Scaling to Million-Token Contexts and Beyond](https://lmsys.org/blog/2026-01-15-chunked-pipeline/)
+- [Ring Attention with Blockwise Transformers for Near-Infinite Context](https://arxiv.org/abs/2310.01889)
+</FurtherReading>

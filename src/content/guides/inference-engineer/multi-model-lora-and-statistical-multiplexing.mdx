@@ -1,0 +1,91 @@
+---
+title: 多模型、多 LoRA 与统计复用
+summary: 平台常托管多模型/多适配器；独立部署浪费 GPU，简单合批又可能互相干扰。LoRA 多路复用、共享基座与统计复用可以在 SLO 隔离下提高利用率。
+updated: 2026-12-31
+atoms:
+  - sys.inf.serving
+  - sys.inf.batching
+  - core.posttrain.peft
+  - sys.inf.engine
+outcomes:
+  - 解释基础模型 + 多 LoRA 的批处理与内核支持方式
+  - 决定哪些模型共置/独立，并给出隔离与容量约束
+  - 估算多租户统计复用的收益与 SLO 风险
+---
+
+<Insight>
+多模型平台的浪费往往不在算力不够，而在按单租户峰值独立占卡。LoRA 多路复用让多个微调模型共享同一份基座权重，统计复用让低相关负载共享同一批 GPU；两者都能把利用率抬起来，但前提是内核支持按 adapter 分组合批、KV 与缓存按 adapter/租户隔离、并且 SLO 与配额边界写清楚。共享基座不等于共享状态。
+</Insight>
+
+## 基座加 LoRA：共享权重，不共享状态
+
+LoRA（Low-Rank Adaptation）冻结基座 $W$，为每个任务学一对低秩矩阵 $A$、$B$，推理时 $\Delta W=BA$ 叠加到原权重上。以 Atlas-8B（32 层、$d=4096$）为例，若对 attention 的 $q,k,v,o$ 与 MLP 的三个矩阵都加秩 $r=16$ 的 adapter，每层参数量约 $4\times2\times4096\times16 + 3\times2\times4096\times16\approx0.92$ M，32 层合计约 29.4 M，BF16 约 59 MB；20 个 adapter 合计约 1.2 GB，而基座本身约 16 GB。
+
+| 项目 | 大小（教学假设） | 说明 |
+| --- | ---: | --- |
+| 基座 BF16 权重 | 约 16 GB | 所有 adapter 共享一份 |
+| 单个 LoRA（r=16） | 约 59 MB | 20 个约 1.2 GB |
+| 每请求 KV | 128 KiB/token | 与 adapter 无关，但不可跨 adapter 复用 |
+| 单卡 H100 可驻留 adapter | 数百个量级 | 受显存与调度开销约束 |
+
+批处理的关键在于：一个 batch 里可以同时有多个 adapter 的请求。基座的大矩阵乘只算一次，adapter 的增量按各自的请求子集计算。Punica 提出 SGMV（分段 gather 矩阵向量乘）把不同 adapter 的请求合并进同一内核；S-LoRA 用统一的页式内存管理 KV 与 adapter，支持大量并发 adapter；vLLM 与 SGLang 也都提供 LoRA 服务与按请求指定 adapter 的接口。实现细节随引擎与硬件变化，没有“批内 adapter 一多就自动快”的保证：当每个 adapter 只有一两条请求时，增量 GEMM 很小，adapter 切换、索引 gather 与内核启动的相对开销会上升。
+
+还有一条容易被忽略的约束：**KV 是按请求与 adapter 共同决定的**。同一个 prompt 在 adapter A 下算出的 KV，不能直接给 adapter B 复用，因为权重已经变了；因此缓存 key 必须包含 adapter 及版本，租户边界也要保留。把“共享基座”误解为“共享缓存”，是跨租户串数据的常见来源。
+
+## 模型共置：先看瓶颈是否互补
+
+| 情形 | 建议 | 理由 |
+| --- | --- | --- |
+| 同基座、多 LoRA、SLO 相近 | 共享实例，按 adapter 合批 | 省权重显存、共享基座读取 |
+| 同基座但 SLO 或隔离要求差异大 | 分池或独立实例 | 避免大 batch 请求拖慢低延迟租户 |
+| 不同基座、各负载均高 | 独立部署 | 权重不共享，合批收益低 |
+| 不同基座、负载低且互补 | 统计复用池 | 削峰填谷，但需准入与配额 |
+| 70B 级大模型 | 通常独占 | 权重已占满多卡，共置空间有限 |
+
+“互补”指峰值时间错开、或瓶颈类型不同（例如一个偏 prefill、一个偏 decode）。如果两个模型的服务高峰完全重合，把它们放进同一个池并不减少峰值 GPU 数，只是把排队从两处挪到一处。对时序错开的低负载模型，时空调度（如 MuxServe 的时空复用思路，2024 预印本）或按需加载/卸载更省，但会增加冷启动与上下文切换成本。
+
+## 统计复用：用均值和方差算节省
+
+设 $N$ 个租户各自的 GPU 需求均值为 $\mu$、标准差为 $\sigma$，取 $z$ 对应目标服务水平（例如 $z=1.65$ 约覆盖 95%）。独立部署各按峰值配：$C_{\text{ind}}=N(\mu+z\sigma)$；完全独立且共享一个池时，按中心极限定理，$C_{\text{shared}}=N\mu+z\sigma\sqrt{N}$。两者之比就是统计复用的收益。若租户之间相关（例如同一场活动同时放量），令相关系数为 $\rho$，共享池的标准差变为 $\sigma\sqrt{N+N(N-1)\rho}$；$\rho$ 越接近 1，收益越趋近于零。
+
+算例：20 个 Atlas-8B 微调模型，每个平均需要 0.3 张 GPU、标准差 0.2，$z=1.65$。独立部署 $C_{\text{ind}}=20\times(0.3+0.33)=12.6$，取 13 张；共享池 $C_{\text{shared}}=20\times0.3+1.65\times0.2\times\sqrt{20}=6+1.48=7.48$，取 8 张。若 $\rho=0.5$，共享池标准差升到 $0.2\times\sqrt{20+20\times19\times0.5}\approx2.9$，容量回到 $6+1.65\times2.9\approx10.8$，即 11 张，节省从 5 张缩到 2 张。
+
+成本账同样直观：20 个模型各 0.5 req/s、平均输出 300 token，总输出 3,000 tok/s。独立部署按 20 张 H100、每张 3 美元/小时计，成本为 $60/(3000\times3600)\times10^6\approx5.56$ 美元/百万输出 token；共享基座配 3 张卡只需 $9/(3000\times3600)\times10^6\approx0.83$ 美元/百万 token（均不含存储、网络与适配器管理）。共享方案用 2–3 张卡承接 3,000 tok/s，是因为基座权重只读一次、batch 可以跨 adapter 拼满；但要为峰值、SLO 与故障保留余量，不能按平均利用率把卡数压到 1 张。
+
+## 隔离、缓存与配额
+
+共享池的三个隔离面必须分别设计：
+
+- **计算隔离**：batch 里不同 adapter 的请求共享同一张卡，大请求会占用 decode 步长；需要按租户设置并发上限与调度权重，避免一个热点 adapter 长期占满 batch。
+- **缓存隔离**：前缀缓存 key 包含 tenant 与 adapter/version；默认不做跨租户共享，除非有明确的去标识化与访问控制。adapter 的淘汰与加载也要按租户配额管理，防止冷门 adapter 把热门 adapter 挤出显存。
+- **故障与版本隔离**：一个 adapter 的加载失败、权重损坏或版本回滚不应影响同池其他租户；路由器要能识别 adapter 版本并把请求送到已加载该版本的实例。
+
+低流量模型的常见做法是按需加载：请求到达时从缓存中心或对象存储拉取 adapter（几十 MB，通常秒级以内），用 LRU 淘汰不活跃 adapter；对延迟敏感的热门 adapter 预加载到所有实例。这样 20 个小模型不必各占一张卡，代价是首请求的加载时延与容量波动，需要预热与回退机制。
+
+<Warning title="多模型复用的四个误区">
+- **把 LoRA 合并当成零成本**：批内 adapter 越多，小 GEMM 与 gather 开销越明显；每个 adapter 只有一条请求时，收益可能低于独立部署的简单大 batch。
+- **共享 KV 缓存**：不同 adapter 或租户的 KV 不能混用；缓存 key 漏掉 adapter/tenant 会产生“看似合理”的错误输出。
+- **用峰值相关性的假设做容量**：统计复用省的卡数随相关性迅速缩水；活动、批量任务与上游重试都可能让需求同时上涨。
+- **只看 GPU 省了多少**：adapter 管理、跨租户隔离、回归测试与版本发布都是成本；算单位 token 成本时不能只算 GPU 小时。
+</Warning>
+
+<Reflection>
+1. 如果一个 LoRA 只服务 0.1 req/s，独立部署与共享基座各自的 GPU 成本和适配器冷启动风险是什么？
+2. 20 个租户的 GPU 需求相关系数从 0 升到 0.5，共享池需要多留几张卡？你会用什么信号监控相关性变化？
+3. 批处理里同时混入 8 个 adapter 的请求时，哪些开销会上升？你会如何设定每个 adapter 的最小 batch 或权重？
+</Reflection>
+
+<Exercise title="为 20 个微调模型做容量与隔离设计" level="中级" time="50 分钟">
+Aurora 要上线 20 个基于 Atlas-8B 的 LoRA 模型，每个平均 0.5 req/s、输入 500、输出 300；单卡 H100 在 batch 64 下可产出约 6,000 tok/s，但为 SLO 与峰值只按 2,000 tok/s 规划。LoRA 秩 16，约 59 MB/个。
+1. 计算总输出速率与至少需要的共享 GPU 数，并给出 3 张卡方案的利用率与余量；
+2. 估算 20 个 adapter 的显存占用与缓存 key 应包含的字段；
+3. 假设 20 个模型的峰值相关系数为 0.3，用正态近似估算共享池与独立部署的容量差异；
+4. 设计一套隔离与配额规则，覆盖批内公平、缓存隔离、adapter 加载与版本回滚。
+</Exercise>
+
+<FurtherReading>
+- [推理引擎架构](topic:sys.inf.engine)：批处理、continuous batching 与 LoRA 支持。
+- [服务指标、调度与容量](topic:sys.inf.serving)：容量、SLO 与排队。
+- [S-LoRA: Serving Thousands of Concurrent LoRA Adapters](https://arxiv.org/abs/2311.03285)
+- [Punica: Multi-Tenant LoRA Serving](https://arxiv.org/abs/2310.18547)
+</FurtherReading>

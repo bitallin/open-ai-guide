@@ -1,0 +1,140 @@
+---
+title: Roofline 与推理瓶颈上界
+summary: Roofline 用算术强度与硬件拐点给出算力/带宽两条上界；推理优化要先算出可达上界并与实测比较，才能把差距归因到内核、调度或通信。
+updated: 2026-12-31
+atoms:
+  - sys.hw.gpu
+  - sys.hw.measure
+  - sys.inf.engine
+  - sys.hw.kernels
+outcomes:
+  - 为 prefill、decode 与 attention 分别画 Roofline
+  - 区分理想上界、可达上界与实测值并解释三类损耗
+  - 按“潜在收益/实现成本”排序优化项
+---
+
+<Insight>
+Roofline 只给上界：$P\le\min(P_{\text{peak}},BW\cdot I)$。H100 BF16 的拐点约 295 FLOP/B；prefill 长序列在拐点右侧（算力受限），decode 在左侧（带宽受限）。把理想上界、可达上界与实测值分开，才能把差距归因到内核、调度或通信。
+</Insight>
+
+## 拐点：算力与带宽的交界
+
+Roofline 模型用算术强度与硬件峰值估算内核的性能上界。对给定内核，算术强度 $I$ 定义为单位字节访存对应的浮点运算数；硬件能给出的最高吞吐受算力峰值 $P_{\text{peak}}$ 与带宽 $BW$ 两条线共同约束：
+
+$$P_{\text{attainable}}\le\min\left(P_{\text{peak}},\;BW\cdot I\right),\qquad I^*=\frac{P_{\text{peak}}}{BW}$$
+
+$I^*$ 是两条线的交点，也叫拐点（ridge point）。算术强度高于它时，算力先到顶；低于它时，带宽先到顶。用公开标称参数估算几代 GPU 的 BF16 拐点：
+
+| GPU | BF16 稠密峰值 | HBM 带宽 | 拐点 $I^*$ |
+| --- | ---: | ---: | ---: |
+| A100 SXM 80GB | 312 TFLOP/s | 2.0 TB/s | 156 FLOP/B |
+| H100 SXM | 989 TFLOP/s | 3.35 TB/s | 295 FLOP/B |
+| H200 SXM | 989 TFLOP/s | 4.8 TB/s | 206 FLOP/B |
+| B200 | 约 2.25 PFLOP/s | 8 TB/s | 约 281 FLOP/B |
+
+H100 的 FP8 稠密峰值约翻倍到 1,979 TFLOP/s，带宽不变，拐点随之右移到约 590 FLOP/B。低精度让算力长得比带宽快，原本算力受限的内核会掉进带宽受限区间，这也是低精度时代访存优化更重要的原因。
+
+## Prefill、decode 与 attention 的三个位置
+
+**Prefill** 的权重矩阵乘，每个 token 对每个权重做 2 次运算、读 1 次权重（2 字节），只算权重时 $I\approx s$。$s=4096$ 时约 4,096 FLOP/B，加上注意力项也在数千 FLOP/B，远在拐点右侧，算力受限；那 71–75 ms 的理想时间里约九成是权重矩阵乘。$s=128$ 时 $I\approx128$ FLOP/B，落到拐点左侧，短 prompt 的 prefill 反而被带宽限制；所以“prefill 一定算力受限”只在足够长的输入上成立。
+
+**Attention** 是另一堵墙。标准注意力把 $s\times s$ 的分数矩阵写回 HBM 再读回来，算术强度常低于拐点；FlashAttention 把分数块留在共享内存与寄存器里，只读 Q/K/V 并写出结果，把同一份数学的算术强度推到拐点右侧。$s$ 越大、头维度越合适，融合带来的带宽节省越明显。
+
+**Decode** 的位置用每步的 FLOPs 与读取字节来算。只算权重时，$I\approx B$（每个序列贡献 $2N$ FLOP，权重读一次）；$B=32$ 对应 32 FLOP/B。把每步必读的 KV 也算进来，算术强度变成
+
+$$I(B,S)=\frac{B\left(2N+4Lsd_{\text{model}}\right)}{Nb_w+B\cdot S\cdot k}$$
+
+分母是权重字节 $Nb_w$ 加 batch 的 KV 字节，其中 $b_w$ 是每个权重元素的字节数（BF16 取 2），$k=128$ KiB/token 是每 token 的 KV。当 $B$ 增大时，$I$ 趋向与 batch 无关的上限
+
+$$I_\infty(S)=\frac{2N+4Lsd_{\text{model}}}{k\cdot S}$$
+
+代入 Atlas-8B 的各组参数，$I_\infty$ 随上下文的变化如下：
+
+| 上下文 $S$ | 每序列每步 FLOPs | 每序列 KV | $I_\infty$（$B\to\infty$） | 与拐点 295 的位置 |
+| ---: | ---: | ---: | ---: | --- |
+| 256 | 16.13 GFLOP | 32 MiB | 481 FLOP/B | 右 |
+| 512 | 16.27 GFLOP | 64 MiB | 242 FLOP/B | 左 |
+| 4,096 | 18.15 GFLOP | 512 MiB | 33.8 FLOP/B | 左 |
+| 32,768 | 33.18 GFLOP | 4 GiB | 7.7 FLOP/B | 左 |
+
+解 $I_\infty(S^*)=295$ 可得临界上下文约 420 token：
+
+$$S^*=\frac{2N}{I^*k-4Ld_{\text{model}}}\approx419.5$$
+
+只有上下文短于约 420 token 且 batch 足够大时，decode 才可能越过拐点进入算力受限；上下文更长时，每条序列自带的 KV 字节把强度压在拐点以下，batch 再大也到不了算力侧。作为一个量级参照，$S=256$ 时需要约 757 的 batch 才能刚好达到 295 FLOP/B，实际服务很少开到这么大，所以短上下文 decode 也常常仍在带宽侧。这解释了为什么长上下文 decode 的优化重点始终是 KV 字节，而不是张量核峰值。
+
+<Disclosure title="展开：长上下文为什么把 decode 锁在带宽侧" hint="两项渐近">
+
+把 $I_\infty$ 拆成权重项与注意力项：
+
+$$I_\infty(S)=\frac{2N}{kS}+\frac{4Ld_{\text{model}}}{k}$$
+
+第一项随 $S$ 衰减，第二项与 $S$ 无关。对 Atlas-8B，第二项是 $4\times32\times4096/131072=4$ FLOP/B，远低于 295。因此无论 batch 多大、权重读得多快，当上下文足够长时，decode 的算术强度都会趋近注意力自身的 4 FLOP/B。要抬高这条渐近线，只能减少每 token 的 KV 字节 $k$（GQA/MLA、FP8 或 INT4 KV），或者减少注意力的搬运与计算。
+
+</Disclosure>
+
+## 可达上界：理想、可达与实测
+
+Roofline 的 $P_{\text{attainable}}$ 是理想值：它假设所有字节都走满 HBM、所有运算都完美重叠。真实时间还要加上延迟隐藏、波量化、启动、同步与通信：
+
+$$T_{\text{actual}}=\frac{T_{\text{ideal}}}{\eta}+T_{\text{tail}}+T_{\text{launch}}+T_{\text{sync}}+T_{\text{comm}}$$
+
+第一项是可达上界与理想上界的差距。要跑满带宽，在途字节数至少是 $BW\times L_{\text{mem}}$；H100 取 3.35 TB/s 与约 500 ns 延迟，需要约 1.68 MB 在途，平摊到 132 个 SM（Streaming Multiprocessor，流式多处理器）每 SM 约 12.7 KB。若每个 SM 只有 256 个线程、每个线程一个 16 字节请求，在途只有 4 KB，连所需的三分之一都不到，带宽自然跑不满。占用率、寄存器与共享内存的压力决定了能否凑够这些请求。
+
+其余损耗各有来源：尾块（wave quantization）是块数不能整除 SM 数。H100 有 132 个 SM，300 个块、每 SM 驻留 1 块要跑 3 波，有效利用率 $300/(3\times132)\approx75.8\%$；264 个块正好 2 波，利用率 100%。启动开销是每次 kernel launch 约 2–5 µs，decode 一步若有上百个小内核，累计就是零点几毫秒；同步与通信包括 TP 的逐层 all-reduce、barrier、跨卡 KV 传输，在 5–10 ms 的 decode 步里占比不可忽略。
+
+| 损耗类型 | 机制 | 诊断入口 |
+| --- | --- | --- |
+| 延迟隐藏不足 | 在途字节少于 $BW\times L_{\text{mem}}$ | Nsight Compute 的 occupancy 与 stall |
+| 波量化 | 块数不是 SM 数的整数倍 | kernel 网格、每波 SM 利用率 |
+| 启动开销 | 每次 launch 2–5 µs，内核多而小 | Nsight Systems 的 gap |
+| 同步与通信 | all-reduce、barrier、stream sync | 时间线、NCCL 计数器 |
+| 负载不均 | 变长 attention、MoE 路由倾斜 | 按内核或专家分桶计时 |
+
+## 用 Roofline 排优化优先级
+
+把每个候选项放回 Roofline，按“潜在收益 × 受影响时间占比 ÷ 实现成本”排序，比凭直觉调参可靠得多：
+
+| 优化 | 推哪堵墙 | 理想上限收益 | 前提与代价 |
+| --- | --- | --- | --- |
+| 权重 FP8/INT8 | decode 带宽 | 约 2×；KV 占比高时实际更小 | 质量回归、内核支持 |
+| KV 量化 | decode 带宽与容量 | 长上下文约 2× 的 KV 字节 | 反量化开销、质量 |
+| GQA/MLA | KV 字节 | 按 $H_{\text{kv}}$ 比例降 KV | 结构设计与训练 |
+| FlashAttention/融合 | prefill attention 访存 | 把 $I$ 推过拐点 | 实现复杂度 |
+| 增大 batch | 权重复用 | 吞吐上升，TPOT 上升 | KV 显存、SLO |
+| chunked prefill/PD 分离 | 调度与尾延迟 | goodput 上升 | 传输与复杂度 |
+| CUDA Graph | 启动与同步 | decode 小步长 5–20% | 静态图约束 |
+| 投机解码 | 串行依赖 | 减少每输出 token 的步数 | 接受率、草稿成本 |
+
+例如 decode 占 80% 时间、权重字节主导时，权重 FP8 的理想收益是 2×，但受 KV 字节稀释后实际可能是 1.3×；而把 prefill attention 优化到极限最多影响剩下的 20%。先做哪个，答案由这张表而不是“哪个听起来高级”决定。
+
+<Warning title="Roofline 的四个边界">
+1. **用厂商峰值当可达值**：989 TFLOP/s 与 3.35 TB/s 是大矩阵与理想时钟下的标称值；先做 microbenchmark 校准可达峰值，再谈效率。
+2. **忽略片上 Roofline**：HBM 之外还有 L2、共享内存与寄存器，各自有带宽与容量上限；只盯 HBM 会漏掉 L2 命中、bank conflict 与寄存器溢出。
+3. **把“增大 batch”当万能**：长上下文 decode 的 $I_\infty$ 低于拐点，batch 再大也进不了算力受限；batch 还同时推高 TPOT 与 KV 显存。
+4. **用 Roofline 解释排队**：Roofline 只描述稳定状态下的内核速度，不含队列、调度与尾延迟；P99 的恶化要去排队模型与 trace 里找。
+</Warning>
+
+Roofline 告诉你每个优化“理论上最多值多少”。要把这个上界变成可上线的结论，还需要下一节的基准与统计：固定环境、开环负载、配对运行与置信区间，否则测出的“提升”可能只是噪声。
+
+<Reflection>
+1. Atlas-8B 在 $S=1024$、$B=64$ 时，含 KV 的算术强度是多少？只算权重时是多少？两者差多少倍？
+2. 为什么 $I_\infty(S)$ 随上下文下降？在 $S=256$ 时，需要多大的 batch 才能让 decode 的 $I$ 逼近拐点？
+3. Roofline 给出的理想下界和实测时间之间通常有三类差距，各举一个例子并说明用哪个工具测量。
+</Reflection>
+
+<Exercise title="为 decode 找拐点并排优化顺序" level="高级" time="45 分钟">
+仍用 Atlas-8B（$N=8\times10^9$、$L=32$、$d_{\text{model}}=4096$、$H_{\text{kv}}=8$、$d_h=128$、FP16 KV）与 H100（989 TFLOP/s、3.35 TB/s）。
+1. 计算 $S=1024$、$B=64$ 时 decode 的 FLOPs、字节、算术强度与理想时间下界；
+2. 用公式求 $I_\infty(S)$ 的临界上下文 $S^*$，并解释“增大 batch 能进算力受限”的条件；
+3. 在同一张图上标出 prefill、decode（$S=1024$）、attention 三个点的大致位置；
+4. 假设 decode 占 75% 时间、KV 读取占 decode 字节的 60%，估算权重 FP8 与 KV FP8 的潜在收益；
+5. 按“潜在收益/实现成本”给出你前三项优化建议与验证计划。
+</Exercise>
+
+<FurtherReading>
+- [GPU 架构与性能模型](topic:sys.hw.gpu)：SM、存储层次、Tensor Core 与带宽。
+- [性能剖析、基准与能耗](topic:sys.hw.measure)：校准可达峰值与剖析工具。
+- [Roofline: An Insightful Visual Performance Model for Multicore Architectures](https://dl.acm.org/doi/10.1145/1498765.1498785)
+- [FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness](https://arxiv.org/abs/2205.14135)
+</FurtherReading>

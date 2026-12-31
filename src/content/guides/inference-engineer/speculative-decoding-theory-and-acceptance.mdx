@@ -1,0 +1,117 @@
+---
+title: 投机解码：接受率、分布与加速比
+summary: 投机解码让轻量草稿模型先猜多个 token，再由目标模型一次并行验证；接受率与草稿/验证成本决定加速比，正确拒绝规则保证输出分布不变。
+updated: 2026-12-31
+atoms:
+  - sys.inf.spec
+  - sys.inf.kv
+  - core.arch.attention
+  - fnd.math.probability
+outcomes:
+  - 推导拒绝采样规则并解释其如何保持目标分布
+  - 计算期望接受长度与加速比并识别盈亏平衡点
+  - 解释贪心验证与随机采样下的边界
+---
+
+<Insight>
+投机解码不改变目标模型，而是把 decode 的串行步数换成一回合的并行验证：草稿先猜 $\gamma$ 个 token，目标模型一轮接受一个前缀并补一个 token。输出分布是否与目标模型一致，取决于拒绝采样的残差修正是否写对；能否更快，取决于期望接受长度 $E[L]$ 是否覆盖草稿与验证的额外成本 $c\gamma+v$。
+</Insight>
+
+## 一轮草稿与验证长什么样
+
+Aurora 给 Atlas-70B 接入了一个 1B 级草稿模型。压测 batch 8 时 TPOT 从 28 ms 降到 14 ms；晚高峰 batch 升到 64 后，TPOT 反而涨到 33 ms。同一套配置、同一个模型，结果为什么反转？先把一轮草稿—验证的账写出来。
+
+设草稿模型 $q$ 自回归提出 $\gamma$ 个候选 token；目标模型 $p$ 把原上下文加上这 $\gamma$ 个 token 做一次前向，得到 $\gamma+1$ 个位置的分布（多出的位置用来补 token）。验证时逐位置检查：接受最长的一致前缀，在第一个拒绝位置从残差分布重采样，并丢弃该位置之后的全部草稿。记 $c$ 为草稿生成一个 token 相对目标模型一个 decode step 的成本，$v$ 为一轮验证相对一个 decode step 的成本。
+
+## 拒绝采样为什么保持目标分布
+
+对单个位置，草稿先采 $x\sim q(x)$，以概率 $\min(1, p(x)/q(x))$ 接受；若拒绝，就从归一化后的残差分布重采：
+
+$$ r(x)=\frac{\max(0,\,p(x)-q(x))}{1-\beta},\qquad \beta=\sum_x \min\big(p(x),q(x)\big) $$
+
+这里 $\beta$ 是单步接受概率，也是分布 $p$ 与 $q$ 的重叠质量，$1-\beta$ 即两者的总变差距离。输出为 $x$ 的概率拆成“接受”与“拒绝后重采”两部分：
+
+$$ \Pr(\text{out}=x)=\min\big(p(x),q(x)\big)+(1-\beta)\,r(x)=p(x) $$
+
+第一项来自 $q(x)\min(1,p(x)/q(x))$；第二项中 $(1-\beta)r(x)=\max(0,p(x)-q(x))$。两者相加恰好是 $p(x)$。对 $\gamma$ 个位置重复同样操作，只要草稿与目标在同一词表、同一温度与同一 top-p 变换下定义 $p,q$，并保证拒绝位置之后的草稿全部丢弃，最终序列的分布就与只用目标模型采样相同。
+
+用一个两个 token 的小例子核对残差项：设 $p=(0.7,0.3)$、$q=(0.4,0.6)$，则 $\beta=0.4+0.3=0.7$，残差 $(p-q)_+=(0.3,0)$ 归一化后为 $(1,0)$。草稿抽到 token 2 时以 $0.3/0.6=0.5$ 的概率接受；若被拒绝（概率 0.3），重采必然落在 token 1。最终 token 1 的概率为 $0.4\times1+0.3=0.7$，token 2 为 $0.6\times0.5=0.3$，正好还原 $p$。这条修正项不是可选的调参项，而是分布保持的全部来源。
+
+```python
+# 一轮投机验证（示意，省略 KV 管理）
+draft = [q_sample(prefix) for _ in range(gamma)]   # 逐 token 草稿
+logits = target_forward(prefix + draft)            # 一次并行前向
+tokens = []
+for i, x in enumerate(draft):
+    p, q = softmax(logits[i]), draft_prob[i]
+    if random() < min(1.0, p[x] / q[x]):
+        tokens.append(x)                           # 接受
+    else:
+        residual = normalize(max(0.0, p - q))
+        tokens.append(sample(residual))            # 残差重采
+        break
+else:
+    tokens.append(argmax_or_sample(logits[gamma])) # 全接受，目标补 1 个
+return tokens
+```
+
+贪心解码是另一条分支：两侧都取 argmax 时，验证等价于检查草稿 token 是否等于目标模型的 argmax；不等就改用目标的 argmax 并截断。这个过程不涉及残差采样，因为目标分布退化为 one-hot，输出路径与目标模型贪心解码一致。把“随机采样时的分布保持”和“贪心时的路径等价”混为一谈，就容易在实现里漏掉残差项或用错温度。
+
+| 模式 | 验证规则 | 输出保证 | 需要残差重采样 |
+| --- | --- | --- | --- |
+| 随机采样（温度大于 0） | 以 $\min(1,p/q)$ 接受 | 分布与目标模型一致 | 需要 |
+| 贪心解码 | 草稿 token 等于目标 argmax 才接受 | 路径与目标贪心解码一致 | 不需要 |
+
+## 期望接受长度与加速比
+
+在 i.i.d. 假设下（各位置接受概率独立且同为 $\alpha$），目标模型至少给出 1 个 token，第 $i$ 个草稿位置被接受的概率为 $\alpha^i$，因此每轮期望产出 token 数为
+
+$$ E[L]=\sum_{i=0}^{\gamma}\alpha^{i}=\frac{1-\alpha^{\gamma+1}}{1-\alpha} $$
+
+一轮成本约为 $c\gamma+v$ 个普通 decode step，理想加速比为
+
+$$ S=\frac{E[L]}{c\gamma+v} $$
+
+手算 $\alpha=0.7$、$\gamma=4$：$E[L]=(1-0.7^5)/(1-0.7)=(1-0.16807)/0.3\approx2.77$。若 $c=0.1$、$v=1.0$，则 $S=2.77/1.4\approx1.98$；若验证因多位置注意力涨到 $v=1.2$，则 $S=2.77/1.6\approx1.73$。下表给出更多组合（均以普通 decode step 为单位，为示意值）：
+
+| $\alpha$ | $\gamma$ | $c$ | $v$ | $E[L]$ | $S$ | 判断 |
+| ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 0.9 | 4 | 0.10 | 1.0 | 4.10 | 2.93 | 明显加速 |
+| 0.7 | 4 | 0.10 | 1.0 | 2.77 | 1.98 | 约 2 倍 |
+| 0.7 | 4 | 0.10 | 1.2 | 2.77 | 1.73 | 仍然值得 |
+| 0.5 | 4 | 0.10 | 1.0 | 1.94 | 1.38 | 收益有限 |
+| 0.7 | 8 | 0.10 | 1.0 | 3.20 | 1.78 | 不如 $\gamma=4$ |
+| 0.7 | 4 | 0.15 | 2.4 | 2.77 | 0.92 | 高 batch 下变慢 |
+
+增长 $\gamma$ 的边际收益是 $\alpha^{\gamma}$，边际成本是 $c$，因此最优草稿长度近似满足 $\alpha^{\gamma}\approx c$。$\alpha=0.7$、$c=0.1$ 时 $\gamma^\star\approx\ln 0.1/\ln 0.7\approx6.5$；超过这个长度，多猜的 token 比省下的串行步更贵。盈亏平衡条件是 $E[L]>c\gamma+v$：低接受率、高验证成本或过长 $\gamma$ 都会把它推过界。
+
+i.i.d. 是便于手算的近似，不是事实。真实文本里后一个位置的接受率依赖前面的词元与上下文：代码和引用段落里 $\alpha$ 往往更高，开放讨论里更低；同一条请求内不同位置也不独立。工程上应按位置统计 $\alpha_i$，用它拟合 $\gamma$，并接受“$\alpha$ 随分布漂移”这一前提——若某类流量长期低于阈值，就应缩短 $\gamma$ 或关闭投机。此外验证时目标模型要为 $\gamma+1$ 个位置写入 KV，被拒绝位置随后丢弃，但峰值显存高于普通一步；投机不减少 KV 容量，也不减少 prefill 的 $O(s^2)$ 注意力。
+
+## 边界：batch、上下文与实现一致性
+
+<Warning title="“接受率高就一定快”是错的">
+接受率只决定分子 $E[L]$，速度还取决于分母 $c\gamma+v$。高 batch 时 decode 从读权重的带宽受限区转向算力受限区，验证 $\gamma+1$ 个位置的 FLOPs 随位置数上升，$v$ 可以远大于 1；长上下文时验证还要多读 $\gamma$ 份 KV，$v$ 再涨。Aurora 在 batch 64 的反转正来自此：$\alpha$ 没变，分母变大了。另一个常见错误是草稿与目标不共享词表、对话模板或采样参数，此时算出的 $p,q$ 已不是同一个分布，残差修正失去意义。
+</Warning>
+
+最后用两个指标收口：一是实测的单步接受率与每轮接受 token 数是否与离线假设一致；二是同一 batch 下的 TPOT 是否真的下降。前者解释机制，后者决定上线。下一节把草稿来源拆开：独立小模型、Medusa 预测头、EAGLE 特征草稿、Lookahead 与 MTP，它们的 $\alpha$、$c$ 与维护成本各不相同。
+
+<Reflection>
+1. 取 $\alpha=0.6$、$\gamma=4$、$c=0.12$、$v=1.1$，手算 $E[L]$ 与 $S$，并数值求解使 $S=1$ 的接受率阈值。
+2. 为什么同样 $\gamma$ 在高 batch 下会从加速变成减速？请用算力与带宽的相对关系解释。
+3. 随机采样与贪心解码下，验证规则分别需要保证什么？哪一种在统计意义上“分布不变”？
+</Reflection>
+
+<Exercise title="手算一轮投机账" level="中级" time="30 分钟">
+Aurora 的 Atlas-8B 单卡 H100 上，普通 decode step 在 batch 8 时 16 ms、batch 64 时 38 ms；草稿模型单 token 成本在两种 batch 下分别为 1.2 ms 与 3.8 ms；验证一轮的成本分别约 18 ms 与 110 ms。
+1. 分别求两个 batch 下的 $c$ 与 $v$；
+2. 取 $\gamma=4$、$\alpha=0.75$，估算两个 batch 的 $E[L]$ 与 $S$；
+3. 解释为何 batch 64 时即使 $\alpha$ 仍为 0.75 也可能不划算，并给出关闭投机的阈值；
+4. 写出随机采样下拒绝后残差分布与归一化常数，并说明贪心验证与它的区别。
+</Exercise>
+
+<FurtherReading>
+- [投机解码与并行解码](topic:sys.inf.spec)：草稿—验证框架、期望接受长度与加速条件。
+- [KV Cache 与自回归解码](topic:sys.inf.kv)：验证阶段多位置 KV 的来源与容量影响。
+- [Fast Inference from Transformers via Speculative Decoding](https://arxiv.org/abs/2211.17192)
+- [Accelerating Large Language Model Decoding with Speculative Sampling](https://arxiv.org/abs/2302.01318)
+</FurtherReading>

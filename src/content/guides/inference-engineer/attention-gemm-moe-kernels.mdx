@@ -1,0 +1,131 @@
+---
+title: Attention、GEMM 与 MoE 内核
+summary: GPU 时间主要花在 GEMM、Attention 与 MoE 路由/专家计算上；理解这些内核的分块、融合与访存模式，才能知道该改哪里、收益上界在哪。
+updated: 2026-12-31
+atoms:
+  - sys.hw.kernels
+  - sys.inf.engine
+  - core.arch.attention
+  - sys.inf.moe
+outcomes:
+  - 解释 GEMM 分块、Tensor Core 与数据复用
+  - 说明 FlashAttention 的 IO 感知分块与在线 softmax
+  - 分析 MoE 路由、permute 与专家 GEMM 的瓶颈
+---
+
+<Insight>
+GEMM、Attention 与 MoE 内核的共同语言是 tile 与访存复用。GEMM 靠分块把 HBM 字节摊薄到算术强度足够高；FlashAttention 靠分块与在线 softmax 避免物化 $S\times S$ 矩阵；MoE 要把路由、重排、分组 GEMM 与合并串成流水。判断该改哪里，先算每个内核搬了多少字节、什么形状。
+</Insight>
+
+## GEMM：tile 决定复用
+
+一个矩阵乘 $C=A B$，其中 $A$ 为 $M\times K$、$B$ 为 $K\times N$。总计算量为 $2MNK$ FLOPs，理论最小 HBM 字节为 $(MK+KN+MN)b$，$b$ 是每个元素的字节数。于是整个 GEMM 的算术强度是
+
+$$I_{\text{GEMM}}=\frac{2MNK}{(MK+KN+MN)b}$$
+
+取 $M=N=K=4096$、BF16（$b=2$），得到约 1365 FLOP/B，远高于 H100 BF16 的 295 FLOP/B 拐点，属于算力受限。但这是“每个元素只从 HBM 读一次”的理论上界。实际内核把输出切成 tile：一个 block 负责 $t\times t$ 的输出，沿 $K$ 维分块循环，把一块 $A$ 与一块 $B$ 搬进共享内存，再用 Tensor Core 计算。对边长为 $t$ 的方形 tile、$K$ 分块为 $k$，每个分块的算术强度约为
+
+$$I_{\text{tile}}\approx\frac{2t^2 k}{(tk+kt)b}=\frac{t}{b}$$
+
+$t=128$、BF16 时只有 64 FLOP/B，低于拐点。整个 GEMM 之所以仍能算力受限，是因为不同 block 通过 L2 复用 $A$、$B$，以及输出 tile 之间共享输入；如果 L2 装不下或 tile 调度没有局部性，HBM 流量会回升，内核就会从算力受限掉回带宽受限。这也是 CUTLASS 一类内核库花大量精力做 tile swizzle、双缓冲与 warp specialization 的原因。
+
+对推理最有用的一条推论是：线性层的权重读取主导时，算术强度近似等于 batch。因为 FLOPs 是 $2MNK$，权重字节是 $2NK$，比值就是 $M$（忽略激活与输出）。对 Atlas-8B 的线性层，decode 时 $M$ 等于 batch $B$：
+
+| 场景 | $M$ | 权重主导的算术强度 | 相对 295 FLOP/B | 瓶颈与手段 |
+| --- | ---: | ---: | --- | --- |
+| decode batch 1 | 1 | 约 1 FLOP/B | 远低于拐点 | HBM 带宽；量化、减少权重字节 |
+| decode batch 32 | 32 | 约 32 FLOP/B | 低于拐点 | 仍以权重读取为主；增批、GQA 省 KV |
+| decode batch 256 | 256 | 约 256 FLOP/B | 接近拐点 | 开始受算力与激活影响 |
+| prefill 2048 token | 2048 | 约 2048 FLOP/B | 高于拐点 | Tensor Core 吞吐与 tile 效率 |
+
+这张表解释了一个常见困惑：为什么把 decode 的 batch 从 1 加到 32，吞吐上去了但单步延迟几乎不变？因为权重只读一次，多出来的 31 个 token 主要在已读入的权重上摊薄计算；直到 batch 足够大，KV 读取与算力才成为新的主项。
+
+## FlashAttention：不分物化 $S\times S$ 矩阵
+
+标准注意力先算 $S=QK^{\top}/\sqrt{d}$，做 softmax，再乘以 $V$。若把分数矩阵写进 HBM，单个样本、单层的显存与流量都随 $S^2$ 增长：$H$ 个头、序列长度 $S$、BF16 时，仅分数矩阵就有 $H S^2\times2$ 字节。FlashAttention 把 $Q$ 按行切成 $B_r\times d$ 的块、把 $K,V$ 按列切成 $B_c\times d$ 的块，在片上 SRAM 中逐块累加，并用在线 softmax 维护每一行的统计量：
+
+$$m'=\max\left(m,\max_j S_{ij}\right),\qquad \ell'=e^{m-m'}\ell+\sum_j e^{S_{ij}-m'}$$
+
+$$O'=\frac{e^{m-m'}\ell\,O+\sum_j e^{S_{ij}-m'}V_j}{\ell'}$$
+
+其中 $m$ 是当前行最大值，$\ell$ 是指数和，$O$ 是当前归一化输出。逐块更新后得到的结果与整行 softmax 数学等价，差异只在浮点累加顺序。分数矩阵从不落到 HBM，因此注意力对 HBM 的访问从 $O(S^2)$ 降到 $O(S)$；反向传播不保存分数矩阵，而是用每行统计量重算，用额外计算换显存与带宽（论文的 IO 复杂度分析）。
+
+<Example title="S=8192 的注意力访存账（示意算例）">
+取 $S=8192$、$H=32$、$d=128$、BF16。标准实现物化的分数矩阵大小为 $32\times8192^2\times2\approx4.29$ GB（4 GiB）；写入、softmax 读回、再读出做加权，至少三趟，约 12 GiB 的 HBM 流量。注意力的 FLOPs 约为 $4HS^2d\approx1.1$ TFLOP。按 H100 的 3.35 TB/s 与 989 TFLOP/s，标准实现约需 $12/3.35\approx3.9$ ms 访存时间，而计算只要约 1.1 ms，明显受带宽限制；算术强度约 85 FLOP/B。
+
+FlashAttention 的 HBM 流量主要是 $Q,K,V,O$ 四个张量，各 $32\times8192\times128\times2\approx64$ MiB，合计约 256 MiB；同样 FLOPs 下算术强度约 4100 FLOP/B，超过 295 的拐点，反过来受算力限制，时间约 1.1 ms。公开材料中常用约 121→2000 FLOP/B 来示意这种提升，具体数值随 $S$、头维与统计口径变化，但“从带宽受限跨到算力受限”的结论一致。
+</Example>
+
+| 指标 | 标准 attention | FlashAttention |
+| --- | --- | --- |
+| 中间分数矩阵 | 显式写入 HBM，大小 $O(H S^2)$ | 不物化，只在片上 SRAM |
+| HBM 流量 | 约 $O(H S^2)$ | 约 $O(H S d)$ |
+| 本算例算术强度 | 约 85 FLOP/B | 约 4100 FLOP/B |
+| 本算例主瓶颈 | HBM 带宽 | Tensor Core 算力 |
+| 额外代价 | 显存占用大，反向需保存矩阵 | 在线统计量、分块边界与重算 |
+
+因果掩码还能省掉上三角的整块计算，但最后一个对角块要按完整块算，$S$ 不是块大小整数倍时存在尾部浪费；这与内核选择和形状验证有关，下一篇展开。
+
+## MoE：路由、permute 与分组 GEMM
+
+MoE 层对每个 token 只激活 top-k 个专家。数学形式是
+
+$$\text{MoE}(x)=\sum_{i\in\text{TopK}(g(x))}g_i(x)\,E_i(x)$$
+
+其中 $g(x)$ 是路由器给出的分数，$E_i$ 是第 $i$ 个专家的前馈网络。实际执行要经过路由器 GEMM、softmax 与 top-k、按专家重排 token（permute）、对每个专家做 GEMM、再按原顺序加权合并（combine）。不融合时，每一步都可能把中间张量写回 HBM：路由分数 $[T,E]$ 写一遍、top-k 再读、permute 再读写、专家输出再合并。融合内核会把路由 GEMM 的 epilogue、softmax 与 top-k 合并，并用偏移表把每个专家的 token 连续排布，减少小内核启动与搬运。
+
+```mermaid
+flowchart LR
+  T["token 隐状态 T x d"] --> R["router GEMM 与 top-k"]
+  R --> P["按专家排序与 permute"]
+  P --> G["分组 GEMM：每个专家一组"]
+  G --> C["按权重 combine 回原顺序"]
+  C --> O["输出 T x d"]
+```
+
+<Example title="MoE 的路由与 all-to-all 账（示意算例）">
+设专家数 $E=64$、top-k 为 2、每层 token 数 $T=4096$、隐藏维 $d=4096$、BF16。平均每个专家分到 $T\cdot k/E=4096\times2/64=128$ 个 token；若用小 batch，比如 $T=256$，每个专家只剩 8 个 token。单个专家 GEMM 的 $M$ 从 128 降到 8，权重主导的算术强度近似只有 8 FLOP/B，离 295 更远，Tensor Core 的 $M$ 维也填不满，所以“专家利用率”本质上是每个专家分到的 token 数。
+
+需要跨卡交换时，单方向 dispatch 的字节为 $T\cdot k\cdot d\cdot2=4096\times2\times4096\times2\approx64$ MiB，combine 再加 64 MiB。走 NVLink（约 900 GB/s）单方向约 0.07 ms、往返约 0.15 ms；走 200 Gb/s 的节点间网络（约 25 GB/s）单方向约 2.7 ms、往返约 5.4 ms。融合不减少这些字节，只提供与专家计算重叠的机会（以上为教学假设与公开标称带宽的粗算，实际取决于拓扑与并行方式）。
+</Example>
+
+| MoE 阶段 | 主要操作 | 规模或形状 | 常见瓶颈 |
+| --- | --- | --- | --- |
+| 路由 | $[T,d]\times[d,E]$ GEMM、softmax、top-k | 分数矩阵 $T\times E$ | 小内核启动、读写回 HBM |
+| 重排 | 计数、前缀和、permute gather | 每个 token 复制 top-k 份 | 离散访存、额外内存 |
+| 专家计算 | 每个专家一组 GEMM | 每组 $T_i\times d$ | $T_i$ 小、权重读取占主导 |
+| 合并 | 按权重 scatter-add 回原顺序 | 输出 $T\times d$ | 原子操作或额外归约 |
+
+<Warning title="只看内核峰值，会错过真正的时间">
+1. **小形状的峰值是假的**：decode 的 GEMM $M$ 等于 batch，batch 1 时 Tensor Core 的大半行槽位空着，标称 989 TFLOP/s 与这一拍无关。
+2. **融合不减少通信**：MoE 的融合能省中间张量的读写，但 all-to-all 的字节数不变；跨节点时通信可能比计算更贵。
+3. **FlashAttention 不总是更快**：序列很短、头维异常或 batch 很小时，分块与填充的开销可能超过省下的流量；小序列要用专门内核。
+4. **内核时间不是端到端时间**：调度、批处理、KV 管理与启动开销会在内核之间留下空隙；一个快 20% 的内核可能只带来 3% 的端到端收益。
+</Warning>
+
+## 融合与收益上界
+
+Transformer 推理里最常见的融合是把逐元素与归约算子塞进相邻 GEMM 的前后处理：RMSNorm 与 GEMM 融合、SwiGLU 的两次投影与激活融合、RoPE 融进 Q/K 投影的 epilogue、量化与反量化融进 GEMM epilogue。这样做省掉的是中间张量的 HBM 写回与内核启动，而不是矩阵乘本身的 FLOPs。收益上界可以用“中间张量字节数除以带宽”来估：一个 $[T,d]$ 的 BF16 张量在 $T=4096$、$d=4096$ 时是 32 MiB，读写一遍约 64 MiB，在 3.35 TB/s 下约 19 µs；若这类张量每层出现好几次，省下来的就不是小数。
+
+融合也有边界：它改变舍入顺序，可能让数值回归变复杂；把过多逻辑塞进一个 kernel 会抬高寄存器与共享内存用量，反而压低占用率；新算子在新硬件上还要重新调优。因此“值得融合”的判据是：中间张量的读写时间在剖析中可见，且融合后没有引入新的溢出或尾部浪费。
+
+<Reflection>
+1. 为什么同一个 4096×4096 GEMM，在整个矩阵层面是算力受限，而单个 128×128 tile 的算术强度只有 64 FLOP/B？L2 在这里扮演什么角色？
+2. FlashAttention 的在线 softmax 为什么只需要维护 $m$、$\ell$、$O$ 三个统计量？如果丢掉 $m$ 会发生什么？
+3. MoE 的 top-k 从 2 改成 4，计算量、路由分数与 all-to-all 字节各如何变化？小 batch 下哪种代价更致命？
+</Reflection>
+
+<Exercise title="给 Atlas-8B 的 attention 与 MLP 做内核账本" level="中级" time="45 分钟">
+用 Atlas-8B（32 层、32 Q heads、8 KV heads、head dim 128、$d=4096$）：
+1. 计算 prefill $S=2048$、decode batch 1 与 batch 32 下，一个线性层的算术强度（忽略激活），判断各档瓶颈；
+2. 用 FlashAttention 的流量模型估算 $S=2048$ 与 $S=8192$ 时标准实现与 FlashAttention 的 HBM 字节，比较拐点；
+3. 假设 MoE 有 64 个专家、top-2、每层 4096 token，估算每个专家的平均 token 数与单方向 dispatch 字节；
+4. 列出你会优先尝试的 3 个内核改动，并写出每个改动的预期收益与验证方式。
+</Exercise>
+
+<FurtherReading>
+- [注意力机制](topic:core.arch.attention)
+- [GPU 编程与算子](topic:sys.hw.kernels)
+- [FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness](https://arxiv.org/abs/2205.14135)
+- [DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437)
+</FurtherReading>

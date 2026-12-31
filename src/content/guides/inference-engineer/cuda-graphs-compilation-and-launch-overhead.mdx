@@ -1,0 +1,142 @@
+---
+title: CUDA Graph、编译与启动开销
+summary: 小 batch decode 每步只做几十微秒计算，CPU 端 Python/调度/内核启动很容易成为主瓶颈；CUDA Graph、静态缓冲与编译能把多内核发射压成一次图执行。
+updated: 2026-12-31
+atoms:
+  - sys.hw.compilers
+  - sys.hw.kernels
+  - sys.inf.engine
+  - fnd.eng.os
+outcomes:
+  - 估算 kernel launch 与 Python 调度在每步延迟中的占比
+  - 解释 CUDA Graph 的捕获条件、静态形状与重捕获边角
+  - 设计编译/图捕获的兼容性与正确性验证
+---
+
+<Insight>
+Decode 步的墙钟时间约等于 GPU 执行时间与主机提交时间的较大者。小 batch、小模型或量化后，GPU 可能只做几十微秒到几毫秒的计算，而 Python 调度、内存分配与几十上百次内核启动会花掉几毫秒。CUDA Graph 把固定形状和地址的一串内核捕获成一次重放；torch.compile/Inductor 或 TensorRT 则从计算图层面融合与选内核。两者解决不同问题，不能互相替代。
+</Insight>
+
+## 把一步的账拆开：GPU 时间与主机时间
+
+一步的墙钟时间可以近似写成
+
+$$T_{\text{step}}\approx\max\left(T_{\text{gpu}},\ T_{\text{host}}\right)$$
+
+$$T_{\text{host}}\approx n_k t_{\text{launch}}+t_{\text{py}}+t_{\text{alloc}}+t_{\text{sched}}$$
+
+其中 $n_k$ 是这一步发射的内核数，$t_{\text{launch}}$ 是单次启动开销（常见量级 2–5 µs，随驱动与运行时变化），$t_{\text{py}}$ 是 Python 与框架调度，$t_{\text{alloc}}$ 是显存分配或复用，$t_{\text{sched}}$ 是批处理与请求调度。一个 decode 步若包含 300 个小内核，仅启动就要约 $300\times3\ \mu\text{s}=0.9$ ms；再加上 Python 逐算子调度与分配器开销，主机侧到 2 ms 并不罕见。
+
+| 开销来源 | 典型量级（示意） | 何时成为主项 | 主要手段 |
+| --- | --- | --- | --- |
+| 内核启动 | 每次 2–5 µs | 小内核多、单步 GPU 时间短 | CUDA Graph、融合、persistent kernel |
+| Python 与框架调度 | 每步数十 µs 到数 ms | 模型小、batch 小、算子细碎 | 编译、C++ 执行器、减少逐算子操作 |
+| 显存分配与释放 | 每次数十 µs 到 ms | 动态形状多、频繁申请临时张量 | 预分配工作区、内存池、静态缓冲 |
+| 采样与同步 | 一次 CPU 与 GPU 往返 | 采样在 CPU、每步要取回 token | GPU 侧采样、异步流水 |
+| 调度器决策 | 每步 ms 级视实现而定 | 请求数多、抢占与排序复杂 | 批量决策、减少每步扫描 |
+
+<Example title="Host 开销何时超过 GPU（示意算例）">
+Atlas-8B batch 1 的 GPU 下界约 4.8 ms（16 GB 权重除以 3.35 TB/s）。若主机侧 300 次启动加 Python 调度约 2.1 ms，步时间约 4.8 ms，仍是 GPU 受限；若实测主机侧达到 8 ms，则步时间变成 8 ms，约 40% 的时间在等主机，此时应先修 host 而不是继续改 GPU 内核。用 CUDA Graph 把主机压到 1 ms 以下后，步时间回到 4.8 ms，改善约 40%。
+
+换成一个 0.5B 的 BF16 示意模型，权重约 1 GB，GPU 下界只有约 0.3 ms；同样的 2.1 ms 主机开销会让步时间慢 7 倍，图捕获的收益远大于 Atlas-8B。因此“要不要上图”取决于 GPU 时间与 host 时间的比值。
+</Example>
+
+```mermaid
+flowchart TD
+  subgraph E["Eager：每步逐次提交"]
+    A1["Python 调度"] --> A2["提交 kernel 1"]
+    A2 --> A3["提交 kernel 2"]
+    A3 --> A4["... 共 n_k 次"]
+    A4 --> A5["GPU 执行，内核间可能有空隙"]
+  end
+  subgraph G["CUDA Graph：捕获一次，重放一次"]
+    B1["捕获固定形状与地址"] --> B2["记录为图节点 DAG"]
+    B2 --> B3["一次 graph launch"]
+    B3 --> B4["GPU 连续执行"]
+  end
+```
+
+## CUDA Graph：捕获条件与边界
+
+CUDA Graph 的捕获是在一个流上执行一段工作，把期间的内核启动、拷贝与内存分配记录成有向无环图；之后每次重放只需一次提交。它减少的是主机为每个内核做参数准备与提交的开销，以及由此产生的 GPU 空隙；它不改变内核本身，也不自动融合算子。
+
+捕获的前提可以概括成三句话：**形状固定、地址固定、控制流固定**。具体包括：
+
+- **形状与 batch 固定**：图按捕获时的形状执行，batch 或序列长度变化时要换图或用桶补齐。
+- **输入输出地址固定**：新数据先拷进静态输入缓冲；图仍引用同一块输出。`kv_cache`、`block_table` 这类大缓冲区必须在捕获前分配好，捕获后地址不变。
+- **无主机同步与数据相关控制流**：`.item()`、`torch.cuda.synchronize()`、按张量值决定的分支都会让捕获失败或把同步带进图里；采样若在 CPU 上做，会被同步卡住。
+- **预热与 RNG**：首次调用含 JIT、句柄初始化与缓存分配，应预热后再捕获；随机采样要显式管理 RNG 状态。
+
+PyTorch 的最小用法如下（示意）：
+
+```python
+# 固定 batch=8、固定 KV 与 block_table 地址的 decode 步
+B = 8
+tokens = torch.zeros(B, dtype=torch.long, device="cuda")
+positions = torch.zeros(B, dtype=torch.long, device="cuda")
+
+# 预热，避免把首次 JIT 与分配器初始化捕获进图
+for _ in range(3):
+    logits = model.decode_step(tokens, positions, kv_cache, block_table)
+torch.cuda.synchronize()
+
+graph = torch.cuda.CUDAGraph()
+with torch.cuda.graph(graph):
+    logits = model.decode_step(tokens, positions, kv_cache, block_table)
+
+# 每次请求：先写静态输入缓冲，再重放
+tokens.copy_(batch_tokens)
+positions.copy_(batch_positions)
+graph.replay()
+next_token = logits.argmax(-1)
+```
+
+## 桶、填充与重捕获
+
+线上 batch 不是固定值，引擎通常为若干桶分别捕获图，例如 1、2、4、8、16、32、64。请求数 33 会被补到 64，31 个空槽位需要处理：
+
+- 如果空槽位也执行 attention 并按完整上下文读 KV，多出的字节很可观：4K 上下文下每个槽位 512 MiB，31 个就是 15.5 GiB，在 3.35 TB/s 下约 4.6–5.0 ms，图捕获省下的启动开销瞬间被吃掉。
+- 如果实现用每个序列的有效长度或掩码让空槽位跳过 KV 读取，额外成本就主要落在 GEMM 的 $M$ 维与少量调度上；这时桶可以取得粗一些。
+- 桶越少，重捕获越少但填充浪费越大；桶越密，内存与捕获时间越大。常见折中是按流量分布选桶，并把 48、96 这类中间桶补上，避免 33 到 64 这种跳跃。
+
+捕获的图持有私有内存池与静态张量，桶越多显存占用越高。常见做法是在启动阶段枚举桶并捕获，用 LRU 淘汰冷图；未命中桶的请求走 eager 或受控重捕获，不要在请求热路径上无上限地捕获。以下变化会让图失效，必须重建：权重被重新加载或地址变化、KV Cache 或工作区重新分配、张量形状超出桶、CUDA 驱动或内核库升级、控制流分支改变。用版本号加桶大小作为缓存键，升级时强制失效。
+
+## 编译与图捕获的分工
+
+计算图编译走的是另一条路径：torch.compile 把 Python 模型捕获成图，Inductor 做算子融合与内存规划，并生成 Triton 或 C++ 内核；TensorRT 在构建期做层融合、内核选择与精度决策，产出可执行的 engine。它减少的是内核数量与内核本身的低效，例如把 RMSNorm、残差与激活融进相邻 GEMM 的 epilogue，或少读一遍中间张量。它不直接消除“每个内核都要由主机发射”的问题，仍要配合图捕获或引擎自己的执行器。
+
+| 层次 | 做什么 | 解决什么 | 不解决什么 | 何时失效 |
+| --- | --- | --- | --- | --- |
+| 计算图编译 | 捕获计算图、融合算子、选内核、生成代码 | 内核数量、访存、单内核效率 | 主机逐次提交（除非再配图捕获） | 形状、dtype、控制流变化触发重编译 |
+| CUDA Graph 捕获 | 把固定形状与地址的内核序列录成 DAG | 主机启动开销、内核间空隙 | 算子融合与动态形状 | 地址、形状、权重或工作区变化需重建 |
+| 静态缓冲与内存池 | 固定输入输出与工作区 | 分配抖动、指针变化 | 计算与调度本身 | 尺寸超出预留 |
+
+torch.compile 的 `mode="reduce-overhead"` 会把编译与 CUDA Graph 结合，但行为依版本与后端而变，需实测。推理引擎常见组合是：固定权重与 KV 分配 → 编译或库内核减少算子数 → 为 decode 常见桶捕获图 → 未命中走 eager 回退。
+
+<Warning title="图捕获与编译的四个真实故障">
+1. **静态输入被别名复用**：图仍引用旧地址，调用方以为改了输入，结果却读到旧数据；新输入必须 `copy_` 进静态缓冲，并确认拷贝发生在 `replay()` 之前。
+2. **捕获期间同步或按值分支**：`.item()`、条件分支或同步 API 会让捕获失败，或把一次等待带进每一步；采样与下一 token 的准备要设计成图内或图外明确的边界。
+3. **强行固定动态形状**：为了上图把变长请求硬补齐到最大长度，正确性可能受影响（掩码、位置编码、KV 块表必须配套），尾延迟与算力浪费也会上升；必须先验证掩码与长度处理。
+4. **图随权重或驱动过期**：更新模型、重新分配 KV 或升级驱动后仍重放旧图，轻则性能下降，重则结果错误；图缓存要带版本键并支持一键重建。
+</Warning>
+
+<Reflection>
+1. 一个 decode 步有 250 个内核、单次启动 4 µs、Python 调度 1.5 ms，GPU 下界 2 ms；预计步时间是多少？CUDA Graph 能把主机压到 0.4 ms，改善多少？
+2. 为什么“每个 batch 桶都捕获一张图”会让显存上涨？你会如何选择桶的集合与淘汰策略？
+3. 计算图编译与 CUDA Graph 捕获各解决什么问题？如果一个模型形状每次都不同，两者分别会怎样？
+</Reflection>
+
+<Exercise title="给一条 decode 路径设计图捕获与编译方案" level="中级" time="50 分钟">
+以 Atlas-8B batch 1 或你熟悉的模型为例：
+1. 估算 eager 步的 GPU 时间、内核数、启动开销与 Python 调度，判断是否 host-bound；
+2. 选择 3–5 个 batch 桶，计算每个桶的填充浪费与图显存；说明空槽位如何避免读多余 KV；
+3. 写出预热、捕获、静态输入、重放与回退的伪代码，并标出所有要求地址固定的缓冲区；
+4. 列出 5 项正确性/性能验证：与 eager 逐 token 对比、尾延迟、显存峰值、驱动升级后的重建、未命中桶的回退。
+</Exercise>
+
+<FurtherReading>
+- [计算图与编译器](topic:sys.hw.compilers)
+- [推理引擎架构](topic:sys.inf.engine)
+- [CUDA Graphs - vLLM](https://docs.vllm.ai/en/latest/design/cuda_graphs.html)
+- [torch.compile Documentation](https://pytorch.org/docs/stable/torch.compiler.html)
+</FurtherReading>

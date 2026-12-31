@@ -1,0 +1,108 @@
+---
+title: 推理负载：请求、长度分布与突发
+summary: 推理优化的起点不是模型而是请求流：输入/输出长度分布、共享前缀、并发与突发共同决定 KV、批处理和 SLO 风险。
+updated: 2026-12-31
+atoms:
+  - sys.inf.serving
+  - sys.inf.reasoning
+  - app.product.api
+  - ev.eval.context
+outcomes:
+  - 从 trace 提取长度分桶、峰值系数、缓存复用率与并发分布
+  - 解释均值口径为何会掩盖长尾请求与峰值
+  - 设计一个可复现的负载生成器与负载画像卡
+---
+
+<Insight>
+推理优化的起点不是模型，而是请求流。容量、KV Cache 与 SLO 都由输入/输出长度分布、共享前缀、并发与峰值系数决定；先写出负载画像卡，再谈 batch、量化和调度。
+</Insight>
+
+## 负载是一组分布，不是一个 QPS
+
+同一类“文本生成”接口下，流量形态差别很大。聊天是短输入、中短输出、并发低但持续；RAG（Retrieval-Augmented Generation，检索增强生成）把检索文档塞进 prompt，输入长、输出短，且大量请求共享同一段文档前缀；代码补全输入与输出都短、到达密集、对 TTFT（Time To First Token，首 token 延迟）极敏感；Agent 多轮把前几轮历史反复带回，输入逐轮增长；推理模型输出数千 token 的思维链，decode（逐 token 生成阶段）占用远大于 prefill（输入处理阶段）；多模态把图像 token 拼进输入，长度取决于分辨率。把这些负载按一个平均 QPS 和平均长度混在一起，优化目标会互相打架。
+
+以 Aurora 的混合流量为例，一天约 1000 万次请求，按输入 token 分桶。均值 2.1K 看起来温和，但 16K 以上的请求只占 3%，却贡献约 29% 的输入 token；它们也是排队与显存的主要来源。
+
+| 输入分桶 | 请求占比 | token 占比 | 典型来源 | 主要风险 |
+| --- | ---: | ---: | --- | --- |
+| 0–1K | 45% | 10% | 补全、短问答 | 到达密集，TTFT |
+| 1K–4K | 47% | 44% | 聊天、RAG | 常规并发 |
+| 4K–16K | 5% | 17% | RAG、多轮 | prefill 时间 |
+| 16K–64K | 2.7% | 21% | 长文档、Agent | KV 驻留 |
+| 64K–128K | 0.3% | 8% | 长上下文分析 | 单请求占满池 |
+
+输出长度同样重尾：p50 180 token、p95 600、p99（第 99 百分位）2000，均值约 300。decode 时间正比于输出 token 数，所以 1% 的长输出请求会拿走约 $0.01\times2000/300\approx6.7\%$ 的 decode 算力；若按请求数批处理，长请求还会占住并发槽，拖高同批其他请求的 TPOT（Time Per Output Token，每输出 token 时间）。
+
+## 长度、并发与峰值系数
+
+容量不能按平均 QPS 乘平均延迟来算。定义峰值系数 $k=\lambda_{\text{peak}}/\bar\lambda$。Aurora 的日内均值为 120 req/s、晚高峰 300 req/s，$k=2.5$；再加一次持续几十秒的促销突发，瞬时可达 420 req/s。用 Little 定律（后面排队一篇会展开）估算，平均停留 2.3 s 时：
+
+- 均值并发 $L_{\text{mean}}=120\times2.3=276$ 个请求；
+- 峰值并发 $L_{\text{peak}}=300\times2.3=690$ 个请求。
+
+按 Atlas-8B，一条 2K 输入加 300 输出的请求占 $2300\times128\text{ KiB}=287.5\text{ MiB}$ 的 KV Cache（键值缓存）。276 个在途请求约需 77.5 GiB KV，已经超过单张 80GB H100 扣除 16GB 权重后的可用预算；690 个需要约 194 GiB，必须靠多副本、排队或准入。决定容量的因此不是 $\bar\lambda$，而是 $k$、长度分布尾部与共享前缀命中率。
+
+共享前缀把一部分输入从“每次都算”变成“查表复用”。定义前缀复用率 $r$ 为命中缓存的输入 token 占总输入 token 的比例。Aurora 的 RAG 流量里，固定系统提示与检索模板贡献了约 60% 的输入 token，开启前缀缓存后需要重新计算的输入 token 降到约 40%，线性层的矩阵乘代价随之下降；但新 token 仍要对缓存前缀做注意力，缓存本身也仍占显存，且只有共享同一前缀、被路由到同一实例的请求才能命中。负载画像里必须同时记录“可复用 token 比例”和“实际命中率”：前者是理论上限，后者受路由与淘汰策略影响。
+
+## 负载画像卡与生成器
+
+负载画像卡是优化的输入合同：同一份卡片配同一套生成器，优化前后才能比较。它至少包含到达过程、长度分布、前缀复用、并发与失败处理。
+
+```yaml
+profile: aurora-chat-mix
+window: 2026-12-20T18:00/2026-12-20T19:00
+arrival:
+  model: poisson        # 也可按 trace 原始时间戳重放
+  mean_qps: 120
+  peak_qps: 300
+  burst: {qps: 420, duration_s: 30, every_min: 20}
+length:
+  input: {p50: 1200, p95: 6000, p99: 24000, buckets: [1024, 4096, 16384, 65536, 131072]}
+  output: {p50: 180, p95: 600, p99: 2000, buckets: [64, 256, 1024, 4096]}
+  correlation: 0.35     # 输入越长，输出略长
+prefix:
+  cache_reuse_capable: 0.60
+  observed_hit_rate: 0.42
+concurrency:
+  max_inflight: 700
+  max_batch_tokens: 16384
+failure:
+  timeout_s: 60
+  cancel_rate: 0.02
+```
+
+生成器要保留重尾和到达突发，而不是每个请求固定间隔。常见做法是从 trace 采样输入/输出长度对，用原始到达时间戳重放；没有 trace 时，用对数正态分布拟合长度、用泊松或马尔可夫调制过程生成到达。每次实验固定随机种子，并记录生成器版本。
+
+## 清洗、脱敏与重放
+
+生产 trace 先清洗再使用：去掉健康检查、重试副本、预热请求与内部压测流量；把被取消的请求单独标记，不要混进正常完成样本；统一以“进入网关的时间”为时间基准。脱敏只保留长度、前缀哈希、轮次、工具调用次数、是否流式、缓存命中标记与时间戳，prompt 原文离开生产环境前要删除或替换。重放时保持原始到达间隔，否则突发被抹平，测出的 P99 会偏乐观。样本不足时按分桶分层抽样，确保长输入桶不会被随机采样漏掉。
+
+<Warning title="均值口径的三个陷阱">
+1. **平均 QPS**：120 req/s 的均值配上 2.5 倍峰值，容量会差一倍以上；用均值做压测会得到过于乐观的饱和曲线。
+2. **平均 prompt 长度**：2.1K 的均值里藏着 24K 的 P99 输入，它们决定 KV 峰值与 prefill 尾延迟。
+3. **平均输出长度**：按请求加权的 300 token 会低估长输出请求对 decode 占用与 TPOT 的影响；至少要同时看请求加权与 token 加权。
+</Warning>
+
+把负载画清楚之后，下一步是把业务体验翻译成可测量的 SLO（Service Level Objective，服务等级目标）：用哪个分位数、在什么窗口、算哪些请求。否则，后面的排队模型与 Roofline 都没有统一的判定标准。
+
+<Reflection>
+1. 你的业务里输入与输出长度是否相关？如果强相关，分别对输入、输出做独立采样会高估还是低估峰值 KV？
+2. 共享前缀命中率从 42% 提到 70%，prefill 计算量、KV 显存与路由复杂度分别会怎样变化？
+3. 为什么用固定间隔发压的生成器容易让 P99 看起来很好？请把它与真实到达过程对比。
+</Reflection>
+
+<Exercise title="从 trace 生成一张负载画像卡" level="中级" time="40 分钟">
+给定 20 万个请求的 CSV，字段为 `arrival_ms`、`input_tokens`、`output_tokens`、`prefix_hash`、`status`、`stream`。
+1. 清洗：剔除重试、健康检查与取消请求，说明每步去掉多少行；
+2. 计算输入/输出的 p50、p95、p99，并画出 5 个分桶的请求占比与 token 占比；
+3. 按 1 分钟粒度统计 QPS，求峰值系数；估算峰值并发（假设停留时间是输入长度与输出长度的简单函数）；
+4. 估计前缀复用率上限，写出一份与上文同结构的 YAML 画像卡；
+5. 用该卡片实现一个开环生成器，报告 10 分钟重放的 QPS 与输入 token 分布误差。
+</Exercise>
+
+<FurtherReading>
+- [服务指标、调度与容量](topic:sys.inf.serving)：TTFT、TPOT、goodput 与容量模型。
+- [模型 API、流式与成本](topic:app.product.api)：请求协议、流式返回与计费口径。
+- [长上下文评估](topic:ev.eval.context)：长输入场景的评估方法与成本。
+- [Orca: A Distributed Serving System for Transformer-Based Generative Models](https://www.usenix.org/conference/osdi22/presentation/yu)
+</FurtherReading>

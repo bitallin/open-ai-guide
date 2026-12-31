@@ -1,0 +1,98 @@
+---
+title: 多模态、扩散与流式生成服务
+summary: VLM 与扩散/视频模型的瓶颈不在文本 decode：图像编码器在请求初始化集中计算，扩散按去噪步迭代且可缓存/并行，服务拓扑与 SLO 都与 LLM 不同。
+updated: 2026-12-31
+atoms:
+  - sys.inf.multimodal
+  - core.arch.diffusion
+  - core.mm.vlm
+  - sys.inf.serving
+outcomes:
+  - 拆分 VLM 的 encoder/prefill/decode 阶段并估算各自成本
+  - 解释扩散推理的步数、批处理、缓存与并行方式
+  - 为多模态/生成服务设计 EPD 分离、批处理与 SLO
+---
+
+<Insight>
+VLM 和扩散模型的瓶颈都不在文本 decode。VLM 的图像编码器在请求开始时集中计算，视觉 token 随分辨率平方增长，之后才进入 LLM 的 prefill 与 decode；扩散模型按去噪步迭代，每一步都是整图计算。服务拓扑（例如 EPD 分离）、批处理方式与 SLO 因此都与纯文本 LLM 不同。
+</Insight>
+
+## VLM：把 encoder、prefill、decode 拆开
+
+一个视觉语言模型（VLM）的请求通常经过四段：图像/视频编码器（ViT 等）→ 投影层（projector）→ 把视觉 token 与文本 token 拼在一起做 LLM prefill → 自回归 decode。编码器在请求初始化时集中计算，无法像 decode 那样被流式摊开；不同分辨率产生不同数量的视觉 token，使 prefill 长度与 KV 占用在请求之间差异很大。
+
+视觉 token 数由切块方式决定：patch 边长 $p$ 时，一张 $H\times W$ 图像的 token 数约为 $(H/p)\times(W/p)$。下表是教学假设（patch 14、不做像素 shuffle/pooling；实际模型常做下采样、动态切图与帧采样）：
+
+| 输入（教学假设） | 视觉 token | KV（Atlas-8B，128 KiB/token） | LLM prefill FLOPs（$2Ns$） | Prefill 时间（H100，30% 有效） |
+| --- | ---: | ---: | ---: | ---: |
+| 224×224，patch 14 | 256 | 32 MiB | 4.1 TFLOP | 14 ms |
+| 448×448，patch 14 | 1024 | 128 MiB | 16.4 TFLOP | 55 ms |
+| 896×896，patch 14 | 4096 | 512 MiB | 65.5 TFLOP | 221 ms |
+| 1344×1344，patch 14 | 9216 | 1.125 GiB | 147.5 TFLOP | 497 ms |
+| 16 帧视频，每帧 448² | 16,384 | 2 GiB | 262 TFLOP | 884 ms |
+
+（$N=8\times10^9$，未计文本 token、注意力项与编码器本身；视频按 1 fps 抽帧示意。）这解释了为什么高分辨率与多帧视频会把 TTFT 与 KV 一起推高：1344² 单图的 token 与 KV 都是 448² 的 9 倍。如果视频按 30 fps 抽 10 秒，就是 300 帧、307,200 个视觉 token，仅 KV 就约 37.5 GiB；真实服务必须抽帧、降分辨率、分片或先做视觉摘要。
+
+## EPD 分离与服务拓扑
+
+编码器、prefill、decode 对硬件的需求不同：编码器多是固定形状的 ViT GEMM/注意力，适合跨请求合批；prefill 受 $O(s^2)$ 注意力与长序列影响；decode 是带宽受限的逐 token 循环。把它们放在同一组 GPU 上，编码器的突发放大 prefill 排队，prefill 的长请求又会拖慢 decode。EPD 分离（Encoder-Prefill-Decode disaggregation）把三段拆到独立资源池，各自扩缩、各自设 batch 与队列，像 PD 分离但多拆出编码器这一段。
+
+```mermaid
+flowchart LR
+  R[请求：文本 + 图像/视频] --> E[Encoder 池 / ViT 批处理]
+  E -->|视觉 token| P[Prefill 池]
+  T[文本 token] --> P
+  P -->|KV| D[Decode 池]
+  D --> O[流式输出]
+```
+
+除 LLM 的 PD 分离之外，SGLang 的 EPD 文档与 2026 年异构 CPU+GPU EPD 公开报告讨论了这类拆分（公开文档/报告，收益随模型与图像分布变化）。EPD 的收益是 GPU 利用率与尾延迟隔离；代价是多一次网络跳转、图像/特征传输，以及按“图像 token 数”而不是“请求数”做负载均衡。还值得配套三件事：按分辨率限制最大视觉 token、对重复图像做内容哈希缓存、在编码器池按图像数合批。
+
+## 扩散：去噪步是新的串行维度
+
+扩散模型（UNet 或 DiT）从噪声出发，经 $T$ 个去噪步生成一张图或一段视频。总延迟近似 $T\times t_{\text{step}}$ 加 VAE 解码与安全检查；$t_{\text{step}}$ 取决于分辨率、batch 与精度。与 LLM 不同，扩散没有 KV 的逐 token 增长，但每个请求的每一步都是全图计算，批处理能显著提高吞吐，直到算力受限。常见优化包括：蒸馏到少步学生模型、步间缓存（DeepCache 等复用高层特征，属于近似方法）、量化、序列/空间并行，以及视频场景的流式分块输出。
+
+| 配置（教学假设） | batch | 单步时间 | 步数 | 去噪延迟 | 吞吐 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 单请求 | 1 | 35 ms | 20 | 0.70 s | 1.43 张/s |
+| 合批 | 4 | 80 ms | 20 | 1.60 s | 2.50 张/s |
+| 合批 + 少步/缓存 | 4 | 80 ms | 12 | 0.96 s | 4.17 张/s |
+
+（不含 VAE 解码与排队。）同样的 20 步，batch 从 1 加到 4 吞吐提高约 75%，延迟却涨到 2.3 倍；若 SLO 是首帧或单张延迟，就不能盲目合批。按 8 卡 H100、24 美元/小时估算，2.50 张/s 对应约 2.67 美元/千张的计算成本，12 步方案约 1.60 美元/千张；这是只算 GPU 的下界。若业务按“首帧延迟”承诺，缓存与少步往往比加 batch 更直接。
+
+扩散语言模型（用去噪过程并行生成 masked token）与图像扩散是两回事：它把“并行解码”作为卖点，但对通用文本仍主要是 2025–2026 年的预印本与试点，质量、长度与内核支持都需实测，不能把它当作图像扩散的现成延伸。
+
+## SLO、流式与边界
+
+多模态服务的 SLO 至少要拆成三段：排队时间、编码与 prefill（决定 TTFT / 首帧）、decode 或去噪（决定总时长与流式节奏）。图像生成常用“总时延 P95”，视频还要加“首帧时延”和“帧间不中断”；VLM 则要把视觉 token 计入上下文预算，限制单请求的图像数与分辨率。显存峰值同样要单独看：高分辨率 ViT 的注意力激活、VAE 解码的中间张量与视频分块都可能成为瞬时峰值，平均占用看不出来。
+
+<Warning title="多模态服务的三个坑">
+1. **把图像生成当 LLM 的 token 批处理。** 扩散没有 KV Cache 的线性增长，却有 $T$ 步整图计算的串行链；合批提高吞吐，但按 LLM 的“加 batch 几乎不加延迟”经验做容量会错。
+2. **忽视编码器排队与显存峰值。** 高分辨率编码器会形成请求前的尖峰；EPD 若只按请求数均衡，一张 1344² 图可能顶 9 张 448² 图。三秒视频解码的瞬时显存也要单独打点。
+3. **把平均分辨率当容量依据。** 5% 的高分辨率或长视频请求可能吃掉大部分 KV 与编码器时间；要设视觉 token 上限、按分位数做容量，并对超限请求给出降采样或拒绝策略。
+</Warning>
+
+多模态与推理、长上下文负载的共同点是：单请求的资源占用不再由“一个平均 token 长度”决定。下一节把这些扩张放进同一条时间轴：Agent 会话会在多轮工具调用之间反复增长上下文、长时间占用 KV，调度单位要从请求变成会话。
+
+<Reflection>
+1. 896² 图像按 patch 14 切分有多少视觉 token？在 Atlas-8B 下 KV 是多少？与 448² 相比涨了几倍？
+2. 为什么 EPD 分离能提高 GPU 利用率？什么情况下它反而增加延迟？
+3. 扩散 batch 从 1 加到 4，延迟与吞吐各怎么变？在什么 SLO 下不该加 batch？
+4. 对 VLM 服务，你会限制图像分辨率、限制图像数量，还是直接排队？三种策略各有什么代价？
+</Reflection>
+
+<Exercise title="给 VLM 服务算一笔 EPD 账" level="中级" time="45 分钟">
+教学假设：Atlas-8B（32 层、8 KV 头、head dim 128、128 KiB/token），patch 14、无 pooling；编码器单图 30 ms（batch 1），batch 4 时每图 12 ms；H100 有效率 30%；LLM 输入为视觉 token 加 512 个文本 token，输出 300 token。
+1. 计算 896² 与 1344² 图像的视觉 token、KV 字节数与 LLM prefill FLOPs（$2Ns$）；
+2. 计算 TTFT 的编码器与 prefill 分量（batch 1 与 batch 4），并说明哪一段在 batch 4 时占比上升；
+3. 若 5% 请求是 16 帧视频（每帧 448²），估算这些请求的 KV 峰值及对每卡 50 GiB 可用 KV 的并发影响；
+4. 给出三条 EPD 分离的收益与两个必须监控的指标。
+</Exercise>
+
+<FurtherReading>
+- [多模态与扩散推理服务](topic:sys.inf.multimodal)：VLM、扩散与多模态服务拓扑。
+- [视觉语言模型](topic:core.mm.vlm)：视觉编码器、投影与 token 化。
+- [扩散语言模型与并行解码](topic:core.arch.diffusion)：扩散、并行解码与生成模型。
+- [EPD Disaggregation - SGLang Documentation](https://docs.sglang.io/docs/advanced_features/epd_disaggregation)
+- [Scalable Diffusion Models with Transformers](https://arxiv.org/abs/2212.09748)
+</FurtherReading>

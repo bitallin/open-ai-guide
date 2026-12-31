@@ -1,0 +1,121 @@
+---
+title: 显存预算、KV 分配器与并发配置
+summary: 引擎的 gpu_memory_utilization、max_model_len、max_num_seqs 与 KV block 数不是独立旋钮；它们共同决定可用 KV、并发、抢占与 OOM 边界。
+updated: 2026-12-31
+atoms:
+  - sys.inf.batching
+  - sys.inf.kv
+  - sys.inf.engine
+  - sys.hw.gpu
+outcomes:
+  - 由显存预算推导 KV block 数与最大并发
+  - 解释 gpu_memory_utilization、max_model_len 与最大序列数的耦合
+  - 诊断 OOM、频繁抢占、吞吐突降与利用率异常的因果链
+---
+
+<Insight>
+引擎的显存配置不是一串独立旋钮，而是一张收支表：`gpu_memory_utilization` 决定总预算，权重与激活/图/通信占用先扣掉，剩下的才是 KV 块池；block 大小把 KV 字节变成块数，单请求长度分布把块数变成并发上限。`max_model_len` 抬高单请求的最坏占用，`max_num_seqs` 与 `max_num_batched_tokens` 再在 KV 与步预算上封顶。把这四者的耦合算清楚，才能同时解释 OOM、抢占和吞吐突降。
+</Insight>
+
+## 先算一张显存预算表
+
+以 Atlas-8B 跑在 80 GiB 的 H100 上为例。`gpu_memory_utilization` 是引擎常用的预算比例参数（vLLM 等引擎的典型默认值在 0.9 左右，但具体默认值与行为随版本、硬件变化，必须以文档和启动日志为准）。取 0.9，则可用预算 72 GiB：
+
+| 项目 | 显存 | 说明 |
+| --- | ---: | --- |
+| GPU 总显存 | 80 GiB | H100 SXM 标称 |
+| 引擎预算（utilization=0.9） | 72 GiB | 引擎试图使用的上限 |
+| BF16 权重 | 16 GiB | Atlas-8B 参数与加载开销 |
+| 激活、图捕获、通信与运行时 | 16 GiB | 随 token 预算、序列数、图桶数量变化 |
+| KV 块池 | 40 GiB | 预算扣除非 KV 后的剩余 |
+| 预算外余量 | 8 GiB | 给驱动、其他进程与峰值波动 |
+
+KV 池的块数由 block 大小决定。取 block 为 16 token，Atlas-8B 每 token KV 128 KiB：
+
+$$ \text{block bytes}=16\times128\ \text{KiB}=2\ \text{MiB},\qquad N_{\text{blocks}}=\frac{40\times1024\ \text{MiB}}{2\ \text{MiB}}=20{,}480 $$
+
+块数只是容量，能服务多少并发还取决于每条请求占多少块。按每请求实际 token 数（输入加已生成长度）除 16 向上取整：
+
+| 每请求 token 数 | 块数 / 请求 | KV 可容纳并发 | 若 `max_model_len` 等于该值 |
+| ---: | ---: | ---: | --- |
+| 2,048 | 128 | 160 | 长上下文未占满时更宽松 |
+| 4,096 | 256 | 80 | 平均负载下的常见并发 |
+| 8,192 | 512 | 40 | 请求都跑满时并发减半 |
+| 32,768 | 2,048 | 10 | 长文档请求需要隔离或单独扩容 |
+
+若 `max_num_seqs=64`，实际并发是 $\min(80,64)=64$；若 `max_model_len=8192` 且请求普遍接近上限，KV 只够 40 条，超过就会触发抢占。引擎启动时通常会做一次内存 profiling，测量权重、激活峰值与图捕获后剩下的显存，再按剩余量与 block 大小初始化 KV；日志中的块数或 KV 容量可以直接与上表核对。
+
+```yaml
+# 显存与并发相关配置示意；字段名、可选值与默认值以所用引擎版本文档为准
+model:
+  max_model_len: 8192          # 单请求最长 token 数
+engine:
+  gpu_memory_utilization: 0.90 # 预算比例，过高会挤压激活与图空间
+  block_size: 16               # 每块 token 数，影响碎片与内核
+  max_num_seqs: 64             # 同时运行的序列上限
+  max_num_batched_tokens: 2048 # 每步 token 预算，也影响激活峰值
+  enable_prefix_caching: true  # 共享前缀复用 KV 块
+```
+
+## 四个旋钮怎样互相拉扯
+
+| 参数 | 直接作用 | 与其他参数的耦合 | 调过头的结果 |
+| --- | --- | --- | --- |
+| `gpu_memory_utilization` | 放大或缩小总预算 | 预算越大 KV 越多，但激活/图余量越小 | 启动或新批形状 OOM |
+| `max_model_len` | 单请求最长上下文 | 抬高单请求块数上限，影响接纳与抢占判断 | 长上下文请求撑爆 KV；过小则截断请求 |
+| `max_num_seqs` | 并发序列数上限 | 并发受 KV 限制，太高会频繁抢占 | 抢占率上升、TPOT 抖动 |
+| `max_num_batched_tokens` | 每步处理的 token 数 | prefill 越大激活越高、步时间越长 | TTFT 改善但 TBT 恶化，甚至 OOM |
+
+`max_model_len` 有一个常见误解：它不是给每条序列都预留完整上下文，但引擎在启动校验、调度接纳与抢占评估时都会参考它。若 KV 总量连一条 `max_model_len` 的序列都放不下，部分引擎会直接拒绝启动并提示 KV 不足；即便能启动，请求越长占块越多，混合负载下短请求也更容易被挤到抢占。开启 prefix caching 时，共享前缀的块被多个请求引用计数共享，能显著降低 KV 压力，但缓存块同样从 40 GiB 中分配，且需要按模型、tokenizer 与模板版本隔离缓存键。
+
+## 诊断顺序：从症状回到预算
+
+遇到“OOM、频繁抢占、吞吐突降”时，按下面的顺序排查，比直接调参更快：
+
+```mermaid
+flowchart TD
+    A[gpu_memory_utilization 调高] --> B[KV 池变大]
+    B --> C[并发与批变大]
+    A --> D[激活与图捕获余量变小]
+    D --> E[新批形状 OOM]
+    C --> F[KV 耗尽]
+    F --> G[抢占 / 重算]
+    G --> H[TPOT 抖动、吞吐下降]
+    F --> I[长请求被拒或降级]
+```
+
+| 症状 | 优先怀疑 | 检查 | 处理 |
+| --- | --- | --- | --- |
+| 启动阶段 OOM | 权重 + profiling 激活 + 图缓冲超出预算 | 启动日志、显存分解 | 降 utilization、降 `max_num_batched_tokens`、暂关图捕获 |
+| 运行中偶发 OOM | 新批形状、长 prefill、通信缓冲 | 出错时的批大小与上下文长度 | 限制 token 预算、对齐图桶、增加显卡或 TP |
+| 抢占次数高 | KV 工作集大于块池 | KV 利用率、请求长度分布 | 降 `max_num_seqs`/`max_model_len`、隔离长请求、扩容 |
+| 吞吐突降、GPU 利用率低 | CPU tokenize、排队、KV 满、swap 抖动 | 队列长度、CPU 使用、抢占率 | 分阶段打点，调前端并发或路由 |
+| 显存看似够却并发上不去 | `max_num_seqs` 或块碎片 | 运行序列数、空闲块、块大小 | 调序列上限、block 大小、请求长度上限 |
+
+<Warning title="显存调参的四个雷区">
+1. **把 utilization 调到 0.95 以上换并发**：权重加载、图捕获与激活峰值可能瞬间越过余量，OOM 不一定发生在启动，而发生在流量上来后的某个新批形状。
+2. **只看 `max_num_seqs`**：序列数上去了 KV 不够，调度器只能抢占或拒绝；并发必须由 KV 块数与长度分布共同决定。
+3. **把 OOM 都归给 KV**：输出 logits、长 prefill 激活、多模态处理、NCCL 缓冲、图捕获都可能占显存；先看日志与显存分解。
+4. **长 `max_model_len` 配小 KV 池**：启动校验可能失败；即使通过，长请求会把短请求挤进抢占，表现为“短请求 P99 变差”。
+</Warning>
+
+<Reflection>
+1. 若把 Atlas-8B 的 `max_model_len` 从 8K 提到 32K，而并发目标不变，需要多少额外 KV？你会加卡、降并发还是隔离长请求？
+2. 为什么 `gpu_memory_utilization` 提高后，启动能成功但运行中会 OOM？请用预算表中的“非 KV 项”解释。
+3. prefix caching 既能省 KV 又占 KV，你如何判断某份共享前缀缓存是否值得保留？
+</Reflection>
+
+<Exercise title="为 Atlas-8B 重算并发与预算" level="中级" time="40 分钟">
+H100 80 GiB、`gpu_memory_utilization=0.9`、权重 16 GiB、非 KV 开销 16 GiB、block=16。
+1. 复算 KV 池大小、块数与每请求 4K、8K、32K 时的最大并发；
+2. 若把非 KV 开销压到 12 GiB（例如关掉部分图捕获），KV 池与并发如何变化？代价是什么？
+3. 若 `max_num_seqs` 设为 96，而 KV 只能支撑 80 条，调度器会发生什么？列出你建议的三项配置与监控；
+4. 给出一条 OOM 诊断流程，覆盖启动失败与运行中失败两种情形。
+</Exercise>
+
+<FurtherReading>
+- [连续批处理与内存管理](topic:sys.inf.batching)：分页分配、前缀共享与抢占。
+- [KV Cache 与自回归解码](topic:sys.inf.kv)：KV 大小公式、块布局与容量。
+- [GPU 架构与性能模型](topic:sys.hw.gpu)：显存层次、带宽与 Roofline。
+- [Efficient Memory Management for Large Language Model Serving with PagedAttention](https://arxiv.org/abs/2309.06180)
+</FurtherReading>

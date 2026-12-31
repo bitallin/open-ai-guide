@@ -1,0 +1,109 @@
+---
+title: Prefill 与 Decode：两种计算形态
+summary: Prefill 一次并行处理全部输入 token，通常是算力受限的大矩阵乘；Decode 每步只生成一个 token，通常受权重与 KV 的带宽、延迟和串行依赖限制。
+updated: 2026-12-31
+atoms:
+  - sys.inf.kv
+  - core.arch.attention
+  - core.arch.block
+  - sys.hw.gpu
+outcomes:
+  - 为给定模型与长度写出 prefill/decode 的 FLOPs、字节与算术强度
+  - 解释 batch、序列长度与并行度如何改变两阶段瓶颈
+  - 从两阶段差异推导调度、分离与量化的不同优先级
+---
+
+<Insight>
+Prefill 与 decode 是两种计算形态：prefill 把 $s$ 个输入 token 并行送进大矩阵乘，通常算力受限；decode 每步只生成一个 token，要读全部权重与不断增长的 KV，通常带宽受限并被串行依赖锁住。把两阶段分开算，才知道该优化算力、带宽还是调度。
+</Insight>
+
+## 两阶段的 FLOPs 与字节
+
+以 Atlas-8B 为例：参数量 $N=8\times10^9$，层数 $L=32$，模型宽度 $d_{\text{model}}=4096$，32 个查询头、8 个 KV 头，每头维度 $d_h=128$，权重与激活均为 BF16。对一个长度为 $s$ 的输入，prefill 先把 $s$ 个 token 一起过所有层，权重矩阵乘的运算量约为每个参数每个 token 两次浮点运算：
+
+$$\text{FLOPs}_{\text{prefill}}\approx 2Ns+2Ls^2d_{\text{model}}$$
+
+第二项是因果注意力：$QK^{\mathsf T}$ 与 $\text{softmax}$ 后的加权求和各需约 $2Ls^2d_{\text{model}}$ 次运算，因果掩码把它们各减半，合计约 $2Ls^2d_{\text{model}}$；若不掩码，上界是 $4Ls^2d_{\text{model}}$。取 $s=4096$：$2Ns=65.5$ TFLOP，因果注意力约 4.4 TFLOP，合计约 70 TFLOP；若按不掩码的上界算是 74 TFLOP。H100 的 BF16 稠密峰值为 989 TFLOP/s，理想时间约 71–75 ms。常被引用的“66 ms”只算了权重项，漏掉 attention 的 $s^2$ 项。
+
+字节数方面，prefill 需要把 16 GB 权重从 HBM（High Bandwidth Memory，高带宽显存）读一遍，并写出约 0.5 GiB 的输入 KV；算术强度约为 $(70\times10^{12})/(16.5\times10^9)\approx4{,}200$ FLOP/B，远高于 H100 约 295 FLOP/B 的拐点，因此是算力受限。这个结论有边界：$s=128$ 时 $2Ns$ 只有约 2.05 TFLOP，算术强度约 128 FLOP/B，短 prompt 的 prefill 可能落在带宽侧，批量做 prefill 反而更省权重读取。
+
+Decode 每步只处理一个新 token。每个序列、每步的运算量是
+
+$$\text{FLOPs}_{\text{decode}}\approx 2N+4Lsd_{\text{model}}$$
+
+$s=4096$ 时，权重项 16.0 GFLOP，注意力项 2.15 GFLOP，合计 18.2 GFLOP。但一步必须读的字节更多：16 GB 权重，加上该序列截至当前上下文的 KV。KV 每 token 为
+
+$$k=2\times L\times H_{\text{kv}}\times d_h\times b_{\text{kv}}=2\times32\times8\times128\times2=131{,}072\ \text{B}$$
+
+即 128 KiB/token，4096 token 的序列占 512 MiB。批大小为 1 时，一步读取 $16+0.5\times1.024\approx16.54$ GB（十进制），按 3.35 TB/s 的理想带宽时间约 4.94 ms；只算权重也要 4.78 ms。相比之下算力时间只有 18 µs，算术强度 $18.2/16.54\approx1.1$ FLOP/B，远在拐点左侧。
+
+批量之后权重复用，但 KV 按序列线性增加：
+
+$$\text{Bytes}_{\text{step}}\approx N b_w+B\cdot s\cdot k$$
+
+其中 $b_w$ 是每个权重元素的字节数（BF16 取 2），$k$ 是每 token 的 KV 字节。代入 $B=32$、$s=4096$：运算量 581 GFLOP，读取 16 GB 权重加 32 条序列的 16 GiB KV，共约 33.2 GB，理想带宽时间 9.9 ms，算术强度 17.5 FLOP/B，仍在带宽侧。$B=256$ 时运算量 4.65 TFLOP、读取 153 GB、理想时间 45.8 ms，算术强度也只有 30.3 FLOP/B。权重只算时 $I\approx B$（32 就是 32 FLOP/B），但把每步必读的 KV 计进来，强度会被显著拉低。
+
+```python
+N, L, d, Hkv, dh, s, B = 8e9, 32, 4096, 8, 128, 4096, 32
+kv_per_token = 2 * L * Hkv * dh * 2           # FP16 KV，字节
+prefill_flops = 2 * N * s + 2 * L * s**2 * d    # 因果注意力
+decode_flops = B * (2 * N + 4 * L * s * d)
+decode_bytes = 2 * N + B * s * kv_per_token
+print(prefill_flops / 1e12, "TFLOP")            # ≈ 69.9
+print(decode_flops / decode_bytes, "FLOP/B")    # ≈ 17.5
+print(decode_bytes / 3.35e12 * 1e3, "ms")       # ≈ 9.9
+```
+
+| 形态 | 设定 | FLOPs | 读取字节 | 算术强度 | H100 理想下界 | 受限 |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| prefill | $s=4096$，$B=1$ | 70 TFLOP | 约 16.5 GB | 约 4,200 FLOP/B | 约 71 ms | 算力 |
+| decode | $s=4096$，$B=1$ | 18.2 GFLOP | 16.5 GB | 1.1 FLOP/B | 约 4.9 ms | 带宽 |
+| decode | $s=4096$，$B=32$ | 581 GFLOP | 33.2 GB | 17.5 FLOP/B | 约 9.9 ms | 带宽 |
+| decode | $s=4096$，$B=256$ | 4.65 TFLOP | 153 GB | 30.3 FLOP/B | 约 45.8 ms | 带宽 |
+
+## 串行依赖与 batch 能买什么
+
+decode 的每一步都依赖上一步采样出的 token，时间维度上不能并行；在不用投机解码的情况下，每个输出 token 至少要走一次完整的权重与 KV 读取。这条依赖决定了 decode 的时间下限不是算力，而是“一步要读多少字节 ÷ 有效带宽”，以及每层内核之间无法完全隐藏的延迟。
+
+增大 batch 买的是“权重读一次、服务多条序列”的吞吐，不是单请求延迟。$B=32$ 时一步 9.9 ms，32 条序列共输出 32 个 token，理想吞吐约 3,232 tok/s；$B=256$ 时一步 45.8 ms，理想吞吐约 5,590 tok/s。批大小翻了 8 倍，理想吞吐只涨约 1.7 倍，因为 KV 读取随 batch 线性增长，而单请求的 TPOT 从 9.9 ms 涨到 45.8 ms。反过来，如果上下文很短、KV 占比小，把 batch 拉大确实可能把 decode 从带宽侧推向算力侧——这个拐点的条件会在 Roofline 一篇里算清楚。
+
+## 从两阶段差异到调度与优化
+
+两阶段的瓶颈不同，优化手段的优先级也不同：
+
+- **连续批处理**把不同请求的 decode 拼进同一步，提高权重与 KV 的复用；代价是 KV 显存、批内干扰与尾延迟，需要和调度策略一起设计。
+- **chunked prefill**把长 prefill 切成块，与 decode 交替执行，避免一个长输入把整批 decode 卡住；代价是长请求自己的 TTFT 变长。
+- **PD 分离**（Prefill-Decode disaggregation）把算力受限的 prefill 与带宽受限的 decode 放到不同池子，各自按瓶颈配资源，再用 KV 传输连接；DistServe 等工作表明在严格 SLO 下 goodput 可以明显改善，但会引入传输与调度复杂度。
+- **量化**对两阶段的影响不同：权重 FP8/INT8 直接减少 decode 每步要读的权重字节，收益最直接；KV 量化减少长上下文 decode 的 KV 读取与显存；W8A8/FP8 在算力受限的 prefill 上则依赖低精度 Tensor Core 与内核支持。
+- **注意力内核与结构**：FlashAttention 通过分块减少 prefill attention 把 $s\times s$ 矩阵写回 HBM 的流量；GQA（Grouped-Query Attention，分组查询注意力）与 MLA（Multi-head Latent Attention，多头潜在注意力）减少 KV 头或 KV 表示，直接按比例降低 decode 的 KV 字节与显存。
+- **投机解码**针对的是串行依赖而不是 FLOPs：用一次前向验证多个候选 token，减少每个输出 token 需要走的步数；收益取决于接受率与草稿成本。
+
+<Warning title="三个常见误算">
+1. **“两个阶段 FLOPs 一样”**：prefill 有 $s^2$ 的注意力项，长上下文下 attention 占比可达一成到两成；把两阶段当同一种 GEMM（通用矩阵乘）会估错长输入的算力预算。
+2. **只算权重、不算 KV**：decode 每步要读权重加整个 batch 的 KV；$s=4096$、$B=32$ 时 KV 已与权重同量级，长上下文下 KV 还会成为主导项。
+3. **拿峰值算实际时间**：989 TFLOP/s 是稠密大矩阵的理想值，实际内核还要扣 occupancy、launch、同步与通信；用峰值算出的 71 ms 只是下界，不是可达时间。
+</Warning>
+
+decode 的字节账里，KV 是随上下文与并发增长的那一项。下一节把它、权重、激活与框架开销放在同一张显存账本上，算出单卡真正能容纳多少并发。
+
+<Reflection>
+1. Atlas-8B 在 $s=8192$ 时，prefill 的权重项与注意力项各是多少？为什么注意力占比会随上下文升高？
+2. 为什么 batch 从 32 提到 256 时，decode 的理想吞吐增长小于 8 倍？如果上下文缩短到 256 token，会发生什么变化？
+3. 把权重从 BF16 换成 FP8，在 $s=4096$、$B=32$ 的 decode 中理想能快多少？为什么不是 2 倍？
+</Reflection>
+
+<Exercise title="算一遍两阶段的 FLOPs、字节与强度" level="中级" time="35 分钟">
+对 Atlas-8B（$N=8\times10^9$，$L=32$，$d_{\text{model}}=4096$，$H_{\text{kv}}=8$，$d_h=128$，BF16 权重与 KV）取 $s=2048$、$B=16$。
+1. 分别写出 prefill 与 decode 每步的 FLOPs 公式并代入数值；
+2. 计算 decode 每步要读的权重与 KV 字节，求算术强度与 H100 理想下界；
+3. 用上面的 Python 片段跑出结果并核对手算；
+4. 把 $s$ 改成 8192，重新计算；指出哪个阶段的 FLOPs 增长更快、哪个阶段的字节更早成为主导；
+5. 若把 KV 改成 FP8，上述结果如何变化？有哪些质量与内核前提？
+</Exercise>
+
+<FurtherReading>
+- [KV Cache 与自回归解码](topic:sys.inf.kv)：KV 的存储、访问与容量。
+- [注意力机制](topic:core.arch.attention)：$QK^{\mathsf T}$、softmax 与 $s^2$ 项。
+- [DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving](https://arxiv.org/abs/2401.09670)
+- [FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness](https://arxiv.org/abs/2205.14135)
+</FurtherReading>

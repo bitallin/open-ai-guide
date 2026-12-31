@@ -1,0 +1,106 @@
+---
+title: MoE 服务：专家并行、均衡与缓存
+summary: MoE 每 token 只激活少数专家，降低计算却放大权重总量与专家间通信；服务需在 EP 切分、专家放置、冗余/迁移、缓存与 attention 解耦之间取舍。
+updated: 2026-12-31
+atoms:
+  - sys.inf.moe
+  - core.arch.moe
+  - sys.hw.accelerators
+  - sys.inf.distributed
+outcomes:
+  - 计算 MoE 的激活参数、专家权重与 all-to-all 通信账本
+  - 解释专家负载不均衡、容量因子与尾延迟
+  - 设计专家并行、冗余副本、专家缓存/卸载与在线放置
+---
+
+<Insight>
+MoE 的稀疏激活只减少“计算”，不减少“显存”和“通信”：算力按每 token 被选中的 $k$ 个专家计，权重却要按全部 $E$ 个专家常驻；专家切到多卡后，每层要做 dispatch 与 combine 两次 all-to-all；路由不均时，最热的专家决定整组步长。MoE 服务要同时算清三本账：激活参数、总权重、每 token 的专家通信。
+</Insight>
+
+## 计算像 3.5B，显存像 53B，KV 像 8B
+
+用一套教学设定看清三个数字：Atlas-MoE 有 32 层、$d=4096$、64 个专家、top-2 路由，每个专家是 3 个矩阵的 FFN、中间维 2048，attention 沿用 Atlas-8B 的结构。
+
+每个专家参数 $=3\times4096\times2048\approx25.2$ M；全部专家 $=32\times64\times25.2\text{M}\approx51.5$ B。attention 约 1.34 B，embedding 约 0.52 B，总参数约 53 B，BF16 权重约 107 GB；每 token 只激活 attention 与 2 个专家，激活参数约 3.5 B。KV 只与层数、KV 头数、头维有关，仍是 128 KiB/token。
+
+| 指标 | 数值（教学设定） | 服务含义 |
+| --- | ---: | --- |
+| 总参数 / 权重 | 约 53 B / 约 107 GB | 显存按全部专家算，单卡 H100 放不下 |
+| 每 token 激活参数 | 约 3.5 B | 计算量接近 3–4B 稠密模型 |
+| KV（FP16） | 128 KiB/token | 与同结构 8B 稠密模型相同 |
+| EP=4 每卡权重 | 约 27 GB + attention | 可放下，余量给 KV 与激活 |
+| EP=8 每卡权重 | 约 13 GB + attention | 显存宽裕，但 all-to-all 跨更多卡 |
+
+这就是 MoE 的误导性：只看 FLOPs 会以为它是小模型，只看权重会以为它是大模型，只有把激活参数、总权重与 KV 分开记，容量账才对。
+
+## EP 与 all-to-all：把权重切开的代价
+
+专家并行把 $E$ 个专家分到 $P$ 个 rank，每个 rank 常驻 $E/P$ 个专家（可加冗余）。它不切 attention，也不切 KV；一条 token 经过 router 后，要把隐藏向量送到被选中的专家所在 rank，再取回加权结果。每 token 每 MoE 层的通信量为
+
+$$V_{\text{layer}} = 2 \times k \times d \times b$$
+
+系数 2 对应 dispatch 与 combine，$b$ 是元素字节数。BF16、$k=2$、$d=4096$ 时每 token 每层 32 KiB，32 层合计约 1 MiB/token。batch 64 时整组每步约 64 MiB；EP=8 时平均每卡收发约 8 MiB，在 NVLink 上带宽不是问题，但 64 次集合通信的固定延迟（假设每次 10–20 µs）会累加到 0.6–1.3 ms，直接进入 TPOT，且这条时间线很难与专家 GEMM 完全重叠。
+
+更大的 EP 度把专家摊得更薄，同时也把 all-to-all 参与者、跳数和拥塞风险一起放大。跨节点时，all-to-all 还要与 TP/DP 流量共享 IB；DeepEP 这类库用高吞吐与低延迟两套路径分别服务 prefill 与 decode，并让 dispatch/combine 与 GEMM 重叠，但重叠不会消除最慢 rank 的等待。工程上常见的边界是：EP 先留在 NVLink 域内，跨机扩展前先测 all-to-all 的 P99 与专家队列，而不是只看平均带宽。
+
+```mermaid
+flowchart TB
+  T[本卡 token 隐状态] --> R[Router · top-2]
+  R -->|dispatch| G0[GPU 0 · 专家 0–7]
+  R -->|dispatch| G1[GPU 1 · 专家 8–15]
+  R -->|dispatch| G2[GPU 2 · 专家 16–23]
+  R -->|dispatch| G7[GPU 7 · 专家 56–63]
+  G0 -->|combine| T
+  G1 -->|combine| T
+  G2 -->|combine| T
+  G7 -->|combine| T
+```
+
+## 专家均衡：容量因子、冗余与迁移
+
+路由分布随数据域漂移，热门专家可能收到平均值的数倍 token。若每专家平均分到 $m$ 条 token，容量因子 $\gamma$ 把单专家上限设为 $\gamma m$；超出的 token 被丢弃或退化处理，只走残差，省了等待但损了质量。举例：某层 1024 个 token、64 专家、top-2，平均每专家 32 个分配；$\gamma=1.25$ 时上限 40，若一个热门专家收到 70 个，就有 30 个分配被丢。小 batch 时问题另一种形态：batch 32、EP=8、64 专家 top-2，共 64 个分配落到 64 个专家，平均每个专家只有 1 个 token，窄 GEMM 的 $M$ 维太小，tensor core 利用率与内核启动开销都会让实际时间高于带宽下界。
+
+服务侧的三个杠杆：
+
+- **容量因子与丢弃策略**：把 $\gamma$ 当作质量参数而不是性能开关；上线前用回归集测丢弃率与答案质量。
+- **冗余专家**：给热点专家加副本，逻辑 64 个专家可以物理放 72 个槽位，代价是每层多 8 个专家权重（本例约 12.9 GB BF16），且副本必须按节点分散，否则热点仍压在一条链路上。DeepSeek 开源的 EPLB 实现把“哪些专家需要复制、复制到哪张卡”做成可周期重排的放置问题；SGLang 在 Kimi K2 的 128 卡部署中也报告在 decode 节点启用 96 个冗余专家与 EPLB（厂商公开博客）。
+- **在线重排与迁移**：EPLB 按 GPU/节点层级做分组；迁移本身要搬运权重（每个专家在本例约 50 MB BF16），必须限频并避开高峰，否则一次重排会把 TPOT 尾端拉高。
+
+## 放置、缓存与解耦
+
+专家权重还有两个方向的内存层级。其一是专家缓存/卸载：把冷专家放在主机内存或 NVMe，按路由热度预取，MoE-Infinity 在个人设备场景中展示了按请求的专家缓存，SGLang 2026 的 Paged Experts 把专家分页与主机内存卸载带进服务引擎，适合权重总量超过 GPU 显存的超大 MoE；代价是缺页时的传输延迟与命中率波动。其二是 attention–expert 解耦：MegaScale-Infer（2025 预印本）把同层 attention 与 FFN 拆到可独立扩缩的 GPU 池，用微批乒乓流水与 M2N 通信库重叠搬运，报告了最高 1.9 倍的单卡吞吐提升；该数字的模型、硬件与基线条件在摘要中未完整给出，只能当作方向性证据。
+
+| 手段 | 解决什么 | 主要代价 | 适用条件 |
+| --- | --- | --- | --- |
+| 增大 EP 度 | 每卡专家权重 | all-to-all 跳数、尾延迟 | 权重放不下、域内互联好 |
+| 冗余专家 / EPLB | 热点与负载漂移 | 显存与重排成本 | 路由明显偏斜、长稳态服务 |
+| 专家缓存 / 分页 | 权重超显存 | 缺页传输、命中率 | 超大 MoE、低 QPS |
+| attention–expert 解耦 | 两类负载失配 | 传输与调度复杂度 | 规模化、两类负载比例悬殊 |
+
+<Warning title="用稠密模型的经验估 MoE">
+- **按激活参数估显存**：3.5B 激活不代表 3.5B 显存；所有权重都要常驻或可分页，容量规划按总参数算。
+- **忽略小 batch 的专家效率**：batch 32 时每专家平均 1 个 token，GEMM 效率远低于稠密矩阵乘；MoE 往往需要更大 batch 才划算。
+- **只看平均负载**：最热专家与最慢 rank 决定每步时间；没有容量因子、冗余与监控，均衡问题会在数据漂移后突然出现。
+- **把 all-to-all 当免费**：它占 TPOT，和 GEMM 争 SM；跨机调用会放大尾延迟与故障半径。
+</Warning>
+
+<Reflection>
+1. 若把 Atlas-MoE 的 top-2 改为 top-4，激活参数、每 token 的 all-to-all 字节与专家负载分布各如何变化？
+2. batch 从 32 提到 256，每专家平均 token 数如何变化？为什么说 MoE 的“甜点 batch”比稠密模型更依赖负载？
+3. 冗余专家、专家分页与 attention–expert 解耦分别把哪个瓶颈移到了哪里？各自最容易在哪一步失效？
+</Reflection>
+
+<Exercise title="为 Atlas-MoE 写一份 EP 容量账" level="高级" time="50 分钟">
+Atlas-MoE（32 层、$d=4096$、64 专家、top-2、专家中间维 2048、BF16）部署在 8 张 H100（单节点 NVLink）上，单卡 HBM 3.35 TB/s。
+1. 复算总参数、激活参数、BF16 权重与 KV/token，并说明 EP=8 时每卡显存分解；
+2. 计算每 token 的 all-to-all 字节与 batch 64 时每步的集合通信次数、延迟下界；
+3. 设计“容量因子 + 冗余专家”方案：若给每层加 8 个冗余专家，额外显存多少？你会把副本放在哪些卡上，为什么？
+4. 给出上线后应监控的四项专家指标，并说明出现什么形状时触发 EPLB 重排。
+</Exercise>
+
+<FurtherReading>
+- [MoE 推理与专家并行](topic:sys.inf.moe)：专家并行、负载均衡与 attention–expert 解耦。
+- [KV Cache 与自回归解码](topic:sys.inf.kv)：KV 字节与分页基础。
+- [DeepEP: an efficient expert-parallel communication library](https://github.com/deepseek-ai/DeepEP)
+- [Deploying Kimi K2 with PD Disaggregation and Large-Scale Expert Parallelism on 128 H200 GPUs](https://lmsys.org/blog/2025-07-20-k2-large-scale-ep/)
+</FurtherReading>

@@ -1,0 +1,80 @@
+---
+title: 前沿：KV 内存墙与分离式服务
+summary: KV 正从单机缓存变成一等资源：压缩/分层/池化与 PD/EP 解耦让容量与带宽继续扩展，但也把复杂度转移到命中率、传输、一致性与隔离。
+updated: 2026-12-31
+atoms:
+  - sys.inf.kv
+  - sys.inf.kvcache
+  - sys.inf.distributed
+  - sys.inf.moe
+  - sys.inf.serving
+outcomes:
+  - 综述 KV 压缩/分层/池化与 PD/EP 解耦的最新主线
+  - 评估某方案对容量、延迟、成本与可靠性的影响
+  - 列出该方向未解决问题与验证实验
+---
+
+<Insight>
+KV 正在从“每个请求私有的缓存”变成一项需要调度与计费的系统资源：压缩、分层、池化与 PD/EP 解耦能继续扩展容量和 goodput，但收益取决于命中率、传输带宽、质量与隔离，复杂度也随之从单卡转移到分布式系统。
+</Insight>
+
+## F1 主流：KV 从私有缓存变成系统资源
+
+KV 容量与读取带宽已经与算力并列成为一等约束。2026 年的相关工作一方面继续降低每 token 字节：FP8 KV 进入多个引擎，KIVI、KVQuant 等工作探索 4-bit 或更低比特并保留离群通道，SGLang 的 NVFP4 KV 报告了长上下文与 Agent 负载上的容量收益；另一方面把 KV 移出显存：HiCache/LMCache 一类系统把 KV 分层到 CPU、NVMe 与远端存储，LoomKV 研究从 GPU 到 SSD 的无损压缩与分层，Mooncake 则把 KV 池与分离式服务结合。
+
+成熟度要分开标注：分页与前缀缓存已是主流默认能力；跨存储分层与跨实例 KV 池仍是试点，证据多来自单一团队或特定实现。它们改变了行的不只是容量，还包括：命中率成为新的 SLO 变量，驱逐策略决定尾延迟，跨租户共享则直接进入 F9 的安全边界。2026 年把 KV 称为“新内存墙”的预印本，价值在于把容量、带宽与调度放进同一张账，而不是给出可直接照搬的配置。
+
+## F2 主流：PD/EP 解耦与缓存感知路由
+
+Prefill 是算力密集、decode 是带宽与串行步长敏感，两者共置会互相干扰且难以分别扩缩。DistServe 与 Splitwise 把 PD 分离写成以 goodput 为目标的优化问题；Mooncake 以 KV 为中心组织预填充、解码与缓存池；MegaScale-Infer 把 MoE 的 attention 与 expert 拆到不同资源池；SGLang 公开了在 128 张 H200 上用 PD 分离与大规模专家并行部署 Kimi K2 的配置。岗位要求里出现 PD、EP 与 cache-aware routing，也说明它已从论文走进生产。
+
+但 PD/EP 不是默认最优。它的收益取决于输入/输出长度比、网络带宽与延迟、两池的均衡程度以及团队能否承担额外运维。短输入、低流量、单机内已能平衡或 KV 传输比重算更贵时，分离可能更慢；两池静态配比在突发和混合租户下容易一边空闲、一边排队。缓存感知路由同理：把请求送到持有其前缀 KV 的实例能省 prefill，但会制造热点，并与负载均衡、会话粘性和租户隔离冲突。
+
+## 算一笔账：100K 会话的三层 KV
+
+取 Atlas-8B，KV 为 128 KiB/token，100K token 的会话需要 $100{,}000\times128\text{ KiB}\approx12.2$ GiB（BF16），FP8 减半为 6.1 GiB。这个数不包含权重、激活与输出增长，但足够比较层级：
+
+| 层级 | 可用容量（示例） | 能放的 100K 会话 | 访问带宽（示例） |
+| --- | --- | --- | --- |
+| HBM（H100 扣权重与工作区） | 约 48 GiB | 3（BF16）/ 7（FP8） | 3.35 TB/s |
+| 主机内存 | 512 GiB | 约 41 / 83 | 约 50 GB/s |
+| NVMe SSD | 4 TB | 约 335 / 671 | 约 7 GB/s |
+
+把 12.2 GiB 的 KV 从主机内存搬到 GPU，按 50 GB/s 约需 $13.1/50\approx262$ ms；从 SSD 按 7 GB/s 约 1.9 s。作为对照，重算一次 100K token 的 prefill 至少要 $2Ns=2\times8\times10^9\times10^5=1.6\times10^{15}$ FLOPs，再加因果注意力 $2Lds^2\approx2.6\times10^{15}$，合计约 $4.2\times10^{15}$，按有效 300 TFLOP/s 约 14 s。于是“卸载还是重算”有一个可算的盈亏点：$T_{\text{load}}=KV_{\text{bytes}}/BW$ 小于 $T_{\text{recompute}}=(2Ns+2Lds^2)/P_{\text{eff}}$ 时，加载更划算，还要再加排队、传输争用与取回失败的风险。
+
+这张表也暴露了第二个瓶颈：decode 每生成一个 token 都要把 100K 的 KV 读一遍。单卡 BF16 下 12.2 GiB / 3.35 TB/s 约 3.9 ms/token，仅 KV 读取就限制了单序列速度；FP8 KV 才能把它压到约 2.0 ms。压缩与分层解决的是容量，KV 量化同时买到带宽，而 spec 的注意力计算与内核效率决定实际能兑现多少。
+
+<Warning title="三个常见误判">
+1. **把内存节省当延迟收益。** 卸载到 CPU/SSD 只说明容量变大；若命中后仍要等传输，TTFT 可能比重算更差，尤其是网络拥塞时。
+2. **把命中率当作静态常数。** 命中率随长度分布、租户混合、驱逐水位与缓存容量变化；用离线单租户 trace 的 90% 外推生产，通常会高估收益。
+3. **把 PD 当银弹。** 不核算 KV 传输字节、两池配比和故障域就上 PD，常见结果是网络成为新的队头，或 P 池空转而 D 池持续排队。
+</Warning>
+
+## 边界、开放问题与验证
+
+这条主线上未解决的问题集中在三处：其一，混合租户负载下分层 KV 的命中率与传输延迟难以稳定预测；其二，压缩/量化 KV 与长上下文、投机解码、前缀缓存和租户隔离组合时，误差与侧信道会叠加；其三，KV 池的元数据一致性、故障恢复与跨云/多租户隔离还缺统一标准。证据方面，应优先寻找按 goodput、P99 与质量报告的结果，而不是只报容量倍数或单次命中率。
+
+验证实验可以这样设计：用真实混合长度 trace 回放，比较“纯重算”“SSD 分层”“CPU 分层”在同一 SLO 下的 P99 与单位 token 成本；把 PD 的输入/输出比从 5:1 改到 1:1，观察两池利用率与尾延迟；再构造缓存驱逐与单节点故障，确认恢复时间和租户隔离。观察信号包括：引擎是否把前缀/KV 池化做成可观测的一等配置，是否能给出分桶的命中率与传输延迟曲线，而不是一个总命中率。
+
+<Reflection>
+1. 对一条 100K 会话，你的硬件上“从 SSD 加载 KV”和“重算 prefill”各要多久？哪个更省，取决于哪些量？
+2. PD 分离在你的长度分布下，P 池与 D 池的 GPU 配比是多少？如果输入长度翻倍，配比怎么变？
+3. 前缀缓存命中率从 60% 提到 80%，在什么条件下会带来 P99 改善，什么条件下不会？
+</Reflection>
+
+<Exercise title="为 100K 多轮会话设计三层 KV 与传输方案" level="高级" time="90 分钟">
+假设 Atlas-8B、H100 80GB、主机内存 512GB、NVMe 4TB，到达为 0.5 个 100K 会话/分钟、每个会话平均 6 轮：
+1. 算出 BF16 与 FP8 KV 下的 HBM/主机内存/SSD 会话容量，给出每层的驻留策略；
+2. 计算每轮从 CPU 与 SSD 取回 KV 的时间，与重算 prefill 时间比较，写出盈亏平衡带宽；
+3. 设计命中/驱逐/隔离策略，标出最大并发时的 KV 水位与需要限流的阈值；
+4. 写一个两周内可完成的验证实验，包含负载、指标、失败条件与回退。
+</Exercise>
+
+<FurtherReading>
+- [KV Cache 压缩、分层与生命周期](topic:sys.inf.kvcache)：压缩、分层、池化与生命周期治理。
+- [分布式推理与分离部署](topic:sys.inf.distributed)：PD、EP、KV 传输与路由。
+- [DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving](https://arxiv.org/abs/2401.09670)
+- [MegaScale-Infer: Serving Mixture-of-Experts at Scale with Disaggregated Expert Parallelism](https://arxiv.org/abs/2504.02263)
+- [The KV Cache Is the New Memory Wall](https://arxiv.org/abs/2609.30854)：2026 年预印本，条件依赖的容量与带宽分析。
+- [LoomKV: Lossless KV Cache Compression from GPU Memory to SSD for LLM Serving](https://arxiv.org/abs/2611.32954)：2026 年预印本，分层 KV 的一种路径。
+</FurtherReading>

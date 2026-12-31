@@ -1,0 +1,1747 @@
+[
+  {
+    "part": "start",
+    "partTitle": "入门 · 岗位认知",
+    "chapter": "orientation",
+    "chapterTitle": "认识这个岗位",
+    "slug": "what-is-inference-engineer",
+    "title": "什么是推理优化工程师",
+    "summary": "推理优化工程师把模型、请求与硬件放在同一张账上，在给定 SLO、质量与成本约束下，把“能生成”做成“稳定、快速、可负担地生成”。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.hw.measure",
+      "sys.inf.engine"
+    ],
+    "outcomes": [
+      "说清推理优化工程师的职责、交付物与相邻角色边界",
+      "用“负载—三本账—优化组合—证据”框架定位一个推理性能问题",
+      "区分该由算法、内核、平台还是产品决策的问题"
+    ],
+    "brief": "以 Aurora 平台的 Atlas-8B 上线故事开篇：平均值达标但 P99 失控，引出岗位定义。给出四类可检验产出（负载与 SLO 规格、性能/KV 账本、优化实验与质量回归、容量与成本模型）；用表格划清与训练算法、AI Infra、SRE/平台、内核/硬件、产品/Agent、安全团队的边界；说明交付物证据链。强调不是“会调 vLLM”。"
+  },
+  {
+    "part": "start",
+    "partTitle": "入门 · 岗位认知",
+    "chapter": "orientation",
+    "chapterTitle": "认识这个岗位",
+    "slug": "a-day-in-inference-optimization",
+    "title": "推理优化工程师的一天",
+    "summary": "沿着 Aurora 推理平台一次晚高峰 P99 告警，看工程师如何从客户端症状追到排队、prefill、decode、KV 与 cold start，并把临时处置沉淀为可复用的基线与门禁。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.inf.engine",
+      "sys.inf.reliability",
+      "sys.hw.measure"
+    ],
+    "outcomes": [
+      "描述推理优化工程师典型的排查、实验、上线与复盘循环",
+      "区分排队、计算、显存、通信、调度与冷启动六类症状",
+      "把一个线上症状转成可证伪假设与最小验证实验"
+    ],
+    "brief": "写一个具体的一天：09:00 看板、长请求导致 TBT 抖动、定位 chunked prefill 预算与抢占；下午评审量化方案（接入质量回归）；晚上金丝雀发布与回滚。展示每一段用到的指标/证据（trace 时间瀑布、KV 使用率、队列等待、goodput），以及和 SRE、算法、产品协作的交接点。结尾给出“值班问题清单”。"
+  },
+  {
+    "part": "start",
+    "partTitle": "入门 · 岗位认知",
+    "chapter": "evolution-map",
+    "chapterTitle": "演进、原理与阅读地图",
+    "slug": "inference-history",
+    "title": "从内核到请求流：推理优化技术演进",
+    "summary": "推理优化经历了从单卡内核、批处理调度、KV 内存管理、低精度硬件协同到分布式分离与自适应系统的六次重心迁移，每次跃迁都由上一阶段的瓶颈推动。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.inf.batching",
+      "sys.inf.kv",
+      "sys.hw.gpu",
+      "sys.inf.distributed"
+    ],
+    "outcomes": [
+      "画出推理优化六阶段的驱动瓶颈与代表机制",
+      "解释 PagedAttention、连续批处理、PD 分离、投机解码为何出现",
+      "判断一项新技术处在主线、分支还是尚未成立的位置"
+    ],
+    "brief": "按时间线：2017–2020 内核与框架（cuBLAS/TRT、ONNX）；2021–2022 请求级批处理（Orca）与 KV 显存；2023 PagedAttention/vLLM、FlashAttention、量化（GPTQ/AWQ）；2024 chunked prefill、投机（Medusa/EAGLE）、PD（DistServe/Mooncake）；2025–2026 低精度 FP8/FP4、KV 中心、MoE EP、Agentic 与自动化。每阶段写“瓶颈→机制→局限→下一问题”，配一张演进表或 mermaid。避免编造具体年份之外的数据。"
+  },
+  {
+    "part": "start",
+    "partTitle": "入门 · 岗位认知",
+    "chapter": "evolution-map",
+    "chapterTitle": "演进、原理与阅读地图",
+    "slug": "inference-first-principles",
+    "title": "第一性原理：把推理问题写成时间、显存与质量三本账",
+    "summary": "任何推理优化都可还原为三本账：时间花在何处、显存被谁占用、质量与有效产出被什么损耗；先写出可计算对象，再谈手段。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.hw.measure",
+      "sys.inf.kv",
+      "sys.inf.quant",
+      "sys.inf.reliability"
+    ],
+    "outcomes": [
+      "把任意优化提案写成时间、显存与质量三本账",
+      "区分物理下界、实现损耗与测量口径三类差距",
+      "用“瓶颈—改动—收益条件—失效条件”四段式表达方案"
+    ],
+    "brief": "三本账：时间（TTFT/TPOT/TBT、prefill/decode/排队/通信/冷启动）、显存（权重/KV/激活/碎片/通信缓冲）、质量与产出（质量门禁、goodput、成本）。提出“先上界、后测量、再单变量”的顺序。用一个例子（换更大 batch 提升吞吐却恶化 TPOT）演示如何记账。给出可证伪假设的格式与停止规则。"
+  },
+  {
+    "part": "start",
+    "partTitle": "入门 · 岗位认知",
+    "chapter": "evolution-map",
+    "chapterTitle": "演进、原理与阅读地图",
+    "slug": "how-to-read-this-book",
+    "title": "如何阅读这本书：课程地图与实践路径",
+    "summary": "全书十篇按“岗位认知→负载数学→硬件内核→KV→引擎→量化→解码→分布式→生产治理→前沿与面试”递进，读者顺着目录即可完成从入门到专家的闭环。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.inf.engine",
+      "sys.hw.measure",
+      "sys.inf.quant"
+    ],
+    "outcomes": [
+      "说清十篇的先后依赖与每篇的核心产出",
+      "根据自身背景选择零基础、算法转推理或平台转性能的阅读路线",
+      "用贯穿案例、练习与综合挑战建立可验证的学习闭环"
+    ],
+    "brief": "全书地图表（篇/章/页/能力/先修），三条阅读路线：零基础按序；算法工程师重点读 2、4、5、6、7、8；系统工程师重点读 2、3、4、5、8、9。说明贯穿案例 Aurora/Atlas 的演进、每页固定结构（Insight、原理、例子、误区、练习）、如何使用原子链接与 FurtherReading，以及实践建议：本地可复现的小实验（测算、benchmark、模拟 trace）。"
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 负载、数学与测量",
+    "chapter": "workload-slo",
+    "chapterTitle": "负载、SLO 与排队",
+    "slug": "inference-workload-and-distributions",
+    "title": "推理负载：请求、长度分布与突发",
+    "summary": "推理优化的起点不是模型而是请求流：输入/输出长度分布、共享前缀、并发与突发共同决定 KV、批处理和 SLO 风险。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.inf.reasoning",
+      "app.product.api",
+      "ev.eval.context"
+    ],
+    "outcomes": [
+      "从 trace 提取长度分桶、峰值系数、缓存复用率与并发分布",
+      "解释均值口径为何会掩盖长尾请求与峰值",
+      "设计一个可复现的负载生成器与负载画像卡"
+    ],
+    "brief": "区分聊天、RAG、代码补全、Agent 多轮、推理模型、多模态等负载；给出长度分桶表与 p50/p95/p99；讨论 prompt 共享前缀率、输出长度决定 decode 占用。用 Aurora 的混合负载算峰值系数（peak/mean）与显存风险；说明 trace 清洗、脱敏与重放。给出负载画像 JSON/YAML 示例。提示“平均 prompt 长度”或“平均 QPS”会误导容量。"
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 负载、数学与测量",
+    "chapter": "workload-slo",
+    "chapterTitle": "负载、SLO 与排队",
+    "slug": "slo-tail-latency-and-goodput",
+    "title": "SLO、尾延迟与 goodput",
+    "summary": "SLO 不是平均延迟，而是对分位数、时间窗口与统计口径的联合约束；goodput 只计算在预算内完成的请求，是把延迟与吞吐接起来的核心指标。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.hw.measure",
+      "ev.eval.stats",
+      "app.product.api"
+    ],
+    "outcomes": [
+      "把业务体验翻译成 TTFT/TPOT/TBT、错误率与可用性的可测 SLO",
+      "计算不同口径下的 goodput 并识别多指标联合违约",
+      "设计 SLO 报表与告警的最小口径"
+    ],
+    "brief": "定义 TTFT、TPOT、TBT（含首 token 与流式间隙）、E2E、吞吐、goodput、可用性。说明分位数与窗口、请求加权 vs token 加权、冷/热启动、头部与长尾。例：Aurora 设定 P95 TTFT≤800ms、P95 TPOT≤50ms、goodput≥X req/s，某优化把平均延迟降 20% 但 P99 恶化，如何判定。给出 SLO 定义卡与计算伪代码。警告平均与 P50 陷阱、幸存者偏差、指标同时违约。"
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 负载、数学与测量",
+    "chapter": "workload-slo",
+    "chapterTitle": "负载、SLO 与排队",
+    "slug": "queueing-little-law-and-inference-load",
+    "title": "排队、Little 定律与推理容量直觉",
+    "summary": "Little 定律 L=λW 把并发、到达率与停留时间绑在一起；排队论进一步解释为什么利用率接近 1 时等待时间会非线性爆炸。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.hw.measure",
+      "sys.inf.reliability",
+      "ev.eval.stats"
+    ],
+    "outcomes": [
+      "用 Little 定律从 QPS 与延迟估算在途请求与 KV 并发",
+      "解释利用率、服务时间方差与尾延迟的关系",
+      "为队列上限、并发上限与扩容阈值给出估算"
+    ],
+    "brief": "推 L=λW，例：100 QPS、平均 2s → 200 在途；SSE 长连接下的连接数 vs 活跃请求。给 M/M/1 Wq=ρ/(1-ρ)·E[S] 与 M/M/c 直觉，举 ρ=0.7/0.9/0.95 数值；说明服务时间方差与 heavy-tailed 输出长度使实际更差。连到推理：batch 增大改变服务时间与排队，形成吞吐-延迟曲线。给出准入/队列长度决策。警告闭循环压测的 coordinated omission。"
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 负载、数学与测量",
+    "chapter": "compute-memory",
+    "chapterTitle": "计算、显存与 Roofline",
+    "slug": "prefill-decode-compute-and-intensity",
+    "title": "Prefill 与 Decode：两种计算形态",
+    "summary": "Prefill 一次并行处理全部输入 token，通常是算力受限的大矩阵乘；Decode 每步只生成一个 token，通常受权重与 KV 的带宽、延迟和串行依赖限制。",
+    "atoms": [
+      "sys.inf.kv",
+      "core.arch.attention",
+      "core.arch.block",
+      "sys.hw.gpu"
+    ],
+    "outcomes": [
+      "为给定模型与长度写出 prefill/decode 的 FLOPs、字节与算术强度",
+      "解释 batch、序列长度与并行度如何改变两阶段瓶颈",
+      "从两阶段差异推导调度、分离与量化的不同优先级"
+    ],
+    "brief": "以 Atlas-8B（32 层、d=4096、GQA 8 KV heads、S=4096、batch=1）算：prefill FLOPs≈2Ns+attention，约 65 TFLOP，H100 理想 ~66ms；decode 每 token FLOPs≈2N≈16 GFLOP，但需读约 16GB 权重，H100 3.35TB/s 下 ~4.8ms 下界，算术强度≈1 FLOP/B。讨论 decode batch=32 后权重共享、KV 读取增长与拐点。用 table 对比两阶段，接调度与 PD。提醒“FLOPs 都一样”忽略 attention 的 $s^2$ 项。"
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 负载、数学与测量",
+    "chapter": "compute-memory",
+    "chapterTitle": "计算、显存与 Roofline",
+    "slug": "kv-weight-activation-memory-ledger",
+    "title": "KV、权重与激活：推理显存账本",
+    "summary": "推理显存由权重、KV Cache、激活/临时缓冲、通信与框架开销组成；KV 随 token×并发线性增长，是并发上限与成本的第一约束。",
+    "atoms": [
+      "sys.inf.kv",
+      "core.arch.attention",
+      "sys.hw.gpu",
+      "core.arch.moe"
+    ],
+    "outcomes": [
+      "用 KV 字节公式手算最大并发与上下文上限",
+      "在 80GB 显存上拆出权重、KV、激活与碎片预算",
+      "解释 GQA/MLA、精度与张量并行如何改变账本"
+    ],
+    "brief": "KV 公式：2×L×H_kv×d_h×b_kv×S×B。Atlas-8B：128 KiB/token → 4096 ctx 约 512 MiB/序列；Atlas-70B（80 层、8 KV heads、d_h=128、FP16）320 KiB/token。算 H100 80GB：权重 BF16 16GB/140GB（需 TP）、激活、CUDA graph、通信 buffer、gaps；预留 2–4GB。给显存预算表与最大并发公式；讨论 GQA 与 MLA、KV 量化（见第 4 篇）、tensor parallel 分摊权重但 KV 头切分。警告只看参数量忽略 KV，或把 80GB 当可用。"
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 负载、数学与测量",
+    "chapter": "compute-memory",
+    "chapterTitle": "计算、显存与 Roofline",
+    "slug": "roofline-and-inference-bottlenecks",
+    "title": "Roofline 与推理瓶颈上界",
+    "summary": "Roofline 用算术强度与硬件拐点给出算力/带宽两条上界；推理优化要先算出可达上界并与实测比较，才能把差距归因到内核、调度或通信。",
+    "atoms": [
+      "sys.hw.gpu",
+      "sys.hw.measure",
+      "sys.inf.engine",
+      "sys.hw.kernels"
+    ],
+    "outcomes": [
+      "为 prefill、decode 与 attention 分别画 Roofline",
+      "区分理想上界、可达上界与实测值并解释三类损耗",
+      "按“潜在收益/实现成本”排序优化项"
+    ],
+    "brief": "P≤min(P_peak, BW×I)，I*=P_peak/BW。H100 BF16 989 TFLOP/s、3.35TB/s → 295 FLOP/B。计算 decode GEMV 的 I≈B（batch 32 → 32 FLOP/B），prefill GEMM 的长序列可到数千。引入占用率/在途字节、wave quantization、launch 开销、同步与通信作为可达上界。用吞吐-延迟曲线说明 batch 增大使 decode 进入算力受限。给出优化排序矩阵。警告用厂商峰值当可达值、忽略 L2/共享内存 Roofline。"
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 负载、数学与测量",
+    "chapter": "measurement",
+    "chapterTitle": "测量、归因与剖析",
+    "slug": "inference-benchmarks-and-statistics",
+    "title": "基准、统计显著性与回归",
+    "summary": "推理性能数字是带方差、顺序效应与口径选择的估计量；只有固定环境、开环负载、配对对照与置信区间，优化结论才可复现。",
+    "atoms": [
+      "sys.hw.measure",
+      "ev.eval.stats",
+      "ev.res.repro",
+      "sys.inf.serving"
+    ],
+    "outcomes": [
+      "设计一套固定版本、负载与口径的推理基准",
+      "用配对运行、置信区间与效应量判断改进是否显著",
+      "识别预热、缓存、冷启动、闭循环压测与多重比较陷阱"
+    ],
+    "brief": "基准要素：模型/精度/引擎/驱动/硬件/负载 trace/并发模式/暖机/失败处理；开环与闭环、slope vs constant-throughput、到达分布。统计：bootstrap CI、配对差、ABBA、样本量与功效；报告 P50/P95/P99 与 CI、goodput、错误率，不只报最好一次。Aurora 例：同一配置重跑 p99 波动 12%，两轮“5% 提升”不可信。给 benchmark 配置 YAML 和结果表。警告每请求等间隔的发压会掩盖队列；调参看测试集会过拟合。"
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 负载、数学与测量",
+    "chapter": "measurement",
+    "chapterTitle": "测量、归因与剖析",
+    "slug": "request-tracing-and-attribution",
+    "title": "请求级 Tracing 与端到端归因",
+    "summary": "用户感知的延迟由网关、排队、prefill、decode 逐 token、网络与客户端共同组成；只有请求级 trace 与时间瀑布，才能把“慢”定位到可改动的环节。",
+    "atoms": [
+      "sys.hw.measure",
+      "sys.inf.serving",
+      "sys.inf.engine",
+      "sys.inf.distributed"
+    ],
+    "outcomes": [
+      "为一个请求画出从入站到流式返回的时间瀑布",
+      "区分服务端排队/执行与网络、网关、客户端耗时",
+      "用少量判别实验确认最可能的时间去向"
+    ],
+    "brief": "trace span：edge/gateway/auth/queue/scheduler/prefill/decode step/stream flush/network。给 Aurora 一次 TTFT 1.8s 的瀑布：排队 900ms + prefill 600ms + 首包 200ms；如何用请求 ID、时间同步、server arrival vs client send 区分。说明 tracing 开销与采样；关键指标 per-stage 分位数。判别实验：缩短 prompt、换小模型、限制并发、关闭缓存。警告只测服务内部时间忽略网络与客户端，或把平均值 trace 当归因。"
+  },
+  {
+    "part": "foundations",
+    "partTitle": "基础 · 负载、数学与测量",
+    "chapter": "measurement",
+    "chapterTitle": "测量、归因与剖析",
+    "slug": "profiling-kernels-and-memory-for-serving",
+    "title": "剖析内核、显存与 Host 开销",
+    "summary": "剖析要同时看设备时间线、内核吞吐、显存分配与 Host 侧调度；推理服务中大量“慢”来自小内核启动、同步、动态分配与 CPU 瓶颈，而非单个大算子。",
+    "atoms": [
+      "sys.hw.gpu",
+      "sys.hw.measure",
+      "sys.hw.kernels",
+      "fnd.eng.os"
+    ],
+    "outcomes": [
+      "读懂 Nsight Systems/Compute 的关键视图并列出三类瓶颈",
+      "把端到端延迟分解为设备执行、Host 调度、同步与分配",
+      "设计只改一个因素的剖析实验"
+    ],
+    "brief": "Nsight Systems 时间线（CPU/GPU、NVTX、CUDA API、memcpy）、Nsight Compute（SM/DRAM 吞吐、occupancy、stall）；py-spy 看 Python 调度。decode 小步长内核的 launch gap、CUDA Graph 前后的差异、内存池分配与碎片、H2D/D2H。Aurora 例：吞吐低因 tokenizer/调度线程占 CPU 与每步多次 cudaMalloc。给一张“症状-计数器-下一步”表。警告只看 kernel 时间忽略 gap；剖析本身改变性能要短跑多次。"
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、内核与编译",
+    "chapter": "accelerators",
+    "chapterTitle": "加速器与数值路径",
+    "slug": "gpu-microarchitecture-for-inference",
+    "title": "GPU 微架构与推理执行",
+    "summary": "推理内核的表现由 SM、寄存器、共享内存、HBM、Tensor Core 与异步执行共同决定；理解硬件资源账本才能判断一个内核能否被隐藏延迟、跑满带宽。",
+    "atoms": [
+      "sys.hw.gpu",
+      "sys.hw.precision",
+      "sys.hw.accelerators"
+    ],
+    "outcomes": [
+      "解释 SM/occupancy、寄存器与共享内存如何限制 kernel",
+      "用 HBM 带宽与在途请求估算访存延迟隐藏需求",
+      "判断某推理形状是否适合 Tensor Core 与异步拷贝"
+    ],
+    "brief": "SM 线程块/warp、寄存器文件、共享内存/L1、HBM；Little 定律估算在途字节：3.35TB/s×500ns≈1.7MB。Tensor Core 矩阵形状约束（M/N/K 对齐）、WGMMA/TMA 与异步流水（Hopper）；Blackwell 的更大显存/FP4 能力仅作代际差异。以 decode warp-per-head、occupancy 低为例。表格对比 H100/H200/B200 规格（注明公开标称与可达差异）。警告标称 TFLOPS 不可直接用于小形状。"
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、内核与编译",
+    "chapter": "accelerators",
+    "chapterTitle": "加速器与数值路径",
+    "slug": "heterogeneous-accelerators-and-portability",
+    "title": "异构加速器与可移植性",
+    "summary": "GPU 之外还有 TPU、NPU、专用推理芯片与端侧加速器；不同编程栈、内存层次、精度支持与集合通信能力，决定“换硬件”是移植工程而非替换开关。",
+    "atoms": [
+      "sys.hw.accelerators",
+      "sys.inf.engine",
+      "sys.hw.compilers",
+      "sys.inf.distributed"
+    ],
+    "outcomes": [
+      "比较 GPU、TPU、NPU 与专用芯片在推理上的关键差异",
+      "列出跨硬件移植必须重写/重测的内核、调度与精度项",
+      "设计带性能矩阵与回退路径的可移植性方案"
+    ],
+    "brief": "架构差异：SIMT vs 脉动阵列/数据流；显存与片上 SRAM；支持精度（BF16/FP8/FP4/INT8）；编译器与内核生态；互联（NVLink/ICI/RDMA）。移植清单：算子覆盖、attention/MoE 后端、量化格式、图捕获、通信库与 collective、调度器与显存管理；性能验证矩阵（模型×形状×并发×精度）与回退。例：把 Atlas-8B 从 H100 迁到国产 NPU，先跑算子覆盖率与精度，再谈性能。警告用微基准峰值比较硬件，忽略端到端内存与通信。"
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、内核与编译",
+    "chapter": "accelerators",
+    "chapterTitle": "加速器与数值路径",
+    "slug": "numeric-formats-and-precision-path",
+    "title": "数值格式与低精度路径",
+    "summary": "从 FP32/FP16/BF16 到 FP8、FP6、FP4，精度格式同时改变数值范围、误差、显存占用与 Tensor Core 吞吐；选择格式必须同时看硬件支持、内核成熟度与质量边界。",
+    "atoms": [
+      "sys.hw.precision",
+      "sys.hw.gpu",
+      "sys.inf.quant"
+    ],
+    "outcomes": [
+      "解释 BF16、FP8 E4M3/E5M2、FP4 E2M1 与块缩放的表示差异",
+      "为一个推理层选择数值路径并说明误差与回退条件",
+      "识别低精度内核的对齐、累加与缩放约束"
+    ],
+    "brief": "位分配（sign/exponent/mantissa）、动态范围与精度；BF16 vs FP16；FP8 E4M3（权重/激活）与 E5M2（梯度）；OCP MX 与 NVFP4 的块缩放（16 元素，E4M3 块 scale + FP32 tensor scale）。矩阵乘累加通常 FP32。说明低精度收益来自带宽/容量与 Tensor Core，风险来自离群值/溢出/舍入与累积误差。给一个数值范围小例。警告“位宽减半=延迟减半”，忽略内存对齐与 kernel 不支持。"
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、内核与编译",
+    "chapter": "kernels",
+    "chapterTitle": "内核与后端",
+    "slug": "attention-gemm-moe-kernels",
+    "title": "Attention、GEMM 与 MoE 内核",
+    "summary": "GPU 时间主要花在 GEMM、Attention 与 MoE 路由/专家计算上；理解这些内核的分块、融合与访存模式，才能知道该改哪里、收益上界在哪。",
+    "atoms": [
+      "sys.hw.kernels",
+      "sys.inf.engine",
+      "core.arch.attention",
+      "sys.inf.moe"
+    ],
+    "outcomes": [
+      "解释 GEMM 分块、Tensor Core 与数据复用",
+      "说明 FlashAttention 的 IO 感知分块与在线 softmax",
+      "分析 MoE 路由、permute 与专家 GEMM 的瓶颈"
+    ],
+    "brief": "GEMM：tile、shared memory、双缓冲、warp specialization、cuBLAS/CUTLASS。FlashAttention：不分物化 $s×s$ 矩阵，分块加载 Q/K/V，在线 softmax 与反向重算；HBM 字节从 O(s^2) 降为 O(s)。MoE：router top-k、token 排序/permute、分组 GEMM、combine；小 batch 专家利用率与 all-to-all。用数字说明 FlashAttention 的算术强度提升（参考 121→2000 FLOP/B）。警告只盯 kernel 峰值，忽略端到端 batch/调度。"
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、内核与编译",
+    "chapter": "kernels",
+    "chapterTitle": "内核与后端",
+    "slug": "attention-backends-and-kernel-selection",
+    "title": "Attention 后端与内核选择",
+    "summary": "Attention 后端并非越新越好：FlashAttention、FlashInfer、paged/ragged 内核、厂商库各有形状与功能覆盖，错误回退会把优化悄悄抵消。",
+    "atoms": [
+      "sys.hw.kernels",
+      "sys.inf.engine",
+      "sys.hw.compilers",
+      "core.arch.efficient"
+    ],
+    "outcomes": [
+      "列出影响后端选择的形状、掩码、KV 布局与精度因素",
+      "设计后端兼容性矩阵并检测运行时慢路径回退",
+      "在长上下文、投机树与量化 KV 下验证后端正确性与性能"
+    ],
+    "brief": "后端能力：causal、GQA、sliding window、ALiBi/RoPE、paged KV、ragged batch、FP8 KV、tree mask（投机）、prefix sharing。选择流程：模型形状→功能需求→内核可用性→基准。以 vLLM/SGLang 后端切换为例（vLLM FlashAttention/FlashInfer/Triton；SGLang FlashInfer/Triton；TensorRT-LLM 专用内核），注明具体版本会变。回退检测：日志/指标、单测、性能 golden。警告“新后端一定更快”、忽略首 token 尾部形状和 batch 变化。"
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、内核与编译",
+    "chapter": "kernels",
+    "chapterTitle": "内核与后端",
+    "slug": "decode-attention-and-kv-layout-kernels",
+    "title": "Decode Attention、KV 布局与访存",
+    "summary": "Decode attention 每步读取整个历史 KV，是典型的低算术强度访存内核；KV 布局、分页表、GQA 与 split-KV 决定它能否接近带宽上界。",
+    "atoms": [
+      "sys.hw.kernels",
+      "sys.inf.kv",
+      "sys.hw.gpu",
+      "sys.inf.batching"
+    ],
+    "outcomes": [
+      "计算 decode attention 的 KV 读取字节与带宽下界",
+      "解释 paged KV、block table 与 GQA 对内核的影响",
+      "判断何时使用 split-KV/flash-decoding 与何时受限于延迟"
+    ],
+    "brief": "单个请求 decode attention 读取 B×S×kv_bytes/step；例 Atlas-8B S=4096 → 512MiB KV？注意每序列 128KiB/token*4096=512MiB，读取每步 512MiB → H100 3.35TB/s 约 153µs；batch 32 读 16GiB→约 4.8ms，与权重读取叠加。解释 GQA 共享 KV heads、paged attention 间接寻址、split-KV 提升并行但需 reduction、FlashDecoding。给带宽公式和例子。警告忽略 KV 读取而只算权重；大 batch 下 KV 带宽会成为主项。"
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、内核与编译",
+    "chapter": "execution",
+    "chapterTitle": "执行、图与自动优化",
+    "slug": "cuda-graphs-compilation-and-launch-overhead",
+    "title": "CUDA Graph、编译与启动开销",
+    "summary": "小 batch decode 每步只做几十微秒计算，CPU 端 Python/调度/内核启动很容易成为主瓶颈；CUDA Graph、静态缓冲与编译能把多内核发射压成一次图执行。",
+    "atoms": [
+      "sys.hw.compilers",
+      "sys.hw.kernels",
+      "sys.inf.engine",
+      "fnd.eng.os"
+    ],
+    "outcomes": [
+      "估算 kernel launch 与 Python 调度在每步延迟中的占比",
+      "解释 CUDA Graph 的捕获条件、静态形状与重捕获边角",
+      "设计编译/图捕获的兼容性与正确性验证"
+    ],
+    "brief": "launch 2–5µs × 数十内核；Python 调度开销可达 ms 级。CUDA Graph：捕获固定形状/地址的 DAG，减少 host launch；动态 batch、KV 地址或控制流改变需重捕获/图池，padding 到桶（bucket）。torch.compile/Inductor/TensorRT 编译与算子融合；区分 graph capture 与计算图编译。例：Atlas-8B batch 1 每步 4.8ms 下界，若 CPU 开销 8ms 则先修 host。警告捕获后原地更新输入 buffer 的别名错误、把动态形状强行固定导致正确性问题。"
+  },
+  {
+    "part": "hardware-kernels",
+    "partTitle": "核心理论 · 硬件、内核与编译",
+    "chapter": "execution",
+    "chapterTitle": "执行、图与自动优化",
+    "slug": "autotuning-and-auto-kernels",
+    "title": "自动调优与自动内核生成",
+    "summary": "自动调优与自动内核把“手写每个形状”变成搜索问题；它们能节省工程，但只有固定评测集、正确性验证与端到端复测，才能避免过拟合与不可复现。",
+    "atoms": [
+      "sys.hw.autokernel",
+      "sys.hw.measure",
+      "sys.hw.kernels",
+      "ev.res.repro"
+    ],
+    "outcomes": [
+      "为 attention/GEMM 配置设计搜索空间与约束",
+      "说明生成—编译—剖析—改写的 agent 循环与正确性风险",
+      "建立自动优化的可复现评测与上线护栏"
+    ],
+    "brief": "调优维度：tile 大小、warp 数、stage 数、split-K、精度、kernel 选择；搜索算法（grid/random/Bayesian/agent）。正确性：数值误差、边界 shape、NaN/Inf、形状覆盖。评测：KernelBench/TritonBench/FlashInfer-Bench 作为公开基准的思路；生成的内核要过 correctness + 性能 + 可读性/许可审查。例：搜索 20 个形状，平均快 18%，但长上下文 shape 回退 30%，如何用形状分布加权统计。警告 benchmark 过拟合、不可复现、把搜索时间成本忽略。"
+  },
+  {
+    "part": "kv",
+    "partTitle": "关键技术 · KV Cache 与显存治理",
+    "chapter": "capacity-layout",
+    "chapterTitle": "结构、容量与分页",
+    "slug": "kv-cache-layouts-and-concurrency",
+    "title": "KV 布局、容量与并发上限",
+    "summary": "KV Cache 的布局与字节数决定了单卡能容纳多少 token、多少并发序列；GQA/MLA、KV 精度与张量并行共同改写容量上限。",
+    "atoms": [
+      "sys.inf.kv",
+      "core.arch.attention",
+      "sys.hw.gpu",
+      "sys.inf.batching"
+    ],
+    "outcomes": [
+      "从模型结构推导每 token KV 字节与最大活跃 token 数",
+      "解释 KV 布局（head-major、block、分页表）对内核的影响",
+      "判断容量墙与算力/带宽墙谁先到达"
+    ],
+    "brief": "公式与 Atlas 例子（128KiB/token；70B 320KiB/token），MLA 的压缩潜向量与解耦 RoPE 思路（DeepSeek-V2/V3）。布局：per-layer 连续、block 化、paged table；GQA 减少 KV heads；TP 切分 heads 使每卡 KV 减少但需 all-gather/重复 KV 注意。算 H100 80GB 上 Atlas-8B 可用 KV 池（预留权重、激活、graph、碎片后约 50GB）→ 约 40 万 token；4096 ctx → ~97 并发。计算最大并发=KV 池/每序列 KV。图表：容量随上下文/并发变化。警告不考虑 reserve 与序列碎片；混用不同长度导致按最大长度预留。"
+  },
+  {
+    "part": "kv",
+    "partTitle": "关键技术 · KV Cache 与显存治理",
+    "chapter": "capacity-layout",
+    "chapterTitle": "结构、容量与分页",
+    "slug": "paged-attention-fragmentation-and-preemption",
+    "title": "PagedAttention、碎片与抢占",
+    "summary": "PagedAttention 把 KV 切成固定大小的块并按需分配，像操作系统虚拟内存一样消除连续预留造成的内部碎片，让变长请求共享显存。",
+    "atoms": [
+      "sys.inf.kv",
+      "sys.inf.batching",
+      "sys.inf.engine",
+      "sys.hw.gpu"
+    ],
+    "outcomes": [
+      "解释分页 KV 的块表、逻辑/物理块与按需增长",
+      "计算内部/外部碎片并解释块大小对利用率的影响",
+      "说明显存不足时抢占、换出与重算的代价"
+    ],
+    "brief": "vLLM PagedAttention 论文机制：block size 16 tokens 等；block table 类似页表；copy-on-write 支持共享前缀；碎片从外部碎片转成块内尾部碎片（平均约半个块/序列）。例：block=16、序列平均 300 token → 320 容量，碎片 6.25%；block=64 则更差。抢占：swap 到 CPU 或 recompute（丢 KV 重算 prefill），选择取决于序列长度、带宽与重算成本；thrashing。警告把分页当零成本（间接寻址与内核开销）、block 太大/太小。"
+  },
+  {
+    "part": "kv",
+    "partTitle": "关键技术 · KV Cache 与显存治理",
+    "chapter": "reuse-compression",
+    "chapterTitle": "复用、压缩与生命周期",
+    "slug": "prefix-caching-and-cache-aware-reuse",
+    "title": "前缀缓存、RadixAttention 与复用",
+    "summary": "系统提示、few-shot、多轮会话与 Agent 分支会重复相同前缀；前缀缓存通过哈希或基数树复用 KV，把重复 prefill 变成已有缓存查找。",
+    "atoms": [
+      "sys.inf.kv",
+      "sys.inf.engine",
+      "sys.inf.distributed",
+      "app.prompt.context"
+    ],
+    "outcomes": [
+      "解释基于哈希块与 RadixAttention 的匹配、引用计数与淘汰",
+      "估算前缀命中率对 TTFT、吞吐与显存的影响",
+      "分析缓存感知路由为何能决定分布式服务命中率"
+    ],
+    "brief": "vLLM Automatic Prefix Caching（块哈希，链式前缀）；SGLang RadixAttention（radix tree，token 级共享，LRU 淘汰，引用计数）。命中条件：前缀完全一致（含 tokenizer/template/模型版本）；多轮会话中系统提示与历史可复用。例：4K 系统提示重复 10 万次，命中后省掉预填充计算与 KV 写入；TTFT 从 600ms→150ms。讨论缓存污染、内存占用与命中率（命中 token/总 token）。为路由页埋伏笔。警告缓存键忽略模型/适配器版本导致错用；只按 prompt 文本而非 token 序列。"
+  },
+  {
+    "part": "kv",
+    "partTitle": "关键技术 · KV Cache 与显存治理",
+    "chapter": "reuse-compression",
+    "chapterTitle": "复用、压缩与生命周期",
+    "slug": "kv-compression-quantization-and-sparsity",
+    "title": "KV 压缩、量化与稀疏保留",
+    "summary": "KV Cache 可以沿精度（FP8/INT8/4-bit）、保留率（驱逐/稀疏）与结构（低秩/共享）三个方向压缩；每一种都要以质量、内核与端到端 SLO 共同验收。",
+    "atoms": [
+      "sys.inf.kvcache",
+      "sys.inf.quant",
+      "sys.inf.kv",
+      "sys.hw.precision"
+    ],
+    "outcomes": [
+      "比较 KV 量化、逐出与低秩压缩的机制与适用条件",
+      "计算压缩后容量收益与带宽收益并识别质量风险",
+      "为长上下文任务设计分层的质量回归"
+    ],
+    "brief": "KV 量化：per-token/per-channel 粒度、KIVI（2-bit 非对称、key per-channel/value per-token）、KVQuant；FP8 KV；误差积累随层/长度。稀疏/驱逐：H2O、SnapKV、StreamingLLM（attention sink + 最近窗口）等思路，说明不保证无损。低秩/共享：MLA、cross-layer sharing、GQA 已在模型结构里。质量风险：needle-in-haystack、多跳聚合、代码/数学。例：FP8 KV 把 128KiB→64KiB/token，并发翻倍，但长上下文检索掉点。警告“KV 省一半=速度翻倍”；量化需内核支持。"
+  },
+  {
+    "part": "kv",
+    "partTitle": "关键技术 · KV Cache 与显存治理",
+    "chapter": "reuse-compression",
+    "chapterTitle": "复用、压缩与生命周期",
+    "slug": "tiered-kv-offload-and-cache-centers",
+    "title": "分层 KV、Offload 与缓存中心",
+    "summary": "当 HBM 装不下或跨实例复用有价值时，KV 可以分层到 CPU DRAM、NVMe、远端池；收益取决于命中率、传输带宽与重算成本的三角权衡。",
+    "atoms": [
+      "sys.inf.kvcache",
+      "sys.inf.distributed",
+      "sys.hw.storage",
+      "sys.inf.engine"
+    ],
+    "outcomes": [
+      "计算 KV offload/传输时间并与重算 prefill 时间比较",
+      "设计 HBM→DRAM→SSD→远端的层级、预取与淘汰策略",
+      "识别分层缓存的故障域、一致性与安全风险"
+    ],
+    "brief": "容量/带宽：HBM 3.35TB/s、NVLink 900GB/s、PCIe Gen5 ~64GB/s、100GbE 12.5GB/s、NVMe per GPU 数 GB/s。传输时间 = bytes/BW + 延迟；例 1GiB KV 经 100GbE 需 ~82ms vs 重算 prefill（70B，8K prompt）可能 200ms+，视情况；但单层逐出会放大。HiCache/LMCache/Mooncake 的思路：GPU→CPU→SSD/远端，预取与异步 swap；Mooncake KV 池与 PD。命中率与有效带宽；故障/一致性/租户隔离。警告“容量变大=更快”；offload 引入尾延迟与元数据瓶颈。"
+  },
+  {
+    "part": "kv",
+    "partTitle": "关键技术 · KV Cache 与显存治理",
+    "chapter": "reuse-compression",
+    "chapterTitle": "复用、压缩与生命周期",
+    "slug": "kv-cache-lifecycle-eviction-and-isolation",
+    "title": "缓存生命周期、驱逐与隔离",
+    "summary": "缓存条目从创建、引用、空闲到淘汰有完整生命周期；会话固定、前缀 pin、淘汰策略与租户隔离共同决定命中率、内存占用与安全边界。",
+    "atoms": [
+      "sys.inf.kvcache",
+      "sys.inf.reliability",
+      "sys.inf.serving",
+      "ev.safe.privacy"
+    ],
+    "outcomes": [
+      "设计缓存条目的引用计数、状态机与 TTL 策略",
+      "比较 LRU/LFU/成本感知淘汰对命中率与尾延迟的影响",
+      "定义会话清理、租户配额与审计证据"
+    ],
+    "brief": "生命周期状态：allocated→active（被运行序列引用）→cached（可复用）→evicted/freed；引用计数防止正在使用的块被驱逐。SGLang session-aware radix cache、pin/TTL；多轮 Agent 会话保持。淘汰：LRU 对扫描/长尾不友好，成本感知（重算代价大者保留）。隔离：租户命名空间/缓存键加盐、禁用跨租户前缀共享、退出时清理。侧信道：共享前缀缓存可泄露长度/内容模式（见安全页）。给状态图 mermaid 与策略表。警告用全局 LRU 让热点租户挤掉他人或长期占用内存；未清理租户数据。"
+  },
+  {
+    "part": "engine",
+    "partTitle": "关键技术 · 批处理、调度与推理引擎",
+    "chapter": "batching-scheduling",
+    "chapterTitle": "批处理与调度",
+    "slug": "continuous-batching-and-iteration-scheduling",
+    "title": "连续批处理与迭代级调度",
+    "summary": "连续批处理把请求按 token 迭代插入与移除，消除静态 batch 的 padding 与等待；吞吐提升的代价是单步 batch 变大、TPOT 与尾延迟变化。",
+    "atoms": [
+      "sys.inf.batching",
+      "sys.inf.serving",
+      "sys.inf.engine",
+      "sys.hw.kernels"
+    ],
+    "outcomes": [
+      "解释连续批处理与静态批处理的差异及收益来源",
+      "为变长输出负载估算 batch、吞吐与 TPOT 的权衡",
+      "识别 iteration-level 调度的队头阻塞与公平性问题"
+    ],
+    "brief": "Orca 的 iteration-level scheduling 与 selective batching；vLLM scheduler 每步选 running/waiting。静态 batch 的 padding 浪费：短输出要等长输出。连续批处理下新请求可随时加入。吞吐-延迟曲线：batch 从 8→64，吞吐升但 TPOT 从 20ms→80ms；SLO 决定最大 batch。说明 token budget 与 max_num_seqs、prefill/decode 竞争。给一个 3 请求时间线示意（mermaid 或表格），展示 slot 复用。警告“batch 越大越好”、忽略输出长度差异与 SLO；迭代级上下文切换/调度开销。"
+  },
+  {
+    "part": "engine",
+    "partTitle": "关键技术 · 批处理、调度与推理引擎",
+    "chapter": "batching-scheduling",
+    "chapterTitle": "批处理与调度",
+    "slug": "chunked-prefill-and-mixed-batches",
+    "title": "Chunked Prefill 与混合批",
+    "summary": "长 prompt 的 prefill 会独占 GPU 数百毫秒并阻塞 decode；Chunked Prefill 把 prefill 切成小 token 块，与 decode 混合调度，用更平滑的 TPOT 换取略高 TTFT。",
+    "atoms": [
+      "sys.inf.batching",
+      "sys.inf.kv",
+      "sys.inf.serving",
+      "core.arch.attention"
+    ],
+    "outcomes": [
+      "计算长 prompt prefill 对 decode 的阻塞与 chunk 后的 TBT 改善",
+      "为混合负载选择 chunk 大小与 token 预算",
+      "设计兼容 chunked prefill 的 attention 内核与状态机"
+    ],
+    "brief": "Sarathi-Serve 的 chunked prefill / stall-free batching 思路；vLLM 的 chunked prefill token budget（如 512/2048）。例：64K prompt + 32 个 decode 流；一次 prefill 占 ~1s 使 TBT P99 暴涨；切成 2K 块后每步插入，TBT 平滑但 TTFT 由排队+chunks 决定。权衡：块太小→kernel 效率降、调度开销大；块太大→decode 受扰。混合批的 token 预算分配（prefill tokens + decode tokens）。Vis 图。警告 chunked prefill 会让中间 KV 跨步驻留，必须正确处理位置与 block table。"
+  },
+  {
+    "part": "engine",
+    "partTitle": "关键技术 · 批处理、调度与推理引擎",
+    "chapter": "batching-scheduling",
+    "chapterTitle": "批处理与调度",
+    "slug": "preemption-priority-and-fair-queueing",
+    "title": "抢占、优先级与公平队列",
+    "summary": "过载时必须有损：抢占、优先级、配额与准入决定谁等待、谁被换出、谁被拒绝；没有这些机制，长请求和噪声邻居会拖垮所有 SLO。",
+    "atoms": [
+      "sys.inf.batching",
+      "sys.inf.serving",
+      "sys.inf.reliability",
+      "fnd.eng.os"
+    ],
+    "outcomes": [
+      "解释抢占（换出/重算）的触发与代价",
+      "设计多优先级/多租户的队列与配额策略",
+      "在过载时选择拒绝、降级还是延迟，并说明公平性"
+    ],
+    "brief": "调度：FCFS 易队头阻塞，SJF/最短剩余处理时间提升平均延迟但可能饿死长请求；优先级 aging、WFQ/DRR、按租户配额。抢占：KV swap 到 CPU（带宽代价）或 recompute（丢 KV 重算）。例：Aurora 高优交互与低优批处理共池，低优长生成占满 KV，触发 swap 抖动；如何设置 reserved capacity、preemption threshold、最大排队。给决策表（准入/排队/降级/拒绝）。警告抢占过频导致 thrashing；严格优先级饿死低优。"
+  },
+  {
+    "part": "engine",
+    "partTitle": "关键技术 · 批处理、调度与推理引擎",
+    "chapter": "engine-runtime",
+    "chapterTitle": "引擎、内存与配置",
+    "slug": "inference-engine-request-lifecycle",
+    "title": "推理引擎的请求生命周期",
+    "summary": "推理引擎把协议解析、鉴权、路由、tokenize、调度、KV 分配、模型执行、采样、detokenize 与流式返回串成生命周期；每一层都可能成为延迟或错误来源。",
+    "atoms": [
+      "sys.inf.engine",
+      "sys.inf.serving",
+      "sys.inf.batching",
+      "sys.inf.reliability"
+    ],
+    "outcomes": [
+      "画出一个请求在 vLLM/SGLang/TensorRT-LLM 类引擎中的生命周期",
+      "定位排队、tokenize、调度、执行、流式与取消的延迟位置",
+      "设计请求取消、超时与错误传播的语义"
+    ],
+    "brief": "典型路径：HTTP/SSE → API server（validate/auth）→ tokenizer → scheduler queue → KV allocator → model runner → sampler → detokenizer → stream。vLLM V1 的 EngineCore 与前端分离、异步调度；SGLang 的 frontend/tokenizer/scheduler/detokenizer 多进程；TensorRT-LLM 的 runtime/executor。关注 tokenization（长 prompt 的 CPU 开销）、detokenization（增量 UTF-8）、queue wait、step 时间、stream flush、取消释放 KV。给时序图 mermaid。警告把引擎当黑盒；只优化 model forward 而忽略 API/序列化/tokenize。"
+  },
+  {
+    "part": "engine",
+    "partTitle": "关键技术 · 批处理、调度与推理引擎",
+    "chapter": "engine-runtime",
+    "chapterTitle": "引擎、内存与配置",
+    "slug": "memory-budget-kv-allocator-and-concurrency",
+    "title": "显存预算、KV 分配器与并发配置",
+    "summary": "引擎的 gpu_memory_utilization、max_model_len、max_num_seqs 与 KV block 数不是独立旋钮；它们共同决定可用 KV、并发、抢占与 OOM 边界。",
+    "atoms": [
+      "sys.inf.batching",
+      "sys.inf.kv",
+      "sys.inf.engine",
+      "sys.hw.gpu"
+    ],
+    "outcomes": [
+      "由显存预算推导 KV block 数与最大并发",
+      "解释 gpu_memory_utilization、max_model_len 与最大序列数的耦合",
+      "诊断 OOM、频繁抢占、吞吐突降与利用率异常的因果链"
+    ],
+    "brief": "vLLM 的 gpu_memory_utilization（默认 0.9）、KV cache 初始化 profiling、block 数、max_num_seqs、max_num_batched_tokens、enable_prefix_caching。例：80GB→预留后 KV 40GiB、block=16、128KiB/token → block bytes 2MiB → 20k blocks ÷ avg 256 blocks/seq → 约 78 并发；但 max_num_seqs 限制。KV 用满时 scheduler 抢占或停止接纳；OOM 可能来自激活峰值、graph buffer、tokenizer 或碎片。给预算表与检查顺序。警告盲目调高 utilization 导致 OOM/碎片；长 max_model_len 让保守预留。"
+  },
+  {
+    "part": "engine",
+    "partTitle": "关键技术 · 批处理、调度与推理引擎",
+    "chapter": "engine-runtime",
+    "chapterTitle": "引擎、内存与配置",
+    "slug": "structured-output-and-constrained-decoding",
+    "title": "结构化输出与受限解码",
+    "summary": "JSON Schema、正则与工具调用要求每一步都只能采样合法 token；受限解码在采样前屏蔽非法 token，把“事后解析重试”变成“生成时保证”。",
+    "atoms": [
+      "sys.inf.engine",
+      "sys.inf.kv",
+      "app.prompt.structured",
+      "sys.inf.serving"
+    ],
+    "outcomes": [
+      "解释有限状态机/语法编译与 logits mask 的受限解码",
+      "估算 mask 计算、编译缓存与状态推进的开销",
+      "为 Agent 工具调用设计语法、缓存与失败回退"
+    ],
+    "brief": "约束：JSON Schema→正则/CFG/FSM；每步维护状态，计算允许 token 集合并 mask logits；xgrammar/outlines/llguidance 等实现思路。开销：mask 计算在 GPU/CPU，编译 schema 可缓存；复杂 schema 与高并发下 mask 成为瓶颈；跳 token/bitmask 优化。SGLang 程序级执行与 RadixAttention；工具调用参数生成。例：字段枚举导致大量无效 token，mask 后 0 重试但每步多 5% 开销；何时预填充/缓存。警告约束改变分布与质量（与投机/量化组合）；编译缓存键含 schema+tokenizer；非法 JSON 回退。"
+  },
+  {
+    "part": "engine",
+    "partTitle": "关键技术 · 批处理、调度与推理引擎",
+    "chapter": "engine-runtime",
+    "chapterTitle": "引擎、内存与配置",
+    "slug": "inference-engine-selection-adaptation",
+    "title": "推理引擎选型与硬件适配",
+    "summary": "vLLM、SGLang、TensorRT-LLM 与自研 runtime 的差异不只在“谁更快”，而在功能覆盖、硬件后端、调度策略、扩展性与团队维护成本。",
+    "atoms": [
+      "sys.inf.engine",
+      "sys.hw.compilers",
+      "sys.hw.accelerators",
+      "fnd.eng.os"
+    ],
+    "outcomes": [
+      "建立引擎选型的加权评分表与淘汰条件",
+      "列出硬件适配必须验证的算子、精度、图与通信能力",
+      "设计“上游优先、局部补丁、可回退”的维护策略"
+    ],
+    "brief": "对比：vLLM（PagedAttention、广泛模型/硬件、Python 调度+编译内核）、SGLang（RadixAttention、结构化/Agent 前端、前端语言）、TensorRT-LLM（编译优化、NVIDIA 深度适配）、自研（可控但成本高）。维度：模型支持、量化、并行/PD、prefix cache、结构化输出、观测、社区活跃、许可、硬件。硬件适配：内核覆盖、attention 后端、FP8/FP4、NCCL/通信、图捕获、显存管理。例：Aurora 在 NVIDIA 上以 vLLM 为主，特定 MoE/PD 用 SGLang，边缘用 TensorRT/自研。警告“基准第一即选型”；版本升级/回退成本。"
+  },
+  {
+    "part": "engine",
+    "partTitle": "关键技术 · 批处理、调度与推理引擎",
+    "chapter": "engine-runtime",
+    "chapterTitle": "引擎、内存与配置",
+    "slug": "engine-configuration-benchmarking-and-tuning",
+    "title": "引擎配置、压测与调优顺序",
+    "summary": "引擎调优不是同时改十个参数，而是按“正确性→容量→调度→内核→量化→分布式”的顺序，一次只动一个变量，并让每次变更都通过 SLO 与质量门禁。",
+    "atoms": [
+      "sys.inf.engine",
+      "sys.inf.batching",
+      "sys.inf.serving",
+      "sys.hw.measure"
+    ],
+    "outcomes": [
+      "为一份引擎配置建立基线、变更记录与回滚点",
+      "按收益/风险排序调优步骤并设计单变量实验",
+      "用真实/合成 trace 做开环压测与容量回归"
+    ],
+    "brief": "常见旋钮：max_num_seqs、max_num_batched_tokens、chunked prefill、prefix caching、KV block、gpu_memory_utilization、CUDA Graph、speculative、量化、TP/PP、PD。调优顺序：先 profile 找瓶颈（队列/预填充/decode/KV/CPU），再选最可能收益项；小流量单变量→混合负载→峰值开环→灰度和回滚。例：Aurora 调参记录表（配置 diff、p50/p99 TTFT/TPOT、goodput、KV 使用、错误率）。警告同时开 prefix cache+chunked+spec 导致归因困难；测试集过拟合。"
+  },
+  {
+    "part": "quantization",
+    "partTitle": "关键技术 · 量化、压缩与精度治理",
+    "chapter": "methods",
+    "chapterTitle": "量化方法与低精度路径",
+    "slug": "quantization-mapping-granularity-and-calibration",
+    "title": "量化映射、粒度与校准",
+    "summary": "量化是把连续权重/激活映射到整数或低比特浮点的过程；粒度、裁剪范围与校准集决定误差大小，也决定能否映射到高效内核。",
+    "atoms": [
+      "sys.inf.quant",
+      "sys.hw.precision",
+      "sys.inf.kv",
+      "fnd.math.linear"
+    ],
+    "outcomes": [
+      "写出对称/非对称量化与反量化公式并手算误差",
+      "比较 per-tensor/per-channel/per-group 的精度-开销权衡",
+      "选择校准集并解释其对分布外数据的影响"
+    ],
+    "brief": "式：$q=\\mathrm{clip}(\\mathrm{round}(x/s)+z, q_{min}, q_{max})$，$\\hat x=s(q-z)$；对称 vs 非对称；scale 来自 minmax/percentile/MSE/learned；per-channel 权重、per-token 激活、group size 128。例：权重 [-0.8, 1.2] 用 4-bit 对称的 step/误差；离群值扩大 scale 伤害其余值。校准集要覆盖领域/语言/长度，避免泄漏测试集；静态 vs 动态激活量化。给粒度对比表。警告用校准集同分布测试得出乐观结果；忽略 zero-point/scale 的存储开销（group 128 时 scale 占 ~0.25 bit/weight）。"
+  },
+  {
+    "part": "quantization",
+    "partTitle": "关键技术 · 量化、压缩与精度治理",
+    "chapter": "methods",
+    "chapterTitle": "量化方法与低精度路径",
+    "slug": "weight-only-quantization-gptq-awq",
+    "title": "仅权重量化：GPTQ 与 AWQ",
+    "summary": "仅权重量化（W4A16 等）把权重压到 4-bit 而激活保持 FP16，直接降低 decode 的权重读取带宽；GPTQ 用二阶信息补偿误差，AWQ 保护显著权重通道。",
+    "atoms": [
+      "sys.inf.quant",
+      "core.arch.block",
+      "sys.hw.gpu",
+      "sys.hw.precision"
+    ],
+    "outcomes": [
+      "解释 GPTQ 的逐层误差补偿与 AWQ 的激活感知缩放",
+      "估算 W4A16 的带宽收益与何时受限于激活/内核",
+      "选择方案并说明校准、分组与回退条件"
+    ],
+    "brief": "GPTQ：逐层最小化 $\\|WX-\\hat WX\\|^2$，按 Hessian 近似顺序量化并补偿剩余权重（OBQ 思路）；group size 128，act-order。AWQ：激活幅度大的通道权重大，按激活统计做 per-channel 缩放保护显著权重；无需反向传播。W4A16：权重字节约 1/4（加 scale），decode 内存/带宽收益显著（Atlas-8B 16GB→~4.5GB），但 compute 仍 FP16，batch 大时可能算力受限；内核支持 marlin/exllama 等。质量：困惑度接近但长上下文/代码任务需回归。给对比表。警告“W4 一定比 FP8 快”；校准集偏差；仅权重量化对 prefill 算力无帮助。"
+  },
+  {
+    "part": "quantization",
+    "partTitle": "关键技术 · 量化、压缩与精度治理",
+    "chapter": "methods",
+    "chapterTitle": "量化方法与低精度路径",
+    "slug": "w8a8-fp8-and-kv-quantization",
+    "title": "W8A8、FP8 与 KV 量化",
+    "summary": "W8A8/FP8 同时降低权重与激活带宽并利用低精度 Tensor Core；KV 量化则直接扩大长上下文并发，但两者的误差来源和内核约束不同。",
+    "atoms": [
+      "sys.inf.quant",
+      "sys.inf.kv",
+      "sys.hw.precision",
+      "sys.hw.kernels"
+    ],
+    "outcomes": [
+      "解释 SmoothQuant 的通道缩放与 FP8 缩放策略",
+      "计算 W8A8/FP8 对显存、带宽与算力的影响",
+      "设计 KV 量化的粒度、校准与质量回归"
+    ],
+    "brief": "W8A8 INT8：SmoothQuant 把激活离群通道的难度迁移到权重（$s_j$ 通道缩放），per-token 动态激活 + per-channel 权重。FP8：E4M3 权重/激活，延迟缩放/动态 per-tensor 或 block scale；Hopper/Blackwell 原生支持。KV 量化：FP8 KV（per-head/per-token）或 INT8/INT4（KIVI），K/V 分布不同，key 更适合 per-channel。精度：量化激活在 MoE/长上下文/推理模型上更敏感。例：Atlas-70B W8A8 权重 70GB→35GB，TP 数下降；FP8 KV 320→160KiB/token。给精度-显存-吞吐表。警告忽略 scale 更新/校准开销；内核不支持时回退 FP16 路径，声称的速度不成立。"
+  },
+  {
+    "part": "quantization",
+    "partTitle": "关键技术 · 量化、压缩与精度治理",
+    "chapter": "methods",
+    "chapterTitle": "量化方法与低精度路径",
+    "slug": "fp4-nvfp4-and-hardware-co-design",
+    "title": "FP4、NVFP4 与硬件协同",
+    "summary": "FP4 把权重/激活压到 4-bit，但需要块缩放、合适的累加精度与硬件支持才能真正兑现；没有 Blackwell 等原生路径时，收益可能停留在纸面。",
+    "atoms": [
+      "sys.inf.quant",
+      "sys.hw.precision",
+      "sys.hw.gpu",
+      "sys.inf.kv"
+    ],
+    "outcomes": [
+      "解释 E2M1 与两级块缩放（NVFP4/MX）的表示与误差",
+      "判断目标硬件是否有可用的 FP4 内核与端到端路径",
+      "设计 W4A8/W4A4/KV4 混合精度方案的验证矩阵"
+    ],
+    "brief": "E2M1：1 sign, 2 exponent, 1 mantissa，动态范围小，必须块缩放；NVFP4 每 16 元素共享 E4M3 scale，再加每张量 FP32 scale；MXFP4 32 元素 E8M0。Blackwell 第五代 Tensor Core 原生 FP4；Hopper 无原生 FP4，需软件模拟/反量化到 FP8，未必更快（见 TensorBridge/FP4 KV 2026 来源）。W4A8：4-bit 权重 + 8-bit 激活，常借 FP8 计算；W4A8KV4 组合。质量：激活 4-bit 比权重 4-bit 更敏感。例：NVFP4 权重使 70B 约 35GB→~20GB，但 attention/KV 精度与内核支持决定端到端。警告“硬件标称 FP4 峰值=模型可达”；忽略 scale/布局/内核成熟度。"
+  },
+  {
+    "part": "quantization",
+    "partTitle": "关键技术 · 量化、压缩与精度治理",
+    "chapter": "compression-economics",
+    "chapterTitle": "压缩收益与质量门禁",
+    "slug": "sparsity-distillation-and-efficient-structures",
+    "title": "稀疏化、蒸馏与高效结构压缩",
+    "summary": "结构化剪枝、稀疏激活、蒸馏与小/高效架构从模型侧降低计算；它们与量化不同，改变的是计算图或模型能力，必须和推理内核、系统收益一起评估。",
+    "atoms": [
+      "core.arch.efficient",
+      "sys.inf.quant",
+      "sys.hw.precision",
+      "sys.hw.kernels"
+    ],
+    "outcomes": [
+      "区分权重/激活/结构化稀疏及其硬件加速条件",
+      "解释蒸馏在推理成本与质量之间的取舍",
+      "评估高效结构（GQA、MoE、SWA、线性注意力）的端到端收益"
+    ],
+    "brief": "非结构化稀疏（2:4 等）仅特定硬件/内核加速；结构化剪枝（head/layer/FFN 维度）改变形状更易加速但需重训。蒸馏：大模型→小模型/任务模型，减少参数与计算但需数据和评估；投机/草稿模型也是蒸馏的一种用法。高效结构：GQA/MLA 降 KV、MoE 降激活 FLOPs、滑动窗口/稀疏注意力降 $s^2$、线性/状态空间模型；但真实硬件效率取决于内核。例：把 70B 蒸馏到 8B，吞吐 5×但长尾能力下降；用什么分层评估决定能否上线。警告稀疏度 = 加速比；剪枝后再量化的组合误差。"
+  },
+  {
+    "part": "quantization",
+    "partTitle": "关键技术 · 量化、压缩与精度治理",
+    "chapter": "compression-economics",
+    "chapterTitle": "压缩收益与质量门禁",
+    "slug": "compression-end-to-end-benefit",
+    "title": "压缩的系统收益账本",
+    "summary": "压缩是否值得，取决于它把哪堵墙上界往下推：权重带宽、KV 容量、算力、通信还是存储；省显存不等于省成本，更快也不等于更便宜。",
+    "atoms": [
+      "sys.inf.quant",
+      "sys.hw.measure",
+      "sys.inf.serving",
+      "sys.hw.kernels"
+    ],
+    "outcomes": [
+      "为量化/稀疏/蒸馏建立端到端收益账本",
+      "判断收益来自延迟、吞吐、并发还是成本，并量化",
+      "设计组合优化（量化+投机+PD）的消融实验矩阵"
+    ],
+    "brief": "收益路径：W4A16 降低 decode 权重带宽→单流 ITL/TB 提升；W8A8/FP8 同时降低执行时间→高 batch 或 prefill 受益；KV 量化→并发/长上下文提升；压缩→冷启动/加载更快。成本：校准、额外内核、质量回归、运维复杂度。公式：吞吐提升是否转化为 goodput/成本下降？单位 token 成本 = 单卡小时成本/(goodput×tokens/req)。例：量化使单流 TPOT 降 30% 但 SLO 下 goodput 只升 8%，因排队/批处理已隐藏部分；怎么算回收期。给实验矩阵：baseline、量化、量化+投机、量化+PD。警告只报微基准 kernel 加速；忽略质量回退与长上下文。"
+  },
+  {
+    "part": "quantization",
+    "partTitle": "关键技术 · 量化、压缩与精度治理",
+    "chapter": "compression-economics",
+    "chapterTitle": "压缩收益与质量门禁",
+    "slug": "quantization-quality-regression-and-release-gates",
+    "title": "量化质量回归与发布门禁",
+    "summary": "量化后的模型可能困惑度几乎不变，却在长上下文、代码、数学、工具调用或低资源语言上退化；发布门禁必须覆盖能力维度、长度与分布外样本。",
+    "atoms": [
+      "sys.inf.quant",
+      "ev.eval.context",
+      "ev.eval.stats",
+      "ev.eval.generation",
+      "sys.inf.serving"
+    ],
+    "outcomes": [
+      "设计分层质量评估集与阈值，而不是只看 PPL",
+      "用配对统计与 bootstrap 判断质量差异是否显著",
+      "建立量化版本灰度、自动回退与审计记录"
+    ],
+    "brief": "分层：PPL/下一 token 熵（粗筛）、知识/推理/代码/数学/多语言、长上下文 RULER/LongBench 类、Agent 工具调用成功率、安全/拒答、确定性。例：Atlas-8B W4A16 PPL +0.1，但 32K 检索从 92%→78%，工具调用 JSON 合法率 99.2%→97.5%，不能上线。统计：配对题目、bootstrap CI、最小可接受退化（非劣效界）；样本量与多重比较。灰度：影子流量、按租户/流量比例、护栏指标（拒答率、格式错误、用户反馈）；回退配置保留。警告只用公开榜单/小样本；校准集污染测试集。"
+  },
+  {
+    "part": "quantization",
+    "partTitle": "关键技术 · 量化、压缩与精度治理",
+    "chapter": "compression-economics",
+    "chapterTitle": "压缩收益与质量门禁",
+    "slug": "numerical-correctness-determinism-and-consistency",
+    "title": "数值正确性、确定性与一致性",
+    "summary": "优化会改变浮点运算顺序、内核与并行划分，从而改变逐 token 输出；对质量评估、RL、Agent 重放与审计而言，“结果可复现”本身是系统能力。",
+    "atoms": [
+      "sys.hw.precision",
+      "ev.res.repro",
+      "sys.inf.reliability",
+      "sys.inf.quant"
+    ],
+    "outcomes": [
+      "区分 bitwise 确定性、语义一致性与统计等价",
+      "解释 batch、归约顺序、内核与量化如何改变输出",
+      "设计确定性开关、容忍窗口与回归基线"
+    ],
+    "brief": "非确定性来源：atomicAdd、split-K 归约顺序、动态 batch/调度、CUDA Graph 捕获、算子库版本、量化 scale、投机接受路径。区分：同输入同配置逐位一致；同输入不同 batch 语义一致；统计评估等价。LLM 生成本身有采样随机性；贪心也有浮点非确定性。SGLang deterministic 思路（批不变调度、固定归约）。RL/Agent 重放需要可复现的 logprob/token。例：量化+投机后同一 prompt 输出变化，如何判断是“正常浮点差异”还是“质量回退”：固定种子、温度 0、逐 token 对比、任务指标。警告把浮点差异当 bug 或忽略；为确定性牺牲吞吐时需量化代价。"
+  },
+  {
+    "part": "decode-workloads",
+    "partTitle": "高级进阶 · 解码加速与模型—系统协同",
+    "chapter": "speculative",
+    "chapterTitle": "投机与并行解码",
+    "slug": "speculative-decoding-theory-and-acceptance",
+    "title": "投机解码：接受率、分布与加速比",
+    "summary": "投机解码让轻量草稿模型先猜多个 token，再由目标模型一次并行验证；接受率与草稿/验证成本决定加速比，正确拒绝规则保证输出分布不变。",
+    "atoms": [
+      "sys.inf.spec",
+      "sys.inf.kv",
+      "core.arch.attention",
+      "fnd.math.probability"
+    ],
+    "outcomes": [
+      "推导拒绝采样规则并解释其如何保持目标分布",
+      "计算期望接受长度与加速比并识别盈亏平衡点",
+      "解释贪心验证与随机采样下的边界"
+    ],
+    "brief": "算法：draft $q$ 生成 γ token；目标 $p$ 一次验证；对每个位置采 $x\\sim q$，若 $u<\\min(1,p(x)/q(x))$ 接受，否则从归一化 $\\max(0,p-q)$ 重采样并丢弃后续。证明接受后分布为 p。期望接受长度（i.i.d. 接受率 α）：$E[L]=(1-α^{γ+1})/(1-α)$。例 α=0.7, γ=4 → E[L]≈2.77；加速比需除以成本 $cγ+v$。讨论贪心（验证等价于取 argmax）与温度/采样。指出高 batch 下验证算力成本上升，收益下降。警告“接受率高就一定快”；草稿与目标不共享词表/模板。"
+  },
+  {
+    "part": "decode-workloads",
+    "partTitle": "高级进阶 · 解码加速与模型—系统协同",
+    "chapter": "speculative",
+    "chapterTitle": "投机与并行解码",
+    "slug": "draft-models-medusa-eagle-lookahead-mtp",
+    "title": "草稿模型家族：Medusa、EAGLE、Lookahead 与 MTP",
+    "summary": "草稿来源从独立小模型、额外预测头、特征级自回归到 n-gram 与多 token 预测；它们共享“猜多个再验证”的框架，但训练成本、草稿质量与部署复杂度不同。",
+    "atoms": [
+      "sys.inf.spec",
+      "core.arch.block",
+      "sys.inf.engine",
+      "sys.hw.gpu"
+    ],
+    "outcomes": [
+      "比较独立草稿模型、Medusa、EAGLE、Lookahead 与 MTP 的机制",
+      "为代码补全、对话与推理负载选择草稿来源",
+      "估算草稿训练/适配成本与维护边界"
+    ],
+    "brief": "独立 draft model（Speculative decoding 原论文；同 tokenizer，可蒸馏）；Medusa：在目标模型上加多个解码头，树形候选 + tree attention；EAGLE：在特征层做自回归草稿，EAGLE-2 动态树，EAGLE-3 training-time test；Lookahead：Jacobi/ngram 并行猜测，无需训练；MTP：DeepSeek-V3 多 token 预测头，训练时更密信号，推理可作草稿（SGLang 集成）。对比表：训练成本、额外显存、适配模型、适用负载。例：代码补全重复高→Lookahead/ngram 有效；开放对话→EAGLE 或小模型。警告草稿头必须匹配目标权重版本；把训练损失当线上接受率。"
+  },
+  {
+    "part": "decode-workloads",
+    "partTitle": "高级进阶 · 解码加速与模型—系统协同",
+    "chapter": "speculative",
+    "chapterTitle": "投机与并行解码",
+    "slug": "speculative-decoding-production-economics",
+    "title": "投机解码的生产集成与经济学",
+    "summary": "生产环境中的投机收益随 batch、上下文、量化和请求类型变化；必须按流量分档开关、监控接受率，并准备自动关闭与回退，避免高并发时反而变慢。",
+    "atoms": [
+      "sys.inf.spec",
+      "sys.inf.batching",
+      "sys.inf.serving",
+      "sys.inf.engine"
+    ],
+    "outcomes": [
+      "建立投机收益模型并找出按 batch/上下文分档的开关策略",
+      "设计与连续批处理、CUDA Graph、PD、量化的集成方案",
+      "定义接受率、回退率与端到端收益的监控指标"
+    ],
+    "brief": "收益模型：$S=E[L]/(cγ+v)$；当 batch 增大，目标模型验证从带宽受限进入算力受限，$v$ 与 $c$ 都上升；上下文长时验证 attention 也变重；量化后目标模型更快，草稿成本占比变化。分档策略：低/中 batch、短上下文启用；高 batch/长上下文关闭；按模型/任务（代码 vs 对话）配置。集成：tree mask、paged KV 草稿分支、CUDA Graph 形状、PD 中 decode 侧、调度器 token 预算。监控：accepted tokens/step、draft time、verify time、TPOT、goodput、回退次数。警告只报离线接受率；草稿 token 抢占 decode 预算导致 P99 恶化。"
+  },
+  {
+    "part": "decode-workloads",
+    "partTitle": "高级进阶 · 解码加速与模型—系统协同",
+    "chapter": "long-context",
+    "chapterTitle": "长上下文与高效结构",
+    "slug": "efficient-attention-and-architecture-co-design",
+    "title": "高效注意力与模型—系统协同",
+    "summary": "滑动窗口、稀疏/分块注意力、线性注意力与状态空间模型降低长序列的计算或 KV 成本；但算法 FLOPs 更低不等于 GPU 上更快，必须和内核、KV 布局、精度一起设计。",
+    "atoms": [
+      "core.arch.efficient",
+      "sys.hw.kernels",
+      "sys.inf.kv",
+      "core.arch.attention"
+    ],
+    "outcomes": [
+      "区分精确注意力优化、稀疏/窗口注意力与线性/SSM 的成本曲线",
+      "判断一个高效注意力方案在目标硬件与任务上是否真的更省",
+      "设计与模型架构协同的 KV 压缩与质量评估"
+    ],
+    "brief": "成本曲线：标准 attention prefill O(s^2 d)，decode KV O(s)；FlashAttention 优化 IO 不改变渐近；MQA/GQA/MLA 降 KV；Sliding Window 限制窗口但需全局信息（如分层/混合）；稀疏注意力按块/检索；线性注意力/SSM（Mamba/RWKV）固定状态但表达与训练/召回有取舍；混合架构（局部+全局层）常见。硬件：稀疏不规则访问、低利用率；SSM 的并行 scan 与固定状态更新。例：128K 上下文滑动窗口减 KV 90% 但长文档问答掉点，混合全局层可缓解。警告“线性注意力一定快”；忽略新架构的算子/编译成熟度。"
+  },
+  {
+    "part": "decode-workloads",
+    "partTitle": "高级进阶 · 解码加速与模型—系统协同",
+    "chapter": "long-context",
+    "chapterTitle": "长上下文与高效结构",
+    "slug": "long-context-serving-and-context-parallelism",
+    "title": "长上下文服务与上下文并行",
+    "summary": "100K–1M token 的服务需同时解决 prefill 的二次计算、KV 容量、并行切分与超长请求的排队；上下文并行、KV 分层与检索/RAG 选择都是系统答案的一部分。",
+    "atoms": [
+      "sys.inf.distributed",
+      "sys.inf.kv",
+      "core.arch.position",
+      "sys.inf.kvcache"
+    ],
+    "outcomes": [
+      "估算长上下文请求的 prefill 时间、KV 容量与 TPOT 下界",
+      "解释上下文并行（CP/Ring/Chunked）的切分、通信与负载均衡",
+      "为长上下文服务选择并行、压缩、路由与 RAG 组合"
+    ],
+    "brief": "例：Atlas-70B 128K prompt：KV 320KiB×131072≈40GiB/请求，单卡装不下；prefill FLOPs≈2×70e9×131072≈18 PFLOP，H100 理想 ~18s（实更多），需 CP/PP/chunking 与多机；TPOT 每步读 KV 40GiB→H100 3.35TB/s 约 12ms 仅 KV。CP：按序列切分，ring/attention 分块通信；chunked pipeline（SGLang 2026）；prefix caching + 分层 KV；与 RAG/压缩上下文的取舍（有效上下文长度评估）。路由长短请求隔离，避免长请求拖垮短请求。警告用 128K 做所有请求；忽略 KV 读取和 CP 通信；上下文窗口≠有效上下文。"
+  },
+  {
+    "part": "decode-workloads",
+    "partTitle": "高级进阶 · 解码加速与模型—系统协同",
+    "chapter": "workload-co-design",
+    "chapterTitle": "推理、Agent 与多模态负载",
+    "slug": "reasoning-and-test-time-scaling-serving",
+    "title": "推理模型与 Test-Time Scaling 服务",
+    "summary": "推理模型把计算从训练后移到生成期：长思维链、并行采样、树搜索与验证器让输出长度和 KV 激增；服务必须在思考预算、准确率、尾延迟与成本间调度。",
+    "atoms": [
+      "sys.inf.reasoning",
+      "core.reasoning.tts",
+      "sys.inf.serving",
+      "sys.inf.reliability"
+    ],
+    "outcomes": [
+      "刻画长思维链/并行采样/验证器的服务负载与成本",
+      "设计思考预算、并发、取消、缓存与降级策略",
+      "用 pass@k、maj@k 与预算-准确率曲线做服务取舍"
+    ],
+    "brief": "负载特征：输出 2k–20k+ token，KV 随长度线性，TPOT/时长不可预测；并行采样（best-of-n/self-consistency）把并发放大 n 倍；树搜索/验证器带来额外模型调用。服务设计：思考预算（max tokens/time）、早停/压缩、按请求优先级分配、取消与超时、并行采样限流、prefix cache 共享题目、稳定流式输出（可给阶段事件）。质量-成本：pass@k 覆盖 vs maj@k 选择；预算增加边际收益递减。例：数学服务 n=8 采样使 goodput 成本 6×，准确率 +9pt；是否启用。警告把 max_tokens 当实际输出长度；忽略长尾思考导致 P99 爆表。"
+  },
+  {
+    "part": "decode-workloads",
+    "partTitle": "高级进阶 · 解码加速与模型—系统协同",
+    "chapter": "workload-co-design",
+    "chapterTitle": "推理、Agent 与多模态负载",
+    "slug": "multimodal-and-diffusion-serving",
+    "title": "多模态、扩散与流式生成服务",
+    "summary": "VLM 与扩散/视频模型的瓶颈不在文本 decode：图像编码器在请求初始化集中计算，扩散按去噪步迭代且可缓存/并行，服务拓扑与 SLO 都与 LLM 不同。",
+    "atoms": [
+      "sys.inf.multimodal",
+      "core.arch.diffusion",
+      "core.mm.vlm",
+      "sys.inf.serving"
+    ],
+    "outcomes": [
+      "拆分 VLM 的 encoder/prefill/decode 阶段并估算各自成本",
+      "解释扩散推理的步数、批处理、缓存与并行方式",
+      "为多模态/生成服务设计 EPD 分离、批处理与 SLO"
+    ],
+    "brief": "VLM：图像/视频 encoder + projector + LLM prefill/decode；高分辨率图像 token 数（patch 14/16px）膨胀；EPD（Encoder-Prefill-Decode）分离，编码器可批处理/独立扩缩。扩散：UNet/DiT 去噪 T 步，每步全图计算；批处理跨请求；step 缓存（DeepCache 等）、量化、蒸馏少步、并行（batch/序列/空间）与 streaming 输出；SLO 有首帧延迟与总时长。全模态/语音双工更复杂。例：1024² 图像 20 步，batch 4，单步 80ms → 1.6s；缓存/少步降至 12 步。警告把图像生成当 LLM token 批处理；忽略 encoder 排队与显存峰值。"
+  },
+  {
+    "part": "decode-workloads",
+    "partTitle": "高级进阶 · 解码加速与模型—系统协同",
+    "chapter": "workload-co-design",
+    "chapterTitle": "推理、Agent 与多模态负载",
+    "slug": "agentic-workload-and-session-scheduling",
+    "title": "Agentic 负载与会话级调度",
+    "summary": "Agent 推理是长会话、多轮工具调用与共享前缀的复合负载；按单请求优化会低估 KV 生命周期和排队，需要会话级调度、缓存固定与预算控制。",
+    "atoms": [
+      "sys.inf.reasoning",
+      "sys.inf.serving",
+      "sys.inf.kvcache",
+      "app.prompt.context"
+    ],
+    "outcomes": [
+      "刻画 Agent 会话的轮次、上下文增长与工具等待特征",
+      "设计会话级 KV 保留、前缀缓存与并发配额",
+      "解释工具延迟与模型推理解耦后的调度策略"
+    ],
+    "brief": "特征：系统提示/tool schema 很长且共享；每轮追加历史与工具结果；上下文单调增长；工具调用期间 GPU 空转；并发会话数大但活跃低。优化：会话级 radix/session cache 固定前缀与历史，TTL/配额；tool-call 期间释放/换出 KV 或异步等待；按会话而非单请求限流；工具超时/重试；prompt 压缩/摘要。例：一个 coding agent 20 轮、上下文 30K→100K；若不固定前缀，每轮重复 prefill 与丢缓存，成本 2×；会话缓存 + 增量 prefill。SLO：任务完成时间与每任务成本，而非单 token 延迟。警告用无状态 LB 打散会话导致缓存全 miss；长会话占满 KV。"
+  },
+  {
+    "part": "distributed",
+    "partTitle": "高级进阶 · 分布式推理与大规模服务",
+    "chapter": "parallel-pd",
+    "chapterTitle": "并行与分离部署",
+    "slug": "inference-tp-pp-ep-and-communication",
+    "title": "推理 TP、PP、EP 与通信瓶颈",
+    "summary": "模型放不下或单卡延迟不够时，张量并行切分每层矩阵，流水线并行切分层，专家并行切分 MoE；decode 的通信/计算比更高，扩卡收益递减。",
+    "atoms": [
+      "sys.inf.distributed",
+      "sys.hw.accelerators",
+      "sys.inf.engine",
+      "sys.hw.gpu"
+    ],
+    "outcomes": [
+      "计算 TP 的显存/带宽收益与 all-reduce 代价",
+      "解释 PP 的微批、气泡与阶段切分",
+      "为模型规模、延迟与成本选择 TP/PP/EP 与副本数"
+    ],
+    "brief": "TP：列/行并行 MLP/attention heads，每层 all-reduce（或 reduce-scatter/all-gather）；decode 每 token 都要通信，小消息延迟敏感；NVLink 内快，跨节点慢。PP：按层切分，micro-batch 流水；decode 串行依赖使 PP 气泡大、TPOT 增加，需大 batch/多流填充。EP for MoE：专家分散，token all-to-all；仅当专家计算节省 > 通信。例：Atlas-70B BF16 140GB，H100 80GB→TP=2 可放权重但 KV/激活需 TP=4 或 KV 量化；TP=4 每卡权重 35GB，KV 按头切分，TPOT 受 all-reduce 影响。给并行选择表。警告“卡越多越快”；忽略 TPOT 通信与副本吞吐权衡。"
+  },
+  {
+    "part": "distributed",
+    "partTitle": "高级进阶 · 分布式推理与大规模服务",
+    "chapter": "parallel-pd",
+    "chapterTitle": "并行与分离部署",
+    "slug": "prefill-decode-disaggregation-and-pool-sizing",
+    "title": "Prefill-Decode 分离与资源池配比",
+    "summary": "Prefill 与 decode 的算力/带宽/显存特征不同，共池会相互干扰；PD 分离把两阶段放到独立资源池，用 KV 传输连接，但只有负载与 SLO 匹配时收益才大于传输成本。",
+    "atoms": [
+      "sys.inf.distributed",
+      "sys.inf.serving",
+      "sys.inf.kv",
+      "sys.hw.accelerators"
+    ],
+    "outcomes": [
+      "解释 PD 共池干扰与分离收益的来源",
+      "根据输入/输出长度比、SLO 与硬件计算 P/D 池配比",
+      "判断何时不应做 PD 分离，并估算 KV 传输成本"
+    ],
+    "brief": "DistServe/Splitwise/Mooncake 动机：长 prefill 阻塞 decode，SLO 不同；分离后 P 池优化 TTFT/吞吐，D 池优化 TPOT/goodput，独立扩缩。KV 传输：每请求 KV bytes = prompt tokens × per-token KV；跨节点带宽（NVLink/RDMA）；需 overlap/分层传输。配比：以 P 工作（prefill FLOPs/时间）与 D 工作（decode steps × batch）及到达/输出分布算，找满足 SLO 的最小 GPU 数；例输入 8K 输出 200：P 需求高 vs 长输出 4K：D 需求高。成本方程：总成本 = P 池 + D 池 + 传输/编排；与共池比较，共池但用 chunked prefill 可能已够。警告默认上 PD；传输/排队/故障域引入长尾。"
+  },
+  {
+    "part": "distributed",
+    "partTitle": "高级进阶 · 分布式推理与大规模服务",
+    "chapter": "parallel-pd",
+    "chapterTitle": "并行与分离部署",
+    "slug": "moe-serving-expert-parallelism-and-caching",
+    "title": "MoE 服务：专家并行、均衡与缓存",
+    "summary": "MoE 每 token 只激活少数专家，降低计算却放大权重总量与专家间通信；服务需在 EP 切分、专家放置、冗余/迁移、缓存与 attention 解耦之间取舍。",
+    "atoms": [
+      "sys.inf.moe",
+      "core.arch.moe",
+      "sys.hw.accelerators",
+      "sys.inf.distributed"
+    ],
+    "outcomes": [
+      "计算 MoE 的激活参数、专家权重与 all-to-all 通信账本",
+      "解释专家负载不均衡、容量因子与尾延迟",
+      "设计专家并行、冗余副本、专家缓存/卸载与在线放置"
+    ],
+    "brief": "MoE 层：router top-k（如 8 选 2）、expert FFN；激活 FLOPs≈k/E 的 dense 等价，但权重总量 E 倍，decode 读专家权重受路由影响（每 token 读 k experts）。EP：专家分到不同 GPU，token all-to-all（dispatch/combine），通信量 ∝ tokens×hidden×k；DeepEP 等优化。负载不均衡：热门专家成瓶颈，容量因子/drop、冗余专家、EPLB 动态放置；decode 小 batch 时每专家 token 少、GEMM 效率低。专家缓存/offload（GPU/CPU）与 attention-expert 分离（AEP）。例：64 专家 top-2，batch 32 → 平均每专家 1 token，专家 GEMM 低效且通信主导。警告用稠密模型经验估 MoE；忽略 all-to-all 尾延迟。"
+  },
+  {
+    "part": "distributed",
+    "partTitle": "高级进阶 · 分布式推理与大规模服务",
+    "chapter": "kv-routing-elastic",
+    "chapterTitle": "KV 传输、路由与弹性",
+    "slug": "kv-transfer-cache-centers-and-distributed-prefix-reuse",
+    "title": "KV 传输、缓存中心与分布式前缀复用",
+    "summary": "多实例、多轮与 PD 场景下 KV 跨节点流动；缓存中心把 KV 变成可寻址资源，但网络/存储传输、一致性、命中率与隔离决定它是否真的节省成本。",
+    "atoms": [
+      "sys.inf.distributed",
+      "sys.inf.kvcache",
+      "sys.hw.storage",
+      "fnd.eng.networks"
+    ],
+    "outcomes": [
+      "计算 KV 传输时间与重算 prefill 的盈亏平衡",
+      "解释 KV 池/缓存中心的寻址、分层与一致性模型",
+      "设计跨实例前缀复用与 PD 的传输/预取/回退"
+    ],
+    "brief": "传输：bytes/BW；KV 每 token 128–320KiB，8K prompt 1–2.5GiB；NVLink/IB/RDMA 与 TCP 差异；层间流水/overlap。缓存中心：全局 key（模型/adaptor/tokenizer/prefix hash）→ 位置（GPU/CPU/SSD/远端）；Mooncake 的 KVCache-centric 架构、LMCache/HiCache 分层；PD 中 P 生成 KV→D 拉取。一致性：模型版本/租户/淘汰；安全。命中率决定收益：传输成本 < 重算时间才划算；跨地域/低带宽时重算可能更省。回退：传输超时重算。警告 KV 池成为单点与尾延迟源；未隔离租户。"
+  },
+  {
+    "part": "distributed",
+    "partTitle": "高级进阶 · 分布式推理与大规模服务",
+    "chapter": "kv-routing-elastic",
+    "chapterTitle": "KV 传输、路由与弹性",
+    "slug": "cache-aware-routing-load-balancing-and-elasticity",
+    "title": "缓存感知路由、负载均衡与弹性",
+    "summary": "多实例路由不能只看轮询或 GPU 利用率：前缀命中、队列长度、KV 水位、模型版本与租户配额共同决定请求该去哪，且要能在实例故障时转移。",
+    "atoms": [
+      "sys.inf.distributed",
+      "sys.inf.serving",
+      "sys.inf.reliability",
+      "fnd.eng.networks"
+    ],
+    "outcomes": [
+      "设计结合前缀亲和、队列与 KV 水位的路由评分",
+      "解释缓存感知路由对命中率、TTFT 与负载均衡的影响",
+      "定义故障转移、重试幂等与会话粘性策略"
+    ],
+    "brief": "路由信号：prefix hash 匹配（缓存命中）→实例；队列长度/预计等待；KV 空闲块；运行中请求数；硬件/模型/adaptor 版本；租户配额。策略：一致哈希/前缀树路由 + 负载上限；会话粘性；过载时溢出到无缓存实例；避免热点。vLLM router / SGLang cache-aware LB（RadixAttention 亲和）。例：10 实例、系统提示共享；随机路由命中 10%，亲和路由 ~90%，TTFT P95 降 40%，但需防热点与失败重试导致重复计算。故障转移：请求未开始可重路由；已生成部分需幂等/续写或重试（成本）。警告纯 round-robin 破坏前缀缓存；亲和路由导致负载不均。"
+  },
+  {
+    "part": "distributed",
+    "partTitle": "高级进阶 · 分布式推理与大规模服务",
+    "chapter": "kv-routing-elastic",
+    "chapterTitle": "KV 传输、路由与弹性",
+    "slug": "elastic-scaling-warm-pools-and-capacity-scheduling",
+    "title": "弹性扩缩、预热池与容量调度",
+    "summary": "LLM 实例扩容不是秒级：镜像拉取、权重加载、CUDA Graph 捕获、KV 预分配与健康检查都要时间；弹性设计必须把冷启动、预热与缩容驱逐纳入 SLO。",
+    "atoms": [
+      "sys.inf.distributed",
+      "sys.inf.serving",
+      "sys.inf.reliability",
+      "sys.inf.engine"
+    ],
+    "outcomes": [
+      "分解扩容时延并设计预热池与快速加载方案",
+      "为突发流量设计扩容触发、步长与冷却策略",
+      "解释缩容驱逐 KV、缓存与在途请求的影响"
+    ],
+    "brief": "冷启动组成：调度/节点、镜像、权重下载（70B 140GB 从对象存储 10GB/s→14s 起，慢存储更久）、加载到 GPU、编译/图捕获、KV profiling、健康检查。方案：预热池/热备实例、本地 NVMe/Page Cache/权重广播（Broadcast/共享内存）、延迟加载/分片、模型缓存、CUDA Graph 预捕获、快速 KV 初始化。弹性控制：基于队列等待/GPU 利用率/KV 水位的预测或反应式；扩容步长；冷却防止抖动；缩容 drain 在途与缓存。例：流量 3× 突发 60s，扩容 90s 来不及，预热池 N+2 才是答案。警告只按 CPU 利用率扩容；缩容杀掉长会话。"
+  },
+  {
+    "part": "distributed",
+    "partTitle": "高级进阶 · 分布式推理与大规模服务",
+    "chapter": "kv-routing-elastic",
+    "chapterTitle": "KV 传输、路由与弹性",
+    "slug": "multi-model-lora-and-statistical-multiplexing",
+    "title": "多模型、多 LoRA 与统计复用",
+    "summary": "平台常托管多模型/多适配器；独立部署浪费 GPU，简单合批又可能互相干扰。LoRA 多路复用、共享基座与统计复用可以在 SLO 隔离下提高利用率。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.inf.batching",
+      "core.posttrain.peft",
+      "sys.inf.engine"
+    ],
+    "outcomes": [
+      "解释基础模型 + 多 LoRA 的批处理与内核支持方式",
+      "决定哪些模型共置/独立，并给出隔离与容量约束",
+      "估算多租户统计复用的收益与 SLO 风险"
+    ],
+    "brief": "LoRA：冻结基座 + 低秩增量；服务多适配器：每请求指定 adapter，内核按 batch 分组/动态加载（S-LoRA/Punica 思路），显存放 adapter 与 KV；批内不同 adapter 可融合或分桶。合批收益来自权重共享，但 adapter 切换/路由开销与 Blackwell/框架支持相关。模型共置：显存/算力互补、SLO 相似才共置；大模型互斥。统计复用：按峰值独立部署 vs 共享池，用峰值系数与相关性算 GPU 节省；风险是相关突发。冷模型（低 QPS）按需加载/卸载。例：20 个 7B 微调模型，独立 20 卡 vs 共享 4 卡基座 + LoRA，吞吐/延迟与隔离如何权衡。警告跨租户 adapter 隔离与缓存污染；全放一个 batch 导致热点。"
+  },
+  {
+    "part": "distributed",
+    "partTitle": "高级进阶 · 分布式推理与大规模服务",
+    "chapter": "operations-case",
+    "chapterTitle": "分布式运维与案例",
+    "slug": "distributed-inference-failure-domains-and-degradation",
+    "title": "分布式推理的故障域与降级",
+    "summary": "并行与 PD 把单请求拆到多机，故障域随之扩大：一个 worker 慢或挂、KV 传输超时、EP 通信阻塞都会放大为整个副本失败；必须定义检测、绕过与降级。",
+    "atoms": [
+      "sys.inf.distributed",
+      "sys.inf.reliability",
+      "fnd.eng.networks",
+      "sys.inf.serving"
+    ],
+    "outcomes": [
+      "列出 TP/PP/EP/PD 部署中的故障域与爆炸半径",
+      "设计健康检查、超时、重试、绕行与降级策略",
+      "在副本/池层面定义容量冗余与故障演练"
+    ],
+    "brief": "故障域：单 GPU 慢/ECC/Xid、NVLink/IB 链路、节点、交换机、KV 传输、调度器、存储（权重加载）。TP 组内一个 worker 失效→整副本不可用；EP all-to-all 阻塞→全体等待；PD 中 P 或 D 池故障→请求重路由/重算。检测：心跳、NCCL watchdog、请求超时、p99、错误码。降级：副本摘除、跨池重路由、关闭投机/缓存、降精度、拒绝低优流量、降级模型。重试：未开始请求安全；已生成请求需幂等/续写/重新生成并告知。冗余：N+1 副本 vs 池内 spare。演练：注入 kill、慢节点、网络延迟。警告把副本健康当 GPU 健康；重试风暴。"
+  },
+  {
+    "part": "distributed",
+    "partTitle": "高级进阶 · 分布式推理与大规模服务",
+    "chapter": "operations-case",
+    "chapterTitle": "分布式运维与案例",
+    "slug": "large-scale-disaggregated-deployment-case",
+    "title": "大规模分离部署案例：从单卡到多机",
+    "summary": "以一个超大 MoE 模型的 128 卡 PD+EP 部署为例，把并行、KV 传输、路由、容量与观测串成一条工程决策链，而非孤立技术清单。",
+    "atoms": [
+      "sys.inf.distributed",
+      "sys.inf.serving",
+      "sys.inf.moe",
+      "sys.hw.accelerators"
+    ],
+    "outcomes": [
+      "复述大规模 PD+EP 部署的拓扑与请求路径",
+      "为给定模型/硬件估算并行度、P/D 比例与副本数",
+      "识别该拓扑的性能瓶颈、故障点与优化顺序"
+    ],
+    "brief": "参考 SGLang Kimi K2 128×H200 PD + large-scale EP 的公开实践（2025）：P 与 D 分离，D 池大 EP，KV 经 RDMA；prefill 池按吞吐配，decode 池按 KV/带宽与 EP 通信配。以案例数字/公开描述为主，不编造。估算练习：模型总参数/激活专家、KV/token、集群显存与互联；选 EP 大小与副本；算 P/D 配比与峰值容量。分析：all-to-all、专家均衡、KV 传输、长尾、观测（per-rank 指标）。给出“先 profile、再调 EP/配比、最后调内核”的顺序。警告照搬大厂拓扑到小集群；忽略运维复杂度。"
+  },
+  {
+    "part": "production",
+    "partTitle": "专家实践 · 容量、可靠性与治理",
+    "chapter": "capacity-cost",
+    "chapterTitle": "容量、排队与成本",
+    "slug": "inference-queueing-capacity-and-load-shedding",
+    "title": "过载、准入、排队与降级",
+    "summary": "推理服务的排队是非线性的：利用率从 80% 到 95%，等待时间可能翻数倍。过载策略必须主动：限流、队列上限、准入控制、优先级与降级，防止延迟雪崩。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.hw.measure",
+      "sys.inf.reliability",
+      "sys.inf.reasoning"
+    ],
+    "outcomes": [
+      "用排队模型解释利用率-等待曲线并设定安全水位",
+      "设计队列上限、并发限制、准入与降级策略",
+      "在过载时保护高价值请求并定义拒绝语义"
+    ],
+    "brief": "M/M/1 Wq=ρ/(1-ρ)·S；ρ=0.8→4S，0.9→9S，0.95→19S；实际有重尾输出与多阶段更差。设计：最大在途/队列、超时、并发上限、令牌桶限流、按租户/优先级配额、降级（缩短 max_tokens、关闭投机/缓存、切小模型、拒绝低优）、负载卸载（batch/async）。思考负载：长思考/Agent 会放大占用，设预算。例：Aurora 峰值 QPS 2× 容量，若不限流，P99 从 1s→20s 触发客户端重试→雪崩；限流 10% + 降级保 99.9% 成功。警告用平均 QPS 设容量；重试无退避/幂等。"
+  },
+  {
+    "part": "production",
+    "partTitle": "专家实践 · 容量、可靠性与治理",
+    "chapter": "capacity-cost",
+    "chapterTitle": "容量、排队与成本",
+    "slug": "capacity-planning-peak-factors-and-redundancy",
+    "title": "容量规划：峰值系数、冗余与配比",
+    "summary": "容量规划要从负载分布而不是平均值出发：用峰值系数、增长、故障冗余与 P/D 配比算出 GPU 数，并给出可审计的假设与置信区间。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.hw.measure",
+      "sys.hw.storage",
+      "sys.inf.distributed"
+    ],
+    "outcomes": [
+      "从 QPS、长度分布与单副本 goodput 推导 GPU 数",
+      "计算峰值系数、N+1 冗余与 PD 池配比",
+      "做敏感性分析与扩容阈值设计"
+    ],
+    "brief": "步骤：请求到达分布→峰值 QPS/并发（peak/mean，Poisson+突发）→单副本在 SLO 下 goodput（来自开环压测曲线）→所需副本=峰值/单副本 goodput→冗余（N+1、AZ、故障域）+增长余量→GPU=副本×每副本卡数。例：平均 100 QPS、峰值系数 3、单副本 60 req/s→5 副本满足，再 N+1=6；长输出使 goodput 下降，容量翻倍。PD 配比按 P work/D work 与 SLO 算；KV 容量与存储带宽校核。给容量模型表与敏感性：长度+20%、峰值+50% 的影响。警告用平均 QPS 或单流吞吐算容量；忽略故障与冷启动。"
+  },
+  {
+    "part": "production",
+    "partTitle": "专家实践 · 容量、可靠性与治理",
+    "chapter": "capacity-cost",
+    "chapterTitle": "容量、排队与成本",
+    "slug": "tco-unit-economics-and-energy",
+    "title": "TCO、单位有效 Token 成本与能源",
+    "summary": "推理成本必须按“有效 token”核算：GPU 小时、电力、存储、网络、冗余与利用率都要进入分母，且要区分输出/输入 token 与 goodput。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.hw.measure",
+      "sys.inf.edge",
+      "fnd.math.calculus"
+    ],
+    "outcomes": [
+      "计算每百万 token 的 GPU/电力/存储成本并拆解敏感项",
+      "比较不同硬件、精度、并行与部署方案的 TCO",
+      "把能源、PUE、利用率与 goodput 纳入选型"
+    ],
+    "brief": "公式：每小时成本 C_hour = GPU 价格折旧/租用 + 电力（W×PUE×电价）+ 存储/网络；单位 token 成本 = C_hour / (goodput × avg_tokens_per_req)（区分输入/输出、缓存命中）。例：H100 租用 \\$3/h、单卡 goodput 输出 1,000 tok/s、利用率 70% → \\$3/(0.7×3600×1000)×1e6≈\\$1.19/M 输出 token；若 goodput 翻倍则减半。TCO：GPU 利用率、冗余、冷启动、模型加载、P/D 传输、存储 KV；能源：功率上限、降频、PUE、碳。对比自建 vs 租用、H100 vs B200（价格/吞吐/功耗）。警告只按峰值 tokens/s 或标称价格算；忽略输入 token 与空闲。"
+  },
+  {
+    "part": "production",
+    "partTitle": "专家实践 · 容量、可靠性与治理",
+    "chapter": "reliability-ops",
+    "chapterTitle": "可靠性与变更",
+    "slug": "cold-start-model-loading-updates-and-rollback",
+    "title": "冷启动、模型加载、更新与回滚",
+    "summary": "模型的冷启动与升级会直接打断 SLO：加载几十 GB 权重、编译、图捕获与 KV profiling 都需要时间；更新必须版本化、可灰度和可回滚。",
+    "atoms": [
+      "sys.inf.reliability",
+      "sys.hw.storage",
+      "sys.inf.engine",
+      "sys.inf.serving"
+    ],
+    "outcomes": [
+      "分解冷启动各阶段并估算权重加载下界",
+      "设计模型/适配器版本、预热、蓝绿/金丝雀与回滚方案",
+      "处理 KV 缓存、配置与新版不兼容的迁移"
+    ],
+    "brief": "冷启动：调度→镜像→权重读取（140GB/10GB/s=14s 起，实际含解压/校验/加载）→CUDA init→图/编译→KV profiling→warmup→健康。优化：镜像预热/预热池、权重分片并行加载、NVMe/Page Cache、共享内存/广播、预编译 kernel/cache、CUDA Graph 预捕获、按需加载非关键权重。更新：模型/引擎/配置/量化版本可追溯；蓝绿/金丝雀；KV 缓存键包含版本，禁止跨版本复用；回滚脚本与保留旧权重；在途请求 drain。例：升级引擎后 TTFT 升 20%，如何按版本/配置回滚。警告原地替换权重导致在途 KV/请求错乱；只测冷启动均值。"
+  },
+  {
+    "part": "production",
+    "partTitle": "专家实践 · 容量、可靠性与治理",
+    "chapter": "reliability-ops",
+    "chapterTitle": "可靠性与变更",
+    "slug": "fault-degradation-retries-and-determinism",
+    "title": "故障、重试、确定性与一致性",
+    "summary": "推理服务必须在超时、OOM、坏卡、模型错误与网络故障下保持可控：幂等重试、优先级降级、状态恢复与确定性语义决定了故障会局部化还是放大。",
+    "atoms": [
+      "sys.inf.reliability",
+      "sys.hw.measure",
+      "sys.inf.serving",
+      "sys.inf.distributed"
+    ],
+    "outcomes": [
+      "设计可重试与不可重试错误的边界和幂等语义",
+      "定义降级阶梯与自动恢复条件",
+      "评估故障/重试下的尾延迟与一致性风险"
+    ],
+    "brief": "错误分类：过载（429）、超时、schema/解析、模型/推理错误、引擎崩溃、GPU Xid、网络。重试：仅幂等/未开始请求，带抖动退避与预算；流式已输出部分不能简单重试，需重新生成/续写协议。降级：拒绝低优、缩短输出、关闭投机/缓存、切小模型/精度、限流。状态：KV 丢失→重算；取消→释放；幂等键。确定性：重试后输出可能不同（采样/浮点/版本）；对评估与计费的影响。例：OOM 触发重调度，10% 请求重试使 QPS 放大，限流防止雪崩。警告无界重试/重试风暴；把超时都当可重试；降级后不告知。"
+  },
+  {
+    "part": "production",
+    "partTitle": "专家实践 · 容量、可靠性与治理",
+    "chapter": "reliability-ops",
+    "chapterTitle": "可靠性与变更",
+    "slug": "observability-drift-and-regression-gates",
+    "title": "可观测性、漂移与回归门禁",
+    "summary": "推理服务会因流量、模型、硬件、驱动与配置变化而悄悄退化；需要把延迟/吞吐/质量/成本/缓存与资源指标放到同一张看板，并让回归自动触发回退。",
+    "atoms": [
+      "sys.hw.measure",
+      "ev.res.repro",
+      "sys.inf.serving",
+      "sys.inf.engine"
+    ],
+    "outcomes": [
+      "定义覆盖延迟、吞吐、质量、资源、缓存的指标与维度",
+      "设计金丝雀、自动回归检测与回退门禁",
+      "区分流量漂移、硬件退化、版本回归与测量噪声"
+    ],
+    "brief": "指标：TTFT/TPOT/TBT 分位数、goodput、吞吐、错误/超时、队列等待、KV 使用/命中率、preemptions、CUDA Graph 命中、CPU/GPU 利用率、GPU 时钟/温度/ECC、显存、功耗、成本/token、质量护栏（拒答、格式错误、安全）。分维度：模型/版本/租户/长度桶/硬件/区域。检测：与基线比、变化点、控制图/SPC、显著性；金丝雀 1–5% 流量 + 自动回退。漂移：输入长度/分布变化、prompt 模板、缓存命中率。例：升级驱动后 TPOT 中位数不变但 P99 +15%，看板如何分桶发现。警告只监控利用率；指标无分位数/无版本；缺少质量护栏。"
+  },
+  {
+    "part": "production",
+    "partTitle": "专家实践 · 容量、可靠性与治理",
+    "chapter": "governance",
+    "chapterTitle": "隔离、安全与选型",
+    "slug": "multi-tenant-isolation-cache-security-and-confidential-inference",
+    "title": "多租户隔离、缓存安全与机密推理",
+    "summary": "共享 GPU、KV 缓存与前缀缓存会带来跨租户泄漏、侧信道与配额风险；多租户服务必须在内存、调度、缓存键、可观测与机密计算层面提供可验证的隔离。",
+    "atoms": [
+      "sys.inf.reliability",
+      "sys.inf.kvcache",
+      "sys.hw.accelerators",
+      "ev.safe.privacy"
+    ],
+    "outcomes": [
+      "列出共享推理栈的隔离维度与攻击面",
+      "设计缓存键隔离、清理、配额与审计证据",
+      "评估机密推理/机密计算的性能代价与适用场景"
+    ],
+    "brief": "隔离维度：进程/容器/GPU 分区（MIG）、显存与 KV、前缀缓存（键加租户盐、禁止跨租户共享、退出清理）、调度与配额、指标/日志、模型/适配器、网络。攻击面：共享前缀缓存长度/内容侧信道、推测/时序、错误信息、多租户同卡内存残留、管理员访问。防护：物理/逻辑隔离、cache pin/clear、租户专用实例、加密内存/机密计算（TEE，如 NVIDIA Hopper/Blackwell 机密计算）、attestation、审计。机密推理代价：序列化/启动/通信开销、显存加密、可用 GPU 少；需实测。例：企业客户要求前缀缓存不跨租户，命中率下降与成本上升如何量化。警告“逻辑 key 隔离就够了”；误以为机密计算零开销。"
+  },
+  {
+    "part": "production",
+    "partTitle": "专家实践 · 容量、可靠性与治理",
+    "chapter": "governance",
+    "chapterTitle": "隔离、安全与选型",
+    "slug": "hardware-model-selection-and-roadmap",
+    "title": "硬件/模型选型与技术路线判断",
+    "summary": "硬件代际、模型架构与引擎生态同时变化；选型不是追最大 TFLOPS，而是在目标负载、SLO、软件成熟度、成本与退出成本之间做可验证的押注。",
+    "atoms": [
+      "sys.inf.engine",
+      "sys.hw.accelerators",
+      "sys.hw.autokernel",
+      "sys.hw.measure"
+    ],
+    "outcomes": [
+      "建立模型×硬件×引擎的可复现选型矩阵",
+      "把“纸面峰值”换算为目标负载下的 goodput/TCO",
+      "设计试点、退出条件与技术路线图"
+    ],
+    "brief": "选型维度：模型支持/算子覆盖、精度路径（BF16/FP8/FP4）、显存/带宽、互联、软件栈成熟度、版本/维护、供应与成本、能耗、迁移成本。方法：先跑正确性/功能覆盖，再跑代表 trace（长度分布、QPS、SLO）测 goodput/TCO，最后小规模试点；避免厂商基准形状。例：新芯片在 8K/8K 对话上慢 20%，但在 prefill-heavy RAG 上快 1.5×；按业务占比加权。路线判断：观察信号、试点预算、停止条件、双栈/抽象层。警告用单基准/峰值选型；忽略软件生态与退出成本；对未成熟技术承诺 SLO。"
+  },
+  {
+    "part": "frontier-interview",
+    "partTitle": "研究前沿、面试与综合挑战",
+    "chapter": "frontier",
+    "chapterTitle": "前沿地图与主线",
+    "slug": "frontier-map-and-tracking-method",
+    "title": "前沿地图：如何跟踪推理优化的真实进展",
+    "summary": "推理优化的前沿不是新闻列表，而是由瓶颈迁移驱动的十条问题线索；判断一项进展要区分主流、试点与观察，并给出可验证的信号与复现实验。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.inf.kvcache",
+      "sys.inf.quant",
+      "sys.inf.spec",
+      "sys.inf.distributed"
+    ],
+    "outcomes": [
+      "说清十个前沿专题与三类成熟度状态",
+      "用“问题—机制—证据—边界—信号”卡片评估新技术",
+      "设计个人/团队的持续跟踪与复现实验节奏"
+    ],
+    "brief": "十专题地图（F1–F10，与职业模型一致），状态：主流/试点/观察；每条给驱动瓶颈、代表机制、证据等级、失效条件。方法：读原始论文/官方文档/生产报告，复现小实验，记录硬件/版本/负载；区分 benchmark 峰值与生产收益。Aurora 跟踪例：FP4 KV 是否适用取决于硬件、内核、长上下文质量；不盲追。给出前沿卡片模板与季度评审。警告把预印本/厂商博客当定论；只看标题不看条件。"
+  },
+  {
+    "part": "frontier-interview",
+    "partTitle": "研究前沿、面试与综合挑战",
+    "chapter": "frontier",
+    "chapterTitle": "前沿地图与主线",
+    "slug": "frontier-kv-memory-and-disaggregated-serving",
+    "title": "前沿：KV 内存墙与分离式服务",
+    "summary": "KV 正从单机缓存变成一等资源：压缩/分层/池化与 PD/EP 解耦让容量与带宽继续扩展，但也把复杂度转移到命中率、传输、一致性与隔离。",
+    "atoms": [
+      "sys.inf.kv",
+      "sys.inf.kvcache",
+      "sys.inf.distributed",
+      "sys.inf.moe",
+      "sys.inf.serving"
+    ],
+    "outcomes": [
+      "综述 KV 压缩/分层/池化与 PD/EP 解耦的最新主线",
+      "评估某方案对容量、延迟、成本与可靠性的影响",
+      "列出该方向未解决问题与验证实验"
+    ],
+    "brief": "主线：FP8/NVFP4 KV、KIVI/KVQuant、分层 HiCache/LMCache/LoomKV、KV 池 Mooncake、PD 解耦 DistServe/Splitwise、EP/AEP、cache-aware routing。证据：2026 KV Memory Wall、LoomKV、SGLang HiCache 分布式；说明部署条件。边界：传输/重算盈亏、质量、故障域、隔离。开放问题（from frontier）：命中率/延迟预测、压缩+长上下文+投机+隔离组合、元数据一致性与标准。实践：100K 会话三层容量/传输/重算计算。警告把内存节省当延迟收益。"
+  },
+  {
+    "part": "frontier-interview",
+    "partTitle": "研究前沿、面试与综合挑战",
+    "chapter": "frontier",
+    "chapterTitle": "前沿地图与主线",
+    "slug": "frontier-low-precision-and-hardware-co-design",
+    "title": "前沿：低精度与硬件协同设计",
+    "summary": "低精度从权重走向激活、KV 与 4-bit 块缩放，硬件 Tensor Core（FP8/FP4）与内核协同决定真实收益；2026 的关键矛盾是“格式存在”与“端到端可用”。",
+    "atoms": [
+      "sys.hw.precision",
+      "sys.inf.quant",
+      "sys.hw.gpu",
+      "sys.inf.kv"
+    ],
+    "outcomes": [
+      "区分 FP8、MX/NVFP4 与低比特 KV 的成熟度与硬件依赖",
+      "评估端到端质量/性能/TCO 证据而不是峰值",
+      "设计低精度路线试点与回退条件"
+    ],
+    "brief": "状态：FP8 权重/激活主流（Hopper/Blackwell），NVFP4 权重试点，4-bit KV 试点（SGLang NVFP4 KV、FP4 KV on Hopper 研究）；W4A8 混合。证据：FP8 formats、Blackwell、NVFP4 KV 博客、TensorBridge（FP4→FP8 Tensor Core）、FP4 KV Hopper。关键条件：块缩放开销、内核支持、校准/质量、激活/ KV 更敏感；Hopper 无原生 FP4，模拟可能无收益。开放问题：4-bit 激活/ KV 的质量、长上下文、与投机/EP 组合、跨硬件可移植。练习：为 Atlas-70B 设计 BF16/FP8/W4A8 三档并算显存与质量门禁。警告“FP4 峰值=服务加速”。"
+  },
+  {
+    "part": "frontier-interview",
+    "partTitle": "研究前沿、面试与综合挑战",
+    "chapter": "frontier",
+    "chapterTitle": "前沿地图与主线",
+    "slug": "frontier-speculative-and-agentic-serving",
+    "title": "前沿：投机解码与 Agentic 服务",
+    "summary": "投机/并行解码正从离线算法变成按 batch/任务自适应的生产特性；Agentic 与推理负载则把调度单位从单请求推向会话与程序。",
+    "atoms": [
+      "sys.inf.spec",
+      "sys.inf.engine",
+      "sys.inf.serving",
+      "sys.inf.reasoning"
+    ],
+    "outcomes": [
+      "综述投机自适应、MTP 与生产集成趋势",
+      "解释 Agentic 负载为何需要会话级调度与缓存",
+      "设计相应评测（接受率、goodput、任务成本）与试点"
+    ],
+    "brief": "投机：EAGLE-3、MTP（DeepSeek-V3/SGLang）、自适应 step/树、按 batch 关闭；SGLang adaptive spec；证据与边界（高 batch 变慢、质量保持）。Agentic：会话/程序级调度（SGLang session-aware radix、Autellix 等 2026 工作）、工具等待与 KV 生命周期、任务级 SLO、长思考/推理预算；OpenAI/Anthropic 岗位证据。开放问题：动态接受率预测、草稿训练与目标模型协同、会话调度公平与可观测。实践：构建一个多轮 Agent trace 估算缓存收益与 KV 水位。警告把 agent 当单轮；离线接受率外推线上。"
+  },
+  {
+    "part": "frontier-interview",
+    "partTitle": "研究前沿、面试与综合挑战",
+    "chapter": "frontier",
+    "chapterTitle": "前沿专题与开放问题",
+    "slug": "frontier-long-context-heterogeneous-and-energy",
+    "title": "前沿：长上下文、异构计算与能源",
+    "summary": "长上下文（CP/稀疏/线性注意力/分层记忆）、异构多厂商推理与功率/能源约束同时逼近：它们决定推理能否在成本与 SLO 边界内继续扩展。",
+    "atoms": [
+      "core.arch.efficient",
+      "sys.inf.distributed",
+      "sys.hw.accelerators",
+      "sys.hw.measure",
+      "sys.inf.serving"
+    ],
+    "outcomes": [
+      "比较长上下文并行/稀疏/线性方案与分层记忆的取舍",
+      "分析异构/多厂商推理的可移植性与确定性挑战",
+      "把功率/能源纳入容量与成本模型"
+    ],
+    "brief": "长上下文：CP/Ring/chunked pipeline（SGLang 2026）、稀疏/窗口/线性/SSM、分层记忆/RAG vs 长上下文；瓶颈 prefill 计算与 KV 容量/读取。异构：多厂商 GPU/TPU/NPU、编译器/内核可移植、确定性一致（SamePath 等 2026 证据）、单元成本与供应。能源：功率上限、热节流、PUE、能耗/token、碳感知调度；benchmark 同时报告功率与延迟。开放问题：有效上下文评估、稀疏内核效率、跨硬件语义一致、功率约束下的 goodput 调度。实践：为 200K 上下文与 700W 功率上限估算可行配置。警告只看窗口大小；忽略异构版本的输出差异与能效。"
+  },
+  {
+    "part": "frontier-interview",
+    "partTitle": "研究前沿、面试与综合挑战",
+    "chapter": "frontier",
+    "chapterTitle": "前沿专题与开放问题",
+    "slug": "frontier-confidentiality-and-automated-optimization",
+    "title": "前沿：机密推理与自动化优化闭环",
+    "summary": "机密计算与多租户缓存隔离把安全变成性能变量；自动剖析、配置搜索与 AI 生成内核则把优化从手工作坊变成带护栏的闭环。",
+    "atoms": [
+      "ev.safe.privacy",
+      "sys.inf.kvcache",
+      "sys.hw.autokernel",
+      "sys.hw.measure",
+      "sys.inf.engine"
+    ],
+    "outcomes": [
+      "评估机密推理的威胁模型、性能代价与适用场景",
+      "解释缓存侧信道与租户隔离的工程防线",
+      "设计自动剖析/配置搜索/生成内核的护栏与回滚"
+    ],
+    "brief": "机密：TEE（NVIDIA Hopper/Blackwell Confidential Computing）、attestation、加密内存/通信；代价来自序列化/启动/通信/显存与调度，需按负载实测（Blackwell confidential 2026 研究）。缓存侧信道：共享前缀/块、时间/长度泄露；隔离键、清理、专用池。自动化：autotuning 配置搜索、AI agent 生成内核（KernelBench/FlashInfer-Bench）、profiling 自动化（Baseten/Snowflake 岗位）；护栏：正确性、形状覆盖、可复现、许可、回滚、成本上限。开放问题：TEE 下吞吐恢复、缓存侧信道标准防御、生成内核验证。实践：为多租户平台设计“共享缓存关闭/开启”的 TCO 与隔离权衡。警告安全声明无证据；自动生成内核不过正确性/形状测试。"
+  },
+  {
+    "part": "frontier-interview",
+    "partTitle": "研究前沿、面试与综合挑战",
+    "chapter": "interview",
+    "chapterTitle": "面试体系",
+    "slug": "interview-map-and-answer-framework",
+    "title": "面试地图与回答框架",
+    "summary": "推理优化面试考的不是背书，而是能否把模糊症状写成可计算假设、给出估算、说清取舍与验证；六类题对应岗位工作流的不同环节。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.hw.measure",
+      "sys.inf.engine"
+    ],
+    "outcomes": [
+      "说清六类面试题（基础、推导、原理、场景、系统设计、追问）的考查点",
+      "用“澄清—估算—方案—权衡—验证”框架组织回答",
+      "把项目经历讲成可复盘的性能证据链"
+    ],
+    "brief": "六类题地图与对应能力；回答框架：澄清负载/模型/硬件/SLO → 写出账本（KV/FLOPs/带宽/排队）→ 给方案与排序 → 说失效条件/回退 → 验证与指标。项目叙述 STAR-P（情境、任务、行动、结果、证据/指标、复盘）。例：被问“P99 高”先问分布/阶段，而非直接说加机器。给出白板表达习惯：单位、假设、公式。警告只给结论不给假设；过度背参数。"
+  },
+  {
+    "part": "frontier-interview",
+    "partTitle": "研究前沿、面试与综合挑战",
+    "chapter": "interview",
+    "chapterTitle": "面试体系",
+    "slug": "interview-foundations-and-derivations",
+    "title": "面试：基础与推导题",
+    "summary": "基础与推导题检验数量级感和闭环推导：KV 容量、prefill/decode FLOPs/带宽、排队、投机加速比、量化与 PD 配比都能在几分钟内手算。",
+    "atoms": [
+      "sys.inf.kv",
+      "sys.hw.gpu",
+      "sys.inf.serving",
+      "sys.inf.spec",
+      "sys.hw.measure"
+    ],
+    "outcomes": [
+      "手算 KV/显存、FLOPs/字节、排队与副本数、投机与量化收益",
+      "在推导中检查单位、假设和边界条件",
+      "把数字转成优化排序与风险判断"
+    ],
+    "brief": "选 6–8 道代表性题（参考 D01–D06/F01–F06）：70B GQA KV 与并发；7B decode FLOPs/带宽；投机 E[L]/加速比；M/M/c 排队与副本；4-bit 权重/KV 带宽与成本；PD 配比。每题给“已知—公式—代入—结果—边界”的完整手算。强调数量级与单位。例 D：70B 80 层 8 KV heads d=128 FP16 → 320KiB/token，8K 序列 2.5GiB；H100 80GB 扣权重后 TP 决定并发。警告只记结论不写假设。"
+  },
+  {
+    "part": "frontier-interview",
+    "partTitle": "研究前沿、面试与综合挑战",
+    "chapter": "interview",
+    "chapterTitle": "面试体系",
+    "slug": "interview-principles-and-scenarios",
+    "title": "面试：原理与故障场景题",
+    "summary": "原理题追问机制（PagedAttention、连续批处理、投机正确性、PD、FP8/FP4、MTP），场景题追问因果链：症状→证据→假设→实验→修复→防复发。",
+    "atoms": [
+      "sys.inf.batching",
+      "sys.inf.distributed",
+      "sys.inf.quant",
+      "sys.inf.moe"
+    ],
+    "outcomes": [
+      "用机制+边界回答原理题，而不是背术语",
+      "用可证伪假设与分层实验排查故障场景",
+      "给出回退、监控与防复发措施"
+    ],
+    "brief": "原理题：PagedAttention 的块表/碎片/COW；连续批处理与 chunked prefill 的权衡；投机接受规则如何保持分布；PD 配比与传输；FP8/FP4 误差来源；MTP/EAGLE。场景：长上下文上线后 TTFT P99 突增；高并发投机变慢；量化 PPL 正常但业务掉点；KV 打满 OOM；MoE decode 吞吐低；升级后回退。每题给“先看什么指标、排除什么、最小实验、如何止损”。例：S03 量化质量：对比分桶、长上下文、JSON、工具调用，配对评测与回退。警告上来就改参数；不做止损。"
+  },
+  {
+    "part": "frontier-interview",
+    "partTitle": "研究前沿、面试与综合挑战",
+    "chapter": "interview",
+    "chapterTitle": "面试体系",
+    "slug": "interview-system-design-and-followups",
+    "title": "面试：系统设计与追问",
+    "summary": "系统设计题考的是从需求到架构再到验证的完整闭环：多租户 API、PD 分离、多模型/LoRA、跨区域异构、百万上下文与量化门禁；追问考能否守住边界。",
+    "atoms": [
+      "sys.inf.distributed",
+      "sys.inf.serving",
+      "sys.inf.engine",
+      "sys.inf.kvcache"
+    ],
+    "outcomes": [
+      "用“需求—估算—架构—数据流—SLO—运维”组织系统设计回答",
+      "覆盖多租户路由、缓存、隔离、弹性与故障处理",
+      "用追问检验方案在过载、故障、升级与质量回退下的稳健性"
+    ],
+    "brief": "六类系统设计（SD01–SD06）要点：多租户 API 平台（网关/配额/路由/引擎/KV/观测）、PD 分离 Agent 服务、多模型 LoRA、跨区域异构、百万 token RAG、量化上线门禁。以两道完整白板：多租户 API（请求流、路由、KV 隔离、容量、SLO）与 PD（P/D 配比、KV 传输、故障）。追问：内核快 2×端到端为何不变；新 GPU 快 3×；何时不该 PD/大 batch；缓存安全；预算有限选量化/投机/硬件；自研 vs 开源。给回答骨架与失分点。警告画架构不估算；忽略运维与回退。"
+  },
+  {
+    "part": "frontier-interview",
+    "partTitle": "研究前沿、面试与综合挑战",
+    "chapter": "capstone",
+    "chapterTitle": "综合挑战与成长",
+    "slug": "capstone-challenge-p99-recovery",
+    "title": "综合挑战一：把 P99 打回 SLO",
+    "summary": "综合挑战一模拟 Aurora 平台在长上下文与推理流量冲击下的 P99 恶化：你需要在 6 小时内完成负载刻画、归因、方案组合、压测与灰度报告。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.inf.batching",
+      "sys.inf.quant",
+      "sys.inf.spec"
+    ],
+    "outcomes": [
+      "完成一次从 trace 到容量与优化组合的端到端性能项目",
+      "用账本与实验证明每个改动的收益及代价",
+      "提交含灰度、回退与复盘的验收报告"
+    ],
+    "brief": "设定：Atlas-8B/70B 混合、QPS 2×突发、P95 TTFT 1.2s 超 400ms、P95 TPOT 55ms 超 20ms；长 prompt 占 30%；KV 使用 92%、preemptions 高；投机开启。任务：算 KV/并发、定位排队/chunk/prefill/decode、提出组合（chunked prefill、prefix cache、KV 量化、投机分档、限流、PD 试点），设计单变量+组合实验、质量门禁、上线与回退。交付：负载卡、账本、实验矩阵、前后指标、风险。评分：正确性/证据/取舍/可运维。警告堆技术不做优先排序。"
+  },
+  {
+    "part": "frontier-interview",
+    "partTitle": "研究前沿、面试与综合挑战",
+    "chapter": "capstone",
+    "chapterTitle": "综合挑战与成长",
+    "slug": "capstone-challenge-quality-and-incident",
+    "title": "综合挑战二：质量回退与流量突增",
+    "summary": "综合挑战二把量化和引擎升级同时上线，随后业务质量告警与流量突增叠加：你要在信息不完整时止损、定位、回滚，并重建门禁。",
+    "atoms": [
+      "sys.inf.reliability",
+      "sys.inf.quant",
+      "ev.eval.generation",
+      "sys.inf.distributed"
+    ],
+    "outcomes": [
+      "在质量与可用性双重事故中做止损、定位与复盘",
+      "设计分层质量门禁与自动回退机制",
+      "把事故转为可复用的回归用例与变更规则"
+    ],
+    "brief": "设定：W4A16 量化 + 引擎升级灰度 20%；48h 后长上下文问答准确率 -12%、工具 JSON 错误率 +3×，同时流量 2× 导致 P99 爆表；团队意见不一。任务：先止损（回滚/切流/限流），分维度定位量化 vs 引擎 vs 流量，设计配对评测与长上下文回归，写事故时间线与根因（5 Whys），提出门禁（能力分层、自动回退、灰度、容量余量）与长期改进。交付：事故报告、回退演练、门禁清单。评分：止损速度/证据链/防复发。警告先争论再止损；只修指标不修流程。"
+  },
+  {
+    "part": "frontier-interview",
+    "partTitle": "研究前沿、面试与综合挑战",
+    "chapter": "capstone",
+    "chapterTitle": "综合挑战与成长",
+    "slug": "inference-career-growth-and-portfolio",
+    "title": "职业成长、作品集与技术影响力",
+    "summary": "推理优化工程师的成长不是“学完框架”，而是从单点优化走到系统负责人：用可验证的项目、可复用的方法、可迁移的判断建立作品集与影响力。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.inf.engine",
+      "sys.hw.measure"
+    ],
+    "outcomes": [
+      "按 L1–L4 规划从执行到定义问题的成长路径",
+      "把项目写成有基线、实验、收益与边界的作品集",
+      "建立跨团队协作、评审与知识沉淀机制"
+    ],
+    "brief": "L1–L4 能力阶梯与证据；作品集模板：问题/约束、基线、假设、改动、实验（单变量/统计）、收益与代价、质量与回退、复盘；3 个项目组合（单点性能、系统架构、跨团队/平台）。影响力：内部分享、runbook、基准套件、开源贡献、论文/技术报告；面试叙述。例：把“把 TTFT 降 30%”写成“在 2× 流量下保持 P95 TTFT SLO，同时单位 token 成本降 18%，附 KV/排队证据与回滚”。警告只列技术名词无证据；把团队成果当个人成果。"
+  },
+  {
+    "part": "frontier-interview",
+    "partTitle": "研究前沿、面试与综合挑战",
+    "chapter": "capstone",
+    "chapterTitle": "综合挑战与成长",
+    "slug": "inference-writing-and-communication",
+    "title": "技术写作、评审与跨团队协作",
+    "summary": "推理优化结论要被产品、SLO、算法与管理层共同接受，靠的是可读的设计文档、可复现的基准报告与带明确取舍的评审；写作是工程能力的一部分。",
+    "atoms": [
+      "sys.inf.serving",
+      "sys.inf.reliability",
+      "ev.res.repro"
+    ],
+    "outcomes": [
+      "写出可复核的性能/容量/质量报告与设计文档",
+      "组织一次带假设、实验与回退决策的技术评审",
+      "与算法、平台、产品、安全团队对齐约束与责任"
+    ],
+    "brief": "文档类型：基准报告（环境、负载、指标、CI、原始数据）、容量评估（假设、模型、敏感性、风险）、设计文档（问题、方案、备选、取舍、验证、回滚）、事故复盘（时间线、根因、行动项）。写作原则：先结论、给数字与单位、假设显式、局限与反例、图表标注口径。评审：预读、决策问题、同意/反对/条件；跨团队：与算法定质量门禁、与 SRE 定 SLO、与产品定降级。例：一份 2 页 memo 说服团队暂缓 PD，先修 chunked prefill。警告堆术语/无假设/只报好消息。"
+  }
+]

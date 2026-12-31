@@ -1,0 +1,106 @@
+---
+title: 推理 TP、PP、EP 与通信瓶颈
+summary: 模型放不下或单卡延迟不够时，张量并行切分每层矩阵，流水线并行切分层，专家并行切分 MoE；decode 的通信/计算比更高，扩卡收益递减。
+updated: 2026-12-31
+atoms:
+  - sys.inf.distributed
+  - sys.hw.accelerators
+  - sys.inf.engine
+  - sys.hw.gpu
+outcomes:
+  - 计算 TP 的显存/带宽收益与 all-reduce 代价
+  - 解释 PP 的微批、气泡与阶段切分
+  - 为模型规模、延迟与成本选择 TP/PP/EP 与副本数
+---
+
+<Insight>
+推理并行的第一约束是显存，第二约束才是通信。TP 让每张卡少存权重与 KV，代价是 decode 每层都要 all-reduce；PP 把层摊到更多阶段，代价是 token 串行穿过更多 GPU；EP 只切 MoE 专家，代价是 all-to-all 与负载不均。任何“多卡更快”的结论，都要先过这三笔账。
+</Insight>
+
+## 70B 放不下：先算显存，再谈并行
+
+Atlas-70B 有 80 层、$d=8192$、8 个 KV 头、head dim 128，BF16 权重约 140 GB，单卡 H100 80GB 必然放不下。但“TP=2 放得下权重”不等于“能服务”：每卡 70 GB 权重，扣除运行时与工作区约 10 GB，几乎没有余量给 KV；而每条 8K 上下文的请求要 $8192\times320\ \text{KiB}=2.5\ \text{GiB}$，连一条都装不下。
+
+| TP 度 | 每卡权重 | 预留给 KV 约 | 8K 会话并发上限 |
+| ---: | ---: | ---: | ---: |
+| 2 | 70 GB | 约 0 GB | 0 条（不可服务） |
+| 4 | 35 GB | 35 GB | 约 56 条 |
+| 8 | 17.5 GB | 52.5 GB | 约 168 条 |
+
+（教学假设：H100 80GB 扣除系统与工作区 10 GB；KV 按 320 KiB/token；8K 会话按 8K token 计；未计分页碎片与显存预留。）
+
+TP 同时切权重与 KV 头：$H_{kv}$ 个 KV 头均分给 $t$ 张卡后每卡只存 $H_{kv}/t$ 个头，KV 字节/token 也降为 $1/t$。同样 8K 上下文，TP=4 的 35 GB 池只能放约 56 条，TP=8 的 52.5 GB 池能放约 168 条：每卡 KV 池大 1.5 倍，每条会话占用的 KV 又减半，并发上限约为 3 倍。若把 KV 量化到 FP8，每卡 KV 减半，并发上限近似翻倍；代价是精度回归与反量化开销，需要单独验证。
+
+## TP 的通信账：decode 每一步都在付费
+
+TP 按列/行切开每层矩阵，一层前向一般需要 2 次 all-reduce（attention 输出投影与 MLP 下投影各一次，具体随实现与并行配方）。设 batch 为 $B$、隐藏维 $d$、层数 $L$、BF16、ring all-reduce 每卡流量约为消息的 2 倍，则每个 decode step 每卡通信量近似
+
+$$V_{\text{TP}} \approx 2L \times 2 \times (B\,d \times 2) = 8\,L\,B\,d\ \text{bytes}$$
+
+代入 $L=80$、$B=64$、$d=8192$，得约 320 MiB/step。走 NVLink 900 GB/s 只需约 0.37 ms，但 160 次集合通信每次还有 5–15 µs 的固定延迟（量级假设，视通信库与实现而定），合计 0.8–2.4 ms。两条曲线叠加，才是 TP 的真实代价；跨节点 IB 400 Gb/s（约 50 GB/s）时，仅带宽时间就约 6.7 ms，再叠加 160 次集合通信的固定延迟，很容易吃掉 50 ms 的 TPOT 预算，所以 TP 通常留在 NVLink 域内。
+
+再看时间下界。TP=8 时每卡每步读 17.5 GB 权重，$17.5/3.35\approx5.2$ ms；batch 64 的算力需求摊到每卡约 1.12 TFLOP，按 40% MFU（教学假设）约 2.8 ms，于是显存带宽是主项，通信若能重叠一部分，TPOT 下界约 7–10 ms。TP=4 时权重读耗时翻倍到 10.4 ms，通信次数减半，TPOT 反而可能更高。加卡收益在这里开始递减：从 TP=4 到 TP=8，算力翻倍，但延迟通常只降 1.2–1.5 倍（经验值，取决于实现与负载），GPU 成本却翻倍。
+
+## PP 与 EP：切层、切专家各自的代价
+
+PP 按层切阶段。把 Atlas-70B 用 TP=2、PP=4 放到 8 张卡上，每卡仍是 17.5 GB 权重，但一个 token 必须依次穿过 4 个阶段：每段读 17.5 GB 权重约 5.2 ms，总计 20.8 ms 再加 3 次 P2P 传递，明显慢于 TP=8 的约 5–10 ms。PP 降低的是单卡显存门槛，不是单 token 延迟。它靠并发请求填满流水线：阶段数 $p$、微批数 $m$ 时，气泡占比近似 $(p-1)/(m+p-1)$；$p=4$、$m=8$ 时约 27%，$m=64$ 时降到约 4.5%。因此 PP 适合显存受限、延迟可放宽的离线或高并发场景，不适合硬 TPOT 约束。
+
+EP 只用于 MoE：专家分到不同 rank，每个 MoE 层做 dispatch 与 combine 两次 all-to-all。设每 token 选 $k$ 个专家、隐藏维 $d$、BF16，且选中的专家都不在本卡，则每 token 每层通信上界为
+
+$$V_{\text{EP}} \approx 2 \times k \times d \times 2\ \text{bytes}$$
+
+以 64 专家 top-2、$d=4096$ 为例，每 token 每层约 32 KiB，32 个 MoE 层约 1 MiB/token。EP 度越高，单卡专家权重越少，但跨卡流量与 all-to-all 跳数越多；专家热点还会让整组等待。EP 不切 attention 的 KV，收益只在专家权重占主导时成立。
+
+TP 与 PP 也能组合：先在一个节点内做 TP，再按层切成 PP 阶段放到其他节点，例如 TP=4、PP=2。组合后每卡权重是 $140/(4\times2)=17.5$ GB，但每个 token 要穿过两个阶段，TPOT 包含两段权重读时间与阶段间传递。组合适合权重规模超过单机容量的稠密模型；MoE 则常用 EP 替代大 TP，因为专家划分本身就是一种天然切分，但会引入 all-to-all 与均衡问题。
+
+```mermaid
+flowchart LR
+  subgraph N1[节点 A · NVLink 域]
+    G0[GPU 0] --- G1[GPU 1] --- G2[GPU 2] --- G3[GPU 3]
+  end
+  subgraph N2[节点 B · NVLink 域]
+    G4[GPU 4] --- G5[GPU 5] --- G6[GPU 6] --- G7[GPU 7]
+  end
+  G3 -.->|跨节点 all-reduce| G4
+```
+
+## 选型：让权重与 KV 先放得下
+
+| 结构 | 切什么 | 主要代价 | 适合的条件 |
+| --- | --- | --- | --- |
+| 副本 | 请求集合 | 无卡间通信 | 单卡放得下且 SLO 已达标 |
+| TP | 每层矩阵、KV 头 | 每层 all-reduce 延迟 | 权重或 KV 超单卡、TPOT 敏感 |
+| PP | 层分组 | 阶段串行与气泡 | 权重巨大、延迟可放宽、并发充足 |
+| EP | MoE 专家 | all-to-all 与热点 | 专家权重放不下或单卡算力不足 |
+
+可执行顺序是：先问单卡能否放下权重与目标并发的 KV；能，就用副本换吞吐。不能，再在 NVLink 域内加 TP；TP 到 8 仍放不下，才考虑 PP 或 EP。MoE 的 attention 与 KV 仍按 TP/副本处理，只有专家权重大到撑爆显存时才上 EP。每一步都用“每卡显存账 + 每步通信账”复核，而不是盯着 GPU 利用率。
+
+一个经常被忽略的比较是副本的放大效应。若一套 TP=8 副本在 batch 64 下稳定输出 4000 tok/s，而一套 TP=4 副本在 TPOT 25 ms 下输出 2000 tok/s，那么两套 TP=4 副本合计也是 4000 tok/s，却多了两个好处：每套副本可以独立滚动升级，单卡故障也只损失一半容量。把 TP 降到“刚好满足 TPOT”的最小度数，再用副本换吞吐，通常比一味堆 TP 更稳，也更容易做故障隔离与容量规划。
+
+<Warning title="加卡不等于加速">
+- **并发没填满就上 TP**：小 batch 下 TP 的固定延迟与权重读占比高，TP=8 相对 TP=4 的 TPOT 提升常常不到 1.5 倍。
+- **跨节点做 TP**：400 Gb/s 链路下的 all-reduce 时间可能超过计算本身；先在单机/节点内测出通信占比。
+- **用 PP 追 TPOT**：PP 只能让权重放得下，token 仍要串行过阶段；给 PP 配紧 TPOT，结果通常相反。
+- **把 EP 当纯收益**：all-to-all 延迟、专家负载不均与副本启动都会吞掉省下的权重显存。
+</Warning>
+
+<Reflection>
+1. Atlas-70B 要在 H100 上支持 128 条 8K 会话，TP=4 与 TP=8 分别需要多少每卡 KV 显存？哪一种放得下，另一种如何补足？
+2. batch 从 8 涨到 64 时，TP 的通信时间与权重读时间各如何变化？为什么大 batch 下 TP=8 更容易被算力而不是通信卡住？
+3. 一个 MoE 服务的专家权重放得下，但 TPOT 超标；你会在 EP、PP 与增加副本之间怎么选？
+</Reflection>
+
+<Exercise title="为 Atlas-70B 选并行方案" level="中级" time="35 分钟">
+假设 Atlas-70B 服务要求 128 条 8K 会话并发、P95 TPOT 不超过 50 ms，硬件为 8 张 H100（单节点 NVLink）。已知 BF16 权重 140 GB、KV 320 KiB/token，HBM 带宽 3.35 TB/s：
+1. 计算 TP=4 与 TP=8 的每卡 KV 需求与余量，判断哪种至少能承载 128 条会话；
+2. 估算 TP=4 与 TP=8 每步的权重读时间与 all-reduce 带宽/延迟（batch 取 16、64 两档）；
+3. 若 TP=8 的 TPOT 仍超标，列出三种不改模型的缓解方案，并写出各自的失效条件；
+4. 给出“2 个 TP=4 副本”与“1 个 TP=8 副本”的 goodput 比较口径。
+</Exercise>
+
+<FurtherReading>
+- [分布式推理与分离部署](topic:sys.inf.distributed)：TP/PP/EP、PD 分离与 KV 传输。
+- [MoE 推理与专家并行](topic:sys.inf.moe)：专家并行、负载均衡与 attention–expert 解耦。
+- [vLLM Large Scale Serving: DeepSeek @ 2.2k tok/s/H200 with Wide-EP](https://blog.vllm.ai/2025/12/17/large-scale-serving.html)
+- [MegaScale-Infer: Serving Mixture-of-Experts at Scale with Disaggregated Expert Parallelism](https://arxiv.org/abs/2504.02263)
+</FurtherReading>

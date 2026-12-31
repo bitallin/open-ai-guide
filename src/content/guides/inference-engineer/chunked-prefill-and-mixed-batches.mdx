@@ -1,0 +1,135 @@
+---
+title: Chunked Prefill 与混合批
+summary: 长 prompt 的 prefill 会独占 GPU 数百毫秒并阻塞 decode；Chunked Prefill 把 prefill 切成小 token 块，与 decode 混合调度，用更平滑的 TPOT 换取略高 TTFT。
+updated: 2026-12-31
+atoms:
+  - sys.inf.batching
+  - sys.inf.kv
+  - sys.inf.serving
+  - core.arch.attention
+outcomes:
+  - 计算长 prompt prefill 对 decode 的阻塞与 chunk 后的 TBT 改善
+  - 为混合负载选择 chunk 大小与 token 预算
+  - 设计兼容 chunked prefill 的 attention 内核与状态机
+---
+
+<Insight>
+prefill 是计算密集的长任务，decode 是访存密集的短步。一条 32K prompt 的 prefill 若独占一步，会让同批所有 decode 流停约一秒，TBT 尾延迟直接爆表。Chunked Prefill 把 prompt 切成 token 块，在每步的 token 预算里与 decode 混排：decode 每步照常推进，代价是新请求的 TTFT 被拉长到“排队时间 + 所有块的时间”。块大小的选择，本质是在内核效率、TTFT 与 TBT 之间做预算分配。
+</Insight>
+
+## 一次长 prefill 怎样把 decode 拖停
+
+Aurora 上 Atlas-8B 单卡 H100，稳定运行 32 条 decode 流，TPOT 约 30 ms。这时来了一条 32K 的文档问答请求。Prefill 的权重矩阵乘 FLOPs 近似 $2Ns$：
+
+$$ F_{\text{prefill}} \approx 2 N s = 2 \times 8\times10^9 \times 32768 \approx 5.24\times10^{14}\ \text{FLOPs} $$
+
+H100 BF16 稠密峰值约 989 TFLOP/s，按有效 500 TFLOP/s 估算，这条 prefill 要跑约 1.05 秒。如果引擎把它作为一个完整步提交，32 条 decode 流在这一秒内一步也走不了；TBT（相邻 token 间隔）会从 30 ms 跳到超过 1 秒，P95 TPOT 立即违约。KV 也同步增长：$32768\times128\ \text{KiB}=4\ \text{GiB}$，一次性占用大量块。
+
+<Warning title="TTFT 与 TBT 不是同一回事">
+TTFT 度量首 token 何时返回，TBT/TPOT 度量后续 token 的间隔。长 prefill 阻塞伤害的是已经在流式输出的 decode 流，它们照常计费、用户正在等待下一个 token。只盯 TTFT 的压测会漏掉这类尾延迟。
+</Warning>
+
+## 混合批：把 token 预算切成两份
+
+Sarathi-Serve 提出的 chunked prefill（其论文中称为 stall-free batching）把长 prefill 切块，与 decode 放进同一个批。每个调度步的 token 预算 $B_{\text{tok}}$ 满足：
+
+$$ B_{\text{tok}} = \sum_{i \in \text{running}} 1 + \sum_{j \in \text{prefill}} c_j, \qquad c_j \le \min\left(r_j,\ B_{\text{tok}} - D\right) $$
+
+其中 $D$ 是运行中的 decode 流数量，每条流每步产生 1 个 token；$r_j$ 是第 $j$ 条请求剩余的 prefill token 数；剩下的预算才给 prefill 块。若 $B_{\text{tok}}=2048$、$D=32$，每条 prefill 最多拿到约 2016 token 的块。
+
+把 32K prompt 按不同块大小切开，用 $t_{\text{step}}\approx 2N(C+D)/P_{\text{eff}}+t_{\text{mem}}$ 粗略估算（$P_{\text{eff}}=500$ TFLOP/s，decode 访存约 7 ms），得到：
+
+| 块大小 $C$ | 块数 | 混合步时间（≈TBT） | TTFT 估算 | 说明 |
+| ---: | ---: | ---: | ---: | --- |
+| 512 | 64 | 约 24 ms | 约 1.56 s | TBT 平滑，但小 GEMM 效率低、调度次数多 |
+| 1024 | 32 | 约 41 ms | 约 1.31 s | 满足 50 ms TBT 目标的保守选择 |
+| 2048 | 16 | 约 74 ms | 约 1.18 s | TTFT 更短，但 decode 流每步被拉长 |
+| 4096 | 8 | 约 139 ms | 约 1.11 s | TBT 出现明显尖刺 |
+| 32768 | 1 | 约 1.06 s | 约 1.06 s | 无分块，阻塞全部 decode |
+
+数据说明三点：块越大，TTFT 越短，但 TBT 尖刺越高；块越小，TBT 越平，但总步数与小矩阵开销上升，TTFT 反而可能变长；极端地切成 1 token 一块会退化为纯 decode 式访存负载，prefill 的算力优势消失。若 Aurora 的 TBT SLO 是 50 ms，块应控制在 1K 左右，并接受 TTFT 从 1.05 s 升到约 1.3 s 以上（再加排队）。
+
+| 优先级 | 块大小倾向 | 代价与检查 |
+| --- | --- | --- |
+| 流式体验优先：TBT P95 有硬上限 | 512–1024 | 步数多、内核效率下降；核对调度开销与 TTFT |
+| 首 token 优先：TTFT 有硬上限 | 2048–4096 | TBT 出现 70–140 ms 尖刺；确认 decode SLO 能容忍 |
+| prompt 短、decode 为主 | 不必分块 | 直接按普通连续批处理，避免额外状态机开销 |
+| 超长 prompt 且两项目标都紧 | 路由到独立副本或限制上下文 | 单池调块无法同时满足，需要隔离容量 |
+
+<Compare caption="两种预算策略的取舍">
+<CompareSide title="decode 优先">
+先满足运行中 decode 流的 1 token/步，把剩余预算给 prefill。适合交互式流式体验优先、TTFT SLO 较宽松的服务，能稳住 TBT。
+</CompareSide>
+<CompareSide title="prefill 优先">
+先把一条新请求的 prompt 尽快吃完，再让 decode 走。适合离线批处理或短 prompt 负载，但长 prompt 会在每一步挤占 decode，造成 TBT 尖刺。
+</CompareSide>
+</Compare>
+
+## 内核与状态机要配合什么
+
+分块以后，一条请求的 prefill 跨多个调度步完成，引擎必须把中间状态维护正确：
+
+- **位置与掩码**：第 $k$ 块的 query 位置从已处理前缀长度开始；块内因果掩码不能包含“未来”token，也不能重复计算前一块。
+- **分页 KV 与块表**：每块写入新的 K/V，块表随块增长；attention 内核既要读历史 KV 块，也要读当前块，常见实现用变长 query 长度（如 cu_seqlens 一类元数据）把不同请求拼成混合批。
+- **采样时机**：只有最后一块（或最后一块的最后一个位置）产生用于采样的 logits；中间块不采样、不输出 token，但仍消耗计算与 KV。
+- **请求状态**：调度器需要区分 waiting、prefilling、decoding；prefill 未完成的请求不能按 decode 每步 1 token 处理；被抢占时要能丢弃已算块或从检查点重算。
+
+```mermaid
+stateDiagram-v2
+    [*] --> WAITING
+    WAITING --> PREFILLING: 分到 KV 块与 token 预算
+    PREFILLING --> PREFILLING: 未完成，下一调度步继续
+    PREFILLING --> DECODING: 最后一块产出 logits
+    DECODING --> DECODING: 每步 1 token
+    DECODING --> DONE: EOS 或 max_tokens
+    PREFILLING --> PREEMPTED: KV 不足
+    DECODING --> PREEMPTED: KV 不足
+    PREEMPTED --> WAITING: 释放或换出 KV
+    DONE --> [*]
+```
+
+部分引擎把 chunked prefill 视为调度器能力而非独立开关，具体是否默认开启、token 预算字段叫什么，取决于版本。下面只是示意配置，不是某个版本的默认值：
+
+```yaml
+# 示意配置：字段名与默认值随引擎版本变化，以所用版本官方文档为准
+scheduler:
+  max_num_batched_tokens: 2048   # 每步 prefill + decode 的 token 总预算
+  max_num_seqs: 32               # 同时运行的序列上限
+  enable_chunked_prefill: true
+  chunk_size: 1024               # 部分引擎显式提供；否则由预算推导
+  long_prefill_policy: defer     # 长 prompt 可单独排队或降级
+```
+
+## 边界与常见误区
+
+块大小不是唯一的调节手段。长 prompt 也可以被路由到独立副本（prefill 专用池）、限制单请求最大上下文、或先做摘要再用短 prompt；prefix caching 命中时，已缓存的前缀可以直接跳过，实际只需计算剩余部分。反过来，chunked prefill 也有代价：每步调度次数增加、attention 内核要支持变长 query、prefill 与 decode 的混合批可能让两类内核都偏离各自最优形状。上线前要用真实长度分布压测，而不是只拿单条 32K 请求对照。
+
+<Warning title="chunked prefill 的四个实现陷阱">
+1. **中间 KV 只存在于“当前步”**：分块的 KV 必须跨步驻留并正确更新块表；一旦把每块当成独立请求，位置、掩码与引用计数都会错。
+2. **最后一块才采样**：中间块提前采样会产生多余 token，或者让 decode 与 prefill 状态机打架。
+3. **忽略前缀缓存的块对齐**：缓存按块命中时，分块边界与缓存块大小不一致会让命中率骤降。
+4. **只看 TTFT**：chunked prefill 让 TTFT 变长、TBT 变好；只测首 token 的基准会得出完全相反的结论。
+</Warning>
+
+下一篇讨论 KV 不够时怎么办：抢占、优先级与公平队列决定了 chunked prefill 之外的另一类延迟来源。
+
+<Reflection>
+1. 用文中公式估算 64K prompt 在同样的 500 TFLOP/s 下的 prefill 时间；如果接受 50 ms 的 TBT，块该切多大？
+2. 为什么块从 512 加到 2048 时 TTFT 变短而 TBT 变差？什么负载下你会选 512？
+3. 若一条请求在 prefilling 阶段被抢占，它的中间 KV 是换出还是重算？各自的代价和适用条件是什么？
+</Reflection>
+
+<Exercise title="为 32K 混合负载选 chunk 预算" level="中级" time="45 分钟">
+复用 Atlas-8B、H100、32 条 decode 流的设定。
+1. 用 $F=2Ns$ 算出 32K prompt 的 prefill FLOPs，并按 500 TFLOP/s 估算整块时间；
+2. 取 token 预算 2048，计算可选块大小 512、1024、2048 的块数、混合步时间与 TTFT；
+3. 若同时要求 TTFT ≤ 1.5 s、TBT P95 ≤ 50 ms，选出可行块并说明是否需要路由隔离；
+4. 写出混合批 attention 内核的 3 项正确性测试，至少覆盖位置、掩码与最后一块采样。
+</Exercise>
+
+<FurtherReading>
+- [连续批处理与内存管理](topic:sys.inf.batching)：迭代级调度、混合批与抢占。
+- [KV Cache 与自回归解码](topic:sys.inf.kv)：分页 KV、块表与容量计算。
+- [注意力机制](topic:core.arch.attention)：因果掩码与分块注意力。
+- [Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve](https://arxiv.org/abs/2403.02310)
+</FurtherReading>

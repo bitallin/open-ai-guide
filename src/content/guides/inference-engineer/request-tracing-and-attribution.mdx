@@ -1,0 +1,106 @@
+---
+title: 请求级 Tracing 与端到端归因
+summary: 用户感知的延迟由网关、排队、prefill、decode 逐 token、网络与客户端共同组成；只有请求级 trace 与时间瀑布，才能把“慢”定位到可改动的环节。
+updated: 2026-12-31
+atoms:
+  - sys.hw.measure
+  - sys.inf.serving
+  - sys.inf.engine
+  - sys.inf.distributed
+outcomes:
+  - 为一个请求画出从入站到流式返回的时间瀑布
+  - 区分服务端排队/执行与网络、网关、客户端耗时
+  - 用少量判别实验确认最可能的时间去向
+---
+
+<Insight>
+用户感知的延迟由网关、排队、prefill、decode 逐 token、网络与客户端共同组成；只有请求级 trace 与时间瀑布，才能把“慢”定位到可改动的环节，而不是在平均值里猜。
+</Insight>
+
+## 一个 1.8 秒 TTFT 的时间瀑布
+
+trace（请求级调用链）把一次请求经过的每个边界记成一个 span（一次操作的时间区间）。Aurora 某个流式聊天请求的 TTFT 是 1.8 s，打开 trace 可以看到时间是这样分掉的：
+
+| 阶段 | span | 耗时 | 占 TTFT | 责任方 | 证据 |
+| --- | --- | ---: | ---: | --- | --- |
+| 客户端到边缘 | `client_to_edge` | 60 ms | 3.3% | 网络 | 客户端发送与边缘到达时间差 |
+| 网关、鉴权、限流 | `gateway_auth` | 40 ms | 2.2% | 网关 | 网关 span |
+| 排队等待调度 | `queue` | 900 ms | 50.0% | 调度与容量 | 入队、出队时间 |
+| prefill | `prefill` | 600 ms | 33.3% | 引擎与内核 | 输入 token 数与 prefill span |
+| 首 token 与首包 flush | `first_token` | 180 ms | 10.0% | 引擎与网络 | 首 token 时间戳与 flush 时间 |
+| 客户端解析渲染 | `client_parse` | 20 ms | 1.1% | 客户端 | 客户端接收时间 |
+| 合计 | | 1,800 ms | 100% | | |
+
+用公式写出来，客户端口径与服务端口径差的是客户端到边缘网络、客户端解析与渲染：
+
+$$T_{\text{TTFT}}^{\text{client}}=T_{\text{net}}+T_{\text{gw}}+T_{\text{queue}}+T_{\text{prefill}}+T_{\text{first}}+T_{\text{parse}}$$
+
+$$T_{\text{TTFT}}^{\text{server}}=T_{\text{gw}}+T_{\text{queue}}+T_{\text{prefill}}+T_{\text{first}}$$
+
+这个例子里服务端看到 1,720 ms，客户端看到 1,800 ms，差 80 ms 在客户端到边缘网络（60 ms）与客户端解析（20 ms）。只看服务端监控，会把 80 ms 算丢；如果反过来只测客户端时间，又容易把客户端解析慢误判成服务慢。每一段都要有自己的 span，并且写清测量点。E2E 则是：
+
+$$T_{\text{E2E}}=T_{\text{TTFT}}+\sum_{k=2}^{n_{\text{out}}}\text{TBT}_k$$
+
+其中 $\text{TBT}_k$ 是第 $k$ 个 token 与第 $k-1$ 个 token 的间隔。TTFT 达标而 TBT 很差时，用户会觉得“开头很快，说到一半卡住”，所以两个维度都要在 trace 里记录。
+
+## 服务内各段怎么拆
+
+把 trace 拆到可行动的粒度，需要在关键边界打点：请求入站与排队、调度器选中、prefill 开始与结束、首个 token 生成、每个 token 发出、流结束、连接关闭。每个 span 至少带请求 ID、模型、路由、输入/输出 token 数、缓存命中 token 数、batch 大小、所在实例与状态；跨服务用 W3C traceparent 把 ID 传下去。
+
+时间点要用单调时钟，跨机器的时间同步（NTP 或 PTP）只用于对齐绝对时间，不要用墙钟做毫秒级差值。客户端发送时间与服务端到达时间要分别记录：两者相减得到网络与边缘耗时，而不是把服务端到达当成用户点击的时刻。不同机器的时钟偏差可能有几毫秒到几十毫秒，严重时会把网络段算成负数；遇到这种情况，用 span 内部的持续时间而不是跨机绝对时间戳。
+
+逐 token 的 span 不要每个都导出：输出 2,000 token 的请求会产生 2,000 个 span，高 QPS 下成本会爆炸。更合适的做法是在进程内计算 TBT 直方图、最大间隔与 P99，只把慢请求按尾采样保留详细 span。指标（histogram）负责回答“整体分布怎样”，trace 负责回答“这一个请求为什么慢”，两者不能相互替代。
+
+回到 1.8 s 的例子：900 ms 的排队说明请求在等调度槽位，可能来自实例过载、并发上限太低，也可能是长 prefill 占住了批次；600 ms 的 prefill 如果对应 2K token，离 Atlas-8B 在 H100 上约 34 ms 的算力下界差了一个数量级，需要同时查看输入长度、batch 大小、缓存命中与内核配置；180 ms 的首 token 与 flush 段则提示 detokenization、流式 flush 或网络首包可能是次因。没有这些属性，只看一个总 TTFT，什么也归因不了。
+
+## 用判别实验确认归因
+
+trace 给出时间去向，但不能自动给出因果。用固定负载下的单因素实验确认最可能的原因，比对着平均值猜更可靠：
+
+| 实验 | 只改什么 | 预期信号 | 能确认或排除 |
+| --- | --- | --- | --- |
+| 缩短 prompt（8K 到 2K） | 输入长度 | prefill 下降；queue 若同步下降，说明长 prefill 阻塞 | prefill 与长请求干扰 |
+| 换成更小模型 | 模型 | prefill 与 decode 都下降；queue 可能因吞吐升高而下降 | 算力与显存上限 |
+| 限制并发（800 到 200） | 并发上限 | queue 下降；若 TTFT 不变，阶段本身慢 | 排队与竞争 |
+| 关闭前缀缓存 | 缓存 | prefill 上升，差额就是缓存收益 | 缓存命中率 |
+| 客户端移入同可用区 | 网络路径 | 网络段下降 | 网络与边缘 |
+| 长请求进专用池 | 路由与池 | 短请求 queue、TBT 稳定，长请求排队转移 | 混合负载互相干扰 |
+
+做判别实验时要保持总负载不变，一次只改一个变量，并比较完整分布而不是均值。还要算“假如这一段归零”的反事实：这个例子中把排队降到 0，TTFT 仍有 900 ms，依然超过 800 ms 的 SLO；也就是说，单靠扩容不够，prefill 或首 token 路径还必须再压缩 100 ms 以上。反事实计算能避免“优化了最大的一块，却仍不达标”的浪费。
+
+## 采样、开销与报表
+
+全量记录每个请求的 span 会带来 CPU、网络与存储开销；常见做法是 head 采样 1%–5% 做诊断，再用尾采样保留超时、错误与慢请求。注意尾采样会改变样本分布，不能用它估计总体 P95/P99；总体分位数要来自全量 histogram 或计数器。采样率与采样方式要写进面板，否则看板读者会把“慢请求占比”当成“全体占比”。
+
+报表的最小字段包括：请求 ID、路由、模型、输入与输出 token 数、缓存命中 token 数、排队时间、prefill 时间、TTFT、TPOT、最大 TBT、E2E、状态、实例与批大小。面板按路由与模型拆分，展示每段的 P50/P95/P99、goodput、错误类型与冷热启动。OpenTelemetry 提供了 trace/span 与 GenAI 语义约定的通用词汇，可以参考其字段命名，但要在版本上锁定，避免升级后口径漂移。
+
+<Warning title="归因的四个误区">
+1. **只测服务内部时间**：服务端 TTFT 不包含网络、网关与客户端，直接拿它当用户体感会低估；客户端与服务端要同时记录。
+2. **把平均 trace 当归因**：对每个 span 取平均会造出一个不存在的“平均请求”；延迟是路径相关的，应按慢请求分组或看瀑布。
+3. **忽略时钟偏差**：跨机墙钟不同步会把网络段算成负数，或者把排队算到网关头上；时间差要用单调时钟与因果 span。
+4. **逐 token 全量 span**：每个 token 一个 span 会把观测成本变成瓶颈，也会改变被观测的性能；用 histogram 加尾采样。
+</Warning>
+
+请求级 trace 能告诉你“排了 900 ms、prefill 花了 600 ms”，但回答不了“为什么一个 decode 步要 12 ms”或“GEMM 为什么只跑到带宽的 40%”。下一节进入引擎内部，用 Nsight Systems、Nsight Compute 与 py-spy 剖析内核、显存分配与 Host 调度。
+
+<Reflection>
+1. 一个请求的客户端 TTFT 是 1.2 s、服务端是 1.0 s：另外 200 ms 可能在哪几段？你会用什么数据区分它们？
+2. 为什么“把排队降到 0”的反事实计算很重要？请用本文 1.8 s 的例子说明它如何改变优化顺序。
+3. 尾采样为什么不能用来估计全体 P99？如果必须同时控制 tracing 成本与保留慢请求，你会怎样组合采样与指标？
+</Reflection>
+
+<Exercise title="从一个慢请求日志画出时间瀑布" level="中级" time="35 分钟">
+给定一条请求日志，包含 `client_send_ts`、`edge_arrival_ts`、`gateway_done_ts`、`enqueue_ts`、`dequeue_ts`、`prefill_start_ts`、`prefill_end_ts`、`first_token_ts`、`last_token_ts`、`output_tokens`、`input_tokens` 与 `status`。
+1. 计算各阶段持续时间并画成瀑布表，写出客户端与服务端 TTFT 的差异；
+2. 用公式核对 E2E 与 TBT 的总和；
+3. 提出三条判别实验，分别验证“排队过长”“prefill 过慢”“网络过大”；
+4. 若 SLO 是 TTFT 不超过 800 ms，计算排队归零后的反事实 TTFT，并判断是否需要同时优化 prefill；
+5. 给出该请求需要落到 dashboard 的五个字段与两个维度。
+</Exercise>
+
+<FurtherReading>
+- [推理引擎架构](topic:sys.inf.engine)：从请求入队到逐 token 输出的引擎路径。
+- [服务指标、调度与容量](topic:sys.inf.serving)：TTFT、TPOT、goodput 与容量模型。
+- [OpenTelemetry Documentation](https://opentelemetry.io/docs/)
+- [vLLM Metrics](https://docs.vllm.ai/en/latest/design/metrics.html)
+</FurtherReading>

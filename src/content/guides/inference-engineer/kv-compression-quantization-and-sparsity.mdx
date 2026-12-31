@@ -1,0 +1,122 @@
+---
+title: KV 压缩、量化与稀疏保留
+summary: KV Cache 可以沿精度（FP8/INT8/4-bit）、保留率（驱逐/稀疏）与结构（低秩/共享）三个方向压缩；每一种都要以质量、内核与端到端 SLO 共同验收。
+updated: 2026-12-31
+atoms:
+  - sys.inf.kvcache
+  - sys.inf.quant
+  - sys.inf.kv
+  - sys.hw.precision
+outcomes:
+  - 比较 KV 量化、逐出与低秩压缩的机制与适用条件
+  - 计算压缩后容量收益与带宽收益并识别质量风险
+  - 为长上下文任务设计分层的质量回归
+---
+
+<Insight>
+KV 压缩有三个彼此独立的方向：把每个元素变窄（FP8、INT8、4-bit/2-bit 量化）、少存一些元素（驱逐、稀疏保留）、改模型结构少产生 KV（GQA、MLA、跨层共享）。前两者是部署期可调的旋钮，第三者通常要训练或校准。压缩能直接扩大容量、降低每步读取字节，但 “KV 省一半” 是否等于 “速度翻倍”，取决于 KV 在每步总读取里占多大比例，以及注意力内核能否直接消费压缩格式；任何有损方案都必须用长上下文检索、多跳与精确复述做回归。
+</Insight>
+
+## 三个压缩方向
+
+Atlas-8B 在 50 GiB 池里只能跑约 97 条 4K 序列，长上下文请求一来就撞墙。显存不够时，工程上有三条路：让每个 token 占的字节更少（精度）、让存的 token 更少（保留率）、让模型本来就不产生这么多 KV（结构）。量化与稀疏可以按引擎开关和内核能力逐步上线；GQA 与 MLA 写死在权重里；跨层共享等结构改动需要重新训练或校准。
+
+## 精度：FP8、KIVI 与 KVQuant
+
+最直接的压缩是把 KV 从 16 位降到 8 位或更低。**FP8 KV** 用 8 位浮点（E4M3 或 E5M2）存 K/V，配合每张量、每头或每块的缩放因子把值域映射到可表示范围。它把 Atlas-8B 的 128 KiB/token 降到 64 KiB/token，容量翻倍；质量通常比 4-bit 方案稳，但并非无损，长上下文检索与对数值敏感的生成任务仍可能掉点。它要求注意力后端支持 FP8 KV 的读取或反量化路径，硬件与后端不同，支持程度不同；TensorRT-LLM、vLLM、SGLang 都提供了 KV 量化选项，具体组合要看版本文档。
+
+更低比特的研究方法主要处理两件事：**分布不均**与**离群值**。KIVI 观察到 Key 的离群值集中在固定的通道上，于是对 Key 按通道（per-channel）、对 Value 按 token（per-token）做非对称分组量化，用 2-bit 存储并保留最近一段全精度的 residual 窗口。KVQuant 同样对 Key 按通道量化，配合非均匀量化与离群通道的稀疏处理，论文报告在 A100 上可以逼近千万级上下文（特定模型与设置）。下面的伪代码演示 KIVI 式的不对称粒度差异：
+
+```python
+def quantize_k_per_channel(k, bits=4):
+    # k: [tokens, head_dim]；每个通道跨 token 共享一组 scale/zero
+    lo = k.amin(dim=0, keepdim=True)
+    hi = k.amax(dim=0, keepdim=True)
+    scale = (hi - lo) / (2**bits - 1)
+    q = torch.round((k - lo) / scale).to(torch.uint8)
+    return q, scale, lo
+
+def quantize_v_per_token(v, bits=4):
+    # v: [tokens, head_dim]；每个 token 跨通道共享一组 scale/zero
+    lo = v.amin(dim=-1, keepdim=True)
+    hi = v.amax(dim=-1, keepdim=True)
+    scale = (hi - lo) / (2**bits - 1)
+    q = torch.round((v - lo) / scale).to(torch.uint8)
+    return q, scale, lo
+```
+
+这类方案不是“打开开关”就完事：反量化要在每层、每一步 decode 的注意力内核里完成，缺少融合内核时，省下的 HBM 带宽会被额外的反量化访存吃掉。
+
+## 保留率：驱逐与稀疏
+
+第二条路是少存 token。**StreamingLLM**（[论文](https://arxiv.org/abs/2309.17453)）保留开头的若干 attention sink token 加最近窗口，丢掉中间部分，从而支持无限流式生成；它擅长“最近上下文”任务，但丢掉的部分无法再被检索。**H2O**（[论文](https://arxiv.org/abs/2306.14048)）依据累积注意力分数选出 heavy hitters，与最近 token 一起保留，按预算驱逐其余 KV。**SnapKV**（[论文](https://arxiv.org/abs/2404.14469)）在 prompt 末尾取一个观察窗口，按每个头的注意力分布选出重要位置，再决定保留哪些 prompt KV。Quest（[论文](https://arxiv.org/abs/2406.10774)）一类方法则在 decode 时按查询动态选择 KV 页，属于查询感知的稀疏读取。
+
+这些方法都是近似：它们假设“过去不重要的 token 将来也不重要”，而多跳问答、精确数字复述、代码引用恰好依赖那些当时注意力分数不高的位置。流式生成与长文摘要可能忍受一定丢失，审计、合同比对与多步数学推理通常不能。稀疏保留还需要额外的元数据（每头保留索引、分数）和定制内核，通用引擎的支持程度远低于 FP8 KV；把论文里的保留率当成线上默认值，是典型的高风险做法。
+
+## 结构：低秩与共享
+
+第三条路在模型结构里解决。GQA、MQA 通过减少 KV 头数直接降低 $H_{kv}$；MLA 把每层的 K/V 压成共享潜向量与解耦 RoPE key，前文算过，每 token 每层的缓存元素从 2,048 降到 576，约 3.6 倍。跨层 KV 共享（cross-layer sharing）让多层复用同一份 KV 或低秩表示，属于模型设计与训练阶段的研究方向，不能当作部署开关；即便在 MLA 模型上，张量并行也会因为潜向量共享而带来复制问题，需要引擎专门处理。
+
+## 算一笔账：省下的字节换来了什么
+
+把 Atlas-8B 的 KV 从 BF16 压到 8 位、4 位、2 位，容量与并发按比例变化：
+
+| 格式 | 每 token | 8K 序列 | 50 GiB 池可并发 4K | 关键条件 |
+| --- | ---: | ---: | ---: | --- |
+| BF16（基线） | 128 KiB | 1 GiB | 约 97 | — |
+| FP8 / INT8 | 64 KiB | 512 MiB | 约 194 | 内核支持、缩放粒度、质量回归 |
+| INT4（4-bit） | 32 KiB | 256 MiB | 约 388 | 分组量化与反量化开销，长上下文风险 |
+| 2-bit（KIVI 等） | 16 KiB | 128 MiB | 约 776 | 通常保留 residual 窗口，需定制内核 |
+
+带宽端的收益要看 KV 在每步读取中的占比。仍取 H100 标称 3.35 TB/s、Atlas-8B 权重 16 GB：
+
+- Batch 为 1、4K 上下文：每步读 16 GB 权重加 0.5 GiB KV，合计约 16.5 GB，理论 4.9 ms；换 FP8 后约 16.3 GB，只快约 1.5%。因为权重读取占绝对大头。
+- Batch 为 97、4K 上下文：每步读 16 GB 权重加 48.5 GiB KV，合计约 68 GB，理论 20.3 ms；换 FP8 后 KV 减半，合计约 42 GB，理论 12.6 ms，约 1.6 倍。
+- 若把省下的容量用于把并发翻倍到 194：FP8 下 KV 又回到 48.5 GiB，每步约 20.3 ms；并发翻倍，而单步延迟回到原来的水平。
+
+这组数字说明了压缩的真实位置：它让**同样的显存装下更多并发**，或在固定并发下减少 KV 带宽；但小 batch 时权重读取主导，压缩 KV 几乎不加速；大批量时加速倍数取决于 KV 占比，且不可能超过 2 倍（FP8）。此外，“省一半 KV” 只有在存储与读取都真的走 8 位、且内核不产生额外拷贝或反量化开销时才成立。
+
+## 质量回归怎么设
+
+压缩的验收不能只看困惑度或短对话。长上下文任务的问题往往在特定深度才出现，建议把回归分层：
+
+| 探针 | 抓什么失效 | 做法示例 |
+| --- | --- | --- |
+| 多深度 needle-in-a-haystack | 远距离检索丢失 | 4K/16K/64K 上下文，深度 0/25/50/75/100% |
+| 多跳聚合与计数 | 稀疏驱逐打断推理链 | 多文档事实拼接、实体计数 |
+| 精确复述与代码/数学 | 数值与结构漂移 | 长代码补全、表格抄写、分步计算 |
+| 长对话一致性 | 早期指令被遗忘 | 20 轮以上会话，核对首轮约束 |
+| 线上回放与分布外输入 | 真实流量退化 | 固定种子重放，对比 BF16 基线 |
+
+每组探针都要固定模型版本、提示与解码参数，报告通过率、方差与最差样本；混合精度是常见折中：首尾块、最近窗口、敏感层保留高精度，其余量化。混合方案本身也要回归，因为它改变了误差在层与位置之间的分布。
+
+<Warning title="KV 压缩的四个误区">
+1. **“KV 省一半 = 速度翻倍”**：小 batch 时权重读取主导，压缩 KV 几乎不提速；大批量时也受权重与内核限制，端到端加速要实测。
+2. **“FP8 无损”**：FP8 KV 的误差通常较小但并非为零；长上下文检索、数值敏感任务要先过回归门禁。
+3. **把研究型 2-bit/驱逐方案当引擎默认**：KIVI、KVQuant、H2O、SnapKV 需要定制内核与校准，通用引擎的默认路径往往并不包含它们。
+4. **只在短对话上验收**：短上下文几乎暴露不出稀疏驱逐与量化的累积误差，必须覆盖长上下文与多跳任务。
+</Warning>
+
+压缩把每份 KV 变小，但 HBM 终究有限；当复用和压缩都用尽，下一步是把暂时不用的 KV 移到更便宜的层级——这就是分层存储与缓存中心要解决的问题。
+
+<Reflection>
+1. 在 batch=1 与 batch=100 两种情况下，把 KV 从 BF16 换成 FP8，理论每步耗时的降幅各是多少？为什么差这么多？
+2. 为什么 KIVI 对 Key 与 Value 采用不同的量化粒度？请从离群值的分布解释。
+3. 如果你的业务是 64K 合同问答，你会允许 H2O 式 50% 驱逐吗？请列出三条能被该方案破坏的问题类型。
+</Reflection>
+
+<Exercise title="为长上下文服务选一种 KV 压缩" level="高级" time="50 分钟">
+Atlas-8B，50 GiB KV 池，业务是 16K 输入、500 输出的文档问答，P95 TTFT 目标 1.2 s、TPOT 50 ms；当前 BF16 KV 只能并发约 24 条。
+1. 计算每 token KV、每条 16K 序列 KV 与可并发数；换成 FP8、INT4（假设无损）后各是多少？
+2. 取 batch=24 与 batch=48，估算 BF16 与 FP8 下每步 decode 读取权重与 KV 的总字节数和理论耗时；
+3. 设计一组质量回归（至少三类探针、每类 3 个样本），说明通过标准与你愿意接受的最大掉点；
+4. 写一段不超过 20 行的基准脚本框架，输出容量、TPOT、TTFT 与探针通过率四列，并标注基线条件。
+</Exercise>
+
+<FurtherReading>
+- [KV Cache 压缩、分层与生命周期](topic:sys.inf.kvcache)：压缩之后的驱逐、分层与生命周期管理。
+- [量化与压缩](topic:sys.inf.quant)：权重、激活与 KV 量化的整体方法地图。
+- [KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache](https://arxiv.org/abs/2402.02750)
+- [KVQuant: Towards 10 Million Context Length LLM Inference with KV Cache Quantization](https://arxiv.org/abs/2401.18079)
+- [Quantized KV Cache - SGLang](https://docs.sglang.io/docs/advanced_features/quantized_kv_cache)
+</FurtherReading>

@@ -1,0 +1,102 @@
+---
+title: 分层 KV、Offload 与缓存中心
+summary: 当 HBM 装不下或跨实例复用有价值时，KV 可以分层到 CPU DRAM、NVMe、远端池；收益取决于命中率、传输带宽与重算成本的三角权衡。
+updated: 2026-12-31
+atoms:
+  - sys.inf.kvcache
+  - sys.inf.distributed
+  - sys.hw.storage
+  - sys.inf.engine
+outcomes:
+  - 计算 KV offload/传输时间并与重算 prefill 时间比较
+  - 设计 HBM→DRAM→SSD→远端的层级、预取与淘汰策略
+  - 识别分层缓存的故障域、一致性与安全风险
+---
+
+<Insight>
+分层 KV 把 HBM 当成一层缓存，而不是唯一的家：冷门的前缀、挂起的会话、被抢占的长序列可以落到 CPU DRAM、NVMe 或远端 KV 池。做决定的是三个数的大小关系：传输时间 $T_{\text{xfer}} = \text{bytes}/BW_{\text{eff}} + \text{latency}$、重算时间 $T_{\text{recompute}}$、以及这段 KV 会被复用的概率。热 decode 序列的 KV 每生成一个 token 都要读一遍，绝不能离开 HBM；只有搬运一次、复用多次的冷数据，才可能从更便宜的层级上赚回传输成本。
+</Insight>
+
+## 为什么要把 KV 搬出 HBM
+
+HBM 快但贵且小。H100 有 80GB、3.35 TB/s，H200 有 141GB，但 Atlas-70B 在 8 卡并行下仍要为每条 8K 序列留 2.5 GiB KV，长会话与并发一叠加就不够用。与此同时，CPU 内存单机可达数百 GB 到 TB，NVMe 单盘数 TB，远端池可以共享给多台机器；它们的带宽和延迟则逐级变差。分层的思路就是让热数据留在最快的一层，冷数据退到容量更大但更慢的层，按需取回。
+
+| 层级 | 标称带宽 | 1 GiB 理想搬运时间 | 延迟量级 | 定位 |
+| --- | ---: | ---: | ---: | --- |
+| HBM（H100） | 3.35 TB/s | 0.32 ms | 纳秒级 | 热 decode KV |
+| NVLink（节点内） | 约 900 GB/s | 1.2 ms | 微秒级 | 跨卡、TP 通信 |
+| PCIe Gen5 x16 | 约 64 GB/s | 16.8 ms | 微秒级 | HBM↔CPU DRAM |
+| 100GbE | 12.5 GB/s | 约 82–86 ms | 百微秒级 | 跨机、远端池 |
+| NVMe（每 GPU 示例） | 约 7 GB/s | 约 153 ms | 百微秒级 | 大容量冷数据 |
+
+表中都是标称上界。真实有效带宽要乘上协议效率（TCP/RDMA、序列化）与争用系数，往往只有标称的 50%–80%；延迟还会被队列与元数据服务放大。所以估算时要用 $BW_{\text{eff}}$，不是规格表上的数字。
+
+## 算一笔账：搬运还是重算
+
+比较两条恢复路径：从某层把 KV 搬回 HBM，或者丢掉 KV 重新 prefill。先看 1 GiB 的直觉尺子：经 100GbE 按 12.5 GB/s 约 86 ms（若把 1 GiB 记作 1024 MB 的十进制口径，约 82 ms），有效带宽六成时约 143 ms；经 PCIe Gen5 理想 17 ms，实际 30 GB/s 时约 36 ms；经 NVMe 约 150 ms 以上。
+
+再算重算。Atlas-8B 的 8K prompt 需要 $2Ns = 2\times8\times10^9\times8192 = 1.31\times10^{14}$ FLOPs，在单卡 H100 上按 400 TFLOP/s 有效算力约 328 ms；而 8K 的 KV 正好是 1 GiB（$8192\times128$ KiB）。此时经 100GbE 搬运 86–143 ms，短于重算的 328 ms，搬运划算。换成 Atlas-70B 的 8K prompt：FLOPs 为 $1.15\times10^{15}$，8×H100 切 8 路 TP 的峰值约 7.9 PFLOP/s，理论下限 145 ms，按 30%–50% 有效算力是 290–480 ms；但 KV 涨到 2.5 GiB，经 100GbE 要 215 ms（理想）到 358 ms（六成有效带宽）。两者只差一两倍，谁赢取决于网络利用率、TP 效率与是否在关键路径上。
+
+关键路径这四个字最重要。**如果传输发生在 decode 每一步**，慢层会被反复读取。把 Atlas-8B 的 8K 序列按层拆开看，每层 KV 约 32 MiB；若某一层的 KV 落在 CPU、每步都要经 PCIe（有效 25 GB/s）读回，单这一层就要约 1.3 ms/token；32 层全放 CPU 则约 43 ms/token，直接把 50 ms 的 TPOT 目标吃掉。这就是“单层逐出会放大”的含义：分层只适合那些一次性恢复或可异步预取的 KV，不适合正在 decode 的整条热序列。
+
+## 分层怎么设计：预取、异步与三级架构
+
+把层级排成 HBM → 主机 DRAM → 本地 NVMe → 远端 KV 池，每一层都要回答三个问题：什么时候把数据降级（eviction）、什么时候提前取回（prefetch）、以及元数据由谁维护。一个实用的决策顺序如下：
+
+```mermaid
+flowchart TD
+    A[需要一条序列的 KV] --> B{它正在被 decode 使用吗?}
+    B -- 是 --> C[必须留在 HBM，不参与 offload]
+    B -- 否 --> D{恢复是否在设计的关键路径上?}
+    D -- 是 --> E{传输时间小于重算时间?}
+    E -- 是 --> F[同步换入]
+    E -- 否 --> G[丢弃并重算 prefill]
+    D -- 否 --> H[后台异步预取到 DRAM，再换入 HBM]
+```
+
+工业界的三个代表系统分别覆盖不同的层次。**SGLang HiCache** 在 SGLang 的 RadixAttention 之上做 GPU、CPU、存储三级 KV 缓存，配合预取与异步搬运，把前缀缓存扩展到 HBM 之外；官方文档与 [LMSYS 博客](https://lmsys.org/blog/2025-09-10-sglang-hicache/) 给出了设计与性能自报数字，后者未独立复算。**LMCache** 是独立的 KV 缓存层，面向 vLLM 等引擎提供把 KV 卸载到 CPU、本地磁盘或远端存储并在请求间复用的能力。**Mooncake** 则面向以 KV 为中心的 PD 分离架构：把跨机的 CPU DRAM、SSD 组织成全局 KV 池，通过传输引擎在 prefill 与 decode 实例之间搬运，并利用前缀复用；论文报告的是特定集群与负载下的结果，迁移到自己的环境前要核对网络、模型与命中率条件。
+
+三者共同依赖两个指标：**命中率**（命中字节 / 请求 KV 字节）与**有效带宽**（包含元数据、排队与争用的端到端带宽）。设一次 prefix 命中的复用价值为 $p_{\text{hit}}$、可省去的 prefill 时间为 $T_{\text{prefill}}$、搬运花掉 $T_{\text{xfer}}$，则单次请求的净收益约为
+
+$$ \Delta T = p_{\text{hit}} \cdot T_{\text{prefill}} - T_{\text{xfer}} $$
+
+若搬运在关键路径上，要求命中率高于 $T_{\text{xfer}}/T_{\text{prefill}}$ 才值得。8K Atlas-8B 在六成有效带宽下是 $143/328 \approx 44\%$；若用异步预取把 $T_{\text{xfer}}$ 从关键路径上拿掉，收益就变成纯吞吐账，瓶颈只剩互联带宽是否够用。
+
+## 故障域、一致性与安全
+
+缓存中心不是免费的可靠性升级，它引入了一类新的有状态服务。远端 KV 池的节点或网络一旦故障，命中的请求必须回退到重算或报错；重试不能无限放大，否则一次网络抖动会变成 prefill 雪崩。常见设计是把 KV 池当**可丢失缓存**：读不到就回源重算，绝不当成唯一数据源；同时给重算路径留足算力余量。
+
+一致性风险主要来自模型与格式的变化。KV 是权重、LoRA 适配器、tokenizer 与聊天模板的函数；模型更新、量化方案切换、块大小变化都会让旧 KV 失效。缓存键与命名空间要带上模型版本、适配器标识、精度与格式版本，并在发布流程里显式使旧缓存失效（epoch 切换）。混用不同版本的 KV 不会报错，只会生成难以归因的错误输出。
+
+安全上，跨租户共享 KV 等于共享上下文内容与注意力痕迹。远端池要按租户隔离命名空间、给缓存键加盐、限制前缀共享范围，并考虑传输与静态存储的加密。共享前缀缓存还会泄漏长度与内容模式，CPU-GPU KV 管理已被证明可以形成提示泄露侧信道（见 2026 年的相关研究）；把这些风险写进威胁模型，再用审计日志记录缓存的读写与失效。
+
+<Warning title="分层缓存的四个误区">
+1. **“容量变大 = 更快”**：多出来的容量在慢层上；只有在命中率与有效带宽都足够时，它才转化成更低的 TTFT 或更高并发，否则只多了搬运。
+2. **把热 decode KV 放到 CPU/SSD**：每步都要全序列读取，TPOT 会被 PCIe 或网络放大数倍；分层针对冷数据与可预取数据。
+3. **忽略元数据与排队**：高 QPS 下查表、淘汰、引用计数与网络队列可能先于带宽成为瓶颈，端到端有效带宽远低于标称。
+4. **跨版本/跨租户复用未隔离的 KV**：模型更新或权重变化后旧 KV 必须失效；跨租户共享要显式授权、加密与审计。
+</Warning>
+
+分层把 KV 的“家”从显存扩张到存储与网络，但每一份 KV 仍然有归属、状态与寿命：谁在使用、何时算空闲、谁来淘汰、何时必须清理。这正是缓存生命周期与隔离要回答的最后一组问题。
+
+<Reflection>
+1. 对 Atlas-8B 的 8K 前缀，在六成有效带宽的 100GbE 上，前缀缓存命中率至少要多少才抵得过同步搬运？若搬运能异步预取，答案怎么变？
+2. 为什么把一条正在 decode 的 8K 序列从 HBM 换到 CPU 会让 TPOT 从几十毫秒涨到百毫秒级？请把每层、每步的读取量算出来。
+3. HiCache、LMCache 与 Mooncake 分别解决分层 KV 的哪一层问题？各自对网络和存储有什么前提？
+</Reflection>
+
+<Exercise title="设计一个两级 KV 缓存" level="高级" time="50 分钟">
+Aurora 的 Atlas-8B 服务有 8 个副本，每个 HBM KV 池 50 GiB，主机 DRAM 512 GiB，本地 NVMe 4 TB，机器间 100GbE。负载是 2K–16K 的多轮会话，平均每 30 秒一轮。
+1. 计算 2K、8K、16K 序列的 KV 大小，估算 512 GiB DRAM 最多能放多少条 8K 序列；
+2. 以 8K 为例，分别估算经 PCIe（有效 25 GB/s）、100GbE（有效 7.5 GB/s）、NVMe（6 GB/s）恢复一条序列的时间，并与单卡重算 8K prefill（有效 400 TFLOP/s）比较；
+3. 设计 HBM→DRAM→NVMe 的淘汰与预取规则，说明会话空闲多久后降级、命中前如何预取；
+4. 列出三条故障或一致性场景（缓存节点宕机、模型更新、租户误共享）及各自的处理与监控信号。
+</Exercise>
+
+<FurtherReading>
+- [KV Cache 压缩、分层与生命周期](topic:sys.inf.kvcache)：分层之前的压缩与生命周期基础。
+- [分布式推理与分离部署](topic:sys.inf.distributed)：PD 分离、KV 迁移与跨实例复用。
+- [HiCache System Design and Optimization - SGLang](https://docs.sglang.io/docs/advanced_features/hicache_design)
+- [Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving](https://arxiv.org/abs/2407.00079)
+- [LMCache: KV Cache Layer](https://github.com/LMCache/LMCache)
+</FurtherReading>

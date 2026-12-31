@@ -1,0 +1,106 @@
+---
+title: 前缀缓存、RadixAttention 与复用
+summary: 系统提示、few-shot、多轮会话与 Agent 分支会重复相同前缀；前缀缓存通过哈希或基数树复用 KV，把重复 prefill 变成已有缓存查找。
+updated: 2026-12-31
+atoms:
+  - sys.inf.kv
+  - sys.inf.engine
+  - sys.inf.distributed
+  - app.prompt.context
+outcomes:
+  - 解释基于哈希块与 RadixAttention 的匹配、引用计数与淘汰
+  - 估算前缀命中率对 TTFT、吞吐与显存的影响
+  - 分析缓存感知路由为何能决定分布式服务命中率
+---
+
+<Insight>
+前缀缓存复用的是“从第 0 个 token 开始完全一致”的 KV：命中部分的 prefill 计算与 KV 写入可以跳过，但 decode 仍要读取全部历史 KV。所以它主要压 TTFT、省 prefill 算力，不改变 TPOT。实现上，vLLM 用链式块哈希做整块匹配，SGLang 的 RadixAttention 用 token 级前缀树、引用计数与 LRU 淘汰；在分布式部署里，命中率不只取决于缓存大小，还取决于路由是否把相同前缀稳定送到同一张卡。
+</Insight>
+
+## 同一段系统提示，为什么要重算十万次
+
+Aurora 的客服 Agent 每个请求都带一段 4K token 的系统提示与工具定义，后面才是用户问题与检索结果。上线初期每个请求都从头 prefill 这段提示：对 Atlas-8B，4K prefill 的权重矩阵乘约 $2\times8\times10^9\times4096 = 6.55\times10^{13}$ FLOPs，按有效 400 TFLOP/s 约 164 ms；再加上注意力与 KV 写入，这段公共前缀占据了大半个 TTFT。一天十万次请求，等于反复把同一段 512 MiB 的 KV 算了一遍又一遍。
+
+把这段前缀算一次、其余请求复用它的 KV，TTFT 可以从示意性的 600 ms 降到 150 ms，十万次请求省下约 $6.55\times10^{18}$ FLOPs，相当于 4.5 个 GPU 小时的有效 prefill 算力。这就是前缀缓存（prefix caching）要拿走的收益，但它有严格的前提与清楚的边界。
+
+## 两种匹配方式：块哈希链与基数树
+
+**vLLM 的自动前缀缓存**（Automatic Prefix Caching，APC）按块工作。引擎为每个满块计算哈希，键不只看块内 token，还包含父块的哈希：
+
+```python
+def block_hash(parent_hash, block_tokens):
+    # 只缓存满块；块内 token 顺序与取值完全一致才同键
+    return sha256(parent_hash.encode() + b"\0" + tokens_to_bytes(block_tokens)).hexdigest()
+
+def match_prefix(prompt_blocks, cache):
+    h, matched = ROOT, 0
+    for blk in prompt_blocks:
+        h = block_hash(h, blk)
+        if h not in cache:
+            break
+        matched += len(blk)
+    return matched  # 未满块通常不参与缓存与匹配
+```
+
+哈希链保证了“从第 0 个 token 起连续命中”：父块不同，子块哈希就不同。块粒度意味着匹配只能落在整块边界上，共享 40 个 token 而块大小为 16 时，只有前两个块（32 token）能命中。哈希键还会带上 LoRA 适配器等影响 KV 的元数据；多模态请求则要额外纳入图像特征或其哈希，具体字段随引擎版本不同。
+
+**SGLang 的 RadixAttention** 换成 token 级的前缀树（radix tree）。每条序列的 token 前缀对应树上的一条路径，节点保存一段 token 及其 KV 索引；新请求到达时沿树匹配，能匹配到任意 token 位置，比整块匹配更细。节点可被切分：一个节点中间分叉出两条路径时，就在分叉点拆成父子。请求运行时沿路径打上引用计数，淘汰只能发生在引用计数为零的叶子上；SGLang 默认按 LRU 淘汰，官方文档也列出了 LFU、优先级等策略，具体支持随版本而变。SGLang 论文还把“最长共享前缀优先”的缓存感知调度与 RadixAttention 放在一起，用调度顺序提高命中率。
+
+| 维度 | vLLM 自动前缀缓存 | SGLang RadixAttention |
+| --- | --- | --- |
+| 匹配结构 | 块哈希链 | token 级前缀树 |
+| 匹配粒度 | 完整块（常见 16 token） | 任意 token 前缀，节点可切分 |
+| 共享与回收 | 物理块引用计数、写时复制 | 节点引用计数，叶子按策略淘汰 |
+| 淘汰触发 | LRU；父块失效会牵连子块 | 常用 LRU，另有 LFU/优先级等 |
+| 强项 | 实现清晰，与分页块表一致 | 长共享前缀、多轮会话与分支复用 |
+
+## 命中率与收益怎么算
+
+设输入总 token 为 $N_{\text{in}}$、被复用的前缀 token 为 $N_{\text{hit}}$，则 token 命中率 $\rho = N_{\text{hit}} / N_{\text{in}}$。它衡量省下的 prefill 比例，但收益还要乘上前缀长度与复用次数。对 Atlas-8B（128 KiB/token、prefill 按 400 TFLOP/s 有效算力估算）：
+
+| 前缀长度 | KV 占用 | 单次省下的 prefill FLOPs | 单次 prefill 时间 |
+| ---: | ---: | ---: | ---: |
+| 1,024 | 128 MiB | $1.64\times10^{13}$ | 约 41 ms |
+| 4,096 | 512 MiB | $6.55\times10^{13}$ | 约 164 ms |
+| 32,768 | 4 GiB | $5.24\times10^{14}$ | 约 1.3 s |
+
+缓存本身要占显存。50 GiB 的 KV 池最多同时留住 100 份 4K 前缀；如果流量里有 10,000 种不同的系统提示，只能留住最热的 1%。因此要同时看三件事：前缀被复用的频率、命中的 token 数、以及被缓存挤出池子的并发容量。一个 4K 前缀即使命中率很高，若它只被用两次，占着 512 MiB 的机会成本可能高于省下的两次 prefill。
+
+前缀缓存不减少 decode 对历史 KV 的读取。一个 4K 前缀 + 200 token 问题的请求，命中后 decode 每步仍要读 4,296 token 的 KV；前缀缓存能把 TTFT 从 600 ms 压到 150 ms 量级，但 TPOT 基本不变。若业务瓶颈在 TPOT 而不是 TTFT，应先算清楚再决定是否为前缀缓存投入显存。反过来，在 prefill 占比高、共享前缀长的 RAG 与 Agent 负载里，命中率提升带来的吞吐与延迟改善非常直接。命中率还受“前缀是否真的相同”约束：把时间戳、请求 ID、随机采样示例放在提示开头，会让从第 0 个 token 起的匹配当场归零。
+
+## 缓存感知路由：让命中发生在同一张卡
+
+前缀缓存默认驻留在单个引擎实例的显存里。Aurora 有 8 个副本时，按轮询分发会让同一个 4K 前缀在 8 张卡上各算一次、各存一份：热门前缀付出 8 倍显存与启动期重复 prefill，而只出现几次的长尾前缀则被摊到不同副本上，每张卡都从零开始，命中机会被稀释。把相同前缀稳定路由到同一副本（按前缀哈希做亲和，或让路由器维护近似前缀树），热门前缀只需算一次、存一份，长尾前缀也能在固定副本上积累命中；SGLang v0.4 的缓存感知负载均衡器就是这一类做法（厂商博客自报性能，未独立复算）。
+
+代价是负载倾斜：一个被大量请求复用的前缀会把流量集中到同一副本，热点副本排队变长，其他副本空转。工程上通常用“前缀亲和优先、最少负载回退”的组合，设置单副本亲和请求上限，并对极热前缀做多副本复制或切分。缓存感知路由与 KV 缓存大小、淘汰策略是一套联立方程：路由决定命中机会，淘汰决定命中能否兑现，容量决定能留多少前缀。
+
+<Warning title="前缀缓存的四个陷阱">
+1. **缓存键漏掉模型、适配器或模板版本**：同一段 token 在不同权重、LoRA 或聊天模板下 KV 不同；模型更新后必须让旧缓存失效，否则会返回错乱输出。
+2. **按 prompt 文本而非 token 序列匹配**：空白、模板、tokenizer 版本、JSON 键序都会改变 token 序列；文本相同不保证 token 相同。
+3. **把动态内容放在前缀开头**：时间戳、用户 ID、随机示例会让公共部分从某个 token 起分叉，命中率断崖下降。
+4. **只看命中率不看显存代价**：低复用前缀会污染缓存、挤掉并发与更热的前缀；要有准入、淘汰与容量配额。
+</Warning>
+
+前缀缓存让“相同的块”只算一次，但当相同块不够多、或上下文本身太长时，下一个问题是：能不能让每个 token 的 KV 本身少占一些字节？这就要走向量化、稀疏与结构压缩。
+
+<Reflection>
+1. 一段 4K 系统提示被 10 万次请求共用，另加每请求 200 token 的问题。token 命中率是多少？TTFT 与 TPOT 分别会怎么变？
+2. 块大小 16 的块哈希缓存与 token 级基数树，在“共享 40 token 前缀”的场景下各能命中多少？谁更适合多轮会话？
+3. 8 个副本、轮询路由时，一个只出现 8 次的长尾前缀与一个出现 10 万次的热门前缀，各自的命中率与缓存占用有什么不同？前缀亲和对谁帮助最大？
+</Reflection>
+
+<Exercise title="为客服 Agent 设计前缀缓存" level="中级" time="40 分钟">
+Aurora 有 4 个 Atlas-8B 副本，每个 KV 池 50 GiB。流量中 70% 的请求共享同一段 4K 系统提示，20% 共享另外 9 段 2K 提示，10% 是长尾独立提示；平均每请求另有 300 token 非共享输入。
+1. 计算一段 4K 前缀、一段 2K 前缀各占多少 KV；若缓存全部热门前缀，需要多少显存，是否放得下？
+2. 分别估算“轮询路由”和“前缀亲和路由”下的 token 命中率与每副本需保存的前缀副本数；
+3. 设每个请求命中后 TTFT 从 600 ms 降到 150 ms，估算每秒 100 请求时节省的 prefill 算力（FLOPs/s）与需要的 GPU 数量；
+4. 给出淘汰策略与三条监控指标（命中率、缓存占用、热点倾斜各一条）。
+</Exercise>
+
+<FurtherReading>
+- [KV Cache 与自回归解码](topic:sys.inf.kv)：前缀、分页与 KV 复用的基础机制。
+- [分布式推理与分离部署](topic:sys.inf.distributed)：跨副本缓存与路由的系统背景。
+- [Automatic Prefix Caching - vLLM](https://docs.vllm.ai/en/latest/design/prefix_caching.html)
+- [SGLang: Efficient Execution of Structured Language Model Programs](https://arxiv.org/abs/2312.07104)
+- [SGLang v0.4: Cache-Aware Load Balancer](https://lmsys.org/blog/2024-12-04-sglang-v0-4/)
+</FurtherReading>

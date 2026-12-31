@@ -1,0 +1,126 @@
+---
+title: 缓存生命周期、驱逐与隔离
+summary: 缓存条目从创建、引用、空闲到淘汰有完整生命周期；会话固定、前缀 pin、淘汰策略与租户隔离共同决定命中率、内存占用与安全边界。
+updated: 2026-12-31
+atoms:
+  - sys.inf.kvcache
+  - sys.inf.reliability
+  - sys.inf.serving
+  - ev.safe.privacy
+outcomes:
+  - 设计缓存条目的引用计数、状态机与 TTL 策略
+  - 比较 LRU/LFU/成本感知淘汰对命中率与尾延迟的影响
+  - 定义会话清理、租户配额与审计证据
+---
+
+<Insight>
+一块 KV 从被申请到被回收，要经过分配、活跃、共享、可复用、被抢占与淘汰等状态；引用计数保证“正在用的块不会被误回收”，而会话 pin、TTL 与淘汰策略决定“暂时不用的块还能留多久”。两层必须分开设计：前者是正确性，后者是收益。生命周期管不好，显存会被挂起会话与泄漏的引用钉死；租户隔离管不好，共享前缀缓存就成了数据边界上的漏洞。
+</Insight>
+
+## 一只没被回收的会话
+
+Aurora 的多轮 Agent 上线两周后，P99 TTFT 从 0.8 秒涨到 3 秒多，GPU 利用率却没有下降。把 50 GiB KV 池按条目拆开看：25,600 个块里（每块 16 token、2 MiB），38% 处于可复用状态却超过 30 分钟没有被命中，12% 的引用计数大于 0，却找不到对应的运行中请求；还有一次 LoRA 适配器更新后，旧适配器的前缀仍然命中，输出风格开始错乱。三类问题都指向同一个缺口：块的归属、状态与寿命没有被明确管理。
+
+## 生命周期：五个状态与一条引用链
+
+KV 块的状态迁移如下。`refcount` 记录有多少个运行中的逻辑序列引用同一物理块，它是“能否回收”的唯一依据；`pin` 是策略层的保护，让可复用条目暂时不被淘汰，与引用计数不是一回事。
+
+```mermaid
+stateDiagram-v2
+    [*] --> Allocated: prefill 申请物理块
+    Allocated --> Active: 写入完成，被运行序列引用 ref=1
+    Active --> Shared: 前缀命中或并行采样 ref+1
+    Shared --> Active: 写入分叉，写时复制
+    Active --> Cached: 请求结束，ref 归零，进入可复用池
+    Cached --> Active: 再次命中 ref+1
+    Active --> Preempted: 显存不足，被抢占
+    Preempted --> Active: 换入或重算后恢复
+    Preempted --> Evicted: 放弃恢复，释放
+    Cached --> Evicted: 空闲块不足、TTL 到期或租户退出
+    Evicted --> [*]
+```
+
+- **Allocated**：刚申请、正在写入，尚未对外可见；
+- **Active**：被运行中的序列引用，每一步 decode 都可能读取；
+- **Shared**：refcount 大于 1，来自前缀缓存、并行采样与 beam search，写入前必须写时复制；
+- **Cached**：没有活跃引用但内容有效，是淘汰策略真正作用的对象；
+- **Preempted**：因显存压力被换出或待重算，恢复回到 Active，放弃则释放。
+
+释放逻辑最容易漏掉边界条件，伪代码把两条规则写清楚：
+
+```python
+def release(seq):
+    for phys in seq.block_table:
+        blk = pool[phys]
+        blk.refcount -= 1
+        if blk.refcount == 0:
+            cache.mark_cached(phys)      # 仍可能被复用，不立即释放
+    seq.block_table.clear()
+
+def evict_one():
+    phys = cache.lru_leaf()              # 仅选 refcount == 0 且无子块的条目
+    cache.remove(phys)
+    pool.free(phys)
+```
+
+取消信号必须从网关一路传到调度器，请求被取消或断开后才触发 `release`。若只依赖 HTTP 超时，客户端早已断开而调度器还在生成；若释放逻辑漏掉 COW 新块或共享块，引用计数就永远归不了零。
+
+## 会话、pin 与 TTL
+
+多轮会话里上一轮历史就是下一轮前缀，留在 `Cached` 可直接命中；但用户思考的几十秒到几分钟里，这些块一直占着内存。**会话感知缓存**（如 SGLang 的 session-aware radix cache 文档所述）用 session 标识管理这类前缀，并支持带 TTL 的固定（pin）：保护期内不被普通淘汰挤走，超时或会话结束后解除。
+
+pin 的代价可以算出来。8K 会话的 Atlas-8B KV 是 1 GiB，也就是 512 个 2 MiB 的块；若给会话保留 10 GiB 的 pin 预算，最多同时保护 10 条 8K 会话。30% 的并发会话处于轮间空闲时，100 条活跃会话里就有 30 条想被保护，10 GiB 只够三分之一。TTL 太短（比如 30 秒）会让常在 1–2 分钟后回来的用户反复重算 8K prefill（单卡约 328 ms），表现为 TTFT 尖刺；TTL 太长则把内存钉在不再回来的会话上。TTL 应按轮间隔分布来选，例如覆盖 P75–P90，同时给 pin 设总量上限。
+
+## 淘汰策略：LRU、LFU 与成本感知
+
+淘汰策略决定 `Cached` 状态里哪些条目先走。LRU 只看最近访问时间：一次性长 prompt 的“扫描”会冲刷真正热门的前缀；LFU 按频次保护热点，却可能守着过时的热门条目。成本感知策略用“复用概率 × 省下的重算时间 ÷ 占用字节”打分，优先淘汰低分条目。
+
+对 Atlas-8B，按 400 TFLOP/s 有效算力，每 token prefill 约 40 µs，一个 16 token 的块命中一次约省 0.64 ms。前缀树也给出天然顺序：根附近的前缀共享多，叶子往往只属于一条序列，从叶子开始淘汰更安全。
+
+| 策略 | 依据 | 优点 | 风险与不适用 |
+| --- | --- | --- | --- |
+| LRU | 最近使用时间 | 简单、贴合新近性 | 扫描污染；长期热点被冲掉 |
+| LFU | 历史访问频次 | 保护高频前缀 | 热度僵化，过时条目难淘汰 |
+| 成本感知 | 复用概率 × 重算代价 / 字节 | 直接优化省下的时间 | 需要估计复用概率，依赖负载模型 |
+| TTL / 会话 pin | 时间与归属 | 保护进行中的多轮会话 | TTL 过长钉住内存，过短反复重算 |
+
+[SGLang 的 radix eviction 文档](https://docs.sglang.io/docs/advanced_features/radix_eviction_policy)除 LRU 外也列出了 LFU 与优先级策略；不同引擎与版本可选项不同，但原则一致：淘汰要同时看引用计数（正确性）、访问模式（收益）与 TTL（时效）。
+
+## 隔离：租户命名空间、配额与清理
+
+缓存键与命名空间必须包含租户身份。默认禁止跨租户复用前缀；确需共享的公共提示应经平台审核后放入独立命名空间，不能因 token 相同就自动命中。缓存键还要带上模型版本、LoRA 适配器、tokenizer/模板与 KV 精度，模型或适配器更新时切换 epoch、批量失效旧条目，避免旧 KV 被新权重误用。
+
+配额要分三层：租户最多占用多少缓存块、最多 pin 多少块、单会话最多保留多久。Aurora 的池子 25,600 块，若给某租户 20% 配额即 5,120 块，超限时只能淘汰该租户自己的 `Cached` 条目，不能挤占别人；租户退出或会话删除时要能列出并清除其全部条目，审计日志记录键、租户、创建/命中/淘汰时间与原因。
+
+共享前缀缓存还有安全边界。命中与未命中的时延差、缓存条目的长度与生命周期，都可能暴露其他租户是否使用过某个前缀；2026 年关于 CPU-GPU KV 管理导致提示泄露的研究说明，换出路径也会留下痕迹。高风险场景（机密推理、多租户 SaaS）要么彻底关闭跨租户共享，要么在独立分区、加密与访问审计之上再做共享，并把这些假设写进威胁模型。
+
+<Warning title="生命周期与隔离的四个坑">
+1. **全局 LRU 让热点租户为所欲为**：没有租户配额时，一个高频租户会挤掉其他租户的缓存；长期 pin 的租户会占住显存，最终全站 TTFT 上升。
+2. **pin 没有解除路径**：会话结束、客户端断开、超时都要解除 pin 并触发 `release`；只 pin 不解除，块永远停在 `Cached`。
+3. **引用计数泄漏**：COW 新块、并行采样分支、取消信号丢失都会让 refcount 无法归零；要把 refcount 与运行中序列数定期对账。
+4. **租户退出不清数据**：块释放时 GPU 内存不会自动清零，残留的 KV 可能被后续请求读到；退出、删除与迁移都要有清理与审计记录。
+</Warning>
+
+KV 的容量、分页、复用、压缩、分层与生命周期在此合拢：它是一份有成本、有归属、会失效的缓存。下一步是请求如何进出批次并与这些块协同，见下一篇连续批处理与迭代级调度。
+
+<Reflection>
+1. 一个块进入 `Cached` 后，refcount 为 0、pin 为真。此时它能否被淘汰？把“正确性”和“策略”分开后，你会怎样定义可淘汰条件？
+2. 多轮会话的轮间隔 P50 是 20 秒、P90 是 3 分钟。TTL 取多少合适？如何用显存上限反推每条会话的 pin 预算？
+3. 如果必须跨租户共享一段公开 system prompt，你会增加哪些隔离与审计措施，才能接受这个设计？
+</Reflection>
+
+<Exercise title="为多轮 Agent 设计 KV 缓存生命周期" level="高级" time="45 分钟">
+Atlas-8B，单副本 HBM KV 池 50 GiB，块大小 16 token（每块 2 MiB），并发 100 条请求，其中 30% 是多轮会话、平均 6 轮、轮间隔 P90 为 2 分钟；8K 会话 KV 为 1 GiB。
+1. 计算池内总块数；若把 10% 池容量用于会话 pin，最多保护多少条 8K 会话，能覆盖多大比例的轮间空闲？
+2. 画出块的生命周期状态图，标出 refcount、pin 与 TTL 在每条边上的变化；
+3. 设计租户配额（缓存容量、pin 容量、单会话 TTL）与淘汰策略，估算在 3 个租户、热点不均时的命中率变化；
+4. 列出 5 条审计字段与 2 条告警规则，并说明你会怎样验证租户退出后没有残留 KV。
+</Exercise>
+
+<FurtherReading>
+- [KV Cache 压缩、分层与生命周期](topic:sys.inf.kvcache)：压缩与分层背景下的条目管理。
+- [可靠性、容错与多租户](topic:sys.inf.reliability)：故障、更新、过载与隔离的系统视角。
+- [隐私、记忆与数据保护](topic:ev.safe.privacy)：缓存与推断路径上的隐私风险。
+- [Session-Aware Radix Cache - SGLang](https://docs.sglang.io/docs/advanced_features/session_radix_cache)
+- [Your Cache Leaves a Trail: Prompt Leakage through CPU-GPU KV-Cache Management](https://arxiv.org/abs/2612.27785)
+</FurtherReading>
