@@ -109,6 +109,14 @@ const CONFIG = {
     report: 'output/guide-report-rag.json',
     coverage: 'docs/careers/rag-search-engineer/guide-coverage.md',
   },
+  'eval-safety-engineer': {
+    title: 'AI 评估与安全工程师',
+    model: 'src/data/careers/eval-safety-model.json',
+    interviewDir: 'src/data/careers/eval-safety-interview',
+    frontier: 'src/data/careers/eval-safety-frontier.json',
+    report: 'output/guide-report-eval-safety.json',
+    coverage: 'docs/careers/eval-safety-engineer/guide-coverage.md',
+  },
 }
 
 const argv = process.argv.slice(2)

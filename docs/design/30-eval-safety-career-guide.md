@@ -86,3 +86,13 @@
 
 - 根目录 `README.md` 更新为十三份指南、1,048 个知识单元、1,666 条来源；`docs/design/18-career-guide.md` 增加第十三份指南入口。
 - `docs/careers/eval-safety-engineer/` 保留执行计划、任务清单、调研日志、缺口审计、覆盖清单、验收记录与最终报告；`output/` 下的岗位抓取与校验报告不入库。
+
+## 岗位指南（Guide）正文（2026-12-31 增补）
+
+在职业指南参考层之上，新增面向连续阅读的岗位技术书 `/guides/eval-safety-engineer/`：10 篇 / 24 章 / 100 页，复用通用 Guide 系统（`books.json`、`GuideShell`、`EstimateMinutes`、原子解析、进度与搜索），不新增岗位专属页面或组件。
+
+- 课程设计：`docs/careers/eval-safety-engineer/guide-plan.md`（逆向教学设计、八层能力、先修与三条路线）、`guide-brief.md`（统一表达约定、Halcyon AI / Aegis 贯穿案例与一致数字）、`guide-spec.json`（100 页逐页摘要、atoms、outcomes 与写作要点）。
+- 贯穿案例：Halcyon AI（Halcyon-2 / Halcyon-2V / Halcyon-Agent）、产品 Halo Chat / Halo Desk / Halo Dev、平台 Aegis（12,000 题、14 切片、36 类风险、3 裁判 × 3 次重复、5% 抽检、200 查询攻击预算）、租户 Cedar Bank / Atlas Airlines / Orbit Retail、外审 Vantage Assurance、发布评审 RRB。
+- 覆盖：55/55 能力、64/64 职业主题、36/36 面试题、10/10 前沿（按页面 atoms 映射）；每页 1 个 Insight、≥3 个 H2、Warning/Compare、Reflection、Exercise、FurtherReading。
+- 集成：`src/data/guides/books.json` 第 13 本书；`scripts/guide-report.mjs --role eval-safety-engineer`；`npm run guide:report:eval-safety` 与 `guide:lint:eval-safety`；`public/guides/eval-safety-map.svg`；`tests/guides.test.mjs` 与 `tests/browser.mjs` 的 13 本书与 100 页读数断言。
+- 验收报告：`docs/careers/eval-safety-engineer/guide-final-report.md` 与 `guide-coverage.md`（脚本生成）。

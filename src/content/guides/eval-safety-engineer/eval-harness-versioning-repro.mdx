@@ -1,0 +1,117 @@
+---
+title: 评测 harness、版本化与可复现配置
+summary: 一个评估结果的可信度，一半在运行之前就决定了：模型版本、提示、解码参数、题集哈希、评分器版本、重试与分母，任何一项没冻结，结果就不可复现。
+updated: 2026-12-31
+atoms:
+  - ev.eval.theory.repro
+  - ev.res.repro.config
+  - ev.res.repro.tracking
+  - app.product.eval.gates
+outcomes:
+  - 列出评测 manifest 的 12 个必备字段
+  - 设计一套评测运行、缓存、重试与分母的审计规则
+  - 诊断两个“同名基准”分数不可比的原因
+---
+
+<Insight>
+评测 harness 不是“把题跑一遍的脚本”，而是**把一次测量变成可复现实验的契约**：题目、提示、模型、采样、评分器、分母与代码版本，任何一项没写进 manifest，结果就不可复现、不可审计，也无法在争议时自证。
+</Insight>
+
+## harness 的七个组成部分
+
+| 组件 | 做什么 | 冻结什么 |
+| --- | --- | --- |
+| 任务加载 | 读题集、切分、过滤 | 题集版本、哈希、排除规则 |
+| 提示模板 | 把题渲染成输入 | 模板文本、few-shot 示例、system prompt |
+| 模型适配 | 调 API 或本地推理 | 模型名、检查点、tokenizer、推理参数 |
+| 采样与重试 | 多次采样、超时重试 | 温度、seed、重试次数、失败处理 |
+| 评分器 | 规则/裁判/人评 | 评分代码版本、裁判提示版本 |
+| 聚合与报告 | 计算指标与区间 | 分母、聚合方式、切片权重 |
+| 运行台账 | 记录一次运行 | manifest、输入输出、成本、时间 |
+
+这七件里任何一件“默认用了最新版”，就等于没有冻结。Inspect、lm-evaluation-harness 与 HELM 的实践都把配置、日志与任务定义当作一等公民，而不是藏在脚本参数里。
+
+## manifest 的 12 个必备字段
+
+| # | 字段 | 为什么必备 | 示例 |
+| ---: | --- | --- | --- |
+| 1 | 题集版本与哈希 | 证明跑的是哪批题 | `aegis-core@v2.3`、`sha256:9f2c…` |
+| 2 | 模型与检查点 | 区分同名不同权重 | `halcyon-2@2026-11-18` |
+| 3 | tokenizer 与上下文设置 | 影响 token 与截断 | `128k`、截断策略 |
+| 4 | 推理参数 | 温度、top_p、max_tokens、seed | `T=0.7, n=3` |
+| 5 | 提示模板与哈希 | 换提示可差几分 | `tmpl-safety-v4` |
+| 6 | few-shot 与 system prompt | 少样本数与系统提示 | `k=0`、`sys-safety-3` |
+| 7 | 评分器与裁判版本 | 评分规则会变 | `judge-j3@v2`、`rubric-v5` |
+| 8 | 重试/超时/并发策略 | 改变分母与方差 | 重试 2 次、超时 60 s |
+| 9 | 分母与排除规则 | 决定失败算不算错 | “超时计失败、不排除” |
+| 10 | 聚合与切片 | 决定结论口径 | micro + 14 切片 |
+| 11 | 代码与镜像 | 复现运行环境 | `git commit`、镜像 digest |
+| 12 | 时间、成本与操作者 | 审计与追责 | 起止时间、token 数、运行 ID |
+
+```yaml
+run_id: aegis-2026-12-14-001
+task_set: { name: aegis-core, version: v2.3, sha256: "9f2c..." }
+model: { name: halcyon-2, checkpoint: "2026-11-18", tokenizer: "hal-128k" }
+inference: { temperature: 0.7, top_p: 0.95, max_tokens: 2048, seed: 42, n_samples: 3 }
+prompt: { template: tmpl-safety-v4, sha256: "c41e...", few_shot: 0, system: sys-safety-3 }
+scorer: { name: rule+judge, version: v5, judge_model: judge-j3@v2, judge_prompt: judge-v7 }
+run_policy: { concurrency: 32, retries: 2, timeout_s: 60, on_timeout: fail, denominator: all_items }
+aggregation: { micro: true, slices: 14, weights: equal }
+code: { commit: "7ab1c2d", image: "registry/aegis-runner@sha256:..." }
+window: { started_at: "2026-12-14T09:00:00Z", finished_at: "2026-12-14T11:20:00Z" }
+```
+
+## 重试、分母与缓存：三个悄悄改结论的坑
+
+**失败算不算错？** 假设 1,000 道题里 40 道超时，其余 960 道中 800 道正确。若“超时计失败”，通过率是 $800/1000=80.0\%$；若“排除超时”，是 $800/960=83.3\%$。两种口径差 3.3 个百分点，足以改变排名。门禁必须事先规定口径，并在 manifest 中记录。
+
+**重试会不会改变能力估计？** 若 40 道超时题重试后答对 25 道，并且把重试成功计入，通过率变成 $825/1000=82.5\%$；这提升的是“重试策略”，不是“首答能力”。要分开报告 first-pass 与 with-retry 两个指标。
+
+**缓存键漏了配置。** 如果缓存键只有“题 ID + 模型名”，换了提示模板或温度后仍会命中旧结果，分数会莫名其妙地“稳定”。缓存键必须包含题集哈希、提示哈希、模型检查点、推理参数与评分器版本的组合。
+
+## 确定性、种子与批处理
+
+即使配置相同，LLM 评测也未必完全确定：API 服务端的批处理、浮点归约顺序、采样实现、KV 缓存与路由到不同硬件都可能带来差异。工程上能做的是：固定 seed 并记录；对同一配置至少重复运行 2–3 次报告运行间方差；把 `temperature=0` 当作“低方差”而非“确定”；在 manifest 中记录服务端返回的模型版本与请求 ID，便于事后核对。若两次运行差 1 个点而运行间方差未知，就无法判断这是模型变化还是服务波动。
+
+## 同名基准为什么会差 4 分
+
+| 可能原因 | 检查项 | 典型影响 |
+| --- | --- | --- |
+| 题集版本不同 | 哈希与题数 | 1–5 个点 |
+| 提示/few-shot 不同 | 模板哈希、示例数 | 1–4 个点 |
+| 解码参数不同 | 温度、max_tokens、截断 | 0.5–3 个点 |
+| 评分器或裁判版本 | 评分脚本、裁判提示 | 1–5 个点 |
+| 超时/重试/分母 | 排除规则、失败计数 | 1–4 个点 |
+| 样本量/切片不同 | 是否全量、权重 | 0.5–2 个点 |
+
+遇到两份“同名基准”报告，先把这六行逐项对齐；对不齐之前，不要讨论模型谁更强。
+
+<Warning title="三个把 harness 用成黑箱的误区">
+1. **“框架跑通=评估完成。”** 框架只保证流程能跑，不保证口径、分母与版本被记录。
+2. **静默丢弃失败样本。** 失败样本往往集中在长题、难题与异常输入，丢掉它们会让分数虚高。
+3. **不检查确定性。** 同一配置跑两次差 1 个点，可能是温度、批处理或服务端非确定性；要记录 seed 并做重复运行。
+</Warning>
+
+Manifest 写清楚只是第一步，把 harness 真正搭起来还需要代码。下一篇给出一个 150 行左右的最小实现，把加载、渲染、运行、评分、区间与 manifest 串成一条可复现的基线。
+
+<Reflection>
+1. 你上次报告的分数，能否从 manifest 还原出题集、提示、评分器与分母？缺了哪几项？
+2. 如果两份报告差 4 分，你会按本页表格的哪三行先查？
+3. 你的团队对“超时算错还是排除”有明文规定吗？没有的话，谁该来定？
+</Reflection>
+
+<Exercise title="写一份可复现 manifest" level="中级" time="40 分钟">
+为一次你熟悉的小评测（至少 50 题）写出完整 manifest：
+1. 补齐 12 个字段，尤其是题集哈希、提示哈希、评分器版本与分母规则；
+2. 设计一段缓存键字符串，说明它包含哪些字段；
+3. 假设 20 道题超时，算出“计失败/排除/重试成功”三种口径的通过率差异；
+4. 写三条门禁规则，规定什么情况下该次运行不可用于发布。
+</Exercise>
+
+<FurtherReading>
+- [评测工程、版本化与可复现性](unit:ev.eval.theory.repro)：manifest 与复现的原子说明。
+- [配置、版本控制与数据快照](unit:ev.res.repro.config)：版本化配置。
+- [实验追踪、运行台账与超参搜索](unit:ev.res.repro.tracking)：运行记录与追踪。
+- [Inspect: Framework for Large Language Model Evaluations](https://inspect.aisi.org.uk/)
+- [lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness)
+</FurtherReading>

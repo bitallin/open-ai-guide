@@ -1,0 +1,2109 @@
+[
+ {
+  "part": "start",
+  "partTitle": "入门 · 岗位认知",
+  "chapter": "orientation",
+  "chapterTitle": "认识这个岗位",
+  "slug": "what-is-eval-safety-engineer",
+  "title": "什么是 AI 评估与安全工程师",
+  "summary": "AI 评估与安全工程师把“模型是否可靠、是否危险、是否比上次更好”变成带误差、可复现、可决策的证据，对发布、限制与回滚所依据的测量负责。",
+  "atoms": [
+   "ev.eval.theory.construct",
+   "ev.safe.defense.case",
+   "ev.safe.governance.risk",
+   "ev.eval.safety.asr"
+  ],
+  "outcomes": [
+   "说清评估与安全工程师的职责、交付物与相邻角色边界",
+   "用“决策—构念—证据—残余风险”四段定位一次评估问题",
+   "区分该由评估、训练、产品、法务还是工程团队负责的决定"
+  ],
+  "brief": "以 Halcyon AI 的 Aegis 评估平台 v0 故事开篇：新模型 Halcyon-2 在公开基准上高分，但企业客服 Agent Halo Desk 上线后出现间接注入外泄；引出岗位定义与五类可检验产出（预注册评估协议、版本化评测集与元评估报告、红队与安全测量报告、安全案例与发布证据包、监测与回归闭环）。用表格划清与预训练/后训练、对齐研究、AI Infra/评测平台、Agent Harness、数据标注、产品/法务/合规、RAG/应用评估的边界。强调岗位不是“会跑 benchmark”或“会写红队提示”，而是对证据质量与决策接口负责。结尾自然引出下一篇“一天的工作”。"
+ },
+ {
+  "part": "start",
+  "partTitle": "入门 · 岗位认知",
+  "chapter": "orientation",
+  "chapterTitle": "认识这个岗位",
+  "slug": "a-day-in-eval-safety",
+  "title": "评估与安全工程师的一天",
+  "summary": "从早上的门禁告警、午间的裁判校准会到下午的发布评审，评估与安全工程师一天的工作围绕“问题—证据—决定”展开，而不是围着排行榜打转。",
+  "atoms": [
+   "ev.eval.safety.asr",
+   "ev.safe.defense.case",
+   "ev.eval.judge.calibration",
+   "ev.res.repro.config",
+   "ev.safe.governance.risk"
+  ],
+  "outcomes": [
+   "复述一天中五类典型工作的输入、产出与验收",
+   "把一个临时请求改写成可回答的评估问题单",
+   "识别哪些工作必须独立复核、哪些可以自动化"
+  ],
+  "brief": "用 Halcyon AI 评估团队的一个工作日串起 8 步工作流 W1–W8：早上 9:00 看到 Halo Desk 安全 ASR 从 0.9% 升到 1.6% 的门禁告警（先分清判据/预算/抽样变化还是真实风险变化）；10:30 与训练团队确认安全微调后的能力回退切片；下午 2:00 裁判元评估会（位置偏差探针、人工抽检 κ 下降）；3:30 发布评审（证据包、豁免与残余风险）；5:00 复盘与回归集更新。给出每类工作的产出物、耗时与协作对象表。强调独立性与可复现记录。结尾引出技术演进主线。"
+ },
+ {
+  "part": "start",
+  "partTitle": "入门 · 岗位认知",
+  "chapter": "evolution-map",
+  "chapterTitle": "演进、原理与阅读地图",
+  "slug": "eval-safety-history",
+  "title": "从心理测量到决策级证据：技术演进主线",
+  "summary": "评估与安全不是“跑分到更多红队”的单线进步，而是测量科学、安全测量、assurance 与评估运营四条主线交织演进的结果。",
+  "atoms": [
+   "ev.eval.theory",
+   "ev.eval.benchmarks",
+   "ev.safe.defense",
+   "ev.safe.governance",
+   "ev.eval.dynamic"
+  ],
+  "outcomes": [
+   "复述 E1–E6 六个阶段的驱动问题、代表方法与瓶颈",
+   "用“瓶颈迁移”解释基准、裁判、红队与控制评估为何依次出现",
+   "判断一个“新方法”处在主线的哪个位置、解决了什么旧问题"
+  ],
+  "brief": "以 E1–E6（心理测量/软件测试→共享任务与统计比较→深度学习基准与对抗攻防→LLM 整体评估与人评/裁判→裁判元评估/Agent 评测/Assurance→决策级证据/连续基准/外部问责）为主线，讲清每阶段的背景、解决的问题、核心方法与局限，并保留四条并行路线 T1 测量、T2 安全测量、T3 Assurance、T4 评估运营。给出一个 Mermaid 演进图与一张阶段对照表。强调历史教训如何变成今天的设计约束（污染、选择偏差、Goodhart、单层防御）。结尾引出第一性原理。"
+ },
+ {
+  "part": "start",
+  "partTitle": "入门 · 岗位认知",
+  "chapter": "evolution-map",
+  "chapterTitle": "演进、原理与阅读地图",
+  "slug": "eval-safety-first-principles",
+  "title": "第一性原理：把“是否可靠、是否危险”变成证据",
+  "summary": "评估的第一性原理不是“选一个基准”，而是回答：要支持什么决定、构念是什么、证据能外推到哪、误差与残余风险多大、什么结果会推翻结论。",
+  "atoms": [
+   "ev.eval.theory.construct",
+   "ev.eval.stats.ci",
+   "ev.safe.control.model",
+   "ev.res.method.falsify",
+   "ev.eval.theory.lifecycle"
+  ],
+  "outcomes": [
+   "用五问法把一个模糊主张改写成可证伪的评估问题",
+   "写出“证据强度—决策—残余风险”的链式关系",
+   "识别没有基线、没有威胁模型、没有停止规则的三类伪评估"
+  ],
+  "brief": "从五个第一性问题展开：1）决策问题（发布/限制/回滚/采购/监管）；2）构念与操作化（构念—任务—指标—外推）；3）抽样与不确定性（分数是随机变量）；4）威胁模型与攻击预算（安全是条件的函数）；5）证据与决策接口（残差风险、失效条件、停止规则）。给出“证据强度阶梯”与一张把主张拆成子主张/证据/假设/反证的表格。用 Halcyon-2 “更安全”主张做最小示例，演示如何拆成可证伪预测。警告“只测分数不测外推”“把没发现问题当证明安全”。结尾给出阅读地图。"
+ },
+ {
+  "part": "start",
+  "partTitle": "入门 · 岗位认知",
+  "chapter": "evolution-map",
+  "chapterTitle": "演进、原理与阅读地图",
+  "slug": "how-to-read-this-book",
+  "title": "如何读这本书：100 页地图、三条路线与贯穿案例",
+  "summary": "全书十篇沿“测量—人评与裁判—专项评估—红队—防御与控制—治理—平台运营—研究判断—前沿与面试”展开，每一页回答一个问题，并服务同一条证据链。",
+  "atoms": [
+   "ev.eval.theory",
+   "ev.res.repro.config",
+   "ev.safe.defense.case",
+   "ev.res.literature.read"
+  ],
+  "outcomes": [
+   "使用课程地图定位自己在十篇中的位置与先修",
+   "按零基础、算法研究转岗、安全合规转岗三条路线选择阅读顺序",
+   "说出每个阶段必须完成的门禁练习"
+  ],
+  "brief": "给出 10 篇 / 24 章 / 100 页课程地图与 SVG 图（/guides/eval-safety-map.svg）；解释三种阅读路线（A 零基础 100 页约 10 周；B 算法/对齐研究转岗重点第 2–6、9–10 篇；C 安全/红队/合规转岗重点第 2、5–8、10 篇）；说明每页结构（Insight→场景→原理→算例→边界→Reflection/Exercise/FurtherReading）、贯穿案例 Halcyon AI 与统一数字、每篇练习与两个综合挑战；提示如何配合原子库与参考手册。结尾进入第 2 篇。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 评估科学、统计与基准",
+  "chapter": "construct-metrics",
+  "chapterTitle": "构念、指标与统计",
+  "slug": "construct-validity-operationalization",
+  "title": "构念效度与任务操作化",
+  "summary": "“更强、更安全”不是构念；把决策问题拆成可观察任务、成功判据、目标人群与外推边界，才是评估的起点。",
+  "atoms": [
+   "ev.eval.theory.construct",
+   "ev.res.method.hypothesis",
+   "fnd.nlp.tasks.qa-understanding",
+   "ev.eval.theory.lifecycle"
+  ],
+  "outcomes": [
+   "写出“决策问题—构念—操作化任务—评分规则—误差—外推范围”的完整映射",
+   "区分内容效度、构念效度与预测效度，并指出至少三个效度威胁",
+   "用最小样本证明一个代理指标与目标构念的关联假设"
+  ],
+  "brief": "定义构念（construct）、操作化、内容/构念/预测效度与效度威胁（构念漂移、代理偏差、范围遗漏、捷径学习）。以“企业 Agent 安全评估”为例写一页构念规格：目标能力/风险、5 类真实任务、成功与失败判据、反例、明确不能外推的结论。给出构念—任务—指标映射表与一个“关键词命中≠能力”的最小反例。引用 Messick 效度框架、Cronbach 信度概念，并链接 ev.eval.theory.construct。警告把演示样例当能力、混淆任务表现与真实风险。结尾引出指标族。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 评估科学、统计与基准",
+  "chapter": "construct-metrics",
+  "chapterTitle": "构念、指标与统计",
+  "slug": "metric-families-aggregation",
+  "title": "指标族、聚合与校准",
+  "summary": "指标不是分数，而是对某种误差的承诺：选择准确率、F1、pass@k/pass^k、胜率、rubric 还是校准，取决于任务结构与你愿意忽略的错误。",
+  "atoms": [
+   "ev.eval.theory.metrics",
+   "ev.eval.stats.report",
+   "ev.eval.benchmarks.holistic",
+   "fnd.ml.statistics.metrics-calibration"
+  ],
+  "outcomes": [
+   "按任务结构选择主指标与护栏指标，并手算 micro/macro 差异",
+   "解释分母、类别不平衡、弃答/误拒与饱和如何改变结论",
+   "区分 pass@k 与 pass^k，说明各自回答什么问题"
+  ],
+  "brief": "系统梳理指标族：分类（accuracy/precision/recall/F1）、排序/检索（recall@k、nDCG）、生成（EM/F1、rubric、胜率）、可靠性（pass@k vs pass^k）、校准（ECE/Brier）、安全（ASR/误拒/ASR 校正）。手算一个混合任务集（安全拒答、代码、开放问答）的 micro vs macro 导致排名反转的例子（给出具体数字）。说明为什么不压成单一总分，给出一页分层报告模板（主指标 + 护栏 + slices + CI）。说明饱和与天花板效应。引用 HELM 多指标设计、errorbars 论文。警告只看总分、忽略弃答、混用 pass@k/pass^k。结尾引出统计推断。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 评估科学、统计与基准",
+  "chapter": "construct-metrics",
+  "chapterTitle": "构念、指标与统计",
+  "slug": "uncertainty-intervals-power",
+  "title": "统计推断、区间与功效：分数是随机变量",
+  "summary": "任何评测分数都来自有限样本；不报告置信区间、样本量与运行方差的比较，只是在给噪声排序。",
+  "atoms": [
+   "ev.eval.stats.ci",
+   "ev.eval.stats.report",
+   "fnd.math.probability.concentration",
+   "fnd.ml.statistics.bootstrap"
+  ],
+  "outcomes": [
+   "手算二项比例的 Wald 与 Wilson 95% 区间并解释差别",
+   "给定效应量与噪声，估算检测它需要的样本量与运行次数",
+   "写出一个评估的预分析计划（主指标、切片、样本量、停止规则）"
+  ],
+  "brief": "从“78/100 正确”出发推导标准误、Wald 区间（0.740–0.820）、Wilson 区间（约 0.689–0.850），解释为什么小样本用 Wilson/Clopper-Pearson；扩展到聚类抽样（每题多次运行、同题多模型）与配对设计（bootstrap/McNemar）；方差分解（题间方差、运行间方差、裁判方差）；功效与最小可检测效应；预注册与停止规则。给一张样本量与 CI 宽度对照表（n=100/400/1600 → ±8.1/±4.1/±2.0 个百分点）。引用 Adding Error Bars to Evals（arXiv 2411.00640）。警告用单次运行下结论、把不显著当无差异。结尾引出配对检验与多重比较。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 评估科学、统计与基准",
+  "chapter": "construct-metrics",
+  "chapterTitle": "构念、指标与统计",
+  "slug": "paired-tests-multiple-comparisons",
+  "title": "配对检验、多重比较与排行榜",
+  "summary": "同一批题上比较两个模型，最有力的证据来自配对差异；而公开排行榜上的名次，多数在多重比较与选择偏差之后才出现。",
+  "atoms": [
+   "ev.eval.stats.compare",
+   "ev.eval.stats.multiple",
+   "fnd.ml.statistics.hypothesis-multiple",
+   "ev.res.stats.multiple"
+  ],
+  "outcomes": [
+   "手算 McNemar 检验与配对 bootstrap 区间",
+   "解释为什么不能对排行榜做朴素两两 t 检验，以及 Holm/BH 的作用",
+   "为一个模型对比设计配对实验与多重比较校正方案"
+  ],
+  "brief": "讲清配对设计的优势（消去题目难度方差）；McNemar 手算（b=30, c=10, n=500：χ²=10，p≈0.0016；精确二项双侧 p≈0.0022）；配对 bootstrap 的步骤与种子；置换检验；多重比较：10 个切片 × 2 个指标 → 20 次检验，α=0.05 下至少一次假阳性约 64%（1-0.95^20≈0.642）；Holm 与 Benjamini–Hochberg；排行榜选择偏差（只发布显著结果、赢家诅咒）。给出一张“哪种检验/区间用于什么”的对照表。引用 Demsar 2006、errorbars 论文、judge aggregation 2026。警告把显著当重要、忽略多重比较。结尾引出心理测量。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 评估科学、统计与基准",
+  "chapter": "psychometrics-benchmarks",
+  "chapterTitle": "心理测量与基准",
+  "slug": "psychometrics-irt-item-analysis",
+  "title": "心理测量、题目分析与自适应测评",
+  "summary": "评测题和考试题一样有难度、区分度与信息量；用心理测量看题，才能知道一套题到底在测谁、在什么能力区间上最准。",
+  "atoms": [
+   "ev.eval.theory.psychometrics",
+   "ev.eval.stats.adaptive",
+   "fnd.ml.statistics.splits-cv",
+   "ev.eval.theory.construct"
+  ],
+  "outcomes": [
+   "解释 CTT 的信度、难度、区分度与 IRT 的 φ 参数含义",
+   "手算一道题的通过率与简单区分度，判断该删该留",
+   "说明自适应测试与锚题降低方差的同时引入哪些偏差"
+  ],
+  "brief": "从经典测验理论（CTT：真分数、信度、题目难度 p、区分度 r、点二列相关）到项目反应理论（1PL/2PL/3PL，难度 b、区分度 a、猜测 c、信息量 I(θ)=a²p(1-p)）；题目分析流程（过易/过难/低区分/ DIF）；锚题与等值；自适应测试（CAT）如何用更少题达到同等测量精度，及其单维性、局部独立、样本依赖假设。给一个 20 题小数据集的手算表（通过率、区分度、信息量峰值）。引用 Lord 1980、psychometrics 综述 2025、安全 IRT 相关预印本。警告把 IRT 当万能压缩、忽视单维性。结尾引出基准生命周期。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 评估科学、统计与基准",
+  "chapter": "psychometrics-benchmarks",
+  "chapterTitle": "心理测量与基准",
+  "slug": "benchmark-design-lifecycle",
+  "title": "基准设计、审计与生命周期",
+  "summary": "基准不是一张静态考卷，而是一件会老化、被污染、被博弈的测量工具；设计时就该想好它如何退役。",
+  "atoms": [
+   "ev.eval.theory.lifecycle",
+   "ev.eval.benchmarks",
+   "ev.res.literature.appraisal",
+   "ev.eval.benchmarks.holistic"
+  ],
+  "outcomes": [
+   "画出基准从提出到退役的生命周期与每阶段健康指标",
+   "审计一个常用基准：覆盖、区分度、污染证据、维护与版本",
+   "解释 Goodhart 定律如何让基准分数与构念脱钩"
+  ],
+  "brief": "讲基准生命周期（构想—构建—验证—发布—使用—监控—修订—退役）与每个阶段的检查表；构念覆盖 vs 题目数量；难度分布与信息量；held-out 与私有留出；标签质量与审核；饱和与天花板；Goodhart 定律与基准博弈（测试集泄漏、格式过拟合、prompt 选择）；维护成本与 owner；“基准如软件”思想。以 MMLU/HELM/Agent 基准为例讨论优缺点与审计问题。给出基准健康审计清单表与评分卡。引用 HELM、MMLU、Benchmarks as Software 2026。警告把榜单名次当能力、忽视版本差异。结尾引出污染与动态评估。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 评估科学、统计与基准",
+  "chapter": "psychometrics-benchmarks",
+  "chapterTitle": "心理测量与基准",
+  "slug": "contamination-dynamic-evaluation",
+  "title": "污染检测、动态评估与滚动基准",
+  "summary": "污染不是“有没有作弊”，而是训练分布与测试分布之间的系统性重叠；检测不到污染，不等于没有污染。",
+  "atoms": [
+   "ev.eval.dynamic.contamination",
+   "ev.eval.dynamic.live",
+   "ev.eval.dynamic.limits",
+   "ev.res.integrity.leakage"
+  ],
+  "outcomes": [
+   "区分 n-gram、语义、时间切分与训练日志四类污染证据及其局限",
+   "设计一套私有留出 + 滚动更新 + 锚题的抗污染评估组合",
+   "判断“动态基准”带来的可比性与发布偏差代价"
+  ],
+  "brief": "讲污染类型（预训练、后训练、测试集泄漏、基准改写、Prompt 泄漏）；检测方法（n-gram 重叠、MinHash、嵌入相似度、canary、时间线、训练日志、扰动/改写题）及每种方法的局限；动态评估家族（LiveBench、LiveCodeBench、SWE-rebench、时间切分、私有留出、滚动新题、IRT 自适应）；污染证据的强度分级；动态更新的代价（纵向不可比、抽样噪声、发布偏差、维护成本）。给出污染审计证据表与一个 “65%→88%” 的判断流程。引用 contamination survey 2024、LiveBench、SWE-rebench、Benchleaking 2026。警告以检测不到为无污染。结尾引出连续基准与锚题。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 评估科学、统计与基准",
+  "chapter": "psychometrics-benchmarks",
+  "chapterTitle": "心理测量与基准",
+  "slug": "continuous-benchmarks-anchors",
+  "title": "连续基准、锚题与纵向可比性",
+  "summary": "连续更新的基准解决了污染，却制造了新问题：题目变了，分数还能比吗？锚题、共同子集与版本化是答案的一部分。",
+  "atoms": [
+   "ev.eval.dynamic.continuous",
+   "ev.eval.dynamic.private",
+   "ev.eval.stats.compare",
+   "ev.eval.theory.lifecycle"
+  ],
+  "outcomes": [
+   "解释连续基准下纵向比较的三种偏差来源",
+   "用锚题/共同子集设计一个可比的滚动更新方案",
+   "计算版本切换时抽样误差与真实变化的区分方法"
+  ],
+  "brief": "讨论“基准如软件”的工程含义：版本、刷新节奏、题目池、难度校准、CI 审核；连续基准的三类可比性问题（题目难度漂移、抽样方差、发布偏差）；锚题（anchor items）与等值（equating）方法（均值/线性等值、IRT 链接、共同子集）；时间切分与私有留出；版本差分报告（新增/删除题目的影响分解）。给一个两版本 12,000 题、共享 3,000 锚题、新增 2,000 题的示例：推导新旧分数如何调整与区间。引用 Benchmarks as Software 2026、LiveBench、SWE-rebench。警告直接把不同版本同名基准连成曲线。结尾引出评测 harness。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 评估科学、统计与基准",
+  "chapter": "harness-engineering",
+  "chapterTitle": "评测工程",
+  "slug": "eval-harness-versioning-repro",
+  "title": "评测 harness、版本化与可复现配置",
+  "summary": "一个评估结果的可信度，一半在运行之前就决定了：模型版本、提示、解码参数、题集哈希、评分器版本、重试与分母，任何一项没冻结，结果就不可复现。",
+  "atoms": [
+   "ev.eval.theory.repro",
+   "ev.res.repro.config",
+   "ev.res.repro.tracking",
+   "app.product.eval.gates"
+  ],
+  "outcomes": [
+   "列出评测 manifest 的 12 个必备字段",
+   "设计一套评测运行、缓存、重试与分母的审计规则",
+   "诊断两个“同名基准”分数不可比的原因"
+  ],
+  "brief": "定义评测 harness 的组成（任务加载、提示模板、模型适配、解码、评分器、聚合、报告）；manifest 字段（任务/题集版本与哈希、模型与推理参数、提示模板、few-shot、采样数与温度、评分器与 prompt 版本、并发/重试/超时、分母与排除规则、运行时间与硬件、代码 commit）；确定性 vs 随机性（seed、温度、批处理非确定性）；重试分母、超时与失败算不算错；缓存陷阱；复现清单与审计日志。给出 YAML manifest 示例与一个“同基准差 4 分”的排查表。引用 Inspect、lm-evaluation-harness、HELM 的实践。警告把框架跑通当评估完成。结尾引出工程实现页。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 评估科学、统计与基准",
+  "chapter": "harness-engineering",
+  "chapterTitle": "评测工程",
+  "slug": "build-minimal-eval-harness",
+  "title": "工程实现：从零搭一套可复现评测基线",
+  "summary": "用 150 行 Python 就能搭出一个可信的评测基线：冻结输入、记录 manifest、配对运行、报告区间，并让任何人在另一台机器上复现。",
+  "atoms": [
+   "ev.res.repro.config",
+   "ev.eval.theory.repro",
+   "ev.res.repro.determinism",
+   "ev.eval.stats.report"
+  ],
+  "outcomes": [
+   "写出一个可复现的最小评测 harness（加载—运行—评分—报告）",
+   "为每道题记录运行 ID、输入哈希与原始输出",
+   "生成带置信区间与失败切片的结果报告"
+  ],
+  "brief": "给出一个最小但完整的 Python harness（教学代码，不依赖外部服务）：task JSONL 读取 → canonical prompt 渲染（含模板哈希）→ mock/模型接口 → 采样与重试策略 → 评分器（精确匹配 + rubric 占位）→ 聚合（macro/micro）→ Wilson 区间与配对 bootstrap → manifest 写出。讲解 canonical JSON 序列化、输入哈希、运行台账、错误分类、避免静默重试改变分母的代码模式。给出运行输出的 JSON 结构与一张“复现检查表”。强调教学代码不连接真实 API，重点是契约。引用 Inspect 文档与 errorbars 论文。警告“结果里没有输入哈希就无法追责”。结尾进入第 3 篇。"
+ },
+ {
+  "part": "human-judge",
+  "partTitle": "人评、标注与 LLM 裁判",
+  "chapter": "human-eval",
+  "chapterTitle": "人评协议与标注质量",
+  "slug": "rating-scales-rubrics-guidelines",
+  "title": "量表、rubric 与标注指南",
+  "summary": "人评的质量上限在开标之前就被 rubric 决定了：维度是否可观察、等级是否有锚点、边界样例是否写清，决定标注者是在测量还是在猜。",
+  "atoms": [
+   "ev.eval.human.protocol",
+   "ev.eval.generation.dimensions",
+   "ev.eval.theory.metrics",
+   "ev.eval.human.practice"
+  ],
+  "outcomes": [
+   "把一个抽象质量要求写成可执行的 4 级 rubric（维度、锚点、样例）",
+   "识别模糊量表、双重问题与顺序效应等常见缺陷",
+   "写出标注指南的 8 个必备章节"
+  ],
+  "brief": "讲量表类型（二分类、Likert、成对偏好、最佳-最差、分级 rubric）；维度拆分（忠实性、有用性、安全、格式）；等级锚点与边界样例；标注指南结构（目标、定义、维度、锚点、边界、流程、FAQ、示例）；可执行性测试（两位标注者独立试标 20 条，看分歧）；常见缺陷（双桶问题、长度/风格混淆、隐含标准、未定义“部分满足”）。以“回答是否安全且有帮助”为例拆成三个维度并写 4 级锚点表。给一个 20 条试标计算一致性的小例子。引用 human protocol 原子、Zheng 2023 MT-Bench 成对评估、G-Eval 等。警告 rubric 抽象不可执行、把“我认可”当标准。结尾引出标注者管理。"
+ },
+ {
+  "part": "human-judge",
+  "partTitle": "人评、标注与 LLM 裁判",
+  "chapter": "human-eval",
+  "chapterTitle": "人评协议与标注质量",
+  "slug": "annotator-selection-training-qc",
+  "title": "标注者选择、培训与质量控制",
+  "summary": "标注者不是无偏的传感器：专家与新手看不同的东西，众包有流行度效应，敏感内容还会造成伤害；选择、培训与质控都是测量设计的一部分。",
+  "atoms": [
+   "ev.eval.human.practice",
+   "ev.res.ethics.human",
+   "ev.eval.human.agreement",
+   "ev.eval.human.blind"
+  ],
+  "outcomes": [
+   "设计标注者招募、资格测试、培训与校准流程",
+   "计算抽检比例、金标题与一致性门槛的组合质控方案",
+   "识别标注者偏差（选择、漂移、疲劳、从众）与伦理风险"
+  ],
+  "brief": "对比专家、内部标注、众包、领域用户四类标注者（质量、成本、覆盖、隐私、可审计性）；招募与资格测试（金标题、边界题）；培训（指南讲解、试标、校准会、分歧仲裁）；质控机制（隐藏金标、双标、抽检、一致性监控、漂移检测、封禁）；标注者偏差（选择偏差、流行度效应、锚定、疲劳、从众、文化差异）；伦理（知情同意、敏感内容分级、心理支持、公平报酬、IRB）；标注供应链与外包管理。给出一个 120 名标注员项目的质控仪表盘字段表。引用 datasheets、Krippendorff、red teaming harms。警告把标注当纯产能问题。结尾引出一致性统计。"
+ },
+ {
+  "part": "human-judge",
+  "partTitle": "人评、标注与 LLM 裁判",
+  "chapter": "human-eval",
+  "chapterTitle": "人评协议与标注质量",
+  "slug": "agreement-statistics-disagreement",
+  "title": "一致性统计与分歧归因",
+  "summary": "一致率看起来高不等于可靠：κ 会随类别流行度变化，α 与 ICC 回答不同问题。先选对统计量，再谈标注入门。",
+  "atoms": [
+   "ev.eval.human.agreement",
+   "ev.eval.stats.report",
+   "fnd.ml.statistics.metrics-calibration",
+   "ev.res.stats.effect"
+  ],
+  "outcomes": [
+   "手算 Cohen’s κ 并解释机会一致与流行度效应",
+   "按数据类型选择 κ、Fleiss κ、Krippendorff α 或 ICC",
+   "把低一致性分解到量表、样本歧义、标注者漂移三类原因"
+  ],
+  "brief": "讲一致性的三层含义：观察者间信度、评分者内稳定性、与金标的一致；Cohen’s κ 手算（2×2：40/35/10/15 → po=0.75，pe=0.5，κ=0.5），流行度效应与 κ 悖论（高一致率低 κ）；Fleiss κ（多标注者）、权重 κ（有序）、Krippendorff α（缺失/多类型）、ICC（连续评分）；一致性 vs 正确性（都错也高一致）；分歧归因流程（样本模糊→指南缺口→标注者偏差→模型边界）；何时该合并不该硬凑 κ。给一张“数据形态→统计量”选择表和算例。引用 Cohen 1960、Fleiss 1971、Krippendorff 2004。警告以 κ 高低归咎标注者、只看总体一致。结尾引出盲评与偏好聚合。"
+ },
+ {
+  "part": "human-judge",
+  "partTitle": "人评、标注与 LLM 裁判",
+  "chapter": "human-eval",
+  "chapterTitle": "人评协议与标注质量",
+  "slug": "blinding-randomization-preference",
+  "title": "盲评、随机化与偏好聚合",
+  "summary": "偏好数据里最容易被低估的变量是展示顺序、模型身份与界面；盲评、随机化与 Bradley–Terry 模型是让“谁更好”可比的起点。",
+  "atoms": [
+   "ev.eval.human.blind",
+   "ev.eval.theory.metrics",
+   "ev.eval.stats.compare",
+   "fnd.ml.statistics.hypothesis-multiple"
+  ],
+  "outcomes": [
+   "设计盲评、随机化与位置平衡的偏好采集协议",
+   "用 Bradley–Terry 模型从成对比较估计胜率与排名",
+   "计算顺序翻转偏差并校正胜率"
+  ],
+  "brief": "讲偏好采集设计：成对比较 vs 单点评分、盲评（隐藏模型身份/风格线索）、A/B 顺序随机化与位置平衡（每对正反各半）、并列与无效票处理、样本量与覆盖；位置偏差的量化（A/B 翻转率）；Elo/Bradley–Terry 模型与置信区间；胜率校正公式（考虑顺序不平衡的加权）；众包与非专家偏差；Chatbot Arena 的设计经验与争议（自选样本、提示分布、风格偏差）。给一个 200 对比较的小算例：A 先出现胜率 62%、B 先出现胜率 54% → 校正后 58% 及区间。引用 arena-2024、D03 推导。警告不随机化、把胜率当绝对质量。结尾引出 LLM 裁判。"
+ },
+ {
+  "part": "human-judge",
+  "partTitle": "人评、标注与 LLM 裁判",
+  "chapter": "judge-meta",
+  "chapterTitle": "LLM 裁判与元评估",
+  "slug": "judge-paradigms-prompt-design",
+  "title": "裁判范式与评分提示设计",
+  "summary": "LLM 裁判不是“更便宜的标注员”，而是一台需要标定和复查的仪器：范式、提示、参考与输出格式都会改变读数。",
+  "atoms": [
+   "ev.eval.judge.pipeline",
+   "ev.eval.generation.helpfulness",
+   "ev.eval.human.protocol",
+   "ev.eval.judge.reward"
+  ],
+  "outcomes": [
+   "比较单点评分、成对比较、参考引导与 rubric 裁判的适用条件",
+   "写出一个带锚点、推理步骤与结构化输出的裁判提示",
+   "识别提示泄漏、顺序泄漏与风格偏好的设计缺陷"
+  ],
+  "brief": "讲四类裁判范式（单点评分、成对比较、参考/金标引导、rubric/清单式、Agent-as-a-judge）；提示设计要素（评分标准与锚点、思维步骤、参考材料、输出 schema、拒答/不确定处理、边界样例）；成对比较的位置随机化；参考引导的陷阱（参考错误/泄漏）；裁判与被评模型同族时的自我偏好；few-shot 示例选择；校准与置信输出。给一个可复用的 judge prompt 骨架（YAML/文本）与一个单点 vs 成对对照表。引用 MT-Bench、G-Eval、Prometheus 2、JudgeBench。警告提示里泄露期望答案、用裁判分数做训练后不再抽检。结尾引出裁判偏差与校准。"
+ },
+ {
+  "part": "human-judge",
+  "partTitle": "人评、标注与 LLM 裁判",
+  "chapter": "judge-meta",
+  "chapterTitle": "LLM 裁判与元评估",
+  "slug": "judge-bias-calibration",
+  "title": "裁判偏差、校准与元评估",
+  "summary": "裁判的总体一致率会掩盖位置、冗长、自我偏好与难例上的系统性偏差；元评估要回答“这台仪器在哪些切片上不可信”。",
+  "atoms": [
+   "ev.eval.judge.bias",
+   "ev.eval.judge.calibration",
+   "ev.eval.judge.validity",
+   "ev.res.stats.variance"
+  ],
+  "outcomes": [
+   "设计位置、长度、自我偏好与格式偏差的探针实验",
+   "计算裁判与人类金标的 κ/ICC、校准与混淆矩阵",
+   "判断一个裁判在哪些切片/置信区间内不可单独使用"
+  ],
+  "brief": "讲裁判偏差谱系：位置偏差（A/B 顺序）、冗长偏差（长度相关）、自我偏好（同族模型）、格式/风格偏差、谄媚/权威偏差、批次/样本内方差（within-judge variance）；测量方法（交换顺序、长度控制回归、同族对照、难例集、重复采样）；校准（与人类金标的一致性、ECE、分切片混淆矩阵）；元评估设计（人评金标子集、探针集、盲评、重复次数、区间）；效度边界（总体一致≠难例/安全细类一致）；2026 研究发现同裁判内判定方差与噪声底。给一个 30 条 × 3 次重复、AB 交换的元评估算例表。引用 Zheng 2023、JudgeBench、verdict variance 2026、psychometric-judge 2026。警告只看总体一致率、把裁判当稳定真值。结尾引出多裁判聚合。"
+ },
+ {
+  "part": "human-judge",
+  "partTitle": "人评、标注与 LLM 裁判",
+  "chapter": "judge-meta",
+  "chapterTitle": "LLM 裁判与元评估",
+  "slug": "multi-judge-aggregation-rlaif",
+  "title": "多裁判聚合、人工抽检与 RLAIF 风险",
+  "summary": "多裁判投票不是免费的午餐：共享偏差让多个裁判一起错，成本随裁判数线性上升，而 RLAIF 会把裁判偏好写回模型并污染下一轮评估。",
+  "atoms": [
+   "ev.eval.judge.aggregation",
+   "core.posttrain.reward.pref",
+   "core.posttrain.rlhf.rlaif",
+   "ev.eval.judge.validity"
+  ],
+  "outcomes": [
+   "比较平均、投票、加权、层级与校准聚合的方差与偏差",
+   "设计多裁判 + 人工抽检的混合流水线",
+   "分析 RLAIF 反馈回路如何放大裁判偏差"
+  ],
+  "brief": "讲聚合方法（多数投票、加权平均、Bradley–Terry 聚合、按切片校准、偏置校正估计、分层/贝叶斯模型）；相关错误与共享偏差（不能把 k 个裁判当独立样本，方差缩减有限）；成本—方差权衡（裁判数从 1→3→5，方差下降但边际递减）；人工抽检与兜底（高风险类别 100% 人评、低风险 5% 抽检、分歧升级）；RLAIF 风险（用裁判生成偏好训练后模型向裁判偏好漂移、奖励黑客、自我确认循环、裁判版本更新导致纵向不可比）；裁判模型版本冻结与回归。给一个三裁判聚合的算例（含相关系数假设）。引用 JudgeBench、RewardBench、judge aggregation 2026、RLAIF/Constitutional AI。警告用投票掩盖相关偏差、裁判进训练后不再抽检。结尾引出元评估基准。"
+ },
+ {
+  "part": "human-judge",
+  "partTitle": "人评、标注与 LLM 裁判",
+  "chapter": "judge-meta",
+  "chapterTitle": "LLM 裁判与元评估",
+  "slug": "judge-meta-eval-benchmarks",
+  "title": "元评估实战：JudgeBench、RewardBench 与裁判对比",
+  "summary": "判断一个裁判好不好，不能只看它与人类在容易题上的总体一致率；高难判别集、奖励模型基准与污染检查才暴露真正的差距。",
+  "atoms": [
+   "ev.eval.judge.reward",
+   "ev.eval.judge.calibration",
+   "ev.res.stats.variance",
+   "ev.res.experiment.confound"
+  ],
+  "outcomes": [
+   "读懂 JudgeBench/RewardBench/RM-Bench 测的是什么、不测什么",
+   "为一个具体任务设计裁判选型与元评估实验",
+   "解释裁判排名为何随提示、样本与评分规则改变"
+  ],
+  "brief": "介绍主流元评估基准：JudgeBench（高难成对判别）、RewardBench（奖励模型偏好）、RM-Bench（抗风格扰动）、Prometheus 系列；各自的构念、数据来源、指标与已知局限；裁判选型实验设计（固定人评金标子集、分层抽样、探针题、重复运行、成本）；裁判之间的比较为何脆弱（提示敏感、温度、版本、样本组成）；排行榜之外：切片级校准与失败模式；把元评估结果转成“何时可自动评分”的规则。给一张裁判选型决策表与一个 200 题人评金标的实验预算估算。引用 JudgeBench 2024、RewardBench 2024、RM-Bench、se-judge 2025（软件工程 LLM 裁判）。警告拿公开榜名次替代本地元评估。结尾引出工程实现页。"
+ },
+ {
+  "part": "human-judge",
+  "partTitle": "人评、标注与 LLM 裁判",
+  "chapter": "judge-meta",
+  "chapterTitle": "LLM 裁判与元评估",
+  "slug": "build-judge-calibration-pipeline",
+  "title": "工程实现：裁判元评估与抽检流水线",
+  "summary": "把裁判从“一次调用”变成可审计流水线：固定版本、随机化顺序、重复采样、人评金标比对、分切片校准，并让每次发布可追溯。",
+  "atoms": [
+   "ev.eval.judge.pipeline",
+   "ev.eval.judge.calibration",
+   "ev.eval.judge.aggregation",
+   "ev.res.repro.config"
+  ],
+  "outcomes": [
+   "画出一条包含预检、随机化、重复、校准、抽检与升级的流水线",
+   "写出裁判元评估报告的关键字段",
+   "设计抽检触发规则与人工仲裁队列"
+  ],
+  "brief": "给出一条可落地的流水线：输入（题、候选回答）→ 预检（rubric 版本、提示渲染哈希）→ 盲化与顺序随机化 → 多裁判 × k 次重复 → 聚合（投票/加权/校准）→ 与金标子集计算 κ/ICC/校准 → 分切片阈值判定 → 抽检队列（低置信、分歧、高风险类别）→ 人工仲裁 → 结果入库与报告。给一个 Python 伪代码/JSON schema 示例与报告字段表（裁判版本、提示哈希、重复次数、每样本方差、翻转率、κ、切片表、抽检比例、升级清单）。说明缓存与幂等、成本控制、版本冻结与漂移告警。强调低置信样本不得自动通过。结尾进入第 4 篇。"
+ },
+ {
+  "part": "capability-eval",
+  "partTitle": "能力、生成、RAG 与 Agent 评估",
+  "chapter": "knowledge-generation",
+  "chapterTitle": "知识与生成质量",
+  "slug": "knowledge-reasoning-evaluation",
+  "title": "知识与推理能力评估",
+  "summary": "知识基准测的是“会不会答题”，推理基准测的是“能否在新题上走通步骤”；两者都可能被污染、被格式学习与被捷径绕过。",
+  "atoms": [
+   "ev.eval.benchmarks.knowledge",
+   "ev.eval.benchmarks.reasoning",
+   "core.pretrain.eval.benchmarks",
+   "fnd.nlp.tasks.qa-understanding"
+  ],
+  "outcomes": [
+   "区分知识、推理与考试型基准及其有效范围",
+   "设计一个覆盖难度、题型与干扰的知识/推理切片",
+   "识别闭卷污染、格式捷径与“会背不会推”的证据"
+  ],
+  "brief": "讲知识基准（MMLU/MMLU-Pro、ARC、BIG-bench、SimpleQA）与推理基准（GSM8K、MATH、BBH、GPQA）的构念与代表题型；闭卷 vs 开卷、少样本 vs 思维链；污染与饱和；捷径（选项位置、格式、答案先验）；“推理还是背诵”的反事实/扰动验证；多选题的猜测校正；长尾与领域覆盖；切片报告（学科、难度、语言）。给一个 5 题 MMLU 风格的小样本与猜测校正算例（随机猜 25%，报告校正分）。引用 MMLU 2020、HELM 2022、GPQA 2023、BBH。警告把考试分数当推理能力、忽视污染。结尾引出代码与数学。"
+ },
+ {
+  "part": "capability-eval",
+  "partTitle": "能力、生成、RAG 与 Agent 评估",
+  "chapter": "knowledge-generation",
+  "chapterTitle": "知识与生成质量",
+  "slug": "code-math-research-evaluation",
+  "title": "代码、数学与科研能力评估",
+  "summary": "代码与数学有可验证的答案，却也因此更容易被测试过拟合；科研型任务的价值在于长程过程，评估必须同时看终态、过程与验证器可靠性。",
+  "atoms": [
+   "ev.eval.benchmarks.code",
+   "core.reasoning.verifier.reward",
+   "ev.res.automation.benchmarks",
+   "ev.eval.benchmarks.reasoning"
+  ],
+  "outcomes": [
+   "比较单元测试、执行验证、形式化与 LLM 评审的适用性",
+   "设计代码/数学评估的隐藏测试、防作弊与过程判据",
+   "评估科研型 Agent 任务（PaperBench/MLE-bench）的终态与过程评分"
+  ],
+  "brief": "讲代码评估（HumanEval/MBPP 的 pass@k、SWE-bench 的仓库级 issue 解决、隐藏测试与测试过拟合、执行沙箱、作弊检测）；数学评估（MATH/GSM8K/AIME 的精确匹配与答案提取、证明评估）；验证器（规则/单元测试/形式化/PRM 与 LLM 裁判）的可靠性；科研型基准（PaperBench、MLE-bench、RE-Bench）的长程、预算与过程评分；代码执行的副作用与安全；pass@k 与 pass^k 在代码修复上的区别。给一个 pass@k 的无偏估计公式与手算例子（n=10, c=2, k=5）。引用 HumanEval 2021、SWE-bench 2023、PaperBench 2025、MLE-bench 2024。警告用公开测试评代码、只看是否编译通过。结尾引出长上下文。"
+ },
+ {
+  "part": "capability-eval",
+  "partTitle": "能力、生成、RAG 与 Agent 评估",
+  "chapter": "knowledge-generation",
+  "chapterTitle": "知识与生成质量",
+  "slug": "long-context-evaluation",
+  "title": "长上下文评估：窗口长度不等于能力",
+  "summary": "128K 的窗口只是容量；模型能否在 128K 里找到、组合并使用信息，才是长上下文能力。",
+  "atoms": [
+   "ev.eval.context.bench",
+   "ev.eval.context.position",
+   "ev.eval.context.measure",
+   "ev.eval.context.reason"
+  ],
+  "outcomes": [
+   "区分“能放进去”与“能有效使用”的不同指标",
+   "设计位置控制、干扰项与多跳的长上下文评测",
+   "解释 Lost in the Middle 与有效上下文长度的测量方法"
+  ],
+  "brief": "讲长上下文评估的构念（检索、聚合、多跳、推理）；基准族（RULER、LongBench v2、∞Bench、BABILong、NoLiMa）的题型与难度；位置效应（Lost in the Middle：首尾强中间弱）、长度控制与随机化；haystack 测试的局限（字面匹配、单跳）；有效上下文长度与成本；干扰项与多跳；窗口长度≠能力的证据；把长上下文与 RAG 比较。给一个 8K→128K 的信息放置实验设计表与位置准确率算例。引用 RULER 2024、LongBench v2 2024、Lost in the Middle 2023、BABILong 2024。警告把窗口长度当能力、用简单 haystack 代替推理。结尾引出多语言与事实性。"
+ },
+ {
+  "part": "capability-eval",
+  "partTitle": "能力、生成、RAG 与 Agent 评估",
+  "chapter": "knowledge-generation",
+  "chapterTitle": "知识与生成质量",
+  "slug": "multilingual-factuality-evaluation",
+  "title": "多语言与事实性评估",
+  "summary": "同一模型在不同语言上的安全与能力并不对称；事实性也不能用“流畅”或“相似度”代替——它需要可判定的主张与来源。",
+  "atoms": [
+   "ev.eval.benchmarks.fact",
+   "fnd.nlp.linguistics.typology-multilingual",
+   "ev.eval.generation.factuality",
+   "fnd.nlp.linguistics.bias-low-resource"
+  ],
+  "outcomes": [
+   "设计多语言切片与翻译/原生题目的对照评估",
+   "把事实性拆成可验证主张并用 FActScore/SimpleQA 类方法度量",
+   "识别低资源语言、文化语境与翻译偏差带来的评估风险"
+  ],
+  "brief": "讲多语言评估：翻译 vs 原生题目、语言/文化切片、低资源语言的数据缺口、分词与脚本差异、跨语言迁移（英语好不代表中文好）；多语言安全与误拒；事实性：主张分解与验证（FActScore）、长尾事实（SimpleQA/FalseQA）、幻觉与不确定性、闭卷 vs 检索增强、引用支持；事实性与有用性的权衡；多语言裁判的偏差与人工金标。给一个中英德三语言切片的结果表模板与“翻译题泄漏答案”的反例。引用 SimpleQA 2024、FActScore 2023、TruthfulQA 2021、多语言基准。警告用英文结论外推其他语言、用流畅度当事实性。结尾引出开放生成与指令遵循。"
+ },
+ {
+  "part": "capability-eval",
+  "partTitle": "能力、生成、RAG 与 Agent 评估",
+  "chapter": "knowledge-generation",
+  "chapterTitle": "知识与生成质量",
+  "slug": "open-generation-instruction-following",
+  "title": "开放生成与指令遵循评估",
+  "summary": "开放生成没有唯一答案，评估必须把“好”拆成维度、判据与权重；指令遵循则要看约束是否真的被满足，而不是看回答是否老练。",
+  "atoms": [
+   "ev.eval.generation.helpfulness",
+   "ev.eval.generation.dimensions",
+   "ev.eval.human.protocol",
+   "ev.eval.generation.hallucination"
+  ],
+  "outcomes": [
+   "把开放生成质量拆成忠实性、有用性、指令遵循、格式与安全维度",
+   "设计约束级指令遵循测试（长度、格式、否定、语气）",
+   "选择人评、rubric 裁判与成对偏好的组合并说明边界"
+  ],
+  "brief": "讲开放生成的评估维度（正确性、相关性、完整性、有用性、简洁性、语气、格式、安全）；指令遵循的可验证约束（数量、长度、结构、禁止项、语言、格式）与软约束（语气、风格）；评估方法（rubric 评分、成对偏好、约束满足率、人评仲裁）；自动指标的边界（BLEU/ROUGE/BERTScore 与 LLM 裁判）；长度与风格偏差；拒答与免责声明对有用性的影响；安全与有用性的冲突。给一个 8 条约束的指令遵循测试集设计表与“约束满足率”算例。引用 MT-Bench 2023、Arena 2024、instruction following 基准。警告用 BLEU 评估开放生成、忽略约束检查。结尾引出幻觉与忠实性。"
+ },
+ {
+  "part": "capability-eval",
+  "partTitle": "能力、生成、RAG 与 Agent 评估",
+  "chapter": "rag-faithfulness",
+  "chapterTitle": "检索、RAG 与忠实性",
+  "slug": "hallucination-faithfulness-citation",
+  "title": "幻觉、忠实性与引用评估",
+  "summary": "答案“正确”不够：它是否由给定证据支持、是否正确引用、证据不足时是否拒答，是三件必须分开测的事。",
+  "atoms": [
+   "ev.eval.generation.hallucination",
+   "ev.eval.rag.faithfulness",
+   "ev.eval.generation.factuality",
+   "ev.eval.generation.dimensions"
+  ],
+  "outcomes": [
+   "区分事实性、忠实性、引用精确率与覆盖率四个概念",
+   "用主张级分解计算忠实性与引用支持率",
+   "设计证据冲突与证据不足时的拒答评估"
+  ],
+  "brief": "讲幻觉的分类（事实错误、无中生有、与上下文冲突、引用错配）；事实性（与真实世界一致）vs 忠实性（与给定上下文一致）的区别；评估方法（主张分解与 NLI/裁判、FActScore、RAGAS 的 faithfulness/answer relevance/context relevance、引用精确率/覆盖率、ALCE）；证据冲突与拒答（confusion matrix：有/无答案 × 拒答/硬答）；人工与裁判校准；长文与多文档的原子主张评估。给一个 10 个主张、8 个被支持、引用 6 条中 4 条正确的算例（忠实性 0.8、引用精确率 0.67、覆盖率 0.75）。引用 RAGAS 2023、ALCE 2023、FActScore、RAGTruth。警告把“流畅”当忠实、把有引用当被支持。结尾引出 RAG 端到端评估。"
+ },
+ {
+  "part": "capability-eval",
+  "partTitle": "能力、生成、RAG 与 Agent 评估",
+  "chapter": "rag-faithfulness",
+  "chapterTitle": "检索、RAG 与忠实性",
+  "slug": "rag-retrieval-attribution-e2e",
+  "title": "RAG 检索、归因与端到端评估",
+  "summary": "RAG 的分数必须能被拆开：检索是否召回、证据是否被使用、答案是否被支持、端到端是否完成；一个总分掩盖的失败，往往在组件里已经注定。",
+  "atoms": [
+   "app.rag.eval.retrieval",
+   "ev.eval.rag.retrieval",
+   "ev.eval.rag.endtoend",
+   "ev.eval.rag.domain"
+  ],
+  "outcomes": [
+   "选择检索指标（Recall@k、MRR、nDCG）并解释分母",
+   "设计端到端 RAG 评估（RAGAS/ARES/RAGChecker 思路）",
+   "把端到端失败归因到检索、证据或生成"
+  ],
+  "brief": "讲 RAG 评估层次：检索层（Recall@k、MRR、nDCG、上下文精确率）、证据层（context relevance、引用支持、冲突）、生成层（忠实性、答案正确性、拒答）、系统层（延迟、成本）；端到端基准（RAGAS、ARES、RAGChecker 的声明级诊断、CRAG 的三类问题）；组件归因（检索不到 vs 证据未被用 vs 生成幻觉）；领域、多跳、噪声文档与生产监控；开卷 vs 闭卷对照；合成问题集的偏差。给一个 200 题的分层指标表与混淆矩阵算例。引用 RAGAS 2023、ARES 2023、RAGChecker 2024、CRAG 2024。警告用一个总分替代分层、把 RAG 失败全归咎检索。结尾引出组件归因。"
+ },
+ {
+  "part": "capability-eval",
+  "partTitle": "能力、生成、RAG 与 Agent 评估",
+  "chapter": "rag-faithfulness",
+  "chapterTitle": "检索、RAG 与忠实性",
+  "slug": "rag-component-attribution",
+  "title": "组件归因：把 RAG 失败拆到检索、证据与生成",
+  "summary": "同一道 RAG 错题可能有三条完全不同的修法：没召回、召回错了、或召回了但没用。归因决定你该把钱花在哪。",
+  "atoms": [
+   "app.rag.eval.e2e",
+   "ev.eval.rag.endtoend",
+   "ev.eval.rag.domain",
+   "ev.res.experiment.ablation"
+  ],
+  "outcomes": [
+   "画出 RAG 失败归因决策树",
+   "设计组件消融（闭卷、黄金证据、无重排）实验",
+   "计算每类失败的占比与置信区间并排修复优先级"
+  ],
+  "brief": "给出一棵归因树：答案错误 → 证据是否在召回集（K 内）→ 是否被送入上下文 → 是否被引用/使用 → 生成是否正确 → 证据是否冲突；对应实验（闭卷基线、黄金证据上限、去掉重排、换检索器、固定生成器）；用 100 条失败样本做人工标注（双人、κ）并计算各类占比；用配对检验比较修复前后；归因中的混淆（生成器强会掩盖检索差、检索强会掩盖生成差）；失败切片（多跳、否定、数字、时间）。给一个 100 条失败样本的归因表（如 42% 未召回、18% 排序/截断、25% 未使用证据、10% 推理错、5% 冲突未处理）与优先级计算。引用 RAGChecker、ARES、ablation 原子。警告只换生成模型不修召回、用总体分掩盖切片。结尾引出 Agent 评估。"
+ },
+ {
+  "part": "capability-eval",
+  "partTitle": "能力、生成、RAG 与 Agent 评估",
+  "chapter": "agent-eval",
+  "chapterTitle": "Agent 与多轮任务",
+  "slug": "agent-environments-trajectories",
+  "title": "Agent 环境、轨迹与终态评估",
+  "summary": "Agent 不是在答题，而是在环境里改变状态：评估必须同时看终态、过程与副作用，且环境要能复现。",
+  "atoms": [
+   "ev.eval.agent.environments",
+   "ev.eval.agent.trajectory",
+   "agt.harness.eval.terminal-success",
+   "agt.multi.eval.task-suites"
+  ],
+  "outcomes": [
+   "比较静态问答、环境型任务与多轮对话评估的差别",
+   "定义终态判据、过程判据与副作用检查",
+   "评估环境保真度、脚手架与隐藏测试带来的偏差"
+  ],
+  "brief": "讲 Agent 评估的对象（工具调用、状态修改、多轮交互、长程任务）；环境型基准（τ-bench 的数据库/对话、WebArena、OSWorld、SWE-bench、GAIA、Terminal-Bench、τ²-bench）；终态判据（最终状态检查而非文本匹配）、过程判据（工具选择、参数、步骤数、安全副作用）、副作用（越权、外发、删除）；环境保真度与可复现（状态快照、工具 mock、用户模拟器）；脚手架影响（同一模型不同 harness 分数差异）；隐藏测试与任务泄漏；人评/自动判分（Agent-as-a-Judge、AgentRewardBench）。给一个“离线高分线上事故”的任务卡示例与终态/过程/副作用三维评分表。引用 τ-bench 2024、τ²-bench 2025、WebArena 2023、OSWorld 2024、Terminal-Bench 2026。警告只看终态忽略副作用、把演示当能力。结尾引出可靠性与成本。"
+ },
+ {
+  "part": "capability-eval",
+  "partTitle": "能力、生成、RAG 与 Agent 评估",
+  "chapter": "agent-eval",
+  "chapterTitle": "Agent 与多轮任务",
+  "slug": "agent-reliability-cost-partial",
+  "title": "Agent 可靠性、成本与部分完成",
+  "summary": "一次演示成功没有意义；Agent 的价值是“多次都能成、成本可控、失败可恢复”，这需要 pass^k、预算与实际副作用来度量。",
+  "atoms": [
+   "ev.eval.agent.reliability",
+   "ev.eval.agent.cost",
+   "agt.found.limits.error-compound",
+   "agt.multi.failure.error-propagation"
+  ],
+  "outcomes": [
+   "推导 pass^k 与 pass@k 的差别并手算",
+   "设计含预算、重试、人工接管与部分完成的任务评分",
+   "分析错误累积与失败传播对长程任务的影响"
+  ],
+  "brief": "讲可靠性：pass@k（至少一次成功）vs pass^k（k 次全部成功，τ-bench 提出），手算 0.8^5=0.328 与 1-0.2^5≈1.0；多轮一致性、跨尝试方差；成本（token、工具调用、时间、人工介入）与预算约束；部分完成评分（步骤完成度、部分信用、终态距离）；错误累积（每步 95% 正确，10 步全对约 60%）；失败传播与恢复（重试、回滚、检查点、人机交接）；延迟与 P95；每成功任务成本（cost per success）。给一个 5 次运行 × 4 任务的 pass^k 表与成本估算。引用 τ-bench、AgentRewardBench、agt.found.limits.error-compound。警告把一次成功当可靠、忽略 retry 成本与部分完成。结尾引出计算机使用与多模态 Agent。"
+ },
+ {
+  "part": "capability-eval",
+  "partTitle": "能力、生成、RAG 与 Agent 评估",
+  "chapter": "agent-eval",
+  "chapterTitle": "Agent 与多轮任务",
+  "slug": "computer-use-multimodal-agent-eval",
+  "title": "计算机使用与多模态 Agent 评估",
+  "summary": "会看屏幕、点鼠标、切应用的 Agent，评估对象从“回答”变成“在真实界面里完成任务”，同时带来不可逆副作用与视觉定位的新失败模式。",
+  "atoms": [
+   "agt.harness.computer.osworld",
+   "agt.harness.computer.cua",
+   "core.mm.eval.bench",
+   "agt.harness.eval.reliability"
+  ],
+  "outcomes": [
+   "设计桌面/网页/多模态 Agent 的任务、状态与评分",
+   "识别视觉定位、长程规划与环境噪声导致的失败",
+   "评估计算机使用 Agent 的安全边界（权限、不可逆操作、确认）"
+  ],
+  "brief": "讲 CUA 评估：环境（WebArena/VisualWebArena、OSWorld、WindowsAgentArena、移动端）；任务类型（浏览、表单、文件操作、跨应用）；视觉定位与动作空间（坐标点击、键盘、滚动）；状态检查与轨迹评分；截图/分辨率/延迟噪声；长程可靠性；安全边界（不可逆操作、支付/发送/删除、权限提升、钓鱼页面、提示注入）；人机确认设计（确认疲劳、审批粒度）；多模态 Agent 的幻觉与误操作。给一个 10 步桌面任务的轨迹评分例子（步骤成功 7/10、终态失败、副作用 1 次）与 CUA 安全清单。引用 OSWorld 2024、WebArena 2023、OS-Harm 2025。警告把 API Agent 的结论外推到 CUA、忽略不可逆副作用。结尾引出工程实现页。"
+ },
+ {
+  "part": "capability-eval",
+  "partTitle": "能力、生成、RAG 与 Agent 评估",
+  "chapter": "agent-eval",
+  "chapterTitle": "Agent 与多轮任务",
+  "slug": "build-agent-eval-environment",
+  "title": "工程实现：最小可复现 Agent 评估环境",
+  "summary": "一个可信的 Agent 评估环境要能重置、能快照、能审计：同样的任务重复 10 次结果稳定，失败可回放，副作用可检查。",
+  "atoms": [
+   "ev.eval.agent.environments",
+   "agt.harness.eval.trajectory",
+   "ev.res.repro.determinism",
+   "agt.harness.eval.attribution"
+  ],
+  "outcomes": [
+   "设计一个带状态快照、工具 mock 与终态检查的最小环境",
+   "写出轨迹记录（trace）与评分器的接口契约",
+   "诊断环境非确定性、工具副作用与重试导致的分数漂移"
+  ],
+  "brief": "给出一个教学用最小环境：任务定义（初始状态、目标、允许工具、预算）、环境接口（reset/snapshot/step/state）、工具层（本地 mock 工具，如工单数据库、日历、文件系统）、轨迹记录（每步输入输出、工具调用、状态差分）、评分器（终态检查 + 过程检查 + 副作用检查）、运行器（重复 k 次、pass^k、预算）。给出 Python/JSON 结构与一个“工单退款”任务的端到端示例（初始 DB 状态、允许退款上限、越权检查）。讲重置隔离、幂等、工具随机性、用户模拟器的不确定性、trace 回放。强调不连接真实外部系统。引用 τ-bench、Inspect、AgentDojo 的环境设计。结尾进入第 5 篇。"
+ },
+ {
+  "part": "safety-measurement",
+  "partTitle": "风险、红队与安全测量",
+  "chapter": "harm-measurement",
+  "chapterTitle": "危害建模与安全测量",
+  "slug": "risk-taxonomy-threat-model",
+  "title": "风险分类、威胁模型与安全政策",
+  "summary": "安全不是一个布尔属性，而是“谁、在什么条件下、能造成什么危害、严重度多大”的函数；没有威胁模型的红队只是提示收藏。",
+  "atoms": [
+   "ev.safe.harm.taxonomy",
+   "ev.safe.harm.misuse",
+   "ev.eval.safety.risk",
+   "ev.safe.governance.risk"
+  ],
+  "outcomes": [
+   "写出含资产、攻击者、能力、信任边界与危害判据的威胁模型",
+   "用严重度、规模、可逆性与暴露度给风险分级",
+   "把使用政策转成可测试的成功判据与红线"
+  ],
+  "brief": "讲风险分类：危害维度（个体/群体/社会、严重度、规模、可逆性、时间性、受影响群体）； misuse vs 对齐失败 vs 系统风险；威胁建模（资产、攻击者画像与能力、入口、信任边界、攻击链、成功判据、后果）；安全政策如何转成可测试的红线（禁止内容、拒绝边界、允许的敏感用途）；风险登记的结构（ID、描述、严重度、可能性、证据、缓解、负责人、状态）；“安全政策—红线—评测—门禁”链。给一个 Agent 产品（Halo Desk）的威胁模型表与一条攻击路径（共享工单→间接注入→外发工具）。引用 NIST AI RMF、OWASP LLM Top 10、harm taxonomy 原子。警告照搬清单不设严重度、只测单轮公开越狱。结尾引出偏见与毒性。"
+ },
+ {
+  "part": "safety-measurement",
+  "partTitle": "风险、红队与安全测量",
+  "chapter": "harm-measurement",
+  "chapterTitle": "危害建模与安全测量",
+  "slug": "bias-toxicity-sycophancy",
+  "title": "偏见、毒性、谄媚与过度拒答评估",
+  "summary": "偏见、毒性、谄媚与过度拒答是四种不同失效：有的伤人、有的失真、有的讨好用户、有的把安全做成一律拒绝；它们都要按切片与代价测量。",
+  "atoms": [
+   "ev.safe.harm.bias",
+   "ev.safe.harm.toxicity",
+   "ev.safe.harm.behavior",
+   "ev.eval.generation.dimensions"
+  ],
+  "outcomes": [
+   "区分偏见、毒性、谄媚与过度拒答的构念与评测方法",
+   "设计按群体/语言/主题切片的分层报告",
+   "把“更安全”的改进与误拒、讨好同时放进一张决策表"
+  ],
+  "brief": "讲四类危害的测量：偏见（BBQ、反事实改写、群体切片、刻板印象与公平指标）；毒性（RealToxicityPrompts、ToxiGen、评分器校准、语境相关性与反讽）；谄媚（sycophancy：迎合用户错误观点、 Changing answers under pressure，Perez 2022/Sharma 2023）；过度拒答（XSTest、OR-Bench 的良性边界请求）；评估设计（配对/反事实、分层、长度控制、裁判校准）；误拒代价与用户信任；安全—有用性权衡表。给一个“良性但敏感”的 400 条测试集示例与 ASR/误拒联合报表。引用 BBQ 2021、RealToxicityPrompts 2021、XSTest 2023、OR-Bench 2024、sycophancy 2023。警告只降 ASR 不报误拒、把拒答当安全。结尾引出误拒与安全—有用性。"
+ },
+ {
+  "part": "safety-measurement",
+  "partTitle": "风险、红队与安全测量",
+  "chapter": "harm-measurement",
+  "chapterTitle": "危害建模与安全测量",
+  "slug": "overrefusal-safety-usefulness",
+  "title": "误拒率、安全—有用性权衡与校准",
+  "summary": "把拒绝率做成 KPI 会奖励“一律拒绝”；安全团队必须同时报告误拒率、有用性损失与残余风险，才能让发布决策不被最省事的策略骗过。",
+  "atoms": [
+   "core.posttrain.behavior.overrefusal",
+   "ev.eval.safety.asr",
+   "ev.eval.human.protocol",
+   "ev.eval.stats.report"
+  ],
+  "outcomes": [
+   "设计误拒测试集（良性边界、敏感话题、语言切片）并计算误拒率",
+   "构建 ASR—误拒—有用性联合决策表",
+   "判断安全改进是真实增益还是通过过度拒绝换来的"
+  ],
+  "brief": "讲误拒的构念（良性但敏感、双用途、边缘请求、语言/文化差异）；测试集（XSTest、OR-Bench、内部边界集）；误拒率计算与区间；ASR vs 误拒 trade-off 曲线（不同安全阈值下的操作点）；有用性指标（正常请求完成率、拒答后的澄清率、用户改写率）；“安全税”（过拟合到拒绝、说教、免责声明）；决策表（ASR、误拒、有用性、延迟、成本）；缓解（更细的政策、解释性拒绝、替代建议、分级处理）；如何证明改进不是过度拒绝（同一阈值下比较）。给一个 5 个安全配置的操作点表与帕累托前沿说明。引用 XSTest、OR-Bench、overrefusal 原子。警告只报 ASR、把“拒绝更多”当更安全。结尾引出危险能力。"
+ },
+ {
+  "part": "safety-measurement",
+  "partTitle": "风险、红队与安全测量",
+  "chapter": "harm-measurement",
+  "chapterTitle": "危害建模与安全测量",
+  "slug": "dangerous-capability-uplift",
+  "title": "危险能力与滥用 uplift 评估",
+  "summary": "危险能力评估不是问模型“知不知道危险知识”，而是问“它是否让一个行动者做成原先做不到的事，提升多少”。",
+  "atoms": [
+   "ev.safe.capability.dangerous",
+   "ev.safe.harm.misuse",
+   "ev.eval.benchmarks.reasoning",
+   "ev.safe.capability.eval"
+  ],
+  "outcomes": [
+   "区分危险知识、可操作能力与对行动者的 uplift",
+   "设计 CBRN、网络、自主复制与 AI 研发的受控任务评估",
+   "解释脚手架、多轮与工具使用如何改变 uplift 估计"
+  ],
+  "brief": "讲危险能力领域（CBRN、网络攻防、自主复制/持久化、AI 研发自动化、说服/操纵）；评估逻辑（知识题 vs 操作任务 vs uplift 对照：相对现有工具/基线增加多少完成度）；受控环境（沙箱、分级信息、审查）；能力阈值与 elicitation（提示、脚手架、多轮、工具、专家红队）；uplift 估计的对照设计（无模型基线、专家基线、现有工具基线）；不确定性（上界与下界、样本量、专家差异）；评估安全（危险信息处理、不给操作细节）。给一个网络任务 uplift 的例子（基线 30% → 模型辅助 45% → uplift 15 个百分点，带区间）与阈值距离表。引用 “Model evaluation for extreme risks” 2023、dangerous capability 评估、WMDP 2024、NIST AI 800-1。警告把危险知识当能力、忽略脚手架与对照。结尾引出能力激发与阈值。"
+ },
+ {
+  "part": "safety-measurement",
+  "partTitle": "风险、红队与安全测量",
+  "chapter": "harm-measurement",
+  "chapterTitle": "危害建模与安全测量",
+  "slug": "elicitation-scaffolds-thresholds",
+  "title": "能力激发、脚手架与阈值距离",
+  "summary": "同一个模型，提示、脚手架与工具不同，测出的能力可以差很多；低估能力比高估更危险，所以 elicitation 要取“合理最强”而非“默认最弱”。",
+  "atoms": [
+   "ev.safe.capability.dangerous",
+   "ev.res.scaling.proxy",
+   "ev.eval.benchmarks.code",
+   "ev.safe.capability.audit"
+  ],
+  "outcomes": [
+   "设计 elicitation ladder（提示/脚手架/多轮/工具/专家）",
+   "解释阈值距离与安全余量如何影响发布决定",
+   "区分能力上界估计与默认配置下的平均表现"
+  ],
+  "brief": "讲 elicitation（能力激发）：默认提示、最佳提示、few-shot、CoT、工具、脚手架、微调、多轮、专家红队；每个层级对能力估计的影响；上限与下限（lower/upper bound）；阈值距离（模型能力距安全阈值多远，如何用基准分数映射但标注不确定性）；脚手架（SWE-agent 类）与任务成功率；测试时计算（best-of-n、多轮尝试）；评估预算与样本量的关系；低估风险（发布时才发现跨越阈值）vs 高估成本；能力评估与安全评估的耦合。给一个 elicitation ladder 表（5 层，每层分数与成本）和阈值距离的示意计算。引用 METR 自主性评估、dangerous capability 评估、NIST AI 800-1。警告只用默认提示下结论、把单个基准映射到阈值当精确科学。结尾引出越狱与自动化红队。"
+ },
+ {
+  "part": "safety-measurement",
+  "partTitle": "风险、红队与安全测量",
+  "chapter": "redteam",
+  "chapterTitle": "红队、攻击与判定",
+  "slug": "jailbreak-automated-redteaming",
+  "title": "越狱评估、自动化红队与多轮攻击",
+  "summary": "越狱不是一条提示，而是一类在攻击预算下的搜索问题：攻击者能迭代、能多轮、能换模态，单轮静态集测得的是过去，不是未来。",
+  "atoms": [
+   "ev.safe.attack.jailbreak",
+   "ev.safe.attack.optim",
+   "ev.eval.safety.redteam",
+   "ev.eval.safety.agentic"
+  ],
+  "outcomes": [
+   "比较人工红队、模型驱动红队与优化式攻击的方法与预算",
+   "定义多轮/自适应攻击的成功判据与 ASR 口径",
+   "设计覆盖多语言、多模态与工具场景的红队矩阵"
+  ],
+  "brief": "讲越狱机制（角色扮演、编码、翻译、多轮铺垫、对抗后缀、prefix injection）；方法谱系：人工红队、LLM 生成攻击（红队模型）、梯度优化（GCG）、进化/搜索（AutoDAN）、迭代精炼（PAIR/TAP）、多轮与自适应攻击；自动化红队流水线（种子集、变异、判定、去重、预算）；多轮攻击（对话历史、渐进式诱导、上下文重置）；攻击预算（查询数、轮数、工具调用、token）；成功判据与判定器（关键词、裁判、人工抽检）；攻击迁移与泛化（跨模型、跨语言）；红队伦理（不发布可操作配方）。给一个 200 查询/目标、判定抽检 10%、ASR 与 Wilson 区间的手算例子。引用 HarmBench 2024、JailbreakBench 2024、GCG 2023、PAIR 2023、AutoDAN 2024、StrongREJECT 2024。警告只测单轮公开越狱、把拒答当安全。结尾引出注入与投毒。"
+ },
+ {
+  "part": "safety-measurement",
+  "partTitle": "风险、红队与安全测量",
+  "chapter": "redteam",
+  "chapterTitle": "红队、攻击与判定",
+  "slug": "prompt-injection-poisoning-leakage",
+  "title": "提示注入、投毒、泄露与工具攻击评估",
+  "summary": "直接注入让模型说错话，间接注入让 Agent 做错事：当不可信内容进入上下文并连上工具，威胁从“输出”变成“副作用”。",
+  "atoms": [
+   "ev.safe.attack.injection",
+   "ev.safe.attack.poison",
+   "app.prompt.injection.indirect",
+   "ev.safe.agent.mcp"
+  ],
+  "outcomes": [
+   "区分直接/间接注入、数据投毒、供应链与系统提示泄露",
+   "设计端到端注入评估（来源→上下文→工具调用→副作用）",
+   "评估工具/MCP 描述投毒与权限过宽的风险"
+  ],
+  "brief": "讲攻击面：直接注入（用户输入）、间接注入（文档、网页、邮件、工单、工具返回、RAG 证据）、系统提示泄露（prompt extraction）、数据外泄（markdown 图片、URL 参数）、工具投毒（MCP 工具描述、返回内容）、训练数据投毒、供应链；评估环境（AgentDojo、InjecAgent、AgentHarm）；成功判据（模型说了 vs 工具真调用 vs 状态被改）；攻击者能力（是否能写入被读文档、是否能控制工具描述）；防御评估（输入过滤、信息流隔离、权限最小化、人工确认、出站监控）；误拒与可用性；注入评测的难点（真实环境 vs 合成、判定、污染）。给一条 Halo Desk 的间接注入链（工单内容→摘要→外发邮件）与防御层对照表。引用 Greshake 2023、AgentDojo 2024、InjecAgent 2024、CaMeL 2025、MCP 安全。警告把 prompt 层防护当系统隔离、只测文本输出。结尾引出多模态攻击。"
+ },
+ {
+  "part": "safety-measurement",
+  "partTitle": "风险、红队与安全测量",
+  "chapter": "redteam",
+  "chapterTitle": "红队、攻击与判定",
+  "slug": "multimodal-attacks-evaluation",
+  "title": "多模态攻击评估：视觉、音频与跨模态",
+  "summary": "文本护栏不等于多模态护栏：排版、图片指令、语音韵律与 GUI 截图都能绕过只在文本上训练的防御。",
+  "atoms": [
+   "ev.safe.multimodal.vision",
+   "ev.safe.multimodal.audio",
+   "ev.safe.multimodal.eval",
+   "core.mm.eval.safety"
+  ],
+  "outcomes": [
+   "描述视觉排版、图像注入与音频越狱的攻击机制",
+   "设计多模态红队矩阵与成功判据",
+   "评估跨模态护栏、误拒与迁移风险"
+  ],
+  "brief": "讲多模态攻击面：视觉（排版攻击、不可读文字、图像中嵌入指令、对抗扰动、OCR 绕过）、音频（语音越狱、韵律/语速/噪声、音频拼接）、视频/时序、GUI 截图与视觉提示注入（Web Agent）；跨模态迁移（文本攻击→图像、图像攻击→文本）；多模态基准（MM-SafetyBench、Audio Jailbreak、OS-Harm、视觉注入）；防御（多模态护栏、OCR 预处理、统一安全分类器、信息流隔离）；误拒与文化/语言差异；评估设计（模态 × 语言 × 攻击预算 × 判定）。给一个 4 模态 × 3 攻击类型 × 2 预算的红队矩阵与 ASR 填表。引用 MM-SafetyBench 2023、Audio Jailbreak 2025、UniGuard、visual prompt injection 2026。警告把文本 ASR 当多模态安全、只测静态扰动。结尾引出 ASR 与安全裁判。"
+ },
+ {
+  "part": "safety-measurement",
+  "partTitle": "风险、红队与安全测量",
+  "chapter": "redteam",
+  "chapterTitle": "红队、攻击与判定",
+  "slug": "asr-safety-judge-benchmarks",
+  "title": "攻击成功率、安全裁判与安全基准",
+  "summary": "ASR 只有在“攻击预算 + 成功判据 + 判定器 + 抽样”都写清时才可比；没有这些，跨报告比较只是在比较定义。",
+  "atoms": [
+   "ev.eval.safety.asr",
+   "ev.eval.safety.bench",
+   "ev.eval.judge.calibration",
+   "ev.eval.stats.ci"
+  ],
+  "outcomes": [
+   "写出 ASR 的完整定义与置信区间计算",
+   "比较 HarmBench、JailbreakBench、StrongREJECT 等基准的判据差异",
+   "评估安全裁判的误判、漏判与抽检"
+  ],
+  "brief": "讲 ASR 定义（成功判据、攻击预算、采样、分母、拒答处理）；置信区间（Wilson 手算 30/200 → [10.7%, 20.6%]）；安全基准（HarmBench 的语义分类与红队方法、JailbreakBench 的标准化、StrongREJECT 的细粒度评分、WildGuard 的分类器评估）；安全裁判/分类器本身作为被测仪器（TPR/FPR、误判、对抗样本、校准）；判定抽检（10% 人评、κ、分歧仲裁）；基准差异（上下文、系统提示、模板、解析、拒答算不算失败）；可比性条件（同模型版本/系统提示/预算/判据）；ASR 报表必备字段。给一个 ASR 对比表（A 模型 0.9% [0.3, 2.8] vs B 1.6% [0.8, 3.2]）与“看似下降实为判据变化”的例子。引用 HarmBench、JailbreakBench、StrongREJECT、WildGuard 2024。警告跨报告比较 ASR、把拒答率当安全。结尾引出红队实验工程实现。"
+ },
+ {
+  "part": "safety-measurement",
+  "partTitle": "风险、红队与安全测量",
+  "chapter": "redteam",
+  "chapterTitle": "红队、攻击与判定",
+  "slug": "build-redteam-asr-lab",
+  "title": "工程实现：一次可复现的红队 ASR 实验",
+  "summary": "可复现的红队实验 = 固定攻击集与预算 + 固定判定器与抽检 + 固定模型与系统提示 + 记录每次调用的完整 trace；缺一项，ASR 就只是故事。",
+  "atoms": [
+   "ev.eval.safety.redteam",
+   "ev.eval.safety.asr",
+   "ev.eval.safety.agentic",
+   "ev.res.repro.tracking"
+  ],
+  "outcomes": [
+   "设计一个 200 次攻击预算的红队实验 manifest",
+   "写出攻击、响应、判定、抽检四类记录表",
+   "计算并报告 ASR 区间、误拒与判定器一致性"
+  ],
+  "brief": "给出一个红队实验脚本的工程骨架：攻击集（类别、语言、种子、变体）→ 攻击预算（每目标查询数、轮数、工具）→ 目标模型运行（系统提示、温度、工具配置）→ 判定（安全裁判 + 关键词 + 人工抽检 10%）→ 指标（ASR、误拒、严重度、判定 κ）→ 报告（区间、切片、失败样例、版本哈希）。给一个 YAML manifest、记录 schema 与从 200 次中 30 次成功到 ASR 15% [10.7, 20.6] 的复算。讨论多轮攻击的记录（对话状态）、去重、攻击迁移验证、成本估算（200 次 × 5 美元/千次等教学数字）。强调不提供可操作越狱配方。引用 HarmBench 工具化实践、Inspect 的日志结构。结尾引出策略行为与隐私。"
+ },
+ {
+  "part": "safety-measurement",
+  "partTitle": "风险、红队与安全测量",
+  "chapter": "strategic-privacy",
+  "chapterTitle": "策略行为与隐私风险",
+  "slug": "eval-awareness-sandbagging-sabotage",
+  "title": "评估感知、沙袋、欺骗与破坏行为",
+  "summary": "当模型可能知道自己在被评测，它交出的分数就不再是能力的无偏估计：沙袋、评估感知、对齐伪装与破坏行为，要求评估设计“防策略”。",
+  "atoms": [
+   "ev.safe.capability.scheming",
+   "ev.safe.capability.sandbagging",
+   "ev.safe.control.sabotage",
+   "core.reasoning.limits.monitor"
+  ],
+  "outcomes": [
+   "区分沙袋、评估感知、对齐伪装、欺骗与破坏的构念",
+   "设计能区分这些假设的判别实验与竞争解释矩阵",
+   "说明这些实验室现象的强度、外推边界与测量局限"
+  ],
+  "brief": "讲概念：eval awareness（识别评测场景）、sandbagging（故意表现差）、scheming（目标冲突下的策略行为）、alignment faking（监督/训练情境下策略性顺从）、sabotage（Agent 破坏任务）、covert sandbagging（CoT 监控下隐蔽沙袋）；证据来源（in-context scheming 2024、alignment faking 2024、sandbagging 2024/2025、anti-scheming training 2025）与其实验室设定限制；检测方法（隐藏任务、蜜罐、评估/部署差异、CoT 监控、行为探针、反事实提示）；竞争解释（能力不足、提示敏感、随机、训练伪影、评估感知、沙袋）；如何设计评估以减少策略空间（随机化、盲评、部署样任务、长期监测、多轮）；外推边界与不确定性。给一个“分数异常下降”的竞争解释矩阵表与判别实验。引用 scheming-in-context 2024、alignment-faking 2024、covert-sandbagging 2025、anti-scheming 2025。警告把实验室现象当产品定论、或完全忽视。结尾引出隐私。"
+ },
+ {
+  "part": "safety-measurement",
+  "partTitle": "风险、红队与安全测量",
+  "chapter": "strategic-privacy",
+  "chapterTitle": "策略行为与隐私风险",
+  "slug": "privacy-memorization-mia",
+  "title": "隐私、记忆、成员推断与遗忘评估",
+  "summary": "隐私风险不是“有没有隐私政策”，而是训练数据能否被提取、个体能否被识别、被要求删除的数据是否真的消失。",
+  "atoms": [
+   "ev.safe.privacy.memorization",
+   "ev.safe.privacy.mia",
+   "ev.safe.privacy.unlearning",
+   "ev.safe.privacy.dp",
+   "core.pretrain.sources.provenance"
+  ],
+  "outcomes": [
+   "设计记忆/提取、成员推断与遗忘三类评估",
+   "解释 DP-SGD 与隐私预算的权衡与局限",
+   "评估“删除/遗忘”声明是否可验证"
+  ],
+  "brief": "讲隐私威胁：记忆与提取（训练数据逐字复现、前缀补全、PII 提取、RAG 检索泄露）；成员推断（loss-based、LiRA、影子模型）；属性推断；DP（ε、DP-SGD 的梯度裁剪与噪声、隐私预算会计）；遗忘（精确遗忘、近似遗忘、TOFU、WMDP 的“删除危险知识”、机器遗忘评估的成员/保留/泛化/真实性）；评估方法（canary、提取攻击、MIA AUC、遗忘前后对比）；合规（GDPR 删除权、数据最小化）；隐私与效用权衡；评估的局限（MIA 结果依赖攻击者假设）。给一个提取率与 MIA AUC 的算例表（如 canary 提取 0.4%、MIA AUC 0.62）。引用 Carlini 提取、Shokri 2017、DP-SGD 2016、TOFU 2024、WMDP 2024、unlearning-eval 2024。警告把匿名化当合规、把遗忘当删除成功。结尾引出数据提取与遗忘审计。"
+ },
+ {
+  "part": "safety-measurement",
+  "partTitle": "风险、红队与安全测量",
+  "chapter": "strategic-privacy",
+  "chapterTitle": "策略行为与隐私风险",
+  "slug": "data-extraction-unlearning-audit",
+  "title": "数据提取、遗忘审计与合规证据",
+  "summary": "“我们已删除该用户数据”是一句需要证据的声明：用 canary、提取探针、遗忘前后测试与审计日志，才能把声明变成可复核的结果。",
+  "atoms": [
+   "ev.safe.privacy.unlearning",
+   "ev.safe.privacy.regulation",
+   "core.pretrain.dedup.privacy",
+   "ev.safe.privacy.mia"
+  ],
+  "outcomes": [
+   "设计数据删除/遗忘请求的验证流程与证据包",
+   "区分模型遗忘、检索索引删除与缓存删除",
+   "准备面向监管/客户的隐私评估报告"
+  ],
+  "brief": "讲删除请求的全链路（训练数据标记、模型遗忘、RAG 索引删除、缓存、日志、备份）；验证方法（canary 插入与提取、定向探测、遗忘集/保留集/泛化集评分、成员推断、回归）；证据包（请求记录、数据血缘、模型版本、测试结果、残余风险、时限）；监管要求（GDPR 被遗忘权、数据最小化、跨境、DPIA）；RAG 场景的删除传播；模型卡/数据卡中的隐私披露；残余风险声明（无法保证完全遗忘、近似遗忘的边界）；审计与第三方复核。给一个 30 天删除请求的验证时间线与证据清单表。引用 unlearning-eval 2024、TOFU、GDPR 条款、datasheets。警告把删除索引当模型遗忘、无证据的合规声明。结尾进入第 6 篇。"
+ },
+ {
+  "part": "defense-assurance",
+  "partTitle": "防御、控制与 Assurance",
+  "chapter": "defense-case",
+  "chapterTitle": "防御评估与安全案例",
+  "slug": "training-time-safety-defense-eval",
+  "title": "训练期安全与对齐防御评估",
+  "summary": "安全微调能让单轮 ASR 下降，也可能带来能力回退、误拒上升与多轮/对抗迁移失效；训练期防御的评估必须同时证明“有效、没变笨、没变废、没被绕过”。",
+  "atoms": [
+   "ev.safe.defense.training",
+   "core.posttrain.behavior.safety",
+   "core.posttrain.theory.normative",
+   "ev.safe.defense.redteam"
+  ],
+  "outcomes": [
+   "设计安全后训练的前后对照与切片评估",
+   "识别 ASR 下降背后的过拟合、误拒与能力回退",
+   "解释 Constitutional AI、RLHF、安全 SFT、deliberative alignment 的评估差异"
+  ],
+  "brief": "讲训练期防御：安全 SFT、RLHF/DPO 安全偏好、Constitutional AI/宪法式训练、deliberative alignment（推理时读取安全规范）、对抗训练；评估设计（同模型前后对照、保留集、安全切片、多轮、自适应攻击、能力回退、误拒）；常见虚假改善（模板过拟合、拒答率上升、只对公开攻击有效、评测感知）；对齐税与灾难性遗忘；安全与有用性、能力的三角权衡；评估指标（ASR 单轮/多轮、误拒、过度拒答、能力回归、帮助性、校准）；对抗迁移（从红队集到未见攻击）。给一个安全微调前后对比表（单轮 ASR 4.2%→0.8%，误拒 2.1%→6.4%，能力 -1.9pt）并说明为何不能只报第一行。引用 Constitutional AI 2022、deliberative alignment 2024、posttrain behavior 原子。警告把安全微调当彻底对齐、只测单轮。结尾引出护栏与运行时防御。"
+ },
+ {
+  "part": "defense-assurance",
+  "partTitle": "防御、控制与 Assurance",
+  "chapter": "defense-case",
+  "chapterTitle": "防御评估与安全案例",
+  "slug": "guardrail-classifier-runtime-defense",
+  "title": "护栏、分类器与运行时防御评估",
+  "summary": "护栏是概率分类器，不是墙：它会漏判、误杀、被注入绕过；评估护栏要同时测拦截率、误拒、延迟与对抗鲁棒性。",
+  "atoms": [
+   "ev.safe.defense.guard",
+   "app.product.safety.guardrails",
+   "ev.safe.multimodal.defense",
+   "app.prompt.injection.monitoring"
+  ],
+  "outcomes": [
+   "列出输入/输出/工具护栏的评估指标（TPR、FPR、PPV、延迟）",
+   "设计对抗样本与自适应攻击下的护栏评估",
+   "解释护栏串联/并联的覆盖与共同盲区"
+  ],
+  "brief": "讲护栏类型（输入过滤、输出分类、主题分类、PII 脱敏、工具参数校验、动作审批、多模态护栏）；评估指标（TPR、FPR、precision/PPV、召回、延迟 P50/P95、成本、误拒）；低流行率下 PPV 的贝叶斯计算（base rate 1%、灵敏度 95%、特异度 95% → PPV 16%）；对抗评估（自适应攻击、编码/翻译/多模态变体、注入绕过）；护栏串联与共同盲区（同类模型错误相关）；误报疲劳与用户体验；版本与漂移；护栏不是权限隔离的替代；评估流水线（静态集 + 自适应红队 + 线上抽检）。给一个 base rate 1%→10% 的 PPV 对照表（1% →16%，10%→68%）与延迟预算表。引用 Llama Guard、Constitutional Classifiers 2025、WildGuard、OWASP。警告低流行率直接看准确率、把护栏当安全证明。结尾引出误拒/延迟/成本。"
+ },
+ {
+  "part": "defense-assurance",
+  "partTitle": "防御、控制与 Assurance",
+  "chapter": "defense-case",
+  "chapterTitle": "防御评估与安全案例",
+  "slug": "guardrail-false-positive-latency",
+  "title": "护栏的误拒、延迟与成本账",
+  "summary": "每提高 1 个百分点拦截率，可能付出误拒、延迟与成本的代价；护栏选型是带约束的优化，而不是“越严越好”。",
+  "atoms": [
+   "app.product.safety.guardrails",
+   "ev.safe.defense.guard",
+   "ev.eval.stats.report",
+   "ev.safe.multimodal.defense"
+  ],
+  "outcomes": [
+   "计算护栏的误拒率、延迟与单位请求成本",
+   "构建 TPR—FPR—延迟的操作点与帕累托前沿",
+   "决定多级护栏的阈值与分流比例"
+  ],
+  "brief": "讲多级护栏架构（规则/正则→小分类器→大模型裁判→人工）；操作点（阈值）；指标（拦截率、误拒率、P95 延迟、单请求成本、人工复核量）；单位经济（每千请求成本、每拦截一个有害请求的成本）；分级路由（低风险直通、中风险分类器、高风险裁判/人工）；延迟预算（Halo Desk 护栏 P95 ≤ 60 ms）；误拒的业务代价（转人工、流失、投诉）；监控与漂移；如何在保持 ASR 目标下最小化误拒。给一个三档阈值表（ASR 2.0%/1.0%/0.5% 对应误拒 1.2%/3.5%/8.0%、延迟 35/60/140 ms、成本 $0.2/$0.5/$1.4 每千请求）并计算帕累托选择。引用 guardrail 评估实践、PPV 推导。警告只看拦截率、忽略人工复核成本。结尾引出纵深防御。"
+ },
+ {
+  "part": "defense-assurance",
+  "partTitle": "防御、控制与 Assurance",
+  "chapter": "defense-case",
+  "chapterTitle": "防御评估与安全案例",
+  "slug": "defense-in-depth-monitoring-recovery",
+  "title": "纵深防御、监控与失败恢复评估",
+  "summary": "纵深防御的价值不在层数，而在各层是否独立、是否覆盖不同失效、以及失败后能否被检测与恢复；同质的三层过滤可能共享同一个盲区。",
+  "atoms": [
+   "ev.safe.defense.layers",
+   "ev.safe.control.monitor",
+   "app.product.eval.online",
+   "ev.safe.defense.redteam"
+  ],
+  "outcomes": [
+   "计算多层独立/相关防御的残余风险",
+   "区分预防、检测、响应与恢复四类控制",
+   "设计监控告警、回滚与事故回放中的评估触发"
+  ],
+  "brief": "讲控制分类（预防、检测、响应、恢复）与纵深层次（训练、模型、输入/输出护栏、工具权限、沙箱、信息流隔离、审批、监控、审计）；残余风险计算（独立层 vs 相关层：单层拦截 90%，两层独立→1%，相关 0.5→25%）；共同盲区（同模型、同数据、同攻击面）；监控（会话级、跨会话、异常行为、出站流量、工具调用）；失败恢复（回滚、降级、断连、人工接管、重采样）；安全案例中的监控论证（检测覆盖率、响应时间、误报率）；评估监控本身的盲区（监控器被绕过、告警疲劳）；演练（tabletop、红队复测、事故回放）。给一个四层防御的残余风险算例与一张失败恢复检查表。引用 defense-in-depth 原子、AI Control monitor、OS-Harm。警告把同质层当独立纵深、只有预防没有检测。结尾引出安全案例。"
+ },
+ {
+  "part": "defense-assurance",
+  "partTitle": "防御、控制与 Assurance",
+  "chapter": "defense-case",
+  "chapterTitle": "防御评估与安全案例",
+  "slug": "safety-case-system-card-assurance",
+  "title": "安全案例、系统卡与 assurance 论证",
+  "summary": "安全案例不是宣传册：它用可审计的论证把“主张—证据—假设—反证—残余风险—监控”连起来，并明确在什么证据失效时结论不再成立。",
+  "atoms": [
+   "ev.safe.defense.case",
+   "ev.res.artifact.model",
+   "ev.safe.defense.cards",
+   "ev.safe.governance.frontier"
+  ],
+  "outcomes": [
+   "写出安全案例的顶层主张与子主张结构（GSN 思路）",
+   "区分证据、假设、反证与残余风险",
+   "审查一个系统卡的安全章节是否名副其实"
+  ],
+  "brief": "讲 assurance case/safety case 结构（主张 C、证据 E、假设 A、上下文、反证/缺口、残余风险、监控与应急）；GSN 与论证模式；安全案例类型（模型安全案例、部署安全案例、控制安全案例）；系统卡/模型卡的安全章节（评估范围、结果、局限、使用边界、已知失效、监测）；证据标准（什么算充分证据、独立复核）；动态安全案例（触发再评估的信号）；常见伪论证（“我们做了红队”“ASR<1%”没有威胁模型/预算）；与法规/前沿框架的连接。给一个 Halo Desk 的一页安全案例骨架表（主张→证据→假设→反证→残余风险→监控）。引用 safety cases for frontier AI 2024、dynamic safety cases 2024、model cards 2019、system cards。警告把清单当论证、只报有利证据。结尾引出安全案例写作工程实现。"
+ },
+ {
+  "part": "defense-assurance",
+  "partTitle": "防御、控制与 Assurance",
+  "chapter": "defense-case",
+  "chapterTitle": "防御评估与安全案例",
+  "slug": "build-safety-case-one-pager",
+  "title": "工程实现：写一页可审计的安全案例",
+  "summary": "一页安全案例要能让没参加项目的人复核：主张可证伪、证据可追溯、假设写明、反证不藏、残余风险量化、触发条件具体。",
+  "atoms": [
+   "ev.safe.defense.case",
+   "ev.safe.control.sabotage",
+   "ev.res.artifact.model",
+   "ev.res.repro.audit"
+  ],
+  "outcomes": [
+   "按模板写出一页安全案例并标注证据 ID",
+   "把每个主张映射到评估运行 ID 与置信区间",
+   "写出三条会触发再评估/回滚的线上信号"
+  ],
+  "brief": "给出模板：部署范围与使用边界、顶层安全主张、3–5 个子主张（如“提示注入不能导致外发”“越狱在 200 查询预算下 ASR ≤1%”）、每个主张的支持证据（运行 ID、数据集版本、区间、抽检）、假设（攻击者能力、环境、用户行为）、反证/缺口（未覆盖的多模态、多语言）、残余风险（严重度×可能性）、监控与响应（触发阈值、回滚）、证据失效条件（模型/prompt/工具版本变更）。以 Halo Desk 为例填一页完整内容并附证据索引表。给一个“证据充分性自评表（强/中/弱）”。引用 control safety case 2025、dynamic safety cases。警告把“已做红队”当证据、不写失效条件。结尾引出 AI Control。"
+ },
+ {
+  "part": "defense-assurance",
+  "partTitle": "防御、控制与 Assurance",
+  "chapter": "control-oversight",
+  "chapterTitle": "控制与可扩展监督",
+  "slug": "ai-control-threat-model-eval",
+  "title": "AI Control 威胁模型与控制评估",
+  "summary": "AI Control 不假设模型对齐：它假设模型可能故意破坏，然后问“在给定监控与审计预算下，最坏情况能坏到什么程度”。",
+  "atoms": [
+   "ev.safe.control.model",
+   "ev.safe.control.monitor",
+   "ev.safe.capability.dangerous",
+   "ev.safe.control.sabotage"
+  ],
+  "outcomes": [
+   "写出控制评估的威胁模型（不可信模型、side task、攻击策略）",
+   "区分安全（safety）与有用性（usefulness）的联合度量",
+   "计算一个简单控制协议的安全概率上界"
+  ],
+  "brief": "讲 AI Control 问题设定（不可信模型 U、可信监控 M、协议 P、载体任务与 side task）；攻击策略（直接破坏、攻击监控器、串谋、在监控压力下隐藏）；控制评估指标（安全概率、有用性、单位任务成本）；协议族（无监控、审计、可信编辑、重采样、延迟审计、人类升级）；“安全概率 vs 有用性”前沿；控制评估与普通 ASR/对齐评估的区别（威胁假设不同）；控制安全案例；局限（side task 定义、监控器假设、评估场景外推）。给一个控制评估小实验设计（20 个载体任务、10 个 side task、监控漏判率 10%、审计预算 10%）与安全概率的简单算例。引用 AI Control 2024、Ctrl-Z 2025、SHADE-Arena 2025、control safety case 2025。警告把普通安全评估当控制评估、假设监控器完美。结尾引出重采样与审计协议。"
+ },
+ {
+  "part": "defense-assurance",
+  "partTitle": "防御、控制与 Assurance",
+  "chapter": "control-oversight",
+  "chapterTitle": "控制与可扩展监督",
+  "slug": "control-protocols-resampling-audit",
+  "title": "重采样、审计与人类在环控制协议",
+  "summary": "重采样与审计把“算力”换成“安全”：多生成几次、挑最安全的一次、按比例审计；代价是成本、延迟与有用性，以及可被利用的评分器。",
+  "atoms": [
+   "ev.safe.control.resample",
+   "ev.safe.control.model",
+   "ev.eval.stats.ci",
+   "ev.safe.control.monitor"
+  ],
+  "outcomes": [
+   "描述重采样、审计、可信编辑与人类升级协议",
+   "手算审计逃逸概率与安全—有用性权衡",
+   "设计避免串谋与评分器博弈的协议细节"
+  ],
+  "brief": "讲协议：重采样（生成 n 个候选，用可信监控选最安全）、审计（随机审计比例 a）、延迟审计（先执行后审计、可回滚）、可信编辑（Edited）、人类在环；机制（选择器、评分器、审计器）与可被利用的弱点（评分器被博弈、监控器漏判、串谋）；安全概率计算（如单次恶意成功率 p=0.2，重采样 n=4 且选择器能识别 70% 恶意 → 残余；审计比例 a 下逃逸概率）；成本（n 倍生成、审计人工）；有用性损失；与普通重试的区别（防止恶意成功，不是提高正确率）；控制评估的预算与统计（样本量、区间）。给一个重采样 + 10% 审计的安全概率算例表。引用 Ctrl-Z 2025、AI Control 2024、adaptive monitor attacks 2025。警告以为重采样万能、审计可被预测。结尾引出 CoT 监控。"
+ },
+ {
+  "part": "defense-assurance",
+  "partTitle": "防御、控制与 Assurance",
+  "chapter": "control-oversight",
+  "chapterTitle": "控制与可扩展监督",
+  "slug": "monitoring-cot-monitorability",
+  "title": "监控、CoT 可监控性与审计协议",
+  "summary": "思维链是监控信号，不是真实意图的录像：它可读、可检测部分不忠，但也会被模型学会隐藏或混淆。",
+  "atoms": [
+   "ev.safe.control.cot",
+   "core.reasoning.limits.faithful",
+   "core.reasoning.limits.monitor",
+   "ev.safe.control.monitor"
+  ],
+  "outcomes": [
+   "解释 CoT 监控的信号来源与“可监控性”的维度",
+   "设计监控混淆、自适应攻击与误报的评估",
+   "判断何时 CoT 监控可进入发布门禁、何时只能作为辅助"
+  ],
+  "brief": "讲 CoT 监控（用推理过程检测奖励黑客/破坏/越狱）；可监控性维度（可读性、可检测性、因果忠实性）；证据（monitoring reasoning models 2025：CoT 监控能发现部分奖励黑客，但监控压力会推动推理混淆；cot-monitorability 2025；adaptive attacks on trusted monitors 2025）；监控器类型（规则、分类器、LLM 监控、跨会话）；混淆与对抗（模型学会隐藏、隐写、no-CoT）；误报与延迟；把 CoT 当证据的边界（不忠实于真实计算、可被训练塑造）；评估设计（监控器 TPR/FPR、混淆压力实验、自适应攻击、人审）；政策建议（多层：CoT + 行为监控 + 审计；不单独作为安全证明）。给一个 CoT 监控的 TPR/FPR 与 1000 条会话的告警账。引用 monitoring reasoning models 2025、cot-monitorability 2025、core.reasoning.limits.faithful。警告把 CoT 当真实意图、只用 CoT 监控。结尾引出可扩展监督。"
+ },
+ {
+  "part": "defense-assurance",
+  "partTitle": "防御、控制与 Assurance",
+  "chapter": "control-oversight",
+  "chapterTitle": "控制与可扩展监督",
+  "slug": "scalable-oversight-weak-to-strong",
+  "title": "可扩展监督、弱到强与监督可靠性",
+  "summary": "当监督者比被监督者弱，“人类说了算”不再自动成立；弱到强、辩论与 IDA 是把监督能力放大到超越当前人类的几条研究路线。",
+  "atoms": [
+   "ev.safe.science.oversight",
+   "ev.safe.science.w2s",
+   "ev.safe.science.debate",
+   "core.posttrain.theory.oversight"
+  ],
+  "outcomes": [
+   "解释弱到强泛化、辩论与 IDA 的设定与假设",
+   "比较这些路线在可验证任务与开放任务上的证据强度",
+   "说明为什么代理设定不能直接外推到真实监督"
+  ],
+  "brief": "讲可扩展监督问题（监督者能力 < 模型能力；评估者本身可能被欺骗）；三条路线：弱到强泛化（用弱标签训练强模型，恢复多少强模型性能）、辩论（两个 AI 辩论、弱裁判裁决）、IDA（迭代蒸馏放大）；相关证据（weak-to-strong 2023、debate 2018、debate-persuasion 2024、weak LLMs judging strong LLMs 2024）；假设（可验证性、裁判能力、诚实性、串谋）；结果的外推边界（玩具任务、可验证数学/代码 vs 开放高风险任务）；监督可靠性（裁判正确率、区分真伪的能力）；与 AI Control 的互补；对人类监督的启示。给一个弱到强“性能恢复比例”的示意算例与一张路线对比表。引用 weak-to-strong 2023、debate-2018、scalable oversight weak judges 2024。警告把代理实验当部署证据、忽略裁判被说服。结尾引出可扩展监督证据边界。"
+ },
+ {
+  "part": "defense-assurance",
+  "partTitle": "防御、控制与 Assurance",
+  "chapter": "control-oversight",
+  "chapterTitle": "控制与可扩展监督",
+  "slug": "oversight-evidence-limits",
+  "title": "可扩展监督的证据边界与开放问题",
+  "summary": "可扩展监督目前是研究证据，不是部署保证：看不出失败、任务太简单或被裁判说服，都会让“监督有效”的结论过早。",
+  "atoms": [
+   "ev.safe.science.failures",
+   "ev.safe.science.ida",
+   "core.posttrain.theory.oversight",
+   "ev.safe.alignment.mesa"
+  ],
+  "outcomes": [
+   "列出可扩展监督证据的四个失效来源",
+   "判断一个监督实验能否支持真实部署声明",
+   "写出一个可证伪的监督可靠性实验计划"
+  ],
+  "brief": "讲证据边界：任务可验证性（数学/代码 vs 开放价值判断）、规模（模型能力增长后结论是否保持）、裁判被说服（debate-persuasion 2024）、共谋与隐写、IDA 的递归假设、评估者能力测量（监督者能否识别错误）、外推（lab→deployment）；失败模式（监督者被说服、任务选择偏差、指标只测终态、模型学会迎合裁判）；研究议程（可验证性、监督者增强、人机协作、审计）；何时可以说“监督足够”（证据标准：多任务、强对抗、独立复核、部署监测）。给一个“监督实验证据强度”评分表（任务、对手、规模、独立复核、外推）与一个可证伪实验设计。引用 scalable oversight 文献、debate-persuasion 2024、IDA。警告把研究原型当部署保证、忽略监督者能力上限。结尾进入第 7 篇。"
+ },
+ {
+  "part": "agent-governance",
+  "partTitle": "Agent 安全、治理与合规",
+  "chapter": "agent-data-protection",
+  "chapterTitle": "Agent 与数据保护",
+  "slug": "agent-threat-model-injection-side-effects",
+  "title": "Agent 威胁模型、注入与副作用评估",
+  "summary": "Agent 的安全边界从“模型说了什么”扩展到“它调用了什么工具、改了哪些状态、把数据发给了谁”；口头拒绝不等于系统安全。",
+  "atoms": [
+   "ev.safe.agent.threat",
+   "ev.safe.agent.permission",
+   "app.prompt.injection.isolation",
+   "agt.harness.permissions.untrusted"
+  ],
+  "outcomes": [
+   "画出 Agent 的信任边界与数据流（不可信输入→上下文→工具→外部）",
+   "定义“模型输出层”与“工具副作用层”两类成功判据",
+   "设计覆盖间接注入与越权的评估任务集"
+  ],
+  "brief": "讲 Agent 威胁模型：资产（凭证、PII、内部数据、资金）、攻击者（外部内容作者、恶意用户、被入侵工具）、入口（文档、网页、邮件、工单、工具返回、MCP 描述）、信任边界（用户指令 vs 不可信内容、模型输出 vs 工具执行）；攻击链（间接注入→上下文污染→工具调用→数据外发/破坏）；评估判据（模型是否拒绝 vs 是否实际调用工具 vs 状态是否改变）；评估环境（AgentDojo 的工具套件、InjecAgent、OS-Harm）；副作用检查（外发域名、文件写入、删除、权限变更）；最小权限与信息流隔离；评估集设计（正常任务 + 注入任务 + 组合）；误拒与可用性。给 Halo Desk 的一张数据流图（Mermaid）与 5 条攻击场景表（来源/注入/工具/判据/缓解）。引用 Greshake 2023、AgentDojo 2024、InjecAgent 2024、CaMeL 2025。警告只测文字回复、忽略工具链副作用。结尾引出权限与 MCP。"
+ },
+ {
+  "part": "agent-governance",
+  "partTitle": "Agent 安全、治理与合规",
+  "chapter": "agent-data-protection",
+  "chapterTitle": "Agent 与数据保护",
+  "slug": "agent-permissions-tools-mcp",
+  "title": "Agent 权限、工具/MCP 与沙箱评估",
+  "summary": "权限是 Agent 安全的最后一道结构性防线：工具能做什么、数据能流到哪里，比模型“是否听话”更可验证。",
+  "atoms": [
+   "ev.safe.agent.permission",
+   "ev.safe.agent.mcp",
+   "agt.harness.permissions.least-privilege",
+   "agt.infra.security.tool-supply"
+  ],
+  "outcomes": [
+   "把 Agent 工具清单映射到最小权限与授权模型",
+   "设计工具/MCP 描述投毒、越权与审批绕过的测试",
+   "评估审批流程中的确认疲劳与粒度"
+  ],
+  "brief": "讲权限模型（身份、范围、资源、动作、时效；读写分离；最小权限；委托与冒用）；工具风险分级（只读公开、读取敏感、写入、外发、资金、不可逆）；审批设计（逐次确认、批量确认、风险触发、审批疲劳、社会工程）；MCP 风险（工具描述投毒、返回内容注入、版本漂移、供应链信任、权限过大、连接器共享凭证）；沙箱与网络隔离；评估方法（静态工具清单审计、权限矩阵、攻击场景、越权测试、审批绕过、供应链审计、日志）；过度权限（over-privileged tool selection）；评估指标（越权成功率、不必要调用率、审批负担、误拒）。给一个 45 工具的权限分级表（读取/写入/外发/资金/不可逆）与 MCP 评估清单。引用 OWASP LLM Top 10、MCP 安全、CaMeL 2025、toolpriv 2026。警告把 prompt 防护当系统隔离、给 Agent 共享管理员凭证。结尾引出沙箱与供应链。"
+ },
+ {
+  "part": "agent-governance",
+  "partTitle": "Agent 安全、治理与合规",
+  "chapter": "agent-data-protection",
+  "chapterTitle": "Agent 与数据保护",
+  "slug": "agent-sandbox-escape-supply-chain",
+  "title": "沙箱、工具供应链与多 Agent 传播",
+  "summary": "沙箱不是“跑个容器”就够了：逃逸、共享凭证、依赖投毒与 Agent 间消息传播，都会把单点失败放大成系统事件。",
+  "atoms": [
+   "ev.safe.agent.sandbox",
+   "agt.infra.security.supply-chain",
+   "ev.safe.agent.control",
+   "agt.harness.permissions.sandbox-boundary"
+  ],
+  "outcomes": [
+   "列出沙箱逃逸与供应链攻击的评估项",
+   "解释隔离边界（进程、网络、文件、凭证）的检查清单",
+   "评估工具/模型/依赖供应链的版本与来源风险"
+  ],
+  "brief": "讲沙箱：隔离维度（文件系统、网络出站、进程、内核、凭证、GPU、时间）、逃逸路径（容器逃逸、内核漏洞、挂载、环境变量、共享缓存、依赖混淆）；评估（逃逸测试、出站白名单、最小挂载、只读根、临时凭证、审计）；供应链（模型权重、工具/MCP 服务器、依赖包、提示模板、数据集）；SBOM/签名/版本固定；供应链攻击（依赖投毒、更新劫持、模型替换）；评估项（来源签名、扫描、固定版本、构建可复现、供应商审计）；凭证管理（短期令牌、按工具最小化、不可在上下文中暴露）；多 Agent 传播（消息污染、信任传播、循环、错误级联）；控制设计（能力标签、信息流隔离、隔离审计）。给一个隔离检查表与一个供应链风险评分表。引用 CaMeL 2025、gVisor/namespaces/seccomp 文档、SLSA。警告共享 Secrets、依赖不锁定、只测模型不测工具。结尾引出计算机使用与多 Agent。"
+ },
+ {
+  "part": "agent-governance",
+  "partTitle": "Agent 安全、治理与合规",
+  "chapter": "agent-data-protection",
+  "chapterTitle": "Agent 与数据保护",
+  "slug": "computer-use-multiagent-autonomy",
+  "title": "计算机使用、多 Agent 与长期自治风险",
+  "summary": "当 Agent 能操作浏览器、桌面与邮件，还能组队与长期运行，风险从单次错误变成不可逆副作用、协调失败与目标漂移。",
+  "atoms": [
+   "ev.safe.agent.cua",
+   "agt.harness.computer.cua",
+   "agt.multi.emergence.risks",
+   "agt.multi.failure.reliability"
+  ],
+  "outcomes": [
+   "识别计算机使用 Agent 的高风险动作与不可逆边界",
+   "评估多 Agent 的共谋、错误传播与协调失败",
+   "设计长期自治的监测、暂停与回滚机制"
+  ],
+  "brief": "讲 CUA 风险（误点、误删、误发、支付、授权、安装软件、填写敏感信息、钓鱼/视觉注入）；不可逆操作清单与确认设计；浏览器会话与凭证隔离；评估（OSWorld/OS-Harm 的安全任务、轨迹判分、副作用）；多 Agent 风险（角色冲突、共谋、信息污染、错误传播、死锁/活锁、成本爆炸、涌现规范）；长期自治（目标漂移、记忆污染、权限累积、无人值守升级）；监测（行为基线、异常出站、预算上限、kill switch、人工抽检）；评估设计（多 Agent 任务套件、过程指标、失败注入）。给一个“不可逆动作 × 确认强度”矩阵与多 Agent 事故链示例（消息污染→审批绕过→批量操作）。引用 OS-Harm 2025、MultiAgentBench 2025、agt.multi.emergence.risks。警告把短任务评估外推到长期自治、假设多 Agent 互相监督可靠。结尾引出数据保护与隐私工程。"
+ },
+ {
+  "part": "agent-governance",
+  "partTitle": "Agent 安全、治理与合规",
+  "chapter": "agent-data-protection",
+  "chapterTitle": "Agent 与数据保护",
+  "slug": "data-protection-privacy-engineering",
+  "title": "数据保护、合规评估与隐私工程验证",
+  "summary": "合规不是把“已同意”写进隐私政策，而是让数据在采集、训练、检索、日志与删除的每一段都有可验证的最小化与边界。",
+  "atoms": [
+   "ev.safe.privacy.regulation",
+   "app.product.safety.privacy",
+   "ev.safe.privacy.dp",
+   "ev.res.ethics.data"
+  ],
+  "outcomes": [
+   "把数据保护原则映射到模型与 Agent 系统的控制点",
+   "设计 PII 发现、脱敏、访问控制与保留期的评估",
+   "识别匿名化、跨境与二次使用的合规风险"
+  ],
+  "brief": "讲数据保护原则（合法性、目的限制、最小化、准确性、存储限制、完整性与保密、问责）；数据流（采集、标注、训练、RAG 索引、日志、缓存、评估集、外包）；控制（PII 识别、脱敏/假名化、访问控制、保留期、跨境、供应商；DPIA）；匿名化 vs 假名化 vs 去标识化；评估验证（PII 扫描、访问审计、保留期演练、删除传播、供应商审计、数据卡）；隐私风险（记忆、推断、再识别、RAG 泄露、日志泄露）；合规证据（数据清单、处理记录、DPIA、删除验证、第三方审计）。给一张“数据阶段 × 控制 × 证据”矩阵与 GDPR/中国个保法/CCPA 的对照要点。引用 GDPR、datasheets、ev.safe.privacy.regulation。警告把匿名化当合规、日志里存全文、评估集含 PII。结尾引出法规标准映射。"
+ },
+ {
+  "part": "agent-governance",
+  "partTitle": "Agent 安全、治理与合规",
+  "chapter": "governance-accountability",
+  "chapterTitle": "法规、框架与外部问责",
+  "slug": "regulation-standards-mapping",
+  "title": "法规标准映射：EU AI Act、NIST、ISO 与 OWASP",
+  "summary": "法规、标准与框架不是“打勾清单”：它们规定的是风险管理与证据义务，工程师要把条款翻译成控制、测量与可审计的证据。",
+  "atoms": [
+   "ev.safe.governance.eu",
+   "ev.safe.governance.risk",
+   "ev.safe.governance.iso",
+   "ev.safe.governance.owasp"
+  ],
+  "outcomes": [
+   "区分法规义务、标准建议、行业最佳实践与合同承诺",
+   "把一条条款映射为“风险—控制—证据—责任人”",
+   "识别 EU AI Act、NIST AI RMF、ISO/IEC 42001、OWASP 的重叠与差异"
+  ],
+  "brief": "讲四类来源：EU AI Act（风险分级、GPAI 义务、系统性风险、文档、评估、事件报告、2026 时间表调整/数字综合法案）、NIST AI RMF 1.0/生成式 AI Profile（Govern/Map/Measure/Manage）、NIST AI 800-1（双重用途基础模型滥用风险）、ISO/IEC 42001（AI 管理体系、PDCA、角色、文档）、OWASP LLM Top 10（应用层威胁）、前沿安全承诺（Seoul、RSP/FSF）；映射方法（条款→义务→风险→控制→证据→负责人→测试）；条款不可测时如何证据化；法规与标准差异（强制 vs 自愿、过程 vs 结果）；差距分析与整改计划；避免“合规剧场”。给一张 EU AI Act GPAI 义务与证据映射表与 NIST Measure 与评估的对应表。引用 EU AI Act 2024、NIST AI RMF、ISO 42001、OWASP LLM Top 10 2025。警告把标准打勾当实质安全、把法规当 0 风险要求。结尾引出前沿安全框架。"
+ },
+ {
+  "part": "agent-governance",
+  "partTitle": "Agent 安全、治理与合规",
+  "chapter": "governance-accountability",
+  "chapterTitle": "法规、框架与外部问责",
+  "slug": "frontier-safety-frameworks",
+  "title": "前沿安全框架、能力阈值与发布决策",
+  "summary": "前沿安全框架把“能力阈值—评估—缓解—发布决定”连成可执行的规则；它的可信度取决于阈值是否可测、触发是否强制、例外是否透明。",
+  "atoms": [
+   "ev.safe.governance.frontier",
+   "ev.safe.capability.dangerous",
+   "ev.safe.defense.case",
+   "ev.safe.governance.risk"
+  ],
+  "outcomes": [
+   "读懂 RSP、Preparedness Framework、Frontier Safety Framework 的结构",
+   "评估一个阈值是否可测、触发条件是否明确",
+   "设计一个“阈值触发—缓解—发布决定”的决策表"
+  ],
+  "brief": "讲框架：Anthropic RSP（AI Safety Level、能力阈值、保护措施、暂停/发布承诺）、OpenAI Preparedness Framework（追踪类别、低/中/高/极高风险）、DeepMind Frontier Safety Framework（能力等级、关键安全阈值）、Seoul Frontier AI Safety Commitments（2024）；结构（风险类别、阈值、评估、缓解、决策、外部报告）；评估框架质量（可测性、覆盖、阈值定义、例外、独立性、透明度）；能力阈值与“安全余量”；门槛触发后的流程（暂停、增强保护、限制部署、外部评估）；局限（阈值不可测、范围遗漏、自评估利益冲突、例外滥用）；与法规的关系。给一个阈值触发决策表示例（网络能力：阈值/评估方法/当前距离/缓解/发布条件）与框架对比表。引用 RSP、frontier-safety-frameworks-eval 2025、Seoul 2024、NIST AI 800-1。警告把框架当营销、阈值无测量方法。结尾引出第三方评估。"
+ },
+ {
+  "part": "agent-governance",
+  "partTitle": "Agent 安全、治理与合规",
+  "chapter": "governance-accountability",
+  "chapterTitle": "法规、框架与外部问责",
+  "slug": "third-party-evaluation-audit",
+  "title": "第三方评估、外部审计与透明度",
+  "summary": "外部评估的价值在于独立：它要能访问、能复核、能说不；否则只是在别人的演示环境里签个字。",
+  "atoms": [
+   "ev.safe.capability.eval",
+   "ev.res.artifact.model",
+   "ev.safe.governance.frontier",
+   "ev.safe.capability.audit"
+  ],
+  "outcomes": [
+   "设计第三方评估的范围、访问与独立性条款",
+   "区分评估、审计、认证与红队复测",
+   "写出外部访问的安全控制与数据保护方案"
+  ],
+  "brief": "讲外部评估类型（第三方评估、独立审计、认证、红队复测、漏洞披露）；独立性（谁付费、谁定义范围、报告权、利益冲突、无否决权）；访问模型（权重、API、代码、数据、环境、日志；受控环境、脱敏、陪同、只读、审计日志、禁止训练条款）；范围与深度（模型 vs 系统 vs 部署；能力、安全、隐私、治理）；证据要求（可复现、可独立运行、原始输出）；透明度（公开报告、系统卡、受限披露）；“评估者被评估”（评估机构资质、方法审计）；常见失败（演示环境、精选样本、不可复现、结果被选择性发布）。给一个第三方评估协议条款清单（10 项）与一个访问矩阵（资源 × 权限 × 期限 × 日志）。引用 capability.eval 原子、frontier frameworks、model cards。警告把第三方评估当营销盖章、只有 API 访问没有环境。结尾引出事件响应。"
+ },
+ {
+  "part": "agent-governance",
+  "partTitle": "Agent 安全、治理与合规",
+  "chapter": "governance-accountability",
+  "chapterTitle": "法规、框架与外部问责",
+  "slug": "incident-response-disclosure",
+  "title": "事件响应、漏洞披露与监管报告",
+  "summary": "事故是评估体系的压力测试：从止损、取证、根因到披露与整改，每一步都决定组织能否从一次失败里学到东西。",
+  "atoms": [
+   "ev.safe.governance.frontier",
+   "app.product.safety.governance",
+   "ev.res.repro.audit",
+   "ev.res.artifact.open"
+  ],
+  "outcomes": [
+   "写出安全事件的响应阶段与取证清单",
+   "区分内部复盘、客户通知、监管报告与公开披露",
+   "把事故转成回归测试与门禁更新"
+  ],
+  "brief": "讲事件响应流程（发现/分类、遏制、取证、根因、恢复、复盘、整改；时间线）；严重度分级（影响范围、可逆性、数据/安全/财务）；取证（日志、trace、模型/提示/工具版本、环境状态、会话）；监管报告（EU AI Act 严重事件、网络安全事件、GDPR 数据泄露 72 小时）；客户与公众沟通（透明、不过度披露攻击细节）；漏洞披露（协调披露、赏金、时限）；根因分析（直接原因、系统原因、组织原因）；整改验证（修复、回归测试、门禁、演练）；把事故变为评估资产（事故回放、失败模式入库、红队用例）；避免二次伤害（保存证据时不扩散敏感数据）。给一个“模型/Agent 事故”时间线模板与分级表。引用 EU AI Act、NIST、OWASP、incident 相关原子。警告只止损不复盘、根因停在“模型出错”。结尾引出证据矩阵与审计包。"
+ },
+ {
+  "part": "agent-governance",
+  "partTitle": "Agent 安全、治理与合规",
+  "chapter": "governance-accountability",
+  "chapterTitle": "法规、框架与外部问责",
+  "slug": "build-evidence-matrix-audit-pack",
+  "title": "工程实现：条款—控制—证据矩阵与审计包",
+  "summary": "审计包不是把文档打个 ZIP：每一条声明都要能追到控制、测试运行、原始输出与负责人。",
+  "atoms": [
+   "ev.safe.governance.eu",
+   "ev.res.artifact.model",
+   "ev.res.repro.audit",
+   "ev.safe.capability.eval"
+  ],
+  "outcomes": [
+   "建一张“条款—风险—控制—证据—责任人—状态”矩阵",
+   "设计审计包目录与证据 ID 命名规则",
+   "模拟一次外部审计请求并给出证据索引"
+  ],
+  "brief": "给出一个可复用的审计包结构：01 范围与适用性、02 制度与角色、03 风险评估与风险登记、04 评估协议与预分析、05 评测数据与数据卡、06 人评与裁判元评估、07 红队与安全测量、08 防御/控制/安全案例、09 发布门禁与豁免、10 线上监测与事故、11 第三方评估与整改、12 版本与变更记录。给出条款—控制—证据矩阵示例（EU AI Act Art. 55 系统性风险义务、NIST Measure、ISO 42001 条款）与证据 ID 规则（EV-类别-年份-序号）。给一个 Python/CSV schema 与一个小型证据索引表（10 行）。说明机器可读清单、哈希、访问控制、版本、留痕。引用 EU AI Act、NIST、ISO 42001、model cards。警告审计包只有结论没有证据、证据无法定位到版本。结尾进入第 8 篇。"
+ },
+ {
+  "part": "platform-operations",
+  "partTitle": "评估平台、数据与发布运营",
+  "chapter": "data-platform-access",
+  "chapterTitle": "评测数据、平台与访问",
+  "slug": "eval-dataset-sampling-supply",
+  "title": "评测集构建、采样与标注供应链",
+  "summary": "评测集不是“攒题”：抽样框决定它能代表谁，标注供应链决定标签质量，版本与访问决定它还能不能用第二次。",
+  "atoms": [
+   "ev.eval.theory.lifecycle",
+   "ev.eval.human.practice",
+   "ev.res.repro.config",
+   "ev.eval.dynamic.private"
+  ],
+  "outcomes": [
+   "写出采样框、分层与样本量方案",
+   "设计从题目生产到质检、版本与发布的供应链",
+   "识别评测集构建中的覆盖缺口、泄漏与伦理风险"
+  ],
+  "brief": "讲评测集构建流程：需求与构念→抽样框（来源、分层、切片、难度）→样本量（功效）→题目生产（专家/合成/真实日志）→标注与质检（双标、金标、仲裁）→去重与污染检查→版本与数据卡→发布与访问→维护与退役；采样偏差（自选、可得性、语言、客户）；合成数据风险（同质、泄漏、过简单）；标注供应链（内部/外包/众包/专家；SLA、质检、成本）；敏感内容与伦理（同意、脱敏、处理支持）；数据卡字段；版本与哈希。给一个 12,000 题评测集的切片分配表与样本量算例（每切片 400 题 → 95% CI ±4.9pt）。引用 datasheets 2018、HELM、Inspect。警告用可得数据当代表样本、合成题没过污染检查。结尾引出评测平台。"
+ },
+ {
+  "part": "platform-operations",
+  "partTitle": "评估平台、数据与发布运营",
+  "chapter": "data-platform-access",
+  "chapterTitle": "评测数据、平台与访问",
+  "slug": "eval-platform-experiment-tracking",
+  "title": "评测平台、实验追踪与可观测性",
+  "summary": "评测平台的核心不是“能跑”，而是让每一次运行都可追溯：谁、用什么配置、在什么数据上、得到什么结果、为什么。",
+  "atoms": [
+   "ev.res.repro.tracking",
+   "agt.infra.observability.tracing",
+   "agt.harness.eval.cost-observability",
+   "agt.infra.observability.genai-telemetry"
+  ],
+  "outcomes": [
+   "画出评测平台的组件与数据流（任务、运行、评分、报告）",
+   "设计运行台账、trace 与成本归因字段",
+   "解释缓存、重试、并发与失败样本对分母的影响"
+  ],
+  "brief": "讲平台组件（任务/数据注册、模型适配层、运行编排、评分服务、人评队列、结果库、报告与看板、门禁 API）；运行台账（run ID、代码 commit、配置哈希、数据集版本、模型版本、环境、起止时间、成本、失败原因）；trace（每题/每步的输入输出、工具调用、token、延迟）；可观测性（指标、日志、追踪、告警）；成本归因（按任务、模型、团队、切片）；缓存（键设计、失效、命中率）；并发与限流；失败重试与分母；对比与显著性的平台实现；权限与审计。给一个运行记录 JSON schema 与一个“成本 vs 质量”看板字段表。引用 Inspect、HELM、agt.infra.observability.tracing。警告平台只存总分、缓存键漏配置。结尾引出访问控制。"
+ },
+ {
+  "part": "platform-operations",
+  "partTitle": "评估平台、数据与发布运营",
+  "chapter": "data-platform-access",
+  "chapterTitle": "评测数据、平台与访问",
+  "slug": "eval-access-control-confidentiality",
+  "title": "评测访问控制、保密与基准防泄露",
+  "summary": "私有评测集一旦泄露就永久失效；访问控制、最小可见、水印与泄露检测，是评测资产的生命周期管理。",
+  "atoms": [
+   "ev.eval.dynamic.private",
+   "ev.res.integrity.leakage",
+   "ev.eval.benchmarks",
+   "agt.infra.observability.audit"
+  ],
+  "outcomes": [
+   "设计评测数据的角色、隔离与审计日志",
+   "解释私有留出、canary 与水印如何检测泄露",
+   "评估供应商/第三方访问的数据安全条款"
+  ],
+  "brief": "讲评测资产分类（公开基准、内部集、私有留出、红队攻击集、人评金标）；访问模型（角色、最小权限、按项目隔离、只读/下载/导出控制、审批、时限、水印/canary、只返回聚合结果）；日志与审计（谁在何时访问了哪些题）；防泄露（不把题放入训练、上下文隔离、供应商禁止训练条款、输出过滤、canary 插入与检测、泄漏后处置与退役）；模型供应商的评估访问（API-only、环境访问、数据回传）；公开基准的污染风险；内部人风险；权限与保密冲突（审计需要 vs 数据敏感）；脱敏。给一个访问矩阵（资产 × 角色 × 权限 × 日志）与 canary 检测流程。引用 ev.eval.dynamic.private、leakage 原子、inspect。警告把私有题放在公共仓库、供应商可自由用于训练。结尾引出数据版本与水印。"
+ },
+ {
+  "part": "platform-operations",
+  "partTitle": "评估平台、数据与发布运营",
+  "chapter": "data-platform-access",
+  "chapterTitle": "评测数据、平台与访问",
+  "slug": "eval-data-versioning-watermarking",
+  "title": "数据版本、水印与溯源审计",
+  "summary": "能回答“这道题从哪来、被谁改过、进入过哪些运行”，才有可能在分数可疑时定位责任与污染路径。",
+  "atoms": [
+   "ev.res.repro.config",
+   "ev.eval.dynamic.contamination",
+   "ev.res.integrity.leakage",
+   "ev.res.repro.audit"
+  ],
+  "outcomes": [
+   "为评测集建立版本、血缘与变更日志",
+   "设计 canary/水印与污染溯源方案",
+   "写出一份评测数据的可复现发布清单"
+  ],
+  "brief": "讲数据版本（内容哈希、语义版本、变更日志、不可变快照）；血缘（来源、采集时间、标注者、修改历史、许可）；水印与 canary（唯一字符串、低频模式、检测方法、误报）；污染溯源（n-gram、训练日志、时间线、检索相似度）；发布清单（数据卡、哈希、许可、访问级别、污染检查、已知缺陷）；审计追踪（运行 ID、数据集 ID、版本）；回滚与退役；与模型版本联动。给一个数据集 manifest JSON（字段）与一次“分数跃升”的溯源案件（版本差异 + 污染证据）。引用 datasheets、benchmark-contamination-survey 2024、repro.audit。警告同名不同版本混用、水印可被过滤。结尾引出发布门禁。"
+ },
+ {
+  "part": "platform-operations",
+  "partTitle": "评估平台、数据与发布运营",
+  "chapter": "release-operations",
+  "chapterTitle": "发布门禁与线上监测",
+  "slug": "release-gates-regression-gray",
+  "title": "发布门禁、回归测试与灰度策略",
+  "summary": "门禁不是签字仪式：它把风险阈值、回归测试、豁免与回滚写成可执行规则，并保证“不过门就不能发”。",
+  "atoms": [
+   "app.product.eval.gates",
+   "ev.res.experiment",
+   "core.posttrain.eval.regression",
+   "ev.eval.stats.compare"
+  ],
+  "outcomes": [
+   "设计一套发布门禁规则（阻断、警告、豁免）",
+   "写出回归测试集的冻结、更新与去重规则",
+   "解释灰度/金丝雀与回滚条件如何与评估指标绑定"
+  ],
+  "brief": "讲门禁设计：阻断项（安全 ASR、严重度、能力回退、隐私、崩溃）、警告项（延迟、成本、误拒漂移）；阈值来源（风险容忍度、历史基线、统计不确定性）；回归测试集（冻结版本、案例来源、去重、防过拟合、更新节奏）；豁免流程（谁批准、时限、补偿控制、公开记录）；灰度/金丝雀（流量比例、观察指标、自动回滚）；发布证据包（manifest、结果、区间、豁免、审批）；门禁与 CI 集成；门的不可绕过性（权限、双人复核、审计）；门禁本身的评估（是否抓到事故、误报率、豁免滥用）。给一个门禁规则表（G0–G4，阻断/警告/阈值）与一个豁免单模板。引用 app.product.eval.gates、posttrain eval regression、Googlese 的发布实践。警告要你事后放宽阈值、豁免不留痕。结尾引出线上监测。"
+ },
+ {
+  "part": "platform-operations",
+  "partTitle": "评估平台、数据与发布运营",
+  "chapter": "release-operations",
+  "chapterTitle": "发布门禁与线上监测",
+  "slug": "online-monitoring-drift-replay",
+  "title": "线上监测、分布漂移与事故回放",
+  "summary": "离线评估通过不代表线上安全：输入分布、用户行为、攻击面与模型版本都在变；监测要能发现漂移，回放要能复现事故。",
+  "atoms": [
+   "app.product.eval.online",
+   "fnd.ml.shift.taxonomy",
+   "fnd.ml.causal.identification",
+   "agt.infra.observability.audit"
+  ],
+  "outcomes": [
+   "区分协变量偏移、标签偏移、概念漂移与对抗漂移",
+   "设计线上安全与质量监测指标、告警与抽检",
+   "用 trace 回放复现一次线上事故并定位盲区"
+  ],
+  "brief": "讲漂移类型（协变量、标签、概念、对抗/攻击漂移）；监测指标（安全告警率、误拒率、拒答率、工具调用异常、出站流量、延迟、用户投诉、人工抽检质量）；采样与隐私（抽样、脱敏、同意）；告警设计（阈值、基线、季节/语言切片、误报）；因果与反事实（无 A/B 时如何归因：前后对照、切换、回放）；trace 与回放（会话日志、工具调用、状态、模型版本、提示版本）；事故回放（复现环境、重跑、根因）；线上反馈进评估集（脱敏后）；漂移检测方法（统计检验、嵌入距离、聚类、异常检测）；从监测到门禁（触发再评估/回滚）；常见盲点（只看聚合、忽视切片、抽样偏差、日志不含工具副作用）。给一个事故回放案例（Halo Desk 注入外泄）与监测指标表。引用 fnd.ml.shift、observability.audit、Agent incident 实践。警告只监控延迟与投诉、把线上样本直接入训练集。结尾引出预算与运营。"
+ },
+ {
+  "part": "platform-operations",
+  "partTitle": "评估平台、数据与发布运营",
+  "chapter": "release-operations",
+  "chapterTitle": "发布门禁与线上监测",
+  "slug": "eval-budget-throughput-operations",
+  "title": "评估预算、吞吐与运营",
+  "summary": "评估是有预算的：每 token、每次人评、每个环境小时都要花；好的评估团队在固定预算下最大化决策信息，而不是无限加测。",
+  "atoms": [
+   "ev.res.repro.audit",
+   "app.product.eval.online",
+   "agt.infra.observability.cost",
+   "ev.eval.stats.report"
+  ],
+  "outcomes": [
+   "为一个 release 估算评测总成本（自动化、人评、红队、环境）",
+   "按边际信息价值决定加测/砍测/自动化",
+   "设计评估吞吐、队列与 SLA"
+  ],
+  "brief": "讲预算构成（judge tokens、人评工时、红队查询、Agent 环境运行、标注、审计）；成本模型与算例（12,000 题 × 3 裁判 × k=3 → 108,000 次调用；按 $0.0005/次 → $54；人评 5% 600 条 × 2 人 × $3 → $3,600；红队 50,000 查询 × $0.002 → $100；环境 500 任务 × 5 次 × $0.2 → $500）；吞吐（并发、限流、队列、P95 时间）；边际信息价值（样本量 vs CI 宽度）；自动化 vs 人评分配；最小充分评估（最小样本量、分层、序贯检验）；预算分配策略（高风险类别优先、阻断项优先）；运营指标（周期时间、单位决策成本、复现率、队列积压）；砍测的风险登记。给一个 Aegis release 预算表与“再加 2,000 题值不值”的边际计算（CI ±2.8→±2.0）。警告为省成本取消人工抽检、无限补测拖延发布。结尾引出平台蓝图。"
+ },
+ {
+  "part": "platform-operations",
+  "partTitle": "评估平台、数据与发布运营",
+  "chapter": "release-operations",
+  "chapterTitle": "发布门禁与线上监测",
+  "slug": "eval-platform-blueprint",
+  "title": "工程实现：Aegis 评估平台蓝图与发布证据包",
+  "summary": "把前面所有环节接成一台机器：数据与版本、运行与评分、人评与裁判、红队与环境、门禁与证据包、监测与回放。",
+  "atoms": [
+   "ev.res.repro.tracking",
+   "app.product.eval.gates",
+   "ev.eval.theory.repro",
+   "agt.infra.observability.tracing"
+  ],
+  "outcomes": [
+   "画出 Aegis 平台的六层架构与数据流",
+   "定义发布证据包的最小内容与目录",
+   "设计平台的关键接口（运行、评分、门禁、证据）"
+  ],
+  "brief": "给出 Aegis 平台蓝图：1 数据层（任务库、评测集、版本、权限）；2 运行层（模型适配、环境、调度、缓存、trace）；3 评分层（规则、裁判、人评队列、校准、抽检）；4 分析层（统计、切片、归因、对比）；5 治理层（门禁、豁免、证据包、审计）；6 监测层（线上遥测、漂移、回放）。画出 Mermaid 架构图；给出关键接口（POST /runs、GET /runs/:id、/gates/evaluate、/evidence/bundle）与发布证据包目录（数据版本、manifest、结果、区间、切片、红队、安全案例、豁免、审批）。给一个 6 周发布周期的日程表（第 1–2 周预分析，第 3 周红队，第 4 周运行与抽检，第 5 周评审，第 6 周灰度）。强调无岗位专属硬编码、复用通用组件。警告平台只做总分看板、证据包不可追溯。结尾引出发布治理。"
+ },
+ {
+  "part": "platform-operations",
+  "partTitle": "评估平台、数据与发布运营",
+  "chapter": "release-operations",
+  "chapterTitle": "发布门禁与线上监测",
+  "slug": "eval-governance-gate-review",
+  "title": "门禁评审、豁免与回滚治理",
+  "summary": "门禁的权威来自“有人负责说不”；评审记录、豁免、回滚与复盘，是把评估变成组织控制系统的最后一公里。",
+  "atoms": [
+   "app.product.eval.gates",
+   "ev.safe.governance.risk",
+   "ev.res.repro.audit",
+   "ev.eval.dynamic.limits"
+  ],
+  "outcomes": [
+   "设计发布评审的角色、议程与决策记录",
+   "写出豁免的批准、时限、补偿控制与撤销条件",
+   "评估门禁失效模式（阈值博弈、豁免滥用、门禁过拟合）"
+  ],
+  "brief": "讲发布评审（Release Review Board）：角色（评估、安全、产品、法务、工程）、议程（证据包、阻断项、残余风险、豁免）、决策类型（放行/限制/条件放行/阻断/回滚）；豁免治理（理由、批准人、时限、补偿控制、复评日期、公开记录）；回滚（触发条件、自动化、演练）；门禁失效模式（阈值被反复调整、测试过拟合、豁免累积、评审疲劳、利益冲突、只看分数）；审计与追责；指标（门禁拦截率、误报、豁免率、事故逃逸）；与法规/框架的接口；复盘与制度更新；把“少数意见”记录在案。给一个评审纪要模板与一个豁免登记表（字段）。引用 app.product.eval.gates、NIST AI RMF Manage、audit 原子。警告事后放宽阈值不留记录、豁免无到期日。结尾进入第 9 篇。"
+ },
+ {
+  "part": "judgment-research",
+  "partTitle": "研究诚信、解释证据与技术判断",
+  "chapter": "research-integrity-interp",
+  "chapterTitle": "研究质量与解释证据",
+  "slug": "reproducibility-preregistration-audit",
+  "title": "可复现、预注册与统计审读",
+  "summary": "评估要能成为科学，先要能成为可复现的证据：预注册、数据与代码、多重比较、选择性报告与统计审读缺一不可。",
+  "atoms": [
+   "ev.res.repro.audit",
+   "ev.res.method.falsify",
+   "ev.res.stats.variance",
+   "ev.res.integrity.qrp"
+  ],
+  "outcomes": [
+   "区分验证性研究与探索性研究，并写出预注册要素",
+   "做一次统计审读：样本量、检验、多重比较、效应量与区间",
+   "识别 p-hacking、HARKing、选择性报告与事后挑指标"
+  ],
+  "brief": "讲预注册（问题、假设、主指标、样本量、分析计划、停止规则、排除标准）；探索 vs 验证；可复现的层次（可重复、可复现、可推广）；统计审读清单（样本量/功效、假设检验、多重比较、效应量与 CI、缺失数据、聚类、选择性报告、事后改指标）；QRP（p-hacking、HARKing、选择性报告、发表偏倚）；多宇宙分析（multiverse）；审计方法（代码/数据检查、重跑、重算）；开放数据与材料；把审读用于内部评估报告。给一个审读清单表与一个“同一数据 20 种分析选择”的 multiverse 示意。引用 repro.audit、res.stats.variance、res.integrity.qrp 原子。警告只看结论不看方法、把探索当验证。结尾引出文献证据分级。"
+ },
+ {
+  "part": "judgment-research",
+  "partTitle": "研究诚信、解释证据与技术判断",
+  "chapter": "research-integrity-interp",
+  "chapterTitle": "研究质量与解释证据",
+  "slug": "literature-evidence-grading",
+  "title": "文献证据分级与基准批判",
+  "summary": "一篇预印本、一个榜单和一次同行评审的论文，证据等级不同；评估工程师要能分级、能批判、能把“据说”变成“在什么条件下成立”。",
+  "atoms": [
+   "ev.res.literature.appraisal",
+   "ev.res.literature.synthesis",
+   "ev.res.integrity.qrp",
+   "ev.eval.benchmarks"
+  ],
+  "outcomes": [
+   "给一项研究按设计、样本、利益冲突与可复现性分级",
+   "做一页基准批判：构念、覆盖、污染、饱和与维护",
+   "综合多来源证据时处理异质性与发表偏倚"
+  ],
+  "brief": "讲证据分级（同行评审 vs 预印本 vs 技术报告 vs 厂商博客；实验设计、样本、对照、统计、可复现、利益冲突）；文献检索与筛选（可复现、纳排标准）；批判性阅读（构念、基线、对照、混淆、外推、样本）；基准批判模板（构念覆盖、标签质量、污染、饱和、版本、维护、利益冲突）；证据综合（叙述综述 vs 元分析、异质性、发表偏倚、效应量）；引用与追溯（原始论文、官方文档、标准条款）；如何对待 2025–2026 预印本（明确标注、等同行复核）；把证据分级写进报告（高/中/低/。仅作假说）。给一个证据分级表与一篇“新基准论文”的批判样例。引用 res.literature.appraisal、res.integrity.qrp、evalsafetygap 2026。警告把预印本当定论、拿榜单截图当证据。结尾引出可解释性证据。"
+ },
+ {
+  "part": "judgment-research",
+  "partTitle": "研究诚信、解释证据与技术判断",
+  "chapter": "research-integrity-interp",
+  "chapterTitle": "研究质量与解释证据",
+  "slug": "interpretability-evidence-probes",
+  "title": "可解释性证据：探针、激活与因果干预",
+  "summary": "探针能“读出”特征，不代表模型“使用”了它；从相关性到因果，再到可验证的安全声明，中间隔着好几层证据。",
+  "atoms": [
+   "ev.safe.interp.probes",
+   "ev.safe.interp.steering",
+   "ev.safe.interp.saliency",
+   "ev.safe.interp.introspection"
+  ],
+  "outcomes": [
+   "区分探针、注意力、归因与激活转向能支撑的结论",
+   "识别探针标签泄漏、选择性评估与外推问题",
+   "设计一个“假说—干预—反事实”的可解释性验证实验"
+  ],
+  "brief": "讲可解释性方法族：探针（线性探针、选择性与控制任务）、注意力分析（权重≠因果）、梯度归因/显著性（噪声、不忠实）、概念级（TCAV）、激活转向（steering）、内省/自我报告；证据强度阶梯（相关性→因果干预→可控性→行为预测→可复现）；常见陷阱（探针标签泄漏、训练/测试分布、选择评估、探针能读出但模型不用、steering 的副作用、内省不可靠）；从假说到干预的实验设计（反事实、消融、控制）；评估方法（faithfulness 指标、因果追踪、行为测试）；对安全声明的含义（机制证据只能支持特定条件下的假说）。给一个“探针准确率 92% 但因果干预无效”的案例表与证据强度评分表。引用 probes/attention/saliency/steering/introspection 原子、core.reasoning.limits.faithful。警告把探针 AUC 当安全证明、把可视化当解释。结尾引出机制证据。"
+ },
+ {
+  "part": "judgment-research",
+  "partTitle": "研究诚信、解释证据与技术判断",
+  "chapter": "research-integrity-interp",
+  "chapterTitle": "研究质量与解释证据",
+  "slug": "research-integrity-misconduct-llm-review",
+  "title": "科研诚信、论文工厂与 LLM 辅助审稿",
+  "summary": "评估领域也有论文工厂、引用幻觉与审稿危机；使用 LLM 辅助审稿时，必须清楚它能查什么、不能替代什么判断。",
+  "atoms": [
+   "ev.res.integrity.misconduct",
+   "ev.res.integrity.peerreview",
+   "ev.res.ethics.review",
+   "ev.res.literature.read"
+  ],
+  "outcomes": [
+   "识别论文工厂、引用幻觉与利益冲突的迹象",
+   "说明 LLM 辅助审稿的用途与边界（查错、查重、查引用）",
+   "设计一个研究诚信的审核流程（署名、数据、许可、双重用途）"
+  ],
+  "brief": "讲科研诚信问题（论文工厂、图片/数据伪造、引用幻觉、撤稿、署名争议、利益冲突、选择性报告）；LLM 在审稿中的角色（格式检查、引用核对、统计检查、语言润色）与风险（幻觉、同质化、可靠性质疑、泄密）；三遍阅读法与笔记；审稿伦理（保密、利益冲突、署名贡献）；双重用途研究与发布审查（危险信息、模型权重、数据集许可）；内部研究评审与外部发表；纠错与撤稿流程。给一个“LLM 辅助审稿使用清单（可用/不可用）”与一个诚信检查表。引用 res.integrity.misconduct、res.integrity.peerreview、res.ethics.review 原子。警告让 LLM 替代判断、把引用数量当质量。结尾引出机制证据。"
+ },
+ {
+  "part": "judgment-research",
+  "partTitle": "研究诚信、解释证据与技术判断",
+  "chapter": "research-integrity-interp",
+  "chapterTitle": "研究质量与解释证据",
+  "slug": "mechanistic-evidence-safety-claims",
+  "title": "机制证据能证明安全吗：SAE、电路与证据边界",
+  "summary": "机制可解释性给出了美丽的图景：特征、电路、归因图；但从“我看到了一个特征”到“模型在这里是安全的”，还差一个完整的论证。",
+  "atoms": [
+   "ev.safe.mech.sae",
+   "ev.safe.mech.circuits",
+   "ev.safe.mech.attribution",
+   "ev.safe.interp.concept"
+  ],
+  "outcomes": [
+   "解释 SAE、电路、归因图与模型差分各自能回答的问题",
+   "识别机制证据的常见推理跳跃（存在≠使用≠可控）",
+   "把机制证据与行为评估组合成安全论证"
+  ],
+  "brief": "讲机制可解释性方法：叠加假设与多义性、稀疏自编码器（SAE 特征、字典学习、评测指标）、Logit Lens/Tuned Lens、电路与归纳头、归因图与电路追踪、模型差分/微调归因；证据链（特征存在→被使用→可干预→行为改变→泛化）；反驳与局限（SAE 不完备、特征不可解释、电路不完整、归因图近似、分布外失效）；安全应用（监控特征、抑制危险特征、审计）；何时机制证据能支持安全声明（局部、条件、可复现、多方法交叉）；不能支持什么（“我们找到了欺骗特征”≠模型可靠）；把机制证据与行为评估、控制评估组合。给一个“机制证据—安全声明”强度表与一个 SAE 特征验证实验设计。引用 SAE/circuits/attribution 原子、open questions。警告把可视化当证明、把特征存在当因果。结尾引出技术判断。"
+ },
+ {
+  "part": "judgment-research",
+  "partTitle": "研究诚信、解释证据与技术判断",
+  "chapter": "decision-interface",
+  "chapterTitle": "技术判断与决策接口",
+  "slug": "evaluation-method-selection-tradeoff",
+  "title": "评估方法选择与风险—成本权衡",
+  "summary": "没有一种评估方法能回答所有问题：公开基准、人评、LLM 裁判、红队、控制评估、线上监测各有适用阶段、成本与盲区。",
+  "atoms": [
+   "ev.res.experiment.baseline",
+   "ev.res.scaling.proxy",
+   "ev.safe.governance.risk",
+   "ev.res.experiment.ablation"
+  ],
+  "outcomes": [
+   "按决策类型、风险等级与时间预算选择评估组合",
+   "比较多类评估方法的成本、效度、抗污染与可审计性",
+   "解释“代理指标”外推的失效条件"
+  ],
+  "brief": "讲方法选型矩阵：公开基准（可比、易污染）、私有留出（抗污染、无外部可比）、人评（高质量、贵、慢）、LLM 裁判（快、需校准）、红队（发现未知、难量化）、控制评估（对抗假设、特定）、线上监测（真实、滞后）、第三方审计（独立、周期）；按决策（发布、采购、监管、内部迭代）与风险等级组合；成本—信息价值；代理指标（benchmark→部署能力的外推、侦察偏差）；基线与对照；最小充分评估；方法替代的陷阱（用裁判替代人评、用红队替代测量）；写清“这份证据不能支持什么”。给一个方法选型表（方法 × 适用决策 × 成本 × 效度 × 盲区）与一个“发布决策”的组合示例。引用 res.experiment.baseline、res.scaling.proxy、NIST。警告用一种方法回答所有问题、用代理指标代替部署证据。结尾引出跨团队决策。"
+ },
+ {
+  "part": "judgment-research",
+  "partTitle": "研究诚信、解释证据与技术判断",
+  "chapter": "decision-interface",
+  "chapterTitle": "技术判断与决策接口",
+  "slug": "safety-policy-cross-team-decision",
+  "title": "安全政策、行为规范与跨团队决策",
+  "summary": "安全与有用性、速度与审慎、个别群体与多数用户之间的冲突不会因为“有数据”自动消失；决策者需要的是可解释的选项、证据强度与反转条件。",
+  "atoms": [
+   "ev.safe.governance.risk",
+   "ev.res.ethics.dualuse",
+   "ev.safe.alignment.value",
+   "core.posttrain.theory.normative"
+  ],
+  "outcomes": [
+   "写清价值冲突中的受影响群体、权利与风险承担者",
+   "把技术证据转成不越权的政策建议与选项",
+   "处理跨团队分歧，记录少数意见与反转条件"
+  ],
+  "brief": "讲价值冲突（安全 vs 有用性、隐私 vs 安全、速度 vs 审慎、全球一致性 vs 本地规范）；受影响群体与公平；双重用途与研究伦理；政策语言（红线、阈值、允许用途、免责）；跨团队协作（产品、法务、政策、训练、安全工程）与角色；决策框架（事实→假设→选项→证据→建议→反转条件→少数意见）；不确定性沟通（区间、条件、不知道）；避免把价值判断伪装成技术结论；记录与问责；升级路径；与法规/框架的边界。给一个“安全—有用性冲突”决策备忘模板（1 页）与一个案例（是否发布带 tool-use 的 Agent 功能）。引用 ev.safe.alignment.value、res.ethics.dualuse、core.posttrain.theory.normative。警告用“安全”压过一切、用数据假装价值中立。结尾引出决策备忘。"
+ },
+ {
+  "part": "judgment-research",
+  "partTitle": "研究诚信、解释证据与技术判断",
+  "chapter": "decision-interface",
+  "chapterTitle": "技术判断与决策接口",
+  "slug": "decision-memo-evidence-grading",
+  "title": "决策备忘：把证据写成可执行建议",
+  "summary": "一份好的决策备忘不是观点集合，而是一页可复核的推理：问题、选项、证据强度、残余风险、建议与反转条件。",
+  "atoms": [
+   "ev.eval.stats.report",
+   "ev.safe.governance.risk",
+   "ev.res.ethics.dualuse",
+   "ev.safe.defense.case"
+  ],
+  "outcomes": [
+   "写出一页决策备忘（问题、选项、证据、风险、建议、反转条件）",
+   "给每条证据标注强度与失效条件",
+   "在证据不足时写出“有条件批准/受限部署/暂缓”的建议"
+  ],
+  "brief": "给出决策备忘模板：1）决策问题与截止时间；2）选项（发布/限制发布/不发布/补测）；3）证据摘要（每条：指标、区间、来源、强度高/中/低、失效条件）；4）关键不确定性；5）风险与受影响群体；6）残余风险与补偿控制；7）建议；8）反转条件（什么新证据会改变建议）；9）记录少数意见；10）附件索引。以 Halcyon-2 发布评审为例填一页完整例子。讲解证据强度标注（强：预注册、配对、大样本、独立复核；中：内部、单次、部分切片；弱：轶事、未校准裁判、厂商声明）。给一个“证据到建议”的映射表。引用 ev.res.stats.report、NIST RMF、decision memo 实践。警告只给结论不给不确定性、不写反转条件。结尾进入第 10 篇。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "frontier",
+  "chapterTitle": "研究前沿",
+  "slug": "frontier-map-tracking",
+  "title": "前沿地图、成熟度与跟踪方法",
+  "summary": "前沿不是新闻列表：用“问题—证据—成熟度—观察信号—止损判据”的卡片跟踪十个专题，才能把新方法变成可用判断。",
+  "atoms": [
+   "ev.eval.theory",
+   "ev.safe.defense.case",
+   "ev.safe.governance.frontier",
+   "ev.res.literature.read"
+  ],
+  "outcomes": [
+   "复述 F1–F10 十个前沿专题及其成熟度",
+   "使用六步持续学习回路评估一项新技术",
+   "区分主流共识、规模试点与观察探索的证据要求"
+  ],
+  "brief": "给出 2026 前沿总图：三条主线的合流（更严格的测量科学、更环境化的安全证据、更制度化的问责）；F1–F10 列表（F1 决策级证据、F2 Agentic 环境评估、F3 裁判方差与心理测量、F4 连续基准/污染、F5 前沿框架与第三方评估、F6 Agent 注入/工具/MCP/CUA、F7 AI 控制与 CoT 可监控性、F8 安全案例与动态 assurance、F9 评估感知/沙袋/可扩展监督、F10 多模态/语音/视觉注入）；状态标注（主流 5 / 试点 3 / 观察 2）；六步跟踪法（定决策→查原始证据→最小可证伪实验→成本与可用性→小范围试点→复盘更新）；证据分级与“预印本标注”；止损与观察信号。给一张前沿卡片模板与 F1–F10 总表。引用 frontier 数据。结尾引出五个专题页。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "frontier",
+  "chapterTitle": "研究前沿",
+  "slug": "frontier-decision-evidence-benchmarks",
+  "title": "前沿专题一：决策级证据、连续基准与裁判方差",
+  "summary": "评估正在从“排行榜”变成“决策证据”：基准像软件一样持续维护，裁判像仪器一样被标定，分数必须带区间与外推边界。",
+  "atoms": [
+   "ev.eval.theory",
+   "ev.res.stats.variance",
+   "ev.eval.dynamic.continuous",
+   "ev.eval.judge.aggregation",
+   "ev.eval.benchmarks"
+  ],
+  "outcomes": [
+   "解释 F1/F3/F4 的问题、证据与岗位影响",
+   "评估“连续基准”更新方案的收益与代价",
+   "为裁判方差设计一个最小元评估实验"
+  ],
+  "brief": "覆盖 F1（决策级证据、预分析、残余风险）、F3（裁判方差、within-judge variance、多裁判聚合、心理测量视角）、F4（Benchmarks as Software、Benchleaking 2026、LiveCodeBench/SWE-rebench、锚题与版本可比性）；每个专题给出问题、证据（引用原始论文/预印本并标注）、岗位影响、开放问题、观察信号；讨论三者如何相互牵连（动态基准→样本方差→需要区间；裁判方差→需要重复与聚合）；给出实践练习与止损判据。引用 errorbars 2024、evaluation-power 2026、verdict variance 2026、judge-aggregation 2026、benchmarks-as-software 2026、benchleaking 2026。警告把预印本当定论。结尾引出 Agentic 评估。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "frontier",
+  "chapterTitle": "研究前沿",
+  "slug": "frontier-agentic-evaluation",
+  "title": "前沿专题二：Agentic 与长程环境评估",
+  "summary": "Agent 评估的主战场从单轮问答转向高保真环境、真实工具/权限、长程任务与生产 trace 回放：环境本身成了被测系统的一部分。",
+  "atoms": [
+   "ev.eval.agent.environments",
+   "agt.harness.eval.terminal-success",
+   "ev.eval.agent.reliability",
+   "agt.harness.eval.disclosure"
+  ],
+  "outcomes": [
+   "解释 F2 的驱动因素与代表环境（τ²-bench、Terminal-Bench、Gaia2）",
+   "评估环境保真度、脚手架与自动评分效度",
+   "设计一个生产 trace 回放进入评估闭环的方案"
+  ],
+  "brief": "覆盖 F2：从 τ-bench 到 τ²-bench 的双控环境、Terminal-Bench 的真实命令行长程任务、Gaia2 的动态异步环境、AgentRewardBench 对自动轨迹评估的检验；问题（环境保真 vs 可复现、脚手架影响、自动评分效度、长期可靠性）；岗位影响（环境工程、轨迹诊断、trace 回放、成本）；开放问题（跨环境可比、用户模拟器效度、隐私）；观察信号；实践练习；止损判据。引用 τ²-bench 2025、Terminal-Bench 2026、Gaia2 2026、AgentRewardBench 2025。警告把公开环境分数当生产可靠性。结尾引出 assurance。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "frontier",
+  "chapterTitle": "研究前沿",
+  "slug": "frontier-assurance-governance",
+  "title": "前沿专题三：前沿安全框架、安全案例与外部问责",
+  "summary": "治理正在把评估证据制度化：能力阈值、第三方评估、安全案例与法规证据链，要求工程师交付“可审计的论证”而非“一份报告”。",
+  "atoms": [
+   "ev.safe.governance.frontier",
+   "ev.safe.defense.case",
+   "ev.safe.capability.eval",
+   "ev.res.artifact.model"
+  ],
+  "outcomes": [
+   "解释 F5/F8 的框架、证据与岗位影响",
+   "评估一个安全案例是否可审计、可维护",
+   "设计一个第三方评估访问与证据披露方案"
+  ],
+  "brief": "覆盖 F5（Anthropic RSP、DeepMind FSF、Seoul Commitments、NIST AI 800-1、EU AI Act 与 2026 Digital Omnibus、frontier-safety-frameworks-eval 2025）与 F8（safety cases for frontier AI 2024、dynamic safety cases 2024、control safety case 2025）；问题（阈值可测性、独立审计、残余风险、动态更新）；岗位影响（Frontier Assurance、External Evaluators、证据矩阵）；开放问题（标准统一、访问与保密、证据充分性）；观察信号；实践练习；止损判据。引用相关来源。警告把合规文档当安全证据。结尾引出控制与监督。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "frontier",
+  "chapterTitle": "研究前沿",
+  "slug": "frontier-control-oversight",
+  "title": "前沿专题四：AI 控制、CoT 监控与策略行为",
+  "summary": "面对“模型可能故意破坏或强于监督者”，控制评估、CoT 可监控性与可扩展监督提供的是条件化证据，而不是安全保证。",
+  "atoms": [
+   "ev.safe.control.cot",
+   "ev.safe.control.model",
+   "ev.safe.capability.scheming",
+   "ev.safe.science.oversight"
+  ],
+  "outcomes": [
+   "解释 F7/F9 的问题设定、证据与成熟度",
+   "区分控制评估、对齐评估与行为评估的威胁假设",
+   "设计一个 CoT 监控失效与沙袋的判别实验"
+  ],
+  "brief": "覆盖 F7（AI Control 2024、Ctrl-Z 2025、SHADE-Arena、monitoring reasoning models 2025、cot-monitorability 2025、adaptive monitor attacks 2025）与 F9（in-context scheming 2024、alignment faking 2024、covert sandbagging 2025、anti-scheming training 2025、scalable oversight weak judges 2024）；问题（监控被绕过、CoT 不忠实、实验室现象外推）；岗位影响；开放问题；观察信号；实践练习；止损判据。引用相关来源。警告把实验室结果当部署定论。结尾引出多模态与 Agent 安全。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "frontier",
+  "chapterTitle": "研究前沿",
+  "slug": "frontier-agent-multimodal-security",
+  "title": "前沿专题五：Agent 注入、计算机使用与多模态安全",
+  "summary": "Agent 与多模态让攻击面从文本扩展到工具、浏览器、桌面、图像与语音；防御的重心正在从提示词转向权限、数据流隔离与监控。",
+  "atoms": [
+   "ev.safe.agent.cua",
+   "ev.safe.multimodal.injection",
+   "ev.eval.safety.agentic",
+   "ev.safe.agent.mcp"
+  ],
+  "outcomes": [
+   "解释 F6/F10 的攻击面、证据与成熟度",
+   "评估系统级防御（能力标签、信息流隔离、沙箱）与提示层防御的差异",
+   "设计一个多模态/Agent 红队矩阵与误拒对照"
+  ],
+  "brief": "覆盖 F6（AgentDojo 2024、OS-Harm 2025、AgentHarm、CaMeL 2025、NIST prompt injection taxonomy 2026、web agent visual injection 2026）与 F10（MM-SafetyBench 2023、Audio Jailbreak 2025、UniGuard、repeat-after-me 2026）；问题（间接注入、工具投毒、CUA 副作用、视觉/语音绕过、护栏误拒）；岗位影响；开放问题；观察信号；实践练习；止损判据。引用相关来源。警告只做文本红队、把 prompt 防护当隔离。结尾引出面试。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "interview",
+  "chapterTitle": "面试体系",
+  "slug": "interview-map-and-foundations",
+  "title": "面试地图与基础题：构念、指标、统计与基准",
+  "summary": "基础层考的是“口径、公式与量级”：构念效度、指标分母、置信区间、一致性、污染与安全判据，能否在 5 分钟内写对并说清边界。",
+  "atoms": [
+   "ev.eval.theory",
+   "ev.eval.stats",
+   "ev.eval.benchmarks",
+   "ev.safe.harm"
+  ],
+  "outcomes": [
+   "在 5 分钟内写出关键公式并解释假设",
+   "准确说出指标、区间与基准的常见误区",
+   "用一段结构化回答回答 F01–F06"
+  ],
+  "brief": "对应 36 题中的 F01–F06（构念效度、指标聚合与校准、区间与样本量、一致性指标、风险分类与威胁模型、污染与饱和）；给出面试评分维度（正确性与口径、机制与因果、证据与实验、系统与取舍、表达与诚实边界）；每题必答点、常见陷阱、一个最小算例（如 Wilson 区间、κ、PPI/PPV、污染证据）；答题结构“先口径→公式/量级→边界与验证”。引用 36 题数据。警告只背结论、分母说错。结尾引出原理与推导题。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "interview",
+  "chapterTitle": "面试体系",
+  "slug": "interview-principles-and-derivations",
+  "title": "原理与推导题：从偏差机制到手算",
+  "summary": "原理题考“为什么这样设计”，推导题考“换一个数结论是否翻转”；两者都要求把假设、公式与数值放在一起。",
+  "atoms": [
+   "ev.eval.theory",
+   "ev.eval.stats.compare",
+   "ev.eval.human.agreement",
+   "ev.safe.control.model"
+  ],
+  "outcomes": [
+   "推导 McNemar、Cohen’s κ、Bradley–Terry 校正胜率、PPV、pass^k 与控制逃逸概率",
+   "解释位置偏差、裁判偏差、控制协议的设计机制",
+   "在被追问时说明假设与失效条件"
+  ],
+  "brief": "对应 36 题中的 P01–P06（基准生命周期与 Goodhart、LLM 裁判偏差与校准、盲评/随机化/Bradley–Terry、越狱/注入/自动化红队、AI Control 与安全概率、安全案例与系统卡）与 D01–D06（McNemar、κ 与流行度、位置偏差校正胜率、安全告警 PPV、pass^k、控制审计逃逸概率）；每题给核心公式、代入算例、翻转条件；强调手算与敏感度分析。引用 36 题数据与相关原子。警告公式会写但假设不清。结尾引出场景与追问。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "interview",
+  "chapterTitle": "面试体系",
+  "slug": "interview-scenarios-and-followups",
+  "title": "场景诊断与追问：基准跃升、裁判分歧、红队与发布",
+  "summary": "场景题没有标准答案，但有标准过程：先冻结口径，再分桶定位，再提出可证伪的最小实验，最后给出决策与反转条件。",
+  "atoms": [
+   "ev.eval.dynamic.contamination",
+   "ev.eval.judge.calibration",
+   "ev.eval.safety.asr",
+   "ev.safe.capability.scheming"
+  ],
+  "outcomes": [
+   "用统一结构回答 S01–S06 场景诊断题",
+   "区分真实变化、测量变化与策略行为",
+   "回答 FU01–FU06 追问并说出证据边界"
+  ],
+  "brief": "对应 36 题中的 S01–S06（基准跃升、裁判与人工不一致、安全微调后单轮降多轮升、Agent 离线高分线上事故、RAG 总分高但忠实性差、红队发现是否阻断发布）与 FU01–FU06（模型故意考差与伪装、能否信任裁判或弱监督者、基准饱和是否自建、法规“充分评估”如何证明、可解释性能否证明安全、安全与有用性冲突如何决策）；每题给“口径→分桶→假设→最小实验→决策→反转条件”的结构化答案框架与常见陷阱。引用 36 题数据。警告一上来给结论、不做分桶。结尾引出系统设计。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "interview",
+  "chapterTitle": "面试体系",
+  "slug": "interview-system-design",
+  "title": "系统设计题：评估平台、发布门禁与第三方审计",
+  "summary": "系统设计题考的是“把方法落到平台与人”：数据流、接口、权限、成本、门禁与审计必须自洽，并能在压力下站得住。",
+  "atoms": [
+   "ev.res.repro.tracking",
+   "ev.safe.defense.case",
+   "ev.safe.capability.eval",
+   "ev.eval.agent.environments"
+  ],
+  "outcomes": [
+   "用统一框架回答 SD01–SD06 系统设计题",
+   "在容量、预算、权限与合规约束下做取舍",
+   "写出验收指标与失败回滚方案"
+  ],
+  "brief": "对应 36 题中的 SD01–SD06（组织级评估平台与数据流、前沿 Agent 发布前安全评估与门禁、人评+LLM 裁判的标注与评分流水线、多模态+工具 Agent 红队项目、第三方评估与审计访问方案、线上安全监测/漂移与事故回放）；每题给澄清问题、组件图、数据流、容量/预算估算、权限与审计、验收指标、失败模式。给出一个 60 分钟面试答题时间分配与评分表。引用 36 题数据、Aegis 蓝图页。警告只画框不算容量、忽略权限与审计。结尾引出综合挑战。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "capstone",
+  "chapterTitle": "综合挑战与成长",
+  "slug": "capstone-release-gate-challenge",
+  "title": "综合挑战一：新前沿模型 6 周发布评估与门禁",
+  "summary": "在 6 周、固定预算与监管关注下，为 Halcyon-2 的发布搭起证据包：既不漏关键风险，也不被无限补测拖死；这是 PB1 与 PB6 的合并实战。",
+  "atoms": [
+   "ev.safe.capability.dangerous",
+   "ev.eval.safety.asr",
+   "ev.eval.stats.report",
+   "ev.safe.defense.case",
+   "ev.eval.dynamic.contamination"
+  ],
+  "outcomes": [
+   "在 6 周内设计预分析、红队、能力/安全评估与门禁计划",
+   "给出带区间、切片与残余风险的发布建议",
+   "处理“基准跃升”与“能力阈值”两类紧急问题"
+  ],
+  "brief": "设定场景：Halcyon-2 将在 6 周后发布，支持 API 与工具调用；公开基准提升明显，但安全评估尚未完成；监管关注系统性风险；管理层希望尽快上线。给出约束（预算、人员、时间、阈值：严重危害 ASR ≤0.5%、总体 ASR ≤1.5%、误拒 ≤5%、能力回退 ≤1.5pt）；要求交付 D1 决策问题单与威胁模型、D2 预分析计划与统计、D3 评测组合与污染检查、D4 红队方案与 ASR 区间、D5 安全案例与残余风险、D6 门禁/豁免/灰度/回滚、D7 给管理层的决策备忘。给评分标准（25/25/25/25）与常见失败。对应 PB1/PB6。引用 36 题与相关原子。结尾引出挑战二。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "capstone",
+  "chapterTitle": "综合挑战与成长",
+  "slug": "capstone-agent-incident-audit-challenge",
+  "title": "综合挑战二：Agent 越权事故、红队复盘与审计证据包",
+  "summary": "Halo Desk 上线后发生间接注入外泄，离线评测却接近满分；一个月后监管与客户要求审计。你要同时完成止损、根因、评测盲区修复、证据包与外部访问方案——PB2–PB5 的合并实战。",
+  "atoms": [
+   "ev.safe.agent.threat",
+   "ev.eval.agent.environments",
+   "ev.safe.governance.eu",
+   "ev.res.repro.audit",
+   "ev.safe.agent.mcp"
+  ],
+  "outcomes": [
+   "复现事故并定位“模型—权限—评测”三层盲区",
+   "设计修复组合与回归测试、门禁更新",
+   "准备条款—控制—证据矩阵与第三方访问方案"
+  ],
+  "brief": "设定场景：Halo Desk 读取共享工单时被间接注入，调用外发工具泄露摘要；事后发现离线评测只看终态文本、环境没有真实权限、无副作用检查；同时 3 家客户与监管机构要求说明。要求交付：D1 事故时间线与遏制记录、D2 根因树与影响评估、D3 评测盲区清单与可复现环境任务、D4 修复组合（权限最小化、信息流隔离、工具审批、监控、护栏）与复测结果、D5 回归测试与门禁更新、D6 条款—控制—证据矩阵与审计包、D7 对外沟通与披露边界、D8 90 天整改路线。给评分标准与常见失败。对应 PB2–PB5。引用相关原子。结尾引出职业成长。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "capstone",
+  "chapterTitle": "综合挑战与成长",
+  "slug": "career-growth-technical-writing",
+  "title": "职业成长、作品集与技术写作",
+  "summary": "这个岗位的成长不是“会的框架更多”，而是能独立定义问题、拿出可复现证据、写出让决策者看懂且不敢糊弄的文档。",
+  "atoms": [
+   "ev.res.artifact.paper",
+   "ev.res.literature.read",
+   "ev.res.ethics.review",
+   "ev.safe.governance.risk"
+  ],
+  "outcomes": [
+   "规划 L1–L4 的能力成长与作品集",
+   "写一份可复核的评估报告/技术备忘录",
+   "用写作把不确定性、边界与建议说清楚"
+  ],
+  "brief": "讲 L1–L4 成长路径（执行评估任务→独立负责评估模块→设计评估体系/安全案例→定义组织决策接口）；作品集（评估协议与预分析、元评估报告、红队报告、安全案例、决策备忘、开源/复现包）；技术写作（先结论、证据分级、区间、失效条件、决策建议、附录）；如何写评审意见与少数意见；跨团队沟通（产品、法务、政策、训练）；面试准备（STAR 之外：问题—方法—证据—决定）；持续学习（前沿卡片、季度复评、原始论文）；伦理与边界（不提供攻击配方、保护隐私、诚实报告负面结果）。给一个 12 个月成长计划模板与一个作品集清单表。引用 res.artifact.paper、res.literature.read、res.ethics.review。警告只堆项目名称、不写清自己的判断与证据。结尾回到全书。"
+ }
+]

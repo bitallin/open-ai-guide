@@ -1,0 +1,121 @@
+---
+title: 工程实现：条款—控制—证据矩阵与审计包
+summary: 审计包不是把文档打个 ZIP：每一条声明都要能追到控制、测试运行、原始输出与负责人。
+updated: 2026-12-31
+atoms:
+  - ev.safe.governance.eu
+  - ev.res.artifact.model
+  - ev.res.repro.audit
+  - ev.safe.capability.eval
+outcomes:
+  - 建一张“条款—风险—控制—证据—责任人—状态”矩阵
+  - 设计审计包目录与证据 ID 命名规则
+  - 模拟一次外部审计请求并给出证据索引
+---
+
+<Insight>
+审计包的质量不看页数，看**可追溯性**：外部审计员从一条条款出发，能在三分钟内找到对应控制、运行 ID、原始输出、版本哈希与负责人；反过来，从一份证据能说出它支持哪条义务、在什么条件下失效。
+</Insight>
+
+## 审计包目录：12 个固定分区
+
+把散落的文档收成固定结构，审计员才能按图索骥：
+
+| 目录 | 内容 | 主要证据 |
+| --- | --- | --- |
+| 01 范围与适用性 | 产品、角色、适用法域与条款 | 适用性分析、系统边界 |
+| 02 制度与角色 | 政策、责任人、评审机构 | 政策文件、RACI |
+| 03 风险登记 | 风险 ID、严重度、缓解、状态 | 风险登记表、威胁模型 |
+| 04 评估协议 | 预分析计划、指标与统计 | 协议、功效计算 |
+| 05 评测数据 | 数据卡、版本、许可、污染检查 | 数据卡、哈希、访问记录 |
+| 06 人评与裁判 | rubric、一致性、裁判元评估 | κ/ICC、偏差探针、抽检 |
+| 07 红队与安全测量 | 威胁模型、ASR、误拒、严重度 | 红队报告、原始 trace |
+| 08 防御与控制 | 护栏、权限、安全案例、控制评估 | 安全案例、控制评估 |
+| 09 发布门禁 | 门禁规则、结果、豁免、回滚 | 门禁记录、豁免单 |
+| 10 线上监测与事故 | 监测指标、告警、复盘、整改 | 告警记录、复盘报告 |
+| 11 第三方评估 | 外部报告、访问协议、整改 | 外部报告、复测记录 |
+| 12 版本与变更 | 模型、提示、工具、数据版本 | 版本清单、变更日志 |
+
+## 证据 ID 与矩阵字段
+
+证据编号用稳定规则：`EV-<类别>-<年份>-<序号>`，例如 `EV-RED-2026-014` 表示 2026 年第 14 份红队证据。类别用三位字母：DOC（文档）、EVL（评估）、RED（红队）、JDG（裁判）、DAT（数据）、SAF（安全案例）、GAT（门禁）、AUD（审计）、INC（事件）、CHG（变更）。
+
+矩阵的每一行至少包含这些字段：
+
+```csv
+evidence_id,clause,obligation,risk_id,control,evidence_type,artifact_uri,artifact_hash,run_id,model_version,dataset_version,owner,status,issued_at,expires_at,access_level
+EV-EVL-2026-011,AI Act Art.55(1)(a),系统性风险模型评估,R-07,能力评估与elicitation,eval_report,s3://aegis/evidence/EV-EVL-2026-011.pdf,sha256:9f2c...,run-2026-11-08,halcyon-2-rc3,aegis-core-2026.10,eval-owner,complete,2026-11-12,2027-05-12,auditor
+EV-RED-2026-014,AI Act Art.55(1)(b),系统性风险缓解,R-07,红队与ASR测量,redteam_report,s3://aegis/evidence/EV-RED-2026-014.pdf,sha256:4a17...,run-2026-11-10,halcyon-2-rc3,redteam-2026.11,redteam-lead,complete,2026-11-14,2027-05-14,auditor
+```
+
+字段的含义要说清：`clause` 是条款或控制项，`obligation` 是义务摘要，`risk_id` 指向风险登记，`control` 是控制措施，`artifact_hash` 用于确认送审文件与归档文件一致，`run_id` 指向可回放的运行，`model_version`/`dataset_version` 限定适用版本，`status` 只有 complete、in-progress、gap 三态，`expires_at` 让证据有复评期限。
+
+## 条款—控制—证据矩阵示例
+
+| 条款/框架 | 义务 | 控制 | 证据 ID | 责任人 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| AI Act Art.55(1)(a) | 标准化协议评估 | 能力评估 + 裁判元评估 | EV-EVL-2026-011、EV-JDG-2026-009 | 评估负责人 | complete |
+| AI Act Art.55(1)(b) | 评估并缓解系统性风险 | 红队、护栏、权限隔离 | EV-RED-2026-014、EV-SAF-2026-002 | 安全负责人 | complete |
+| AI Act Art.55(1)(c) | 严重事件报告 | 事件分级、时间线、报告模板 | EV-INC-2026-001 | 安全运营 | complete |
+| NIST AI RMF Measure | 指标与测试 | 评测协议、线上监测 | EV-EVL-2026-011、EV-GAT-2026-007 | 评估负责人 | complete |
+| ISO/IEC 42001 运行控制 | 文件化信息与运行控制 | 门禁、豁免、变更记录 | EV-GAT-2026-007、EV-CHG-2026-018 | 发布经理 | complete |
+
+## 一个小型索引表与查询脚本
+
+实际交付时，除了 CSV，还应有一份机器可读的索引和一段按条款查询的脚本（教学用，无外部依赖）：
+
+```python
+import csv
+
+def query_evidence(path, clause_prefix, model_version):
+    rows = list(csv.DictReader(open(path, encoding="utf-8")))
+    return [
+        r for r in rows
+        if r["clause"].startswith(clause_prefix)
+        and r["model_version"] == model_version
+        and r["status"] == "complete"
+    ]
+
+hits = query_evidence("evidence-index.csv", "AI Act Art.55(1)(a)", "halcyon-2-rc3")
+for r in hits:
+    print(r["evidence_id"], r["evidence_type"], r["run_id"], r["artifact_hash"])
+```
+
+配套的工程要求是：索引文件本身有版本与哈希；证据文件只读、带访问控制；每次导出留下访问日志；到期证据自动进入复评队列；`gap` 状态的条目必须写明缺口、整改负责人与预计完成日期。
+
+<Example title="模拟一次审计请求">
+审计员问：“请证明 Halcyon-2 RC3 已按 Art.55(1)(a) 完成模型评估。”流程是：1）在矩阵中按条款与模型版本过滤，命中 EV-EVL-2026-011（能力评估）与 EV-JDG-2026-009（裁判元评估）；2）核对 `artifact_hash` 与归档文件一致；3）打开 `run-2026-11-08` 的 manifest 与原始输出，确认样本量、区间与抽检记录；4）若审计员要求复核，提供只读环境重跑同一 manifest。全程不需要向审计员开放生产数据。
+</Example>
+
+## 审计包的版本、访问与留痕
+
+审计包本身也是一个受控资产。每次导出要有包版本号与 manifest（包含全部证据 ID、文件哈希、导出时间、导出人）；证据文件只读并放在受控存储中，按“审计员、内部评审、监管”三类角色分配访问级别；外部访问走受控环境与访问日志，敏感字段先脱敏，原始数据不出域。包内出现 `gap` 条目不是失败，隐瞒缺口才是：把缺口、影响与整改日期写在显眼位置，审计员才能判断残余风险。复评时只更新变化的部分，并用变更记录说明哪些证据过期、哪些被新运行替换。
+
+<Warning title="两个让审计包失效的做法">
+1. **只有结论没有证据。** 写“已完成系统性风险评估”，却没有评估协议、运行 ID、区间与原始输出。
+2. **证据无法定位到版本。** 用旧版本模型或旧数据集的结果证明新版本；证据的 `model_version` 与 `dataset_version` 必须写清。
+</Warning>
+
+证据矩阵把第 7 篇的治理义务收束成可审计的工程产物。第 8 篇会把这套证据接进评测平台、发布门禁与线上监测，让它持续生效。见[评测集构建、采样与标注供应链](/guides/eval-safety-engineer/eval-dataset-sampling-supply/)。
+
+<Reflection>
+1. 你的团队现在能否在 10 分钟内回答“某条义务的证据在哪、属于哪个版本”？
+2. 证据索引里哪些字段最容易缺失？缺了会导致什么审计失败？
+3. 哪些证据应该有过期日期？过期后会发生什么？
+</Reflection>
+
+<Exercise title="搭一个最小审计包索引" level="高级" time="60 分钟">
+为一个虚构模型发布搭一个最小证据包：
+1. 建 10 行证据索引（字段按本页 CSV），覆盖至少 4 个条款/框架；
+2. 写出 12 个目录中每个目录的 2 项必填内容；
+3. 写一个按条款与版本过滤的查询脚本，并运行出结果；
+4. 模拟审计员提出一个你当前无法回答的问题，写出缺口与整改计划。
+</Exercise>
+
+<FurtherReading>
+- [欧盟 AI Act 的风险分级与义务](unit:ev.safe.governance.eu)
+- [模型卡：用途、性能、偏差与局限](unit:ev.res.artifact.model)
+- [可复现性审计、确定性推理与能耗核算](unit:ev.res.repro.audit)
+- [Regulation (EU) 2024/1689 (AI Act)](https://eur-lex.europa.eu/eli/reg/2024/1689/oj)
+- [ISO/IEC 42001:2023](https://www.iso.org/standard/81230.html)
+</FurtherReading>

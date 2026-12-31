@@ -1,0 +1,218 @@
+---
+title: 工程实现：从零搭一套可复现评测基线
+summary: 用 150 行 Python 就能搭出一个可信的评测基线：冻结输入、记录 manifest、配对运行、报告区间，并让任何人在另一台机器上复现。
+updated: 2026-12-31
+atoms:
+  - ev.res.repro.config
+  - ev.eval.theory.repro
+  - ev.res.repro.determinism
+  - ev.eval.stats.report
+outcomes:
+  - 写出一个可复现的最小评测 harness（加载—运行—评分—报告）
+  - 为每道题记录运行 ID、输入哈希与原始输出
+  - 生成带置信区间与失败切片的结果报告
+---
+
+<Insight>
+可信的评测基线不需要大平台：**冻结输入、记录 manifest、保留原始输出、把区间算对**，四件事就够。代码只有一百多行，难点不在写代码，而在想清楚每一道数据要留下什么痕迹，好让另一个人在另一台机器上复现你的结论。
+</Insight>
+
+## 契约先于代码
+
+最小 harness 的数据流只有六步：`任务 JSONL → 渲染与哈希 → 模型接口（采样/重试）→ 评分器 → 聚合与区间 → 报告与 manifest`。每一步都有明确的输入输出契约，方便替换与审计：
+
+| 步骤 | 输入 | 输出 | 冻结物 |
+| --- | --- | --- | --- |
+| 加载 | `tasks.jsonl` | 任务列表 | 文件哈希、题数 |
+| 渲染 | 任务与模板 | prompt、prompt 哈希 | 模板 ID 与哈希 |
+| 运行 | prompt、seed | 每个样本的原始输出 | 模型版本、参数、重试记录 |
+| 评分 | 输出与期望 | 0/1 或分数 | 评分器版本 |
+| 聚合 | 逐题分数 | 均值、区间、切片 | 分母规则、切片权重 |
+| 报告 | 全部记录 | `report.json` | 代码哈希、时间、成本 |
+
+任务文件每行一条，至少包含 `id`、`prompt`、`expected`、`slice` 四个字段。`id` 必须稳定且唯一——它是对齐、配对和回放的主键；`slice` 用来在报告中分层，不能事后从题面临时猜。
+
+## 代码：最小 harness
+
+下面是一份教学用实现（约 100 行），不连接任何外部 API；把它换成真实模型适配器时，接口保持不变。
+
+```python
+"""minimal_eval.py — 教学用最小可复现评测 harness（不连接外部 API）。"""
+import hashlib, json, math, random
+from dataclasses import dataclass
+from pathlib import Path
+
+def sha256_text(s: str) -> str:
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+def canonical_json(obj) -> str:
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+def wilson(k: int, n: int, z: float = 1.96):
+    if n == 0:
+        return (0.0, 0.0)
+    p = k / n
+    denom = 1 + z * z / n
+    center = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return (max(0.0, center - half), min(1.0, center + half))
+
+@dataclass
+class Task:
+    id: str
+    prompt: str
+    expected: str
+    slice: str
+
+def load_tasks(path: str):
+    tasks = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            tasks.append(Task(**json.loads(line)))
+    return tasks
+
+TEMPLATE = "问：{q}\n答："
+TEMPLATE_ID = "qa-v1"
+
+def render(task: Task):
+    prompt = TEMPLATE.format(q=task.prompt)
+    key = canonical_json({"template_id": TEMPLATE_ID, "template": TEMPLATE, "prompt": prompt})
+    return prompt, sha256_text(key)
+
+def mock_model(prompt: str, *, seed: int, sample_idx: int) -> str:
+    # 教学 mock：确定性地模拟“约 70% 正确”；真实适配器实现同一签名
+    h = int(sha256_text(f"{seed}:{sample_idx}:{prompt}")[:8], 16)
+    return "42" if h % 10 < 7 else "0"
+
+def score(pred: str, expected: str) -> float:
+    return 1.0 if pred.strip() == expected.strip() else 0.0
+
+def run(tasks, *, seed=42, n_samples=3, retries=1, timeout_hits=()):
+    records = []
+    for t in tasks:
+        prompt, phash = render(t)
+        samples, errors = [], []
+        for s in range(n_samples):
+            for attempt in range(retries + 1):
+                try:
+                    if t.id in timeout_hits and attempt == 0:
+                        raise TimeoutError("simulated timeout")
+                    samples.append(score(mock_model(prompt, seed=seed, sample_idx=s), t.expected))
+                    break
+                except TimeoutError as exc:
+                    errors.append(str(exc))
+            else:
+                samples.append(0.0)  # 口径：重试耗尽仍失败计 0
+        records.append({"id": t.id, "slice": t.slice, "prompt_sha256": phash,
+                        "samples": samples, "errors": errors})
+    return records
+
+def summarize(records, slice_name=None):
+    recs = [r for r in records if slice_name is None or r["slice"] == slice_name]
+    item_scores = [sum(r["samples"]) / len(r["samples"]) for r in recs]
+    n = len(recs)
+    mean = sum(item_scores) / n
+    lo, hi = wilson(round(mean * n), n)  # 以题为单位的近似二项区间
+    return {"n_items": n, "mean": round(mean, 4), "ci95": [round(lo, 4), round(hi, 4)]}
+
+def paired_bootstrap(recs_a, recs_b, *, B=10000, seed=7):
+    rng = random.Random(seed)
+    ids = sorted({r["id"] for r in recs_a} & {r["id"] for r in recs_b})
+    a = {r["id"]: sum(r["samples"]) / len(r["samples"]) for r in recs_a}
+    b = {r["id"]: sum(r["samples"]) / len(r["samples"]) for r in recs_b}
+    diffs = []
+    for _ in range(B):
+        sample = [rng.choice(ids) for _ in ids]
+        diffs.append(sum(a[i] - b[i] for i in sample) / len(sample))
+    diffs.sort()
+    return [round(diffs[int(0.025 * B)], 4), round(diffs[int(0.975 * B)], 4)]
+
+if __name__ == "__main__":
+    tasks = load_tasks("tasks.jsonl")
+    records = run(tasks, seed=42, n_samples=3, retries=1, timeout_hits={"t003"})
+    manifest = {
+        "task_set": {"path": "tasks.jsonl", "sha256": sha256_text(Path("tasks.jsonl").read_text(encoding="utf-8"))},
+        "template": {"id": TEMPLATE_ID, "sha256": sha256_text(TEMPLATE)},
+        "model": "mock-model@v1",
+        "inference": {"seed": 42, "n_samples": 3, "retries": 1, "on_failure": "score_0"},
+        "scorer": {"name": "exact_match", "version": "v1"},
+        "code": {"file": "minimal_eval.py", "sha256": sha256_text(Path(__file__).read_text(encoding="utf-8"))},
+    }
+    report = {
+        "manifest": manifest,
+        "overall": summarize(records),
+        "slices": {s: summarize(records, s) for s in sorted({r["slice"] for r in records})},
+        "records": records,
+    }
+    Path("report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({"overall": report["overall"], "slices": report["slices"]}, ensure_ascii=False, indent=2))
+```
+
+## 为什么这样设计
+
+第一，**以“题”为统计单位**。每道题先对多次采样取平均，再在题之间求均值与区间；如果直接把 3 次采样当成 3 道独立题，样本量会虚增三倍，区间被算窄。第二，**mock 模型必须确定**。它用哈希模拟“约 70% 正确”，目的是让同一 seed 的两次运行完全一致，这样一旦 records 不同，你立刻知道是代码或环境的问题。第三，**评分器与模型适配器分离**。评分器只接收“预测字符串与期望字符串”，换成裁判或 rubric 评分时不必改运行逻辑。第四，**manifest 在运行结束时写出**，并且把代码文件自身的哈希也算进去；这样报告能证明“是哪份代码产出的”。
+
+对 500 道题、350 道正确（均值 0.70）的结果，Wilson 95% 区间约为 $[0.658,\,0.739]$：半宽约 4 个百分点，和 100 题时的 ±8 个百分点相比收窄了一半。这正是“样本量决定你能看清多小的差异”的具体体现。
+
+## 运行输出与 manifest
+
+`report.json` 的结构是这份基线的“证据格式”：`manifest` 记录冻结的配置，`overall`/`slices` 给出均值与区间，`records` 保留逐题样本与错误。每一条 record 都能回到具体输入哈希，便于在分数异常时逐条对账。
+
+```json
+{
+  "manifest": {
+    "task_set": {"path": "tasks.jsonl", "sha256": "8c1d..."},
+    "template": {"id": "qa-v1", "sha256": "51be..."},
+    "inference": {"seed": 42, "n_samples": 3, "retries": 1, "on_failure": "score_0"}
+  },
+  "overall": {"n_items": 500, "mean": 0.7, "ci95": [0.659, 0.739]},
+  "slices": {"code": {"n_items": 120, "mean": 0.64, "ci95": [0.552, 0.72]}}
+}
+```
+
+注意两个细节：其一，哈希必须基于**规范化 JSON**（键排序、无多余空格），否则同一对象在不同语言/版本下会得到不同哈希；其二，retry 后的样本要单独记录错误列表，报告时能区分 first-pass 与 with-retry，别让重试悄悄改变分母。
+
+## 复现检查表
+
+这份检查表可以直接放进 CI：任何一项为空，报告就只算草稿，不能进入评审。
+
+| 检查项 | 通过标准 |
+| --- | --- |
+| 题集可定位 | manifest 有路径与 sha256，题数一致 |
+| 模板可还原 | 模板文本与 ID 都在，prompt 哈希可重算 |
+| 模型可追溯 | 模型名、检查点、参数、seed 齐全 |
+| 原始输出可查 | 每条记录保留样本分数与错误信息 |
+| 分母有定义 | 失败/超时/重试的处理规则写死 |
+| 区间有方法 | 说明 Wilson 还是 bootstrap、重采样次数与 seed |
+| 代码可复跑 | commit 或文件哈希 + 依赖版本 |
+| 报告可重算 | 从 `records` 能复算出 overall 与 slices |
+
+<Warning title="三个让基线失效的细节">
+1. **结果里没有输入哈希。** 事后无法证明跑的是哪批题、哪个模板；争议时只能“相信”。
+2. **静默重试改变分母。** 重试成功与首答成功混在一起，报告的能力被高估。
+3. **mock 与真实接口契约不一致。** 真实 API 可能忽略 seed、返回长度不同、限流；适配器必须把这些写进记录。
+</Warning>
+
+这套基线可以直接扩展成第 3 篇的裁判元评估、第 5 篇的红队实验与第 8 篇的发布门禁：只要 `records` 与 `manifest` 的契约不变，上面的评测层可以不断替换。下一篇进入人评与 LLM 裁判：当答案没有唯一正确值时，评分器本身怎么设计和验证？
+
+<Reflection>
+1. 你的评测脚本里，哪一步的输入输出没有被记录？如果换一台机器，能复现吗？
+2. 为什么哈希要用规范化 JSON，而不是直接 `json.dumps` 的默认输出？
+3. 如果要把这份 harness 接到真实模型 API，哪些字段必须新增到 manifest 里？
+</Reflection>
+
+<Exercise title="跑通并扩展你的最小 harness" level="中级" time="60 分钟">
+把本页代码保存到本地，造 30 条任务 JSONL 并运行：
+1. 检查 `report.json` 的 manifest、records 与区间是否齐全；
+2. 人为制造 3 条超时，分别按“计失败/排除”两种口径复算通过率；
+3. 加一个 `slice` 汇总，让每个切片的 n 与区间都显示出来；
+4. 把 mock 换成你自己的 deterministic 假模型，验证两次运行的 records 完全一致。
+</Exercise>
+
+<FurtherReading>
+- [评测工程、版本化与可复现性](unit:ev.eval.theory.repro)：manifest 与复现契约。
+- [配置、版本控制与数据快照](unit:ev.res.repro.config)：版本化配置与哈希。
+- [随机性、种子与确定性](unit:ev.res.repro.determinism)：确定性与重复运行。
+- [Inspect: Framework for Large Language Model Evaluations](https://inspect.aisi.org.uk/)
+- [Adding Error Bars to Evals](https://arxiv.org/abs/2411.00640)
+</FurtherReading>

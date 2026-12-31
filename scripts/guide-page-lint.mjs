@@ -55,7 +55,8 @@ for (const slug of slugs) {
   for (const mm of prose.matchAll(/<AtomRef\s+[^>]*id="([^"]+)"/g)) if (!validAtoms.has(mm[1])) issues.push('unknown AtomRef ' + mm[1])
   for (const mm of prose.matchAll(/\]\(topic:([a-z0-9.\-]+)/g)) if (!validAtoms.has(mm[1])) issues.push('broken topic link ' + mm[1])
   for (const mm of prose.matchAll(/\]\(unit:([a-z0-9.\-]+)/g)) if (!validAtoms.has(mm[1])) issues.push('broken unit link ' + mm[1])
-  for (const mm of prose.matchAll(/\/guides\/data-engineer\/([a-z0-9-]+)\/?/g)) if (mm[1] !== slug && !manifest.has(mm[1])) issues.push('broken page link ' + mm[1])
+  const pageLinkRe = new RegExp('/guides/' + ROLE + '/([a-z0-9-]+)/?', 'g')
+  for (const mm of prose.matchAll(pageLinkRe)) if (mm[1] !== slug && !manifest.has(mm[1])) issues.push('broken page link ' + mm[1])
   // MDX pitfalls: raw < outside code and known tags
   let stripped = prose
   stripped = stripped.replace(/<\/?([A-Za-z][A-Za-z0-9]*)(\s[^>]*)?\/?>/g, (all, tag) => { if (!knownTags.has(tag)) issues.push('unknown tag <' + tag + '>'); return ' ' })

@@ -2,7 +2,7 @@
 
 评审入口：[README](../../README.md) · 维护契约：[CONTRIBUTING](../../CONTRIBUTING.md) · 内容规范：[src/content/guides/README.md](../../src/content/guides/README.md)
 
-更新于 2026-12-31 · 状态：通用系统完成，Agent Harness 工程师（10 篇 / 27 章 / 73 页）、Agent 应用工程师（10 篇 / 30 章 / 69 页）、Agent Infra 工程师（10 篇 / 23 章 / 80 页）、大模型预训练工程师（10 篇 / 22 章 / 86 页）、大模型数据工程师（10 篇 / 23 章 / 89 页）、大模型后训练工程师（10 篇 / 22 章 / 80 页）、强化学习工程师（10 篇 / 24 章 / 92 页）、大模型算法研究员（10 篇 / 21 章 / 92 页）、多模态算法工程师（10 篇 / 25 章 / 98 页）、AI Infra 工程师（10 篇 / 26 章 / 101 页）、推理优化工程师（10 篇 / 26 章 / 83 页）与 RAG 与搜索算法工程师（10 篇 / 28 章 / 94 页）十二本完整技术书上线
+更新于 2026-12-31 · 状态：通用系统完成，Agent Harness 工程师（10 篇 / 27 章 / 73 页）、Agent 应用工程师（10 篇 / 30 章 / 69 页）、Agent Infra 工程师（10 篇 / 23 章 / 80 页）、大模型预训练工程师（10 篇 / 22 章 / 86 页）、大模型数据工程师（10 篇 / 23 章 / 89 页）、大模型后训练工程师（10 篇 / 22 章 / 80 页）、强化学习工程师（10 篇 / 24 章 / 92 页）、大模型算法研究员（10 篇 / 21 章 / 92 页）、多模态算法工程师（10 篇 / 25 章 / 98 页）、AI Infra 工程师（10 篇 / 26 章 / 101 页）、推理优化工程师（10 篇 / 26 章 / 83 页）、RAG 与搜索算法工程师（10 篇 / 28 章 / 94 页）与 AI 评估与安全工程师（10 篇 / 24 章 / 100 页）十三本完整技术书上线
 
 ## 1. 目标与问题
 
@@ -424,18 +424,37 @@ outcomes:
 
 内容规模（`node scripts/guide-report.mjs --role rag-search-engineer --strict`）：94 页、正文 182,596 汉字（平均 1,943 字/页，约 732 分钟）；55 项能力 55/55、61 个职业主题 61/61、36 道面试题 36/36、10 个研究前沿 10/10 被页面 atoms 覆盖；结构问题 0、提示 0。详见 [docs/careers/rag-search-engineer/guide-final-report.md](../careers/rag-search-engineer/guide-final-report.md) 与 [guide-plan.md](../careers/rag-search-engineer/guide-plan.md)。
 
-### 9.13 自动化与浏览器验收
+### 9.13 AI 评估与安全工程师完整技术书（100 页）
+
+按逆向教学设计，从“在给定模型、产品、部署环境、威胁模型、风险阈值与预算下，把‘模型/Agent 是否可靠、是否危险、是否更好’变成带误差、可复现、可决策的证据”的终局能力反推 10 篇 / 24 章 / 100 页，贯穿案例为 Halcyon AI 与评估平台 Aegis（Halcyon-2 / Halcyon-2V / Halcyon-Agent；Halo Chat / Halo Desk / Halo Dev；租户 Cedar Bank、Atlas Airlines、Orbit Retail；外审 Vantage Assurance；RRB）：
+
+| 篇 | 主题 | 页数 | 对应能力阶段 |
+| --- | --- | ---: | --- |
+| 1 入门 · 岗位认知 | 岗位定义、一天工作流、六阶段演进、第一性原理、阅读地图 | 5 | 定位与边界 |
+| 2 基础 · 评估科学、统计与基准 | 构念、指标、区间与功效、配对检验、心理测量/IRT、基准生命周期、污染与连续基准、harness 与工程实现 | 10 | S0（C01–C07） |
+| 3 人评、标注与 LLM 裁判 | rubric、标注质控、一致性、盲评与偏好聚合、裁判范式、偏差校准、多裁判聚合与 RLAIF、元评估基准、流水线实现 | 9 | S1（C08–C14） |
+| 4 能力、生成、RAG 与 Agent 评估 | 知识推理、代码数学科研、长上下文、多语言事实性、开放生成、幻觉与引用、RAG 端到端、组件归因、Agent 环境/可靠性/成本/CUA、环境实现 | 12 | S2（C15–C22） |
+| 5 风险、红队与安全测量 | 威胁模型、偏见毒性谄媚、误拒权衡、危险能力与 uplift、elicitation、越狱与自动化红队、注入投毒、多模态攻击、ASR 与安全裁判、红队实验、评估感知/沙袋、隐私/遗忘审计 | 13 | S3（C23–C30） |
+| 6 防御、控制与 Assurance | 训练期防御、护栏与运行时防御、误拒延迟成本、纵深防御、安全案例与系统卡、安全案例实现、AI Control、重采样/审计、CoT 监控、可扩展监督与证据边界 | 11 | S4（C31–C37） |
+| 7 Agent 安全、治理与合规 | Agent 威胁模型与副作用、权限/工具/MCP、沙箱与供应链、CUA 与多 Agent、数据保护、法规映射、前沿框架、第三方评估、事件响应、证据矩阵实现 | 10 | S5（C38–C44） |
+| 8 评估平台、数据与发布运营 | 评测集供应链、平台与追踪、访问控制、版本与水印、发布门禁、线上监测与回放、预算运营、平台蓝图、门禁评审 | 9 | S6（C45–C50） |
+| 9 研究诚信、解释证据与技术判断 | 可复现与预注册、文献证据分级、可解释性证据、科研诚信与 LLM 审稿、机制证据边界、方法选择、安全政策、决策备忘 | 8 | S7（C51–C55） |
+| 10 研究前沿、面试与综合挑战 | 前沿地图与 F1–F10、五个前沿专题、六类 36 题面试（4 页）、两个综合挑战、职业成长与写作 | 13 | F1–F10、全能力 |
+
+内容规模（`node scripts/guide-report.mjs --role eval-safety-engineer --strict`）：100 页、正文 170,773 汉字（平均 1,708 字/页，约 628 分钟）；55 项能力 55/55、64 个职业主题 64/64、36 道面试题 36/36、10 个研究前沿 10/10 被页面 atoms 覆盖；结构问题 0、提示 0。写作原语：Insight 100、Warning 100、Compare 33（66 个 CompareSide）、Example 35、Reflection/Exercise/FurtherReading 各 100、Callout 3、Note 2、Tip 2、Disclosure 2、Term 4、AtomRef 2、Quote 1、Figure 1、Mermaid 9、代码 49、表格 257、公式 51。详见 [docs/careers/eval-safety-engineer/guide-final-report.md](../careers/eval-safety-engineer/guide-final-report.md) 与 [guide-plan.md](../careers/eval-safety-engineer/guide-plan.md)。
+
+### 9.14 自动化与浏览器验收
 
 - `tests/guides.test.mjs`：manifest 完整性与损坏检测、frontmatter/原子校验、73/69/80/86/89/80/92/92/98/101/83/94 页章节结构、每页必需组件（Insight / Warning 或 Compare / Reflection / Exercise / FurtherReading）与 2+ outcomes、构建页面的 h1/目录/上下篇/无未渲染数学/组件计数、`catalog.json` 索引、`/careers/` 重定向。
 - `scripts/guide-report.mjs`：逐页统计、AtomRef/Term 原子校验、站内链接校验、各书能力/职业主题/面试题/前沿覆盖；`--strict` 作为收紧门禁。
 - `tests/catalog.test.mjs`：全站内部链接与锚点在根路径和项目路径下解析；Pagefind 页数、公式与代码、目录链接可达；JS 初始预算。
 - `tests/career*.test.mjs`：旧参考页面继续完整构建（不再要求旧 `/careers/` 聚合页）。
-- `tests/browser.mjs`：指南库、十二本书的落地页/文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；73/69/80/86/89/80/92/92/98/101/83/94 页目录读数与进度总数；原有学习记录、路径、参考页回归继续执行。
+- `tests/browser.mjs`：指南库、十三本书的落地页/文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；73/69/80/86/89/80/92/92/98/101/83/94/100 页目录读数与进度总数；原有学习记录、路径、参考页回归继续执行。
 - 视觉检查：1440px 桌面浅/深色、390×844 移动端浅/深色（截图保存在忽略目录 `output/playwright/guides/`）。
 
 ## 10. 已知边界与后续
 
-1. Agent Harness（73 页）、Agent 应用（69 页）、Agent Infra（80 页）、大模型预训练（86 页）、大模型数据工程（89 页）、大模型后训练工程（80 页）、强化学习工程（92 页）、大模型算法研究员（92 页）、多模态算法工程师（98 页）、AI Infra 工程师（101 页）、推理优化工程师（83 页）与 RAG 与搜索算法工程师（94 页）已完成完整技术书；其余 4 个岗位仍为「本书正在编写」参考版落地页，正文按同一规范与逆向设计流程后续编写。
+1. Agent Harness（73 页）、Agent 应用（69 页）、Agent Infra（80 页）、大模型预训练（86 页）、大模型数据工程（89 页）、大模型后训练工程（80 页）、强化学习工程（92 页）、大模型算法研究员（92 页）、多模态算法工程师（98 页）、AI Infra 工程师（101 页）、推理优化工程师（83 页）、RAG 与搜索算法工程师（94 页）与 AI 评估与安全工程师（100 页）已完成完整技术书；其余 3 个岗位仍为「本书正在编写」参考版落地页，正文按同一规范与逆向设计流程后续编写。
 2. 阅读进度保存在浏览器本地，不跨设备同步；继续沿用导出/导入 JSON 方案。
 3. 代码复制由 Expressive Code 提供，在非安全上下文自动回退 `execCommand('copy')`；Mermaid 依赖浏览器端渲染，禁用 JS 时仍保留源码文本可读（容器可见），渲染后的 SVG 自动补充 `role="img"` 与基于图类型/图注的 `aria-label`。
 4. 后续可为每本书增加术语索引页、能力与章节映射视图、以及基于 Pagefind 的“本书内搜索”；不改变现有内容模型。

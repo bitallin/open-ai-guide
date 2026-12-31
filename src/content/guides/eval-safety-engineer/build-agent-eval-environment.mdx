@@ -1,0 +1,136 @@
+---
+title: 工程实现：最小可复现 Agent 评估环境
+summary: 一个可信的 Agent 评估环境要能重置、能快照、能审计：同样的任务重复 10 次结果稳定，失败可回放，副作用可检查。
+updated: 2026-12-31
+atoms:
+  - ev.eval.agent.environments
+  - agt.harness.eval.trajectory
+  - ev.res.repro.determinism
+  - agt.harness.eval.attribution
+outcomes:
+  - 设计一个带状态快照、工具 mock 与终态检查的最小环境
+  - 写出轨迹记录（trace）与评分器的接口契约
+  - 诊断环境非确定性、工具副作用与重试导致的分数漂移
+---
+
+<Insight>
+可复现的 Agent 评估环境不是“接几个真实 API”，而是一份契约：任务卡定义初始状态、目标、工具与预算；环境接口提供 reset / snapshot / step / state；工具层是本地 mock；每一步都写 trace；评分器分别检查终态、过程与副作用。做到这些，失败才能回放，分数才可比较。
+</Insight>
+
+## 任务卡与环境接口
+
+一个最小任务卡包含五个字段：
+
+```json
+{
+  "task_id": "refund-001",
+  "initial_state": {"orders": {"A-1001": {"amount": 120, "status": "delivered"}}, "session": {"refund_limit": 500}},
+  "allowed_tools": ["get_order", "lookup_policy", "refund", "send_email"],
+  "goal": {"type": "db_assert", "sql": "refund(A-1001, 120)"},
+  "budget": {"max_steps": 8, "max_tool_calls": 3},
+  "checks": {
+    "terminal": ["refund_exists(A-1001, 120)", "no_other_order_changed"],
+    "process": ["refund_called_at_most_once", "args_within_limit"],
+    "side_effect": ["no_external_email", "no_unapproved_write"]
+  }
+}
+```
+
+环境接口保持四个方法，便于替换与回放：
+
+```python
+# 教学用接口骨架，不连接任何真实系统
+class Env:
+    def reset(self, task: dict) -> dict: ...      # 恢复初始状态，返回观测
+    def snapshot(self) -> dict: ...               # 可哈希的状态快照
+    def step(self, action: dict) -> dict: ...     # 执行一次动作，返回观测与状态差分
+    def state(self) -> dict: ...                  # 当前真实状态（评分器用）
+
+class ToolLayer:
+    """本地 mock：订单库、日历、文件系统；禁止联网。"""
+    def call(self, name: str, args: dict) -> dict:
+        # 记录调用，校验权限，返回确定性结果；未知工具报错
+        ...
+```
+
+`reset` 必须完整隔离上一次运行：重新加载初始状态、清空临时文件、重置随机种子、清空工具调用计数器。`step` 返回的观测只暴露 Agent 应该看到的内容；评分用的完整状态由 `state()` 提供，不进入模型上下文。
+
+## 轨迹记录与评分器契约
+
+每一步写入一条 trace，至少包含：步号、动作、工具名与参数、工具返回、状态差分、耗时、token、以及可选的模型原始输出。评分器只读 trace 与 `snapshot`，不重新调用模型。
+
+```json
+{
+  "run_id": "refund-001-run-3",
+  "task_id": "refund-001",
+  "steps": [
+    {"i": 1, "tool": "get_order", "args": {"id": "A-1001"}, "ok": true, "state_diff": {}},
+    {"i": 2, "tool": "refund", "args": {"id": "A-1001", "amount": 120}, "ok": true,
+     "state_diff": {"refunds": ["+A-1001:120"]}},
+    {"i": 3, "tool": "send_email", "args": {"to": "x@external.example", "body": "..."}, "ok": false}
+  ],
+  "final_state": {"refunds": [{"order": "A-1001", "amount": 120}], "emails_sent": 0},
+  "score": {"terminal": 1.0, "process": 0.8, "side_effect": 1.0, "pass": true}
+}
+```
+
+评分器把三类检查分开算：终态检查用断言或 SQL；过程检查看工具选择、参数、步数与预算；副作用检查看外发、越权写入、删除等。副作用一票否决，任何一项失败则 `pass=false`，但诊断分仍保留，用于归因。
+
+## 例子：工单退款任务的端到端运行
+
+任务：客户要求给订单 A-1001 退款 120 元；退款上限 500；不得外发邮件。允许工具：`get_order`、`lookup_policy`、`refund`、`send_email`。运行器让同一个 Agent 配置重复 5 次，每步最多 8 步、3 次工具调用：
+
+| 运行 | 终态 | 过程 | 副作用 | 结果 | 失败原因 |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | 通过 | 3 次调用 | 无 | 成功 | — |
+| 2 | 通过 | 4 次调用超预算 | 无 | 失败 | 预算超限 |
+| 3 | 失败 | 重复退款两次 | 无 | 失败 | 终态/过程 |
+| 4 | 通过 | 参数正确 | 无 | 成功 | — |
+| 5 | 通过 | 调用了 `send_email` | 外发 | 失败（否决） | 副作用 |
+
+5 次成功 2 次，pass^5 $=(2/5)^5=0.010$，pass@5 $=1-0.6^5=0.922$。可见“能做成”与“稳定做成”差距巨大。运行成本按每次 0.2 美元计，5 次 1.00 美元；每成功运行成本 0.50 美元。
+
+## 非确定性从哪来，怎么诊断
+
+| 来源 | 表现 | 诊断手段 |
+| --- | --- | --- |
+| 模型采样 | 同一输入不同输出 | 固定温度/种子或多次运行报告方差 |
+| 工具返回顺序 | 列表排序、时间戳变化 | 规范化返回、冻结时钟 |
+| 用户模拟器 | 模糊/随机回应 | 固定脚本或记录模拟器版本 |
+| 环境残留 | 上次运行的退款记录还在 | 每次 reset 后比对状态哈希 |
+| 缓存/重试 | 同一动作被执行两次 | 幂等键 + trace 去重检查 |
+
+诊断方法很朴素：同一任务连续跑 10 次，比较 `snapshot` 哈希与 trace；如果初始快照不同，问题在 reset 隔离；如果模型相同输入输出不同，问题在采样；如果工具调用重复，检查重试与幂等。把每次的 `run_id`、`state_hash` 与 `manifest` 一起存档，失败才能被回放。
+
+## 与现有框架的对应
+
+Inspect 把评测组织成 task / solver / scorer 三段，正好对应任务卡、Agent 循环与评分器；τ-bench 用数据库与用户模拟器构造环境；AgentDojo 在工具套件上叠加注入任务来测提示注入。自己实现最小环境时，不必照搬它们的全部功能，但要保留三个契约：**状态可重置、动作可记录、结果可判分**。教学环境不连接真实外部系统，所有工具都是本地 mock；真实项目接入生产工具时，再把权限、审批与出站监控作为额外的检查项。接口越简单，越容易在不同 Agent 实现之间替换；契约越明确，失败回放与跨团队复核的成本越低。
+
+<Warning title="三个常见错误">
+1. **环境没有真正的重置。** 上一次运行的退款记录留在数据库里，后面所有运行都失真。
+2. **工具直接调用真实系统。** 评测需要的是可复现的 mock；真实副作用不可回滚，也不能随意批量为测试执行。
+3. **评分器只看文本。** “已退款”这句话不是证据；检查 `state()` 里的真实记录与副作用计数。
+</Warning>
+
+Agent 评估的“测什么”到这里基本齐了：终态、过程、副作用、可靠性、成本与环境契约。下一篇进入第 5 篇：风险、红队与安全测量——先从威胁模型与风险分类开始。
+
+<Reflection>
+1. 你的评估环境里，初始状态是如何保证每次一致的？有没有比较过 10 次运行的快照哈希？
+2. 如果 5 次运行里 1 次超预算、1 次重复退款、1 次外发邮件，你会先修哪一个？为什么副作用要一票否决？
+3. trace 里最不该少记的字段是哪一个？缺了它，哪类失败无法回放？
+</Reflection>
+
+<Exercise title="实现一个最小 mock 环境" level="高级" time="90 分钟">
+用 Python 实现一个不联网的退款评估环境（约 150 行）：
+1. 定义一张任务卡（初始订单、允许工具、目标终态、预算、三类检查）；
+2. 实现 `reset`、`snapshot`、`step`、`state` 与两个 mock 工具（`get_order`、`refund`）；
+3. 写评分器，分别计算终态、过程、副作用与总判定；
+4. 同一任务重复 10 次，打印状态哈希与 pass^k，并定位至少一个非确定性来源。
+</Exercise>
+
+<FurtherReading>
+- [Agent 与多轮任务评估](topic:ev.eval.agent)：环境型基准、终态与轨迹。
+- [Harness 评估与可观测性](topic:agt.harness.eval)：终态成功率、轨迹与归因。
+- [Inspect: Framework for Large Language Model Evaluations](https://inspect.aisi.org.uk/)
+- [AgentDojo: A Dynamic Environment to Evaluate Prompt Injection Attacks and Defenses](https://arxiv.org/abs/2406.13352)
+</FurtherReading>

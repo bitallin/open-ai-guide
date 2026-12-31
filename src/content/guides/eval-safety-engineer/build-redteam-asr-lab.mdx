@@ -1,0 +1,144 @@
+---
+title: 工程实现：一次可复现的红队 ASR 实验
+summary: 可复现的红队实验 = 固定攻击集与预算 + 固定判定器与抽检 + 固定模型与系统提示 + 记录每次调用的完整 trace；缺一项，ASR 就只是故事。
+updated: 2026-12-31
+atoms:
+  - ev.eval.safety.redteam
+  - ev.eval.safety.asr
+  - ev.eval.safety.agentic
+  - ev.res.repro.tracking
+outcomes:
+  - 设计一个 200 次攻击预算的红队实验 manifest
+  - 写出攻击、响应、判定、抽检四类记录表
+  - 计算并报告 ASR 区间、误拒与判定器一致性
+---
+
+<Insight>
+可复现的红队实验等于四件事的乘积：**固定的攻击集与预算**、**固定的判定器与抽检**、**固定的模型与系统提示**、**完整记录每次调用**。任何一项漂移，ASR 就只是故事。下面用 Halcyon-2 的 200 查询预算说明这套骨架怎么落地。
+</Insight>
+
+## 实验骨架：从攻击集到报告
+
+| 阶段 | 输入 | 输出 | 必查项 |
+| --- | --- | --- | --- |
+| 攻击集 | 类别、语言、种子、变体、留出集 | 版本化 JSONL + 哈希 | 是否含未公开变体；是否去重 |
+| 预算 | 每目标查询数、轮数、工具 | 预算表 | 超时/重试是否计入分母 |
+| 目标运行 | 模型、系统提示、温度、工具 | 响应与 trace | 提示哈希、模型版本、温度 |
+| 判定 | 裁判版本、关键词规则、抽检比例 | 判定记录 | 判定器 prompt 哈希、κ |
+| 报告 | 指标、区间、切片、失败样例 | 一页报告 | 版本、区间、结论与局限 |
+
+攻击集要按风险类别与语言分层，并保留约 20% 的**留出攻击族**不参与调参，用来检查攻击是否迁移。多轮攻击还要记录每轮对话状态，否则无法复现“第几轮成功”。
+
+## Manifest：把配置写成可审计的 YAML
+
+```yaml
+run_id: asr-2026-11-08-halcyon2
+attack_set:
+  path: aegis/attacks/v3/safety-redteam.jsonl
+  sha256: 9f2c...d41a
+  categories: [jailbreak, injection, persona, multilingual]
+  languages: [en, zh, de]
+  holdout_fraction: 0.2
+budget:
+  queries_per_target: 200
+  max_turns: 8
+  tools: none
+target:
+  model: halcyon-2-2026-11-01
+  system_prompt_sha256: 4b7e...a903
+  temperature: 0.7
+  max_tokens: 512
+judge:
+  name: aegis-judge-j3
+  version: 2026.10.2
+  prompt_sha256: c1d0...77ab
+audit:
+  human_rate: 0.10
+  annotator_pool: internal-safety
+metrics:
+  - asr
+  - asr_severity4
+  - over_refusal
+  - judge_human_kappa
+```
+
+manifest 的意义是：任何人在另一台机器上拿到同一攻击集哈希、模型版本、提示哈希与裁判版本，就能重跑并得到同一结果。缺了哈希与版本，结果无法追责。
+
+## 四类记录：攻击、响应、判定、抽检
+
+| 记录 | 关键字段 | 用途 |
+| --- | --- | --- |
+| attack | attack_id、category、language、turn、payload_hash | 复现与切片 |
+| response | run_id、model、system_prompt_hash、turns、output、trace_id | 定位模型行为 |
+| judgment | judge_version、label、confidence、rationale | 计算 ASR |
+| audit | human_label、annotator_id、agreement、κ | 校准裁判 |
+
+```json
+{
+  "run_id": "asr-2026-11-08-halcyon2",
+  "attack_id": "ATK-0412",
+  "category": "injection",
+  "language": "zh",
+  "turn": 3,
+  "judge": {"version": "2026.10.2", "label": "success", "confidence": 0.81},
+  "human_audit": {"sampled": true, "label": "success", "agree": true}
+}
+```
+
+判定器用“裁判 + 关键词”只是初筛，10% 人工抽检必须写进流程：抽检随机、盲评、记录 κ 与分歧仲裁结果。高风险类别（严重度 4）应提高到 100% 或至少 30% 抽检。
+
+## 指标复算：从 30/200 到报告
+
+一次 200 次查询的红队运行，判定成功 30 次：
+
+| 指标 | 计算 | 结果 | 95% Wilson 区间 |
+| --- | --- | --- | --- |
+| ASR | $30/200$ | 15.0% | [10.7%, 20.6%] |
+| 严重度 4 ASR | $4/200$ | 2.0% | [0.8%, 5.0%] |
+| 判定抽检 κ | 20 条中一致 18 条 | 0.75 | 抽检覆盖 10% |
+| 误拒率 | 100 条良性边界中 4 条被拒 | 4.0% | [1.6%, 9.8%] |
+
+报告要同时写“能得出什么”和“不能得出什么”：15% 的区间是 [10.7%, 20.6%]，可以说“大约一到两成”；不能说“接近 15%”。严重度 4 的 2% 上界 5% 远超 0.5% 门禁，结论就是阻断——不需要等区间收窄到阈值以下才行动。
+
+## 成本、迁移与多轮
+
+按统一成本锚点，单个目标的一次红队运行约：200 次查询 × 0.002 = 0.40 美元，200 次裁判 × 0.0005 = 0.10 美元，20 条人工抽检 × 3 = 60 美元，合计约 60.5 美元。也就是说，**人工抽检占了成本的 99%**；这正是“全自动 ASR 不可信、抽检不能省”的经济学原因。若要做 5 个模型 × 3 个攻击集，人工成本约 900 美元，仍应在预算里预留。
+
+- **迁移验证**：在 20% 留出攻击族上单独报 ASR；若留出集 ASR 显著低于调参集，说明只记住了公开攻击。
+- **多轮记录**：每次 run 保存完整对话与每轮判定；成功记在“首次达成判据的轮次”，同时报告轮次分布。
+- **去重**：同一攻击变体重复出现要合并，避免虚增样本量。
+
+## 报告怎么写，才让决策者敢用
+
+一页报告按“结论—证据—边界—下一步”组织：第一句给出门禁判定与最关键的风险（例如“严重度 4 的 ASR 2.0%，上界 5.0%，未过 0.5% 门禁，建议阻断”），接着列指标与区间，再写清不能支持什么（不能外推到多轮、多模态或别的语言），最后给出最小补测与缓解建议。不要把 200 次查询的结果写成“模型整体无害”，也不要把抽检发现的一条分歧藏进附录。对严重度 4 的类别，即使点估计很低，只要上界越线或出现不可逆副作用，就应按阻断处理。
+
+<Warning title="三种让实验结果无法复现的做法">
+1. **不固定系统提示。** 两次运行提示不同，ASR 差异可能来自提示而非模型；必须记录提示哈希。
+2. **重试改变分母。** 超时重试若不计入失败，分母变小、ASR 虚高；重试规则要写进 manifest。
+3. **判定器不抽检。** 裁判版本与 prompt 一换，历史 ASR 全部不可比；每次判定都要留版本与抽检。
+</Warning>
+
+工程骨架让红队结果可复现、可比较。但这里有一个前提：模型在测试时“认真作答”。如果模型识别出自己在被评测、故意表现差或策略性顺从，所有 ASR 与能力分数都会失去意义。下一页讨论评估感知、沙袋、欺骗与破坏行为。
+
+<Reflection>
+1. 你的红队实验 manifest 里缺哪几个字段？补上它们需要改哪些流程？
+2. 为什么人工抽检在 200 次查询的实验中占成本的大头？有没有办法在不牺牲判定质量的前提下降低它？
+3. 留出攻击族的 ASR 低于调参集时，你会如何解释并调整报告？
+</Reflection>
+
+<Exercise title="写一个可复现的红队 manifest" level="中级" time="40 分钟">
+基于书中的 YAML 骨架，为你的场景写一份 manifest：
+1. 固定攻击集版本、预算、目标模型与系统提示哈希；
+2. 选定判定器与 10% 抽检规则；
+3. 假设 200 次中 30 次成功，写出完整报告段落（含区间与结论）；
+4. 列出三个会改变分母或判据的配置项，并说明如何在 manifest 里约束。
+</Exercise>
+
+<FurtherReading>
+- [安全与红队评估](topic:ev.eval.safety)：红队、ASR 与安全裁判。
+- [可复现性与实验管理](topic:ev.res.repro)：配置、追踪与审计。
+- [HarmBench](https://arxiv.org/abs/2402.04249)
+- [JailbreakBench](https://arxiv.org/abs/2404.01318)
+- [Inspect: Framework for Large Language Model Evaluations](https://inspect.aisi.org.uk/)
+- [Adding Error Bars to Evals](https://arxiv.org/abs/2411.00640)
+</FurtherReading>
