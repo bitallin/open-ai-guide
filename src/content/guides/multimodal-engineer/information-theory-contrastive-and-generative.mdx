@@ -1,0 +1,112 @@
+---
+title: 信息论：对比目标与生成目标
+summary: InfoNCE 是互信息的变分下界，扩散与自回归目标本质上是负对数似然的不同参数化；用信息论语言看，对比对齐与生成式对齐是在用不同方式传递“视觉—语言”之间的互信息。
+updated: 2026-12-30
+atoms:
+  - fnd.math.information
+  - core.mm.alignment
+  - fnd.dl.generative
+outcomes:
+  - 把 InfoNCE、交叉熵与扩散损失统一写成负对数似然或互信息界
+  - 解释温度、负样本数与生成目标中噪声条件的作用
+  - 比较对比与生成目标在信息传递上的优势与盲区
+---
+
+<Insight>
+对比目标与生成目标不是两套无关的损失：InfoNCE 是互信息 $I(V;T)$ 的变分下界，自回归交叉熵与扩散去噪损失都是条件负对数似然的不同参数化。它们都在决定一件事：通过有限的监督信号，把视觉与语言之间多少比特的信息传进表示；看清各自的信息通道有多宽，才知道该换目标、加负样本，还是加更密的描述。
+</Insight>
+
+## 一条 caption 能装下多少信息
+
+Vela-M2 的对比预训练用了约 3,200 万图文对（示意），一条 caption 约 16 个词；到生成式对齐阶段，数据换成模型合成的 120 词密集描述，图像侧的 token 预算仍是 $N_v=576$。工程上常见的争论是：“对比学习要 $B=32K$ 的 batch 才有信号，换成 caption 预测会不会更省？”答案取决于两个目标各自在传什么信息。
+
+一张 $512\times512$ 的 RGB 图按 8 比特像素计约 $512\times512\times3\times8\approx6.3\times10^6$ 比特；一条 16 词 caption 若每词约 1.5 比特，只有约 24 比特（示意）。监督信号本身就窄，模型只能学到与这 24 比特相关的视觉因素。生成式对齐用更密的 caption 提高 $H(T)$，相当于把通道加宽；对比学习则用负样本把同一通道里的区分度压出来。
+
+## 同一件事的三种写法
+
+设视觉输入为 $V$、文本为 $T$、编码器为 $f$ 与 $g$，batch 大小为 $B$、温度 $\tau>0$。
+
+**对比（InfoNCE）**。令 $z_{ij}=\langle f(v_i),g(t_j)\rangle/\tau$，则
+
+$$ \mathcal{L}_{\mathrm{InfoNCE}}=-\frac1B\sum_{i=1}^{B}\log\frac{\exp(z_{ii})}{\sum_{j=1}^{B}\exp(z_{ij})} $$
+
+在 batch 从联合分布采样、判别器取最优的假设下，它给出互信息的变分下界
+
+$$ I(V;T)\ge \log B-\mathcal{L}_{\mathrm{InfoNCE}} $$
+
+这里 $\log$ 为自然对数。取 $B=1024$、$\mathcal{L}=2.0$ 纳特，下界为 $6.93-2.0=4.93$ 纳特，约 7.1 比特；$B=32768$ 且损失不变时，下界升到约 12.1 比特。batch 带来的是对数级收益，这也解释了为什么“再扩 10 倍 batch”往往只换来一点互信息下界的提升。
+
+**自回归**。把图像或文本离散成序列 $x_1,\dots,x_T$，条件为 $c$：
+
+$$ \mathcal{L}_{\mathrm{AR}}=-\mathbb{E}_{x\sim p_{\mathrm{data}}}\sum_{t=1}^{T}\log p_\theta(x_t\mid x_{<t},c)=H(X\mid c)+D_{\mathrm{KL}}\!\left(p_{\mathrm{data}}(X\mid c)\Vert p_\theta(X\mid c)\right) $$
+
+最小化它既是在逼近条件熵，也是在缩小模型分布与数据分布的 KL；对 VLM 的生成式对齐，$c$ 是图像、$x$ 是 caption，模型必须把图像中的细节编码进 $p_\theta$ 才能压低交叉熵。
+
+**扩散与流匹配**。扩散的前向过程为 $x_t=\sqrt{\bar\alpha_t}x_0+\sqrt{1-\bar\alpha_t}\,\epsilon$，$\epsilon\sim\mathcal{N}(0,I)$，训练目标常写成
+
+$$ \mathcal{L}_{\mathrm{simple}}=\mathbb{E}_{t,x_0,\epsilon}\left[\lVert\epsilon-\epsilon_\theta(x_t,t,c)\rVert^2\right] $$
+
+带噪输入 $x_t$ 由噪声调度 $\bar\alpha_t$ 决定信噪比 $\mathrm{SNR}=\bar\alpha_t/(1-\bar\alpha_t)$：$\bar\alpha_t=0.9$ 时 SNR 为 9，$\bar\alpha_t=0.1$ 时约 0.11。时间步 $t$ 告诉网络当前该做“去粗噪声”还是“修细节”，这正是噪声条件的用处。对高斯噪声，去噪均方误差（按时间步权重求和）是变分下界 $\mathcal{L}_{\mathrm{VLB}}$ 的重加权形式；$\mathcal{L}_{\mathrm{VLB}}$ 是 $\log p_\theta(x_0\mid c)$ 的下界，因此
+
+$$ -\log p_\theta(x_0\mid c)\le-\mathcal{L}_{\mathrm{VLB}}=\mathbb{E}_q\!\left[\log\frac{q(x_{1:T}\mid x_0)}{p_\theta(x_{0:T}\mid c)}\right] $$
+
+流匹配（Flow Matching，2022）把同一件事写成速度场回归：沿 $x_t=(1-t)x_0+t\epsilon$ 学习 $v_\theta(x_t,t,c)\approx\epsilon-x_0$，时间 $t$ 同样扮演“当前 SNR”的条件角色。
+
+<Disclosure title="为什么 InfoNCE 是互信息下界" hint="判别器形式与 Jensen 不等式">
+互信息的 Donsker–Varadhan 变分形式为
+
+$$ I(V;T)\ge\mathbb{E}_{p(v,t)}[\phi(v,t)]-\log\mathbb{E}_{p(v)p(t)}[e^{\phi(v,t)}] $$
+
+取 $\phi(v,t)=\log\frac{p(t\mid v)}{p(t)}$ 时右侧取等号。InfoNCE 把分母的期望换成 batch 内 $B$ 个样本（1 个正样本、$B-1$ 个负样本）的样本平均，再对对数项使用 Jensen 不等式，得到
+
+$$ I(V;T)\ge \log B-\mathcal{L}_{\mathrm{InfoNCE}} $$
+
+负样本越多，分母估计的方差越小，下界越紧；这也解释了 $B$ 与 $\mathcal{L}$ 的权衡关系。
+</Disclosure>
+
+## 对比与生成的分工
+
+把三个目标并排看，差别不在“有没有用似然”，而在通过什么条件传递信息：
+
+| 目标 | 优化对象 | 信息通道 | 典型盲区 |
+| --- | --- | --- | --- |
+| InfoNCE | 配对得分与负样本的相对排序 | 相对判别，下界随 $\log B$ 增长 | 组合、否定、计数；caption 之外的细节 |
+| 自回归 | 逐 token 条件交叉熵 | 条件似然 $p(t\mid v)$ | 语言先验、复制与暴露偏差 |
+| 扩散/流 | 去噪均方误差 / 速度场回归 | 以 $\bar\alpha_t$ 为条件的负对数似然 | 似然与样本质量不等价；采样成本 |
+
+对比学习是一条“相对判别”通道：它只需知道 $t_i$ 比其余 $B-1$ 个负样本更配 $v_i$。批量越大，区分越细，但下界受 $\log B$ 限制；负样本分布也决定了它把哪些差异当成噪声压掉。生成式对齐是一条“条件重建”通道：要预测 $t$ 的每个 token，编码器必须保留描述里能写出的视觉差异；描述越细，需要保留的细节越多，但失败模式是把语言先验当成视觉证据。扩散更多用于图像侧生成：它把“预测 $x_0$”拆成由 $\bar\alpha_t$ 标定的一系列去噪问题，噪声条件决定每个时间步学的是全局结构还是局部纹理；推理时引导系数 $s$ 在条件与无条件分数之间外推，$s=1$ 为普通条件采样，增大 $s$ 提高提示遵循但降低多样性。这是推理期的改造，不改变训练目标本身。
+
+从信息论看，三者受同一个瓶颈约束：数据处理不等式给出 $I(f(V);T)\le I(V;T)$，而 $I(V;T)\le H(T)$。caption 的信息熵就是监督上限；对比目标把这个上限压缩成“哪一对匹配”的相对回答，生成目标则试图把整条 caption 的比特还原出来。这就是为什么密集 caption、合成描述与交错语料能补对比学习的短板，也是为什么只加 batch 无法解决组合性——负样本再多，通道里关于“左右”“否定”“数量”的比特并没有增加。
+
+## 边界与常见误读
+
+<Warning title="四个信息论误读">
+1. **“InfoNCE 等于互信息。”** 它给的是下界；有限 batch 下界很松，损失值还依赖温度、负样本分布与编码器容量。$B=2$ 时下界至多 $\log 2$ 纳特，不能拿它比较模型“掌握的知识量”。
+2. **“扩散损失就是 NLL。”** $\mathcal{L}_{\mathrm{simple}}$ 是 ELBO 项的重加权，省略了常数项；不同噪声调度、离散化与预处理下的似然不可直接比较，逐维比特数要在同一预处理下计算。
+3. **“温度只影响收敛速度。”** 温度同时改变软标签锐度、难负样本权重与梯度尺度；小 $\tau$ 训练不稳定或坍缩是优化问题，不代表 InfoNCE 的界失效。
+4. **“互信息最大就一定好。”** 互信息是任务无关的；把它拉满可能保留与任务无关的干扰因子，也可能奖励记住每个样本的噪声。要的是与任务相关的充分信息。
+</Warning>
+
+三个目标都把信息传递写成了可优化的期望；真把它们训起来，还要面对多损失尺度、变长视觉 token 批次与混合精度下的数值稳定性——目标函数的语言至此要变成训练动力学的问题。
+
+<Reflection>
+1. 固定 $B$ 与 $\tau$，把 InfoNCE 损失从 2.0 降到 1.5 纳特，互信息下界提高了多少？这个提升是模型变好了，还是温度与负样本变了？
+2. 为什么扩散训练需要把时间步 $t$ 或 $\bar\alpha_t$ 作为条件给网络，而不是让网络从 $x_t$ 自己猜噪声水平？
+3. 给定同一批图文对，对比对齐与 caption 生成各自会保留和丢弃哪些信息？各举一个任务说明其盲区。
+</Reflection>
+
+<Exercise title="把三个目标放到同一把尺子上" level="中级" time="40 分钟">
+给定 $B=4096$、$\tau=0.07$、$\mathcal{L}_{\mathrm{InfoNCE}}=2.3$ 纳特：
+1. 计算互信息下界（纳特与比特）；若把 $B$ 扩到 16384 而损失不变，下界增加多少？
+2. 取 $\bar\alpha_t=0.8$、$0.5$、$0.2$，分别计算扩散的信噪比，并说明它们对应粗结构还是细纹理；
+3. 假设 caption 平均 30 比特、图像原始 630 万比特，用 $I(V;T)\le H(T)$ 解释为什么增大 $N_v$ 不会自动提高监督信号的上限；
+4. 写一段 200 字结论：在你的任务上，你会选对比、生成还是混合目标，依据是哪几项信息量。
+</Exercise>
+
+<FurtherReading>
+- [信息论与熵](topic:fnd.math.information)：熵、KL、互信息与变分界。
+- [对比学习与跨模态对齐](topic:core.mm.alignment)：InfoNCE、温度与负样本数。
+- [生成模型基础](topic:fnd.dl.generative)：自回归、扩散与流匹配目标。
+- [Learning Transferable Visual Models From Natural Language Supervision](https://arxiv.org/abs/2103.00020)
+- [Denoising Diffusion Probabilistic Models](https://arxiv.org/abs/2006.11239)
+</FurtherReading>

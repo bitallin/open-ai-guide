@@ -1,0 +1,137 @@
+---
+title: 对比学习：CLIP、SigLIP 与 InfoNCE
+summary: CLIP 用对称 InfoNCE 把匹配的图文拉近、不匹配的推远；温度控制分布锐度，batch 提供负样本，SigLIP 用成对 sigmoid 去掉批内归一化，改变了大 batch 的依赖。
+updated: 2026-12-30
+atoms:
+  - core.mm.alignment
+  - fnd.math.information
+  - fnd.ml.representation
+outcomes:
+  - 推导对称 InfoNCE 的损失与梯度，并手算 2×2 例子
+  - 解释温度、batch 大小与负样本数的作用
+  - 比较 CLIP 与 SigLIP 损失、伪负样本与 batch 敏感性
+---
+
+<Insight>
+CLIP 的对称 InfoNCE 把图文匹配写成一个 batch 内的双向分类问题：每一行、每一列各做一次 softmax，温度 $\tau$ 控制分布锐度，批大小 $B$ 决定负样本数与互信息下界 $\log B-\mathcal{L}$ 的松紧。SigLIP 把 softmax 换成成对 sigmoid，去掉批内归一化，让损失在较小 batch 上也可用；**代价是伪负样本仍被当成负例，且正负样本的不平衡需要额外偏置来校正。**
+</Insight>
+
+## 从一个相似度矩阵开始
+
+Vela-M1 的图文检索最初用 $B=1024$ 的 InfoNCE 训练，R@1 很快进入平台；团队把 batch 扩到 8192，涨了两个点，但显存与梯度通信顶不住；改试 SigLIP 后，在 $B=4096$ 就接近原来的效果。看起来只是换了损失函数，实际变的是负样本如何归一化、梯度如何分配给每一对，以及训练对 batch 的依赖。要理解这些变化，先把 CLIP 的损失从矩阵写清楚。
+
+一个 batch 有 $B$ 对图文 $(v_i,t_i)$。图像编码器 $f_\phi$ 与文本编码器 $g_\psi$ 输出向量并做 L2 归一化：
+
+$$ \hat v_i=\frac{f_\phi(v_i)}{\|f_\phi(v_i)\|_2},\qquad \hat t_j=\frac{g_\psi(t_j)}{\|g_\psi(t_j)\|_2},\qquad s_{ij}=\frac{\langle \hat v_i,\hat t_j\rangle}{\tau} $$
+
+$S=(s_{ij})\in\mathbb{R}^{B\times B}$ 的对角线是 $B$ 个正样本，其余 $B^2-B$ 个都是 in-batch 负样本。对称 InfoNCE（CLIP 损失）对行与列分别做 softmax：
+
+$$ \mathcal{L}_{\mathrm{CLIP}}=\frac12\left[-\frac1B\sum_{i=1}^B\log\frac{e^{s_{ii}}}{\sum_{j=1}^B e^{s_{ij}}}-\frac1B\sum_{j=1}^B\log\frac{e^{s_{jj}}}{\sum_{i=1}^B e^{s_{ij}}}\right] $$
+
+第一项是“图找文”，第二项是“文找图”；两者用同一批相似度，但归一化的轴不同。每行每列各只有 1 个正样本，其余均为负；因为对齐要同时支持两个检索方向，所以使用对称形式。
+
+## 梯度：每个负样本按误差加权
+
+记行 softmax 概率 $p_{ij}=e^{s_{ij}}/\sum_k e^{s_{ik}}$、列 softmax 概率 $q_{ij}=e^{s_{ij}}/\sum_k e^{s_{kj}}$，则对 logits 的梯度是
+
+$$ \frac{\partial\mathcal{L}_{\mathrm{CLIP}}}{\partial s_{ij}}=\frac{1}{2B}\left[(p_{ij}-\delta_{ij})+(q_{ij}-\delta_{ij})\right] $$
+
+其中 $\delta_{ij}=1$ 当且仅当 $i=j$。再乘链式法则中的 $1/\tau$ 与对侧嵌入，得到对图像嵌入的梯度：
+
+$$ \frac{\partial\mathcal{L}_{\mathrm{CLIP}}}{\partial \hat v_i}=\frac{1}{2B\tau}\sum_{j=1}^{B}\left[(p_{ij}-\delta_{ij})+(q_{ij}-\delta_{ij})\right]\hat t_j $$
+
+对 $\hat t_j$ 的梯度对称地把 $\hat v_i$ 作为对侧。直观上，梯度下降会把 $\hat v_i$ 往正文本 $\hat t_i$ 拉、把高概率的负文本推开；$\tau$ 越小，$1/\tau$ 越大，训练越聚焦难负样本，也越容易放大噪声与不稳定。
+
+<Disclosure title="展开推导：softmax 交叉熵对 logits 的梯度" hint="从 -log p_ii 出发">
+对一行损失 $\ell_i=-\log p_{ii}$，其中 $p_{ij}=e^{s_{ij}}/\sum_k e^{s_{ik}}$。对任意 $s_{ij}$ 求导：
+
+$$ \frac{\partial \ell_i}{\partial s_{ij}}=p_{ij}-\delta_{ij} $$
+
+当 $j=i$ 时是 $p_{ii}-1$，为负，说明梯度下降会把 $s_{ii}$ 往上推；当 $j\ne i$ 时是 $p_{ij}$，为正，把 $s_{ij}$ 往下压。对列项同理，只是 softmax 沿 $i$ 求和。把两项各除以 $2B$ 相加得到上面的 logits 梯度；再用 $s_{ij}=\langle \hat v_i,\hat t_j\rangle/\tau$ 对 $\hat v_i$ 求导，就多出 $1/\tau$ 与对侧向量 $\hat t_j$。
+</Disclosure>
+
+<Example title="2×2 手算：损失与梯度方向（示意）">
+设 $B=2$，$\tau=0.5$，未除温度的余弦相似度矩阵为
+
+| | $t_1$ | $t_2$ |
+| --- | ---: | ---: |
+| $v_1$ | 0.8 | 0.2 |
+| $v_2$ | 0.1 | 0.7 |
+
+除以 $\tau=0.5$ 后 $S=\begin{pmatrix}1.6&0.4\\0.2&1.4\end{pmatrix}$，指数化后 $e^{1.6}\approx4.953$、$e^{0.4}\approx1.492$、$e^{0.2}\approx1.221$、$e^{1.4}\approx4.055$。
+
+行 softmax：$p_{11}=4.953/(4.953+1.492)\approx0.769$，$p_{22}=4.055/(4.055+1.221)\approx0.769$，两行损失均约 0.263。列 softmax：$q_{11}=4.953/(4.953+1.221)\approx0.802$，$q_{22}=4.055/(4.055+1.492)\approx0.731$，两列损失约 0.220 与 0.313。对称损失 $\mathcal{L}\approx(0.263+0.263+0.220+0.313)/4\approx0.265$。
+
+以第一行图到文项为例，$p_{11}-1\approx-0.231$、$p_{12}\approx0.231$，所以对 $\hat v_1$ 的梯度方向与 $-0.231\hat t_1+0.231\hat t_2$ 相同（差一个含 $1/\tau$ 与平均系数的正因子）：更新会把 $\hat v_1$ 拉向 $\hat t_1$、推离 $\hat t_2$，且两边权重相同，恰是“正样本优先、负样本靠后”的含义。
+</Example>
+
+## 温度、batch 与负样本：三个旋钮
+
+**温度** $\tau$ 把相似度缩放到 logits。$\tau$ 越小，softmax 越尖锐，梯度越集中在与正样本最接近的几个难负样本上；$\tau$ 太大则所有负样本都获得较均匀的梯度，区分度不足。CLIP 把 $\tau$ 参数化为可学习的 logit scale（初始值 14.28，即 $\tau\approx0.07$，并设上界 100），让模型自己决定锐度；但可学习温度会随数据与 batch 漂移，必须记录版本并在固定口径下比较。
+
+**batch 大小**直接决定负样本数：$B$ 对样本给每行 $B-1$ 个负样本，也给互信息一个可计算的变分下界
+
+$$ I(V;T)\ge \log B-\mathcal{L}_{\mathrm{InfoNCE}} $$
+
+batch 从 1024 扩到 8192，$\log B$ 只增加 $\ln 8\approx2.08$ 纳特（约 3 比特），却把 $B^2$ 的注意力与显存翻 64 倍；CLIP 用 32,768 的 batch 训练，正是以巨大算力换更多负样本。扩大 batch 的收益是对数级的，不是线性的；而且负样本越多，出现伪负样本的概率也越高。
+
+**负样本与伪负样本**：in-batch 负样本中可能混有真实匹配——例如多条 caption 描述同一张图、同一商品的多张图共享模板、网络重复内容。它们被当作负例推远，会给梯度注入错误信号。小数据集、同质数据与近重复越多，伪负样本的占比越高；可行做法包括去重、保留一图多文的配对结构、对高相似非对角元素做软标签或降权，但任何处理都要在检索与下游任务上验证。
+
+## SigLIP：去掉批内归一化
+
+SigLIP 把 $B\times B$ 个位置都看成独立二分类：对角线是正类，非对角线是负类，用成对 sigmoid：
+
+$$ \mathcal{L}_{\mathrm{SigLIP}}=-\frac{1}{B}\sum_{i=1}^{B}\sum_{j=1}^{B}\log\sigma\!\left(y_{ij}(z_{ij}-b)\right),\qquad y_{ij}=\begin{cases}+1,&i=j\\-1,&i\ne j\end{cases} $$
+
+其中 $z_{ij}=\langle \hat v_i,\hat t_j\rangle/\tau$，$\tau$ 与偏置 $b$ 都可学习；偏置 $b$ 用来校正 $B$ 个正例对 $B^2-B$ 个负例的严重不平衡。对单个 pair 求导，梯度权重为 $y_{ij}(\sigma(y_{ij}(z_{ij}-b))-1)$：正例权重是 $\sigma(-(z-b))$，负例权重是 $\sigma(z-b)$，都落在 0 到 1 之间，只取决于这一对，不经过其他 pair 的归一化。
+
+| 维度 | CLIP（softmax InfoNCE） | SigLIP（pairwise sigmoid） |
+| --- | --- | --- |
+| 归一化 | 每行、每列 softmax | 无批内归一化，逐对二分类 |
+| 超参 | 温度 $\tau$（可学习 logit scale） | 温度与偏置 $b$（均可学习） |
+| 正负平衡 | softmax 隐式处理 | 由偏置 $b$ 校正 1 对 $B-1$ 的不平衡 |
+| batch 依赖 | 负样本计入分母，通常需要大 batch | 损失可分解到 pair，较小 batch 也可用 |
+| 伪负样本 | 高相似伪负例进入分母，放大影响 | 仍被当负例，但不经归一化放大 |
+| 实现 | 双向 softmax | 一个 $B\times B$ 的 sigmoid 二元交叉熵 |
+
+SigLIP 论文报告成对 sigmoid 在从小到大的多种 batch 上都能工作，且不需要全局归一化；但“对 batch 不敏感”不等于“不用负样本”：负例仍来自 batch，batch 越小负样本越少，偏置只能校正比例，不能凭空补出难负样本。
+
+<Compare caption="CLIP 与 SigLIP：同一个矩阵，两种归一化">
+<CompareSide title="CLIP：竞争式归一化">
+每个正样本要和一行（或一列）所有负样本竞争概率，天然处理“多选一”；代价是 batch 级 softmax 让损失依赖全体样本，小 batch 信号弱，大 batch 成本高。
+</CompareSide>
+<CompareSide title="SigLIP：独立二分类">
+每一对独立判断匹配与否，可用偏置补偿正负不平衡，训练对 batch 规模更稳；代价是少了“多选一”的竞争结构，仍要面对伪负样本与负样本数量。
+</CompareSide>
+</Compare>
+
+<Warning title="四个对比学习的常见误读">
+1. **“损失低就说明对齐好。”** InfoNCE 只约束 batch 内相对排序；匹配余弦可以不高而损失接近零，模态鸿沟一节已经算过这种情形。
+2. **“batch 越大越好。”** 互信息下界只按 $\log B$ 增长，计算与显存按 $B^2$ 增长；数据重复时，更大 batch 也带来更多伪负样本。
+3. **“SigLIP 不需要负样本。”** 它只是去掉了 softmax 的批内归一化；非对角线位置仍是负例，batch 仍提供负样本。
+4. **“温度越小越准。”** 小 $\tau$ 会放大梯度与难负样本噪声，可能训练不稳或忽略易样本；固定数据下应做温度扫描与配对评估。
+</Warning>
+
+对比学习把图文压成可比较的分数，适合作检索与零样本分类，却要求模型只回答“哪条更像”，难以约束否定、计数与空间关系。当对齐信号从“选对”走向“写对”，目标函数就得从判别式转向生成式——那正是描述与 captioning 要处理的问题。
+
+<Reflection>
+1. 2×2 例子中把 $\tau$ 从 0.5 改成 0.25，logits、损失与梯度如何变化？什么时候会用更小的 $\tau$？
+2. 伪负样本在 CLIP 与 SigLIP 中分别怎样影响梯度？你会如何在数据侧与损失侧各做一项缓解？
+3. batch 从 1024 扩到 8192，互信息下界最多提高多少？为什么实际收益常常小于这个数？
+</Reflection>
+
+<Exercise title="手算 2×2 InfoNCE 并对照 SigLIP" level="中级" time="40 分钟">
+设 $B=2$，$\tau=0.5$，余弦矩阵为 $\begin{pmatrix}0.7&0.1\\0.2&0.6\end{pmatrix}$，偏置 $b=0$。
+1. 写出 $s_{ij}$ 与 $e^{s_{ij}}$，计算行、列 softmax 概率与 $\mathcal{L}_{\mathrm{CLIP}}$；
+2. 计算第一行图到文项对 $\hat v_1$ 的梯度方向，并解释符号；
+3. 在同一矩阵上计算 $\mathcal{L}_{\mathrm{SigLIP}}$ 的四个 pair 损失与总损失（取 $b=0$）；
+4. 若把 $B$ 从 1024 扩到 4096 且损失不变，互信息下界增加多少纳特？为什么不能简单说“模型变好了”？
+</Exercise>
+
+<FurtherReading>
+- [对比学习与跨模态对齐](topic:core.mm.alignment)：CLIP、SigLIP、温度、负样本与对齐局限。
+- [信息论与熵](topic:fnd.math.information)：互信息、KL 与 InfoNCE 下界。
+- [Learning Transferable Visual Models From Natural Language Supervision](https://arxiv.org/abs/2103.00020)
+- [Sigmoid Loss for Language Image Pre-Training](https://arxiv.org/abs/2303.15343)
+- [ALIGN: Scaling Up Visual and Vision-Language Representation Learning With Noisy Text Supervision](https://arxiv.org/abs/2102.05918)
+</FurtherReading>

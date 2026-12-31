@@ -77,6 +77,14 @@ const CONFIG = {
     report: 'output/guide-report-researcher.json',
     coverage: 'docs/careers/researcher/guide-coverage.md',
   },
+  'multimodal-engineer': {
+    title: '多模态算法工程师',
+    model: 'src/data/careers/multimodal-model.json',
+    interviewDir: 'src/data/careers/multimodal-interview',
+    frontier: 'src/data/careers/multimodal-frontier.json',
+    report: 'output/guide-report-multimodal.json',
+    coverage: 'docs/careers/multimodal-engineer/guide-coverage.md',
+  },
 }
 
 const argv = process.argv.slice(2)

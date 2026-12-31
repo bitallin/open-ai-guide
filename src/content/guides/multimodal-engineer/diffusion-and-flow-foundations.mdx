@@ -1,0 +1,106 @@
+---
+title: 扩散与流匹配基础
+summary: 扩散模型学习去噪，流匹配学习速度场，自回归模型学习离散 token 分布；三种生成范式共享“用条件分布逼近数据分布”的核心，但采样路径、步数与可控性不同。
+updated: 2026-12-30
+atoms:
+  - fnd.dl.diffusion
+  - fnd.dl.generative
+  - core.mm.generation
+outcomes:
+  - 写出扩散前向过程、简化损失与采样器的核心公式
+  - 比较扩散、流匹配与自回归生成的目标与采样成本
+  - 解释噪声调度、步数与条件注入对生成质量的影响
+---
+
+<Insight>
+扩散、流匹配与自回归不是三套互不相干的技巧，而是对同一个条件分布 $p(x\mid c)$ 的三种建模路线：前两者在连续空间里把噪声沿一条路径搬到数据，后者把数据离散成 token 并做链式分解。选型时真正要比较的是三件事：学什么目标、采样走多少步、条件如何注入——它们分别决定了训练稳定性、推理成本和可控性。
+</Insight>
+
+## 从 Mosaic 的一次“降步数”说起
+
+Vela Lab 的生成模型 Mosaic 最初用 50 步 DDIM、引导系数 $s=7.5$ 出图，单张约 2.0 s。产品要求把延迟压到 1 s 以内。团队直接把步数改成 10，画面开始出现塑料感、细节缺失，提示词里的“左侧红色杯子、右侧蓝色笔记本”也经常摆错位置。工程师没有继续调提示词，而是把三件事分开检查：少步采样带来的离散化误差、CFG 在低步数下的放大效应，以及模型本身学习的是扩散目标还是流匹配目标。
+
+这次排查最终沉淀为一页设计笔记：生成模型的延迟不是“步数乘一次前向”这么简单，步数、采样器、引导方式、条件注入与目标函数彼此耦合。要理解这些耦合，先把三种范式的目标写清楚。
+
+## 扩散：把生成拆成 T 次小去噪
+
+扩散模型定义一条从数据到噪声的前向过程。给定真实样本 $x_0$，每一步加一点高斯噪声：
+
+$$ q(x_t\mid x_{t-1})=\mathcal{N}\left(\sqrt{1-\beta_t}\,x_{t-1},\ \beta_t I\right) $$
+
+其中 $\beta_t$ 是噪声方差调度。这个马尔可夫链有闭式边缘分布：令 $\alpha_t=1-\beta_t$、$\bar\alpha_t=\prod_{k=1}^{t}\alpha_k$，则
+
+$$ q(x_t\mid x_0)=\mathcal{N}\left(\sqrt{\bar\alpha_t}\,x_0,\ (1-\bar\alpha_t)I\right) $$
+
+等价的重参数化写法是 $x_t=\sqrt{\bar\alpha_t}\,x_0+\sqrt{1-\bar\alpha_t}\,\epsilon$，其中 $\epsilon\sim\mathcal{N}(0,I)$。$\bar\alpha_t$ 从 1 衰减到接近 0：在线性调度的常见设置（$T=1000$，$\beta_t$ 从 $10^{-4}$ 线性增到 $0.02$）下，$\bar\alpha_{1000}\approx\exp(-\sum_t\beta_t)\approx 4\times10^{-5}$，到 $t=500$ 时也只剩约 0.08——轨迹中段已经是噪声主导。
+
+反向过程由网络拟合 $p_\theta(x_{t-1}\mid x_t)=\mathcal{N}(\mu_\theta(x_t,t),\sigma_t^2 I)$。训练时不必直接学 $\mu_\theta$，而是从 $x_0$ 采一个时间步 $t$ 和噪声 $\epsilon$，让网络预测噪声：
+
+$$ L_{\mathrm{simple}}=\mathbb{E}_{t,x_0,\epsilon}\left[\left\|\epsilon-\epsilon_\theta(x_t,t)\right\|^2\right] $$
+
+这是变分下界经重加权后的简化形式。预测 $\epsilon$、预测 $x_0$ 或预测 $v=\sqrt{\bar\alpha_t}\,\epsilon-\sqrt{1-\bar\alpha_t}\,x_0$ 在代数上可以互相换算，但不同噪声水平下的损失权重不同，这也是为什么不同参数化的训练曲线不能直接比较。
+
+采样时从 $x_T\sim\mathcal{N}(0,I)$ 逐步去噪。DDPM 需要走完全部 $T$ 步；DDIM 给出确定性的跳步形式：
+
+$$ \hat{x}_0=\frac{x_t-\sqrt{1-\bar\alpha_t}\,\epsilon_\theta(x_t,t)}{\sqrt{\bar\alpha_t}},\qquad x_{t-1}=\sqrt{\bar\alpha_{t-1}}\,\hat{x}_0+\sqrt{1-\bar\alpha_{t-1}}\,\epsilon_\theta(x_t,t) $$
+
+它允许只取 20–50 个时间点子序列，用少量质量换数倍速度；再往下压到 1–4 步通常要靠蒸馏，代价是多样性变化和对引导系数更敏感。
+
+## 流匹配：直接学一条从噪声到数据的速度场
+
+流匹配换了一个视角：不定义加噪链，而是定义一条概率路径，并学习沿路径的速度场。取 $t\in[0,1]$，约定 $t=1$ 为噪声、$t=0$ 为数据，线性插值路径为 $x_t=(1-t)x_0+t\epsilon$，其条件速度为 $u_t=\epsilon-x_0$。训练目标是对条件速度做回归：
+
+$$ L_{\mathrm{FM}}=\mathbb{E}_{t,x_0,\epsilon}\left[\left\|v_\theta(x_t,t)-(\epsilon-x_0)\right\|^2\right] $$
+
+学到的 $v_\theta$ 对应边际速度场，采样就是解常微分方程 $dx_t/dt=v_\theta(x_t,t)$，从 $t=1$ 积分回 $t=0$。与扩散的关系并不神秘：在高斯路径下，$v_\theta$ 与扩散的 $\epsilon_\theta$ 只差一个线性变换；差别在于参数化、时间加权和路径形状。Rectified Flow 通过“重流”让路径更接近直线，从而在少步采样时离散误差更小——这也是 2024 年后主流图像模型转向 flow matching 与 rectified flow 的重要动机（行业主流，具体收益依模型与步数而异）。
+
+| 维度 | 扩散（DDPM/DDIM） | 流匹配（FM/Rectified Flow） | 自回归 |
+| --- | --- | --- | --- |
+| 学什么 | 噪声 $\epsilon$ 或速度 $v$ | 速度场 $v_\theta$ | 下一个离散 token 的概率 |
+| 损失 | 去噪回归（VLB 重加权） | 速度回归 | 交叉熵 |
+| 采样 | 逐步去噪，可随机可确定 | ODE 积分 | 逐 token 采样 |
+| 典型成本 | 20–1000 NFE | 4–50 NFE，蒸馏可到 1–4 步 | 等于序列长度 |
+| 条件注入 | 交叉注意力、拼接、AdaLN | 同左 | 前缀 token、条件编码 |
+| 主要弱项 | 步数多、调度敏感 | 少步蒸馏改变分布 | 误差累积、长序列慢 |
+
+## 自回归：把图像也变成下一个 token
+
+自回归把联合分布写成链式法则 $p_\theta(x)=\prod_{i=1}^{N}p_\theta(x_i\mid x_{1:i-1})$。文本天然是离散 token；图像则先由 VQ 类编码器量化为离散 code，再按光栅顺序或某种时空顺序排成序列。以 512×512 图像、16 倍空间压缩为例，得到 $32\times32=1024$ 个 token，生成就需要 1024 次逐步预测。它的优势是复用语言模型的训练与推理栈、对变长输出友好；代价是串行、误差累积，且量化本身会损失细节。
+
+成本结构值得放在一起看。一张 1024×1024 的图，经 8 倍下采样成为 $128\times128$ 的 latent，若 DiT 的 patch 边长为 2，就有 $64\times64=4096$ 个 token。扩散或流匹配在 token 上并行、在时间步上串行：20 步且开启 CFG（每步两次前向，条件与无条件各一次）就是 40 次前向。自回归在时间步上并行、在 token 上串行：4096 次预测；好在有 KV 缓存时每次只算一个新 token，但序列结构与缓存显存仍是成本来源。以上均以典型实现估算，具体数字随模型缩放。
+
+## 引导、调度与步数：质量从哪里被改变
+
+条件生成的可控性主要来自条件注入方式。文本通常在交叉注意力里作为 key/value 注入；边缘、深度、姿态等结构条件更适合拼接到输入或经 ControlNet 式旁路注入；在 DiT 里，时间步与文本摘要常通过 AdaLN 的缩放、平移和门控进入每一层。分类器无关引导（CFG）在训练时以一定概率丢弃条件，让同一个网络同时学会条件与无条件预测，采样时外推两者之差：
+
+$$ \hat{\epsilon}=\epsilon_\theta(x_t,\varnothing,t)+s\left(\epsilon_\theta(x_t,c,t)-\epsilon_\theta(x_t,\varnothing,t)\right) $$
+
+$s=1$ 是普通条件采样；$s$ 越大越贴近提示，但过大时会出现过饱和、边缘伪影和多样性下降。例如 $\epsilon_\theta(x_t,\varnothing,t)=-0.1$、$\epsilon_\theta(x_t,c,t)=0.2$ 时，$s=3$ 的输出为 $-0.1+3\times0.3=0.8$，已经远离条件预测本身。噪声调度则决定训练样本在各个信噪比上的权重；把同一模型换到不同分辨率或不同时间参数化时，常需要调整时间偏移（time shift），否则某些噪声水平会欠训练。
+
+<Warning title="关于采样器的三个常见误判">
+1. **“损失更低就一定生成更好”**：扩散、流匹配和自回归的损失定义与噪声加权都不同，跨范式比较 loss 数值没有意义；必须在固定提示、种子与评估协议下比较样本。
+2. **“CFG 拉满就最听话”**：$s$ 超过一定范围后，模型会牺牲多样性与自然度换取“像提示”，出现色块、过锐和布局僵硬；应把它当作需要在验证集上选择的超参。
+3. **“步数减半质量减半”**：DDIM、高阶求解器与蒸馏能把步数压到个位数，但离散误差、引导效应和对分辨率的适应性会重新分布；少步模型要重新做分层评估。
+</Warning>
+
+<Reflection>
+1. 用一句话分别写出扩散、流匹配与自回归的训练目标与采样方式，并各指出一个它们最省算力与最费算力的场景。
+2. 给定 $\bar\alpha_{500}=0.08$，此时 $x_t$ 中信号与噪声的方差比是多少？这能解释训练时中段噪声水平为什么难学吗？
+3. 如果团队要把 Mosaic 的采样从 50 步降到 12 步，你会固定哪些变量、看哪三类指标来判断是否可接受？
+</Reflection>
+
+<Exercise title="手算一次采样成本与 CFG 效果" level="中级" time="30 分钟">
+取一个 1024×1024 的潜在扩散或流匹配模型，假设 latent 下采样 8 倍、patch 边长 2、每步前向耗时 $t_f=0.05$ s（示意）：
+1. 计算 token 数 $N$；
+2. 比较 50 步无引导、20 步开启 CFG（$s=7.5$）与 4 步蒸馏的采样时间；
+3. 取 $\epsilon_\theta(x_t,\varnothing,t)=-0.1$、$\epsilon_\theta(x_t,c,t)=0.2$，计算 $s=1$、$s=3$、$s=7.5$ 下的 $\hat\epsilon$；
+4. 设计一个对照实验，判断 12 步能否替代 50 步（固定提示、种子、评估指标与样本量）。
+</Exercise>
+
+<FurtherReading>
+- [扩散模型与流匹配](topic:fnd.dl.diffusion)：前向过程、变分下界、采样器与流匹配目标。
+- [扩散、流匹配与生成模型](topic:core.mm.generation)：DDPM、LDM、DiT 与少步生成。
+- [Denoising Diffusion Probabilistic Models](https://arxiv.org/abs/2006.11239)
+- [Flow Matching for Generative Modeling](https://arxiv.org/abs/2210.02747)
+- [Scaling Rectified Flow Transformers for High-Resolution Image Synthesis](https://arxiv.org/abs/2403.03206)
+</FurtherReading>

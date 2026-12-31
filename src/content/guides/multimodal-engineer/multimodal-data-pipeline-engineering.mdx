@@ -1,0 +1,104 @@
+---
+title: 多模态数据管线与质量过滤
+summary: 多模态数据管线要处理图像解码、分辨率归一化、OCR、caption、嵌入去重与格式打包；吞吐瓶颈常在 CPU 侧的解码与预处理，而不是 GPU。
+updated: 2026-12-30
+atoms:
+  - core.mm.vlm
+  - core.pretrain.quality
+  - sys.train.data
+outcomes:
+  - 画出多模态数据管线（采集→解码→过滤→去重→打包）
+  - 估算预处理吞吐与 GPU 需求
+  - 设计数据版本与血缘追踪
+---
+
+<Insight>
+多模态数据管线的产出不是“一堆图片”，而是一条可复现的 token 流：每条样本带着来源、过滤分数、解码参数与版本号进入不可变 shard。它的吞吐由最慢的 CPU 工位决定——解码、缩放、OCR 与重编码按每张几十毫秒计，而一张 448×448 图像过视觉编码器在理想算力下只需约 1 毫秒；先把每个工位算成“图像/秒”，再反推 worker 数与 GPU 需求，管线才不会在深夜饿死训练集群。
+</Insight>
+
+## 一条“GPU 在等 CPU”的流水线
+
+内容溯源与水印回答了“素材能不能被信、能不能被用”；跨过这道门之后，Prism 还要把它们稳定地变成可训练的 token 流。Vela-M2 的一次预训练在 64 个节点、512 张 H100 上跑，step time 忽长忽短，`nvidia-smi` 上的 GPU 利用率只有 40% 左右，模型和并行配置却没动过。查到最后，问题出在 Prism 的训练 dataloader：每个节点只起了 1 个 Python worker，它要把 1344×1344 的 JPEG 解码、缩放到 896×896 再重编码，单核每张约 48 毫秒，也就是每秒不到 21 张。
+
+按 7B 模型、平均序列长度 4096、单卡 MFU 0.4 估算，单卡每秒约处理
+
+$$ r \approx \frac{\mathrm{MFU}\cdot P_{\mathrm{peak}}}{6P\bar S}=\frac{0.4\times989\times10^{12}}{6\times7\times10^{9}\times4096}\approx 2.3 $$
+
+个样本；512 张卡每秒需要约 1,180 个样本，每个样本平均 2 张图，就是约 2,360 张/秒。64 个单核 worker 只能供约 1,330 张/秒，GPU 有近一半时间在等数据。把每节点 worker 增加到 4 个（共 256 个进程），再把离线解码结果按内容哈希缓存后，利用率回到 90% 以上。以上数字为示意算例，真实值随分辨率、图文比例与实现而变。
+
+## 五个工位与各自的毫秒
+
+管线可以拆成五个工位，每个工位的失败模式不同，成本也差几个数量级：
+
+| 工位 | 输入 → 输出 | 单张/单样本成本（示意） | 常见坑 |
+| --- | --- | ---: | --- |
+| 采集与落地 | 对象存储 → 顺序 shard | 0.2–1 ms + I/O | 百万级小文件随机读，I/O 先于算力见顶 |
+| 解码与归一化 | JPEG/PNG → RGB → 缩放 | 15–50 ms | 4K 或 AVIF 可达 100 ms；解码库版本变化会静默改像素 |
+| 质量与 OCR 过滤 | OCR、清晰度、安全与一致性打分 | 10–80 ms | 判分器偏好与分层误杀；在线重复做会翻倍成本 |
+| 去重 | 文件哈希、pHash、文本 MinHash、embedding 近邻 | 1–5 ms + ANN 查询 | 只做哈希会漏裁剪、压缩与调色变体 |
+| 打包 | tokenize、交错成样本、写 tar/Parquet | 2–10 ms | 训练时在线 tokenize 与拼接，重复计算 |
+
+“先便宜后昂贵”是排工位的基本原则：能在文件头、尺寸与哈希层面几毫秒判掉的数据，不要送去 OCR 或模型打分。解码往往是整条管线最重的固定成本：1 亿张 1344×1344 图片按每张 48 毫秒计，约 $4.8\times10^{6}$ 核秒，即约 56 核天；用 256 核跑要 5 小时以上。相比之下，同样 1 亿张图用 86M 参数的 CLIP ViT-B/16 在 224×224 上算嵌入，约 $3.4\times10^{10}$ FLOPs/张，总计 $3.4\times10^{18}$ FLOPs，在 64 张 H100、MFU 0.4 下理想只需两分多钟。视频更贵：8 帧 896×896 的解码与缩放约 0.25 秒/样本，按同样 512 卡规模，单这一项就要约 300 个核持续跑满。输出侧再把 tokenize 后的序列与元数据写成约 1 GB 的顺序 tar shard，配一份 Parquet 索引，训练时按 shard 顺序读、在内存里做有限缓冲打乱——打包做一次，训练读很多次。
+
+## 吞吐算账：要多少 CPU，多少 GPU
+
+把上面的直觉写成公式。设 GPU 数为 $G$、单卡每秒消耗 $r$ 个样本、每个样本平均 $\bar n$ 张图（或帧）、单张 CPU 耗时 $c$ 秒、目标 CPU 利用率 $u$，则预处理至少需要
+
+$$ C_{\mathrm{req}}=\frac{G\cdot r\cdot\bar n\cdot c}{u} $$
+
+个核。取 $G=512$、$r=2.3$、$\bar n=2$、$c=0.048$、$u=0.7$，得 $C_{\mathrm{req}}\approx161$ 核；而 64 个 worker 只有 64 核，缺口约 2.5 倍，正好解释观测到的 40% 利用率。若换成 8 帧视频（每帧成本约 0.03 秒），同一规模需要约 404 个核。注意 $u$ 不能取 1：网络存储抖动、大图长尾与 Python 进程开销都要留余量；也不要只按总核数配资源，worker 必须是独立进程，否则单个 DataLoader 进程的 GIL 会把整节点 CPU 浪费掉。
+
+反向算 GPU 需求则用 token 口径：单卡每秒处理的 token 数约为 $\mathrm{MFU}\cdot P_{\mathrm{peak}}/(6P)$，与图像解码成本无关。把两项放在同一张表里，就能一眼看出该加 worker、该离线缓存，还是该换更快的解码器（例如 NVDEC 或 libjpeg-turbo）。
+
+## 数据版本、血缘与可复现
+
+管线每次产出的数据都应是一个不可变版本，版本号由所有会改变 token 的输入共同决定：
+
+$$ V=\mathrm{Hash}(\text{raw snapshot},\ \text{filter configs},\ \text{code commit},\ \text{tokenizer},\ \text{packing seed}) $$
+
+每条样本在 manifest 中保留血缘字段：内容哈希、父 shard、来源 URI、许可证、解码尺寸、各过滤分、生成器版本。用内容哈希而不是文件名当样本 ID，重抓与转载才会被折叠成同一条；shard 写入后只读，训练配置固定到具体版本，不允许引用“最新目录”。
+
+```python
+record = {
+    "sample_id": "sha256:7c1e9a...",
+    "parents": ["raw/part-00341", "raw/part-00342"],
+    "license": "cc-by-4.0",
+    "stages": {"decode_size": [896, 896], "ocr_conf": 0.93,
+               "phash_cluster": "p-8a2f", "caption_ver": "vela-m2-rc3"},
+    "dataset_version": "prism-mm-v12",
+    "container_digest": "sha256:4b7f...",
+}
+```
+
+血缘的价值在出事后才完全显现：某版 OCR 过滤阈值对中文文档误杀翻倍时，可以按 `ocr_conf` 与来源筛出受影响的样本和 shard，只重跑受影响分区；新版本发布前，在固定的 1 万条审计样本上对比留存率、分数分布与解码像素哈希，任何无法解释的漂移都要挡住。容器镜像 digest、解码库与分词器的版本也应写进 manifest——换一台装有不同 libjpeg 的机器，缩放与色度转换可能给出不同像素，而这种差异不会出现在任何日志里。
+
+<Warning title="管线里最贵的四个“想当然”">
+1. **把过滤放进训练在线管线。** 每个 epoch 重跑 OCR 与模型判分，CPU 成本成倍增加，结果还随模型版本漂移；过滤应离线物化成新版本。
+2. **只看 GPU 利用率，不问 worker 拓扑。** 节点核数很多但每节点只开一个 DataLoader 进程，GPU 照样会饿；按 $C_{\mathrm{req}}$ 分配进程并给 I/O 留余量。
+3. **用文件名或 URL 当样本 ID。** 重抓、换域名、重复转载会让同一张图变成多条样本；用内容哈希加许可证字段做 ID 与去重。
+4. **只版本化最终 shard。** 不记录过滤配置、代码提交、分词器与解码库版本，换台机器就复现不出同一批 token；“同一份数据”必须能回答哪个配置、哪行代码、哪个容器。
+</Warning>
+
+管线交出的是带血缘的版本化 shard，但真实图片与描述的边际收益总有见底的时候。当采集与过滤挖不出更多高价值样本，下一步是让模型生成 caption、问答与偏好数据，再把它们筛回训练集——这就是合成数据与数据飞轮要回答的问题。
+
+<Reflection>
+1. 你的预处理管线里哪一道工位最贵？它为什么不能在采集侧或训练侧被“顺手做掉”？
+2. 如果 GPU 利用率偏低，你如何区分“CPU 解码不够”“worker 拓扑不对”“存储带宽不够”与“模型本身算得慢”？
+3. 一个没有记录过滤配置与解码库版本的数据集，会在什么场景下让你付出代价？请给出一个具体故障。
+</Reflection>
+
+<Exercise title="为一条亿级图文管线做吞吐与版本设计" level="中级" time="40 分钟">
+假设 1 亿张平均 1344×1344 的图片要进入 512 张 H100、7B VLM 的训练，每样本平均 2 张图，单张预处理（解码、缩放、重编码）48 毫秒：
+1. 画出采集→解码→过滤→去重→打包五个工位，标出每道的估算成本与至少一种失败模式；
+2. 用 $C_{\mathrm{req}}$ 计算 70% 利用率下的 CPU 核数，并给出每节点的 worker 配置；
+3. 设计 manifest 字段与版本哈希，说明如何在不重跑全量的情况下定位一次过滤 bug 的影响范围；
+4. 写一个 1 万条审计样本的版本对比方案：比较哪些指标、容忍多大漂移、谁签字发布。
+</Exercise>
+
+<FurtherReading>
+- [数据预处理与加载系统](topic:sys.train.data)：清洗、配比、打包与流式加载。
+- [数据清洗与质量控制](topic:core.pretrain.quality)：启发式规则、模型化质量分类与阈值权衡。
+- [DataComp: In search of the next generation of multimodal datasets](https://arxiv.org/abs/2304.14108)
+- [Patch n' Pack: NaViT, a Vision Transformer for any Aspect Ratio and Resolution](https://arxiv.org/abs/2307.06304)
+- [Docling: An Efficient Open-Source Toolkit for AI-driven Document Conversion](https://arxiv.org/abs/2408.09869)
+</FurtherReading>

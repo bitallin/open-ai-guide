@@ -1,0 +1,116 @@
+---
+title: 扩散、流匹配与 DiT 目标
+summary: 扩散模型学习从噪声到数据的去噪过程，流匹配学习从噪声到数据的速度场，DiT 用 Transformer 替代 U-Net 把扩散模型推向规模化；三者共享条件生成的核心框架。
+updated: 2026-12-30
+atoms:
+  - core.mm.generation
+  - fnd.dl.diffusion
+  - core.arch.diffusion
+outcomes:
+  - 推导 DDPM 简化损失、前向闭式与 CFG 公式
+  - 比较流匹配与扩散的路径、步数与采样器
+  - 解释 DiT、MMDiT 与 latent 空间对规模化的作用
+---
+
+<Insight>
+扩散、流匹配与 DiT 是同一个条件生成框架的三个层面：前两者在连续空间里把 $p(x\mid c)$ 拆成沿一条路径的若干小预测，差别在参数化与路径形状；DiT、MMDiT 把这套预测搬进 latent 空间交给 Transformer，使它随参数、数据与分辨率一起扩展。比较升级时，要分开看目标、路径和骨架各自改了什么。
+</Insight>
+
+## 从 Mosaic 的一次升级说起
+
+理解侧的后训练评估提醒我们：任何“看起来更强”的能力都要用分层指标与回退门禁来证明。生成侧的 Mosaic 也一样。旧版用 U-Net 加 DDPM、50 步采样、$s=7.5$，单张约 2 秒；产品想把延迟压到 1 秒以内，并改善海报中的文字排版与多分辨率稳定性。团队提出的方案包含三件事：把目标换成流匹配、把主干换成 DiT、把文本条件改走 MMDiT 的联合注意力。它们分别动的是目标、路径与骨架，混在一起讨论很容易把收益归错原因。
+
+放回同一个条件生成问题 $p(x\mid c)$，三者各答一个子问题：**学什么**（预测噪声 $\epsilon$ 还是速度 $v$）、**沿什么路径**（随机马尔可夫链还是 ODE 流）、**用什么网络**（U-Net 还是 Transformer，在像素空间还是 latent 空间）。下面按这三个子问题拆开。
+
+## 扩散：一条加噪链与一个去噪目标
+
+给定真实样本 $x_0$，扩散定义一条逐步加噪的马尔可夫链。令 $\alpha_t=1-\beta_t$、$\bar\alpha_t=\prod_{k=1}^{t}\alpha_k$，前向过程有闭式边缘分布
+
+$$ q(x_t\mid x_0)=\mathcal{N}\!\left(\sqrt{\bar\alpha_t}\,x_0,\ (1-\bar\alpha_t)I\right),\qquad x_t=\sqrt{\bar\alpha_t}\,x_0+\sqrt{1-\bar\alpha_t}\,\epsilon $$
+
+其中 $\epsilon\sim\mathcal{N}(0,I)$，$\beta_t$ 是噪声调度。训练时不直接拟合反向均值，而是让网络在条件 $c$ 下预测噪声：
+
+$$ L_{\mathrm{simple}}=\mathbb{E}_{t,x_0,\epsilon}\left[\left\|\epsilon-\epsilon_\theta(x_t,t,c)\right\|^2\right] $$
+
+它来自变分下界中各项 KL 的重加权，权重被丢弃以换取更稳定的梯度；因此 $L_{\mathrm{simple}}$ 的数值不能当似然来比较。完整推导见下方折叠。
+
+<Disclosure title="从变分下界到 ε 预测损失" hint="高斯 KL 与重参数化">
+反向过程用 $p_\theta(x_{t-1}\mid x_t)=\mathcal{N}(\mu_\theta(x_t,t,c),\sigma_t^2 I)$ 近似真实后验。给定 $x_0$ 与 $x_t$，前向过程的后验也是高斯：
+
+$$ q(x_{t-1}\mid x_t,x_0)=\mathcal{N}\!\left(\tilde\mu_t(x_t,x_0),\tilde\beta_t I\right),\quad \tilde\beta_t=\frac{\beta_t(1-\bar\alpha_{t-1})}{1-\bar\alpha_t} $$
+
+用 $x_t=\sqrt{\bar\alpha_t}x_0+\sqrt{1-\bar\alpha_t}\epsilon$ 消去 $x_0$，$\tilde\mu_t$ 可写成 $x_t$ 与 $\epsilon$ 的线性组合。把 $\mu_\theta$ 也参数化为同一形式后，两个高斯的 KL 只剩
+
+$$ D_{\mathrm{KL}}\!\left(q\,\|\,p_\theta\right)=\frac{1}{2\tilde\beta_t}\left\|\tilde\mu_t-\mu_\theta\right\|^2=\frac{(1-\alpha_t)^2}{2\tilde\beta_t\alpha_t(1-\bar\alpha_t)}\left\|\epsilon-\epsilon_\theta(x_t,t,c)\right\|^2 $$
+
+系数只依赖 $t$，丢掉它并均匀采样 $t$，就得到 $L_{\mathrm{simple}}$。网络输出噪声而不是均值，是因为两者只差一个已知的线性变换，预测噪声的尺度在各个时间步更一致。
+</Disclosure>
+
+条件如何注入？分类器无关引导（CFG）在训练时以一定概率把 $c$ 置空，让同一网络同时学到 $\epsilon_\theta(x_t,c,t)$ 与 $\epsilon_\theta(x_t,\varnothing,t)$；采样时外推两者之差：
+
+$$ \hat\epsilon=\epsilon_\theta(x_t,\varnothing,t)+s\left(\epsilon_\theta(x_t,c,t)-\epsilon_\theta(x_t,\varnothing,t)\right) $$
+
+由 score 与噪声的关系 $\nabla_{x_t}\log p(x_t\mid c)=-\epsilon_\theta/\sqrt{1-\bar\alpha_t}$，上式等价于把条件 score 与无条件 score 做线性外推。取 $\epsilon_\theta(x_t,\varnothing,t)=-0.1$、$\epsilon_\theta(x_t,c,t)=0.2$，则 $s=1$ 时 $\hat\epsilon=0.2$，$s=3$ 时为 $0.8$，$s=7.5$ 时达到 $2.15$；后者已经远离网络在条件分支上的预测，是过饱和、边缘伪影与多样性下降的一个直觉来源（数值为算例）。
+
+## 流匹配：换一条路径，目标仍是回归
+
+流匹配不做加噪链，而是直接定义一条从噪声到数据的概率路径。约定 $t=1$ 为噪声、$t=0$ 为数据，线性插值路径为 $x_t=(1-t)x_0+t\epsilon$，其条件速度为 $u_t=\epsilon-x_0$。训练目标是对速度场做回归：
+
+$$ L_{\mathrm{FM}}=\mathbb{E}_{t,x_0,\epsilon}\left[\left\|v_\theta(x_t,t,c)-(\epsilon-x_0)\right\|^2\right] $$
+
+采样时解常微分方程 $dx_t/dt=v_\theta(x_t,t,c)$，从 $t=1$ 积分到 $t=0$。它和扩散并不对立：对这条高斯路径，把 $x_0=(x_t-t\epsilon)/(1-t)$ 代入可得 $u_t=(\epsilon-x_t)/(1-t)$，因此速度预测与噪声预测只差一个线性变换
+
+$$ v_\theta(x_t,t,c)=\frac{\epsilon_\theta(x_t,t,c)-x_t}{1-t} $$
+
+差别在时间加权与路径形状。线性插值只是条件路径，边际路径会因样本混合而弯曲；弯曲越大，固定步数数值积分的离散误差越大。Rectified Flow（2022）用重流反复拉直边际路径；SD3（2024）把 rectified flow 与 MMDiT 结合做文生图，是行业主流转向流匹配的重要标志。收益取决于模型、数据与步数，不能理解为“流匹配必然更少步”。
+
+## DiT 与 MMDiT：在 latent 空间里用 Transformer 去噪
+
+<AtomRef id="core.mm.generation.dit" /> 像素空间的扩散要把每个像素都放进网络，高分辨率代价极高。LDM（2022）先用自编码器把 $H\times W\times 3$ 的图像压到 $H/f\times W/f\times C$ 的 <Term term="潜空间" def="自编码器压缩后的连续表示空间；扩散或流匹配在其中加噪、去噪，最后由解码器还原像素，能显著降低高分辨率生成成本。" atom="core.mm.generation.ldm" />，再在 latent 上训练生成模型。以 $f=8$ 为例，$1024\times1024$ 图像只有 $128\times128$ 的 latent。
+
+DiT（2022）把这套思路做成纯 Transformer：把 latent 切成 patch 并线性投影成 token，用 adaLN-Zero 把时间步与条件摘要注入每个 block 的缩放、平移与门控（门控零初始化，block 起始接近恒等映射）。取 $f=8$、$p=2$，$1024\times1024$ 得到 $(1024/16)^2=4096$ 个 token，$256\times256$ 只有 256 个；注意力随 token 数平方增长。DiT 论文将 DiT-XL/2 做到 675M 参数，在 ImageNet $256\times256$ 上报告 FID 2.35（开启 CFG），证明了“latent + Transformer”能随规模持续变好。
+
+MMDiT 处理“文本与图像不是同一种 token”的问题：SD3 的 MMDiT 为两路输入保留各自的 QKV 投影与 MLP 权重，把两路 token 拼在一起做联合自注意力，让文本在每个注意力层都能与图像 patch 交互，又不强迫两种模态共享参数。SD3 报告把 MMDiT 扩到 8B 参数时，验证损失随规模可预测地下降，并与人类偏好趋势一致（2024 年论文结论）。这也是 2024 年后主流文生图模型普遍采用“latent + DiT/MMDiT + flow matching”的原因。
+
+## 步数、采样器与一次成本算例
+
+不同路线的主要差别可以并排看（步数为常见量级，示意）：
+
+| 路线 | 训练目标 | 采样方式 | 常见 NFE |
+| --- | --- | --- | --- |
+| DDPM | 噪声回归 $\epsilon_\theta$ | 随机反向马尔可夫链 | 250–1000 |
+| DDIM | 复用 DDPM 网络 | 确定性跳步 | 20–50 |
+| Flow matching + Euler | 速度回归 $v_\theta$ | ODE 积分 | 20–50 |
+| Rectified flow / 蒸馏 | 速度回归加重流或蒸馏 | 更直的路径 | 1–8 |
+
+NFE（number of function evaluations）是延迟账本的一阶量：开启 CFG 时每步要跑条件与无条件两次前向，NFE 翻倍。按前面 $1024\times1024$ 的例子（$N_v=4096$）：若单次前向 0.05 秒，20 步加 CFG 是 40 次 NFE，约 2.0 秒；蒸馏到 4 步且不逐项做 CFG，是 4 次 NFE，约 0.2 秒；50 步 DDIM 是 50 次 NFE，约 2.5 秒。Mosaic 团队的优先级由此而来：先把 NFE 与条件分支的账算清，再讨论换目标还是换骨架。
+
+<Warning title="三个容易混淆的判断">
+1. **“损失更低就生成更好。”** 扩散的目标带时间权重、流匹配带路径参数化，跨路线比较 loss 数值没有意义；必须在固定提示、种子、分辨率与评估协议下比较样本。
+2. **“流匹配天然比扩散少步。”** 少步质量取决于边际路径的弯曲程度与求解器阶数；不重流、不蒸馏的流匹配在低 NFE 下同样会糊，蒸馏后还可能出现多样性下降。
+3. **“DiT 就是把 U-Net 换掉。”** DiT 的收益依赖 latent 空间、patch 化、adaLN 条件注入、文本编码器与数据配方的共同配合；只换主干而不同步改条件与数据，往往复现不了论文曲线。
+</Warning>
+
+目标、路径与骨架回答了模型“能不能生成、生成有多快”。但产品要的是“按指定布局、指定主体生成”，这要求把条件从一条文本扩展到边缘、深度、参考图与权重补丁；条件注入的层级与保真—可控的取舍，是紧接着要面对的问题。
+
+<Reflection>
+1. 用一句话说明 DDPM 的 $L_{\mathrm{simple}}$ 与流匹配的 $L_{\mathrm{FM}}$ 各自在回归什么，以及它们在什么条件下只差一个线性变换。
+2. 给定 $\bar\alpha_t=0.25$，此时 $x_t$ 中信号与噪声的系数分别是多少？信噪比是多少？这对应训练中的难易程度如何变化？
+3. 如果 Mosaic 要把 50 步 DDIM 换成 20 步 flow matching，你会固定哪些变量、看哪些指标，才能把“目标变化”与“步数下降”的收益分开？
+</Reflection>
+
+<Exercise title="手算一次采样成本与 CFG 外推" level="中级" time="35 分钟">
+沿用 $1024\times1024$ 图像、$f=8$、patch 边长 2、单次前向 0.05 秒（示意）：
+1. 计算 latent 尺寸与 token 数 $N_v$；若改成 $512\times512$，$N_v$ 变为多少？
+2. 比较 50 步 DDIM（无 CFG）、20 步加 CFG（$s=3$）与 4 步蒸馏的 NFE 与估算耗时；
+3. 取 $\epsilon_\theta(x_t,\varnothing,t)=-0.1$、$\epsilon_\theta(x_t,c,t)=0.2$，计算 $s=1$、$s=3$、$s=7.5$ 下的 $\hat\epsilon$，并解释 $s$ 过大时画面会发生什么；
+4. 写一个 200 字以内的对照实验设计：如何在同一提示与种子集合上比较 DDPM 与 flow matching，至少包含一个质量指标、一个对齐指标和一个成本指标。
+</Exercise>
+
+<FurtherReading>
+- [扩散模型与流匹配](topic:fnd.dl.diffusion)：前向过程、变分下界、采样器与流匹配目标。
+- [扩散、流匹配与生成模型](topic:core.mm.generation)：DDPM、LDM、DiT 与少步生成。
+- [Denoising Diffusion Probabilistic Models](https://arxiv.org/abs/2006.11239)
+- [Flow Matching for Generative Modeling](https://arxiv.org/abs/2210.02747)
+- [Scalable Diffusion Models with Transformers](https://arxiv.org/abs/2212.09748)
+</FurtherReading>

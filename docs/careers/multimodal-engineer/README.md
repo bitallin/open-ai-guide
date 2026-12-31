@@ -2,6 +2,8 @@
 
 状态：**页面、自动验收与文档交付完成**（2026-12-26）· 范围：岗位能力建模、学习路径、面试体系、研究前沿、知识缺口补齐与站点集成。
 
+> 岗位指南（完整在线技术书）：`/guides/multimodal-engineer/`，10 篇 / 25 章 / 98 页。课程设计与执行见 [guide-plan.md](guide-plan.md)，写作简报见 [guide-brief.md](guide-brief.md)，进度见 [guide-progress.md](guide-progress.md)，覆盖报告见 [guide-coverage.md](guide-coverage.md)，验收见 [guide-final-report.md](guide-final-report.md)。
+
 ## 目标
 
 把站内「多模态算法工程师」从一条岗位路径升级为完整职业指南：岗位全景、能力模型、知识树、技术演进、先修图、多基础学习路线、能力矩阵、学习成果、36 题面试体系与研究前沿；所有知识复用全站唯一主题，缺失深度回补到所属知识单元。

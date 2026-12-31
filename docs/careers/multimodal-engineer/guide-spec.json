@@ -1,0 +1,1696 @@
+[
+ {
+  "part": "start",
+  "chapter": "orientation",
+  "slug": "what-is-multimodal-engineer",
+  "title": "什么是多模态算法工程师",
+  "summary": "多模态算法工程师在 token 预算、数据配方、对齐目标与安全边界之间做证据化取舍，把图像、视频、语音与文本变成可训练、可评估、可部署的能力。",
+  "atoms": [
+   "core.mm.vlm",
+   "core.mm.eval",
+   "ev.res.method"
+  ],
+  "outcomes": [
+   "说清多模态算法工程师的职责、交付物与相邻角色的边界",
+   "用“能力—约束—证据—边界”四层框架定位任何一项多模态任务",
+   "区分模型能力、数据配方、评估测量与产品需求，判断何时该由谁负责"
+  ]
+ },
+ {
+  "part": "start",
+  "chapter": "orientation",
+  "slug": "a-day-in-multimodal",
+  "title": "多模态算法工程师的一天",
+  "summary": "沿着 Vela Lab 的 Prism 数据平台、Aperture 评估系统与 Vela-M 一次文档 OCR 回归排查，看多模态工程师如何在假设、实验、评估与协作之间做决定。",
+  "atoms": [
+   "core.mm.vlm",
+   "sys.inf.multimodal",
+   "core.mm.eval"
+  ],
+  "outcomes": [
+   "描述多模态工程师一天中的典型工作循环与关键决策点",
+   "识别感知、数据、训练、评估、服务五类问题的症状与归属",
+   "说清一次多模态问题从数据卡到模型卡的完整证据链"
+  ]
+ },
+ {
+  "part": "start",
+  "chapter": "evolution-map",
+  "slug": "multimodal-history",
+  "title": "从手工特征到原生全模态：技术演进主线",
+  "summary": "多模态模型经历视觉主干、对比对齐、VLM 指令微调、视觉推理 RL、扩散与统一生成、原生全模态六次重心迁移，每次都由上一代方法的瓶颈推动。",
+  "atoms": [
+   "core.mm.vision",
+   "core.mm.alignment",
+   "core.mm.vlm",
+   "core.mm.generation",
+   "core.mm.unified"
+  ],
+  "outcomes": [
+   "画出多模态技术演进的六次重心迁移及其驱动瓶颈",
+   "解释对比对齐、生成式对齐、VLM 与统一模型各自解决了什么问题",
+   "判断一个“新路线”在演进谱系中的位置与适用条件"
+  ]
+ },
+ {
+  "part": "start",
+  "chapter": "evolution-map",
+  "slug": "multimodal-first-principles",
+  "title": "第一性原理：把多模态问题写成可计算的对象",
+  "summary": "多模态的核心难点是：不同模态的信号先被压缩成 token，再在有限预算下共享表示、对齐语义、验证证据；把任何问题写成 token 预算、目标函数与评估口径，才能比较方案。",
+  "atoms": [
+   "fnd.math.information",
+   "core.mm.alignment",
+   "core.mm.vlm",
+   "ev.res.method"
+  ],
+  "outcomes": [
+   "从 token 预算、目标函数、数据分布与评估口径四要素拆解多模态方案",
+   "解释模态鸿沟与表示对齐的信息论来源",
+   "把“模型不好用”改写成可测量的假设与判决规则"
+  ]
+ },
+ {
+  "part": "start",
+  "chapter": "evolution-map",
+  "slug": "how-to-read-this-book",
+  "title": "如何阅读这本书：课程地图与实践路径",
+  "summary": "全书十篇按“认知 → 基础 → 表征与预训练 → 理解 → 生成 → 评估与安全 → 系统 → 扩展 → 前沿 → 面试”递进；每页一个核心问题，顺着目录读即可建立完整能力。",
+  "atoms": [
+   "core.mm.eval",
+   "core.mm.vision",
+   "ev.res.repro"
+  ],
+  "outcomes": [
+   "根据自身背景选择阅读顺序与重点篇目",
+   "理解全书四层组织（篇—章—页）与每页的学习闭环",
+   "说清贯穿案例 Prism、Aperture 与 Vela-M 的用法"
+  ]
+ },
+ {
+  "part": "foundations",
+  "chapter": "math-tools",
+  "slug": "linear-algebra-and-representation-geometry",
+  "title": "线性代数、几何与高维表示",
+  "summary": "视觉与语言表示都活在高维空间里：内积与范数定义相似度，SVD 与低秩解释压缩，高维几何解释为什么“最近邻”会失效、为什么共享嵌入空间难以同时容纳理解与生成。",
+  "atoms": [
+   "fnd.math.linear",
+   "fnd.math.highdim",
+   "fnd.math.calculus",
+   "core.token.repr"
+  ],
+  "outcomes": [
+   "用内积、范数与角度解释对比学习中的相似度与温度",
+   "用 SVD、低秩与高维集中现象解释表示压缩与维度灾难",
+   "判断一个表示几何论证是否适用于当前模型与数据规模"
+  ]
+ },
+ {
+  "part": "foundations",
+  "chapter": "math-tools",
+  "slug": "probability-statistics-and-evaluation-inference",
+  "title": "概率统计、不确定性与评估推断",
+  "summary": "多模态评估的每个分数都是估计量：样本量、配对结构与分层决定置信区间；不理解概率统计，就无法判断“涨了 2 个点”是能力还是噪声。",
+  "atoms": [
+   "fnd.math.probability",
+   "fnd.ml.statistics",
+   "ev.eval.stats"
+  ],
+  "outcomes": [
+   "写出准确率、置信区间与配对检验的估计量定义",
+   "解释抽样方差、功效与多重比较对结论的影响",
+   "判断一个多模态基准报告是否给出了足够的不确定性信息"
+  ]
+ },
+ {
+  "part": "foundations",
+  "chapter": "math-tools",
+  "slug": "information-theory-contrastive-and-generative",
+  "title": "信息论：对比目标与生成目标",
+  "summary": "InfoNCE 是互信息的变分下界，扩散与自回归目标本质上是负对数似然的不同参数化；用信息论语言看，对比对齐与生成式对齐是在用不同方式传递“视觉—语言”之间的互信息。",
+  "atoms": [
+   "fnd.math.information",
+   "core.mm.alignment",
+   "fnd.dl.generative"
+  ],
+  "outcomes": [
+   "把 InfoNCE、交叉熵与扩散损失统一写成负对数似然或互信息界",
+   "解释温度、负样本数与生成目标中噪声条件的作用",
+   "比较对比与生成目标在信息传递上的优势与盲区"
+  ]
+ },
+ {
+  "part": "foundations",
+  "chapter": "optimization-generalization",
+  "slug": "optimization-training-dynamics-and-stability",
+  "title": "优化、训练动力学与数值稳定",
+  "summary": "多模态训练同时优化多个损失、处理变分辨率与变长度批次，梯度尺度、学习率与精度问题会被放大；理解优化动力学，才能解释 loss spike 与模态失衡。",
+  "atoms": [
+   "fnd.ml.optimization",
+   "fnd.dl.training",
+   "core.pretrain.optim"
+  ],
+  "outcomes": [
+   "推导 Adam 更新、偏差修正与学习率调度的基本行为",
+   "列出多模态 loss spike 的数据、学习率、数值、架构与配比假设",
+   "设计一次只改一个变量的最小稳定化实验"
+  ]
+ },
+ {
+  "part": "foundations",
+  "chapter": "optimization-generalization",
+  "slug": "generalization-shift-and-robustness",
+  "title": "泛化、分布偏移与鲁棒性",
+  "summary": "多模态模型最容易在分布偏移上“看起来会”：换分辨率、换拍摄设备、换语言、换图表样式，性能就可能坍塌；泛化与因果视角帮你区分真能力与捷径。",
+  "atoms": [
+   "fnd.ml.learning",
+   "fnd.ml.shift",
+   "fnd.ml.causal"
+  ],
+  "outcomes": [
+   "区分协变量、标签、概念与子群偏移在多模态数据中的表现",
+   "用因果图描述视觉捷径与语言先验的混杂",
+   "设计遮挡、反事实与分布外测试来检验视觉必要性"
+  ]
+ },
+ {
+  "part": "foundations",
+  "chapter": "optimization-generalization",
+  "slug": "measurement-statistics-and-experiment-basics",
+  "title": "测量、统计与实验基础",
+  "summary": "一次可信的多模态实验要先冻结口径，再决定对照、样本量与停止规则；测量误差、配对结构与归因方法决定你能从实验里得到多少信息。",
+  "atoms": [
+   "ev.res.stats",
+   "ev.res.experiment",
+   "ev.res.method",
+   "fnd.ml.statistics"
+  ],
+  "outcomes": [
+   "把多模态现象写成带变量、竞争假设与可观测预测的命题",
+   "设计预算匹配的对照、消融与配对比较",
+   "报告效应量、置信区间与决策规则而不是只报均值"
+  ]
+ },
+ {
+  "part": "foundations",
+  "chapter": "signals-systems",
+  "slug": "image-video-audio-signal-foundations",
+  "title": "图像、视频与音频信号基础",
+  "summary": "像素、帧率、采样率与压缩格式决定了模型能看到的原始信息上限；不理解信号采样与编码，就无法判断“看不清、听不清”是数据丢失还是模型能力。",
+  "atoms": [
+   "fnd.dl.architecture",
+   "fnd.eng.hpc",
+   "core.mm.vision"
+  ],
+  "outcomes": [
+   "计算不同分辨率、帧率与采样率下的原始数据量与 token 数",
+   "解释色彩空间、压缩伪影与采样定理对模型输入的影响",
+   "判断预处理链路中的哪一步可能丢掉了关键信息"
+  ]
+ },
+ {
+  "part": "foundations",
+  "chapter": "signals-systems",
+  "slug": "diffusion-and-flow-foundations",
+  "title": "扩散与流匹配基础",
+  "summary": "扩散模型学习去噪，流匹配学习速度场，自回归模型学习离散 token 分布；三种生成范式共享“用条件分布逼近数据分布”的核心，但采样路径、步数与可控性不同。",
+  "atoms": [
+   "fnd.dl.diffusion",
+   "fnd.dl.generative",
+   "core.mm.generation"
+  ],
+  "outcomes": [
+   "写出扩散前向过程、简化损失与采样器的核心公式",
+   "比较扩散、流匹配与自回归生成的目标与采样成本",
+   "解释噪声调度、步数与条件注入对生成质量的影响"
+  ]
+ },
+ {
+  "part": "foundations",
+  "chapter": "signals-systems",
+  "slug": "compute-memory-and-parallelism-foundations",
+  "title": "算力、显存与并行基础",
+  "summary": "多模态训练的显存账单由参数、梯度、优化器状态、激活与变长视觉 token 共同决定；不先算清这张账单，任何架构与数据方案都只是空谈。",
+  "atoms": [
+   "fnd.eng.hpc",
+   "fnd.dl.training",
+   "sys.train.memory"
+  ],
+  "outcomes": [
+   "估算 7B VLM 训练的参数、梯度、优化器与激活显存",
+   "解释数据并行、张量并行、序列并行与重计算的取舍",
+   "计算图像/视频输入对注意力与激活显存的影响"
+  ]
+ },
+ {
+  "part": "theory",
+  "chapter": "encoders",
+  "slug": "vision-backbones-and-self-supervised-representation",
+  "title": "视觉主干、归纳偏置与自监督表征",
+  "summary": "ViT 用切块与自注意力替代卷积的局部先验，换来可扩展的表征学习；自监督（对比、掩码、蒸馏）让视觉主干在海量无标注图像上获得通用表示。",
+  "atoms": [
+   "core.mm.vision",
+   "core.arch.block",
+   "fnd.ml.representation"
+  ],
+  "outcomes": [
+   "比较 ViT、CNN 与混合主干的归纳偏置与数据需求",
+   "解释对比、掩码与蒸馏自监督目标的机制与局限",
+   "为给定数据规模选择视觉主干与预训练方式"
+  ]
+ },
+ {
+  "part": "theory",
+  "chapter": "encoders",
+  "slug": "resolution-position-encoding-and-token-budget",
+  "title": "分辨率、位置编码与视觉 token 预算",
+  "summary": "视觉 token 数随分辨率平方增长，位置编码决定模型能否理解 2D 布局与任意纵横比；动态分辨率与切块策略是在细节、token 预算与位置一致性之间的取舍。",
+  "atoms": [
+   "core.mm.vision",
+   "core.arch.position",
+   "core.arch.efficient"
+  ],
+  "outcomes": [
+   "计算不同分辨率和切块策略下的视觉 token 数",
+   "解释 1D/2D RoPE、插值与切块位置编码的差异",
+   "为文档 OCR 与长视频分别设计分辨率与位置编码方案"
+  ]
+ },
+ {
+  "part": "theory",
+  "chapter": "encoders",
+  "slug": "visual-token-compression-and-efficiency",
+  "title": "视觉 token 压缩与多模态推理效率",
+  "summary": "视觉 token 占据大量上下文与 KV 显存，压缩（重采样、合并、嵌套、编码器解耦）能显著降本，但会丢细节；能否“压缩 4 倍不掉点”必须用分层评估与对照回答。",
+  "atoms": [
+   "core.mm.vision",
+   "sys.inf.multimodal",
+   "sys.inf.kvcache"
+  ],
+  "outcomes": [
+   "说明重采样、token 合并与嵌套表示的压缩机制",
+   "计算压缩前后 token 数、KV 显存与注意力 FLOPs",
+   "设计压缩方案的分层评估与回退条件"
+  ]
+ },
+ {
+  "part": "theory",
+  "chapter": "encoders",
+  "slug": "speech-audio-representation-and-neural-codecs",
+  "title": "语音与音频表征、神经编解码",
+  "summary": "语音既可以用频谱特征输入，也可以离散化为神经音频 codec token；ASR、音频理解与语音生成共享同一套“波形—表征—token”的接口设计。",
+  "atoms": [
+   "core.mm.audio",
+   "fnd.nlp.seq2seq",
+   "core.token.algorithms"
+  ],
+  "outcomes": [
+   "比较谱图特征、自监督语音表征与离散 codec token 的优劣",
+   "解释 RVQ 与神经编解码的压缩—保真权衡",
+   "为语音理解与语音生成分别选择输入表征"
+  ]
+ },
+ {
+  "part": "theory",
+  "chapter": "encoders",
+  "slug": "video-spatiotemporal-representation",
+  "title": "视频时空表征与时序建模",
+  "summary": "视频是带时间维的图像序列：帧采样、时空 patch、3D 卷积与时间注意力决定模型看到什么；长视频理解则要在 token 预算、时序记忆与检索之间取得平衡。",
+  "atoms": [
+   "core.mm.video",
+   "core.arch.attention",
+   "core.arch.efficient"
+  ],
+  "outcomes": [
+   "计算不同帧率、分辨率与池化策略下的视频 token 数",
+   "比较帧级编码、时空联合编码与流式编码的机制",
+   "为长视频问答设计采样、记忆与检索方案"
+  ]
+ },
+ {
+  "part": "theory",
+  "chapter": "encoders",
+  "slug": "connectors-and-multimodal-fusion-architectures",
+  "title": "连接器与多模态融合架构",
+  "summary": "连接器决定视觉特征以多少 token、什么方式进入语言模型：MLP 投影、Q-Former 重采样、交叉注意力与早期融合各有信息瓶颈与成本；冻结/解冻策略决定训练哪些部分。",
+  "atoms": [
+   "core.mm.vlm",
+   "core.arch.attention",
+   "core.arch.block"
+  ],
+  "outcomes": [
+   "比较 MLP、Q-Former、交叉注意力与早期融合的 token 成本与信息瓶颈",
+   "推导重采样交叉注意力的复杂度与压缩率",
+   "为给定任务选择连接器、token 数与冻结策略"
+  ]
+ },
+ {
+  "part": "theory",
+  "chapter": "encoders",
+  "slug": "modality-gap-shared-and-disentangled-representations",
+  "title": "模态鸿沟、表示对齐与共享/解耦编码",
+  "summary": "图像与语言在统计结构、采样率与语义密度上差异巨大；共享嵌入空间利于检索与对齐，解耦表示利于生成与可控编辑，二者之间的张力是统一模型的核心难题。",
+  "atoms": [
+   "core.mm.alignment",
+   "core.mm.unified",
+   "core.token.repr"
+  ],
+  "outcomes": [
+   "解释模态鸿沟的统计与几何来源",
+   "比较共享编码、解耦编码与混合训练目标的取舍",
+   "判断统一模型中的表示冲突会如何表现为能力此消彼长"
+  ]
+ },
+ {
+  "part": "theory",
+  "chapter": "alignment-pretraining",
+  "slug": "contrastive-alignment-clip-siglip-and-infonce",
+  "title": "对比学习：CLIP、SigLIP 与 InfoNCE",
+  "summary": "CLIP 用对称 InfoNCE 把匹配的图文拉近、不匹配的推远；温度控制分布锐度，batch 提供负样本，SigLIP 用成对 sigmoid 去掉批内归一化，改变了大 batch 的依赖。",
+  "atoms": [
+   "core.mm.alignment",
+   "fnd.math.information",
+   "fnd.ml.representation"
+  ],
+  "outcomes": [
+   "推导对称 InfoNCE 的损失与梯度，并手算 2×2 例子",
+   "解释温度、batch 大小与负样本数的作用",
+   "比较 CLIP 与 SigLIP 损失、伪负样本与 batch 敏感性"
+  ]
+ },
+ {
+  "part": "theory",
+  "chapter": "alignment-pretraining",
+  "slug": "generative-alignment-captioning-and-description",
+  "title": "生成式对齐：描述、captioning 与知识迁移",
+  "summary": "对比学习擅长检索却难以处理组合、否定与计数；生成式对齐用 caption 条件似然把视觉编码器与语言模型联合训练，让模型学会“描述”而不只是“匹配”。",
+  "atoms": [
+   "core.mm.alignment",
+   "core.mm.vlm",
+   "core.pretrain.objective"
+  ],
+  "outcomes": [
+   "解释生成式对齐相较于对比对齐的监督信号差异",
+   "分析 caption 质量与多样性对对齐效果的影响",
+   "选择对比、生成或混合目标并说明理由与评估方式"
+  ]
+ },
+ {
+  "part": "theory",
+  "chapter": "alignment-pretraining",
+  "slug": "alignment-data-noise-scale-and-compositionality",
+  "title": "对齐数据的噪声、规模与组合性局限",
+  "summary": "图文对规模巨大但噪声也巨大：alt-text 短路、模板化描述与长尾缺失会塑造模型的偏差；对比对齐在组合性、否定与计数上存在结构性盲区。",
+  "atoms": [
+   "core.mm.alignment",
+   "core.pretrain.quality",
+   "core.mm.eval"
+  ],
+  "outcomes": [
+   "识别图文对中的语言先验、模板与伪相关噪声",
+   "解释对比对齐为什么难以学到组合与否定",
+   "设计数据清洗与诊断集来测量组合性能力"
+  ]
+ },
+ {
+  "part": "theory",
+  "chapter": "alignment-pretraining",
+  "slug": "multimodal-data-collection-filtering-and-dedup",
+  "title": "多模态数据采集、过滤与去重",
+  "summary": "多模态数据管线要同时处理图像质量、文本质量、图文一致性与许可：分辨率/长宽比过滤、OCR 合成、CLIP 分数过滤、哈希与 embedding 去重各有误杀与漏放。",
+  "atoms": [
+   "core.mm.vlm",
+   "core.pretrain.sources",
+   "core.pretrain.quality",
+   "core.pretrain.dedup"
+  ],
+  "outcomes": [
+   "设计图文/视频/音频数据的采集、过滤与去重流水线",
+   "解释 CLIP 过滤与 OCR 过滤的偏差和适用条件",
+   "量化过滤阈值对规模、覆盖与公平性的影响"
+  ]
+ },
+ {
+  "part": "theory",
+  "chapter": "alignment-pretraining",
+  "slug": "synthetic-captions-interleaved-data-and-mixture",
+  "title": "合成描述、交错语料与数据配比",
+  "summary": "合成 caption 提升描述密度与细节覆盖，交错图文网页提供真实上下文，纯对话与 OCR 数据补齐能力短板；配比决定模型把有限 token 预算花在哪种能力上。",
+  "atoms": [
+   "core.mm.vlm",
+   "core.pretrain.synthetic",
+   "core.pretrain.mixture"
+  ],
+  "outcomes": [
+   "比较原始 alt-text、重写 caption 与合成 caption 的收益与风险",
+   "设计图文/交错/OCR/纯文本的配比与课程",
+   "用预算匹配消融判断配比改动是否真实有效"
+  ]
+ },
+ {
+  "part": "theory",
+  "chapter": "alignment-pretraining",
+  "slug": "data-quality-attribution-and-licensing",
+  "title": "数据质量评估、数据归因与许可",
+  "summary": "数据是模型能力与风险的共同来源：质量评估要分层到感知/推理/OCR，数据归因要回答“哪条数据导致了哪项能力或错误”，许可与隐私审计决定能否发布。",
+  "atoms": [
+   "core.mm.vlm",
+   "core.pretrain.eval",
+   "ev.res.artifact",
+   "ev.safe.privacy"
+  ],
+  "outcomes": [
+   "设计多模态数据卡与质量评估报告",
+   "解释数据归因、去重与污染审计的基本方法",
+   "识别许可、隐私与版权风险并给出处置建议"
+  ]
+ },
+ {
+  "part": "theory",
+  "chapter": "alignment-pretraining",
+  "slug": "multimodal-pretraining-objectives-and-stages",
+  "title": "多模态预训练目标与训练阶段",
+  "summary": "主流 VLM 的训练分为对齐、预训练、mid-training 与 SFT 等阶段，每阶段的目标、数据、冻结策略与 token 预算不同；阶段划分错误是“能力没接上”的常见原因。",
+  "atoms": [
+   "core.pretrain.objective",
+   "core.pretrain.midtrain",
+   "core.mm.vlm"
+  ],
+  "outcomes": [
+   "写出对齐—预训练—mid-training—SFT 的阶段表（目标/数据/冻结/评估）",
+   "解释各阶段 token 预算与学习率的设计逻辑",
+   "诊断阶段错配导致的能力缺失与灾难性遗忘"
+  ]
+ },
+ {
+  "part": "theory",
+  "chapter": "alignment-pretraining",
+  "slug": "multimodal-scaling-stability-and-modality-imbalance",
+  "title": "多模态 Scaling、训练稳定性与模态失衡",
+  "summary": "多模态没有一条简单的 Scaling Law：视觉 token、文本 token、分辨率与数据配比共同决定计算最优；不同模态的损失尺度与梯度冲突会导致模态失衡与语言能力回退。",
+  "atoms": [
+   "core.pretrain.scaling",
+   "core.pretrain.optim",
+   "core.pretrain.batch",
+   "core.mm.vlm"
+  ],
+  "outcomes": [
+   "写出多模态训练计算量、token 预算与配比的核算方式",
+   "解释模态失衡、梯度冲突与语言回退的机制",
+   "设计稳定化与回退监测方案"
+  ]
+ },
+ {
+  "part": "techniques",
+  "chapter": "vlm-architecture",
+  "slug": "vlm-architecture-connectors-and-freezing",
+  "title": "VLM 架构、连接器与冻结策略",
+  "summary": "VLM 的架构选择（连接器类型、token 数、视觉/语言模块谁冻结）决定训练成本与能力上限；从冻结编码器到全参数联合训练，每一步都要用消融回答“为什么解冻”。",
+  "atoms": [
+   "core.mm.vlm",
+   "core.posttrain.sft",
+   "core.posttrain.peft"
+  ],
+  "outcomes": [
+   "画出 ViT → 连接器 → LLM 的数据流并计算 token 与参数成本",
+   "比较冻结编码器、冻结 LLM 与全参数训练的收益与风险",
+   "为资源约束选择架构、连接器与微调策略"
+  ]
+ },
+ {
+  "part": "techniques",
+  "chapter": "vlm-architecture",
+  "slug": "visual-instruction-tuning-and-training-stages",
+  "title": "视觉指令微调与多阶段训练",
+  "summary": "视觉指令微调（VIT）把预训练好的 VLM 变成能对话、能遵循任务格式的助手；多阶段训练中数据配比、解冻时机与学习率决定能力是否能稳健迁移。",
+  "atoms": [
+   "core.mm.vlm",
+   "core.posttrain.sft",
+   "core.posttrain.eval"
+  ],
+  "outcomes": [
+   "设计视觉指令数据的任务分布与多阶段训练计划",
+   "解释指令微调中的灾难性遗忘与能力回退",
+   "写出每个阶段的验收指标与停止规则"
+  ]
+ },
+ {
+  "part": "techniques",
+  "chapter": "perception",
+  "slug": "high-resolution-ocr-documents-and-charts",
+  "title": "高分辨率、OCR、文档与图表理解",
+  "summary": "文档与小字 OCR 的难点是信息密度：分辨率、切块顺序、位置编码与 OCR 数据共同决定上限；局部裁剪与全局缩略图的组合是常见解法，但会增加 token 预算。",
+  "atoms": [
+   "core.mm.vlm",
+   "core.mm.vision",
+   "core.mm.eval"
+  ],
+  "outcomes": [
+   "从分辨率、切块、压缩、位置编码、数据五个层面诊断 OCR 问题",
+   "设计文档/表格/图表的分层评估集",
+   "在延迟预算内选择高分辨率方案"
+  ]
+ },
+ {
+  "part": "techniques",
+  "chapter": "perception",
+  "slug": "video-understanding-and-long-video-reasoning",
+  "title": "视频理解与长视频时序推理",
+  "summary": "长视频理解受限于 token 预算与时间跨度：帧采样、时序汇聚、记忆与检索必须协同设计；只堆帧数会让成本平方增长，只做题干摘要又会丢事件细节。",
+  "atoms": [
+   "core.mm.video",
+   "core.mm.vlm",
+   "ev.eval.context"
+  ],
+  "outcomes": [
+   "设计视频采样、时间位置编码与记忆压缩方案",
+   "评估长视频任务中的时序定位与事件推理能力",
+   "分析“帧数增加但指标不涨”的原因"
+  ]
+ },
+ {
+  "part": "techniques",
+  "chapter": "perception",
+  "slug": "spatial-3d-and-embodied-scene-understanding",
+  "title": "空间、3D 与具身场景理解",
+  "summary": "空间理解要求模型不只是识别物体，还要回答“在哪里、多大、如何移动”；深度、相机位姿、3D 表示与具身数据把 2D 像素提升到三维场景。",
+  "atoms": [
+   "core.mm.embodied",
+   "core.mm.vlm",
+   "fnd.dl.gnn"
+  ],
+  "outcomes": [
+   "解释相机模型、深度估计与 3D 场景表示的基础",
+   "设计空间关系与深度问答的评估",
+   "比较 2D 视觉特征与 3D 表征在具身任务中的角色"
+  ]
+ },
+ {
+  "part": "techniques",
+  "chapter": "perception",
+  "slug": "vlm-hallucination-and-visual-faithfulness",
+  "title": "幻觉、定位与视觉忠实性",
+  "summary": "VLM 的幻觉有三种来源：语言先验盖过视觉证据、训练数据偏置、评估解码不稳定；抑制幻觉需要同时改数据、训练目标与解码，并用视觉必要性与反事实测试验证。",
+  "atoms": [
+   "core.mm.eval",
+   "core.mm.vlm",
+   "ev.eval.generation"
+  ],
+  "outcomes": [
+   "区分物体幻觉、关系幻觉与属性幻觉的机制来源",
+   "设计盲测、遮挡与反事实评估来测量视觉忠实性",
+   "比较解码约束、数据修复与训练目标修复的效果"
+  ]
+ },
+ {
+  "part": "techniques",
+  "chapter": "reasoning-rl",
+  "slug": "multimodal-chain-of-thought-visual-search-and-tools",
+  "title": "多模态思维链、视觉搜索与工具增强",
+  "summary": "多模态推理把“看图”和“思考”交织起来：视觉搜索、区域裁剪、计算器与外部工具让模型按需取回证据，思维链则提供可检查的中间步骤。",
+  "atoms": [
+   "core.reasoning.cot",
+   "core.reasoning.search",
+   "core.reasoning.tools",
+   "core.mm.vlm"
+  ],
+  "outcomes": [
+   "比较文本 CoT、视觉 CoT 与工具增强推理的适用场景",
+   "设计视觉搜索与裁剪的触发条件和预算",
+   "评估推理链是否真正引用了视觉证据"
+  ]
+ },
+ {
+  "part": "techniques",
+  "chapter": "reasoning-rl",
+  "slug": "visual-reasoning-rlvr-rewards-and-blind-diagnostics",
+  "title": "视觉推理 RL：奖励、GRPO 与 Blind 诊断",
+  "summary": "视觉推理 RLVR 用可验证答案奖励强化推理；但准确率上涨可能来自语言先验或答案分布而不是“看图”，必须用 Blind、遮挡与反事实对照计算视觉依赖度。",
+  "atoms": [
+   "core.mm.unified",
+   "core.rl.rlvr",
+   "core.rl.policy-opt",
+   "core.reasoning.rl"
+  ],
+  "outcomes": [
+   "写出视觉推理 RLVR 的奖励、组采样与训练配置",
+   "计算并解释视觉依赖度 Δ_vis 与 Blind 对照",
+   "诊断奖励 hack 与数据泄漏并设计修复实验"
+  ]
+ },
+ {
+  "part": "techniques",
+  "chapter": "reasoning-rl",
+  "slug": "vlm-rl-and-visual-grounding",
+  "title": "VLM 的 RL 后训练与视觉 grounding",
+  "summary": "VLM 的 RL 后训练需要同时处理两类奖励：可验证的答案奖励与基于定位的视觉奖励；视觉 grounding 要求模型把答案与图像区域、证据片段明确对应起来。",
+  "atoms": [
+   "core.mm.unified",
+   "core.rl.rlvr",
+   "core.rl.policy-opt",
+   "core.mm.vlm"
+  ],
+  "outcomes": [
+   "设计视觉 grounding 奖励与答案奖励的组合方式",
+   "解释格式奖励、长度惩罚与 KL 约束的作用与副作用",
+   "评估 RL 后视觉定位与通用能力的此消彼长"
+  ]
+ },
+ {
+  "part": "techniques",
+  "chapter": "reasoning-rl",
+  "slug": "multimodal-posttraining-evaluation-and-regression",
+  "title": "多模态后训练的评估与能力回退",
+  "summary": "多模态后训练很容易“修好一项、坏掉两项”：OCR、定位、幻觉、视频与纯文本能力都可能回退，必须建立分层评估与回退门禁。",
+  "atoms": [
+   "core.posttrain.eval",
+   "ev.eval.benchmarks",
+   "core.mm.vlm"
+  ],
+  "outcomes": [
+   "设计多模态后训练的分层评估矩阵",
+   "识别灾难性遗忘与对齐税的早期信号",
+   "写出发布前的回退门禁与停止规则"
+  ]
+ },
+ {
+  "part": "generation",
+  "chapter": "image-generation",
+  "slug": "diffusion-flow-matching-and-dit-objectives",
+  "title": "扩散、流匹配与 DiT 目标",
+  "summary": "扩散模型学习从噪声到数据的去噪过程，流匹配学习从噪声到数据的速度场，DiT 用 Transformer 替代 U-Net 把扩散模型推向规模化；三者共享条件生成的核心框架。",
+  "atoms": [
+   "core.mm.generation",
+   "fnd.dl.diffusion",
+   "core.arch.diffusion"
+  ],
+  "outcomes": [
+   "推导 DDPM 简化损失、前向闭式与 CFG 公式",
+   "比较流匹配与扩散的路径、步数与采样器",
+   "解释 DiT、MMDiT 与 latent 空间对规模化的作用"
+  ]
+ },
+ {
+  "part": "generation",
+  "chapter": "image-generation",
+  "slug": "conditional-control-editing-and-personalization",
+  "title": "条件控制、编辑与个性化",
+  "summary": "可控生成要回答“用什么条件控制什么属性”：文本、边缘、深度、参考图与 LoRA 各控制不同层级；编辑与个性化则在保真、可控与一致性之间做取舍。",
+  "atoms": [
+   "core.mm.generation",
+   "core.mm.vlm",
+   "core.posttrain.peft"
+  ],
+  "outcomes": [
+   "比较 ControlNet、IP-Adapter、LoRA 与参考图条件的控制粒度",
+   "设计图像编辑的一致性评估",
+   "为给定产品需求选择条件注入与个性化方案"
+  ]
+ },
+ {
+  "part": "generation",
+  "chapter": "image-generation",
+  "slug": "autoregressive-discrete-token-and-hybrid-generation",
+  "title": "自回归、离散 token 与混合生成",
+  "summary": "自回归生成把图像/视频离散化为 token，复用语言模型的训练范式；混合生成（扩散头、多模态 token、并行解码）试图兼得质量与速度。",
+  "atoms": [
+   "core.mm.unified",
+   "core.token.algorithms",
+   "core.arch.diffusion"
+  ],
+  "outcomes": [
+   "解释视觉 tokenizer（VQ-VAE、连续 VAE、语义 token）的取舍",
+   "比较自回归、扩散与混合生成的质量—速度—可控性",
+   "分析离散化损失与 token 长度对生成的影响"
+  ]
+ },
+ {
+  "part": "generation",
+  "chapter": "video-audio-world",
+  "slug": "video-generation-long-horizon-and-controllability",
+  "title": "视频生成、长时程一致性与可控性",
+  "summary": "视频生成在图像生成之上增加了时间一致性与物理合理性：时空 VAE、3D 注意力、条件帧与轨迹控制共同决定长时程质量，而 token 数与显存成本随帧数快速膨胀。",
+  "atoms": [
+   "core.mm.video",
+   "core.mm.generation",
+   "sys.inf.multimodal"
+  ],
+  "outcomes": [
+   "解释时空压缩、帧间注意力与关键帧条件的作用",
+   "设计长视频一致性、可控性与成本的评估",
+   "估算视频生成的 token、显存与采样时间"
+  ]
+ },
+ {
+  "part": "generation",
+  "chapter": "video-audio-world",
+  "slug": "speech-and-audio-generation-full-duplex",
+  "title": "语音与音频生成、全双工交互",
+  "summary": "语音生成把文本或语义 token 转为波形，TTS、语音克隆与端到端语音对话共享 codec 与声学建模；全双工要求模型同时听与说，带来打断、延迟与状态管理难题。",
+  "atoms": [
+   "core.mm.audio",
+   "core.mm.unified",
+   "agt.harness.realtime"
+  ],
+  "outcomes": [
+   "解释音频 codec、语义 token 与声学 token 的分工",
+   "设计全双工语音交互的延迟预算与评估",
+   "比较级联式与端到端语音对话架构"
+  ]
+ },
+ {
+  "part": "generation",
+  "chapter": "video-audio-world",
+  "slug": "world-models-interactive-generation-and-3d-simulation",
+  "title": "世界模型、交互式生成与 3D 模拟",
+  "summary": "世界模型学习“如果我这样做，世界会怎样变化”：视频预测、可交互生成与 3D 仿真共享对状态、动作与时间一致性的建模，但评估与安全挑战更大。",
+  "atoms": [
+   "core.mm.video",
+   "agt.found.world",
+   "core.mm.embodied"
+  ],
+  "outcomes": [
+   "区分视频生成、世界模型与仿真器的目标与评估",
+   "设计动作条件生成与反事实预测的最小实验",
+   "识别世界模型的物理不一致与长时漂移"
+  ]
+ },
+ {
+  "part": "generation",
+  "chapter": "video-audio-world",
+  "slug": "audiovisual-generation-synchronization-and-evaluation",
+  "title": "音视频联合生成、同步与评估",
+  "summary": "音视频联合生成（对白、音效、口型）要求跨模态时间对齐：声音与画面的时序偏差、音色一致性与语义匹配是核心指标，也容易被单模态指标掩盖。",
+  "atoms": [
+   "core.mm.video",
+   "core.mm.audio",
+   "ev.eval.generation"
+  ],
+  "outcomes": [
+   "设计音视频同步的度量与容差",
+   "解释联合生成中模态间的条件关系与失败模式",
+   "构建音视频生成的组合评估集"
+  ]
+ },
+ {
+  "part": "generation",
+  "chapter": "unified-alignment",
+  "slug": "unified-any-to-any-models",
+  "title": "统一任意到任意模型",
+  "summary": "统一模型用一套 Transformer 处理文本、图像、音频与视频的输入与输出；离散 token 早期融合、解耦编码加混合目标、模块化拼接是三条路线，各自面临表示冲突与训练取舍。",
+  "atoms": [
+   "core.mm.unified",
+   "core.mm.vlm",
+   "core.mm.generation"
+  ],
+  "outcomes": [
+   "比较离散早期融合、解耦混合与模块化任意到任意的架构",
+   "分析理解与生成目标对表示空间的不同要求",
+   "为统一模型的训练设计分阶段目标与评估"
+  ]
+ },
+ {
+  "part": "generation",
+  "chapter": "unified-alignment",
+  "slug": "generation-model-rl-preference-and-reward-hacking",
+  "title": "生成模型的 RL/偏好微调与奖励 hack",
+  "summary": "生成模型的 RL 微调（DDPO、DPOK、Flow-GRPO、DanceGRPO 等）把采样轨迹当作动作序列；奖励模型或 CLIP 分数容易被 hack，导致奖励上涨而人评、多样性与指令遵循下降。",
+  "atoms": [
+   "core.mm.generation",
+   "core.mm.unified",
+   "core.posttrain.dpo",
+   "core.rl.policy-opt"
+  ],
+  "outcomes": [
+   "解释生成 RL 的信用分配与轨迹级奖励的方差来源",
+   "识别奖励 hack 的典型信号（人评下降、多样性坍塌、伪影）",
+   "设计多奖励、KL 约束与早停的修复方案"
+  ]
+ },
+ {
+  "part": "generation",
+  "chapter": "unified-alignment",
+  "slug": "generation-quality-human-preference-and-judge-calibration",
+  "title": "生成质量、人类偏好与裁判校准",
+  "summary": "生成质量不是单一分数：美学、指令遵循、忠实性、多样性与安全各有指标；人类偏好与自动裁判各有偏差，必须校准与组合使用。",
+  "atoms": [
+   "ev.eval.generation",
+   "ev.eval.human",
+   "ev.eval.judge",
+   "core.mm.video"
+  ],
+  "outcomes": [
+   "设计生成质量的多维评估协议",
+   "测量并校正裁判的位置、长度与风格偏差",
+   "将自动指标与人评结合成可信的发布判据"
+  ]
+ },
+ {
+  "part": "generation",
+  "chapter": "unified-alignment",
+  "slug": "generation-diversity-controllability-and-safety",
+  "title": "生成多样性、可控性与安全",
+  "summary": "生成模型的能力上限由质量、可控性与多样性共同定义；安全风险包括深伪、版权、偏见与有害内容，需要训练期约束、推理期过滤与溯源机制共同治理。",
+  "atoms": [
+   "core.mm.generation",
+   "ev.eval.generation",
+   "ev.safe.harm",
+   "core.mm.eval"
+  ],
+  "outcomes": [
+   "解释模式坍缩、多样性度量与采样参数的关系",
+   "设计可控生成的约束与验收标准",
+   "识别生成模型的内容安全与版权风险"
+  ]
+ },
+ {
+  "part": "evaluation",
+  "chapter": "capability-eval",
+  "slug": "multimodal-benchmarks-construct-validity-and-statistics",
+  "title": "能力基准、构念效度与评估统计",
+  "summary": "多模态基准测的是构念还是题型技巧？构念效度、分层指标、样本量与配对检验决定一个分数能否代表能力；平均分最擅长掩盖关键短板。",
+  "atoms": [
+   "core.mm.eval",
+   "ev.eval.benchmarks",
+   "ev.eval.theory",
+   "ev.eval.stats"
+  ],
+  "outcomes": [
+   "为多模态评测写出构念定义与分层指标",
+   "计算置信区间、配对检验与最小可检测效应",
+   "识别基准饱和、捷径与题型偏差"
+  ]
+ },
+ {
+  "part": "evaluation",
+  "chapter": "capability-eval",
+  "slug": "multimodal-eval-contamination-leakage-and-reproducibility",
+  "title": "评估污染、泄漏与可复现评测",
+  "summary": "多模态污染比文本更难查：图像哈希、截图变体、答案记忆与跨模态泄漏都可能让分数虚高；可复现评测要求冻结数据、提示、解码与判分器版本。",
+  "atoms": [
+   "ev.eval.dynamic",
+   "ev.eval.stats",
+   "ev.res.repro",
+   "core.mm.eval"
+  ],
+  "outcomes": [
+   "设计图像/文本/答案多通道的污染审计",
+   "比较静态、动态与隐藏测试集的抗污染能力",
+   "写出评测版本清单与复现步骤"
+  ]
+ },
+ {
+  "part": "evaluation",
+  "chapter": "capability-eval",
+  "slug": "multimodal-judges-human-eval-and-agreement",
+  "title": "人评、LLM 裁判与一致性",
+  "summary": "多模态裁判既要看文本又要看图像，容易受语言流畅度、位置与长度偏差影响；人评是金标准也会不一致，需要一致性系数、盲评与校准协议。",
+  "atoms": [
+   "ev.eval.judge",
+   "ev.eval.human",
+   "ev.eval.generation"
+  ],
+  "outcomes": [
+   "设计图文裁判协议与盲评流程",
+   "计算并解释 Kappa、相关与一致性系数",
+   "识别裁判偏差并给出校准与审计方案"
+  ]
+ },
+ {
+  "part": "evaluation",
+  "chapter": "safety",
+  "slug": "multimodal-safety-jailbreak-and-visual-prompt-injection",
+  "title": "多模态安全、越狱与视觉提示注入",
+  "summary": "图像里的文字、音频里的指令、截图里的假界面都能成为攻击载体；视觉提示注入把不可信内容变成指令，威胁模型、权限边界与防御分层必须一起设计。",
+  "atoms": [
+   "ev.safe.multimodal",
+   "ev.safe.attack",
+   "core.mm.eval"
+  ],
+  "outcomes": [
+   "写出视觉/音频/截图注入的威胁模型与攻击面",
+   "区分越狱、间接注入与数据外泄的不同目标",
+   "设计输入净化、权限最小化与一致性检查的纵深防御"
+  ]
+ },
+ {
+  "part": "evaluation",
+  "chapter": "safety",
+  "slug": "multimodal-red-teaming-and-threat-modeling",
+  "title": "多模态红队、威胁模型与自适应攻击",
+  "summary": "红队不是“找几个坏例子”，而是按威胁模型系统搜索攻击：自适应攻击、迁移攻击与多轮组合攻击的强度不同，必须报告 ASR、误拒率与任务成功率。",
+  "atoms": [
+   "ev.safe.attack",
+   "ev.safe.defense",
+   "ev.safe.multimodal"
+  ],
+  "outcomes": [
+   "按攻击者能力、载体、目标与预算写威胁模型",
+   "设计自适应红队与隐藏测试集",
+   "报告 ASR、FRR 与置信区间并做分层分析"
+  ]
+ },
+ {
+  "part": "evaluation",
+  "chapter": "safety",
+  "slug": "bias-fairness-privacy-and-provenance",
+  "title": "偏差、公平、隐私与内容溯源",
+  "summary": "多模态偏差体现在数据覆盖、表征与生成结果；隐私风险包括人脸/OCR/位置信息与训练记忆；内容溯源（水印、C2PA）是对抗深伪与版权争议的基础设施。",
+  "atoms": [
+   "core.mm.eval",
+   "ev.safe.privacy",
+   "ev.safe.governance"
+  ],
+  "outcomes": [
+   "识别多模态数据与生成中的偏差来源",
+   "设计隐私评估与数据最小化方案",
+   "解释水印、C2PA 与溯源元数据的机制与局限"
+  ]
+ },
+ {
+  "part": "evaluation",
+  "chapter": "safety",
+  "slug": "multimodal-safety-alignment-and-guardrails",
+  "title": "安全对齐、护栏与纵深防御",
+  "summary": "安全对齐训练让模型学会拒绝有害请求，但对于图像/音频输入与 Agent 动作还远远不够；护栏要分布在输入、模型、输出与系统权限四层，并平衡安全与误拒。",
+  "atoms": [
+   "ev.safe.multimodal",
+   "ev.safe.defense",
+   "core.posttrain.behavior"
+  ],
+  "outcomes": [
+   "设计多模态安全后训练数据与目标",
+   "比较输入/模型/输出/系统四层防御的职责",
+   "建立安全—有用性权衡的评估与发布门禁"
+  ]
+ },
+ {
+  "part": "evaluation",
+  "chapter": "governance",
+  "slug": "multimodal-governance-model-cards-and-release",
+  "title": "治理、模型卡/数据卡与发布门禁",
+  "summary": "发布不是“把权重放上去”：模型卡、数据卡、许可、风险披露与回滚预案构成发布门禁；治理要明确责任边界与上报条件，而不是事后补一份文档。",
+  "atoms": [
+   "ev.safe.governance",
+   "ev.res.artifact",
+   "ev.res.ethics",
+   "ev.safe.defense"
+  ],
+  "outcomes": [
+   "写出多模态模型卡与数据卡的关键字段",
+   "设计发布门禁、回滚与责任分工",
+   "识别许可、版权与合规风险并明确上报路径"
+  ]
+ },
+ {
+  "part": "evaluation",
+  "chapter": "governance",
+  "slug": "vertical-domain-multimodal-and-content-safety",
+  "title": "垂直领域多模态与内容安全",
+  "summary": "医疗影像、自动驾驶、教育、工业质检与内容平台对多模态模型的要求各不相同：领域数据稀缺、错误代价高、合规约束强，必须单独定义指标与门禁。",
+  "atoms": [
+   "core.mm.eval",
+   "ev.safe.multimodal",
+   "ev.safe.harm"
+  ],
+  "outcomes": [
+   "为给定垂直领域定义能力指标与安全约束",
+   "识别领域数据与评估中的偏差和隐私风险",
+   "设计领域交付的验收清单"
+  ]
+ },
+ {
+  "part": "evaluation",
+  "chapter": "governance",
+  "slug": "content-provenance-watermarking-and-detection",
+  "title": "内容溯源、水印与生成检测",
+  "summary": "生成内容检测与溯源是内容安全的两面：水印在生成时嵌入可验证信号，检测器事后判断来源；二者都可能被裁剪、压缩或对抗攻击削弱，需要与平台治理结合。",
+  "atoms": [
+   "ev.safe.governance",
+   "ev.safe.privacy",
+   "core.mm.generation"
+  ],
+  "outcomes": [
+   "比较水印、指纹与元数据溯源的机制与鲁棒性",
+   "设计生成检测的评估指标与误报控制",
+   "分析溯源系统在隐私与合规下的边界"
+  ]
+ },
+ {
+  "part": "systems",
+  "chapter": "data-training-systems",
+  "slug": "multimodal-data-pipeline-engineering",
+  "title": "多模态数据管线与质量过滤",
+  "summary": "多模态数据管线要处理图像解码、分辨率归一化、OCR、caption、嵌入去重与格式打包；吞吐瓶颈常在 CPU 侧的解码与预处理，而不是 GPU。",
+  "atoms": [
+   "core.mm.vlm",
+   "core.pretrain.quality",
+   "sys.train.data"
+  ],
+  "outcomes": [
+   "画出多模态数据管线（采集→解码→过滤→去重→打包）",
+   "估算预处理吞吐与 GPU 需求",
+   "设计数据版本与血缘追踪"
+  ]
+ },
+ {
+  "part": "systems",
+  "chapter": "data-training-systems",
+  "slug": "synthetic-data-flywheel-and-data-selection",
+  "title": "合成数据与数据飞轮",
+  "summary": "合成数据与数据飞轮让模型“自我改进”：用模型生成 caption、问答与偏好数据，再过滤与选择；但自消费会引入偏差、崩溃与评估污染。",
+  "atoms": [
+   "core.pretrain.synthetic",
+   "core.mm.vlm",
+   "core.pretrain.mixture"
+  ],
+  "outcomes": [
+   "设计合成数据生成—过滤—评估的飞轮流程",
+   "识别模型崩溃、偏差放大与污染风险",
+   "比较重要性采样与数据选择方法"
+  ]
+ },
+ {
+  "part": "systems",
+  "chapter": "data-training-systems",
+  "slug": "multimodal-distributed-training-and-memory",
+  "title": "多模态分布式训练与显存",
+  "summary": "多模态训练的变长图像/视频序列与视觉 token 让显存与负载极不均衡；并行策略、重计算、序列打包与负载均衡必须一起设计。",
+  "atoms": [
+   "sys.train.parallel",
+   "sys.train.memory",
+   "sys.train.efficiency",
+   "sys.train.longctx"
+  ],
+  "outcomes": [
+   "估算 7B VLM 在多分辨率与视频输入下的显存",
+   "选择数据/张量/序列并行与重计算策略",
+   "诊断 GPU 利用率低与负载不均"
+  ]
+ },
+ {
+  "part": "systems",
+  "chapter": "data-training-systems",
+  "slug": "multimodal-long-context-and-variable-resolution-training",
+  "title": "长上下文与变分辨率训练系统",
+  "summary": "高分辨率图像与长视频会把单样本上下文推到数十万 token；变长序列带来打包、注意力掩码与位置编码一致性难题，需要专门的训练系统设计。",
+  "atoms": [
+   "sys.train.longctx",
+   "sys.train.data",
+   "core.arch.position"
+  ],
+  "outcomes": [
+   "设计变长序列打包与注意力掩码",
+   "解释位置编码在切块与长上下文中的一致性要求",
+   "估算长上下文训练的显存与通信成本"
+  ]
+ },
+ {
+  "part": "systems",
+  "chapter": "inference-serving",
+  "slug": "visual-token-budget-and-inference-efficiency",
+  "title": "视觉 token 压缩与推理加速",
+  "summary": "推理成本由视觉 token 数、分辨率、输出长度与批处理共同决定；压缩、缓存、量化和投机解码每项都有适用条件与精度代价，要用分层评估验证。",
+  "atoms": [
+   "core.mm.vision",
+   "sys.inf.multimodal",
+   "sys.inf.quant",
+   "sys.inf.spec"
+  ],
+  "outcomes": [
+   "计算视觉 token、KV 显存与注意力 FLOPs 的账本",
+   "比较 token 压缩、量化与解码加速的收益与风险",
+   "设计延迟—精度—成本的权衡方案"
+  ]
+ },
+ {
+  "part": "systems",
+  "chapter": "inference-serving",
+  "slug": "multimodal-serving-epd-caching-and-quantization",
+  "title": "多模态服务：EPD、缓存、量化与 SLO",
+  "summary": "多模态推理的瓶颈在编码器（E）、预填充（P）与解码（D）之间不断移动；EPD 解耦、编码器缓存与连续批处理是核心架构，量化则要在显存与精度之间取舍。",
+  "atoms": [
+   "sys.inf.multimodal",
+   "sys.inf.serving",
+   "sys.inf.kv",
+   "sys.inf.kvcache"
+  ],
+  "outcomes": [
+   "解释 EPD 解耦的动机与调度接口",
+   "设计编码器缓存与 KV 缓存策略",
+   "计算 SLO 下的容量与成本"
+  ]
+ },
+ {
+  "part": "systems",
+  "chapter": "inference-serving",
+  "slug": "speculative-and-parallel-decoding-for-multimodal",
+  "title": "投机解码、并行解码与扩散加速",
+  "summary": "视觉 token 多、输出长、扩散步数多，是多模态延迟的三大来源；投机解码、并行解码、缓存复用与扩散蒸馏分别针对不同瓶颈。",
+  "atoms": [
+   "sys.inf.spec",
+   "sys.inf.quant",
+   "core.arch.diffusion"
+  ],
+  "outcomes": [
+   "比较投机解码与并行解码的加速条件",
+   "解释扩散步数蒸馏与缓存复用的收益",
+   "评估加速方案对精度与稳定性的影响"
+  ]
+ },
+ {
+  "part": "systems",
+  "chapter": "inference-serving",
+  "slug": "edge-and-on-device-multimodal",
+  "title": "多模态端侧与边缘部署",
+  "summary": "手机与端侧设备的多模态推理受限于内存、功耗与散热：模型压缩、量化、视觉编码器轻量化与云端协同是主线，隐私与离线能力是额外收益。",
+  "atoms": [
+   "sys.inf.edge",
+   "sys.inf.multimodal",
+   "core.mm.embodied"
+  ],
+  "outcomes": [
+   "估算端侧多模态模型的内存与功耗预算",
+   "比较全端侧、端云协同与云端方案的取舍",
+   "设计端侧隐私与离线降级策略"
+  ]
+ },
+ {
+  "part": "systems",
+  "chapter": "reliability-cost",
+  "slug": "multimodal-serving-slos-and-capacity-planning",
+  "title": "服务 SLO、容量与成本",
+  "summary": "多模态服务的 SLO（首 token 延迟、吞吐、可用性）与输入分辨率、图像数量强相关；容量规划要用分位数而不是平均值，并考虑突发与降级。",
+  "atoms": [
+   "sys.inf.serving",
+   "sys.inf.multimodal",
+   "sys.inf.distributed"
+  ],
+  "outcomes": [
+   "定义多模态服务的 SLO 与分层负载",
+   "用 p95/p99 估算容量与排队",
+   "设计过载降级与限流策略"
+  ]
+ },
+ {
+  "part": "systems",
+  "chapter": "reliability-cost",
+  "slug": "multimodal-observability-and-failure-analysis",
+  "title": "可观测性、故障分析与回滚",
+  "summary": "多模态系统的故障常跨数据、预处理、模型、服务与评估五层：分辨率被静默降采样、图像解码失败、token 数异常、缓存脏数据都可能伪装成“模型变差”。",
+  "atoms": [
+   "sys.train.efficiency",
+   "sys.inf.reliability",
+   "ev.res.repro"
+  ],
+  "outcomes": [
+   "设计跨层可观测指标与告警",
+   "用最小复现定位“模型变差”的真实层级",
+   "写出回滚与恢复演练流程"
+  ]
+ },
+ {
+  "part": "systems",
+  "chapter": "reliability-cost",
+  "slug": "multimodal-compute-budget-and-cost-modeling",
+  "title": "多模态算力预算与成本建模",
+  "summary": "多模态实验比文本贵：视觉 token 多、数据解码贵、评估需要裁判与人工；会算账才能决定做什么实验、何时扩规模、如何取舍分辨率。",
+  "atoms": [
+   "ev.res.scaling",
+   "ev.res.literature",
+   "sys.train.efficiency"
+  ],
+  "outcomes": [
+   "估算一次多模态预训练/SFT/RL 实验的 GPU 小时与成本",
+   "比较不同分辨率、token 压缩与批大小的成本曲线",
+   "在预算约束下安排实验优先级"
+  ]
+ },
+ {
+  "part": "advanced",
+  "chapter": "embodied",
+  "slug": "vla-and-robotic-multimodal",
+  "title": "VLA 与机器人多模态",
+  "summary": "视觉-语言-动作（VLA）模型把图像、指令与本体状态映射为动作；它继承了 VLM 的感知与推理，却要面对连续动作、实时控制与分布偏移的新约束。",
+  "atoms": [
+   "core.mm.embodied",
+   "core.rl.offline",
+   "core.mm.vlm"
+  ],
+  "outcomes": [
+   "画出 VLA 的感知—语言—动作数据流",
+   "解释模仿学习、动作分块与离线 RL 在 VLA 中的角色",
+   "设计 VLA 的数据采集与泛化评估"
+  ]
+ },
+ {
+  "part": "advanced",
+  "chapter": "embodied",
+  "slug": "generative-action-policies-diffusion-and-flow",
+  "title": "生成式动作策略：扩散、ACT 与流匹配",
+  "summary": "动作策略可以是确定性的回归，也可以是生成式的：扩散策略、ACT 与流匹配能表达多模态动作分布，适合灵巧操作与长时程任务。",
+  "atoms": [
+   "core.mm.embodied",
+   "core.mm.robot",
+   "fnd.dl.diffusion"
+  ],
+  "outcomes": [
+   "比较回归、ACT、扩散策略与流匹配的适用条件",
+   "解释动作分块、时间集成与推理延迟的权衡",
+   "设计动作策略的训练与评估协议"
+  ]
+ },
+ {
+  "part": "advanced",
+  "chapter": "embodied",
+  "slug": "sim2real-and-embodied-data",
+  "title": "Sim-to-Real、系统辨识与具身数据",
+  "summary": "仿真便宜但会与真实世界有差距：域随机化、系统辨识与数字孪生缩小 sim-to-real gap；机器人数据的跨形态迁移与数据配比同样关键。",
+  "atoms": [
+   "core.mm.robot",
+   "core.mm.embodied",
+   "ev.eval.embodied"
+  ],
+  "outcomes": [
+   "解释域随机化、系统辨识与数字孪生的作用与局限",
+   "设计跨形态机器人数据配比与迁移方案",
+   "评估 sim-to-real 的失败边界与安全要求"
+  ]
+ },
+ {
+  "part": "advanced",
+  "chapter": "embodied",
+  "slug": "realtime-voice-and-full-duplex-agents",
+  "title": "实时语音与全双工交互",
+  "summary": "实时语音助手要在几百毫秒内完成识别、理解与回应，还要支持打断、停顿与情绪；级联流水线与端到端语音模型各有延迟与表现取舍。",
+  "atoms": [
+   "core.mm.audio",
+   "agt.harness.realtime",
+   "sys.inf.serving"
+  ],
+  "outcomes": [
+   "计算实时语音链路的延迟预算",
+   "比较级联式、半双工与全双工架构",
+   "设计打断、抢话与错误恢复的评估"
+  ]
+ },
+ {
+  "part": "advanced",
+  "chapter": "agents",
+  "slug": "multimodal-agents-and-computer-use",
+  "title": "多模态 Agent 与计算机使用",
+  "summary": "Computer-Use Agent 通过截图理解界面并执行点击、输入与滚动；它把 VLM 的视觉定位、工具调用与长时程规划绑在一起，也放大了视觉注入与误操作的风险。",
+  "atoms": [
+   "agt.harness.computer",
+   "agt.harness.tools",
+   "agt.found.planning",
+   "core.mm.vlm"
+  ],
+  "outcomes": [
+   "解释 Computer-Use Agent 的观察—规划—动作循环",
+   "设计屏幕定位、动作验证与失败恢复机制",
+   "分析视觉注入与权限越界的攻击面"
+  ]
+ },
+ {
+  "part": "advanced",
+  "chapter": "agents",
+  "slug": "multimodal-retrieval-document-and-rag",
+  "title": "多模态检索、文档与 RAG",
+  "summary": "多模态 RAG 要检索图像、图表、页面与文本片段：嵌入模型、文档解析、分块与重排决定证据质量，引用与归因决定答案可信度。",
+  "atoms": [
+   "app.rag.multimodal",
+   "app.rag.index",
+   "app.rag.grounded",
+   "app.rag.dense"
+  ],
+  "outcomes": [
+   "设计图文混合文档的解析、分块与索引",
+   "比较单向量、多向量与页面级检索的取舍",
+   "评估检索召回、引用准确性与答案忠实性"
+  ]
+ },
+ {
+  "part": "advanced",
+  "chapter": "agents",
+  "slug": "multimodal-tool-use-and-planning",
+  "title": "多模态工具使用、规划与长时程",
+  "summary": "多模态 Agent 需要调用裁剪、OCR、计算器、搜索与代码执行等工具；何时调用、如何把视觉证据带回上下文、如何在长时程中保持状态，是规划的核心问题。",
+  "atoms": [
+   "agt.harness.tools",
+   "agt.found.planning",
+   "core.reasoning.tools"
+  ],
+  "outcomes": [
+   "设计多模态工具的接口、触发条件与返回格式",
+   "比较 ReAct、计划—执行与树搜索的取舍",
+   "评估长时程任务的完成率与成本"
+  ]
+ },
+ {
+  "part": "advanced",
+  "chapter": "spatial-domain",
+  "slug": "3d-spatial-intelligence-and-multiview",
+  "title": "3D、空间智能与多视角",
+  "summary": "3D 视觉从多视角图像恢复几何、相机与场景表示：多视图几何、NeRF/3DGS 与占用地图支撑机器人、自动驾驶与 AR 的空间理解。",
+  "atoms": [
+   "core.mm.3d",
+   "fnd.dl.gnn",
+   "core.mm.vlm"
+  ],
+  "outcomes": [
+   "解释相机模型、多视图几何与深度估计的基础",
+   "比较 NeRF、3DGS、体素与点云的表示取舍",
+   "设计空间问答与 3D 定位的评估"
+  ]
+ },
+ {
+  "part": "advanced",
+  "chapter": "spatial-domain",
+  "slug": "multimodal-vertical-domains-medical-automotive-and-education",
+  "title": "垂直领域多模态：医疗、自动驾驶与教育",
+  "summary": "垂直领域的多模态系统要在稀缺数据、高错误代价与强合规下工作：医疗影像、自动驾驶感知与教育评估各自有指标体系与验证路径。",
+  "atoms": [
+   "core.mm.eval",
+   "ev.safe.multimodal",
+   "ev.safe.harm"
+  ],
+  "outcomes": [
+   "为医疗/自动驾驶/教育定义能力与安全指标",
+   "识别领域数据的隐私、偏差与标注约束",
+   "设计领域落地的验收与监控方案"
+  ]
+ },
+ {
+  "part": "advanced",
+  "chapter": "spatial-domain",
+  "slug": "multimodal-embodied-evaluation-and-safety",
+  "title": "具身与交互系统的评估与安全",
+  "summary": "具身系统的评估不能只看成功率：还要看分布偏移、长时程稳定性、安全违规率与人机协作；安全涉及物理约束、权限与紧急停止。",
+  "atoms": [
+   "ev.eval.embodied",
+   "core.mm.embodied",
+   "core.mm.robot"
+  ],
+  "outcomes": [
+   "设计具身任务的评估指标与场景覆盖",
+   "识别物理安全与人机协作的风险",
+   "写出实机测试的安全门禁与回滚流程"
+  ]
+ },
+ {
+  "part": "frontier",
+  "chapter": "frontier",
+  "slug": "frontier-map",
+  "title": "前沿地图：十个正在变化的问题",
+  "summary": "十个前沿专题按主流、试点与观察标注成熟度；它们共同指向一个方向：多模态正在从“看图说话”走向原生统一、可验证推理与可交互的系统。",
+  "atoms": [
+   "core.mm.unified",
+   "core.mm.vlm",
+   "core.mm.generation"
+  ],
+  "outcomes": [
+   "说出十个前沿专题各自的焦点与成熟度",
+   "区分现象、机制、方法与配方四类贡献",
+   "为自己选择一条前沿跟踪与入场路径"
+  ]
+ },
+ {
+  "part": "frontier",
+  "chapter": "frontier",
+  "slug": "frontier-native-omni-unified",
+  "title": "前沿一：原生全模态与统一理解/生成",
+  "summary": "统一模型试图用一个网络完成理解与生成，但理解偏好语义不变特征、生成偏好细节可重建特征；训练目标、数据与表示冲突是核心开放问题。",
+  "atoms": [
+   "core.mm.unified",
+   "core.mm.vlm",
+   "core.mm.generation"
+  ],
+  "outcomes": [
+   "解释统一模型中理解与生成的目标冲突",
+   "比较离散 token 与连续表征路线的取舍",
+   "设计统一模型的对照与评估"
+  ]
+ },
+ {
+  "part": "frontier",
+  "chapter": "frontier",
+  "slug": "frontier-visual-reasoning-rl",
+  "title": "前沿二：视觉推理 RL 与生成 RL",
+  "summary": "视觉推理 RL 用可验证奖励强化“看图—推理”，生成 RL 把扩散采样写成策略优化；两者的共同难题是奖励设计、信用分配与视觉必要性验证。",
+  "atoms": [
+   "core.mm.unified",
+   "core.rl.rlvr",
+   "core.rl.policy-opt",
+   "core.reasoning.rl"
+  ],
+  "outcomes": [
+   "比较视觉推理 RL 与生成 RL 的奖励与动作空间",
+   "解释 Blind 诊断与奖励 hack 的机制",
+   "评估 2025–2026 工作的证据强度与边界"
+  ]
+ },
+ {
+  "part": "frontier",
+  "chapter": "frontier",
+  "slug": "frontier-long-video-and-world-models",
+  "title": "前沿三：长视频、音视频联合与世界模型",
+  "summary": "长视频生成、音视频联合建模与交互式世界模型把时间一致性与物理合理性推到前台；评估（记忆、物理、可控性）与方法同样不成熟。",
+  "atoms": [
+   "core.mm.video",
+   "core.mm.generation",
+   "agt.found.world"
+  ],
+  "outcomes": [
+   "区分视频生成、长视频理解与世界模型的问题设定",
+   "识别长时一致性、记忆与物理合理性的评估难点",
+   "判断当前工作的证据边界"
+  ]
+ },
+ {
+  "part": "frontier",
+  "chapter": "frontier",
+  "slug": "frontier-multimodal-agents-computer-use",
+  "title": "前沿四：多模态 Agent 与计算机使用",
+  "summary": "Computer-Use Agent 把视觉理解转成可执行动作；长时程、屏幕定位、工具协议与安全审批是落地瓶颈，基准与评估也在快速演化。",
+  "atoms": [
+   "agt.harness.computer",
+   "agt.harness.tools",
+   "ev.safe.multimodal"
+  ],
+  "outcomes": [
+   "解释 Computer-Use Agent 的能力栈与失败模式",
+   "比较 GUI 解析、屏幕定位与动作模拟路线",
+   "设计可信评估与安全防护"
+  ]
+ },
+ {
+  "part": "frontier",
+  "chapter": "frontier",
+  "slug": "frontier-data-recipe-synthetic",
+  "title": "前沿五：多模态数据配方、合成数据与自适应选择",
+  "summary": "高质量图文数据接近瓶颈，合成 caption、交错语料与自适应数据选择成为主线；但合成数据的偏差、模型崩溃与评估污染需要系统审计。",
+  "atoms": [
+   "core.mm.vlm",
+   "core.pretrain.mixture",
+   "core.pretrain.synthetic"
+  ],
+  "outcomes": [
+   "解释合成 caption 与数据选择的收益机制与风险",
+   "设计数据配比的预算匹配消融",
+   "判断数据 Scaling 宣称的证据强度"
+  ]
+ },
+ {
+  "part": "frontier",
+  "chapter": "frontier",
+  "slug": "frontier-visual-token-compression-epd",
+  "title": "前沿六：视觉 token 压缩与 EPD 服务",
+  "summary": "视觉 token 成本推动压缩（重采样、合并、嵌套、稀疏注意力）与 EPD 解耦服务；压缩的精度代价与服务的延迟—吞吐权衡仍在快速变化。",
+  "atoms": [
+   "core.mm.vision",
+   "sys.inf.multimodal",
+   "sys.inf.kvcache"
+  ],
+  "outcomes": [
+   "比较主流视觉 token 压缩路线的机制与代价",
+   "解释 EPD 解耦与缓存架构的收益来源",
+   "评估压缩宣称所需的分层对照"
+  ]
+ },
+ {
+  "part": "frontier",
+  "chapter": "frontier",
+  "slug": "frontier-multimodal-safety-injection",
+  "title": "前沿七：多模态安全、视觉提示注入与自适应红队",
+  "summary": "视觉提示注入把不可信图像变成指令，自适应红队则持续寻找新载体；防御需要渲染隔离、OCR 门控、权限最小化与审计的组合。",
+  "atoms": [
+   "ev.safe.multimodal",
+   "ev.safe.attack",
+   "agt.harness.computer"
+  ],
+  "outcomes": [
+   "写出视觉注入的威胁模型与攻击面",
+   "比较防御层的有效性与代价",
+   "设计自适应红队与误拒评估"
+  ]
+ },
+ {
+  "part": "frontier",
+  "chapter": "frontier",
+  "slug": "frontier-realtime-voice",
+  "title": "前沿八：实时语音与全双工交互",
+  "summary": "实时语音从级联 ASR→LLM→TTS 走向端到端 speech-to-speech；全双工要求同时听说的状态管理、打断与低延迟，评估也转向交互质量。",
+  "atoms": [
+   "core.mm.audio",
+   "agt.harness.realtime",
+   "sys.inf.serving"
+  ],
+  "outcomes": [
+   "比较级联、半双工与全双工语音架构",
+   "设计延迟、打断与自然度的评估",
+   "判断端到端语音模型的落地边界"
+  ]
+ },
+ {
+  "part": "frontier",
+  "chapter": "frontier",
+  "slug": "frontier-embodied-vla-and-eval-metascience",
+  "title": "前沿九与十：具身 VLA、空间智能与评估元科学",
+  "summary": "VLA 与空间智能把多模态推进物理世界，评估元科学则追问“我们的分数还可信吗”：构念效度、污染、裁判与长时程评估共同定义下一代的评测标准。",
+  "atoms": [
+   "core.mm.embodied",
+   "agt.found.world",
+   "fnd.dl.gnn",
+   "core.mm.eval",
+   "ev.eval.dynamic",
+   "ev.eval.stats"
+  ],
+  "outcomes": [
+   "解释 VLA 与空间智能的关键挑战",
+   "识别多模态评估的构念、污染与裁判问题",
+   "设计面向长时程与交互任务的评估协议"
+  ]
+ },
+ {
+  "part": "interview",
+  "chapter": "interview",
+  "slug": "interview-map",
+  "title": "多模态算法工程师面试地图与评分逻辑",
+  "summary": "面试考察六层能力：基础、原理、推导、场景分析、系统设计与深入追问；每一层都要求把假设、证据、成本与边界说清楚，而不是背结论。",
+  "atoms": [
+   "core.mm.vlm",
+   "core.mm.generation",
+   "core.mm.eval"
+  ],
+  "outcomes": [
+   "说出六类面试题各自考察的能力与答题策略",
+   "用六维评分表自评一次模拟面试",
+   "把项目经历改写成可验证的证据链"
+  ]
+ },
+ {
+  "part": "interview",
+  "chapter": "interview",
+  "slug": "interview-foundations-and-derivations",
+  "title": "基础与推导题：InfoNCE、token/KV、DDPM/CFG 与 GRPO",
+  "summary": "推导题考察能否从定义走到结论并说明假设：InfoNCE 梯度与温度、视觉 token 与 KV 显存、DDPM 与 CFG、GRPO 优势估计是最常见的四类手算。",
+  "atoms": [
+   "core.mm.alignment",
+   "core.mm.vision",
+   "core.mm.generation",
+   "fnd.math.information"
+  ],
+  "outcomes": [
+   "手算 InfoNCE、视觉 token/KV 与 DDPM/CFG 的数值例",
+   "推导 GRPO 组相对优势与 KL 最优策略的关系",
+   "指出每类推导的假设、边界与常见错误"
+  ]
+ },
+ {
+  "part": "interview",
+  "chapter": "interview",
+  "slug": "interview-principles-and-scenarios",
+  "title": "原理与场景题：从 OCR 失败到污染审计",
+  "summary": "原理题问机制，场景题问诊断：文档 OCR 差、视觉推理 RL 涨点但不看图、生成奖励 hack、训练 loss spike 与评测污染，都需要按症状走到检查顺序。",
+  "atoms": [
+   "core.mm.vlm",
+   "core.mm.unified",
+   "core.mm.eval"
+  ],
+  "outcomes": [
+   "用竞争假设与可区分实验回答场景题",
+   "列出多模态场景题的检查顺序与判决规则",
+   "识别“涨点”结论中的视觉必要性缺口"
+  ]
+ },
+ {
+  "part": "interview",
+  "chapter": "interview",
+  "slug": "interview-system-design-and-followups",
+  "title": "系统设计与追问：训练、服务、评测与安全治理",
+  "summary": "系统设计题考察把需求变成系统：数据配方与训练流水线、多模态服务与 EPD、评测体系与发布门禁、多模态 RL 流程；追问则考察统一模型、数据 Scaling、安全治理与发布伦理。",
+  "atoms": [
+   "sys.inf.multimodal",
+   "core.mm.vlm",
+   "ev.safe.governance"
+  ],
+  "outcomes": [
+   "按目标—约束—组件—容量—失败模式—验收组织系统设计答案",
+   "设计 EPD 服务与多模态 RL 流水线的关键接口",
+   "在追问中明确威胁模型、证据边界与上报条件"
+  ]
+ },
+ {
+  "part": "interview",
+  "chapter": "capstone",
+  "slug": "capstone-challenges",
+  "title": "六个综合挑战：从文档诊断到视觉注入防御",
+  "summary": "六个综合挑战把全书能力串起来：文档 OCR 诊断、视觉推理 RL 的 Blind 对照、生成 RL 奖励 hack、训练失稳取证、评测污染审计与视觉提示注入防御。",
+  "atoms": [
+   "core.mm.vlm",
+   "core.mm.eval",
+   "core.mm.generation",
+   "ev.safe.multimodal"
+  ],
+  "outcomes": [
+   "完成六个挑战的诊断、实验设计与判决规则",
+   "把每个挑战写成一份可交付的评审报告",
+   "在有限预算下安排优先级与回滚"
+  ]
+ },
+ {
+  "part": "interview",
+  "chapter": "capstone",
+  "slug": "career-growth",
+  "title": "能力阶梯、作品集与职业成长",
+  "summary": "从 L1 到 L4，成长体现在能定义多模态问题、做出可解释的取舍、建立可复用的配方与评估体系并培养他人；作品集应展示判断与证据，而不只是模型演示。",
+  "atoms": [
+   "ev.res.method",
+   "ev.res.artifact",
+   "core.mm.unified"
+  ],
+  "outcomes": [
+   "对照 L1–L4 评估自己的当前水平与下一步",
+   "设计一份以证据为中心的多模态作品集",
+   "规划 12 个月的学习与项目路线"
+  ]
+ },
+ {
+  "part": "interview",
+  "chapter": "capstone",
+  "slug": "multimodal-writing-and-communication",
+  "title": "技术写作、模型卡与跨团队沟通",
+  "summary": "多模态结论的说服力取决于能否把能力、数据、评估、成本与风险写清楚；技术报告、模型卡、评审回复与跨团队沟通共享同一套结构化表达。",
+  "atoms": [
+   "ev.res.artifact",
+   "ev.res.integrity",
+   "ev.res.ethics"
+  ],
+  "outcomes": [
+   "写出结构化多模态技术报告与模型卡",
+   "在评审中区分事实、推断与不确定性",
+   "向产品、安全与工程团队准确传达边界与风险"
+  ]
+ }
+]

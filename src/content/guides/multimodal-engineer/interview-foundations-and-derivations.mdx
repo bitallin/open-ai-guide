@@ -1,0 +1,133 @@
+---
+title: 基础与推导题：InfoNCE、token/KV、DDPM/CFG 与 GRPO
+summary: 推导题考察能否从定义走到结论并说明假设：InfoNCE 梯度与温度、视觉 token 与 KV 显存、DDPM 与 CFG、GRPO 优势估计是最常见的四类手算。
+updated: 2026-12-30
+atoms:
+  - core.mm.alignment
+  - core.mm.vision
+  - core.mm.generation
+  - fnd.math.information
+outcomes:
+  - 手算 InfoNCE、视觉 token/KV 与 DDPM/CFG 的数值例
+  - 推导 GRPO 组相对优势与 KL 最优策略的关系
+  - 指出每类推导的假设、边界与常见错误
+---
+
+<Insight>
+推导题真正考的不是公式背得全不全，而是四件事：**符号写清、假设写明、从定义推到结论、用数量级与边界检查结果**。InfoNCE 的温度与 batch、视觉 token 与 KV 显存、DDPM/CFG 的加噪与引导、GRPO 的组相对优势，是四类最常见的手算；它们把对齐、视觉、生成与 RL 的核心机制压缩成几分钟内可验证的代数。
+</Insight>
+
+一位候选人在白板上写下“对比损失就是交叉熵”和“KV 等于二乘层数乘 token 数”，面试官追问：温度放在 logits 的哪一步，为什么梯度里还会多出一个 $1/\tau$？KV 公式里的 2 是什么？他答得出公式，却写不出假设。推导题放在面试中段，正是因为它同时检查符号能力与诚实：写不出假设的人，往往也说不清结论何时失效。
+
+## 先立符号：四类题共用一张账本
+
+| 符号 | 含义 | 常见误用 |
+| --- | --- | --- |
+| $N_v$ | 图像或视频经过 patch 与合并后进入上下文的视觉 token 数 | 把像素数直接当 token；忘记合并或切块 |
+| $L$、$d_{kv}$ | 层数；KV 维度，GQA 下为 $n_{kv}d_{head}$ | 用 $n_{head}d_{head}$ 或单个 head 的维度 |
+| $B$、$\tau$ | 对比学习的批大小；温度 | 把 $B$ 只当算力参数，忽略负样本含义 |
+| $G$、$\beta$、$\epsilon$ | GRPO 组大小、KL 系数、裁剪范围 | 混淆 $\beta$ 与学习率；忘记优势依赖组采样 |
+| $s$、$t$、$\bar\alpha_t$ | CFG 引导系数、扩散时间步、累积噪声系数 | 把单步 $\alpha_t$ 与累积量 $\bar\alpha_t$ 混用 |
+
+计算前还要统一单位：FP16 每元素 2 字节，$M_{KV}$ 用 GB 还是 GiB 要写明；序列长度要把视觉与文本 token 加在一起。符号和单位不先立住，后面的数值很容易差出几倍。
+
+## InfoNCE：温度进入梯度，batch 进入下界
+
+设归一化后的图像与文本嵌入为 $\hat v_i$、$\hat t_j$，相似度 logits 为 $s_{ij}=\langle\hat v_i,\hat t_j\rangle/\tau$，行 softmax 为 $p_{ij}$、列 softmax 为 $q_{ij}$。对称 InfoNCE 写成
+
+$$ \mathcal{L}=\frac{1}{2B}\sum_{i=1}^{B}\left(-\log p_{ii}-\log q_{ii}\right) $$
+
+对 logits 求导，每个位置的梯度是
+
+$$ \frac{\partial\mathcal{L}}{\partial s_{ij}}=\frac{1}{2B}\left[(p_{ij}-\delta_{ij})+(q_{ij}-\delta_{ij})\right] $$
+
+再用 $s_{ij}=\langle\hat v_i,\hat t_j\rangle/\tau$ 对嵌入或余弦相似度求导，就会多出 $1/\tau$。互信息下界同时给出 batch 的作用：$I(V;T)\ge\log B-\mathcal{L}$。$B$ 从 1024 扩到 8192，$\log B$ 只增加 $\ln 8\approx2.08$ 纳特；负样本变多带来的收益是对数级的，代价却是平方级的计算与显存。
+
+<Example title="2×2 手算：损失方向与温度（示意）">
+取 $B=2$、$\tau=0.5$，余弦相似度矩阵为 $\begin{pmatrix}0.9&0.1\\0.2&0.8\end{pmatrix}$，则 logits 为 $\begin{pmatrix}1.8&0.2\\0.4&1.6\end{pmatrix}$。行概率 $p_{11}\approx0.832$、$p_{22}\approx0.769$，列概率 $q_{11}=q_{22}\approx0.802$。于是 $\partial\mathcal{L}/\partial s_{11}=\frac14[(0.832-1)+(0.802-1)]\approx-0.092$；乘上 $1/\tau=2$，对余弦相似度的梯度约为 $-0.183$。负号表示更新把正样本相似度往上推；$\tau$ 越小，未归一化梯度尺度越大，训练越聚焦难负样本，也越容易不稳定。边界上，$B=1$ 时没有负样本，损失为 0，互信息下界也退化为 0。
+</Example>
+
+## 视觉 token 与 KV 显存：先算 token，再算账
+
+设 patch 边长为 $p$，若编码器后做 $2\times2$ 合并，则有效边长为 $p_{\mathrm{eff}}=2p$，视觉 token 数为
+
+$$ N_v=\left\lceil\frac{W}{p_{\mathrm{eff}}}\right\rceil\left\lceil\frac{H}{p_{\mathrm{eff}}}\right\rceil $$
+
+1344×1344 的文档图在 $p=14$ 下有 $96\times96=9216$ 个 token；做 2×2 合并后剩 $48\times48=2304$ 个。推理时的 KV 显存为
+
+$$ M_{KV}=2\cdot L\cdot(N_v+N_t)\cdot d_{kv}\cdot b $$
+
+其中 $b$ 是每元素字节数，前面的 2 来自 K 与 V 两份缓存。取 $L=32$、$d_{kv}=1024$、$N_t=256$、$b=2$：$N_v=2304$ 时约 0.34 GB，$N_v=9216$ 时约 1.24 GB。4 倍压缩把 KV 降到约四分之一，但小字信息也可能一起被压掉。KV 显存随 $N_v$、层数与并发线性增长；注意力计算和训练激活是另外两本账，不能混在一起算。
+
+## DDPM 与 CFG：从累积噪声到引导外推
+
+DDPM 的前向过程可以一步写成 $x_t=\sqrt{\bar\alpha_t}x_0+\sqrt{1-\bar\alpha_t}\epsilon$，训练目标是
+
+$$ L_{\mathrm{simple}}=\mathbb{E}_{t,x_0,\epsilon}\left\|\epsilon-\epsilon_\theta(x_t,t)\right\|^2 $$
+
+$\bar\alpha_t=\prod_{k=1}^{t}(1-\beta_k)$ 是累积量，不是单步的 $\alpha_t$。取 $\bar\alpha_{500}=0.08$，则信号系数 $\sqrt{0.08}\approx0.283$、噪声系数 $\sqrt{0.92}\approx0.959$，信噪比约 $0.08/0.92\approx0.087$，中段时间步已基本是噪声。分类器无关引导（CFG）在采样时外推条件与无条件预测：
+
+$$ \hat\epsilon=\epsilon_\theta(x_t,\varnothing,t)+s\left(\epsilon_\theta(x_t,c,t)-\epsilon_\theta(x_t,\varnothing,t)\right) $$
+
+若某步无条件预测为 $-0.1$、条件预测为 $0.2$，$s=1$ 得 $0.2$，$s=3$ 得 $0.8$，$s=7.5$ 得 $2.15$。$s=1$ 才是普通条件采样；$s$ 越大人为把差距放大，会出现过饱和与多样性下降。CFG 依赖训练时的条件丢弃，否则无条件分支没有学好。
+
+## GRPO：组相对优势与 KL 最优策略
+
+GRPO 对每个 prompt 采样 $G$ 个回答，用组内相对奖励作优势，再加 KL 约束和 PPO 式裁剪：
+
+$$ \hat A_i=\frac{R_i-\frac1G\sum_{j=1}^{G}R_j}{\sqrt{\frac1G\sum_{j=1}^{G}(R_j-\bar R)^2}+\delta} $$
+
+其中 $\bar R$ 为组均值，$\delta$ 防止除零。
+
+把它与 KL 正则化目标联系起来，可以先看一个 bandit 近似。固定参考策略 $\pi_{\mathrm{ref}}$，最大化 $\mathbb{E}_{o\sim\pi_\theta}[R(o)]-\beta D_{\mathrm{KL}}(\pi_\theta\|\pi_{\mathrm{ref}})$。拉格朗日条件给出最优策略
+
+$$ \pi^*(o_i)\propto\pi_{\mathrm{ref}}(o_i)\exp\!\left(\frac{R_i}{\beta}\right) $$
+
+取对数并把奖励中心化、除以组标准差，得到 $\log(\pi^*/\pi_{\mathrm{ref}})=(\sigma/\beta)\hat A_i+\text{const}$：组相对优势与 KL 最优策略的对数几率差成正比，比例由 $\sigma/\beta$ 控制。$\beta$ 越小允许偏离参考策略越远；组内奖励全相同时 $\hat A_i=0$，最优策略就是参考策略，这一步没有梯度。
+
+<Disclosure title="展开：为什么最优策略是参考策略的指数倾斜" hint="对单个 prompt 的分布求拉格朗日条件">
+记 $\pi_i=\pi_\theta(o_i)$。目标为 $\sum_i\pi_i R_i-\beta\sum_i\pi_i\log(\pi_i/\pi_{\mathrm{ref},i})$，约束 $\sum_i\pi_i=1$，乘子为 $\lambda$。对 $\pi_i$ 求导并令其为零：$R_i-\beta(\log(\pi_i/\pi_{\mathrm{ref},i})+1)-\lambda=0$，整理得 $\pi_i\propto\pi_{\mathrm{ref},i}\exp(R_i/\beta)$。代入归一化即得展示式。把 $R_i$ 替换为 $R_i-\bar R$ 只改变归一化常数；再除以 $\sigma$ 只改变温度尺度。
+</Disclosure>
+
+<Example title="组相对优势的数值例（示意）">
+取 $G=8$，验证器奖励为 $[1,1,0,0,0,1,0,0]$。均值 $\bar R=3/8=0.375$，总体标准差 $\sigma=\sqrt{0.375\times0.625}\approx0.484$。成功回答的优势为 $(1-0.375)/0.484\approx1.29$，失败回答为 $(0-0.375)/0.484\approx-0.775$，三成功五失败的优势之和为 0。若 $\beta=0.1$，最优策略在成功与失败回答之间的对数几率差是 $(1-0)/\beta=10$；组内归一化只改变共同的尺度，不改变这个差值。若用样本标准差而非总体标准差，分母约大 7%，优势整体缩小约 7%，方向不变，但阈值与学习率要跟着看。
+</Example>
+
+## 边界与常见错误
+
+| 题目 | 必须写出的假设 | 常见错误 | 边界检查 |
+| --- | --- | --- | --- |
+| InfoNCE | 嵌入已归一化；batch 内负样本定义；温度固定或可学 | 漏掉 $1/\tau$；对称项系数写错；忽略伪负样本 | $B=1$ 时损失与互信息下界为 0；$\tau$ 趋近 0 时梯度放大 |
+| token 与 KV | patch 与合并规则固定；GQA 的 $d_{kv}$；FP16 每元素 2 字节 | 忘记 K、V 的因子 2；混用 GB 与 GiB；忘加文本 token | KV 随 $N_v$、层数、并发数增；训练激活另算 |
+| DDPM 与 CFG | 前向高斯链；$\epsilon$ 预测；训练时条件丢弃 | 混淆 $\alpha_t$ 与 $\bar\alpha_t$；CFG 符号写反；认为 $s$ 越大越好 | $\bar\alpha_t$ 随 $t$ 衰减；$s=1$ 退化为普通条件采样 |
+| GRPO | 同 prompt 组内采样；奖励只依赖最终答案；KL 到参考策略 | 组内奖励全同仍期待梯度；KL 方向反；把裁剪当作 KL | 优势均值为 0；全同组无梯度；$\beta$ 越小允许偏离越大 |
+
+<Warning title="推导题的四个失分点">
+1. **只写结论不写假设**：公式成立的条件与符号定义才是面试官真正想听的部分。
+2. **符号前后不一致**：同一个 $B$ 一会儿是 batch、一会儿是 beam，推导就会自相矛盾。
+3. **缺少极限与数量级检查**：不检查 $B=1$、$\tau\to0$、$\bar\alpha_t\to0$ 或组内奖励全同，就算不出结论的边界。
+4. **把近似当恒等式**：GRPO 的 bandit 推导忽略了 token 级信用分配与有限步更新，必须说明这是近似。
+</Warning>
+
+公式推到能随口检验之后，面试的下一层不再给公式，而只给一张故障现场。那时推导功力会以检查顺序与判决规则的形式出现：先从 OCR 失败、视觉推理涨点与奖励 hack 里挑一个，看你怎么问第一个问题。
+
+<Reflection>
+1. 为什么 InfoNCE 的温度既进入 logits，又会在对嵌入的梯度里多出 $1/\tau$？漏掉它会怎样？
+2. 一张 1344×1344 的文档图在 2×2 合并后 $N_v$ 是多少？若有 8 个并发请求、每个文本 256 token，KV 合计约多少？
+3. 组内奖励为 $[1,1,0,0,0,1,0,0]$ 时优势是什么？当 $\beta=0.1$，最优策略在成功与失败答案间的对数几率差是多少？
+</Reflection>
+
+<Exercise title="四道十分钟手算" level="进阶" time="40 分钟">
+1. 取 $B=2$、$\tau=0.5$，余弦相似度矩阵为 $\begin{pmatrix}0.9&0.1\\0.2&0.8\end{pmatrix}$，手算对称损失与 $\partial\mathcal{L}/\partial s_{11}$；再取 $\tau=0.1$ 比较梯度尺度。
+2. 计算 1344×1344 图像在 patch=14、2×2 合并下的 $N_v$；取 $L=32$、$d_{kv}=1024$、FP16、文本 256 token，估算单请求与 8 并发的 KV 显存。
+3. 取 $\bar\alpha_{500}=0.08$ 与 $\epsilon_\theta(x_t,\varnothing,t)=-0.1$、$\epsilon_\theta(x_t,c,t)=0.2$，计算信噪比以及 $s=1,3,7.5$ 时的 $\hat\epsilon$，说明各自风险。
+4. 对奖励 $[1,1,0,0,0,1,0,0]$ 算组均值、总体与样本标准差、优势，写出 $\beta$ 与最优策略对数几率差的关系。
+</Exercise>
+
+<FurtherReading>
+- [对比学习与跨模态对齐](topic:core.mm.alignment)：InfoNCE、温度与 batch 的作用。
+- [信息论与熵](topic:fnd.math.information)：互信息下界与 KL 散度。
+- [扩散、流匹配与生成模型](topic:core.mm.generation)：DDPM、CFG 与生成目标。
+- [Denoising Diffusion Probabilistic Models](https://arxiv.org/abs/2006.11239)
+- [DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models](https://arxiv.org/abs/2402.03300)
+</FurtherReading>
