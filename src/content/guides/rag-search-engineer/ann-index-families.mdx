@@ -1,0 +1,113 @@
+---
+title: ANN 索引家族：HNSW、IVF 与图/树结构怎么选
+summary: 精确近邻在大规模下不可行，ANN 用图、倒排文件或树结构换取召回率与延迟；HNSW、IVF、PQ、DiskANN 各有内存、构建与过滤条件的边界。
+updated: 2026-12-31
+atoms:
+  - app.rag.ann.graph
+  - app.rag.ann.ivf
+  - app.rag.ann.tradeoff
+  - fnd.eng.algorithms
+outcomes:
+  - 解释 HNSW 的分层图、efSearch/M 与召回-延迟关系
+  - 解释 IVF 的 nlist/nprobe 与 PQ 的压缩机制
+  - 按数据规模、内存、延迟与过滤条件选择索引
+  - 说明 ANN 召回率不能用精确 KNN 的真值混口径
+---
+
+<Insight>
+在 1.8 亿块、768 维的语料上，精确最近邻每个查询要算约 $1.38\times 10^{11}$ 次乘法，峰值 180 QPS 需要约 25 TFLOP/s 的持续算力，内存带宽也扛不住；ANN 用图、簇或码本把距离计算缩到几千次，代价是一个必须实测的近似召回——它衡量相对精确近邻的质量，不等于 IR 里相对标注的相关性。
+</Insight>
+
+## 先算清为什么必须近似
+
+精确扫描的账很好算：$1.8\times 10^{8}\times 768=1.38\times 10^{11}$ 次乘法；若把乘加算作 2 FLOP，约 276 GFLOP/查询。峰值 180 QPS 需要约 24.9 TFLOP/s 的乘法吞吐（乘加口径约 49.8 TFLOP/s），单台 CPU 服务器撑不住。更致命的是内存带宽：INT8 全量 138.24 GB，按 200 GB/s 有效带宽读一遍约 $138.24/200\approx 0.69$ s；即使切成 8 个分片、每片 17.3 GB，读一遍也要约 86 ms，正好吃光 80 ms 的召回预算，还没算网络与合并。
+
+所以 ANN（approximate nearest neighbor，近似最近邻）不是“省一点”的优化，而是把扫描量从全量降到可接受的比例，同时把损失控制在重排能补回的范围内。
+
+## HNSW：分层图上的贪心下降
+
+HNSW（Hierarchical Navigable Small World，分层可导航小世界）把点组织成多层图：第 0 层包含全部点，越高层越稀疏，像高速公路。查询从最上层入口贪心走到局部最近点，再降到下一层，最后在第 0 层用宽度 efSearch 的候选堆做束搜索。三个参数决定表现：
+
+- **M**：每点每层的邻居数，Cairn 取 32，决定图连通性与内存；
+- **efConstruction**：构建时的候选宽度，取 200，越大图质量越好、构建越慢；
+- **efSearch**：查询时的候选宽度，取 64，越大召回越高，延迟近似线性上升。
+
+内存账：INT8 向量 138.24 GB 加图边约 23.0 GB，再加块 ID 与元数据，约 165 GB/副本；两副本 330 GB，按 64 GB 节点至少 6 台。若按 4 片分片、每片 4,500 万块，单个分片副本约 41 GB，单台 64 GB 节点可承载一个分片副本，两副本共 8 个分片副本；查询要并行扇出到每片并在 80 ms 内合并。
+
+下表是教学设定（4 分片、每片 4,500 万块、INT8、768 维），不是论文数字；延迟随硬件与并发变化，必须实测。单分片 8 并发下的吞吐上限按 $8/\text{P95}$ 估算：
+
+| efSearch | Recall@10（相对精确） | 单分片 P95 | 8 并发上限 QPS | 说明 |
+| ---: | ---: | ---: | ---: | --- |
+| 32 | 0.86 | 14 ms | 571 | 省延迟，漏召回多 |
+| 64 | 0.93 | 24 ms | 333 | Cairn 默认，留 1.8 倍余量 |
+| 128 | 0.96 | 45 ms | 178 | 逼近 180 QPS 红线 |
+| 256 | 0.98 | 80 ms | 100 | 只在重排能救场时使用 |
+
+## IVF 与 PQ：簇、探测与码本
+
+IVF（inverted file，倒排文件）先用 k-means 把向量聚成 nlist 个簇，每个簇是一条倒排表；查询只探测最近的 nprobe 个簇。经验取 $n_{\text{list}}\approx\sqrt{N}$，$\sqrt{1.8\times 10^{8}}\approx 13{,}416$，工程上常用 4096–16384。若 nlist=16384、nprobe=16：
+
+$$\text{scan fraction}=\frac{n_{\text{probe}}}{n_{\text{list}}}=\frac{16}{16384}\approx 0.098\%$$
+
+探测约 $1.8\times 10^{8}\times 0.00098\approx 1.76\times 10^{5}$ 个向量，距离计算约 $1.76\times 10^{5}\times 768=1.35\times 10^{8}$ 次乘法，即 0.14 GFLOP，单机可做。代价是落在未探测簇里的真近邻直接丢掉，nprobe 要向上扫到召回达标；簇大小不均衡时，部分列表特别长，会形成延迟长尾。
+
+PQ（product quantization，乘积量化）把 768 维切成 m 段，Cairn 取 96 段、每段 8 维，每段训练 256 个码字；每个向量只需 96 B 码字加 8 B ID，1.8 亿块约 18.7 GB。查询用 ADC（非对称距离计算）：先算出查询到每个码字的距离表（$96\times 256$ 项），每个候选距离变成 96 次查表求和，比 768 次乘加省得多；代价是码字丢细节，召回通常比 FP32 低几个点，必须用原始向量重排补偿。
+
+DiskANN / Vamana 把图放到 SSD、内存只留 PQ 导航向量，适合单机十亿级，下一页展开。
+
+## 怎么选：一张表与一条评估口径
+
+| 索引 | 内存 | 构建 | 查询延迟 | 过滤 | 适用 |
+| --- | --- | --- | --- | --- | --- |
+| HNSW | 高：向量加图边，约 165 GB/副本 | 慢，efConstruction=200 | 低，十几到几十 ms | 支持过滤中，实现复杂 | 在线低延迟、过滤常见 |
+| IVF-Flat | 向量全量 | k-means，较快 | 受 nprobe 影响 | 可按列表剪枝 | 批量、离线、延迟不敏感 |
+| IVF-PQ | 低：码字约 18.7 GB | 量化器加聚类 | 码字扫描，需重排 | 列表剪枝加过滤回退 | 内存受限、超大语料 |
+| DiskANN | 内存很小，SSD 存图 | 重，图构建与合并 | 由 SSD 随机读决定 | 依赖实现 | 十亿级单机 |
+
+评估时先分清两种“召回”。**ANN 召回**量的是近似质量，以精确 top-k 为真值：
+
+$$R_{\text{ANN}}@k=\frac{|\text{top-}k_{\text{ANN}}\cap\text{top-}k_{\text{exact}}|}{k}$$
+
+它回答“索引有没有找到真正的近邻”。**IR 的 Recall@k** 分母是人工标注的相关块集合，回答“该找到的证据有没有找到”。Cairn 的 Recall@50=0.62 讲的是后者；论文或 ANN-Benchmarks 报告的 0.95 是前者，换语料、换距离函数、换硬件都要重测，不能拿来宣称自己的检索已经等价。
+
+<Compare caption="在线延迟优先还是内存与批量优先">
+<CompareSide title="HNSW">
+图结构与逐层贪心，查询只访问少量节点；延迟低、召回高，过滤可做但更复杂；内存大、构建慢、删除难。
+</CompareSide>
+<CompareSide title="IVF（含 PQ）">
+簇倒排加粗量化，内存可控、构建与批量查询友好；召回对 nprobe 敏感，簇边界有长尾，过滤要配合列表剪枝或回退。
+</CompareSide>
+</Compare>
+
+<Warning title="三个常见误区">
+1. **把论文召回当自己的。** 固定数据集上的 0.95 不代表你的语料；维度、距离函数与数据分布一变，召回就得重扫参数。
+2. **调大 efSearch 却不重测延迟。** 召回每涨 2–3 个点，P95 可能从 24 ms 涨到 45 ms，正好撞上 180 QPS 的容量红线。
+3. **忽略删除与更新。** HNSW 删除只置标记，高频更新让图稀疏、连通性变差，召回悄然下滑；要配合定期重建与对账。
+</Warning>
+
+## 边界与演进
+
+选型没有“最强”，只有约束下的折中：内存够、延迟紧、过滤常见就选 HNSW；内存受限或批量离线就选 IVF 与 PQ；单机十亿级才考虑 DiskANN 这类磁盘图。过滤条件会把图遍历的可用邻居剪空，低选择性时不能直接把过滤塞进 HNSW，这属于下一站的问题；而内存不足时，压缩与分层是另一条路。
+
+<Reflection>
+1. 把 efSearch 从 64 提到 128，Recall@10 涨 3 个点、P95 从 24 ms 到 45 ms，8 并发下的 QPS 上限是多少？还满足 180 QPS 吗？
+2. 为什么“相对精确近邻的召回”和“相对标注的 Recall@k”不能互相替代？各适合回答什么问题？
+3. 只有 20 万块的新租户还需要 HNSW 吗？精确扫描一次要多少字节与多少毫秒？
+
+</Reflection>
+
+<Exercise title="给 HNSW 做一次参数与容量账" level="中级" time="45 分钟">
+假设语料是 5,000 万块、768 维 INT8：
+1. 计算向量内存、M=32 的图边内存（按单向与双向各算一次）与单副本总量，决定需要几台 64 GB 节点；
+2. 选 3 个 efSearch 值，假设对应的 P95 为 15、25、50 ms，用 Little 定律估算 8 并发下的 QPS 上限；
+3. 抽出 500 条查询，用暴力精确 top-10 作为真值，实测每个 efSearch 的 $R_{\text{ANN}}@10$ 与 P95；
+4. 画出召回-延迟曲线，说明你会选哪个工作点、为什么。
+</Exercise>
+
+<FurtherReading>
+- [图索引与 HNSW](topic:app.rag.ann.graph)：分层图、参数与构建。
+- [召回、延迟、内存与基准](topic:app.rag.ann.tradeoff)：ANN 评估口径与选型。
+- [倒排文件与乘积量化](topic:app.rag.ann.ivf)：IVF、PQ 与 ADC。
+- [HNSW: Efficient and Robust Approximate Nearest Neighbor Search](https://arxiv.org/abs/1603.09320)
+- [ANN-Benchmarks: A Benchmarking Tool for Approximate Nearest Neighbor Algorithms](https://arxiv.org/abs/1807.05614)
+</FurtherReading>

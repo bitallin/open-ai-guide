@@ -1,0 +1,157 @@
+---
+title: 工程实现：从零搭一条 Cairn 索引管线
+summary: 把解析、分块、增强、嵌入、索引与版本串成可复现管线：输入快照、幂等作业、质量门禁、回滚与成本台账缺一不可。
+updated: 2026-12-31
+atoms:
+  - app.rag.index
+  - app.rag.ann
+  - app.rag.production.lifecycle
+  - app.rag.index.metadata
+outcomes:
+  - 画出从文档快照到可查询索引的管线与幂等边界
+  - 为每个阶段定义质量指标、失败重试与成本台账
+  - 设计索引版本、影子查询与回滚流程
+---
+
+<Insight>
+可运营的索引管线不是一次性的批处理，而是一台可重放的机器：同一份输入快照、同一组版本号，不论重跑多少次都应产出同一批块与向量；发布只改一个别名指针。做不到重放与回滚的“全量重跑”，既证明不了质量，也不敢在高峰期修 bug。
+</Insight>
+
+## 一条管线，八个阶段
+
+Cairn 的索引管线从不可变的文档快照出发，到别名发布结束。每个阶段都有自己的产物契约——下游只依赖契约字段，不依赖上一阶段的内部实现。
+
+```mermaid
+flowchart LR
+  A["连接器 / 文档快照<br/>doc_id + doc_version + checksum"] --> B["解析<br/>版面、OCR、表格"]
+  B --> C["规范化<br/>编码、去噪、语言检测"]
+  C --> D["分块 + 上下文增强<br/>chunker_version"]
+  D --> E["批量嵌入<br/>GPU, embedding_model_version"]
+  E --> F["写索引<br/>倒排 / 向量 / 正排"]
+  F --> G["一致性校验<br/>抽样回查 + Golden 集"]
+  G --> H["索引别名发布<br/>alias → index-vN"]
+```
+
+| 阶段 | 产物 | 质量门禁（示例） | 失败与重试 |
+| --- | --- | --- | --- |
+| 连接器 / 快照 | doc_id、doc_version、校验和 | 快照覆盖率、缺失清单 | 幂等重拉、按源分区补采 |
+| 解析 | 版面、文本、表格、页码锚点 | 解析成功率、空页率、乱码率 | 单文档重试 3 次后进死信 |
+| 规范化 | 统一编码、去重、语言标签 | 重复率、语言识别置信度 | 可重放，不产生新 ID |
+| 分块 + 上下文增强 | 约 320 token 的块与元数据 | 空块率、重复块率、token 分布 | 固定参数，纯函数输出 |
+| 批量嵌入 | 768 维、L2 归一化向量 | 维度、NaN、范数区间 | 批次级重试与断点续跑 |
+| 写索引 | 倒排、向量、正排与过滤字段 | 三套索引条数一致 | 按块指纹幂等 upsert |
+| 一致性校验 | 校验报告与指标 | 抽样回查原文、Golden 回归 | 不通过不发布 |
+| 别名发布 | alias → index-vN | 影子查询差异达标 | 切回旧别名即回滚 |
+
+## 幂等边界：四个版本号决定一个块是谁
+
+块指纹（chunk fingerprint）是整条管线的幂等边界：
+$$ \text{fp} = H(\text{doc\_id},\ \text{doc\_version},\ \text{chunker\_version},\ \text{embedding\_model\_version},\ \text{ordinal},\ \text{text}) $$
+doc_id 标识文档，doc_version 在内容变化时递增；chunker_version 在分块规则或增强模板改变时递增；embedding_model_version 在换模型、换维度、换归一化方式时递增；ordinal 区分同一文档内的多个块，text 进入哈希以保证“同一块文本只对应一个指纹”。这四个版本号任缺一个，都会出现“改了却查不到”或“没改却全量重建”：
+
+- 只带 doc_id：文档更新后旧块仍在，新旧混用；
+- 缺 chunker_version：换分块策略后无法判断哪些块是旧规则产出的，只能全量重跑；
+- 缺 embedding_model_version：新旧模型的向量混在同一个索引里，距离不可比；
+- 缺 ordinal：同文本重复块互相覆盖，块数对不上。
+
+相同的输入、版本号与文本必然得到相同指纹，因此重复执行、失败重放与并发重试都只是对同一主键的 upsert。解析器或嵌入模型换版时，也不原地改旧行，而是产出新版本索引，走别名切换。
+
+```python
+import hashlib
+import math
+
+
+def chunk_fingerprint(doc_id, doc_version, chunker_version,
+                      model_version, ordinal, text) -> str:
+    payload = "\x1f".join([
+        doc_id, str(doc_version), chunker_version,
+        model_version, str(ordinal), text,
+    ])
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:32]
+
+
+def embed_chunks(chunks, embed_fn, batch_size=256):
+    """批量嵌入骨架：同一版本输入重跑得到相同 chunk_id；
+    向量做 L2 归一化，内积即余弦相似度。"""
+    for start in range(0, len(chunks), batch_size):
+        batch = chunks[start:start + batch_size]
+        vectors = embed_fn([c["text"] for c in batch])
+        for c, vec in zip(batch, vectors):
+            norm = math.sqrt(sum(x * x for x in vec)) or 1.0
+            yield {
+                "chunk_id": chunk_fingerprint(
+                    c["doc_id"], c["doc_version"], c["chunker_version"],
+                    c["model_version"], c["ordinal"], c["text"]),
+                "doc_id": c["doc_id"],
+                "doc_version": c["doc_version"],
+                "vector": [x / norm for x in vec],
+            }
+```
+
+注意浮点本身不是幂等边界：同一文本在不同批次大小、不同 GPU 下嵌入可能有 $10^{-6}$ 级差异。CI 里的重跑一致性应该比对块 ID 与元数据，向量只比对容差，而不是期待逐位相等。
+
+## 吞吐与成本：把 GPU 时间算成排期
+
+给定块数 $N$、单卡吞吐 $P$ 与卡数 $g$，嵌入耗时就是：
+$$ T = \frac{N}{P \times g} $$
+按单卡 2,000 块/s 的设定，各档工作量的时长如下（均取理想值，实际排期还要乘批处理利用率、重试与写索引开销）：
+
+| 工作 | 块数 | 单卡 2,000 块/s | 4 卡 |
+| --- | ---: | ---: | ---: |
+| 每百万块 | 1,000,000 | 500 秒 ≈ 8.3 分钟 | 125 秒 ≈ 2.1 分钟 |
+| 全量 | 180,000,000 | 90,000 秒 = 25 小时 | 22,500 秒 ≈ 6.25 小时 |
+| 每日增量 | 800,000 | 400 秒 ≈ 6.7 分钟 | 100 秒 ≈ 1.7 分钟 |
+
+排期要把理想值乘以约 1.3 的安全系数：全量 6.25 小时就按 8 小时窗口准备，且不要和高峰查询共享同一批 GPU。成本台账按阶段记，而不是只记一个总数：
+
+- **嵌入**：全量 $180\text{M} \times 320 = 57.6\text{B}$ token；按 $0.02$ 美元/百万 token 的教学设定约 $1{,}152$ 美元，自建 GPU 则换记账为卡·秒。
+- **写索引**：写入字节数、段合并 IO；合并的写放大要单列。
+- **存储**：INT8 原始向量 138.24 GB（单副本），两副本 276.5 GB，HNSW 图边每副本约 23 GB。
+- **失败与重试**：把 15% 的重跑预算计入单位块成本，而不是当成“免费重试”。
+
+## 质量门禁与发布：只测“建完”是不够的
+
+四类门禁按顺序执行，任何一类不过就停在当时的版本，不碰线上别名：
+
+1. **数据门禁**：解析成功率、空块率、重复块率；对 200 篇文档抽样回查原文，确认页码锚点与文本对得上。
+2. **向量门禁**：维度等于 768、无 NaN、L2 范数落在 $[0.99, 1.01]$；随机抽 100 个块做近邻回查，看邻居是否语义相近。
+3. **检索回归**：在 Cairn-Eval 的 1,200 条黄金查询上跑 nDCG@10、Recall@100、零结果率与 P95，任何一项比基线低超过 0.01 就拦下。
+4. **影子查询**：把 5% 线上查询同时发给新旧索引，比较 top-10 重合率与重排后差异；差异需要人工抽样解释，不能只看均值。
+
+<Compare caption="发布方式：原地覆盖还是版本切换">
+<CompareSide title="原地重建 / 覆盖同一索引">
+实现简单；但构建期间的索引是半成品，评测对象与线上对象不一致，失败后没有可回退的完整版本。
+</CompareSide>
+<CompareSide title="不可变版本 + 别名切换">
+新版本独立构建，影子查询与 Golden 回归通过后原子切别名；旧版本保留用于回滚；代价是多一份存储与一个双写窗口。
+</CompareSide>
+</Compare>
+
+<Warning title="三条让管线失控的捷径">
+1. **管线不能重放、产物没有版本字段。** 修一个分块 bug 只能全量重跑，新旧差异也无法逐项归因。
+2. **全量重跑不设预算。** 180M 块全量嵌入约 57.6B token、4 卡约 6 小时；没有预算与窗口的“顺手重跑”会直接撞上查询高峰。
+3. **只测“建完”不测“查得对”。** 解析成功率 99% 也可能把表格切碎、把多语言混成一种；只有检索回归与抽样回查能抓到这类问题。
+</Warning>
+
+管线让向量在给定模型版本下可复现，但向量有没有真的把相关性学进去，是第 4 篇要回答的问题。下一篇进入[双塔编码与对比学习](/guides/rag-search-engineer/bi-encoder-and-contrastive-learning/)：$s(q,d)=E_q(q)^\top E_d(d)$ 是如何被训练出来的。
+
+<Reflection>
+1. 如果块指纹只包含 doc_id 与 doc_version，而漏掉 chunker_version，换分块策略后会出现哪些现象？你会查哪两个指标定位？
+2. 全量嵌入为什么要在排期里保留约 30% 余量？典型消耗来自哪三处，各自能否用批处理或重试策略抵消？
+3. 影子查询显示 top-10 重合率只有 62%，但 Golden 集 nDCG@10 提升了 0.03；你会放行、回滚还是继续查？需要补哪项证据？
+</Reflection>
+
+<Exercise title="用 20 篇文档搭一条最小管线" level="中级" time="60 分钟">
+准备 20 篇 PDF 或网页文档：
+1. 生成带 doc_id、doc_version、校验和的快照清单，对同一批文档解析、分块、嵌入两遍，比较两次的 chunk_id 集合是否一致；
+2. 故意修改分块参数并提升 chunker_version，确认旧块不会被新块静默覆盖；
+3. 写出每个阶段的质量门禁与失败重试策略，并注入一次解析失败验证死信队列；
+4. 按单卡 2,000 块/s 估算 1.8 亿块的全量时间、token 成本与 4 卡排期，写出成本台账的字段。
+</Exercise>
+
+<FurtherReading>
+- [文档解析、分块与索引](topic:app.rag.index)：解析、分块策略与元数据。
+- [向量索引与近似最近邻](topic:app.rag.ann)：HNSW 构建、内存与参数。
+- [Docling: An Efficient Open-Source Toolkit for AI-driven Document Conversion](https://arxiv.org/abs/2408.09869)：版面解析与文档转换。
+- [Introducing Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval)：分块前的上下文增强实践。
+</FurtherReading>

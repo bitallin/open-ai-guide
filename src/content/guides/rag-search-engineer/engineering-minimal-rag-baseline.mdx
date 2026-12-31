@@ -1,0 +1,139 @@
+---
+title: 工程实现：从 v0 朴素 RAG 到可评测的 v1 基线
+summary: 把前面各篇的部件装成一条最小可运行、可评测、可回滚的链路：先用 5,000 篇文档的切片跑通 v0，再依次加混合召回、重排、引用与评测门禁，最后用数字决定是否扩到全量。
+updated: 2026-12-31
+atoms:
+  - app.rag.arch.naive
+  - app.rag.arch.advanced
+  - app.rag.eval
+  - app.rag.ir.bm25
+  - app.rag.rerank.pipeline
+outcomes:
+  - 搭出一条最小可运行的 RAG 基线并写出接口与版本
+  - 用同一评测集证明从 v0 到 v1 的每一项增益
+  - 把延迟预算、引用校验与回滚写进实现
+---
+
+<Insight>
+工程实现的第一步不是“上框架”，而是**把一条可复现的最小链路跑通，并让每个改动都能在同一评测集上算出差值**。用 5,000 篇文档的小切片把 v0（BM25 + 固定块 + 拼接 + 生成）与 v1（混合召回 + 重排 + 引用）做成两条只差一个变量的配置，你就能在一天内回答“哪一项带来了多少收益、付出了多少延迟”，再决定是否推到 1,200 万文档。
+</Insight>
+
+## 先把接口定死
+
+最小链路需要五个模块、四类数据对象。接口定死之后，后面换实现才可比较：
+
+| 模块 | 输入 → 输出 | 最小实现 | 版本字段 |
+| --- | --- | --- | --- |
+| 索引器 | 文档 → 块（文本、元数据） | 固定 512 token 滑动窗口 | chunker_v |
+| 检索器 | 查询、块库 → 候选列表 | BM25（v0）/ BM25+HNSW（v1） | index_v、model_v |
+| 合并器 | 多路候选 → 排序候选 | 单路 / RRF（k=60） | fusion_v |
+| 重排器 | 查询、候选 → 分数 | 无 / Osprey cross-encoder | reranker_v |
+| 生成与校验 | 证据集 → 答案 + 引用 | 提示 + 引用编号；可选声明校验 | prompt_v、llm_v |
+
+数据对象只有四类：`Doc`（doc_id、版本、ACL、生效日期）、`Chunk`（chunk_id、doc_id、文本、页码、section）、`Candidate`（chunk_id、各路排名、融合分、重排分）、`Trace`（查询、候选、证据、答案、各段耗时、版本）。**Trace 不是日志附属品**，而是评测与归因的原料；没有它，后面的每一步都只能靠感觉。
+
+## v0：先跑通，再谈优化
+
+v0 的配置就是 Cairn 的起点：BM25 取 top-4、拼接进 8K 窗口、Ibis-8B 带引用指令生成。它在 5,000 篇文档切片（约 8 万块、240 条查询）上的数字应当先被复现出来：Recall@50 0.62、nDCG@10 0.41、忠实性 0.78、检索 P95 180 ms。若复现不出，先查三件事：分块版本、分词器与归一化是否一致、评测查询是否漏标。
+
+下面是一个最小评测骨架，它把“跑系统”和“算指标”分开：
+
+```python
+def evaluate(queries, retriever, reranker=None, k=10):
+    rows = []
+    for q in queries:
+        cands = retriever.search(q.text, top_k=100)          # 记录 index_v / model_v
+        if reranker:
+            cands = reranker.rerank(q.text, cands[:50])      # 记录 reranker_v
+        rows.append({"qid": q.id, "top": [c.chunk_id for c in cands[:k]],
+                     "slice": q.slice, "qtype": q.qtype})
+    return rows
+
+def ndcg_at(rows, qrels, k=10):
+    import math
+    total = 0.0
+    for r in rows:
+        gains = [qrels.get((r["qid"], cid), 0) for cid in r["top"][:k]]
+        dcg = sum((2**g - 1) / math.log2(i + 2) for i, g in enumerate(gains))
+        ideal = sorted([g for (qid, _), g in qrels.items() if qid == r["qid"]], reverse=True)[:k]
+        idcg = sum((2**g - 1) / math.log2(i + 2) for i, g in enumerate(ideal))
+        total += (dcg / idcg) if idcg else 0.0
+    return total / len(rows)
+```
+
+这段代码故意写得很朴素：它没有 ANN、没有重排，但它固定了评测的口径与版本记录。**先让评测可信，再让系统变好**。
+
+## v1：每次只加一个变量
+
+| 步骤 | 改动 | 预期收益（教学设定） | 代价 | 判据 |
+| --- | --- | --- | --- | --- |
+| v0 | BM25 + top-4 | 基线 | 180 ms | — |
+| v1a | 加稠密路 + RRF | Recall@100 0.62→0.83 | +80 ms 召回 | 切片不降 |
+| v1b | 加 Osprey 重排 top-50 | nDCG@10 0.47→0.52 | +120 ms | 延迟 ≤600 ms |
+| v1c | 证据编号 + 引用 + 校验 | 引用精确率 0→0.82 | +20 ms | 抽检 100 条 |
+
+注意 v1a 与 v1b 的顺序：先加召回再加重排，因为重排只能从候选里选；如果把两步一起改，nDCG 涨了就说不清是谁的贡献。真正的 v1 组合起来是 420 ms 与 0.52，这个数字会在第 5 篇的级联预算里继续被讨论。
+
+一个最小 RRF 实现：
+
+```python
+def rrf(ranked_lists, k=60, top_n=100):
+    scores = {}
+    for lst in ranked_lists:
+        for rank, cid in enumerate(lst, start=1):
+            scores[cid] = scores.get(cid, 0.0) + 1.0 / (k + rank)
+    return [cid for cid, _ in sorted(scores.items(), key=lambda x: -x[1])[:top_n]]
+```
+
+## 延迟、引用与回滚必须同时写进实现
+
+在 5,000 篇切片的机器上做压测，记录每段的 P50/P95（查询理解 30、embedding 20、召回 80、融合 5、重排 120、组装 20 ms 是预算，不是实测）。若重排阶段超时，降级为融合分并记录 `degraded=true`；若生成超时，返回证据列表而不是空错误。
+
+引用要能回链：每个证据带 `citation_id`、`doc_id`、`page`、`version`、`effective_date`，答案的引用必须能在证据集中找到且版本一致。回滚要一键：索引别名、重排模型、提示模板各有一个版本号，评测失败就切回上一版。这三件事在 v0 就应存在，而不是等到生产再补。
+
+<Compare caption="直接上框架 vs 先手写最小链路">
+<CompareSide title="先手写最小链路（推荐）">
+几十行检索、融合与评测代码，每个模块可替换、可计数、可回滚；两天内能跑出 v0 与 v1a 的差值。学到的不是框架 API，而是每个数字从哪来。
+</CompareSide>
+<CompareSide title="直接上框架">
+上手快，但索引、分块、融合、重排、提示的默认值都被藏在配置里；评测出了差值也难归因，切片实验往往变成改配置猜原因。
+</CompareSide>
+</Compare>
+
+<Warning title="最小实现里最常见的五个坑">
+1. **评测与索引不同版本。** 重跑评测前先核对 chunker_v、index_v 与查询集哈希；版本不一致的分数没有意义。
+2. **小切片上跑出大收益就扩全量。** 5,000 篇切片不能代表 1,200 万文档的分布；按切片抽样再扩。
+3. **评测里没有无答案查询。** 只测有答案会让系统学会硬答；v0 起就加入无答案样本。
+4. **引用没有校验。** 只让模型“写 [n]”，不检查 [n] 是否支持声明，v1c 就没有真正完成。
+5. **延迟只在平均上达标。** 记录 P95 与降级率，否则上线后尾部先崩。
+</Warning>
+
+## 什么时候扩到全量
+
+扩量前检查五件事：切片评测的每个查询类型都达标；P95 延迟在目标机器上复现；成本按成功答案计算在预算内；权限与删除传播在切片上验证过；回归集与 trace 已接入 CI。五件都满足，才把 5,000 篇扩到 1,200 万篇，并把索引重跑时间与回滚方案写进变更卡。
+
+扩量本身也要按账来：5,000 篇约 8 万块，向量索引不足 0.1 GB；扩到 1.8 亿块是 225 倍的块数，内存、重建时间与查询扇出都按这个倍数重算，而不是“先扩了再说”。如果切片上的增益在配对检验下小于 0.01 nDCG 且置信区间跨零，正确的决定是**不扩**，把预算花在更大的改进上。
+
+下一篇回到架构：用这套最小实现作参照，理解 Naive、Advanced、Modular 与 Adaptive RAG 分别在什么时候值得增加模块。
+
+<Reflection>
+1. 你的最小实现里，哪一段最不确定？你打算用哪条 trace 字段与哪个切片来验证它？
+2. 如果 v1a 让 Recall 涨了但 nDCG 没涨，你会先查重排还是融合？为什么？
+3. 扩到全量前，五个检查里你最可能漏掉哪一个？把它写成一条门禁。
+</Reflection>
+
+<Exercise title="在 5,000 篇切片上复现 v0→v1" level="高级" time="3 小时">
+1. 准备 5,000 篇文档与 100–200 条带四级相关性的查询（可用公开数据集或自造）；
+2. 实现 v0 与 v1a/v1b 三个配置，固定索引与评测版本；
+3. 记录 Recall@50/100、nDCG@10、P95 延迟与降级率；
+4. 用配对 bootstrap 报告 v1b−v0 的 nDCG 差值与 95% 置信区间；
+5. 写出扩到全量的五项检查与回滚步骤。
+</Exercise>
+
+<FurtherReading>
+- [RAG 架构演进](topic:app.rag.arch)：Naive 到 Advanced 的部件。
+- [检索与 RAG 评估](topic:app.rag.eval)：评测口径与门禁。
+- [多阶段排序与重排管线](topic:app.rag.rerank.pipeline)：级联与延迟预算。
+- [Introduction to Information Retrieval](https://nlp.stanford.edu/IR-book/)
+- [RAGAS: Automated Evaluation of Retrieval Augmented Generation](https://arxiv.org/abs/2309.15217)
+</FurtherReading>

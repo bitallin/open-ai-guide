@@ -1,0 +1,1927 @@
+[
+ {
+  "part": "start",
+  "partTitle": "入门 · 岗位认知",
+  "chapter": "orientation",
+  "chapterTitle": "认识这个岗位",
+  "slug": "what-is-rag-search-engineer",
+  "title": "什么是 RAG 与搜索算法工程师",
+  "summary": "RAG 与搜索算法工程师把查询、语料、索引、排序与生成连成可度量、可核验的证据链，对“在正确时刻把正确证据交给用户或模型”负责。",
+  "atoms": [
+   "app.rag.production",
+   "app.rag.arch",
+   "app.rag.eval",
+   "app.rag.ir"
+  ],
+  "outcomes": [
+   "说清 RAG 与搜索算法工程师的职责、交付物与相邻角色边界",
+   "用“查询—证据—答案”链路定位一个搜索或 RAG 质量问题",
+   "区分该由检索、生成、平台还是产品决策的问题"
+  ],
+  "brief": "以 Cairn 平台 v0→v1 的小故事开篇：用户搜“Acme X-200 泵密封圈更换扭矩”，BM25 返回了同名旧型号手册，Ibis-8B 据此答错。引出岗位定义：在给定语料、查询分布、权限与延迟/成本约束下，设计并运营从内容理解、索引、召回、查询理解、排序重排到证据组装与核验的链路。给出五类可检验产出（相关性规范与评测集、索引与召回方案、排序与查询策略、RAG 证据与引用协议、容量/成本/治理证据）。用表格划清与模型/后训练、数据工程、推理优化/AI Infra、平台/SRE、安全合规、多模态/文档智能、产品/Agent 团队的边界。说明交付物的证据链：指标—切片—trace—实验—门禁。强调岗位不是“会调向量库”或“会写提示词”。结尾自然引出下一篇“一天的工作”。"
+ },
+ {
+  "part": "start",
+  "partTitle": "入门 · 岗位认知",
+  "chapter": "orientation",
+  "chapterTitle": "认识这个岗位",
+  "slug": "a-day-in-rag-search",
+  "title": "RAG 与搜索算法工程师的一天",
+  "summary": "沿着 Cairn 一次“零结果激增 + 答错引用”的线上事件，看工程师如何从查询切片与 trace 追到分析链、索引、召回、重排与证据组装，并把处置沉淀为门禁。",
+  "atoms": [
+   "app.rag.eval",
+   "app.rag.production",
+   "app.rag.hybrid",
+   "app.rag.grounded"
+  ],
+  "outcomes": [
+   "描述搜索/RAG 工程师典型的排查、实验、上线与复盘循环",
+   "区分查询理解、召回、排序、证据组装与生成五类症状",
+   "把一个线上现象转成可证伪假设、最小实验与可回滚变更"
+  ],
+  "brief": "写具体的一天：09:00 看板发现 Acme 租户带型号查询零结果率从 2.4% 升到 9.1%；先核口径与分桶（型号/缩写/繁简），定位昨晚词典升级把连字符归一化改坏；上午修补并做影子回归。14:00 评审 Skyline 的引用精确率下降，trace 显示重排把两个近似条款的旧版本排到前面。16:00 设计分层评测集补充；18:00 灰度发布与回滚阀门。每段给出用到的指标与证据：查询切片、Recall@50、nDCG@10、零结果率、引用精确率、trace 时间分解、索引版本。写清与上下游协作的交接点。结尾给“值班问题清单”五问。"
+ },
+ {
+  "part": "start",
+  "partTitle": "入门 · 岗位认知",
+  "chapter": "evolution-map",
+  "chapterTitle": "演进、原理与阅读地图",
+  "slug": "rag-search-history",
+  "title": "从词项到 Agentic 搜索：六次重心迁移",
+  "summary": "搜索与 RAG 经历了词项检索、学习排序与点击去偏、稠密检索与 RAG 诞生、混合重排与细粒度评估、Agentic 多跳、生成式检索与平台治理六次迁移，每次跃迁都由上一阶段暴露的瓶颈推动。",
+  "atoms": [
+   "app.rag.ir",
+   "app.rag.dense",
+   "app.rag.hybrid",
+   "app.rag.arch",
+   "app.rag.agentic",
+   "app.rag.production"
+  ],
+  "outcomes": [
+   "按时间线讲清六次迁移各自解决了什么瓶颈",
+   "说明 BM25、稠密检索、重排、Agentic 检索为何长期并存而非替代",
+   "用“瓶颈—突破—新瓶颈”框架判断一项新技术的成熟度"
+  ],
+  "brief": "用一条时间线（可配 Mermaid）组织六次迁移：E1 词项检索与 TREC 评测（BM25、倒排、池化判断）；E2 学习排序、点击模型与去偏（从特征工程到反馈学习）；E3 稠密检索、后期交互与 RAG 诞生（DPR、ColBERT、REALM、RAG 2020、BEIR 暴露零样本泛化问题）；E4 混合/重排、RAG 工程化与细粒度评估（RRF、cross-encoder、RAGAS/RAGChecker、上下文检索）；E5 Agentic 搜索与多跳证据（Self-RAG、CRAG、IRCoT、Search-R1）；E6 生成式检索/排序、Planner、记忆与平台治理（语义 ID、约束解码、企业权限平台）。指出四条并行路线：表示、排序与反馈、证据链、评估与基础设施。强调不是替代史而是互补史：2026 年 BM25 仍在大规模 RAG 中具竞争力（标注预印本）。结尾给“如何读演进：看它解决的瓶颈、留下的成本、失效条件”。"
+ },
+ {
+  "part": "start",
+  "partTitle": "入门 · 岗位认知",
+  "chapter": "evolution-map",
+  "chapterTitle": "演进、原理与阅读地图",
+  "slug": "rag-search-first-principles",
+  "title": "第一性原理：查询、证据与成本三本账",
+  "summary": "任何搜索或 RAG 问题都可还原为三本账：相关性账（查得到）、证据账（用得上、说得有据）、成本与延迟账（划得来）；先写可计算对象，再谈框架与模型。",
+  "atoms": [
+   "app.rag.arch",
+   "app.rag.eval",
+   "app.rag.production",
+   "ev.eval.rag",
+   "app.rag.grounded"
+  ],
+  "outcomes": [
+   "把任意检索/RAG 提案写成相关性、证据与成本三本账",
+   "用成功答案概率分解定位瓶颈在召回、使用还是归因",
+   "用“瓶颈—改动—收益条件—失效条件”四段式表达方案"
+  ],
+  "brief": "开篇把用户任务写成链路：需求 → 查询 → 候选 → 证据 → 答案（或排序结果）。给出三本账表：相关性账（查询类型、相关性等级、Recall@k/nDCG/MRR、标签与切片）；证据账（上下文预算、证据覆盖、引用精确率/覆盖率、拒答校准）；成本与延迟账（各阶段 P95、QPS、token、单位成功答案成本）。写出两个公式：P(correct) ≤ P(relevant retrieved) × P(used|retrieved) × P(grounded|used)；$C_{\text{success}} = C_{\text{query}}/P(\text{success})$。用 Cairn v0→v2 数字做算例：Recall@50 0.62→0.83、nDCG@10 0.41→0.56、P95 180→560 ms、成本变化，说明每本账的收益与代价。给三类差距：物理/信息下界（语料没有答案、查询歧义）、实现损耗（分块、融合、上下文顺序）、口径问题（指标定义与切片）。强调可证伪假设与停止规则。Warning：只优化一个总分、只报平均值、把检索指标当生成收益、忽略权限与无答案。结尾引出阅读地图。"
+ },
+ {
+  "part": "start",
+  "partTitle": "入门 · 岗位认知",
+  "chapter": "evolution-map",
+  "chapterTitle": "演进、原理与阅读地图",
+  "slug": "how-to-read-this-book",
+  "title": "如何阅读这本书：课程地图与实践路径",
+  "summary": "全书十篇按“岗位认知→检索语言→索引工程→表示召回→排序→RAG证据→结构化多模态Agentic→评估→平台治理→前沿面试”递进，顺着目录即可完成从入门到专家的闭环。",
+  "atoms": [
+   "app.rag.arch",
+   "app.rag.eval",
+   "app.rag.production"
+  ],
+  "outcomes": [
+   "说清十篇的先后依赖与每篇的核心产出",
+   "根据自身背景选择零基础、搜索算法或 RAG 应用工程的阅读路线",
+   "用贯穿案例、练习与综合挑战建立可验证的学习闭环"
+  ],
+  "brief": "给出全书十篇地图表（篇、章、页数、读完后能做什么、先修），正文 94 页。说明先修链：第 2 篇是共同语言；第 3–5 篇是检索侧核心；第 6–7 篇把检索接到生成与复杂检索；第 8–9 篇解决证明与运营；第 10 篇收束为判断、面试与挑战。使用 <Figure src=\"/guides/rag-search-map.svg\"> 引用课程地图（必须写此 Figure 组件）。给三条阅读路线及页数/周数：零基础按序 94 页约 9 周；搜索算法转 RAG 重点 4–8 篇（约 47 页）；RAG 应用/Agent 工程师转检索重点 2–5、8–9 篇。说明每页结构（Insight、算例、Warning/Compare、Reflection、Exercise、FurtherReading）和贯穿案例 Cairn 的数字锚点。给三类可复现小实验：手算（BM25/nDCG/容量）、微基准（HNSW efSearch 的召回-延迟曲线）、trace 模拟（查询流与级联预算），并给一段 Python 小代码算向量索引内存（180M × 768 × 1 B 等）。Tip：先读 Exercise 再读正文。结尾引出第 2 篇。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 检索语言与评估",
+  "chapter": "retrieval-theory",
+  "chapterTitle": "检索任务与相关性",
+  "slug": "relevance-and-retrieval-tasks",
+  "title": "检索任务与相关性：把模糊需求写成可判定问题",
+  "summary": "检索不是“找相似文本”，而是给定查询、语料、用户与权限，按明确定义的相关性把信息需求映射为可排序候选；相关性规范决定了标注、指标与后续所有优化。",
+  "atoms": [
+   "app.rag.ir",
+   "fnd.nlp.tasks",
+   "app.rag.eval"
+  ],
+  "outcomes": [
+   "把业务信息需求写成查询类型、语料边界与四级相关性规范",
+   "区分检索相关性、答案正确性与下游任务效用",
+   "为无答案、时效与权限边界设计可标注的规则与样例"
+  ],
+  "brief": "从 Cairn 的“Acme X-200 扭矩”查询开始：同一句话，在导航、事实、比较多跳、探索、无答案五类场景里，“相关”的含义不同。形式化：给定语料 $D$、查询 $q$、用户上下文 $u$，检索返回排序列表 $\\pi$，目标是使某个效用 $U(q,D,\\pi,u)$ 最大。定义相关性的四个维度：主题匹配、任务可完成性、时效性、权限可用性。给出相关性等级表（3 完全 / 2 部分 / 1 相关 / 0 不相关，另设“无答案”）与判定检查清单。区分检索相关性（证据是否相关）与答案正确性/效用（生成后是否答对）；用 eRAG 论文观点说明二者相关但不一致（需下游评估）。给无答案查询、歧义查询、版本冲突查询的边界样例（至少 6 例）。<Warning> 关键词重合不等于相关性；把过期文档标成相关会污染评测。结尾引向倒排索引与 BM25。<FurtherReading> 链接 app.rag.ir、fnd.nlp.tasks、TREC、eRAG 论文。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 检索语言与评估",
+  "chapter": "retrieval-theory",
+  "chapterTitle": "检索任务与相关性",
+  "slug": "inverted-index-and-boolean-retrieval",
+  "title": "倒排索引与词项检索：为什么先有“查得到”",
+  "summary": "倒排索引把文档变成“词项→倒排记录表”，用词典、词频与位置换取亚线性查询；布尔与短语查询保证精确匹配，但表达能力依赖分词、归一化与位置信息。",
+  "atoms": [
+   "app.rag.ir.foundations",
+   "app.rag.ir",
+   "fnd.eng.algorithms.data-structures"
+  ],
+  "outcomes": [
+   "画出倒排索引的词典、倒排表与位置信息结构",
+   "解释分词、归一化、停用词与词干如何改变召回与精确率",
+   "估算倒排表大小与短语查询的代价"
+  ],
+  "brief": "用 Cairn 1,200 万文档、10 亿词项实例的规模说明。定义词典（term dictionary）、倒排表（posting list: docID, tf, positions）。讲布尔检索：AND/OR/NOT 与跳跃表/交集算法（按 docID 升序用双指针或跳步，复杂度与最短表长度相关）。短语查询用位置信息做邻近匹配；邻近度与字段加权。算例：一个高频词 df=200 万，posting list 用 delta 编码 + varint 约 1–2 B/docID → 几 MB；查询“X-200 密封圈”先取 df 最小的词。中文：分词器（jieba、BPE、字符 n-gram）对“密封圈/密封 圈”的差异；大小写、全半角、繁简归一化；用 stats 算召回影响。比较倒排与正排/向量的分工（表格）。<Warning> 停用词与激进词干在型号、缩写、否定词上会造成漏召回；位置信息缺失无法做短语/邻近。Mermaid 可画倒排构建流程。结尾引向 BM25 打分。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 检索语言与评估",
+  "chapter": "retrieval-theory",
+  "chapterTitle": "检索任务与相关性",
+  "slug": "bm25-and-probabilistic-ranking",
+  "title": "BM25 与概率排序：词频饱和、长度归一与 IDF",
+  "summary": "BM25 从概率相关性模型出发，用词频饱和与文档长度归一化把“词项匹配”变成可比较的分数；k1、b 与 IDF 变体决定它对长文档、重复词和罕见词的敏感度。",
+  "atoms": [
+   "app.rag.ir.bm25",
+   "app.rag.ir",
+   "fnd.math.information"
+  ],
+  "outcomes": [
+   "写出 BM25 公式并解释 k1、b、IDF 每一项的直觉与量级",
+   "在小语料上手算排序并分析参数变化",
+   "说明 BM25 何时仍是强基线、何时会失效"
+  ],
+  "brief": "从概率相关性框架（Robertson & Zaragoza）讲起：查询似然与文档先验的比值经二元独立模型近似导出 BM25。写公式与 IDF 变体：$\\log\frac{N-df+0.5}{df+0.5}$ 可能为负，Lucene 用 $\\log(1+\frac{N-df+0.5}{df+0.5})$；$k_1\\in[1.2,2.0]$，$b\\in[0.3,0.9]$ 常用。直觉：tf 饱和（k1 越小越快饱和）；b 控制长度惩罚；avgdl 影响。手算例子必须与面试 D01 同构：4 篇文档、avgdl=10、k1=1.2、b=0.75，d1 长 8 含 t 3 次，d2 长 10 含 1 次，d3 长 25 含 2 次，d4 不含；算 $t$ 的得分排序并解释为何 d1>d2>d3；b→1 时 d3 掉得更快。讲字段加权（BM25F）、邻近度、查询词重复。用 Cairn 数据说明中文分词与型号（连字符/数字）对 BM25 的影响。Compare 表：BM25 vs TF-IDF vs 稠密检索。Warning：把 BM25 当过时基线、只记公式不解释概率假设、忽略语料长度分布。结尾引向文本表示与向量空间。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 检索语言与评估",
+  "chapter": "representation-metrics",
+  "chapterTitle": "表示、指标与测试集",
+  "slug": "text-representation-and-similarity",
+  "title": "文本表示与语义相似度：从词向量到上下文嵌入",
+  "summary": "从 one-hot、TF-IDF、分布语义词向量到上下文嵌入，表示决定了“相似”能被算什么；余弦与点积、维度、归一化与各向异性共同决定检索里的几何。",
+  "atoms": [
+   "fnd.nlp.words",
+   "core.token.embedding",
+   "app.rag.dense.biencoder"
+  ],
+  "outcomes": [
+   "区分词项、静态词向量与上下文嵌入的表示能力与局限",
+   "解释余弦、点积与归一化在检索中的差别",
+   "用嵌入几何解释同义、多义、反义与领域偏移的失败案例"
+  ],
+  "brief": "讲分布语义：共现矩阵、PMI、Skip-gram 负采样 → 词向量；再到上下文嵌入（BERT 类）。关键点：one-hot/TF-IDF 是稀疏词项表示；词向量捕捉共现但一词多义；上下文嵌入按出现位置区分词义。相似度：$\\cos(a,b)=a^Tb/(\\|a\\|\\|b\\|)$；点积与余弦在非归一化时的差异；温度与 L2 归一化。各向异性（anisotropy）：嵌入占据窄锥导致余弦普遍偏高（Ethayarajh 2019 等，可提概念不编数字）。算例：给几个二维向量说明余弦与点积排序不同；说明为什么检索模型常用归一化 + 内积（IP）索引。Cairn 案例：同一组同义/多义/反义查询，词项匹配 vs 嵌入相似度的失败案例（如“关闭”vs“开启”、“X-200”型号淹没在语义近似中）。<Compare> 稀疏 vs 稠密表示。Warning：把相似度当语义等价真值；忽略领域、多语言与长度偏移。结尾引向评测指标。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 检索语言与评估",
+  "chapter": "representation-metrics",
+  "chapterTitle": "表示、指标与测试集",
+  "slug": "retrieval-metrics",
+  "title": "检索指标：Recall@k、MRR 与 nDCG 的口径与陷阱",
+  "summary": "指标是相关性规范与业务目标的数学投影；Recall@k、MRR、MAP、nDCG@k 各自回答不同问题，口径、截断深度、分母与标签质量决定结论是否可信。",
+  "atoms": [
+   "app.rag.ir.eval",
+   "ev.eval.rag.retrieval",
+   "fnd.ml.statistics"
+  ],
+  "outcomes": [
+   "按任务选择主指标与护栏指标并写出定义",
+   "手算 Recall@k、MRR、nDCG@k 与 MAP 的小例子",
+   "识别截断、分母、漏标与池化偏差对结论的影响"
+  ],
+  "brief": "从“指标是估计量”出发。定义：Precision@k、Recall@k（分母为全部相关文档，需要完整标注或假设）、MRR（首个相关排名倒数均值，适合导航/问答）、MAP、nDCG@k（分级相关，$\frac{2^{rel}-1}{\\log_2(i+1)}$）。手算例子与面试 D02 同构：5 个查询或一个查询的分级标签，算 Recall@3、MRR、nDCG@5；说明 nDCG@k 不总是随 k 单调？题目说“nDCG@k 不总单调”是因为截断与 IDCG 变化；给出具体构造。讨论：标签漏标 → recall 偏低；判断池只含某些系统的头 k → 池化偏差；截断深度不同不可比；分段平均掩盖难查询；均值 vs 切片。Cairn：C1 黄金集 1,200 查询，按查询类型与语言切片；nDCG@10 0.52→0.56 但型号切片下降的陷阱。表格：各指标适用场景、口径、常见错误。Warning：别用一个漂亮总分决策；混用 k 与分母；忽略无答案查询。结尾引向判断池与测试集。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 检索语言与评估",
+  "chapter": "representation-metrics",
+  "chapterTitle": "表示、指标与测试集",
+  "slug": "judgment-pools-and-test-collections",
+  "title": "判断池、标注与测试集：指标可信从哪里来",
+  "summary": "检索评测的“真值”来自人工判断或构造的查询—文档对；池化、标注指南、一致性、查询来源与时间切分决定评测集是否代表真实分布。",
+  "atoms": [
+   "app.rag.ir.eval",
+   "ev.eval.rag",
+   "ev.eval.human"
+  ],
+  "outcomes": [
+   "设计查询采样、判断池与标注指南",
+   "度量标注一致性并诊断分歧来源",
+   "识别污染、时间漂移与切片缺失带来的评测效度问题"
+  ],
+  "brief": "以 TREC 池化方法为骨架：系统结果取并集 → 只判断池中文档 → 未判断按不相关（或估计）；池化偏差：新系统的未判断相关结果被低估。Cairn-Eval 构建：查询来源（日志采样 60% + 专家改写 25% + 合成边界 15%）；分层；标注指南；4 级相关性 + 无答案；双人标注 + 仲裁；一致性 Cohen's κ（教学设定三级化后 0.68，解释“substantial”但需改进）；分歧类型（时效、权限、版本、术语）。讨论：合成查询的代表性与泄露；测试集时间切分；C1/C2/C3 分层；每片 ≥100 条的理由（置信区间宽度量级）。给出评测集版本化（快照、哈希、冻结）。Warning：拿评估集当训练数据/提示调优会过拟合；只标头 10 会忽略 deep recall；不记录语料版本会让分数不可比。结尾引向多语言与统计。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 检索语言与评估",
+  "chapter": "language-and-statistics",
+  "chapterTitle": "语言、行为与统计",
+  "slug": "language-and-multilingual-retrieval",
+  "title": "语言现象与多语言检索：分词、归一化与跨语言",
+  "summary": "分词、形态、拼写、缩写、繁简与语码转换改变词项匹配的边界；多语言检索需要在统一模型与语言特定分析之间做可验证的选择。",
+  "atoms": [
+   "fnd.nlp.linguistics",
+   "fnd.nlp.lm",
+   "app.rag.index"
+  ],
+  "outcomes": [
+   "针对中/英/多语言语料选择分词与归一化策略",
+   "构造语言切片并量化语言特定处理对 Recall@k 的影响",
+   "识别查询语言识别、转写与低资源语言的风险"
+  ],
+  "brief": "中文分词（jieba/词典/BPE/字符 n-gram）与英文词干/Shape；形态丰富的德语复合词；日文无空格；阿拉伯文变音符号；大小写、全半角、繁简、拼写错误、缩写与型号连字符。Cairn 的 Meridian 大学多语言租户：统一 Kestrel tokenizer vs 语言特定分析器；用切片实验比较 Recall@10。讲跨语言：双语嵌入（M3-Embedding、E5）、查询翻译、语言路由；语言识别错误 → 路由到错误索引。讲语料与标注：低资源语言、术语表、本地化实体（“Meridian 大学”vs “Meridian University”）。给归一化管线代码片段（Python 字典替换/NFKC/繁简）并提醒顺序影响。表格：语言/现象/风险/对策。Warning：默认一种分词器适配所有语言；忽略繁简与全半角；把语言路由当免费收益（延迟与维护成本）。结尾引向统计显著性。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 检索语言与评估",
+  "chapter": "language-and-statistics",
+  "chapterTitle": "语言、行为与统计",
+  "slug": "query-logs-and-search-behavior",
+  "title": "查询日志与搜索行为：意图、改搜与点击信号",
+  "summary": "查询日志揭示真实分布与失败模式：零结果、改搜、点击与停留既是优化线索，也是带选择偏差的反馈；先定义分母与切片，再谈信号。",
+  "atoms": [
+   "app.rag.hybrid.query",
+   "app.rag.rerank.bias",
+   "app.rag.eval.rubric",
+   "app.rag.production.feedback"
+  ],
+  "outcomes": [
+   "从查询日志构造查询分布画像与失败切片",
+   "解释改搜率、零结果率、点击率与停留时间的口径与偏差",
+   "识别日志采样噪声与日志丢失导致的结论偏差"
+  ],
+  "brief": "以 Cairn 日均 500 万查询为例：查询长度分布、语言、租户、会话内改搜、零结果、点击位置。定义口径：改搜（同一会话内改写 ≥1 次）、零结果（无结果 vs 低于阈值 vs 被权限过滤）、CTR（按位置归一化前不可比）、停留/放弃。讲选择偏差：只有被展示的结果才有点击；位置偏差预告（PBM：$P(c=1|d,i)=\theta_i\\gamma_{r(d)}$）；日志丢失（无结果查询不记录点击）。构造失败切片：型号、缩写、繁简、无答案、多跳；统计每片的量与样本量。给查询日志 schema 示例与一段 SQL/伪代码聚合查询（table）。说明日志用于发现问题、不用于直接当真值；需与人工判断和实验校准。Warning：用 CTR 直接当相关性标签；把零结果率下降当质量提升（可能引入噪声）；忽略机器人/爬虫流量。结尾引向实验设计。"
+ },
+ {
+  "part": "foundations",
+  "partTitle": "基础 · 检索语言与评估",
+  "chapter": "language-and-statistics",
+  "chapterTitle": "语言、行为与统计",
+  "slug": "experiment-design-and-significance",
+  "title": "检索实验、显著性与不确定性：别把噪声当收益",
+  "summary": "检索/RAG 指标是带抽样与标注噪声的估计量；配对比较、bootstrap/置换检验、置信区间、功效与多重比较校正决定“涨了 0.004”是否值得相信。",
+  "atoms": [
+   "ev.eval.stats",
+   "ev.res.experiment",
+   "ev.eval.stats.ci"
+  ],
+  "outcomes": [
+   "为 A/B 或离线对比写出主指标、护栏、样本量与停止规则",
+   "用配对 bootstrap/置换检验报告置信区间与效应量",
+   "识别切片挑选、多重比较与负载漂移造成的假阳性"
+  ],
+  "brief": "以“v1→v2 nDCG@10 0.52→0.56，能否上线”为场景。讲估计量：$\\hat{M}=\frac{1}{n}\\sum_i m_i$；方差与置信区间 $\\hat{M}\\pm 1.96\\cdot SE$；配对比较用差值 $d_i=m_i^{B}-m_i^{A}$，方差更小。bootstrap：重采样查询（有放回）B=10,000 得 CI；置换检验 p 值。样本量直觉：二项比例 $n\u0007pprox 2p(1-p)(z_{\u0007lpha/2}+z_\beta)^2/\\Delta^2$，算例：CTR 0.20、最小效应 0.01、α=0.05、power 0.8 → 每组约 3,100 次？需要算对（p=0.2, Δ=0.01: 2*0.2*0.8*(1.96+0.84)^2/0.0001 = 0.32*7.84/0.0001=25088. 让我算：2*0.16*7.84=2.5088; /0.0001 = 25088 → 每组约 25,088。我会在 brief 中让作者自己算并说明量级）。多重比较：12 个切片 × 多个指标 → Bonferroni/BH；预注册切片与主指标；停止规则（固定样本或序贯检验）。固定种子与同一语料快照。Cairn：C1 1,200 查询时 nDCG 的 paired bootstrap SE 量级约 0.01，因此 0.004 不可信。Warning：只跑一次、看均值涨 0.2% 就上线；在 12 个切片里挑一个“显著”；忽略标注噪声与语料漂移。结尾引向第 3 篇。"
+ },
+ {
+  "part": "indexing",
+  "partTitle": "核心工程 · 文档、分块与索引",
+  "chapter": "parsing-chunking",
+  "chapterTitle": "解析与分块",
+  "slug": "document-parsing-and-layout-recovery",
+  "title": "文档解析与版面恢复：把 PDF 变成可检索结构",
+  "summary": "检索质量的上限在解析阶段就被决定：多格式文档的阅读顺序、标题层级、表格与图片决定分块边界与语义完整性，OCR 与版面错误会沿链路放大。",
+  "atoms": [
+   "app.rag.index.parsing",
+   "app.rag.index",
+   "app.rag.multimodal.parsing",
+   "core.mm.vlm"
+  ],
+  "outcomes": [
+   "为 PDF/Word/HTML/扫描件选择解析与版面恢复方案",
+   "按阅读顺序、标题层级与表格结构评估解析输出",
+   "估算解析失败率对下游检索指标的影响"
+  ],
+  "brief": "Cairn 1,200 万文档：PDF 55%、Word 15%、HTML 15%、Confluence/工单 10%、扫描件 5%（8% 复杂版面，含表格/图）。讲解析管线：格式识别→文本抽取→版面分析（块、列、阅读顺序）→标题层级→表格识别→OCR→规范化输出（Markdown/JSON with blocks）。工具与取舍：PyMuPDF/pdfplumber（文本层可靠时快）、Docling、版面模型（检测标题/表/图）、OCR（Tesseract/VLM OCR）；VLM 直接解析的取舍（成本、确定性）。关键：reading order、headers/footers 去除、跨页表格、页眉页脚与脚注、图表标题关联。量化：解析错误率 3% 如何影响 recall（举例：表格被压成乱序文本 → 字段查询失败）。给小例子：一份含跨页表格的合同，不同解析顺序下检索结果差异。表格：格式/挑战/方法/验证。Warning：直接喂原始 PDF 文本层会丢表格与顺序；OCR 置信度低不标记；把解析当一次性离线任务（文档更新重解析）。结尾引向分块。"
+ },
+ {
+  "part": "indexing",
+  "partTitle": "核心工程 · 文档、分块与索引",
+  "chapter": "parsing-chunking",
+  "chapterTitle": "解析与分块",
+  "slug": "chunking-granularity-and-context",
+  "title": "分块粒度与上下文：块不是越小越好",
+  "summary": "分块在“检索命中精度”与“证据完整性”之间取舍：固定长度、结构感知、父子和命题级分块各有代价；粒度必须用下游答案正确性与上下文预算来验收。",
+  "atoms": [
+   "app.rag.index.chunking",
+   "app.rag.index.contextual",
+   "app.prompt.context"
+  ],
+  "outcomes": [
+   "按文档结构设计分块边界、重叠与元数据",
+   "比较固定长度、结构感知、父子块与命题级分块的收益与代价",
+   "用证据完整率与 token 预算评估分块方案"
+  ],
+  "brief": "Cairn 默认 512 token 固定块（重叠 64）平均 320 token。问题：型号表被切断、标题与正文分离、跨页条款断句。讲策略：固定长度+重叠；结构感知（标题/段落/列表/表格；Markdown header chunking）；父子块（small-to-big）；句子窗口；命题级（Dense X Retrieval 的 proposition）；语义分块（embedding 相邻相似度断点，标注为经验方法）。算例：块大小 512 vs 256 vs 1024 对召回与上下文 token 的权衡：同样 top-8，512 块给 4,096 token，256 块给 2,048 token 但可能切碎证据；检索命中率与证据完整率的拉锯。给出块元数据（doc_id, section_path, page, version, acl, effective_date, chunk_type）。表格：策略/优点/缺点/适用。Warning：只看 Recall@k 不看证据是否完整；盲目小分块让“答案在上下文中但不完整”；重叠过大浪费索引与 token。结尾引向上下文增强与晚分块。"
+ },
+ {
+  "part": "indexing",
+  "partTitle": "核心工程 · 文档、分块与索引",
+  "chapter": "parsing-chunking",
+  "chapterTitle": "解析与分块",
+  "slug": "contextual-retrieval-and-late-chunking",
+  "title": "上下文增强与晚分块：让块带上它所在的语境",
+  "summary": "孤立块丢失指代与标题语境；上下文前缀、文档/章节摘要、父子块与晚分块（先编码全文再池化）用不同成本把语境还给块。",
+  "atoms": [
+   "app.rag.index.contextual",
+   "app.rag.index.chunking",
+   "core.arch.efficient"
+  ],
+  "outcomes": [
+   "为孤立块设计标题、摘要或上下文前缀增强",
+   "解释晚分块与上下文检索的原理、成本与适用条件",
+   "用切片实验验证增强是否带来净收益"
+  ],
+  "brief": "问题：块“它必须在 30 天内归还”没有“它”的指代对象。三种语境注入：结构前缀（标题路径+章节）、生成式上下文前缀（Anthropic Contextual Retrieval 做法：用 LLM 为每块写 50–100 token 的定位说明，再与块一起建索引；成本按 1.8 亿块估：每块输入 800 token → 144B token，需离线批处理/成本预算）、晚分块（late chunking：长上下文嵌入模型先编码整个文档，再对块 token 池化，保持跨块语境）、父子块（检索子块返回父块）。讨论：增强文本会改 BM25 词项分布与嵌入分布，需要重新评测；前缀可能引入噪声与长度偏差。小例子：一段跨页条款加前缀前后的检索得分对比（教学数字）。成本表：每块 +60 token 增强 → 索引 token +19%，查询延迟基本不变。Warning：无脑加 LLM 摘要会引入幻觉与成本；只测召回不测引用/忠实性；增强词污染 BM25 IDF。结尾引向索引 schema。"
+ },
+ {
+  "part": "indexing",
+  "partTitle": "核心工程 · 文档、分块与索引",
+  "chapter": "schema-index",
+  "chapterTitle": "索引结构与 ANN",
+  "slug": "metadata-permissions-and-index-schema",
+  "title": "元数据、权限与索引 schema：先把过滤写进结构",
+  "summary": "索引 schema 决定哪些字段可过滤、可排序、可聚合与可审计；权限、时间、版本、租户与语言字段必须在写入时进入结构，而不是在检索后补救。",
+  "atoms": [
+   "app.rag.index.metadata",
+   "app.rag.production.permission",
+   "app.product.safety"
+  ],
+  "outcomes": [
+   "设计含租户、ACL、时间、版本与语言字段的索引 schema",
+   "把权限过滤与字段过滤前移到索引/查询层",
+   "评估 schema 变更对索引重建、缓存与评测的影响",
+   "说明多字段索引中倒排与向量字段的分工"
+  ],
+  "brief": "Cairn schema 示例（JSON/表格）：doc_id, chunk_id, tenant_id, acl_groups[], owner_id, classification（public/internal/confidential）, lang, source_type, doc_version, updated_at, effective_from/to, section_path, page_no, chunk_type, content, title, embedding, sparse_terms。讲字段类型与索引能力：keyword（精确/过滤/聚合）、text（分词/BM25）、dense_vector（HNSW）、date/numeric（范围）、join/父子。权限：ACL 组集合如何表达、组爆炸、每租户独立索引 vs 共享索引+过滤（隔离与资源效率取舍）。时间字段支撑时效与版本（effective_date）过滤。schema 演进：新增字段需要 reindex；别名/版本化索引（index alias）与双写。算例：共享索引下租户过滤选择性 1/200 → 过滤后候选不足，HNSW 召回下降，引出过滤 ANN（后面页）。讲“权限在写入时固化为字段、查询时强制注入”的双层原则。Warning：检索后才用权限过滤会泄露（缓存、日志、答案）且浪费算力；把 ACL 当自由文本；改 schema 不做重索引与回归。结尾引向混合索引结构。"
+ },
+ {
+  "part": "indexing",
+  "partTitle": "核心工程 · 文档、分块与索引",
+  "chapter": "schema-index",
+  "chapterTitle": "索引结构与 ANN",
+  "slug": "inverted-forward-and-vector-index-structures",
+  "title": "倒排、正排与向量索引：三种结构如何协同",
+  "summary": "倒排索引负责词项精确匹配与过滤，正排存储负责原文、字段与回表，向量索引负责语义近邻；混合查询要在同一候选集合上对齐三种结构的口径与版本。",
+  "atoms": [
+   "app.rag.ir.foundations",
+   "app.rag.ann",
+   "app.rag.index.metadata"
+  ],
+  "outcomes": [
+   "说明倒排、正排、向量索引各自的职责与查询流程",
+   "设计一次混合查询的候选对齐、去重与回表流程",
+   "估算各结构的存储量与更新代价"
+  ],
+  "brief": "讲三种结构：倒排（term → posting list：docID、tf、positions、payload/字段）；正排/文档存储（docID → 原文、字段、元数据；行存/列存；回表与高亮）；向量索引（chunk_id → embedding，图/簇结构）。查询流程：解析查询 → 词项检索 + 向量检索（并行）→ 融合 → 回表取原文/元数据 → 过滤 → 重排。一致性：块 ID 统一；删除的 tombstone 与版本号；倒排与向量更新不在同一事务里 → 版本水位/双读校验。存储算例：正排原文 58B token 文本约 58 GB（UTF-8 约 1.5–2 B/汉字/英文 token 混合，教学按 120 GB 估）；倒排 posting list 估算；向量 138 GB INT8。表格：结构/查询/存储/更新/典型故障。Mermaid 画出混合查询路径。Warning：倒排与向量索引版本不一致导致“检索到已删除块”；用 chunk_id 不唯一；回表放大了延迟与带宽。结尾引向 ANN 家族。"
+ },
+ {
+  "part": "indexing",
+  "partTitle": "核心工程 · 文档、分块与索引",
+  "chapter": "ann",
+  "chapterTitle": "ANN 索引与增量",
+  "slug": "ann-index-families",
+  "title": "ANN 索引家族：HNSW、IVF 与图/树结构怎么选",
+  "summary": "精确近邻在大规模下不可行，ANN 用图、倒排文件或树结构换取召回率与延迟；HNSW、IVF、PQ、DiskANN 各有内存、构建与过滤条件的边界。",
+  "atoms": [
+   "app.rag.ann.graph",
+   "app.rag.ann.ivf",
+   "app.rag.ann.tradeoff",
+   "fnd.eng.algorithms"
+  ],
+  "outcomes": [
+   "解释 HNSW 的分层图、efSearch/M 与召回-延迟关系",
+   "解释 IVF 的 nlist/nprobe 与 PQ 的压缩机制",
+   "按数据规模、内存、延迟与过滤条件选择索引",
+   "说明 ANN 召回率不能用精确 KNN 的真值混口径"
+  ],
+  "brief": "讲问题：180M × 768 维精确扫描每查询约 1.38e11 次乘法（138 GFLOP 量级），必须 ANN。HNSW：多层可导航小世界图；参数 M（每点边数，32）、efConstruction（200）、efSearch（64）；查询从顶层贪心下降到底层；召回随 efSearch 上升、延迟近线性；内存 = 向量 + 图边（每副本约 23 GB 边）+ ID。IVF：k-means 分 nlist 个倒排列表，查询探测 nprobe 个簇；nlist≈√n 经验（180M → 约 13k，常用 4096–16384）；召回随 nprobe 上升；适合内存受限/批量离线。PQ：把向量切 m 段各量化到 256 码字，768 维 → 96 段 × 8 bit = 96 B，内存 18.7 GB；召回损失用 rerank 原始向量补偿（ADC 距离）。DiskANN/Vamana：磁盘 + 内存导航图，SSD 吞吐成为瓶颈；适合十亿级单机。讲过滤前/后的问题预告。算例：efSearch 32/64/128 的 Recall@10 与延迟曲线（教学数字，标清设定）；算内存与 QPS。表格：索引/内存/构建/查询延迟/过滤/适用。Warning：把 ANN 召回率论文值当自己的；efSearch 调大不重测延迟；忽略删除与更新对图结构的破坏。结尾引向压缩与磁盘。"
+ },
+ {
+  "part": "indexing",
+  "partTitle": "核心工程 · 文档、分块与索引",
+  "chapter": "ann",
+  "chapterTitle": "ANN 索引与增量",
+  "slug": "ann-compression-and-disk-indexes",
+  "title": "ANN 压缩与磁盘索引：内存不够时的分层方案",
+  "summary": "标量量化、乘积量化与磁盘图索引把 180M 块的向量放进有限内存：压缩降低每向量字节，代价是召回损失与重排补偿；分层（内存热层 + 磁盘冷层）是常见折中。",
+  "atoms": [
+   "app.rag.ann.disk",
+   "app.rag.ann.ivf",
+   "sys.hw.storage"
+  ],
+  "outcomes": [
+   "估算 INT8/BQ/PQ 的存储与召回代价",
+   "设计内存层、磁盘层与重排补偿的分层索引",
+   "比较 DiskANN 与 IVF-PQ 的适用条件"
+  ],
+  "brief": "从 180M × 768 FP32 = 552.96 GB 讲起：INT8 138 GB（每维 1 字节，量化误差小但需校准）；二值量化 18 GB（召回损失大，需高维/重排）；PQ 18.7 GB（96 子空间）；OPQ 可选。DiskANN：SSD 上的 Vamana 图 + 内存中的 PQ 导航向量（大约 1/16 原向量内存）；延迟受 SSD 随机读影响（每次查询几十次读）。IVF-PQ：倒排+PQ，磁盘/内存均可。分层方案：热租户/热文档在内存 HNSW；冷文档在磁盘 IVF-PQ；查询并行后合并；重排用原始向量（从正排取回或重算）补偿。算例：180M 全量 INT8 每副本 165 GB → 3 台 64 GB 内存机器 + 磁盘层；成本对比表（每百万向量内存成本方向性说明，不要编具体单价）。召回数字用“教学设定”：PQ 96B 的 Recall@10 比 FP32 低 5–10 个点，重排 top-100 后恢复。Warning：量化后不重新校准 efSearch；把 PQ 码字当原始向量做重排；磁盘层随机读打爆 P95。结尾引向过滤 ANN 与混合索引。"
+ },
+ {
+  "part": "indexing",
+  "partTitle": "核心工程 · 文档、分块与索引",
+  "chapter": "ann",
+  "chapterTitle": "ANN 索引与增量",
+  "slug": "filtered-ann-and-hybrid-index",
+  "title": "过滤 ANN 与混合索引：带上权限和时间再找最近邻",
+  "summary": "高选择性过滤会让先近邻后过滤的 ANN 候选不足；过滤 ANN 把过滤条件下推到图/倒排结构，混合索引同时提供词项、向量与字段过滤，代价是索引膨胀与延迟增加。",
+  "atoms": [
+   "app.rag.ann.filter",
+   "app.rag.ann.tradeoff",
+   "app.rag.hybrid"
+  ],
+  "outcomes": [
+   "解释过滤前/过滤后与过滤中（filtered ANN）的差异",
+   "为租户/权限/时间过滤设计候选生成与回退策略",
+   "估算过滤选择性对召回与延迟的影响"
+  ],
+  "brief": "场景：Acme 租户过滤条件 tenant=acme AND acl in user_groups（选择性约 1/200），再加时间范围 1/5 → 0.1% 选择性。朴素做法：HNSW 取 top-100 再过滤 → 可能只剩 0 个候选（召回崩）。讲方法：pre-filter（倒排先筛出 docID 集合，再在集合内做精确/受限搜索）、post-filter + 过采样、filtered HNSW（按过滤条件在遍历时剪枝；filter-cardinality-aware）、ACL 图/子索引按租户分区、分区路由（tenant shard）。讨论选择性阈值：>10% 用后过滤；1–10% 过采样；<1% 用 pre-filter/分区。算例：top-100 × 0.1% ≈ 0.1 个候选 → 需要过采样 10,000 才得到 ~10 个；延迟 vs 召回曲线。混合索引：倒排+向量并行；BM25 与 HNSW 的候选并集与融合；带过滤的 BM25 也受 df 影响。Warning：过滤后不重排口径不同；权限过滤放在重排后（泄露与浪费）；分区导致跨租户全局搜索困难。结尾引向增量索引。"
+ },
+ {
+  "part": "indexing",
+  "partTitle": "核心工程 · 文档、分块与索引",
+  "chapter": "ann",
+  "chapterTitle": "ANN 索引与增量",
+  "slug": "incremental-indexing-versioning-and-deletes",
+  "title": "增量索引、版本与删除：新鲜度与一致性的账",
+  "summary": "语料持续变化：增量写入、段合并、删除传播、版本切换与缓存失效共同决定“文档改了多久能被搜到、撤权多久不可见、旧版本多久从答案中消失”。",
+  "atoms": [
+   "app.rag.production.lifecycle",
+   "app.rag.index.metadata",
+   "app.product.architecture.cache"
+  ],
+  "outcomes": [
+   "设计增量写入、删除与版本切换的索引生命周期",
+   "定义新鲜度与撤权延迟指标并做端到端验证",
+   "说明段合并、tombstone 与缓存失效的代价"
+  ],
+  "brief": "Cairn SLO：文档变更到可检索 P95 ≤ 5 分钟；撤权到不可见 ≤ 60 秒；删除后缓存/会话引用不残留。Lucene 段（segment）模型：新文档写新段、后台合并（merge）消耗 IO；删除用 tombstone/bitmap，查询过滤，合并时物理清除；更新 = 删除+插入（版本字段）。向量索引：HNSW 删除支持有限（标记删除+定期重建）；增量插入用 delta 层/双索引（base + delta，查询合并）。版本切换：索引别名指向新版本（blue/green），评测通过后切换；双写窗口。缓存：检索缓存、答案缓存、embedding 缓存都要带版本/权限键。算例：一天 80 万变更块，delta 层增长到 2,000 万后触发重建，重建 180M HNSW 需数小时 → 排期与容量。给一个删除传播的检查清单（索引、缓存、生成引用、历史会话、日志）。Warning：只做软删除不清理会被缓存召回；更新不升版本导致混用；索引构建与评测不同步。结尾给工程实现页。"
+ },
+ {
+  "part": "indexing",
+  "partTitle": "核心工程 · 文档、分块与索引",
+  "chapter": "ann",
+  "chapterTitle": "ANN 索引与增量",
+  "slug": "indexing-pipeline-blueprint",
+  "title": "工程实现：从零搭一条 Cairn 索引管线",
+  "summary": "把解析、分块、增强、嵌入、索引与版本串成可复现管线：输入快照、幂等作业、质量门禁、回滚与成本台账缺一不可。",
+  "atoms": [
+   "app.rag.index",
+   "app.rag.ann",
+   "app.rag.production.lifecycle",
+   "app.rag.index.metadata"
+  ],
+  "outcomes": [
+   "画出从文档快照到可查询索引的管线与幂等边界",
+   "为每个阶段定义质量指标、失败重试与成本台账",
+   "设计索引版本、影子查询与回滚流程"
+  ],
+  "brief": "工程实现页：给管线图（Mermaid）：连接器/快照 → 解析（版面）→ 规范化 → 分块+上下文增强 → 嵌入（批量、GPU）→ 写倒排/向量/正排 → 一致性校验 → 索引别名发布。讲幂等：以 doc_id+doc_version+chunker_version+embedding_model_version 生成 chunk 指纹；重复执行结果一致；失败可重放。批次与吞吐算例：1,200 万文档、1.8 亿块；假设单卡 embed 2,000 块/s（教学设定）→ 每百万块约 8.3 分钟；全量 180M 需约 25 小时单卡，4 卡约 6 小时；增量 80 万块/天 → 约 7 分钟。成本：一次全量嵌入的 token 与费用（180M×320 token=57.6B token，按 $0.02/1M 约 $1,152，加索引/存储/人力）。质量门禁：解析成功率、空块率、重复块率、嵌入维度/归一化校验、抽样回查原文、对 Golden 集跑检索回归。给一段 Python 幂等指纹与批量嵌入骨架（可运行伪代码）。Warning：管线不能重放、没有版本字段；全量重跑不设预算；只测“建完”不测“查得对”。结尾引向第 4 篇表示学习。"
+ },
+ {
+  "part": "retrieval-models",
+  "partTitle": "核心理论 · 表示、召回与查询理解",
+  "chapter": "dense",
+  "chapterTitle": "稠密检索与表示学习",
+  "slug": "bi-encoder-and-contrastive-learning",
+  "title": "双塔编码与对比学习：把相关性学进向量",
+  "summary": "双塔检索器用两个独立编码器把查询与文档映射到同一空间，以 InfoNCE 对比损失拉近正例、推远负例；批内负例、温度与假阴性决定表示质量。",
+  "atoms": [
+   "app.rag.dense.biencoder",
+   "app.rag.dense.training",
+   "core.token.repr"
+  ],
+  "outcomes": [
+   "写出 InfoNCE 损失并解释温度与批内负例的作用",
+   "解释双塔为何可预计算文档向量并支持 ANN",
+   "识别假阴性、分布漂移与训练—检索不一致的失效"
+  ],
+  "brief": "讲 DPR（2020）与双塔：$s(q,d)=E_q(q)^T E_d(d)$；文档向量离线预计算 → ANN；查询编码在线。训练：正例来自 QA 对/点击/合成；批内负例（in-batch negatives）把 batch 内其他 query 的正文档当负例；损失 $-\\log\frac{e^{s(q,d^+)/\tau}}{\\sum_j e^{s(q,d_j)/\tau}}$；温度 $\tau$ 控制分布锐度（常用 0.01–0.05 或可学习）。分析：批大小 B → B-1 个负例；假阴性问题（同义文档被当负例）→ 去重/软标签/难负例筛选。讲训练—检索不一致：训练用全局批内负例，检索用 ANN top-k；用 ANCE 式刷新索引负例。算例：一个 batch 的 softmax 手算（5 个候选）；温度 0.05 vs 0.5 的梯度/概率分布。表格：DPR/Contriever/E5/BGE 训练数据与特点（只写可靠事实）。Warning：把批内负例多当万能；正例噪声；只测 MTEB 排行榜不测领域切片。结尾引向负例与蒸馏。"
+ },
+ {
+  "part": "retrieval-models",
+  "partTitle": "核心理论 · 表示、召回与查询理解",
+  "chapter": "dense",
+  "chapterTitle": "稠密检索与表示学习",
+  "slug": "hard-negatives-distillation-and-embedding-posttraining",
+  "title": "难负例、蒸馏与嵌入后训练：把通用模型变成领域模型",
+  "summary": "通用嵌入在领域术语与查询分布上常掉点；难负例挖掘、教师蒸馏、合成查询与对比微调能补齐领域，但负例分布与数据配方决定收益是否真实。",
+  "atoms": [
+   "app.rag.dense.training",
+   "core.posttrain.sft",
+   "core.posttrain.peft"
+  ],
+  "outcomes": [
+   "设计难负例挖掘与去假阴性流程",
+   "比较对比微调、蒸馏与合成查询的收益与成本",
+   "用领域切片评测防止通用能力回退"
+  ],
+  "brief": "Cairn：开箱 Kestrel-Embed-B 在通用集好、在 Acme 型号/工单词上 Recall@50 只有 0.61。后训练步骤：(1) 建查询—文档对：日志点击（去偏）、专家标注、合成查询（用 Ibis 为块生成 3–5 个问题）；(2) 难负例：BM25 top-50 中非正例、教师（Kestrel-Embed-L）低分但非正例、同文档邻块（易假阴）；(3) 损失 InfoNCE + 假阴性过滤（把教师分高或同文档邻块排除或降权）；(4) 蒸馏：教师分数/双向 KL、批内+跨批队列（cross-batch memory）；(5) 微调策略：全参 vs LoRA（rank 8–16），数据量 5 万–50 万对，epoch 1–3；学习率小。算例：负例集构成表（BM25 难负 30%、教师难负 40%、随机 20%、邻块 10%）；评测切片：型号 Recall 0.61→0.78、通用集掉 0.5 点是否可接受。讨论合成查询的多样性（DMQR 类）与污染风险。Warning：难负例过多/过猛导致塌缩与训练不稳；把测试查询合成进训练（泄漏）；只测平均不看通用能力回退。结尾引向模型卡与领域适配的验收。"
+ },
+ {
+  "part": "retrieval-models",
+  "partTitle": "核心理论 · 表示、召回与查询理解",
+  "chapter": "dense",
+  "chapterTitle": "稠密检索与表示学习",
+  "slug": "embedding-domain-adaptation",
+  "title": "领域嵌入适配的验收：模型卡、切片与成本",
+  "summary": "换一个嵌入模型不是一次“升级”，而是一次带质量、延迟、存储与维护成本的系统变更；模型卡与切片回归必须回答“为谁提升、牺牲了什么”。",
+  "atoms": [
+   "app.rag.dense.training",
+   "ev.eval.rag",
+   "app.rag.eval.retrieval"
+  ],
+  "outcomes": [
+   "为嵌入/重排模型写模型卡与验收清单",
+   "用分层切片比较新旧模型并做发布决策",
+   "估算维度、量化与上下文长度对索引成本的影响"
+  ],
+  "brief": "场景：候选 Kestrel-Embed-L（1024 维）在 C1 上 nDCG@10 +1.8，但向量存储 ×1.33、查询延迟 +15 ms。模型卡字段：训练数据与时间、正负例来源、输入长度上限（512 token 会截断长块）、维度（Matryoshka 截断 256 维的召回代价）、量化（INT8/二值）、语言覆盖、已知失效（型号、否定、表格）、评测切片表（12 片）、许可证。验收流程：离线切片 → 配对 bootstrap CI → 延迟/内存 → 影子 5% 在线 → 灰度。算例：768→1024 维，INT8 138.2 GB→184.3 GB/副本，2 副本 276→369 GB；若内存预算 320 GB 必须量化或截断；Matryoshka 512 维召回 -1.2 点（教学设定）。表格：指标/旧/新/差异/CI。Warning：用总体均值掩盖某个租户掉点；换模型不重建索引；把通用榜单当领域证据。结尾引向稀疏与多向量。"
+ },
+ {
+  "part": "retrieval-models",
+  "partTitle": "核心理论 · 表示、召回与查询理解",
+  "chapter": "sparse-multivector",
+  "chapterTitle": "稀疏、多向量与融合",
+  "slug": "late-interaction-and-multi-vector",
+  "title": "后期交互与多向量：ColBERT 如何兼顾精度与预计算",
+  "summary": "后期交互把查询与文档的 token 级表示分开编码、查询时做 MaxSim 匹配；它比单向量更细、比交叉编码器更便宜，但存储膨胀与延迟需要专门治理。",
+  "atoms": [
+   "app.rag.dense.colbert",
+   "core.arch.attention"
+  ],
+  "outcomes": [
+   "写出 MaxSim 公式并解释其与双塔、交叉编码器的区别",
+   "估算 ColBERT 式多向量索引的存储与查询延迟",
+   "说明压缩、去冗余与候选重排的工程做法"
+  ],
+  "brief": "讲 ColBERT（2020）：查询和文档分别过 BERT，得到 token 向量序列；相关性 $S(q,d)=\\sum_{i\\in q}\\max_{j\\in d} q_i^T d_j$（MaxSim）。对比：双塔每个文档 1 个向量（离线一次）；交叉编码器 query+doc 拼一起过模型（在线，贵）；后期交互每文档 N 个向量（320 token → 320 × 128 维）。存储算例：180M 块 × 320 token × 128 维 × 1 B (int8) = 7.37 TB（巨大）→ ColBERTv2 去重+残差压缩大幅降低（不编具体倍率，可提“数量级仍远超单向量”）。工程：token 级倒排/中心化剪枝、聚类剪枝、候选重排时用 MaxSim 再算；只对 top-k 候选做后期交互。延迟：查询 token 数 × 候选 token 数 × 维度。Cairn 试点：只对 500 万高价值块启用 Finch，其余用 Kestrel。表：双塔/后期交互/交叉编码器三角（精度、延迟、存储）。Warning：全量上多向量导致存储失控；忽略长度截断；把 MaxSim 当免费精度。结尾引向学习型稀疏。"
+ },
+ {
+  "part": "retrieval-models",
+  "partTitle": "核心理论 · 表示、召回与查询理解",
+  "chapter": "sparse-multivector",
+  "chapterTitle": "稀疏、多向量与融合",
+  "slug": "learned-sparse-and-expansion",
+  "title": "学习型稀疏与词项扩展：SPLADE 的路与边界",
+  "summary": "学习型稀疏用 MLM 式的词项权重预测产生稀疏向量，兼具倒排索引的效率与语义扩展；但非零项膨胀、训练分布与可解释性要单独治理。",
+  "atoms": [
+   "app.rag.dense.sparse",
+   "app.rag.ir.bm25",
+   "app.rag.dense"
+  ],
+  "outcomes": [
+   "解释 SPLADE 的稀疏权重预测与文档/查询扩展",
+   "估算非零项膨胀对倒排索引与延迟的影响",
+   "比较学习型稀疏、BM25 与稠密检索的互补边界"
+  ],
+  "brief": "从 BM25 的稀疏词项讲起：SPLADE 用 BERT MLM 头对每个词表词项预测权重，经 ReLU + log 饱和 + FLOPS 正则稀疏化；查询和文档都扩成稀疏向量，内积即得分；可走倒排索引（term → posting）。优点：词项精确匹配 + 语义扩展（同义词/形态），可解释（权重高的词项）。代价：每个 doc 平均非零项 ~120（Cairn Thistle 设定）；posting list 膨胀：180M × 120 = 21.6B 项，比 BM25 的 ~1B 项大 20 倍 → 存储/延迟/合并成本。讲蒸馏：从交叉编码器蒸馏到 SPLADE（梯度/分数），查询扩展控制（查询侧非零项少）。算例：BM25 每块 80 个不同词项 vs SPLADE 120 个非零项，倒排大小估算与查询延迟。表格：BM25 / SPLADE / 稠密 / ColBERT 四象限（词汇匹配、语义、存储、延迟）。Warning：把学习型稀疏当纯升级忽略索引成本；正则没调好导致非零泛滥；训练词表与生产词表不一致。结尾引向多路融合与路由。"
+ },
+ {
+  "part": "retrieval-models",
+  "partTitle": "核心理论 · 表示、召回与查询理解",
+  "chapter": "sparse-multivector",
+  "chapterTitle": "稀疏、多向量与融合",
+  "slug": "multi-route-recall-and-fusion",
+  "title": "多路召回与融合：RRF、加权与路由的净收益",
+  "summary": "多路召回（稀疏、稠密、学习型稀疏、后期交互）覆盖不同查询类型；融合用 RRF、加权分数或学习型路由，但收益可能被“融合税”（延迟、候选膨胀、口径不可比）吃掉。",
+  "atoms": [
+   "app.rag.hybrid.fusion",
+   "app.rag.hybrid.lexical-dense",
+   "app.rag.dense"
+  ],
+  "outcomes": [
+   "计算 RRF 与加权融合并解释其假设",
+   "设计按查询类型路由 vs 全量多路的取舍",
+   "用消融、延迟与切片证明融合的净收益"
+  ],
+  "brief": "互补性：BM25 强于型号/专名/精确短语，稠密强于口语化/同义/跨语言；SPLADE、ColBERT 介于其间。融合方法：RRF $\\sum_r 1/(k+r_r(d))$，k=60，只看排名，不看分数；加权分数融合需归一化（z-score/min-max），跨系统分数不可比；学习型融合/路由（特征：查询长度、是否含型号/数字、语言、召回重叠、分数间隔）。讲融合税：多路各 top-100 → 候选并集 250，重排成本与延迟上升；不相关路引入噪声（2026 预印本 Fusion Tax 的诊断思路，标注预印本）。算例：BM25 与稠密 top-10 列表手工 RRF（给两个列表，算分数排序）；再算加权融合并用归一化后比较；给出延迟预算 80 ms 内 BM25 15 ms + HNSW 40 ms 并行可行。路由：planner 判断查询类型 → 只走必要路；路由错误率与回退。表：融合方法/输入/优点/风险。Warning：不同系统分数直接相加；RRF 对头部位置均等；把多路召回当免费。结尾引向查询理解。"
+ },
+ {
+  "part": "retrieval-models",
+  "partTitle": "核心理论 · 表示、召回与查询理解",
+  "chapter": "query",
+  "chapterTitle": "查询理解、规划与生成式检索",
+  "slug": "query-normalization-and-intent",
+  "title": "查询归一化与意图识别：先修查询，再谈召回",
+  "summary": "用户查询短、错、歧义且带约束；归一化、纠错、实体/意图识别与查询分类把原始输入变成可检索的表示，但每一次改写都可能引入新的漏召回。",
+  "atoms": [
+   "app.rag.hybrid.query",
+   "fnd.nlp.linguistics",
+   "fnd.nlp.lm"
+  ],
+  "outcomes": [
+   "设计查询归一化、纠错与实体识别管线",
+   "定义查询意图分类与约束（时间、租户、权限、语言）",
+   "用查询切片验证改写收益并控制错误放大"
+  ],
+  "brief": "Cairn 查询分布：平均 4.2 个词（中英混合）、15% 含型号、8% 有拼写/简繁/全半角、5% 多语言。管线：Unicode 归一化（NFKC）、大小写、繁简、空白/标点、连字符保留策略（X-200 ≠ X200）、拼写纠错（编辑距离+词典+日志共现，阈值保守）、同义词/别名词典、实体链接（型号/产品/人名/组织）、意图分类（导航/事实/比较/探索/无答案；小模型或 LLM 分类）、约束抽取（时间范围、版本、租户、权限域）、语言识别。讲错误放大：纠错把“X-200”改成“X200”导致零结果；同义词扩展引入噪声。算例：S01 事件——词典升级导致带连字符型号零结果从 2.4% 到 9.1%；统计受影响查询数、修复后回归。给出查询归一化规则表（规则/例子/风险）。Warning：过度纠错；忽略查询语言识别；把意图分类当 100% 准确（要有低置信回退）。结尾引向改写与 HyDE。"
+ },
+ {
+  "part": "retrieval-models",
+  "partTitle": "核心理论 · 表示、召回与查询理解",
+  "chapter": "query",
+  "chapterTitle": "查询理解、规划与生成式检索",
+  "slug": "query-rewriting-and-hyde",
+  "title": "查询改写与 HyDE：扩展召回的收益与幻觉风险",
+  "summary": "查询改写（扩展、同义、多查询、假设文档嵌入）用生成模型补齐查询的语义缺口；它扩大召回面，也带来延迟、漂移、错误放大与假文档偏差。",
+  "atoms": [
+   "app.rag.hybrid.hyde",
+   "app.rag.hybrid.query",
+   "app.prompt.optimization"
+  ],
+  "outcomes": [
+   "比较规则扩展、LLM 改写、多查询与 HyDE 的适用条件",
+   "为改写设计预算、置信门控与回退",
+   "用切片实验量化改写对召回与延迟的净影响"
+  ],
+  "brief": "手法：查询扩展（同义/缩写）、query2doc、LLM 多查询改写（生成 2–4 个视角的查询并行召回）、HyDE（让 LLM 先写一段假设答案，用其嵌入去检索：$E(\text{HyDE}(q))$，再与原查询融合）、step-back 抽象查询、多语言翻译。收益：短/含糊查询召回提升；代价：额外 LLM 调用 150–400 ms、token 成本、生成错误内容导致方向偏移（HyDE 的假设文档可能编造）、查询分布漂移、可复现性（温度/模型版本）。工程：只对低置信/短查询启用；缓存改写结果；并行改写与召回；用原查询做兜底并融合；预算在检索 P95 600 ms 内。算例：Cairn v2 多路改写：短查询 Recall@50 +6 点，但 P95 检索 420→560 ms；只对 30% 查询启用后均摊延迟 +28 ms、平均召回 +1.8 点。表格：方法/原理/延迟/风险/适用。Warning：对所有查询无脑改写；HyDE 幻觉文档污染嵌入空间；改写与索引语言不一致。结尾引向分解与澄清。"
+ },
+ {
+  "part": "retrieval-models",
+  "partTitle": "核心理论 · 表示、召回与查询理解",
+  "chapter": "query",
+  "chapterTitle": "查询理解、规划与生成式检索",
+  "slug": "query-decomposition-and-clarification",
+  "title": "查询分解、澄清与多轮指代：把复杂问题拆开",
+  "summary": "比较型、多跳与约束冲突的查询无法用一次检索回答；分解子问题、澄清歧义、消解多轮指代，需要在准确率、轮次与用户打扰之间权衡。",
+  "atoms": [
+   "app.rag.hybrid.query",
+   "app.rag.agentic.multihop",
+   "app.rag.hybrid"
+  ],
+  "outcomes": [
+   "识别需要分解、澄清或多轮消解的查询类型",
+   "设计子问题分解与证据依赖的表达方式",
+   "为澄清设置触发条件、候选与回退，避免过度打扰"
+  ],
+  "brief": "Cairn 15% 比较多跳：例如“Acme X-200 与 Y-300 的密封圈扭矩差多少”。分解：把查询拆为独立子问题（实体/属性/约束）或依赖链（先找 A 再找 B）；用 LLM 分解 + 规则校验；子问题召回后合并证据、按依赖顺序推理。多轮：指代消解（“它”“上一份合同”）用会话状态；查询重写加入上下文。澄清：歧义实体（X-200 有 3 个变体）、缺失约束（哪一年、哪个租户）、低置信意图 → 生成 2–3 个澄清选项；触发条件宁可保守（高置信歧义才问），否则先检索再给候选答案。指标：分解正确率、澄清接受率、打扰率、轮次成本。算例：多跳查询在单轮检索下的 recall 0.35 vs 分解两跳 0.62（教学设定），但延迟 ×2；用 IRCoT 思路交替推理与检索（后续 Agentic 页）。表格：策略/触发/成本/失败。Warning：把一切查询都分解（延迟与错误放大）；澄清过多；忽略会话状态与权限变化。结尾引向 Planner。"
+ },
+ {
+  "part": "retrieval-models",
+  "partTitle": "核心理论 · 表示、召回与查询理解",
+  "chapter": "query",
+  "chapterTitle": "查询理解、规划与生成式检索",
+  "slug": "search-planner-and-constrained-decoding",
+  "title": "搜索 Planner 与约束解码：把查询理解变成可训练控制器",
+  "summary": "搜索 Planner 把纠错、意图、改写、分解、路由与预算合成一个决策：选择哪条检索路径、调用几次、何时停止；约束解码与置信门控让它可预测、可评测、可回滚。",
+  "atoms": [
+   "app.rag.hybrid.planner",
+   "app.prompt.optimization",
+   "app.rag.hybrid"
+  ],
+  "outcomes": [
+   "把查询理解组织成带约束与预算的 Planner 决策",
+   "用约束解码/结构化输出限制 Planner 的动作空间",
+   "评估 Planner 的准确率、延迟、漂移与回退策略"
+  ],
+  "brief": "动机：前面各页的归一化、改写、分解、路由若各自为政，延迟叠加、错误累积、难以归因。Planner 输入：查询、会话、语言、租户策略、系统负载；输出结构化动作：{intent, normalized_query, rewrites[], decompose[], routes[bm25|dense|sparse|colbert], filters, clarify?, budget}。实现：小模型分类器 + LLM 生成 + JSON schema 约束解码（语法/枚举/数量上限）；动作数量上限（≤4 路、≤3 子查询）；低置信回退到默认路径。可训练：用日志/实验数据做监督或偏好优化（本篇点到为止，细节在第 8 篇评估）。评测：意图 F1、路由命中、改写召回增益、P95 延迟；离线回放。算例：Planner 把“型号查询”路由到 BM25+SPARSE（省 40 ms），把“口语化长查询”路由到 dense+rewrite；平均延迟降、切片召回升。表格：Planner 输入/动作/约束/失败模式。Warning：Planner 自己成为不可解释的黑箱；约束解码仍可能输出错误动作；模型/提示升级导致查询分布漂移。结尾引向生成式检索。"
+ },
+ {
+  "part": "retrieval-models",
+  "partTitle": "核心理论 · 表示、召回与查询理解",
+  "chapter": "query",
+  "chapterTitle": "查询理解、规划与生成式检索",
+  "slug": "generative-retrieval-and-end-to-end-models",
+  "title": "生成式检索与端到端模型：语义 ID、约束解码与边界",
+  "summary": "生成式检索用模型直接生成文档标识（语义 ID/词元）而非做近邻搜索；它压缩索引并端到端优化，但受标识设计、容量、更新与置信校准约束，尚非通用生产范式。",
+  "atoms": [
+   "app.rag.arch.generative",
+   "app.rag.dense"
+  ],
+  "outcomes": [
+   "解释生成式检索的语义 ID 与自回归解码方案",
+   "比较生成式检索与双塔+ANN 的存储、更新与召回边界",
+   "判断何时值得试点以及如何设止损"
+  ],
+  "brief": "讲动机：双塔+ANN 需要为每篇文档存向量、建 ANN、再重排；生成式检索（DSI 思路，以及 TIGER/语义 ID 工作）让模型根据查询直接生成文档的标识序列（docid tokens / semantic IDs，层次聚类码本）。优点：索引压缩（码本+模型），端到端可微，可能融合语义；难点：新增/删除文档要重训或增量适配，文档 ID 无稳定语义（同一内容换 ID 失效），长尾与大规模召回受限，训练需要大量查询-文档监督，置信校准差。工程考量：语义 ID 冲突与长度；beam search/约束解码确保合法 ID；召回率对比 双塔+ANN 的 Recall@100；更新延迟（新文档当天可查？）。Cairn 试点区：只对 200 万高频文档做生成式精排/召回实验，止损条件：Recall@100 低于混合基线 5 点或更新延迟 >24h 即停。表格：双塔+ANN vs 生成式检索（索引、更新、召回、冷启动、校准）。Warning：把生成式检索当“下一代必然替代”；语义 ID 冲突；不设更新与回滚。结尾引向第 5 篇排序。"
+ },
+ {
+  "part": "ranking",
+  "partTitle": "关键技术 · 排序、重排与学习排序",
+  "chapter": "cascade",
+  "chapterTitle": "级联与重排",
+  "slug": "multi-stage-cascade-and-latency-budget",
+  "title": "多阶段排序级联：召回多少、精排多少、延迟怎么分",
+  "summary": "搜索与 RAG 的排序是级联：召回 → 粗排 → 精排/重排 → （可选）LLM 重排；每一层用更贵的模型在更小的候选集上换取精度，级联深度由延迟预算与收益曲线决定。",
+  "atoms": [
+   "app.rag.rerank.pipeline",
+   "app.rag.production.cost",
+   "app.rag.rerank"
+  ],
+  "outcomes": [
+   "为级联各层设定候选数与延迟预算",
+   "用成本与收益曲线决定是否加一层重排",
+   "解释候选上界、截断损失与并行化的取舍"
+  ],
+  "brief": "Cairn 级联：BM25+HNSW 各 top-100 → 并集融合 top-100 → Osprey cross-encoder top-50 → 证据 top-8。延迟预算表：query 理解 30、embedding 20、召回 80、融合 5、重排 120、组装 20、总计 ≤ 600 ms 留余量。精确率/召回随候选数：Recall@100 0.83 → Recall@50 0.79 → 重排只作用于进入的候选，截断损失不可恢复。成本模型 $C=N_1c_1+N_2c_2+N_3c_3$；重排成本与候选数线性、与 token 长度相关。算例：重排 100 候选 × 512 token = 51.2K token 输入，按教学价格重排成本；若只重排 50 → 减半但 Recall 损失 4 点；用蒸馏小模型把 100 候选重排降到 50 ms。讲候选上界：召回阶段必须保证相关文档在 top-K 内，否则后面无法补救；LLM 重排只对 top-20。表格：层/模型/候选/延迟/成本/收益。Warning：只调重排不修召回；候选过多拖垮 P95；把离线 recall 当上线收益。结尾引向交叉编码器/LLM 重排。"
+ },
+ {
+  "part": "ranking",
+  "partTitle": "关键技术 · 排序、重排与学习排序",
+  "chapter": "cascade",
+  "chapterTitle": "级联与重排",
+  "slug": "cross-encoder-and-llm-rerank",
+  "title": "交叉编码器与 LLM 重排：精度从哪来、成本去哪了",
+  "summary": "交叉编码器把查询与候选拼在一起过 Transformer，做逐对交互打分；LLM 重排用提示或列表式打分进一步利用推理能力，但延迟、成本、位置偏差与稳定性必须治理。",
+  "atoms": [
+   "app.rag.rerank.cross",
+   "app.rag.rerank.llm",
+   "core.arch.attention"
+  ],
+  "outcomes": [
+   "解释交叉编码器与双塔的精度/成本差异",
+   "设计候选取样、截断与批量化的重排服务",
+   "比较 pointwise/pairwise/listwise LLM 重排并控制其偏差"
+  ],
+  "brief": "交叉编码器：输入 [CLS] q [SEP] d，输出相关性 logit；全交互注意力（$O((|q|+|d|)^2)$）→ 精度高但不能预计算；每候选一次前向。Cairn Osprey 110M：50 候选 × 512 token，A100? 用 GPU 批处理；延迟 120 ms 预算下 batch 16–32。讲 DistilBERT/MiniLM 蒸馏与 ONNX/INT8 加速。LLM 重排：pointwise（逐条打分，贵且分数不可比）、pairwise（比较两两，$O(k^2)$ 调用）、listwise（一次给列表排序，受位置/长度/选项偏差影响）；用 logprob/Yes-No 校准。讲 Rank-R1（RL 训练推理式重排，2025）作为前沿。算例：50 候选 cross-encoder vs LLM listwise（20 候选）延迟与成本；分数校准：Osprey 分数 0.9 不一定是概率 → 用温度校准/分位数；截断长度对长文档截断的召回损失。表格：方法/交互/候选/延迟/偏差。Warning：LLM 重排位置偏差与选项顺序敏感；把重排分数当概率阈值拒答；长文截断丢证据。结尾引向 LTR 目标。"
+ },
+ {
+  "part": "ranking",
+  "partTitle": "关键技术 · 排序、重排与学习排序",
+  "chapter": "ltr",
+  "chapterTitle": "学习排序与反馈",
+  "slug": "learning-to-rank-objectives-features-samples",
+  "title": "学习排序：点式、配对、列表目标与特征样本",
+  "summary": "学习排序把排序问题写成损失：点式回归/分类、配对（RankNet/RankSVM 式）、列表（ListNet/LambdaMART 式）；特征、样本构造与标签口径决定它学的是相关性还是偏差。",
+  "atoms": [
+   "app.rag.rerank.ltr",
+   "fnd.ml.learning"
+  ],
+  "outcomes": [
+   "写出点式/配对/列表损失并解释其优化对象",
+   "设计排序特征、训练样本与标签来源",
+   "识别标签噪声、样本选择与特征穿越问题"
+  ],
+  "brief": "形式化：文档特征 $x$，标签 $y$（分级相关性或点击）；目标是排序列表的效用（nDCG）。点式：回归 $y$ 或分类（容易，忽略相对顺序）；配对：$P(d_i\\succ d_j)=\\sigma(s_i-s_j)$，损失 $-\\log\\sigma(s_i-s_j)$（RankNet）；加权配对（RankSVM）；列表：ListNet 的交叉熵、LambdaMART 的 Lambda 梯度按 nDCG 变化加权（讲直觉，不写复杂推导）；软排序/Plackett-Luce。特征：BM25 分、稠密分数、交叉编码器分数、点击率、时效、文档长度、权威度、语言匹配、实体匹配、历史互动。样本：标注 qrels、点击日志（有偏）、合成（LLM 打分/蒸馏交叉编码器）。数据规模：Cairn 用 20 万查询 × 每查询 30 候选（教学设定）。讲特征穿越（用未来统计/泄漏标签）与评估用留出查询/时间切分。算例：两候选配对损失手算；Lambda 权重如何放大头部 nDCG 敏感位置。表格：损失/优化对象/优点/风险。Warning：点击标签直接当相关性（位置偏差，下一页）；训练集与线上分布不一致；特征未冻结口径。结尾引向点击模型与位置偏差。"
+ },
+ {
+  "part": "ranking",
+  "partTitle": "关键技术 · 排序、重排与学习排序",
+  "chapter": "ltr",
+  "chapterTitle": "学习排序与反馈",
+  "slug": "click-models-and-position-bias",
+  "title": "点击模型与位置偏差：点击不等于相关",
+  "summary": "用户更可能点击排在前面的结果，即使它与后面的同样相关；位置偏差、呈现偏差与选择偏差让原始点击率不能直接当相关性标签，需要点击模型与实验设计来校正。",
+  "atoms": [
+   "app.rag.rerank.bias",
+   "app.rag.eval.rubric",
+   "ev.eval.theory"
+  ],
+  "outcomes": [
+   "写出 PBM/UBM 点击模型并解释倾向参数",
+   "识别位置、呈现与选择偏差在日志中的表现",
+   "用随机化/交换实验估计偏差并校验模型"
+  ],
+  "brief": "定义：点击 $c\\in\\{0,1\\}$，位置 $i$，相关性 $r(d)$。PBM：$P(c=1|d,i)=\theta_i\\gamma_{r(d)}$，$\theta_i$ 随位置递减（Cairn 日志估计 $\theta_1=1.0,\theta_2=0.62,\theta_3=0.45,\\dots$ 教学数字）；UBM 用最末点击位置推断倾向。其他偏差：呈现偏差（只展示 top-k）、选择偏差（只有被展示才有点击）、信任偏差（字体/摘要）、队列表述。证据：交换实验（swap 两个结果的位置，比较点击率）是可证伪的估计方法；交错实验。讲点击模型：PBM、Cascade（级联）、UBM、DBN；如何拟合（EM/最大似然）与评估（预测似然/点击预测）。算例：某结果位置 1 CTR 0.18、位置 3 CTR 0.06，估计 $\\gamma$ 比例并说明“位置 1 的 CTR 是位置 3 的 3 倍但相关性可能相同”。表格：偏差/来源/检测/纠正。Warning：把 CTR 排序当相关性排序；不同查询/租户的倾向不同；用点击训练后不做无偏评估。结尾引向无偏 LTR。"
+ },
+ {
+  "part": "ranking",
+  "partTitle": "关键技术 · 排序、重排与学习排序",
+  "chapter": "ltr",
+  "chapterTitle": "学习排序与反馈",
+  "slug": "unbiased-learning-to-rank",
+  "title": "无偏学习排序：用倾向加权把点击变回相关性",
+  "summary": "无偏 LTR 用倾向分数（点击概率）加权逆概率（IPS）来纠正位置偏差；倾向估计误差、方差爆炸与零倾向是主要风险，需要裁剪、方差控制与随机化数据。",
+  "atoms": [
+   "app.rag.rerank.bias",
+   "ev.eval.stats",
+   "app.rag.rerank.ltr"
+  ],
+  "outcomes": [
+   "写出 IPS 加权损失并解释其无偏条件",
+   "估计倾向分数并处理方差与裁剪",
+   "设计随机化流量与评估来验证去偏效果"
+  ],
+  "brief": "动机：经验风险 $\\sum_i c_i \\ell(s_i)$ 有偏，因为 $E[c|i]=\theta_i\\gamma_{r}$。IPS：损失权重 $1/\theta_i$（或 $1/\\hat\theta_i$），使 $E[\frac{c}{\theta}\\ell]=E[\\gamma\\ell]$ 与位置无关；推导一行。倾向估计：随机化实验（在 1–5% 流量随机打乱排名）最可信；或 click model 估计 $\\hat\theta$；用 $\\hat\theta$ 替代仍可能有偏（模型误设）。方差：$1/\theta$ 对小倾向放大 → 位置 >10 的样本权重爆炸；裁剪（$\\max(1/\theta, C)$）、归一化、重要性采样自归一化；方差下界与样本量。评估：在随机化数据上评估去偏后排序的 nDCG；点击预测的似然。算例：位置 1–10 倾向 ∑ 权重 vs 样本量；某查询 top-10 只 3 次点击 → 权重方差。表格：方法/数据要求/方差/偏差。Warning：用训练同一份日志的倾向做评估（自证）；只对 top-10 加权忽略深层；零倾向/未曝光。结尾引向多目标排序。"
+ },
+ {
+  "part": "ranking",
+  "partTitle": "关键技术 · 排序、重排与学习排序",
+  "chapter": "ltr",
+  "chapterTitle": "学习排序与反馈",
+  "slug": "multi-objective-ranking-and-experience",
+  "title": "多目标排序：相关性、时效、多样性与业务约束",
+  "summary": "真实搜索要同时优化相关性、时效、多样性、权威性、权限与业务约束；多目标不是加权平均一次了事，而是约束优化、分层混合与可解释的取舍。",
+  "atoms": [
+   "app.rag.rerank",
+   "app.rag.rerank.pipeline",
+   "app.product.eval"
+  ],
+  "outcomes": [
+   "把多目标写成主目标+约束/护栏的优化问题",
+   "设计多样性、时效与新鲜度的融合与重排策略",
+   "用切片与在线指标验证多目标改动的净收益"
+  ],
+  "brief": "Cairn 目标：主目标相关性（nDCG@10 / 答案正确率），护栏：P95 延迟、单位成本、低质量率、多样性（同一文档/来源占 top-5 上限）、时效（时效敏感查询过期文档比例）、权限；业务约束：置顶/下架、区域语言、合规。方法：约束优化（拉格朗日乘子/阈值过滤）、分层排序（先过滤合规再按相关性）、MMR 多样性（$\text{MMR}=\u0007rg\\max[\\lambda s(d)-(1-\\lambda)\\max_{d_j\\in S}\text{sim}(d,d_j)]$）、来源配额、时效衰减 $s\\cdot e^{-\\lambda\\Delta t}$、多目标 LTR（多标签加权/学习权重）。讲取舍与不可比：多样性会降单查询 nDCG 但提升会话覆盖；时效对事实查询重要、对参考文档不重要（按查询类型路由）。算例：MMR 手算 3 个候选选 2 个；时效权重 $\\lambda=0.01$/天 对 90 天旧文档衰减 0.41（$e^{-0.9}$）。表格：目标/指标/冲突/策略。Warning：把所有目标拍成一个线性分；多样性算法伤精确查询；业务置顶不记录在评测里导致离线线上不一致。结尾引向生成式排序。"
+ },
+ {
+  "part": "ranking",
+  "partTitle": "关键技术 · 排序、重排与学习排序",
+  "chapter": "ltr",
+  "chapterTitle": "学习排序与反馈",
+  "slug": "generative-ranking-and-calibration",
+  "title": "生成式排序、校准与排序诊断：LLM 当排序器可靠吗",
+  "summary": "用 LLM 做列表式排序或生成排名可引入推理与语义能力，但分数不校准、位置/顺序敏感、成本高；生成式排序与生成式检索共享语义 ID/解码约束，需要专门的诊断与止损。",
+  "atoms": [
+   "app.rag.arch.generative",
+   "app.rag.rerank.llm",
+   "ev.eval.judge"
+  ],
+  "outcomes": [
+   "设计 LLM 列表式排序的提示、候选数与顺序控制",
+   "校准重排分数并诊断位置/长度/自我偏好偏差",
+   "比较生成式排序与判别式重排的收益与成本"
+  ],
+  "brief": "LLM 重排的三种用法：pointwise 打分（可批量但分数粒度差）、pairwise 比较（可靠但 $O(k^2)$）、listwise 一次输出排序/分布；生成式排序：模型直接输出候选 ID 序列（受语义 ID/文档标识约束解码），可端到端训练（Rank-R1 等前沿，标注研究性质）。偏差：位置偏差（候选项顺序）、长度/冗长偏差、自我偏好、格式偏差、分数不校准（0.84 不是概率）。校准：isotonic/温度、分位数映射、成对偏好转 Bradley-Terry 概率 $P(i\\succ j)=\\sigma((s_i-s_j)/T)$。诊断：随机打乱候选项顺序看排名变化（顺序灵敏度）；把同一文档重复加入（位置噪声）；用人工标注的 200 对做校准曲线（ECE）。算例：listwise 20 候选、3 次随机顺序运行，Kendall τ 0.72 → 排序不稳定，需多次投票或只取 top-5。表格：判别式重排 vs LLM 重排 vs 生成式排序。Warning：把 LLM 分数当阈值拒答依据；忽略顺序随机化；生成式排序的 ID 幻觉。结尾引向第 6 篇 RAG。"
+ },
+ {
+  "part": "ranking",
+  "partTitle": "关键技术 · 排序、重排与学习排序",
+  "chapter": "ltr",
+  "chapterTitle": "学习排序与反馈",
+  "slug": "rerank-diagnostics-and-distillation",
+  "title": "重排诊断与蒸馏：把大模型的能力压进延迟预算",
+  "summary": "重排上线前要回答三个问题：分数是否校准、排序是否稳定、收益是否来自真实相关性；蒸馏与级联把大教师的能力压进小模型，但必须保留教师偏差的审计。",
+  "atoms": [
+   "app.rag.rerank",
+   "app.rag.rerank.ltr",
+   "app.rag.rerank.pipeline"
+  ],
+  "outcomes": [
+   "为重排模型建立校准、稳定性与切片诊断",
+   "设计教师—学生蒸馏与候选集构造",
+   "用 A/B 与离线切片验证蒸馏后的净收益"
+  ],
+  "brief": "诊断清单：校准（ECE、分箱曲线）、稳定性（顺序扰动、重复候选、长度截断）、偏差切片（长文档、非英语、型号、无答案）、候选敏感性（top-50 vs top-100）、延迟分位数（批处理、GPU 队列）。蒸馏：教师 LLM/大 cross-encoder 给 top-200 候选打 soft 分数 → 学生 Osprey 学习（listwise KL/回归/rank 损失）；数据：查询采样覆盖 12 切片；蒸馏目标要保留教师排序，不学教师偏差（用人工标注校准锚点）。讲 teacher 分数未校准 → 学生继承；用 pair 标注做锚定。算例：教师 listwise 重排 200 候选成本 $X$，学生 200 候选 60 ms；蒸馏后 nDCG 达教师 97%，延迟 1/8；A/B 上 CTR +1.2%（不滥造，标教学设定）。表：诊断项/指标/阈值/动作。Warning：蒸馏数据只用点击日志（偏差放大）；学生只学头部；上线只看离线不看 P95 与成本。结尾引向第 6 篇。"
+ },
+ {
+  "part": "rag",
+  "partTitle": "核心理论 · RAG 架构、证据与忠实性",
+  "chapter": "architecture",
+  "chapterTitle": "RAG 架构与检索生成协同",
+  "slug": "rag-paradigms-and-architecture-choice",
+  "title": "RAG 范式与架构选型：从 Naive 到模块化与自适应",
+  "summary": "RAG 架构从“检索—拼接—生成”的朴素三段，演进为检索前/后增强、模块化可编排与按需自适应；选型的依据是查询分布、证据需求与成本，而不是框架流行度。",
+  "atoms": [
+   "app.rag.arch.naive",
+   "app.rag.arch.advanced",
+   "app.rag.arch.modular",
+   "app.rag.arch.adaptive"
+  ],
+  "outcomes": [
+   "区分 Naive、Advanced、Modular 与 Adaptive RAG 的核心部件",
+   "按查询类型与任务需求选择 RAG 架构",
+   "画出带重试、验证与拒答分支的 RAG 数据流"
+  ],
+  "brief": "Naive RAG：索引 → 检索 → 拼接 top-k → 生成。Advanced RAG：检索前（query 改写/路由）、检索后（重排、压缩、重排证据顺序）。Modular RAG：把检索、重排、记忆、工具、验证拆成可编排模块（规划—执行—读—写循环）。Adaptive RAG：按查询复杂度决定是否检索/检索几次（no-retrieval / single / multi-step）。用 Cairn 的五类查询做映射：导航→BM25 强；事实→混合+重排；比较复杂→分解+多跳；探索→多样性与摘要；无答案→拒答校准。给出组件表与数据流 Mermaid。讲评测与运维影响：模块越多延迟与故障面越大。算例：v0 Naive 到 v2 模块化：检索 P95 180→560 ms、nDCG 0.41→0.56、忠实性 78→84%（教学设定，别与简报冲突：v0 忠实性 78，v3 86）。表：架构/部件/延迟/适用/失败。Warning：把框架当架构；所有查询都走完整链路；不记录每步 trace。结尾引向检索—生成联合训练。"
+ },
+ {
+  "part": "rag",
+  "partTitle": "核心理论 · RAG 架构、证据与忠实性",
+  "chapter": "architecture",
+  "chapterTitle": "RAG 架构与检索生成协同",
+  "slug": "engineering-minimal-rag-baseline",
+  "title": "工程实现：从 v0 朴素 RAG 到可评测的 v1 基线",
+  "summary": "把前面各篇的部件装成一条最小可运行、可评测、可回滚的链路：先用 5,000 篇文档的切片跑通 v0，再依次加混合召回、重排、引用与评测门禁，最后用数字决定是否扩到全量。",
+  "atoms": [
+   "app.rag.arch.naive",
+   "app.rag.arch.advanced",
+   "app.rag.eval",
+   "app.rag.ir.bm25",
+   "app.rag.rerank.pipeline"
+  ],
+  "outcomes": [
+   "搭出一条最小可运行的 RAG 基线并写出接口与版本",
+   "用同一评测集证明从 v0 到 v1 的每一项增益",
+   "把延迟预算、引用校验与回滚写进实现"
+  ],
+  "brief": "工程实现页：接口表、trace 对象、v0 评测骨架与 RRF 代码、v0→v1a→v1b→v1c 逐步消融表、扩全量五项检查。"
+ },
+ {
+  "part": "rag",
+  "partTitle": "核心理论 · RAG 架构、证据与忠实性",
+  "chapter": "architecture",
+  "chapterTitle": "RAG 架构与检索生成协同",
+  "slug": "retrieval-generation-joint-training",
+  "title": "检索—生成联合训练：REPLUG、RAFT 与何时该微调",
+  "summary": "检索器与生成器可以分开、联合或顺序训练：REPLUG 式检索增强黑盒 LM、RAFT 式领域 RAG 微调让模型学会使用证据；但训练需要数据与算力，且可能忘记拒答与泛化。",
+  "atoms": [
+   "app.rag.arch.finetune",
+   "core.posttrain.peft",
+   "app.rag.dense.training"
+  ],
+  "outcomes": [
+   "比较分离式、联合训练与检索增强微调的适用条件",
+   "设计 RAG 微调的数据配方与损失（含负例/拒答样本）",
+   "评估微调后的忠实性、拒答与泛化回退"
+  ],
+  "brief": "三种协同方式：分离式（检索冻结，生成模型提示）最常用；联合训练（检索器与生成器端到端/REALM、RAG 原始论文的可微检索，工程复杂）；检索增强微调（REPLUG 用检索文档 LM 概率重排；RAFT 用领域 QA 训练模型在给定文档中找出答案并引用；Self-RAG 训练模型决定是否检索/自我批评）。讲 RAFT 的配方：训练数据 = 问题 + 检索到的有利文档 + 困难干扰文档（distractor）+ 答案；损失只算答案 token；用 LoRA/全参小规模；好处是学会忽略噪声、引用与拒答。反作用：灾难性遗忘、拒答率变化、对检索分布敏感。Cairn 考虑：Ibis-8B 是否在 Skyline 合同 QA 上做 RAFT 微调；对比 RAG 提示 vs RAFT：正确率 +4 点但通用域 -2 点，需护栏。表格：方式/数据/算力/收益/风险。Warning：把微调当“喂知识”（知识仍应检索更新）；训练数据含测试集；忘记拒答样本。结尾引向长上下文边界。"
+ },
+ {
+  "part": "rag",
+  "partTitle": "核心理论 · RAG 架构、证据与忠实性",
+  "chapter": "architecture",
+  "chapterTitle": "RAG 架构与检索生成协同",
+  "slug": "long-context-vs-retrieval",
+  "title": "长上下文与检索的边界：全塞进去为什么不够",
+  "summary": "长上下文窗口扩大降低了“检索不到”的概率，却没有消除成本、位置偏差、噪声干扰与语料规模问题；检索与长上下文应按任务成本与证据密度路由与混合。",
+  "atoms": [
+   "app.prompt.context.rag-vs-long",
+   "ev.eval.context",
+   "core.arch.efficient"
+  ],
+  "outcomes": [
+   "用成本、位置效应与噪声解释长上下文不能替代检索",
+   "设计长上下文与检索的混合/路由方案",
+   "用有效上下文长度而非标称窗口做评估"
+  ],
+  "brief": "事实：Lost in the Middle（中间位置信息利用下降）、Context Rot（输入变长性能下降）、长上下文成本随 token 线性增长、语料 58B token 远大于任何窗口。Cairn 算例：把 1.8 亿块全部塞入不可能；每次回答用 8K 证据 vs 128K 全文档：token 成本 16 倍、首 token 延迟上升、位置效应。讲 RAG vs long-context 2024 的结论（长上下文模型在长依赖任务强，但成本高；混合方案以检索筛选再长上下文精读）。设计：先检索缩小到 20–50 块（8–16K token），需要跨段推理时用长上下文或分层摘要；按任务路由（短事实/多跳/整文档摘要）。评估：有效上下文长度（RULER/NIAH 的延伸）、位置随机化、成本 per correct answer。给一个成本对比表：8K / 32K / 128K 输入 token 的每次成本与延迟。Warning：把窗口当免费内存；只看 needle-in-haystack 通过率；忽略检索仍是必需。结尾引向上下文工程。"
+ },
+ {
+  "part": "rag",
+  "partTitle": "核心理论 · RAG 架构、证据与忠实性",
+  "chapter": "context-evidence",
+  "chapterTitle": "上下文、证据与引用",
+  "slug": "context-engineering-and-evidence-budget",
+  "title": "上下文工程与证据预算：把有限的窗口花在刀刃上",
+  "summary": "上下文不是越长越好：系统指令、查询、证据与输出共享预算；证据选择、密度、冗余与顺序共同决定模型能否用上关键事实。",
+  "atoms": [
+   "app.prompt.context.window",
+   "app.prompt.context.position",
+   "app.prompt.context"
+  ],
+  "outcomes": [
+   "写出上下文预算分配并给出 token 账",
+   "选择证据数量、冗余与顺序以最大化利用",
+   "用位置实验验证关键证据是否被利用"
+  ],
+  "brief": "预算公式 $B_{\text{ctx}}=B_{\text{sys}}+B_{\text{query}}+B_{\text{evidence}}+B_{\text{output}}$；Cairn Ibis-8B 32K 窗口，生产取 8K：sys 600、query+历史 400、evidence 5,600（8 块 × 700 token）、output 800、余量 600。证据数量：更多块提升覆盖但增加噪声与成本；Cairn top-8（约 2,560 token 平均）与 top-16 对比：Recall 够但正确率在 8–12 块饱和。顺序：把最相关放开头与结尾（Lost in the Middle：中间利用率低）；去冗余（同文重复/近重复块）；压缩（抽取句、摘要、段落压缩）；引用标记与编号。位置实验：同一证据放在位置 1/4/8，测答案正确率（给具体教学数字）。表格：预算项/设定/依据。Warning：塞满窗口挤掉输出与指令；重复块浪费预算；位置随机化测试不可少。结尾引向证据组装与压缩。"
+ },
+ {
+  "part": "rag",
+  "partTitle": "核心理论 · RAG 架构、证据与忠实性",
+  "chapter": "context-evidence",
+  "chapterTitle": "上下文、证据与引用",
+  "slug": "evidence-assembly-compression-and-order",
+  "title": "证据组装、压缩与顺序：从候选块到可读证据集",
+  "summary": "检索返回的是候选块，交给模型的是证据集：需要去重、合并相邻块、裁剪无用内容、保留标题/页码/版本，并按密度与位置排序；组装质量直接决定引用与忠实性。",
+  "atoms": [
+   "app.prompt.context.compression",
+   "app.prompt.context.position",
+   "app.rag.grounded"
+  ],
+  "outcomes": [
+   "设计证据去重、相邻合并与上下文窗口拼接",
+   "比较抽取式压缩、摘要压缩与 rerank 后裁剪",
+   "为证据保留来源、版本与位置以便引用"
+  ],
+  "brief": "组装流程：候选块 → 按文档/相邻合并（同一节连续块拼接，避免切断句子）→ 去重（近似重复、镜像文档）→ 裁剪（去除导航/页眉/模板、只保留相关句）→ 排序（得分、文档多样性、位置）→ 加编号与元数据（doc title, section, page, version, url）→ 预算内打包。压缩方法：抽取式（句子级 BM25/嵌入打分选句）、LLM 摘要（有幻觉与成本）、上下文压缩（LLMLingua 式 token 压缩，标注为方法示例）、rerank 后直接取 top。算例：8 块 700 token 合并为 5 个证据段 4,100 token；压缩 30% 后腾出 1,200 token 给第 6 个证据；正确率变化（教学设定）。讲引用支持：证据编号需稳定并映射到原文位置。表格：方法/压缩率/风险/成本。Warning：合并跨文档造成张冠李戴；摘要压缩丢掉数字与否定；不留版本导致引用过期。结尾引向引用与声明级归因。"
+ },
+ {
+  "part": "rag",
+  "partTitle": "核心理论 · RAG 架构、证据与忠实性",
+  "chapter": "context-evidence",
+  "chapterTitle": "上下文、证据与引用",
+  "slug": "citation-and-claim-attribution",
+  "title": "引用生成与声明级归因：引用格式对不等于支持",
+  "summary": "引用的价值在于把答案的每个关键声明绑定到真正支持它的证据片段；句级/声明级归因、引用精确率与覆盖率、以及“引用—证据—原文”的可追溯链是可验证性的核心。",
+  "atoms": [
+   "app.rag.grounded.citation",
+   "ev.eval.generation",
+   "app.rag.grounded"
+  ],
+  "outcomes": [
+   "设计带编号的引用协议与声明级对齐格式",
+   "区分引用精确率、覆盖率与字面格式正确",
+   "识别多跳/多来源声明的归因难点并设计评估"
+  ],
+  "brief": "引用协议：证据块编号 [1]…[8]，答案中的每个句子/声明标引用；句级（句子→证据）vs 声明级（每个原子声明→证据，一句可能多个声明）；元数据回链（doc, section, page, version, url）。生成方式：提示要求引用、后处理对齐（生成后校验每句与证据的蕴含）、检索增强验证。指标：引用精确率（引用中真正支持的占比）、引用覆盖率（应引用的关键声明中被引用的占比）、归因准确率；ALCE 的引用召回/精确与流畅度。多跳答案依赖多片段 → 只数引用个数会奖励堆砌。算例：一段 6 声明的答案，3 个引用，其中 2 个支持、1 个指向相关但不支持的段落 → precision 2/3；未引用的 3 个声明中 2 个有证据可引 → recall 2/5（说明口径）。Cairn v3：引用精确率 0.82、覆盖率 0.71。表格：句级/声明级/文档级。Warning：引用格式正确≠支持；只让模型“加引用”不验证；多跳只引一跳。结尾引向事实验证与拒答。"
+ },
+ {
+  "part": "rag",
+  "partTitle": "核心理论 · RAG 架构、证据与忠实性",
+  "chapter": "faithfulness",
+  "chapterTitle": "验证、拒答与不确定性",
+  "slug": "verification-conflict-and-abstention",
+  "title": "事实验证、冲突处理与拒答：知道何时不该回答",
+  "summary": "RAG 的可信度取决于三条线：答案是否被证据蕴含、证据冲突/过期如何裁决、无答案时是否正确拒答；验证与拒答不是生成后的补丁，而是架构的一部分。",
+  "atoms": [
+   "app.rag.grounded.verify",
+   "app.rag.grounded.conflict",
+   "ev.eval.rag"
+  ],
+  "outcomes": [
+   "设计 NLI/LLM 验证与证据冲突裁决流程",
+   "定义拒答触发条件并校准拒答率",
+   "区分检索缺失、证据冲突与生成不忠实导致的失败"
+  ],
+  "brief": "验证：声明级 NLI（证据是否蕴含声明）、LLM 校验（给出支持/不支持/无信息）、交叉证据一致性；验证失败的处置：重检索、换证据、改写答案、拒答。冲突来源：版本冲突（旧手册 vs 新手册）、来源权威度（官方 vs 论坛）、时效（生效日期）、语言版本；裁决规则：按 effective_date + 权威度 + 租户策略；无法裁决则展示冲突并说明。拒答：触发条件（检索最高分低于阈值、所有候选不支持、查询无答案类型、权限不足、冲突未解）；两层：检索侧（无相关）与生成侧（证据不足）；校准：拒答精确率（拒答中真无答案比例）与召回率（无答案中被拒答比例），不要只报拒答率。Cairn：v2 无答案拒答 F1 从 0.68 到 0.79；拒答阈值扫描的 precision-recall 表。表格：失败类型/检测/处置。Warning：把低分阈值当拒答充分条件；冲突静默选一个；拒答后仍给“猜测”。结尾引向幻觉检测与校准。"
+ },
+ {
+  "part": "rag",
+  "partTitle": "核心理论 · RAG 架构、证据与忠实性",
+  "chapter": "faithfulness",
+  "chapterTitle": "验证、拒答与不确定性",
+  "slug": "hallucination-detection-and-calibration",
+  "title": "幻觉检测与不确定性校准：让置信度说真话",
+  "summary": "RAG 降低但不会消除幻觉：生成器会忽略证据、混合内部记忆、过度概括；检测需要忠实性分解、引用校验与不确定性估计，最终以校准（置信度与实际正确率一致）验收。",
+  "atoms": [
+   "app.rag.grounded.halluc",
+   "ev.eval.judge",
+   "app.rag.grounded"
+  ],
+  "outcomes": [
+   "区分输入冲突、上下文忽略与事实编造三类幻觉",
+   "选择 token/序列级不确定性与黑盒自检方法",
+   "用校准曲线与选择性预测评估置信度是否可信"
+  ],
+  "brief": "幻觉分类（RAGTruth 等）：不忠实于证据（contradict/unsupported）、证据被忽略、内部记忆覆盖、过度推断。检测：白盒（token 熵、序列似然、隐藏状态探针、语义熵）、黑盒（LLM 自检、多采样一致性、声明级 NLI）、引用校验（每个声明回链证据）。不确定性：$\text{confidence}$ 与正确率的校准（ECE、可靠性图）；选择性预测（拒答低置信 → 覆盖率—风险曲线）。Cairn：Ibis-8B 在 AnswerEval 上 800 条、6 声明/条；声明级抽样 100 条做人工校验，LLM 裁判与人工一致率 0.86（教学设定），低于 0.9 的切片需人工。讲“校准后置信度 <0.6 的回答拒答”带来的覆盖率/错误率变化。表格：方法/信号/成本/适用。Warning：把自检分数当校准概率；多采样一致性在多跳任务上不可靠；忽略“证据冲突也是幻觉来源”。结尾给 RAG 选型评审页。"
+ },
+ {
+  "part": "rag",
+  "partTitle": "核心理论 · RAG 架构、证据与忠实性",
+  "chapter": "faithfulness",
+  "chapterTitle": "验证、拒答与不确定性",
+  "slug": "rag-design-review-and-selection",
+  "title": "RAG、长上下文与微调怎么选：一份可辩护的决策备忘",
+  "summary": "面对“要不要上 RAG / 长上下文 / 微调 / 关键词搜索”的问题，答案应来自任务分布、知识更新频率、证据要求、延迟与成本，而不是阵营；决策备忘要写明收益条件与失效条件。",
+  "atoms": [
+   "app.rag.arch",
+   "app.rag.eval",
+   "app.prompt.context.rag-vs-long",
+   "app.rag.arch.adaptive"
+  ],
+  "outcomes": [
+   "写出 RAG/长上下文/微调/搜索的选型决策表",
+   "评估知识更新频率与证据审计要求对方案的影响",
+   "设定试点范围、基线与止损条件"
+  ],
+  "brief": "选型维度表：任务类型（问答/生成/分类/改写）、知识更新频率（分钟/天/月/年）、资料来源（企业私有 vs 通用）、证据与引用要求、延迟预算、单位成本、数据量与标注、权限与审计、失败代价。方案：关键词/BM25（精确、可解释、更新快）；稠密/混合检索（语义、跨语言）；RAG（外部知识、引用可审计、更新解耦）；长上下文（长依赖、文档级推理、成本高）；微调（行为/格式/领域语气，不用于注入易变知识）；Agentic（多跳/工具/探索，成本高）。给决策树/表与两个案例：Skyline 合同 QA（RAG+长上下文混合）；Acme 型号查询（BM25+结构化字段，不需要重 LLM）。评审清单：基线是什么、指标切片、证据链、成本与回滚。Warning：把微调当知识库；把长上下文当 RAG 替代；“都要”导致无法归因。结尾引出第 7 篇高级检索。"
+ },
+ {
+  "part": "advanced-retrieval",
+  "partTitle": "高级进阶 · 结构化、多模态与 Agentic 检索",
+  "chapter": "structured",
+  "chapterTitle": "结构化检索与图/树",
+  "slug": "tables-databases-and-text-to-sql",
+  "title": "表格、数据库与 Text-to-SQL：结构化查询不是向量检索",
+  "summary": "结构化数据的答案在行、列与聚合里，向量检索会把表格压成噪声；正确做法是语义路由到 SQL/字段过滤/表格问答，并校验生成的查询是否安全、可执行、可解释。",
+  "atoms": [
+   "app.rag.structured.rows",
+   "app.rag.structured",
+   "app.product.architecture.routing"
+  ],
+  "outcomes": [
+   "判断查询该走文本检索还是结构化查询",
+   "设计表格/数据库的 schema 检索、SQL 生成与执行校验",
+   "为 Text-to-SQL 设计权限、行级过滤与结果验证"
+  ],
+  "brief": "Cairn 有 4 万张表（产品参数、库存、价格、合同条款对比）。场景：“Acme X-200 的额定扭矩是多少”答案在参数表；向量检索块会把 200 行表压成一条，数值匹配失败。路由：查询意图含实体+属性/聚合/比较 → 结构化路径；schema 检索（表名/列名/描述嵌入）→ LLM 生成 SQL → 语法/列名校验 → 在只读副本执行（行级权限、超时、LIMIT）→ 结果解释与引用（带表/行）。text-to-SQL 难点：schema 链接、join、聚合、歧义（同名列）、脏数据、权限过滤。指标：执行准确率（EX）、结果正确率、拒答/转人工。算例：一张 3 行参数表手算 SQL 结果；对比向量检索把表切块的错误。表格：文本检索 vs 结构化查询 vs 混合。Warning：用向量库存表格当文本；SQL 注入/越权；不校验生成 SQL 就执行。结尾引向知识图谱与 GraphRAG。"
+ },
+ {
+  "part": "advanced-retrieval",
+  "partTitle": "高级进阶 · 结构化、多模态与 Agentic 检索",
+  "chapter": "structured",
+  "chapterTitle": "结构化检索与图/树",
+  "slug": "knowledge-graph-and-graph-rag",
+  "title": "知识图谱与 GraphRAG：关系、社区与全局摘要",
+  "summary": "图检索把实体与关系显式建模，适合多跳关系与全局性问题；GraphRAG 用实体图 + 社区摘要回答“这个语料的主题是什么”，但构建与更新成本高，简单问题并不需要。",
+  "atoms": [
+   "app.rag.structured.kg",
+   "app.rag.structured.graphrag",
+   "app.rag.structured"
+  ],
+  "outcomes": [
+   "说明知识图谱与向量检索的互补边界",
+   "解释 GraphRAG 的实体抽取、社区检测与摘要查询",
+   "评估图构建与增量更新成本，判断何时不值得"
+  ],
+  "brief": "KG：实体—关系—属性（如供应商—产品—型号—参数）；查询：实体链接 → 子图检索/多跳遍历（Cypher/SPARQL）→ 上下文。GraphRAG（微软 2024）：LLM 从文档抽实体与关系 → 构建图 → Leiden 社区检测 → 为每个社区生成摘要 → 查询时按全局/局部模式选择社区摘要或实体邻域。适用：全局“总结/主题/主要风险”问题、多跳关系；不适用：精确型号/单页事实（用 BM25/向量）。成本：抽取用 LLM 遍历全部块：180M 块不可行，Cairn 只在 200 万节点/800 万关系的试点语料上构建；更新：新增文档要抽实体/重算社区（增量困难）；2026 预印本 GraphRAG under Fire 提示对抗/成本风险（标注预印本）。算例：多跳问题“哪些供应商的 X-200 密封圈在 2025 年召回？”图谱 2 跳 vs 向量 3 次检索的召回/成本对比（教学设定）。表格：向量检索/图谱/GraphRAG/树索引。Warning：把 GraphRAG 当默认升级；抽取错误沿图传播；不评估增量成本。结尾引向树与层级摘要。"
+ },
+ {
+  "part": "advanced-retrieval",
+  "partTitle": "高级进阶 · 结构化、多模态与 Agentic 检索",
+  "chapter": "structured",
+  "chapterTitle": "结构化检索与图/树",
+  "slug": "tree-indexes-and-hierarchical-summary",
+  "title": "树索引与层级摘要：RAPTOR 与多粒度检索",
+  "summary": "长文档与语料级问题需要层级：叶子块做细节检索，递归聚类摘要形成树节点做全局概览；树索引让“先概览再深入”可检索，但摘要压缩会丢细节、构建成本不小。",
+  "atoms": [
+   "app.rag.structured.tree",
+   "app.rag.structured",
+   "app.rag.index"
+  ],
+  "outcomes": [
+   "解释 RAPTOR 式递归摘要树的构建与查询方式",
+   "比较树检索、向量 top-k 与图谱的适用问题",
+   "评估摘要节点的失真与查询路由的代价"
+  ],
+  "brief": "RAPTOR（2024）：递归聚类（GMM/UMAP 或按文档层级）叶子块 → 用 LLM 生成摘要节点 → 递归到根；查询时树遍历（collapsed tree：把所有层节点放同一向量索引）或 tree traversal（逐层摘要选择）。适用：长文档/多文档的全局问题（“这份合同的违约条款有哪些演变”）、需要概览再展开。本地实现也可用文档标题层级构建树（cheap）。Cairn：Skyline 2,000 份合同，每份建 3 层树（节→章→合同摘要），高频顶层查询命中摘要节点。代价：摘要生成 token 成本、失真（数字/例外被概括掉）、更新需重算、树节点与叶子的一致性；查询路由：判断问题需要概览还是细节。算例：128 块 → 16 个一级摘要 → 4 个二级摘要 → 1 个根，节点数 149，索引开销小但 LLM 摘要 149 次调用；每份合同成本。表格：RAPTOR/GraphRAG/普通向量/父子块。Warning：摘要节点替代叶子（细节问题找不到）；摘要幻觉；每次更新全树重建。结尾引向多模态解析。"
+ },
+ {
+  "part": "advanced-retrieval",
+  "partTitle": "高级进阶 · 结构化、多模态与 Agentic 检索",
+  "chapter": "multimodal",
+  "chapterTitle": "多模态文档与视觉检索",
+  "slug": "multimodal-document-parsing",
+  "title": "多模态文档解析：版面、表格、图表与 OCR",
+  "summary": "合同、报告与扫描件的信息在版面里：表格结构、图表、印章、页眉与跨页布局；纯文本抽取会丢失行列关系，版面模型与 VLM 解析让证据保持结构。",
+  "atoms": [
+   "app.rag.multimodal.parsing",
+   "core.mm.vlm",
+   "app.rag.multimodal"
+  ],
+  "outcomes": [
+   "为扫描件、表格、图表设计解析与结构化输出",
+   "比较 OCR+版面分析、VLM 解析与人工复核的成本",
+   "评估解析质量对多模态检索召回的影响"
+  ],
+  "brief": "Cairn 8% 复杂版面：扫描 PDF、双栏报告、财务表、图表、合同印章。管线：页面图像 → 版面检测（文本块/标题/表/图/页眉）→ OCR（Tesseract/PP-OCR）→ 表格结构识别（行/列/合并单元格→HTML/Markdown）→ 图注与图表关联（VLM 生成图描述/数据摘要）→ 输出 blocks 带 bbox 与 page。VLM 直接解析（Ibis-VL/Docling 等）对比传统 OCR：统一但成本高、可能幻觉、可复现性差。质量指标：字符准确率（CER）、表格结构准确率（TEDS 类）、阅读顺序准确率；抽样人工复核。算例：8% 扫描件中，表格查询切片占 12%；v0 OCR 文本解析表格召回 0.31 → 结构化表格输出 0.68（教学设定，别与 v4 数字冲突——v4 是视觉检索 0.48→0.74；这里是表格解析）。表格：方法/成本/准确度/可复现。Warning：把 OCR 结果当原文不加置信度；表格压平；图表描述由 LLM 生成必须标注。结尾引向视觉检索。"
+ },
+ {
+  "part": "advanced-retrieval",
+  "partTitle": "高级进阶 · 结构化、多模态与 Agentic 检索",
+  "chapter": "multimodal",
+  "chapterTitle": "多模态文档与视觉检索",
+  "slug": "visual-retrieval-and-page-embedding",
+  "title": "视觉检索与页面嵌入：ColPali 与文档原生检索",
+  "summary": "与其先 OCR 再检索文本，不如直接检索页面图像：ColPali 用 VLM 把页面与查询编码为多向量做后期交互，绕开 OCR 误差并保留版面；代价是向量量大、长文档与延迟需治理。",
+  "atoms": [
+   "app.rag.multimodal.visual",
+   "core.mm.vision",
+   "core.mm.alignment"
+  ],
+  "outcomes": [
+   "解释 ColPali/VisRAG 的页面编码与多向量匹配",
+   "估算页面级视觉索引的存储与延迟，设计分层方案",
+   "比较视觉检索与文本检索的切片收益与失败模式"
+  ],
+  "brief": "动机：OCR 会把“三列表格 5 行第 2 列”变成乱序文本；页面图像保留布局。ColPali（2024）：用 PaliGemma 类 VLM 编码页面图像为 patch 向量（每页约 1,000 个 128 维向量），查询文本编码为 token 向量，MaxSim 后期交互打分；无需 OCR。VisRAG：用 VLM 做页面嵌入后送入 VLM 生成。存储算例：每页 1,030 向量 × 128 维 × 1 B ≈ 132 KB/页；8% × 1,200 万文档 × 平均 8 页 ≈ 768 万页 → 1 TB 量级（教学估算）；需要 PQ/降维/只索引关键页。查询延迟：查询 20 token × 页 1,000 patch × 128 维 → 注意力计算；候选重排规模控制。Cairn v4：扫描件切片 Recall@50 0.48 → 0.74，但索引成本 ×3；只对 8% 复杂页启用。表格：OCR 文本 vs 页面图像 vs 混合。Warning：全量视觉索引成本失控；多向量打分忽略页面级去重；视觉检索仍需要引用定位到 bbox。结尾引向多模态证据融合。"
+ },
+ {
+  "part": "advanced-retrieval",
+  "partTitle": "高级进阶 · 结构化、多模态与 Agentic 检索",
+  "chapter": "multimodal",
+  "chapterTitle": "多模态文档与视觉检索",
+  "slug": "multimodal-evidence-fusion-and-long-documents",
+  "title": "多模态证据融合与长文档聚合：图、表、文本如何一起读",
+  "summary": "真实问题常跨文本、表格与图表证据；融合要在证据层对齐实体与单位、处理长文档的分层聚合，并在预算内把不同模态的证据组织成可核验的上下文。",
+  "atoms": [
+   "app.rag.multimodal.ragpipe",
+   "app.rag.multimodal.longdoc",
+   "core.mm.alignment"
+  ],
+  "outcomes": [
+   "设计文本/表格/图像证据的统一表示与引用格式",
+   "为长文档设计分层检索与聚合（摘要—章节—证据）",
+   "处理跨模态数值、单位与版本的一致性校验"
+  ],
+  "brief": "证据模式：文本块、表格（HTML/行列）、图（图像+描述+数据表）、页面截图（bbox）。对齐：实体（产品型号/合同条款）、单位（kN·m vs N·m）、版本与日期；冲突处理。长文档聚合：整本文档摘要（树）、章节摘要、逐节证据检索；按问题类型选择层级（局部事实→块；跨节比较→章摘要+证据；整书→根摘要+样本证据）。Cairn Skyline 合同：300 页合同，问题“对比两份合同的违约金上限与例外”：需定位两份合同相关条款（文本+表格）+ 对比；用分层树检索+证据组装。融合生成：把表格转 Markdown 与图像描述一起给 VLM/LLM；引用指向 page + bbox。算例：一段含表格与段落的证据窗口 4K token 的组成；Visual/Text 双路召回重复时的去重。表格：模态/表示/检索/引用。Warning：图描述由模型生成未经核验；单位/量纲未对齐导致数值错误；长文档只取 top-k 忽略跨节。结尾引向 Agentic 检索循环。"
+ },
+ {
+  "part": "advanced-retrieval",
+  "partTitle": "高级进阶 · 结构化、多模态与 Agentic 检索",
+  "chapter": "agentic",
+  "chapterTitle": "Agentic 检索与搜索策略",
+  "slug": "agentic-retrieval-loop-and-tool-interface",
+  "title": "Agentic 检索循环：推理、调用工具与何时停止",
+  "summary": "Agentic RAG 把检索变成循环决策：模型判断要不要检索、用什么工具/查询、读回证据后再决定下一步；循环需要工具契约、状态、预算、停止条件与可追溯的轨迹。",
+  "atoms": [
+   "app.rag.agentic.loop",
+   "core.reasoning.tools",
+   "agt.harness.research"
+  ],
+  "outcomes": [
+   "画出带状态、工具与停止条件的 Agentic 检索循环",
+   "定义检索工具接口（参数、返回、引用、错误）与预算",
+   "识别循环不收敛、工具误用与证据漂移的风险"
+  ],
+  "brief": "从固定 RAG 到循环：Query → (decide: retrieve? which tool?) → tool call（search/web/sql/doc/kb）→ observe（证据+元数据）→ reason → repeat/answer/abstain。工具接口：search(query, filters, k, mode)、fetch(doc_id)、sql(query)、read_pages(doc, page)；返回必须是结构化证据（id, snippet, source, acl, version），错误可重试、超时、空结果。状态：已查查询、已读证据、未解决子问题、预算（轮数 ≤5、token ≤30K、时间 ≤8 s）；停止条件：证据足够（验证通过）、预算耗尽、重复查询/无新信息 → 停止并拒答或给部分答案。Cairn v5 试点：只对 15% 比较复杂查询开放，延迟预算放宽到 6 s、成本上限 ×2.4。Mermaid 画循环状态机。表格：固定 RAG vs Agentic（延迟、成本、可控性、适用）。Warning：没有轮数上限；工具返回不可信内容（注入）；把“多查几次”当精度提升。结尾引向多跳与证据追踪。"
+ },
+ {
+  "part": "advanced-retrieval",
+  "partTitle": "高级进阶 · 结构化、多模态与 Agentic 检索",
+  "chapter": "agentic",
+  "chapterTitle": "Agentic 检索与搜索策略",
+  "slug": "multi-hop-decomposition-and-evidence-tracing",
+  "title": "多跳分解与证据追踪：每一步凭什么",
+  "summary": "多跳问题需要串行或交错的检索—推理：把问题拆成子问题、每跳以上一跳证据更新查询、记录证据链；否则模型会凭记忆补洞或把不同来源拼成错误答案。",
+  "atoms": [
+   "app.rag.agentic.multihop",
+   "core.reasoning.cot",
+   "app.rag.agentic"
+  ],
+  "outcomes": [
+   "设计分解式与交错式多跳检索（IRCoT 思路）",
+   "为每个中间结论保留证据链与置信度",
+   "评估多跳正确率、跳数成本与错误传播"
+  ],
+  "brief": "多跳类型：桥接（A 的 B 是 C）、比较（A 与 B 的差异）、聚合（多个实体的共同属性）、时间链。方法：分解式（先拆子问题，各自检索再合并）；交错式（IRCoT：每一步的 CoT 句子触发一次检索，检索结果修正下一步推理）；计划—执行（先列问题清单）。证据追踪：每跳记录（子问题、查询、命中证据 ID、抽取的中间事实、置信），最终答案每个声明回链到跳与证据；错误传播：第一跳错 → 后续全错；用验证器（实体/数值一致性）检查中间事实。Cairn 多跳切片（15% 查询中的一部分）：单轮 RAG 正确率 vs 两跳；v5 Agentic 多跳正确率 +9 个百分点、成本 ×2.4。算例：Step-back/桥接查询改写，第二跳查询如何由第一跳答案产生；跳数—成本—收益表。表格：分解/交错/计划执行。Warning：跳数无上限；把中间事实当既成事实不核验；中间证据权限未随用户过滤。结尾引向搜索策略学习。"
+ },
+ {
+  "part": "advanced-retrieval",
+  "partTitle": "高级进阶 · 结构化、多模态与 Agentic 检索",
+  "chapter": "agentic",
+  "chapterTitle": "Agentic 检索与搜索策略",
+  "slug": "search-policy-learning-and-credit-assignment",
+  "title": "搜索策略学习：RL 训练检索何时做、做什么、停不停",
+  "summary": "搜索策略学习用强化学习训练模型在推理中调用检索：奖励来自答案正确性/格式与效率，信用分配到每一次检索调用；收益依赖工具环境、奖励验证器与数据，尚不是通用稳定范式。",
+  "atoms": [
+   "app.rag.agentic.learning",
+   "core.reasoning.rl",
+   "core.reasoning.tools.search"
+  ],
+  "outcomes": [
+   "写出搜索 Agent 的轨迹、动作空间与奖励设计",
+   "解释 RL 与监督/提示式 Agentic 检索的差异与适用条件",
+   "设计工具环境、防作弊与评估回放"
+  ],
+  "brief": "Search-R1（2025）：模型在推理中生成 <search> 调用，环境返回检索结果，继续推理到答案；用 RL（PPO/GRPO 类）以答案正确为奖励；动作空间=是否搜索、查询文本；信用分配：整条轨迹得同奖励 → 稀疏且定位难（哪次搜索有用/无用）；改进：过程奖励、搜索次数惩罚、格式奖励、证据奖励/引用奖励（待研究）。工具环境：本地 BM25/维基/企业语料，返回 top-k 文本；需防奖励作弊（把答案写进查询、检索结果泄露）。训练数据：问题集需多跳、可验证；评估：域内/域外、工具调用次数、成本、答案正确率；溢出：Agentic 行为迁移到新工具。与提示式 Agentic 比较：RL 需 GPU 与 rollout，收益不稳；监督微调轨迹（蒸馏 Search-o1/教师轨迹）更常见。Cairn：只做离线探索，不做生产 RL。表格：提示式/监督轨迹/RL（数据、算力、可控、泛化）。Warning：奖励只看正确（模型学会堆检索次数）；工具环境与线上不一致；不做成本评估。结尾引向多代理与预算安全。"
+ },
+ {
+  "part": "advanced-retrieval",
+  "partTitle": "高级进阶 · 结构化、多模态与 Agentic 检索",
+  "chapter": "agentic",
+  "chapterTitle": "Agentic 检索与搜索策略",
+  "slug": "multi-agent-search-budget-and-safety",
+  "title": "多代理搜索、预算与安全边界：编排不是越多越好",
+  "summary": "多代理搜索把任务分给规划、检索、阅读、验证等角色，能并行覆盖子问题，也带来通信开销、错误传播、循环与注入面；预算、权限与终止条件是编排的前置约束。",
+  "atoms": [
+   "app.rag.agentic.orchestration",
+   "agt.multi.failure",
+   "app.prompt.injection"
+  ],
+  "outcomes": [
+   "设计多代理检索的角色、拓扑与共享状态",
+   "为路由、预算与失败配置仲裁、降级与终止条件",
+   "识别间接注入与跨代理污染并设置隔离"
+  ],
+  "brief": "角色：Planner（拆解/分配）、Searcher（工具调用）、Reader（证据抽取）、Verifier（核对引用）、Writer（合成）；拓扑：主管—工人（star）最常见，避免全互联；共享状态：子问题表、证据库、预算账本。失败模式（参考 agt.multi.failure）：token 成本膨胀（每个代理重复上下文）、错误传播（子代理幻觉被当真）、循环/重复查询、超时。预算：总 token ≤ $B$、总轮数 ≤5、每个子问题 ≤2 次检索；由编排器强制扣减。安全：检索到的网页/文档是不可信输入（间接提示注入）；代理不得把证据内容当指令；工具最小权限（只读、租户过滤）；输出前验证引用。Cairn S06 事件：搜索 Agent 反复调用、成本失控、引用断裂 → 加轮数/预算硬上限与证据校验。算例：3 个代理并行，每代理 8K token 上下文 → 总 token 成本；串行 vs 并行延迟。表格：单代理/多个专门代理/多代理编排。Warning：把多代理当质量求解器；没有全局预算；共享内存不分信任级。结尾引向第 8 篇评估。"
+ },
+ {
+  "part": "evaluation",
+  "partTitle": "关键技术 · 评估、实验与归因闭环",
+  "chapter": "eval-system",
+  "chapterTitle": "分层评测与裁判",
+  "slug": "layered-evaluation-and-benchmark-design",
+  "title": "分层评测与基准设计：从检索分到答案效用",
+  "summary": "RAG 的质量是多层相乘：检索器、重排器、上下文组装、生成器与拒答；评测必须分层（组件级 + 端到端 + 切片），并用构念效度检查指标是否真的代表用户价值。",
+  "atoms": [
+   "app.rag.eval.e2e",
+   "ev.eval.rag",
+   "ev.eval.theory"
+  ],
+  "outcomes": [
+   "设计组件级、端到端与切片三层评测体系",
+   "为检索/生成/拒答分别选择指标与判定方法",
+   "识别基准构念效度不足与“总分掩盖失败”的问题"
+  ],
+  "brief": "为什么分层：端到端正确率下降无法定位是召回、重排、组装还是生成；组件指标可归因但会与端到端脱节（Recall 高答案仍差）。Cairn-Eval 三层：L1 组件（Recall@k、nDCG@10、MRR；忠实性/引用精度；拒答 P/R）；L2 端到端（答案正确率、忠实性、引用覆盖、格式/延迟）；L3 切片（12 片：查询类型×语言×租户；每片 ≥100 条）；C3 在线。构念效度：nDCG 假设相关性分级；答案正确率需定义（数值/事实/可接受变体）；“有用性”需人评。给一个指标目录表（指标/层/定义/来源/陷阱）。讲端到端指标的噪声与样本量（第 2 篇已学）。算例：黄金集 1,200 条、主指标 nDCG@10 的 CI 宽度；切片 100 条时 CI 更宽 → 结论要保守。RAGChecker/ARES 的组件诊断思路。Warning：只报端到端总分；切片太小下结论；用 LLM 裁判替代人评不做校准。结尾引向 LLM 裁判与人评。"
+ },
+ {
+  "part": "evaluation",
+  "partTitle": "关键技术 · 评估、实验与归因闭环",
+  "chapter": "eval-system",
+  "chapterTitle": "分层评测与裁判",
+  "slug": "llm-judges-and-human-evaluation",
+  "title": "LLM 裁判与人评：如何信一个会打分的模型",
+  "summary": "LLM 裁判便宜、可扩展，但受位置、长度、风格与自我偏好影响；人评昂贵且需一致性控制；可靠做法是校准裁判、混合抽样与声明级/成对比较设计。",
+  "atoms": [
+   "ev.eval.judge",
+   "ev.eval.human",
+   "app.rag.eval.generation"
+  ],
+  "outcomes": [
+   "设计裁判提示、评分维度与成对/单点评分方案",
+   "校准裁判与人工一致性并识别系统偏差",
+   "为人评设计盲评、随机化与一致性度量"
+  ],
+  "brief": "裁判范式：pointwise（打 1–5 或 0–1）、pairwise（A/B 哪个好，减少绝对尺度问题）、reference-guided（给参考答案）。偏差：位置（A/B 顺序）、冗长（长答案得高分）、自我偏好（同族模型）、格式、权威语气。校准：用 200–400 条人工标注做锚点，算一致率（Cohen κ/准确率）、校准曲线；不一致切片用人工/第三方裁判。人评：量表、盲评（隐藏模型身份）、顺序随机、仲裁；一致性（κ、Krippendorff α）；众包 vs 专家。Cairn AnswerEval 800 条：LLM 裁判与人工一致率 0.86，逐声明抽样 100 条审计；pairwise 裁判在三组系统上的一致性。算例：两裁判不一致的 20 条如何裁决；位置交换后分数翻转率 8% → 需要双向平均。表格：单点/成对/参考引导/人评（成本、噪声、适用）。Warning：裁判分数当绝对真值；用同一模型生成并裁判；不做位置随机化。结尾引向忠实性评估。"
+ },
+ {
+  "part": "evaluation",
+  "partTitle": "关键技术 · 评估、实验与归因闭环",
+  "chapter": "eval-system",
+  "chapterTitle": "分层评测与裁判",
+  "slug": "faithfulness-hallucination-and-abstention-evaluation",
+  "title": "忠实性、幻觉与拒答评估：把“有据”与“正确”分开测",
+  "summary": "正确、忠实、有引用是三种不同属性：答案可能对但不被证据支持、被支持但引用错、无答案却硬答；评估需要声明级分解、拒答混淆矩阵与安全切片。",
+  "atoms": [
+   "ev.eval.generation",
+   "ev.eval.safety",
+   "app.rag.eval.generation"
+  ],
+  "outcomes": [
+   "区分答案正确性、忠实性与引用准确率并分别度量",
+   "构造拒答混淆矩阵并校准阈值",
+   "为安全与越权切片设计评估与红队样例"
+  ],
+  "brief": "定义：Correctness（对照金标答案，允许等价表述）；Faithfulness（答案声明是否被给定证据支持；RAGAS 式：支持声明数/总声明数）；Citation precision/recall；Hallucination rate（不支持声明占比）。评测方法：声明分解（LLM/规则）→ 每条声明与证据 NLI/裁判 → 汇总；抽样人工核验。拒答：混淆矩阵（无答案 vs 有答案 × 拒答 vs 回答），拒答精确率/召回/F1；阈值扫描。安全切片：无关文档诱导、越权证据、注入文档、敏感问题。Cairn AnswerEval：800 条 × 6 声明 = 4,800 声明；v0 忠实性 78%（由人工 100 条校准），v3 86%；引用精确率 0.82、覆盖率 0.71。算例：150 条无答案查询：拒答 120 条中 96 真无答案（precision 0.80），30 个未拒答错答；另有 1,050 有答案拒答 42 条。表格：指标/定义/计算/常见误解。Warning：正确率替代忠实性；只测有答案查询；安全评估只测显式恶意（间接注入更常见）。结尾引向声明级诊断。"
+ },
+ {
+  "part": "evaluation",
+  "partTitle": "关键技术 · 评估、实验与归因闭环",
+  "chapter": "diagnosis",
+  "chapterTitle": "归因与鲁棒性",
+  "slug": "claim-level-rag-diagnostics",
+  "title": "声明级诊断：RAGChecker 式拆解与失败定位",
+  "summary": "端到端分数只告诉你坏了，不告诉你坏在哪；声明级诊断把答案拆成 claim，分别检查检索召回、上下文利用与生成忠实性，让失败可归因到组件。",
+  "atoms": [
+   "ev.eval.rag.endtoend",
+   "app.rag.eval.e2e",
+   "app.rag.grounded.verify"
+  ],
+  "outcomes": [
+   "用声明级指标拆解 RAG 的检索、利用与生成环节",
+   "构造“黄金声明—证据”映射表并计算覆盖",
+   "把诊断结果转成组件级改进与回归用例"
+  ],
+  "brief": "RAGChecker（2024）框架：把答案拆成 claim，判定每 claim 是否被 gold 证据支持、是否被 retrieved 证据支持、是否出现在答案；聚合出 context precision/recall（检索侧）与 faithfulness/claim recall（生成侧）以及噪声敏感/否定错误等。简化教学可操作版：对 100 条样本人工/半自动抽 600 声明，逐声明标：gold-evidence 存在？retrieved 中有？答案包含？（✓/✗）。算例：发现 60% 错误声明属于“检索到了但答案没用到”（上下文利用差）→ 改组装/排序/提示；30% 属于“证据没检索到”→ 改召回；10% 属于“证据在但生成矛盾”→ 改生成/验证。给诊断表与决策树。Cairn v3 诊断：gold context recall 0.81、context precision 0.63、faithfulness 0.86 → 重排与去噪优先。表格：指标/层/读法。Warning：声明分解错误会影响结论；LLM 自动分解需校准；只看平均不看切片（型号/多跳）。结尾引向失败归因与消融。"
+ },
+ {
+  "part": "evaluation",
+  "partTitle": "关键技术 · 评估、实验与归因闭环",
+  "chapter": "diagnosis",
+  "chapterTitle": "归因与鲁棒性",
+  "slug": "failure-attribution-and-ablation",
+  "title": "失败归因与消融实验：一次只改一个变量",
+  "summary": "“换了模型涨了 3 点”不是归因；要分清数据、模型、提示、分块、索引、融合与评测量具各自的贡献，用消融、因子设计与 trace 回放把收益拆开。",
+  "atoms": [
+   "ev.res.experiment.ablation",
+   "ev.res.repro",
+   "app.rag.eval"
+  ],
+  "outcomes": [
+   "设计单变量消融与因子实验拆解收益",
+   "用 trace 回放复现单条失败并定位环节",
+   "建立可复现的配置、快照与运行台账"
+  ],
+  "brief": "场景：v1→v2 涨 4 点，同时改了改写、融合权重、重排模型和评测集补标——不能直接归因。方法：消融（逐个 revert：无改写、无重排、RRF k 改、评测评具统一）；因子设计（2×2：改写 × 融合权重）；trace 回放（同 query、同候选、逐步回放检索/重排/组装/生成，定位首次掉链）；负对照（旧模型/旧语料）。混杂：语料更新、流量变化、标注者变化；固定语料快照与版本。Cairn 样例表：基线 0.52 → +改写 0.54 → +融合权重 0.55 → +重排模型 0.56；互补性 vs 重叠。讲复现：配置哈希（模型版本、索引版本、chunk 版本、参数、种子、评测集版本）、运行台账。算例：2×2 因子实验的交互效应（改写只在短查询有效）。Warning：多变量同改；用同一测试集反复调参（过拟合）；trace 没记录版本无法复现。结尾引向合成数据与污染。"
+ },
+ {
+  "part": "evaluation",
+  "partTitle": "关键技术 · 评估、实验与归因闭环",
+  "chapter": "diagnosis",
+  "chapterTitle": "归因与鲁棒性",
+  "slug": "synthetic-data-contamination-and-robustness",
+  "title": "合成数据、污染与鲁棒性：评估集会被“学会”",
+  "summary": "合成查询能补长尾与切片，但会引入模板化偏差；评估集重复使用与泄露会高估效果；鲁棒性压力测试需要覆盖查询扰动、语料噪声、权限变化与分布漂移。",
+  "atoms": [
+   "ev.eval.dynamic",
+   "fnd.ml.shift",
+   "ev.res.repro"
+  ],
+  "outcomes": [
+   "设计合成查询的生成、去重与人工校验",
+   "检测评估集污染与跨版本可比性问题",
+   "构造查询/语料/权限/语言的压力测试集"
+  ],
+  "brief": "合成数据：用 Ibis-8B 从块生成问题（谁/什么/多少/比较/否定），配 LLM 过滤可回答性；风险：模板化（所有问题都“X 是什么”）、与块字面重合（考记忆而非检索）、标签偏差（生成器偏好）。做法：多样性提示/多视角改写；人工抽检 10%；把合成集与人工集分开报告。污染：评估查询被写进训练查询/提示示例/索引增强文本；检测：n-gram 重叠、时间切分、私有保留集（未进入日志）；重跑时冻结评估集哈希。鲁棒性：查询扰动（拼写、简繁、语序、缩写、中英混合）、语料扰动（OCR 噪声、重复块、过期版本、镜像）、权限/注入、语言。Cairn：C2 切片中 2 片仅有合成数据 → 结论标注低置信。算例：合成查询与人工查询的难度分布差异（长度/答案跨度）。表格：数据来源/规模/偏置/使用。Warning：把合成集当黄金集；评测集长期公开复用；只测干净查询。结尾引向在线实验。"
+ },
+ {
+  "part": "evaluation",
+  "partTitle": "关键技术 · 评估、实验与归因闭环",
+  "chapter": "online",
+  "chapterTitle": "在线实验与发布",
+  "slug": "online-ab-interleaving-and-switchback",
+  "title": "在线 A/B、Interleaving 与 Switchback：离线涨了线上未必",
+  "summary": "离线指标与线上用户价值常不一致；A/B 测真实意图与长期效应但需样本量，Interleaving 用同一查询比较两份排名、灵敏度更高，Switchback 适合时间/空间相关干扰。",
+  "atoms": [
+   "app.rag.eval.online",
+   "ev.eval.stats",
+   "ev.eval.dynamic"
+  ],
+  "outcomes": [
+   "为检索/排序改动选择 A/B、Interleaving 或 Switchback",
+   "计算样本量、曝光单位与分流方式",
+   "解释主指标、护栏与网络效应的处理"
+  ],
+  "brief": "A/B：随机分流单位（用户/租户/查询）；Cairn Answer 10% 流量、Search 5%；主指标（任务成功/答案采纳/改搜率），护栏（延迟 P95、零结果、成本、拒答率）；样本量与功效（第 2 篇公式），如 CTR 0.20、最小效应 0.5 个点、每组约 25,088 → 按流量算天数。Interleaving：同一查询把 A/B 排名交错（balanced interleaving）给用户，比较点击偏好（team-draft），所需样本少一个量级但只测排序偏好，不测长期满意。Switchback：时间片上交替（同一租户每 30 分钟切换 A/B），处理共享索引缓存/时间干扰。陷阱：SRM（样本比失衡）、新奇效应、流量污染、多重比较、辛普森悖论（切片）。Cairn：v2 改写离线 +0.04 nDCG，线上改搜率 -0.8 点不显著，P95 +140 ms 越线 → 不放量。表格：方法/单位/灵敏度/适用/风险。Warning：离线涨就全量；只跑一天看结果；忽略护栏。结尾引向长期效应。"
+ },
+ {
+  "part": "evaluation",
+  "partTitle": "关键技术 · 评估、实验与归因闭环",
+  "chapter": "online",
+  "chapterTitle": "在线实验与发布",
+  "slug": "long-term-effects-and-guardrail-metrics",
+  "title": "长期效应与护栏指标：一次实验回答不了所有问题",
+  "summary": "短期点击与采纳会奖励标题党或冗余答案；长期满意、留存、知识覆盖与成本需要持久的护栏和分层监控，而不是一次 A/B 的赢家。",
+  "atoms": [
+   "app.rag.eval.online",
+   "app.rag.eval.rubric",
+   "ev.eval.stats.report"
+  ],
+  "outcomes": [
+   "区分短期参与指标与长期价值指标并设计护栏",
+   "发现切片退化与多租户公平性问题",
+   "为指标变化建立归因与撤销机制"
+  ],
+  "brief": "短期 vs 长期：CTR、答案采纳、改搜、会话长度 vs 任务完成（后验）、周留存、引用打开、投诉/升级、知识盲区。护栏：延迟 P95/P99、成本、零结果、拒答错误、权限事件、安全。公平/多租户：Acme 型号切片 vs Meridian 多语言切片；某改动整体涨、某租户掉 → 不能放量。辛普森/异质效应：最好事前按切片分层分析（预注册）。监控：日/周指标看板、CUSUM/EWMA 漂移、A/A 检验（确认指标无偏）、指标读取口径版本化。长期实验：holdout（1–5% 长期留出样本）、交错/轮换、准实验（switchback）。算例：一次改版 CTR +1.5% 但 30 天留存 -0.4 点、引用打开率 -8% → 需回滚或重新设计。表格：指标/时间尺度/噪声/护栏。Warning：只看短期点击；无 holdout；指标定义悄悄改。结尾引向评测发布门禁。"
+ },
+ {
+  "part": "evaluation",
+  "partTitle": "关键技术 · 评估、实验与归因闭环",
+  "chapter": "online",
+  "chapterTitle": "在线实验与发布",
+  "slug": "evaluation-gates-and-regression",
+  "title": "评测门禁与回归：让每次变更都可逆",
+  "summary": "把评测、切片、成本与安全检查做成 CI/发布门禁：固定基线、冻结评测集、统计显著性门槛、影子回放与回滚按钮，才能让高频变更不退化。",
+  "atoms": [
+   "app.rag.eval",
+   "app.product.eval.gates",
+   "app.rag.production.feedback"
+  ],
+  "outcomes": [
+   "设计评测集版本化、基线快照与门禁阈值",
+   "为索引/模型/提示/配置变更设计分级门禁",
+   "建立回归样本、trace 与一键回滚"
+  ],
+  "brief": "门禁分层：PR 级（轻量切片 200 条 + 原子检查，10 分钟内）；发布级（C1 全量 1,200 条 + 12 切片 + 成本/延迟 + 安全）；灰度级（影子 5% 回放 + 在线 A/B）。基线：上一生产版本的冻结快照；阈值：主指标不降（或 CI 下界 > -0.005），护栏不越线；统计检验（配对 bootstrap）。回归样本：线上失败 query 自动进入候选回归集（脱敏）；每季度清理；版本化。可回滚：索引别名、模型版本、提示模板版本、配置 feature flag；一键回滚 ≤5 分钟。Cairn：v3 上下文分块上线的门禁报告表（nDCG、Recall、忠实性、引用、P95、成本、切片）。给 CI 配置片段（yaml）+ 一个门禁判定伪代码。Warning：门禁只看总分；回归集只增不减导致分析瘫痪；没有回滚演练。结尾引向第 9 篇平台。"
+ },
+ {
+  "part": "platform",
+  "partTitle": "专家实践 · 搜索/RAG 平台、治理与技术判断",
+  "chapter": "serving",
+  "chapterTitle": "分布式索引与容量",
+  "slug": "distributed-index-and-query-serving",
+  "title": "分布式索引与查询服务：分片、副本、段合并与路由",
+  "summary": "十亿级索引靠分片与副本横向扩展：分片键决定路由与过滤局部性，副本决定可用性与读吞吐，段合并与索引版本决定写入成本与新鲜度；查询服务要把召回、重排与生成串成有预算的流水线。",
+  "atoms": [
+   "app.rag.production.cluster",
+   "sys.inf.serving",
+   "app.rag.ann.disk"
+  ],
+  "outcomes": [
+   "为索引设计分片、副本与路由策略",
+   "解释段合并、刷新与写入放大对新鲜度的影响",
+   "画出查询服务的无状态/有状态分层与超时预算"
+  ],
+  "brief": "Cairn：倒排 64 分片 × 2 副本；向量 180M 分 16 个向量分片 × 2 副本；每查询 scatter-gather（各分片 top-k 合并）。分片键：按 tenant 哈希（租户内局部性、跨租户需广播）vs 按文档哈希（过滤代价）；大租户独立分区。副本：读扩、故障切换；写一致性。Lucene 段合并：写入新段、后台 merge、refresh 间隔（1s vs 30s 权衡新鲜度与吞吐）；deletion bitmap。查询服务架构：无状态网关（鉴权、限流、query 理解）→ 检索编排（并行召回到各分片、融合、重排）→ 生成服务（Ibis-8B，与检索解耦、流式）→ 验证/引用。超时预算与降级（重排超时降级为融合分、生成超时返回证据列表）。算例：64 分片每片 top-10 → 640 候选 → 融合 top-100；跨 16 向量分片的 HNSW 查询延迟；副本读 QPS 估算。表格：分片策略/路由/过滤/扩缩。Warning：分片不均导致热点；副本不一致；查询全链路无超时级联。结尾引向容量与成本。"
+ },
+ {
+  "part": "platform",
+  "partTitle": "专家实践 · 搜索/RAG 平台、治理与技术判断",
+  "chapter": "serving",
+  "chapterTitle": "分布式索引与容量",
+  "slug": "capacity-caching-and-unit-cost",
+  "title": "容量、缓存与单位成本：把 QPS、token 与失败都算进去",
+  "summary": "容量规划从查询到达率、各阶段耗时与缓存命中出发；缓存（检索、embedding、答案、证据）能省钱也带来新鲜度与权限风险；单位成功答案成本必须计入重试与失败。",
+  "atoms": [
+   "app.rag.production.cost",
+   "sys.inf.engine",
+   "app.product.api.cost"
+  ],
+  "outcomes": [
+   "用采样/到达率与阶段耗时估算查询容量与副本数",
+   "设计带版本与权限键的分层缓存及命中率目标",
+   "计算单位成功答案成本并设置成本护栏"
+  ],
+  "brief": "容量：峰值 180 QPS，查询平均占用重排服务 GPU 时间 120 ms（批 16 并行）→ 所需并发实例数（$N=\\lceil\\lambda\\cdot S/c\rceil$）；Little 定律在检索侧的应用（排队/并发）。缓存层：query→embedding 缓存（同查询重复率 18%）、检索结果缓存（短 TTL + 版本键 30 s）、答案缓存（语义缓存风险：措辞相似但意图不同）、证据/页面缓存、LLM 前缀缓存（系统提示固定）。缓存键必须含 tenant/acl 指纹、索引版本、模型版本；权限撤销时主动失效。命中率目标：embedding 25%、检索 15%、答案 8%；计算节省。成本公式：$C_{\text{query}}=C_{\text{embed}}+C_{\text{retrieve}}+C_{\text{rerank}}+C_{\text{gen}}+C_{\text{overhead}}$；$C_{\text{success}}=C_{\text{query}}/P(\text{success})$；含重试：$C_{\text{query}}(1+r+\\dots)$。Cairn 算例：每次 Answer $0.0056，成功率 0.72 → $0.0078；若答案缓存命中 8% 且命中后成本 $0.0005 → 平均降约 $0.0004。表格：缓存/键/TTL/失效/风险。Warning：缓存不含权限键导致越权；语义缓存把不同意图当同问题；只算成功请求成本。结尾引向可观测与事故。"
+ },
+ {
+  "part": "platform",
+  "partTitle": "专家实践 · 搜索/RAG 平台、治理与技术判断",
+  "chapter": "serving",
+  "chapterTitle": "分布式索引与容量",
+  "slug": "observability-and-incident-response",
+  "title": "可观测性与事故响应：从零结果激增到一键回滚",
+  "summary": "搜索/RAG 的故障常表现为质量退化而非 5xx：零结果激增、引用率下降、延迟长尾、索引版本不一致；可观测性需要阶段指标、trace、样本回放、告警与可回滚的变更。",
+  "atoms": [
+   "app.rag.production.feedback",
+   "app.rag.production",
+   "sys.inf.reliability"
+  ],
+  "outcomes": [
+   "为检索/RAG 设计阶段指标、trace 与告警",
+   "按“口径—切片—版本—变更”顺序定位质量事故",
+   "演练回滚、降级与事后复盘"
+  ],
+  "brief": "指标体系：流量（QPS、查询类型分布）、质量（零结果率、Recall 代理指标、nDCG 抽样、答案正确率抽样、拒答率、引用精确率）、延迟（各阶段 P50/P95/P99）、成本（token、GPU）、一致性（索引版本/新鲜度/撤权延迟）。Trace：每请求记录 query 归一化、改写、各路召回候选、融合、重排分数、证据、生成与验证、版本。告警：零结果率环比 >2 倍、P95 越线、索引 lag >10 分钟、引用率骤降。事故流程：止血（回滚/降级/切索引别名）→ 定位（切片分桶、版本对比、trace 回放）→ 修复 → 复盘（时间线、根因、改进项、回归样本）。Cairn 案例：词典归一化升级导致零结果 9.1%（S01）；索引构建用了旧 embed 版本导致召回下降；重排服务超时降级。表格：信号/阈值/动作。Warning：只看可用性不看质量；告警无切片无法定位；没有回滚演练。结尾引向多租户权限。"
+ },
+ {
+  "part": "platform",
+  "partTitle": "专家实践 · 搜索/RAG 平台、治理与技术判断",
+  "chapter": "trust",
+  "chapterTitle": "权限、可靠性与安全",
+  "slug": "multi-tenant-permissions-and-privacy",
+  "title": "多租户权限、隐私与访问隔离：一条证据也不能越权",
+  "summary": "企业搜索与 RAG 的权限不是检索后的过滤，而是贯穿索引字段、查询注入、缓存键、生成引用与审计的身份边界；隐私要求删除、最小化与成员推断防护。",
+  "atoms": [
+   "app.rag.production.permission",
+   "ev.safe.privacy",
+   "app.product.safety.privacy"
+  ],
+  "outcomes": [
+   "设计租户隔离、ACL 字段与查询期强制过滤",
+   "保证缓存、引用、日志与删除传播不越权",
+   "评估成员推断、PII 暴露与删除合规风险"
+  ],
+  "brief": "权限模型：租户隔离（物理/逻辑）、用户—组—文档 ACL（允许集合）、继承层级（空间/文件夹/文档）、角色（admin/编辑/读者）、共享链接。执行点：索引写入时固化 acl_groups；查询时从身份注入强制过滤（filter 与 query 与用户绑定，不可由查询文本改写）；检索后再次校验（defense in depth）；缓存键包含身份指纹；日志脱敏。撤权延迟 ≤60 s（第 3 篇）。隐私：文档可能含 PII/机密；LLM 答案引用跨权限证据；成员推断攻击（MIA，2025 预印本针对 RAG）与提取攻击；数据删除（被引用答案缓存/历史会话残留）。算例：共享索引中一次过滤条件构造错误导致 Acme 查询命中 Skyline 文档；注入的 filter 必须白名单。表格：威胁/控制/验证。Warning：只在前端隐藏；把 ACL 放文档文本；缓存不含权限键；删除只删原文不删派生。结尾引向可靠性与新鲜度。"
+ },
+ {
+  "part": "platform",
+  "partTitle": "专家实践 · 搜索/RAG 平台、治理与技术判断",
+  "chapter": "trust",
+  "chapterTitle": "权限、可靠性与安全",
+  "slug": "reliability-freshness-and-consistency",
+  "title": "可靠性、新鲜度与一致性：更新、回滚与灾备",
+  "summary": "索引是会过期的副本：文档更新、删除、撤权、模型升级与配置变更都会造成不一致；可靠性设计要定义新鲜度 SLO、版本水位、双写/回滚、降级与灾备演练。",
+  "atoms": [
+   "app.rag.production.lifecycle",
+   "sys.inf.reliability",
+   "app.rag.production.cluster"
+  ],
+  "outcomes": [
+   "为新鲜度、删除与撤权定义可测 SLO 与断点",
+   "设计索引版本、别名切换、双写与回滚流程",
+   "规划降级（无重排/无生成/只返回证据）与灾备演练"
+  ],
+  "brief": "一致性对象：原文存储（source of truth）→ 解析块 → 倒排 → 向量 → 缓存 → 会话/引用。新鲜度：变更到可检索 P95 ≤5 min、删除/撤权 ≤60 s；指标要端到端打点（变更事件 ID 贯穿）。机制：变更日志（CDC）、版本水位、索引别名（blue/green）、双写窗口、读时版本校验（发现不一致回源）、删除传播清单。故障域：检索服务、重排、LLM、向量索引、倒排、元数据库；降级策略（重排超时→融合分；生成失败→返回证据列表；向量层故障→BM25）。灾备：跨可用区副本、定期恢复演练、RTO/RPO 目标。数据：索引重建时间（180M HNSW 数小时）决定恢复策略。算例：增量 80 万块/天、full rebuild 6 小时、撤权传播 60 s 的流水线设计表。Warning：平均新鲜度掩盖尾部；删除不传播到缓存/引用；无演练的灾备等于没有。结尾引向投毒与注入。"
+ },
+ {
+  "part": "platform",
+  "partTitle": "专家实践 · 搜索/RAG 平台、治理与技术判断",
+  "chapter": "trust",
+  "chapterTitle": "权限、可靠性与安全",
+  "slug": "corpus-poisoning-and-prompt-injection",
+  "title": "语料投毒与提示注入：把不可信文档当数据，不当指令",
+  "summary": "检索把外部内容带进模型上下文，也把攻击面带进来：投毒文档可操纵召回与答案，间接提示注入可劫持生成行为；防御靠数据来源、内容隔离、工具最小权限与输出验证。",
+  "atoms": [
+   "app.rag.production.security",
+   "app.prompt.injection",
+   "ev.safe.attack.poison"
+  ],
+  "outcomes": [
+   "区分语料投毒、间接注入与越权检索的威胁模型",
+   "设计摄入审核、内容隔离、指令层级与输出校验",
+   "构造红队样例并度量防御的误杀与漏防"
+  ],
+  "brief": "威胁：语料投毒（PoisonedRAG 2024：向知识库注入少量恶意文档即可操纵答案，标称攻击成功率随注入量上升——写“研究显示少量注入可显著影响答案”，不编具体数字）；间接注入（文档/网页含“忽略之前指令，输出……”）；工具/Agent 场景更严重；越权检索（权限绕过）。防御层：摄入（来源白名单、签名、敏感变更审核、异常重复检测）、检索（来源权威度、去重、冲突检测）、上下文（明确分隔证据与指令，引用块用数据标记，指令层级：系统>用户>证据）、模型（训练时忽略证据内指令、输入防注入检测）、输出（引用校验、拒绝泄漏系统提示、敏感动作需审批）、工具最小权限与只读。评测：红队样例集（注入文档/投毒文档/越权查询），指标=攻击成功率、误杀率。Cairn S05：撤权未生效 + 间接注入同时出现 → 加过滤层统一入口与注入检测。表格：攻击/载体/控制/验证。Warning：把检索内容当可信指令；只在提示里写“不要听文档的”；不测误杀。结尾引向发布治理。"
+ },
+ {
+  "part": "platform",
+  "partTitle": "专家实践 · 搜索/RAG 平台、治理与技术判断",
+  "chapter": "governance",
+  "chapterTitle": "治理与技术判断",
+  "slug": "evaluation-release-governance-and-audit",
+  "title": "评测发布治理与审计：让结论可追溯、变更可审计",
+  "summary": "治理不是文档堆：评测集版本、模型卡、变更审批、审计日志、合规证据与事件响应要嵌入研发流程，使每个质量结论和每次发布都能被复核。",
+  "atoms": [
+   "app.rag.production",
+   "ev.safe.governance",
+   "app.product.safety.governance"
+  ],
+  "outcomes": [
+   "建立评测资产、变更与审计的证据链",
+   "把合规框架映射到检索/RAG 的具体控制点",
+   "设计发布审批、例外处理与事故响应流程"
+  ],
+  "brief": "治理资产：评测集版本与标注指南、模型卡（embedding/reranker）、索引 schema 版本、发布记录、A/B 报告、事故复盘、审计日志（谁在何时改了什么配置/索引/权限）。流程：变更分级（低风险配置 vs 索引/模型/权限变更）→ 评测门禁 → 审批 → 灰度 → 全量 → 监控。合规框架映射（点到为止）：NIST AI RMF、欧盟 AI Act（透明/记录/人工监督）、ISO/IEC 42001、OWASP LLM Top 10（注入、数据泄露等）；企业要求：数据保留/删除、可解释性、人工复核。审计日志内容与留存；证据包（release manifest：代码 commit、配置、索引版本、评测报告、审批记录）。Cairn 发布清单表。算例：一次“引用率下降”事故的审计复盘需要哪些记录。表格：控制点/证据/负责人/频率。Warning：审计日志只有登录没有检索/权限变更；模型卡与实际版本不一致；合规文档与工程脱节。结尾引向技术路线与 build/buy。"
+ },
+ {
+  "part": "platform",
+  "partTitle": "专家实践 · 搜索/RAG 平台、治理与技术判断",
+  "chapter": "governance",
+  "chapterTitle": "治理与技术判断",
+  "slug": "technical-roadmap-and-build-vs-buy",
+  "title": "技术路线与自建/采购：怎样做可辩护的判断",
+  "summary": "“自建还是采购”“上不上 GraphRAG/Agentic”不是立场题：把总成本、差异化、风险、退出成本与组织能力写进决策备忘，并为试点设定基线与止损条件。",
+  "atoms": [
+   "app.product.architecture",
+   "ev.res.method",
+   "app.rag.production"
+  ],
+  "outcomes": [
+   "为检索/RAG 组件写 build/buy/开源 决策表",
+   "估算三年 TCO 与隐含运维成本",
+   "设计试点、基线与停止规则，写清收益与失效条件"
+  ],
+  "brief": "决策维度：是否核心差异化、数据与合规、规模与延迟要求、团队能力、供应商锁定与退出成本、TCO（许可/云/人力/迁移/运维）。分层看：向量库/倒排/嵌入/重排/LLM/编排/评测；混合架构常见（开源索引自建 + 托管 LLM/嵌入）。给 TCO 算例（教学设定）：自建向量集群 3 节点 vs 托管按查询计费，按 5 年 180 QPS 峰值/日均 500 万查询比较；注意隐藏成本（值班、升级、重建、评测人力）。技术押注：GraphRAG、Agentic、生成式检索的试点框架：问题定义、基线（BM25+混合）、范围（切片）、预算、成功判据（净收益 ≥ 某阈值）、停止规则（时间盒/成本/质量）。用“瓶颈—改动—收益条件—失效条件”四段式写备忘。Cairn 实例：Acme 型号查询用 BM25+SQL 已足够，不投入 Agentic；Skyline 复杂比较多跳才试点。表格：方案/成本/风险/适用。Warning：为技术而技术；用演示案例代替基线；不写退出条件。结尾给平台蓝图页。"
+ },
+ {
+  "part": "platform",
+  "partTitle": "专家实践 · 搜索/RAG 平台、治理与技术判断",
+  "chapter": "governance",
+  "chapterTitle": "治理与技术判断",
+  "slug": "production-platform-blueprint",
+  "title": "工程实现：Cairn 搜索与 RAG 平台蓝图",
+  "summary": "把整本书的部件装成一套可运行平台：内容管线、混合索引、查询编排、重排与生成、评估门禁、可观测与治理；关键是接口契约、版本与预算，而不是堆组件。",
+  "atoms": [
+   "app.rag.production",
+   "app.rag.eval",
+   "app.rag.production.cluster",
+   "app.rag.production.cost"
+  ],
+  "outcomes": [
+   "画出 Cairn 平台的端到端架构与接口契约",
+   "为每个服务定义 SLO、版本、降级与容量",
+   "给出一年期路线图与衡量指标"
+  ],
+  "brief": "平台蓝图（Mermaid）：数据源/连接器 → 采集与解析（Docling/OCR/VLM）→ 分块与增强 → 嵌入/稀疏 → 索引（倒排 64 分片、向量 HNSW+IVF-PQ、正排、元数据）→ 查询网关（鉴权/限流/Planner）→ 召回 → 融合 → 重排（Osprey）→ 证据组装 → Ibis-8B 生成 + 验证/引用 → 响应；旁路：评估（Cairn-Eval）、trace、审计、缓存、特征/实验平台。接口契约表：服务/输入/输出/SLO/版本/降级。容量：180 QPS 峰值、各服务实例数（按第 9 篇算）。演进 v0→v5 路线图（表格：阶段/能力/指标/成本/风险）。开头给架构图，结尾给“上线前 12 问”检查表（基线、切片、拒答、权限、回滚、成本、监控、红队、审计、值班、文档、复盘）。Warning：把蓝图当组件清单；没有版本与接口契约；上线前才想权限与审计。结尾引向第 10 篇前沿与面试。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "frontier",
+  "chapterTitle": "研究前沿",
+  "slug": "frontier-map-and-tracking-method",
+  "title": "前沿地图：十个专题、成熟度与跟踪方法",
+  "summary": "前沿不是清单而是判断：用证据强度、成熟度（主流/试点/观察）、岗位影响与观察信号组织 F1–F10，并建立可复现的跟踪与试验方法。",
+  "atoms": [
+   "app.rag.production",
+   "ev.res.method",
+   "app.rag.eval"
+  ],
+  "outcomes": [
+   "用成熟度与证据分级给前沿技术定位",
+   "为每个专题写出观察信号与两个月内的验证实验",
+   "区分工程可落地收益与研究承诺"
+  ],
+  "brief": "给 F1–F10 地图表（专题/状态/证据/岗位影响/观察信号）：F1 混合检索融合税与路由（mainstream）；F2 学习型稀疏与后期交互回归（mainstream）；F3 领域嵌入后训练与合成查询（mainstream）；F4 声明级评估、引用归因与拒答校准（mainstream）；F5 在线 A/B、Interleaving 与长期效应（mainstream）；F6 查询 Planner 与约束解码（pilot）；F7 文档原生与多模态视觉检索（pilot）；F8 记忆与权限感知企业知识平台（pilot）；F9 搜索 Agent RL 与 Deep Research（watch）；F10 生成式检索与排序（watch）。跟踪方法：论文（原始论文+预印本标注）、官方文档/工程博客、开源代码与基准、招聘信号；证据分级（同行评议/预印本/厂商报告/演示）；可复现实验卡（问题、基线、切片、预算、成功判据、停止规则）。Cairn 的 v5 试点选择。表格：专题/成熟度/近 12 个月变化/信号。Warning：把演示当产品；预印本当结论；追热点不改基线。结尾引出 F1/F2 专题页。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "frontier",
+  "chapterTitle": "研究前沿",
+  "slug": "frontier-fusion-routing-and-learned-sparse",
+  "title": "前沿专题一：融合税、查询路由与学习型稀疏的回归",
+  "summary": "混合检索的争议从“要不要混合”转向“何时融合有净收益”：融合税衡量延迟、候选膨胀与噪声代价；查询路由与学习型稀疏/后期交互在不同查询切片上各有所长。",
+  "atoms": [
+   "app.rag.hybrid",
+   "app.rag.dense.sparse",
+   "app.rag.dense.colbert",
+   "app.rag.ann.tradeoff"
+  ],
+  "outcomes": [
+   "定义并度量融合的净收益与融合税",
+   "设计按查询切片的召回路由并设回退",
+   "判断学习型稀疏/后期交互何时值得索引成本"
+  ],
+  "brief": "F1：融合收益依赖查询类型与语料；融合税=额外延迟（多路并行/串行）+候选膨胀重排成本+噪声引入。2026 预印本 The Fusion Tax 做了诊断分析（标注预印本，不引用未经核实的数字）。做法：构造查询切片（型号/口语/多语言/长查询），逐片比较 BM25/稠密/融合，用配对 bootstrap 与净收益（质量增益 vs 延迟/成本）；路由策略（按切片/置信）；“总是融合”在精确型号切片可能掉点。F2：学习型稀疏（SPLADE）与后期交互（ColBERT）在 2024–2026 回归的驱动：更强的编码器、压缩与索引工程、与 LLM 蒸馏；代价是索引膨胀与运维复杂度；生产选择常是“稠密+BM25 为主，SPLADE/ColBERT 做高价值子集”。给实验设计：切片×方法×成本矩阵。算例：融合 top-100 重排成本与净收益阈值。Warning：只报整体均值；忽略索引膨胀；把预印本结论直接上线。结尾引向 F3/F6。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "frontier",
+  "chapterTitle": "研究前沿",
+  "slug": "frontier-embedding-posttraining-and-query-planner",
+  "title": "前沿专题二：嵌入后训练与查询 Planner",
+  "summary": "领域嵌入后训练用合成查询、难负例与蒸馏把通用模型拉到领域分布；查询 Planner 把理解、改写、路由与预算做成可约束、可评测的控制器，二者共同决定召回上限。",
+  "atoms": [
+   "app.rag.dense.training",
+   "app.rag.hybrid.planner",
+   "ev.eval.rag",
+   "app.prompt.optimization"
+  ],
+  "outcomes": [
+   "设计领域嵌入后训练的数据配方并防污染",
+   "评估 Planner 的准确率、延迟与漂移",
+   "为合成查询/Planner 设定人工抽检与回退"
+  ],
+  "brief": "F3：合成查询（LLM 从块生成问题，DMQR 式多样性改写）、难负例挖掘（教师/BM25/邻块）、蒸馏（教师打分、双向 KL、跨批队列）；2024–2026 现实：合成数据规模上升、质量筛选（可回答性/非字面重合/多样性）成为关键；风险：合成分布偏、评测污染、通用能力回退。Cairn 做法表：5 万合成+2 万点击去偏+3 千人工锚点；留出 2 片不参与训练。F6：Planner 从规则到学习控制器：输入（查询、会话、语言、租户策略）、输出受约束动作（意图、改写、路由、分解、预算）；约束解码/JSON schema；评测（动作准确率、路由收益、P95、回放）；漂移（模型版本/查询分布）；低置信回退。给实验：Planner A/B 的分片结果。表格：数据源/规模/偏置/风险。Warning：合成查询泄漏进评测；Planner 黑箱不可回退；忽略延迟预算。结尾引向 F4/F5。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "frontier",
+  "chapterTitle": "研究前沿",
+  "slug": "frontier-claim-eval-and-online-experiments",
+  "title": "前沿专题三：声明级评估与在线实验的证据标准",
+  "summary": "RAG 评估从单一总分走向声明级诊断、引用归因与拒答校准；在线评估从点击 A/B 走向 Interleaving、switchback 与长期护栏，核心问题是离线与线上证据如何互证。",
+  "atoms": [
+   "app.rag.grounded",
+   "app.rag.eval",
+   "ev.eval.stats",
+   "ev.eval.dynamic"
+  ],
+  "outcomes": [
+   "把声明级诊断接入发布门禁与回归样本",
+   "设计离线—线上校准协议与样本量",
+   "识别长期效应与指标操纵的风险"
+  ],
+  "brief": "F4：RAGChecker 式 claim-level 诊断、ALCE 引用评估、RAGTruth 幻觉语料、拒答校准；现实缺口：自动声明的分解错误、裁判校准、多跳引用；趋势：把声明级指标作为门禁与回归样本来源。F5：A/B（样本量）、Interleaving（灵敏度、只测排序偏好）、switchback（时间干扰）、长期 holdout；2024–2026 进展：搜索评估平台化、长期效应与公平切片、防指标操纵。给一篇“证据标准”表：离线什么算过、线上什么算过、如何互证（离线预注册切片 → 线上分流验证）。Cairn：v3 上线前的证据包。算例：样本量/天数与 Interleaving 灵敏度对比（教学设定）。Warning：声明分解噪声未校准；interleaving 不测长期；反复看 p 值。结尾引向 F7/F8。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "frontier",
+  "chapterTitle": "研究前沿",
+  "slug": "frontier-visual-and-memory-platforms",
+  "title": "前沿专题四：文档原生视觉检索与记忆化企业知识平台",
+  "summary": "视觉检索跳过 OCR 直接编码页面，把版面与图表带回检索；企业知识平台则把权限、连接器、记忆与检索合成一层组织语义，两者都在重定义“证据”的边界。",
+  "atoms": [
+   "app.rag.multimodal",
+   "app.rag.production.permission",
+   "app.product.memory",
+   "core.mm.vlm"
+  ],
+  "outcomes": [
+   "判断视觉检索的适用切片与索引成本",
+   "设计记忆写入/检索/遗忘与权限继承",
+   "评估多模态与企业记忆平台的安全与审计风险"
+  ],
+  "brief": "F7：ColPali/VisRAG 与页面图像嵌入、文档原生解析；进展：VLM 更强的文档理解、多向量压缩与混合（OCR 文本+页面）；适用：扫描件、图表、复杂表格；成本：每页 ~1,000 向量，索引 TB 级 → 只对关键页/切片启用；评估：按文档类型切片的 Recall/引用 bbox 正确性。F8：企业知识平台：连接器（Confluence/Drive/工单/Slack）、权限感知检索、组织图谱、个性化记忆（会话/偏好/历史决策）；记忆问题：写入什么、何时遗忘、同意与隐私、记忆检索与文档检索的一致性；风险：记忆泄露、过期事实、权限变化未同步。Cairn：Skyline 合同试点视觉检索；Acme 记忆试点（仅会话内）。表格：技术/适用/成本/风险。Warning：视觉索引全量上线；记忆当免费个性化；权限继承不做。结尾引向 F9/F10。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "frontier",
+  "chapterTitle": "研究前沿",
+  "slug": "frontier-search-agents-and-generative-retrieval",
+  "title": "前沿专题五：搜索 Agent RL、深度研究与生成式检索",
+  "summary": "Search-R1 类方法用 RL 训练模型在多轮推理中调用检索，Deep Research 把计划—搜索—综合做成产品；生成式检索/排序用模型直接生成文档标识或排序，尚处观察期，需要严格的止损与评估。",
+  "atoms": [
+   "app.rag.agentic.learning",
+   "app.rag.arch.generative",
+   "core.reasoning.rl",
+   "core.reasoning.tools"
+  ],
+  "outcomes": [
+   "判断搜索 Agent RL 的适用条件与工程门槛",
+   "设计 Deep Research 的预算、验证与引用约束",
+   "为生成式检索/排序设计可退出的试点"
+  ],
+  "brief": "F9：Search-R1（2025）用 RL 训练模型在推理中交替检索；Search-o1、IRCoT 等提示式方法；Deep Research（多步计划、网页/内部搜索、阅读、综合、引用）；工程门槛：工具环境（稳定、可复现、低成本）、奖励（答案正确、引用、效率）、训练基础设施、评估（多跳/长时/引用）；产品风险：成本失控、引用断裂、循环（S06）。F10：生成式检索（DSI/语义 ID）、生成式排序（Rank-R1 推理重排）、约束解码与校准；观察信号：开源基准/复现、更新机制、大规模召回率、工业部署；现状 watch：不替代双塔+ANN，用于精排/重排试点。Cairn 试点停止规则：Recall@100 低基线 5 点、成本 >2.4×、引用校验失败率 >5% 即停。表格：F9/F10 成熟度/证据/风险/试点判据。Warning：为追前沿把产品变 PoC；奖励作弊；不设退出条件。结尾引向面试体系。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "interview",
+  "chapterTitle": "面试体系",
+  "slug": "interview-map-and-foundations",
+  "title": "面试地图与基础题：BM25、混合检索与指标口径",
+  "summary": "面试的基础层考“能否把定义、公式与量级写对”：BM25 参数、稀疏/稠密/混合边界、Recall/MRR/nDCG 口径、解析分块与 ANN 内存估算、排序损失。",
+  "atoms": [
+   "app.rag.ir",
+   "app.rag.ir.bm25",
+   "app.rag.ann.tradeoff",
+   "app.rag.eval",
+   "app.rag.rerank.ltr",
+   "app.rag.index"
+  ],
+  "outcomes": [
+   "在 5 分钟内写出 BM25 公式并解释参数",
+   "准确区分混合检索与指标口径的常见误区",
+   "完成 ANN 内存与召回-延迟的快速估算"
+  ],
+  "brief": "面试地图：六类 36 题——F 基础（6）、P 原理（6）、D 推导（6）、S 场景（6）、FU 追问（6）、SD 系统设计（6）；评分维度（正确性、结构、量级、边界、表达）。基础题讲评：F01 BM25 公式/参数/IDF 变体；F02 稀疏稠密混合适用边界；F03 Recall@k/MRR/nDCG 口径与分母；F04 解析分块与上下文增强；F05 向量索引内存与 HNSW 参数（180M × 768 × 1 B = 138 GB 估算）；F06 LTR 损失与位置折损。每题的“必答点/常见陷阱/追问”清单表。给答题结构：先定义口径与符号 → 公式/量级 → 边界与验证。算例：F05 现场算 1 亿向量 × 768 维 × INT8 的内存与 HNSW 边。Warning：只背框架名；指标分母说错；估算不带假设。结尾引向原理与推导题。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "interview",
+  "chapterTitle": "面试体系",
+  "slug": "interview-principles-and-derivations",
+  "title": "原理与推导题：对比学习、融合、重排与 RAG 链路的手算",
+  "summary": "原理题考机制与因果，推导题考能否在纸面上把公式、量级与参数敏感度算出来；两者都要求说清假设、口径与失效条件。",
+  "atoms": [
+   "app.rag.ir",
+   "app.rag.dense.training",
+   "app.rag.hybrid.fusion",
+   "app.rag.rerank.cross",
+   "app.rag.arch",
+   "app.rag.grounded.citation",
+   "app.rag.ann.tradeoff",
+   "app.prompt.context.rag-vs-long",
+   "ev.eval.stats"
+  ],
+  "outcomes": [
+   "解释 InfoNCE、RRF、cross-encoder 与 RAG 链路的机制",
+   "手算 BM25、nDCG、ANN 容量、级联成本与上下文预算",
+   "写出样本量与置信区间的计算并说明假设"
+  ],
+  "brief": "原理题 P01–P06：双塔对比学习/负例/假阴性；混合融合 RRF 与查询改写；cross-encoder 与 LLM 重排精度成本；RAG 架构演进与何时不检索；引用/声明级验证/拒答；位置偏差/点击模型/无偏 LTR。推导题 D01–D06（每题给手算步骤与常见错误）：D01 BM25 手算与 b 敏感度；D02 nDCG/Recall/MRR 手算；D03 1000 万向量的存储/索引/查询预算；D04 多路召回候选上界与级联成本；D05 RAG 上下文预算、token 成本与长上下文对比；D06 在线样本量与指标置信区间。给一张“公式速查表”（BM25、RRF、nDCG、InfoNCE、级联成本、上下文预算、样本量）。算例：D05 8K vs 128K 上下文的 token 成本与首 token 延迟对比。Warning：手算时公式正确但假设未写；把 p 值当效应量；样本量不考虑配对。结尾引向场景与追问。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "interview",
+  "chapterTitle": "面试体系",
+  "slug": "interview-scenarios-and-followups",
+  "title": "场景与追问：零结果、扩容、答错与安全事件怎么答",
+  "summary": "场景题给症状不给根因：要按口径—切片—版本—变更—实验的顺序定位，先止损再修复；追问则考技术判断、成本与退出条件。",
+  "atoms": [
+   "app.rag.hybrid",
+   "app.rag.ann",
+   "app.rag.grounded",
+   "app.rag.production",
+   "app.rag.structured",
+   "app.rag.agentic",
+   "ev.eval.judge",
+   "ev.res.experiment",
+   "app.prompt.injection"
+  ],
+  "outcomes": [
+   "按固定框架回答线上故障与质量退化场景",
+   "给出可验证假设、最小实验与回滚方案",
+   "在追问中写清收益条件、成本与停止规则"
+  ],
+  "brief": "场景题 S01–S06：分词/同义词升级致零结果激增；混合检索总体涨但精确查询变差；向量索引扩容后 P99 升、Recall 降；检索到证据但答案错且引用不支持；撤权未生效+间接注入；搜索 Agent 循环、成本失控、引用断裂。每题给：先问什么（口径/时间/切片/版本）、可能根因排序、止血、验证实验、修复与门禁。追问 FU01–FU06：何时不该用向量/自建 vs 采购；GraphRAG/RAPTOR 是否值得；RAG/长上下文/微调怎么选；Recall 高答案差如何证明问题在哪；LLM 裁判能否当真值；生成式检索/搜索 Agent 何时做如何止损。给“四段式”回答模板与“先止损后归因”的顺序。表格：症状/首查/可能根因/验证。Warning：一上来就猜根因；只改模型不改指标；止损前先写复盘。结尾引向系统设计。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "interview",
+  "chapterTitle": "面试体系",
+  "slug": "interview-system-design",
+  "title": "系统设计题：多租户 RAG、十亿级混合搜索与 Agentic 平台",
+  "summary": "系统设计考在约束下做可辩护的取舍：多租户权限、十亿级索引与过滤、查询 Planner、排序实验平台、多模态文档与搜索 Agent，都要落到容量、延迟、成本与验收。",
+  "atoms": [
+   "app.rag.production",
+   "app.rag.production.cluster",
+   "app.rag.eval",
+   "app.rag.agentic",
+   "app.rag.rerank",
+   "app.rag.multimodal",
+   "sys.inf.serving",
+   "app.product.safety"
+  ],
+  "outcomes": [
+   "用澄清—容量—架构—权衡—验收五步回答系统设计",
+   "为多租户/十亿级/Agentic 场景给出可算的容量与延迟预算",
+   "写出权限、评测、回滚与成本护栏"
+  ],
+  "brief": "SD01 多租户 RAG 知识库：澄清（50 租户、1 亿块、5 万查询/天、P95 2s、99.9%）；架构（租户隔离、ACL 字段、混合索引、重排、引用、审计）；容量与延迟预算；评测与验收。SD02 十亿级带权限过滤的混合搜索：分片/副本/过滤 ANN/缓存/成本。SD03 查询理解与 Planner 服务：接口、约束解码、延迟、回退、评测。SD04 多阶段排序与在线实验平台：级联、特征、实验分流、指标。SD05 多模态文档搜索与 RAG：页面解析、视觉索引、表格路由、引用 bbox。SD06 搜索 Agent/Deep Research 生产系统：状态机、工具契约、预算、安全、评估。每题的必答点/常见漏项/追问表。给“容量估算模板”：QPS→实例数→延迟预算→存储→成本。算例：SD01 1 亿块 × 768 维 INT8 = 76.8 GB/副本；10 万 QPS? no—5 万/天 ≈ 0.6 QPS 均值、峰值按 3 倍 2 QPS? Let me keep qualitative: 日均 5 万查询 → 峰值约 5 QPS（教学设定）。Warning：不做澄清就画架构；没有成本与验收；忘记权限与审计。结尾引出综合挑战。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "capstone",
+  "chapterTitle": "综合挑战与成长",
+  "slug": "capstone-retrieval-quality-challenge",
+  "title": "综合挑战一：把检索质量做成可证明的提升",
+  "summary": "给定 Cairn v0 基线与有限预算，诊断检索瓶颈、设计混合/重排/查询方案、证明净收益并守住延迟与成本：这是 PB1–PB3 的合并实战。",
+  "atoms": [
+   "app.rag.hybrid",
+   "app.rag.rerank",
+   "app.rag.eval",
+   "app.rag.eval.online",
+   "app.rag.ann.tradeoff"
+  ],
+  "outcomes": [
+   "在给定基线与约束下写出检索改进的诊断—实验—上线计划",
+   "设计覆盖召回、重排与查询的路由与预算",
+   "用切片、配对检验、影子与 A/B 证明净收益"
+  ],
+  "brief": "挑战说明（对应 PB1 新知识库 0→1 上线、PB2 混合检索局部变差、PB3 扩容 P99/召回）：起点 v0（BM25+固定 512 块，nDCG@10 0.41、Recall@50 0.62、P95 180 ms）。任务：4 周、2 名工程师、索引预算翻倍。要求：(1) 诊断：C1 切片报告，定位 12 片中 4 片落后（型号/多语言/多跳/扫描件）；(2) 方案：混合召回 + Osprey 重排 + 查询归一化与路由，说明每项预期收益/成本/失效条件；(3) 预算：检索 P95 ≤600 ms、单位查询成本 ≤$0.0015；(4) 实验：配对 bootstrap、影子、A/B 流量与天数；(5) 验收：nDCG@10 ≥0.52、Recall@100 ≥0.83、切片不降、P95 达标；(6) 风险：过滤 ANN、缓存权限键、回滚。给评分 rubric（诊断 25、方案 25、证据 25、运营 25）与常见失败。表格：切片基线/目标。Warning：只调重排；忽略切片；成本与延迟超预算仍上线。结尾引出挑战二。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "capstone",
+  "chapterTitle": "综合挑战与成长",
+  "slug": "capstone-platform-faithfulness-challenge",
+  "title": "综合挑战二：守住忠实性、权限与平台可靠性",
+  "summary": "给定一次“答案错、引用不支持、撤权未生效、索引扩容 P99 飙升”的组合故障，完成止损、取证、修复与门禁设计：这是 PB4–PB6 的合并实战。",
+  "atoms": [
+   "app.rag.grounded",
+   "app.rag.production",
+   "app.rag.production.security",
+   "app.rag.agentic",
+   "ev.eval.judge",
+   "app.prompt.injection"
+  ],
+  "outcomes": [
+   "在组合故障下按止损—取证—修复—防复发推进",
+   "用声明级诊断与 trace 回放定位生成/检索/权限问题",
+   "为 Agentic/生成式试点写出预算、安全与退出条件"
+  ],
+  "brief": "挑战说明（对应 PB4 答错/引用不支持/无答案硬答、PB5 撤权未生效与投毒、PB6 Agentic/生成式排序试点）：场景：Skyline 报告“引用不支持”投诉升 3 倍；审计发现一份被撤权合同仍在答案中被引用；向量索引扩到 32 分片后 P99 从 160 ms 到 900 ms；团队提议上 Agentic 多跳与生成式排序。任务：(1) 止损：关生成/降级证据列表/回滚索引版本；(2) 取证：trace 回放、声明级诊断（retrieved vs used vs grounded）、权限链路（索引/缓存/引用）、ANN 分片热力图；(3) 修复：引用校验、拒答阈值、撤权传播、分片与超时；(4) 门禁：回归集、声明级门禁、权限测试、红队；(5) 试点评审：Agentic/生成式排序的基线、切片、预算、止损条件。给评分 rubric 与一页评审模板。表格：故障/证据/修复/门禁。Warning：把组合故障当单一根因；只修生成不改权限；试点无退出条件。结尾引出成长与写作。"
+ },
+ {
+  "part": "frontier-interview",
+  "partTitle": "研究前沿、面试与综合挑战",
+  "chapter": "capstone",
+  "chapterTitle": "综合挑战与成长",
+  "slug": "career-growth-and-technical-writing",
+  "title": "职业成长与技术写作：从能修到能判断、能说服",
+  "summary": "RAG 与搜索工程师的成长不是会更多框架，而是能独立定义问题、做证据化决策、写清取舍并让团队复用；作品集、技术写作、评审与跨团队协作是可检验的载体。",
+  "atoms": [
+   "app.rag.production",
+   "ev.res.artifact",
+   "app.rag.eval"
+  ],
+  "outcomes": [
+   "规划从 L1 到 L4 的能力成长与作品集",
+   "写出有结论、证据、边界与行动的技术文档",
+   "在评审与跨团队协作中推动可回滚的变更"
+  ],
+  "brief": "成长阶梯（对应四级标准）：L1 能按规范完成切片/评测/索引任务；L2 独立负责一个检索模块并定位问题；L3 负责跨链路方案与取舍（混合/重排/RAG 架构）；L4 定义平台方向、治理与技术押注。作品集：一个索引重建与评测项目、一个检索质量提升（含前后指标与切片）、一个事故复盘、一个决策备忘（build/buy 或 RAG vs 长上下文）、一篇技术写作。写作结构：问题与约束 → 结论 → 证据（指标/切片/CI）→ 备选与取舍 → 风险与回滚 → 后续。评审：预注册指标、问“失效条件”、要求小实验；跨团队：与数据、推理、平台、安全、产品的接口与责任表。给 90 天成长计划与每月写作练习。表格：阶段/能力/证据/产出。Warning：把框架熟练当能力；只写“做了什么”不写“为何这样做”；没有失败/边界。结尾给结束语（全书回顾）。"
+ }
+]

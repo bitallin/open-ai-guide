@@ -86,3 +86,13 @@
 
 - 根目录 `README.md` 更新为十二份指南、1,042 个知识单元、1,666 条来源；`docs/design/18-career-guide.md` 增加第十二份指南入口。
 - `docs/careers/rag-search-engineer/` 保留执行计划、任务清单、调研日志、缺口审计、覆盖清单、验收记录与最终报告；`output/` 下的岗位抓取与校验报告不入库。
+
+## 岗位指南（Guide）集成
+
+- 在 `/guides/rag-search-engineer/` 上线第 12 本完整在线技术书：**10 篇 / 28 章 / 94 页**，正文 182,596 个汉字（平均 1,943 字/页）。课程设计、写作简报、逐页规格与验收见 [guide-plan](../../careers/rag-search-engineer/guide-plan.md)、[guide-brief](../../careers/rag-search-engineer/guide-brief.md)、[guide-spec](../../careers/rag-search-engineer/guide-spec.json)、[guide-final-report](../../careers/rag-search-engineer/guide-final-report.md)。
+- 十篇顺序：岗位认知 → 检索语言与评估 → 文档分块与索引 → 表示召回与查询理解 → 排序重排与学习排序 → RAG 架构与证据 → 结构化多模态与 Agentic 检索 → 评估实验与归因 → 平台治理与技术判断 → 研究前沿、面试与综合挑战。
+- 复用 `books.json`、`src/lib/guides.ts`、Guide 页面/组件/搜索/进度，无岗位专属组件或路由；仅新增 `public/guides/rag-search-map.svg` 与 `books.json` 书籍条目。`scripts/guide-report.mjs` 新增 `rag-search-engineer` 配置，`npm run guide:report:rag` / `guide:lint:rag` 可独立复跑。
+- 覆盖门禁：55/55 能力、61/61 职业主题、36/36 面试题、10/10 前沿专题；每页 ≥1100 汉字、1 个 Insight、Warning/Compare、Reflection、Exercise、FurtherReading 与 2 条以上 atoms；94 页全部通过。
+- 教学设计：以 Cairn 企业知识搜索平台与 Kestrel/Osprey/Thistle/Finch/Ibis 模型族为贯穿案例；每页一个核心问题 + 可手算例子 + 边界 + 练习；两个综合挑战对应 PB1–PB3（检索质量提升）与 PB4–PB6（平台与忠实性组合故障）。实践为离线可复算的账本、配置与代码骨架，不依赖特定向量库或框架版本。
+- 测试：`tests/guides.test.mjs` 增加 RAG 书的结构、组件、构建页与 catalog 断言；`tests/browser.mjs` 增加桌面目录、进度、Mermaid、Figure、KaTeX、收藏与 320px 检查；`/guides/` 已上线书目断言更新为 12 本。
+- 维护：页面修改后运行 `npm run guide:lint:rag`、`node scripts/guide-report.mjs --role rag-search-engineer --strict --write`、`npm run guide:check`；新增/删除页面同步 `books.json`、测试中的 94 页断言与浏览器检查；外部引用应可回溯到 `sources.json` 或写作简报中的核验来源。

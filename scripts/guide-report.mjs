@@ -101,6 +101,14 @@ const CONFIG = {
     report: 'output/guide-report-inference.json',
     coverage: 'docs/careers/inference-engineer/guide-coverage.md',
   },
+  'rag-search-engineer': {
+    title: 'RAG 与搜索算法工程师',
+    model: 'src/data/careers/rag-model.json',
+    interviewDir: 'src/data/careers/rag-interview',
+    frontier: 'src/data/careers/rag-frontier.json',
+    report: 'output/guide-report-rag.json',
+    coverage: 'docs/careers/rag-search-engineer/guide-coverage.md',
+  },
 }
 
 const argv = process.argv.slice(2)

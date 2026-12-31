@@ -1,0 +1,140 @@
+---
+title: 评测门禁与回归：让每次变更都可逆
+summary: 把评测、切片、成本与安全检查做成 CI/发布门禁：固定基线、冻结评测集、统计显著性门槛、影子回放与回滚按钮，才能让高频变更不退化。
+updated: 2026-12-31
+atoms:
+  - app.rag.eval
+  - app.product.eval.gates
+  - app.rag.production.feedback
+outcomes:
+  - 设计评测集版本化、基线快照与门禁阈值
+  - 为索引/模型/提示/配置变更设计分级门禁
+  - 建立回归样本、trace 与一键回滚
+---
+
+<Insight>
+高频迭代的前提不是“测得快”，而是“退得回去”。评测门禁把每次变更放到固定的基线、冻结的评测集和明确的统计门槛前：PR 级十分钟内拦住明显错误，发布级用全量 C1、12 切片、成本与安全做完整判定，灰度级用影子回放与 A/B 兜底；任何一级发现退化都能在 5 分钟内按版本回滚。
+</Insight>
+
+## v3 上线前，门禁报告长什么样
+
+Cairn v3 同时改了三件事：上下文增强分块、权限字段过滤、声明级评估。评审不能看一句“效果更好”，而要看一张对上一生产版本 v2 冻结快照做对比的报告：
+
+| 项 | v2 基线 | v3 候选 | 门禁线 | 判定 |
+| --- | ---: | ---: | --- | --- |
+| nDCG@10（C1，1,200 条） | 0.560 | 0.566 | 配对区间下界 > -0.005 | 通过 |
+| Recall@100 | 0.83 | 0.86 | 不退化 | 通过 |
+| 忠实性（AnswerEval 800 条） | 0.84 | 0.86 | 不低于 0.84 | 通过 |
+| 引用精确率 / 覆盖率 | 0.80 / 0.68 | 0.82 / 0.71 | 均不降 | 通过 |
+| 检索 P95 | 560 ms | 585 ms | 不超过 600 ms | 通过（接近红线） |
+| 单位成功答案成本 | 0.0078 美元 | 0.0080 美元 | 不超过 0.012 美元 | 通过 |
+| Acme 型号切片 nDCG@10 | 0.610 | 0.605 | 下降不超过 0.005 | 通过 |
+| Meridian 多语言切片 | 0.540 | 0.542 | 不退化 | 通过 |
+
+这里有两处关键设计。第一，基线是**上一生产版本的冻结快照**，不是“上次测试的候选”也不是“那一版重跑一遍”——后者会受语料增长、依赖升级和随机种子影响。第二，判定不只看总分：主指标用配对 bootstrap 的置信区间下界与 -0.005 比较，护栏逐项比较绝对阈值，切片逐项比较退化上限；任何一项红，整张报告都是红。
+
+## 三级门禁：每一级问不同的问题
+
+| 级别 | 触发 | 内容 | 时延预算 | 失败动作 |
+| --- | --- | --- | --- | --- |
+| PR 级 | 每次代码/配置/提示变更 | 200 条轻量切片 + 原子检查（schema、格式、权限字段、预算） | 10 分钟内 | 阻断合并，输出失败样例 |
+| 发布级 | 合并后、上线前 | C1 全量 1,200 条 + 12 切片 + 成本/延迟 + 安全红队 | 30–60 分钟 | 阻断发布，要求修复或回滚候选 |
+| 灰度级 | 候选部署后 | 影子 5% 流量回放 + 小流量 A/B + 在线护栏 | 小时到两周 | 自动回滚，冻结版本 |
+
+PR 级追求快，只跑能快速暴露结构性错误的检查：解析样例、JSON schema、权限过滤字段是否缺失、提示模板能否编译、200 条查询的 Recall 与 nDCG 是否掉出容忍带。发布级追求全：检索、证据、成本、延迟、安全缺一不可。灰度级追求真相：离线看不到的真实负载、延迟尾部与用户行为。
+
+## CI 配置与判定逻辑
+
+下面的片段把门禁挂在合并请求上，失败即阻断：
+
+```yaml
+name: rag-eval-gate
+on: [pull_request]
+jobs:
+  pr-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 轻量切片（200 条）与原子检查
+        run: |
+          python -m guide_eval.run --suite slices/pr_200.jsonl \
+            --baseline snapshots/prod-v2.json --out report.json
+      - name: 门禁判定
+        run: |
+          python -m guide_eval.gate --report report.json \
+            --baseline snapshots/prod-v2.json \
+            --primary-ci-lower-min -0.005 \
+            --max-p95-ms 600 \
+            --slice-max-drop 0.005 \
+            --fail-on-guardrail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-report
+          path: report.json
+```
+
+对应的判定伪代码要把统计与护栏分开处理：
+
+```text
+function gate(candidate, baseline, policy):
+    if candidate.srm_p < policy.srm_alpha: return BLOCK("SRM")
+    for name in policy.primary:
+        lo, hi = paired_bootstrap(candidate[name], baseline[name], B=10000)
+        if lo < policy.primary[name].min_ci_lower: return BLOCK(name)
+    for name in policy.guardrails:
+        if candidate[name] > policy.guardrails[name].max: return BLOCK(name)
+    if candidate.security_events > policy.max_security_events: return BLOCK("security")
+    for name in policy.slices:
+        if candidate[name] - baseline[name] < -policy.slice_max_drop: return BLOCK("slice:" + name)
+    return ALLOW
+```
+
+主指标看区间下界，是为了避免“点估计涨了 0.001 就放行”；护栏看绝对阈值，是因为延迟与成本没有“统计显著地越线”这回事，越线就是越线。
+
+## 回归样本、版本与回滚
+
+回归集不是越积越大越好。线上判定失败的 query 自动进入候选回归集，脱敏后按“查询类型、租户类型、语言、失败段”打标；候选集要有人审核与季度清理，防止过期样本和不稳定标注把门禁拖慢。每次变更带着版本标签：评测集 hash、指标口径版本、提示模板版本、索引别名与模型版本；trace 串起请求、召回、重排、组装与生成各段，回滚时才能精确撤销某一层。
+
+回滚要按层准备好开关：索引走别名切换、模型走版本指针、提示走模板版本、在线策略走 feature flag。Cairn 要求一键回滚在 5 分钟内完成，并且每季度做一次回滚演练——演练不是形式，很多团队第一次真正回滚时会发现别名指向了旧快照、缓存没失效或配置在不同环境不一致。
+
+<Warning title="门禁的三种反模式">
+1. **只看总分。** 平均 nDCG 没降就放行，一个租户或语言切片掉 0.04 也上线；用户看到的是自己切片的退化，不是平均值。
+2. **回归集只增不减。** 两年攒了两万条样本，跑一次要几小时，团队开始绕过门禁；定期清理、分层抽样和按失败类型采样才可持续。
+3. **没有回滚演练。** 有开关不等于能回滚；缓存、别名、配置与依赖都要在演练中验证，并记录实际耗时。
+</Warning>
+
+<Compare caption="报告式门禁与阻断式门禁">
+<CompareSide title="报告式门禁">
+每次发布生成评测报告，分数下降靠人判断是否放行；灵活，但在赶进度时容易被说服，退化会在一连串“这次先上”里累积。
+</CompareSide>
+<CompareSide title="阻断式门禁">
+阈值写进 CI 与发布流水线，任何硬门槛失败即阻断合并或回滚；需要维护基线与阈值，但把争论前移到写规则时，发布夜不再谈判。
+</CompareSide>
+</Compare>
+
+门禁把“评测—发布—回滚”连成闭环，也把质量责任从个人经验变成可复现的流程。下一篇进入第 9 篇的平台视角，看索引、查询服务与容量成本如何支撑这条链路：[分布式索引与查询服务](/guides/rag-search-engineer/distributed-index-and-query-serving/)。
+
+<Reflection>
+1. 门禁用“主指标配对区间下界 > -0.005”作为通过线，为什么比“点估计不下降”更适合高频迭代？它会不会放过小的真实退化？
+2. 一个提示模板改动在 PR 级 200 条切片全绿、发布级 1,200 条全绿，灰度影子回放却出现某一租户 P95 翻倍；你会把它拦在哪一级，并如何改进前两级？
+3. 你团队的回滚流程里，索引别名、模型版本、提示模板和缓存失效哪一项最容易漏？如何用一次演练暴露它？
+</Reflection>
+
+<Exercise title="设计一条可执行的评测门禁" level="中级" time="60 分钟">
+为一个现有检索系统的“分块策略 + 重排模型”联合变更设计门禁：
+1. 写出 PR 级（200 条）与发布级（1,200 条 + 12 切片）分别跑哪些检查、阈值与超时预算；
+2. 写一段 CI YAML 与判定伪代码，至少包含主指标区间门槛、两个护栏和两个切片检查；
+3. 设计回归样本入库流程：从线上失败查询到脱敏、审核、版本化与季度清理；
+4. 列出四类回滚开关与一次演练脚本，目标 5 分钟内恢复 v2，并记录验证步骤。
+</Exercise>
+
+<FurtherReading>
+- [CI 门禁与发布流程](topic:app.product.eval.gates)
+- [检索与 RAG 评估](topic:app.rag.eval)
+- [RAG 线上反馈闭环与失败归因](topic:app.rag.production.feedback)
+- [RAGChecker: A Fine-grained Framework for Diagnosing Retrieval-Augmented Generation](https://arxiv.org/abs/2408.08067)
+</FurtherReading>

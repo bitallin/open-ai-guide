@@ -1,0 +1,99 @@
+---
+title: ANN 压缩与磁盘索引：内存不够时的分层方案
+summary: 标量量化、乘积量化与磁盘图索引把 180M 块的向量放进有限内存：压缩降低每向量字节，代价是召回损失与重排补偿；分层（内存热层 + 磁盘冷层）是常见折中。
+updated: 2026-12-31
+atoms:
+  - app.rag.ann.disk
+  - app.rag.ann.ivf
+  - sys.hw.storage
+outcomes:
+  - 估算 INT8/BQ/PQ 的存储与召回代价
+  - 设计内存层、磁盘层与重排补偿的分层索引
+  - 比较 DiskANN 与 IVF-PQ 的适用条件
+---
+
+<Insight>
+把 180M × 768 的 FP32 向量（552.96 GB）装进内存不现实；压缩的本质是用可度量的召回损失换取每向量字节下降，再用原始向量重排把精度买回来。分层索引则把热的少数块留在内存 HNSW，把冷的大头交给 SSD 上的 IVF-PQ 或 DiskANN。
+</Insight>
+
+## 从 553 GB 到 18.7 GB：四档压缩
+
+| 格式 | 每向量字节 | 1.8 亿块总量 | 相对 FP32 | 代价 |
+| --- | ---: | ---: | ---: | --- |
+| FP32 | 3,072 B | 552.96 GB | 1× | 无 |
+| INT8 | 768 B | 138.24 GB | 1/4 | 量化误差，需校准 |
+| 二值（BQ） | 96 B | 约 17.3 GB | 1/32 | 只留符号，角度信息粗，召回损失大 |
+| PQ（96×8 bit） | 96 B + 8 B ID | 约 18.7 GB | 1/32 | 子空间量化误差，需重排补偿 |
+
+换成“每百万向量”更直观：FP32 约 3.07 GB、INT8 约 0.77 GB、PQ 码字本身约 0.096 GB（加 ID 约 0.104 GB）。同样是 1 亿块，FP32 要 307 GB 内存，PQ 只要 9.6 GB 码字、约 10.4 GB 含 ID；内存成本方向因此差出一个数量级以上，具体单价按你的机器或云报价另算。
+
+各档的机制不同：
+
+- **INT8 标量量化**：把每个分量映到 8 bit 整数。每维一个 scale 比每向量一个 scale 更准但元数据更多；校准集要覆盖真实分布，否则离群维度会把量化区间拉宽。
+- **二值量化（binary quantization，BQ）**：每维只留符号，距离可用汉明距离与位运算加速；它丢掉幅度与大部分角度信息，通常只在维度高且配合高召回重排时有价值。
+- **PQ（product quantization，乘积量化）**：把 768 维切成 96 段、每段 8 维，每段训练 256 个码字。码本大小约 $96\times 256\times 8\times 4\text{ B}\approx 0.79\text{ MB}$；查询先生成 $96\times 256$ 的距离表（约 96 KB），每个候选只需 96 次查表加法。OPQ（旋转后再量化）可选，用来降低子空间相关性。
+- **量化之后再重排**：PQ 码字只适合生成候选，重排必须用原始块向量（FP32，或至少 INT8）；否则“重排补偿”只是把近似误差又算了一遍。
+
+## 压缩后的召回与工作点
+
+教学设定（1.8 亿块、768 维）：INT8 相对 FP32 的 ANN top-10 重合率约 0.98；PQ 96 B 的 Recall@10 比 FP32 低 5–10 个百分点；把候选扩到 top-100 并用原始向量重排，可恢复大部分差距，但具体恢复多少取决于语料，需要实测。两个工作点必须重扫：
+
+1. **efSearch 与 nprobe。** 同一 efSearch 在 PQ 上 Recall 更低，因为码字距离改变了排序；沿用 FP32 的 64 往往会掉几个点，应该按量化后的索引重画召回-延迟曲线。
+2. **重排的候选数。** PQ 把真近邻挤出 top-10 的概率上升，重排窗口要从 top-100 起；候选太少，重排再多也救不回。
+
+## DiskANN 与 IVF-PQ：把大头放到 SSD
+
+DiskANN 用 Vamana 图存在 SSD 上，内存中只保留 PQ 压缩的导航向量——约为原向量内存的 1/16，按 INT8 的 138.24 GB 算约 8.6 GB。查询沿图在磁盘上走，每次需要几十次随机读。按 50 次 4 KB 读、单次 100 µs 串行估算，I/O 约 5 ms；180 QPS × 50 约 9,000 IOPS，NVMe 可以承受，真正决定成败的是 P99 与缓存未命中，而不是平均延迟。
+
+IVF-PQ 则把倒排列表与 PQ 码字放在内存或磁盘上：码字总量 18.7 GB，单个节点就能装下，适合批量查询与内存受限场景；查询成本由 nprobe 与每列表长度决定，召回损失靠更大的 nprobe 与重排窗口补偿。两者没有绝对优劣：
+
+<Compare caption="DiskANN 还是 IVF-PQ">
+<CompareSide title="DiskANN / Vamana">
+图在 SSD、导航向量在内存，内存占用极小，单机可服务十亿级；代价是构建重、更新难，查询延迟受 SSD 随机读与尾延迟支配。
+</CompareSide>
+<CompareSide title="IVF-PQ">
+码字小、结构简单、批量吞吐友好，内存与磁盘都能放；代价是 nprobe 调大后扫描量上升，簇边界有长尾，召回损失更依赖重排。
+</CompareSide>
+</Compare>
+
+## 分层：热层、冷层与合并
+
+全量 INT8 单副本 165 GB（138.24 GB 向量 + 23.0 GB 图边 + ID 等），两副本 330 GB，按 64 GB 节点至少 6 台。如果预算只够少量节点，就做分层：
+
+- **热层**：按查询热度与时效挑 15% 的块，约 2,700 万块，放内存 HNSW。INT8 向量约 20.7 GB，图边约 $27\text{M}\times 32\times 4\text{ B}=3.5\text{ GB}$，加 ID 约 24.5 GB，一台 48 GB 或 64 GB 节点可装。
+- **冷层**：其余 1.53 亿块放 SSD 的 IVF-PQ。PQ 码字 $153\text{M}\times 104\text{ B}\approx 15.9\text{ GB}$；原始 FP32 向量另存约 470 GB SSD（若只存 INT8 则约 117.5 GB），供重排读取。
+- **查询**：热层 HNSW 与冷层 IVF-PQ 并行，按 chunk_id 合并候选；对 top-100 从 SSD 批量读原始向量重排。top-100 FP32 约 307 KB/查询，180 QPS 约 55 MB/s，需给这段预留 SSD 带宽。
+
+热层比例不是拍脑袋：它取决于查询命中分布。若 15% 的热块承接 60% 的查询，热层就能显著降低平均延迟；若查询均匀分布，分层收益有限，全量 INT8 进内存更简单。更新也要分层考虑：热层需要在线插入，冷层按批重建。
+
+## Warning 与边界
+
+<Warning title="压缩与磁盘层的三个陷阱">
+1. **量化后不重新校准 efSearch。** PQ 的距离评估有偏，同一 efSearch 的召回可能比 FP32 低 5–10 个点；必须按量化后的索引重扫 efSearch 与 nprobe。
+2. **把 PQ 码字当原始向量做重排。** 码字距离不准，重排结果会继续偏；重排必须读原始块向量（FP32 或至少 INT8）。
+3. **磁盘层随机读打爆 P95。** 均值好看、尾部可怕：缓存未命中、SSD 队列争抢与 compaction 都会把 P95 从 20 ms 推到 200 ms，压测必须看 180 QPS 峰值下的 P99。
+</Warning>
+
+压缩的收益界限要算清：语料能装进内存时，INT8 加 HNSW 最省心；只有当内存成本明显主导、或需要单机承载更大规模时，PQ 与磁盘层才划算。下一站是更难的约束：带上租户、权限与时间的过滤 ANN，以及词项与向量共存的混合索引。
+
+<Reflection>
+1. 预算只有 2 台 64 GB 内存机，但要双副本，你会怎么分层？热层比例如何由查询命中分布决定？
+2. INT8 只省 4 倍内存而 PQ 省 32 倍，为什么 INT8 的召回损失更小？各自适合什么场景？
+3. DiskANN 导航向量为什么能只占原向量约 1/16 的内存？SSD 随机读的哪些因素决定它的 P95？
+
+</Reflection>
+
+<Exercise title="给 1.8 亿块做压缩与分层预算" level="高级" time="45 分钟">
+1. 分别计算 FP32、INT8、BQ、PQ 的 1.8 亿块内存与两副本总量，列出每项假设；
+2. 取热层 15%（2,700 万块），计算 HNSW 热层的向量、图边与 ID 内存，选节点规格；
+3. 计算冷层 PQ 码字与原始 FP32/INT8 向量的 SSD 容量；
+4. 按 top-100 重排、180 QPS，估算每查询与每秒的重排读取字节数；
+5. 列出你会压测的 3 个 P95 风险点，并给出触发回退到全量 INT8 的条件。
+</Exercise>
+
+<FurtherReading>
+- [磁盘索引与内存层级（DiskANN 与 SPANN）](topic:app.rag.ann.disk)：磁盘图与内存分层。
+- [倒排文件与乘积量化](topic:app.rag.ann.ivf)：IVF-PQ、ADC 与码本。
+- [DiskANN: Fast Accurate Billion-point Nearest Neighbor Search on a Single Node](https://www.microsoft.com/en-us/research/publication/diskann-fast-accurate-billion-point-nearest-neighbor-search-on-a-single-node/)
+- [Faiss wiki](https://github.com/facebookresearch/faiss/wiki)
+</FurtherReading>

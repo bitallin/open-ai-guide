@@ -1,0 +1,120 @@
+---
+title: 多租户权限、隐私与访问隔离：一条证据也不能越权
+summary: 企业搜索与 RAG 的权限不是检索后的过滤，而是贯穿索引字段、查询注入、缓存键、生成引用与审计的身份边界；隐私要求删除、最小化与成员推断防护。
+updated: 2026-12-31
+atoms:
+  - app.rag.production.permission
+  - ev.safe.privacy
+  - app.product.safety.privacy
+outcomes:
+  - 设计租户隔离、ACL 字段与查询期强制过滤
+  - 保证缓存、引用、日志与删除传播不越权
+  - 评估成员推断、PII 暴露与删除合规风险
+---
+
+<Insight>
+权限在企业搜索与 RAG 里不是检索之后的一道过滤器，而是贯穿索引字段、查询注入、缓存键、证据组装、引用展示与审计的身份边界：写入时固化，查询时由身份强制注入，检索后复查，撤权 60 秒内生效。任何把权限交给前端隐藏、把 ACL 写进正文、或让缓存键不看用户的做法，最终都会以“一条证据越权”收场。
+</Insight>
+
+## 权限模型：租户、组、继承与角色
+
+多租户隔离先分两层：**物理隔离**（独立索引、分片或每租户独立加密密钥）与**逻辑隔离**（共享索引内每个块带 `tenant_id` 并在每次查询强制过滤）。Cairn 采用混合方案：Acme 这类大租户独占分片，长尾租户共享索引并强过滤；共享存储不等于共享密钥，静态加密按租户分密钥。
+
+文档可见性用用户—组—文档的**允许集合**（allow-list）表达：用户身份来自 SSO，组从身份提供方展开为层级（`acme:all` 包含 `acme:eng`，`acme:eng` 包含 `acme:x200-ops`），文档权限从空间→文件夹→文档三级继承，并在写入时把继承链解析成完整的 `acl_groups`。**默认拒绝**（fail closed）：组集合为空或字段缺失的块对任何人不可见。角色（admin/编辑/读者）管理的是“能否改文档”，与“能否看到”是两套判定；共享链接是带过期时间与范围的能力令牌（capability），不得扩大组集合。
+
+```json
+{
+  "doc_id": "d_9f3c",
+  "tenant_id": "acme",
+  "acl_groups": ["acme:all", "acme:eng", "acme:x200-ops"],
+  "acl_version": 42,
+  "classification": "internal",
+  "owner_id": "u_1024",
+  "share_links": [
+    {"token_hash": "9c1a…", "scope": "doc", "expires_at": "2026-12-31T00:00:00Z"}
+  ]
+}
+```
+
+## 执行链路：四个强制检查点
+
+权限要在四处置强制，缺一处就漏：
+
+1. **写入时固化。** 解析文档时从源系统读 `tenant_id`、`acl_groups`、`classification` 与 `acl_version`，随块写入；权限变更走增量更新并提升 `acl_version`。
+2. **查询时注入。** 查询构造器从认证上下文取身份，强制拼上租户与组集合条件；客户端传入的过滤条件只允许白名单字段（`lang`、`source_type`、`updated_at`、`effective_from`），出现 `tenant_id`、`acl_groups` 等身份字段直接拒绝。强制子句与用户子句分开构造，不做字典合并。
+3. **检索后复查。** 进入证据组装前，再校验每个块的租户、组交集与 `acl_version`；不通过就丢弃并计数。这是纵深防御，不是主防线。
+4. **缓存、引用与日志。** 缓存键必须含身份指纹：$K_{\text{cache}} = h(q,\ \text{tenant},\ \text{acl\_version},\ \text{group\_fp},\ \text{index\_version})$，权限敏感条目 TTL 不大于 60 秒或由事件主动失效。引用只能指向本次可见证据；来源已删除或撤权时展示“来源不可见”。日志只存用户、租户、证据 ID 与哈希，不存正文。
+
+```python
+def build_query(ident, q):
+    groups = expand_groups(ident.groups)          # 组层级展开
+    if not groups:
+        return EMPTY_QUERY                         # fail closed
+    guard = [{"term": {"tenant_id": ident.tenant_id}},
+             {"terms": {"acl_groups": groups}}]
+    user = whitelist(q.filters, {"lang", "source_type", "updated_at"})
+    return {"bool": {"filter": guard + [user]}}
+```
+
+<Compare caption="ACL 固化在写入时，还是查询时回源？">
+<CompareSide title="写入时固化到块字段">
+解析文档时把继承链与组展开结果写进 `acl_groups` 与 `acl_version`，查询只读索引字段，延迟可控；代价是权限变更必须走增量更新并在 60 秒内传播，否则读到旧 ACL。
+</CompareSide>
+<CompareSide title="查询时向源系统回源">
+权限永远以源系统为准，不需要传播；但每次查询要对成百上千候选回源，延迟与可用性受制于源系统，源系统故障时无法检索。生产做法是写时固化、事件驱动更新、读时版本号抽查三者并用。
+</CompareSide>
+</Compare>
+
+## 算例：一条过滤条件写错，Acme 看到了 Skyline
+
+某次迭代把“保存的搜索过滤器”与强制权限条件做浅合并（`dict.update`）。一个客户端请求携带 `{"tenant_id": "skyline", "classification": "confidential"}`，覆盖了原本的 `tenant_id: acme`，共享索引于是返回 Skyline 律所的合同块。
+
+算清影响面：1.8 亿块里 Skyline 约占 0.5%，即约 90 万块；如果错误持续 1 小时、峰值 180 QPS 中只有 1% 请求受影响，也有 $180 \times 3600 \times 1\% = 6{,}480$ 次越权查询。正确做法是白名单拒绝身份字段、强制子句不可覆盖、检索后复查拦截并告警；审计日志按 `request_id` 回放，几分钟内圈定受影响证据。写成威胁—控制—验证表，验收才有依据：
+
+| 威胁 | 控制 | 验证 |
+| --- | --- | --- |
+| 跨租户越权 | 写入固化 `tenant_id`；查询强制注入；用户 filter 白名单；检索后复查 | 跨租户探针账号每周 50 次查询，命中须为 0 |
+| 只在前端隐藏 | 所有接口统一鉴权，权限在服务端构造 | 绕过前端直接调用 API 的负向测试 |
+| ACL 被当文本 | `acl_groups` 用 keyword 集合精确匹配，不得写入正文 | schema 检查与分词器回归 |
+| 缓存串租户 | 缓存键含身份指纹与 `acl_version`；短 TTL | 两个用户同查询回放，结果必须隔离 |
+| 引用越权证据 | 组装与展示前二次校验；悬空引用降级 | 抽检历史答案的引用来源权限 |
+| 撤权延迟 | 事件驱动 + `acl_version` + 主动失效 | 撤权后每秒探测，60 秒内不可见 |
+| 删除不彻底 | 原文、块、索引、缓存、会话、引用、离线副本七处清单 | 删除演练逐项核对 |
+| PII 与成员推断 | 摄入脱敏、最小证据、日志脱敏、限流与审计 | PII 抽检、文档存在性探测、MIA 评估 |
+
+## 隐私：答案本身也是新的泄露面
+
+RAG 的答案会引用、改写并缓存原文，等于复制出新的派生数据。文档里的 PII 与机密（身份证号、电话、合同金额）要在摄入时检测、分类与按字段脱敏；生成时只取回答所需的最小证据片段，输出前再过一遍 PII 规则，避免答案把原文的完整敏感段落搬出来。
+
+攻击者还能把 RAG 当作“文档存在性探针”：用精心构造的查询判断某份文档是否在语料里（成员推断攻击，membership inference），或诱导模型吐出原文（提取攻击）。2025 年的预印本开始把成员推断用于 RAG；具体成功率取决于语料、模型与接口限制，需要自己实测。控制手段是统一“无权限/无答案”的响应、速率限制、查询审计、输出长度与逐字复制限制，并对高敏感租户单独切片评估。
+
+删除与撤权同样是隐私问题：只删原文不删派生，答案缓存、历史会话、引用快照、日志与评测集都会把内容“复活”。撤权上线前，必须把删除清单的每一项都跑一遍。
+
+<Warning title="四种越权写法">
+1. **只在前端隐藏。** 页面不显示入口，API 仍按查询返回全量结果；任何直接调用都是越权通道。
+2. **把 ACL 放文档文本。** 组名进了 `content`，既可能被 BM25 命中，也可能被摘要写进答案。
+3. **缓存键不含权限。** 只用查询文本做 key，换一个用户就复用别人的答案。
+4. **删除只删原文。** 不删块、索引、缓存、会话、引用快照与离线副本，内容会从旁路回来。
+</Warning>
+
+权限的 60 秒撤权承诺能否兑现，取决于索引副本、缓存与会话如何更新与回滚；这正是下一篇 [可靠性、新鲜度与一致性](/guides/rag-search-engineer/reliability-freshness-and-consistency/) 要算的账。
+
+<Reflection>
+1. 你的权限集合在写入时是否已经展开继承链？如果用户被移出某个组，撤权靠什么传播到检索侧、最慢多久？
+2. 共享索引里，用户 filter 与强制 filter 如何分开构造？如果用户输入试图覆盖 `tenant_id`，你的代码会拒绝还是静默忽略，为什么？
+3. 缓存命中率 70% 时，缓存键缺少身份指纹与 `acl_version` 会让撤权延迟变成多少？用什么实验验证？
+</Reflection>
+
+<Exercise title="写一份多租户权限验收单" level="中级" time="60 分钟">
+1. 设计 ACL schema，至少含 `tenant_id`、`acl_groups`、`acl_version`、`classification`、`owner_id`，并画出写入到查询的四检查点；
+2. 构造一个试图覆盖 `tenant_id` 的请求，证明你的构造器会拒绝它，并写明 fail-closed 分支；
+3. 填一张至少 8 行的“威胁—控制—验证”表，覆盖跨租户、缓存、引用、删除与 PII；
+4. 用两个账号对同一查询回放缓存，给出验收通过的判据与证据。
+</Exercise>
+
+<FurtherReading>
+- [权限、多租户与访问控制](topic:app.rag.production.permission)
+- [隐私、数据最小化与合规](topic:app.product.safety.privacy)
+- [成员推断攻击与隐私审计](topic:ev.safe.privacy.mia)
+- [NIST Privacy Framework](https://www.nist.gov/privacy-framework)
+</FurtherReading>
