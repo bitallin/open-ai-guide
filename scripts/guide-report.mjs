@@ -125,6 +125,14 @@ const CONFIG = {
     report: 'output/guide-report-alignment.json',
     coverage: 'docs/careers/alignment-researcher/guide-coverage.md',
   },
+  'embodied-ai-engineer': {
+    title: '具身智能算法工程师',
+    model: 'src/data/careers/embodied-model.json',
+    interviewDir: 'src/data/careers/embodied-interview',
+    frontier: 'src/data/careers/embodied-frontier.json',
+    report: 'output/guide-report-embodied.json',
+    coverage: 'docs/careers/embodied-ai-engineer/guide-coverage.md',
+  },
 }
 
 const argv = process.argv.slice(2)
@@ -259,7 +267,7 @@ const coveredTopics = careerTopics.filter((t) =>
   pages.some((p) => p.atoms.some((a) => a === t || a.startsWith(t + '.'))),
 )
 const interviewQuestions = readdirSync(config.interviewDir)
-  .filter((f) => f.endsWith('.json') && f !== 'meta.json')
+  .filter((f) => f.endsWith('.json') && f !== 'meta.json' && f !== 'all.json')
   .flatMap((f) => JSON.parse(readFileSync(`${config.interviewDir}/${f}`, 'utf8')).questions ?? [])
 const coveredQuestions = interviewQuestions.filter((q) =>
   (q.topics ?? []).some(

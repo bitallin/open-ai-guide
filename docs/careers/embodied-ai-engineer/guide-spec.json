@@ -1,0 +1,1272 @@
+{
+  "title": "具身智能算法工程师",
+  "bookTitle": "成为具身智能算法工程师",
+  "subtitle": "让模型在真实物理闭环里可靠地完成操作",
+  "parts": [
+    {
+      "id": "start",
+      "title": "入门 · 岗位、闭环与阅读地图",
+      "description": "先看清岗位对什么负责、物理闭环为何不同，再拿到整本书的阅读路线。",
+      "chapters": [
+        {
+          "id": "orientation",
+          "title": "认识这个岗位",
+          "pages": [
+            {
+              "slug": "what-is-embodied-ai-engineer",
+              "title": "什么才是具身智能算法工程师",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.robot",
+                "ev.eval.embodied",
+                "ev.res.method"
+              ],
+              "focus": "岗位使命、五类交付物、与机器人控制/硬件/纯 VLM 的边界"
+            },
+            {
+              "slug": "a-day-in-embodied-engineering",
+              "title": "一天的工作：从现场失败到下一次训练",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.robot",
+                "ev.eval.embodied",
+                "sys.inf.reliability"
+              ],
+              "focus": "八步闭环：现场失败—定位—数据—训练—部署—证据"
+            }
+          ]
+        },
+        {
+          "id": "evolution-map",
+          "title": "演进主线与阅读地图",
+          "pages": [
+            {
+              "slug": "embodied-ai-evolution",
+              "title": "具身智能的五十年主线：从示教到基础模型",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.video",
+                "core.rl.algorithms",
+                "core.mm.robot"
+              ],
+              "focus": "力控/示教、ROS、深度 RL、模仿学习、VLA 与世界模型：每阶段解决与遗留"
+            },
+            {
+              "slug": "first-principles-physical-closed-loop",
+              "title": "第一性原理：物理闭环里什么才叫“会做”",
+              "atoms": [
+                "core.mm.embodied",
+                "agt.found.decision",
+                "ev.res.method",
+                "core.mm.robot"
+              ],
+              "focus": "任务与 ODD、状态估计、策略、控制/接触、证据五段；误差为何累积"
+            },
+            {
+              "slug": "how-to-read-this-book",
+              "title": "如何读这本书：十条主线与四种读法",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.3d",
+                "core.rl.offline",
+                "ev.eval.embodied",
+                "ev.safe.governance"
+              ],
+              "focus": "课程地图、先修、贯穿案例与顺序读/主题读/查阅方式"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "modeling",
+      "title": "具身建模基础：几何、运动学、动力学与控制",
+      "description": "把任务写成可检验的闭环问题，再把三维空间、运动、接触与控制说清楚。",
+      "chapters": [
+        {
+          "id": "task-closed-loop",
+          "title": "任务、观测与闭环",
+          "pages": [
+            {
+              "slug": "task-odd-capability-spec",
+              "title": "任务、ODD 与能力规格：先说什么叫成功",
+              "atoms": [
+                "ev.res.method",
+                "core.mm.embodied",
+                "ev.eval.embodied",
+                "ev.eval.safety"
+              ],
+              "focus": "success/failure/takeover/safety、预算、不适用边界"
+            },
+            {
+              "slug": "pomdp-belief-action-space",
+              "title": "POMDP 与动作空间：机器人“看见”什么、能“做”什么",
+              "atoms": [
+                "agt.found.decision",
+                "core.rl.foundations",
+                "core.mm.embodied"
+              ],
+              "focus": "信念状态、历史、动作空间、闭环分布偏移"
+            },
+            {
+              "slug": "observation-action-time-interface",
+              "title": "观测、动作与时间：一个时钟下的机器人",
+              "atoms": [
+                "core.mm.embodied",
+                "sys.hw.measure",
+                "ev.res.experiment"
+              ],
+              "focus": "时间戳、坐标系、频率、噪声、延迟与接口契约"
+            }
+          ]
+        },
+        {
+          "id": "spatial-kinematics",
+          "title": "空间几何与运动学",
+          "pages": [
+            {
+              "slug": "so3-se3-coordinate-frames",
+              "title": "三维几何与 SE(3)：坐标系错了，后面全错",
+              "atoms": [
+                "fnd.math.linear",
+                "core.mm.3d",
+                "core.mm.embodied"
+              ],
+              "focus": "旋转表示、齐次变换、复合方向、坐标约定"
+            },
+            {
+              "slug": "forward-inverse-kinematics-jacobian",
+              "title": "正逆运动学与雅可比：从关节角到末端速度",
+              "atoms": [
+                "fnd.math.linear",
+                "core.mm.embodied",
+                "core.rl.theory"
+              ],
+              "focus": "FK/IK、雅可比、阻尼最小二乘、奇异"
+            }
+          ]
+        },
+        {
+          "id": "dynamics-contact",
+          "title": "动力学、执行器与接触",
+          "pages": [
+            {
+              "slug": "rigid-body-dynamics-floating-base",
+              "title": "浮动基刚体动力学：为什么走得快不等于控得住",
+              "atoms": [
+                "fnd.math.calculus",
+                "core.mm.embodied",
+                "core.rl.theory"
+              ],
+              "focus": "M(q)qdd+C+g+J^T F、惯性/科氏/重力、欠驱动"
+            },
+            {
+              "slug": "actuator-transmission-contact-model",
+              "title": "执行器、传动与接触：模型里最容易“太干净”的部分",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.robot",
+                "sys.hw.measure"
+              ],
+              "focus": "电机、减速器、回差、摩擦、延迟与接触模型"
+            },
+            {
+              "slug": "friction-cone-grasp-force-closure",
+              "title": "摩擦锥与力闭合：抓得住靠的不是“夹得紧”",
+              "atoms": [
+                "core.mm.embodied",
+                "fnd.ml.optimization",
+                "core.rl.theory"
+              ],
+              "focus": "库仑摩擦锥、抓取矩阵、力闭合与 QP"
+            }
+          ]
+        },
+        {
+          "id": "classic-control",
+          "title": "经典控制、MPC 与全身控制",
+          "pages": [
+            {
+              "slug": "pid-impedance-admittance-control",
+              "title": "PID、阻抗与导纳：为什么要“软”，什么时候必须硬",
+              "atoms": [
+                "core.mm.embodied",
+                "core.rl.theory",
+                "fnd.math.calculus"
+              ],
+              "focus": "PD/PID、阻抗/导纳、力/位混合、稳定性与延迟"
+            },
+            {
+              "slug": "lqr-mpc-constrained-qp",
+              "title": "LQR、MPC 与约束 QP：预测比反应多走几步",
+              "atoms": [
+                "fnd.ml.optimization",
+                "core.rl.theory",
+                "core.mm.embodied"
+              ],
+              "focus": "LQR、有限时域、约束、滚动时域与 QP"
+            },
+            {
+              "slug": "whole-body-control-task-priority",
+              "title": "全身控制与任务优先级：手、脚、底盘如何分主次",
+              "atoms": [
+                "core.mm.embodied",
+                "fnd.ml.optimization",
+                "core.mm.robot"
+              ],
+              "focus": "WBC/QP、零空间、任务层级、接触与力约束"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "perception",
+      "title": "三维感知、状态估计与场景理解",
+      "description": "机器人必须知道“在哪、看的是什么、能不能碰”，而且要知道自己有多不确定。",
+      "chapters": [
+        {
+          "id": "geometry-vision",
+          "title": "相机模型与几何视觉",
+          "pages": [
+            {
+              "slug": "camera-model-projectivity",
+              "title": "相机模型与投影：像素如何对应三维点",
+              "atoms": [
+                "core.mm.3d",
+                "core.mm.vision",
+                "fnd.math.linear"
+              ],
+              "focus": "针孔、内外参、畸变、投影与分辨率/视场权衡"
+            },
+            {
+              "slug": "epipolar-pnp-triangulation",
+              "title": "对极几何、PnP 与三角化：从两张图到 6D 位姿",
+              "atoms": [
+                "core.mm.3d",
+                "core.mm.vision",
+                "fnd.math.linear"
+              ],
+              "focus": "对极约束、本质/基础矩阵、PnP、三角化与 RANSAC"
+            },
+            {
+              "slug": "multi-camera-hand-eye-calibration",
+              "title": "多相机与手眼标定：机器人怎样知道自己的手在哪",
+              "atoms": [
+                "core.mm.3d",
+                "core.mm.embodied",
+                "sys.hw.measure"
+              ],
+              "focus": "AX=XB、多相机外参、重投影/任务误差与标定漂移"
+            }
+          ]
+        },
+        {
+          "id": "reconstruction",
+          "title": "深度、位姿与三维表示",
+          "pages": [
+            {
+              "slug": "depth-estimation-rgbd-lidar",
+              "title": "深度、RGB-D 与 LiDAR：尺度从哪来",
+              "atoms": [
+                "core.mm.3d",
+                "core.mm.vision",
+                "core.mm.video"
+              ],
+              "focus": "单目/双目/RGB-D/LiDAR、尺度、反光/透明/动态与不确定性"
+            },
+            {
+              "slug": "six-dof-pose-estimation",
+              "title": "6D 位姿估计：遮挡、对称与未见物体",
+              "atoms": [
+                "core.mm.3d",
+                "core.mm.vision",
+                "fnd.ml.shift"
+              ],
+              "focus": "对应、对称、精修、开放词汇与不确定性"
+            },
+            {
+              "slug": "point-cloud-tsdf-mesh-nerf-3dgs",
+              "title": "点云、TSDF、Mesh、NeRF 与 3DGS：表示决定能干什么",
+              "atoms": [
+                "core.mm.3d",
+                "core.mm.generation",
+                "core.mm.vision"
+              ],
+              "focus": "表示对比、内存、渲染与“重建→物理可交互”差距"
+            }
+          ]
+        },
+        {
+          "id": "state-slam-semantics",
+          "title": "状态估计、SLAM 与语义场景",
+          "pages": [
+            {
+              "slug": "imu-preintegration-vio-factor-graph",
+              "title": "IMU 预积分、VIO 与因子图：漂移从哪里来",
+              "atoms": [
+                "core.mm.3d",
+                "core.mm.video",
+                "core.mm.embodied"
+              ],
+              "focus": "预积分、视觉因子、BA、回环、退化与漂移"
+            },
+            {
+              "slug": "sensor-sync-fusion-uncertainty",
+              "title": "多传感器时空同步与融合：35 ms 能毁掉什么",
+              "atoms": [
+                "core.mm.3d",
+                "core.mm.embodied",
+                "sys.hw.measure"
+              ],
+              "focus": "外参、时间偏移、滚动快门、协方差与延迟补偿"
+            },
+            {
+              "slug": "occupancy-esdf-semantic-navigation-map",
+              "title": "占用、ESDF 与语义地图：导航需要什么地图",
+              "atoms": [
+                "core.mm.3d",
+                "agt.found.search",
+                "core.mm.embodied"
+              ],
+              "focus": "占用/ESDF/语义/动态地图、前沿与代价"
+            },
+            {
+              "slug": "open-vocabulary-3d-perception",
+              "title": "开放词汇三维感知：说“拿红色杯子”时模型在看什么",
+              "atoms": [
+                "core.mm.vision",
+                "core.mm.vlm",
+                "core.mm.3d"
+              ],
+              "focus": "CLIP/开放词汇特征、三维融合、指代与未知拒绝"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "data-imitation",
+      "title": "机器人数据、示范学习与生成式策略",
+      "description": "策略上限被数据和动作表示共同决定；先建数据引擎，再理解模仿学习为什么会偏。",
+      "chapters": [
+        {
+          "id": "data-engine",
+          "title": "数据引擎与跨形态",
+          "pages": [
+            {
+              "slug": "teleoperation-retargeting-collection",
+              "title": "遥操作、重定向与采集协议：数据的第一公里",
+              "atoms": [
+                "core.mm.embodied",
+                "core.rl.offline",
+                "ev.res.experiment"
+              ],
+              "focus": "遥操作接口、运动学重定向、动作/TCP/频率与操作员偏差"
+            },
+            {
+              "slug": "robot-data-schema-quality-versioning",
+              "title": "机器人数据的结构、质量与版本",
+              "atoms": [
+                "core.mm.embodied",
+                "core.pretrain.quality",
+                "ev.res.repro"
+              ],
+              "focus": "episode schema、对齐、失败标注、标定版本、泄漏与可追溯"
+            },
+            {
+              "slug": "cross-embodiment-action-space",
+              "title": "跨形态动作空间与数据配方",
+              "atoms": [
+                "core.mm.embodied",
+                "core.pretrain.mixture",
+                "core.mm.vlm"
+              ],
+              "focus": "关节/末端/token/动作块、归一化、形态条件与多源混合"
+            },
+            {
+              "slug": "data-flywheel-active-collection",
+              "title": "数据飞轮与主动采集：失败值多少钱",
+              "atoms": [
+                "core.mm.embodied",
+                "ev.eval.dynamic",
+                "ev.res.experiment"
+              ],
+              "focus": "失败挖掘、主动学习、定向采集、仿真补充与回灌回归"
+            }
+          ]
+        },
+        {
+          "id": "imitation-action",
+          "title": "从行为克隆到生成式动作",
+          "pages": [
+            {
+              "slug": "behavior-cloning-distribution-shift",
+              "title": "行为克隆为什么会越走越偏",
+              "atoms": [
+                "core.rl.offline",
+                "core.mm.embodied",
+                "core.rl.foundations"
+              ],
+              "focus": "经验风险、复合误差 O(T²ε)、多峰动作与闭环偏移"
+            },
+            {
+              "slug": "dagger-interactive-imitation",
+              "title": "DAgger 与交互式模仿：让专家修正“自己会犯的错”",
+              "atoms": [
+                "core.rl.offline",
+                "core.mm.embodied",
+                "core.rl.theory"
+              ],
+              "focus": "数据聚合、no-regret 直觉、专家噪声、查询成本与人工接管"
+            },
+            {
+              "slug": "diffusion-policy-action-generation",
+              "title": "扩散策略：为什么动作要“生成”而不是回归",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.generation",
+                "fnd.dl.diffusion"
+              ],
+              "focus": "多峰、条件去噪、DDPM/score、预测时域与推理成本"
+            },
+            {
+              "slug": "act-action-chunks-temporal-ensembling",
+              "title": "ACT 与动作块：16 步一起预测，是偷懒吗",
+              "atoms": [
+                "core.mm.embodied",
+                "core.rl.offline",
+                "sys.inf.edge"
+              ],
+              "focus": "动作块、ACT、时间集成、块内误差与延迟权衡"
+            }
+          ]
+        },
+        {
+          "id": "offline-data",
+          "title": "离线 RL 与动作生成进阶",
+          "pages": [
+            {
+              "slug": "flow-matching-action-head",
+              "title": "流匹配动作头：更直的路径，更少的步数",
+              "atoms": [
+                "core.mm.embodied",
+                "fnd.dl.diffusion",
+                "core.mm.generation"
+              ],
+              "focus": "条件向量场、流匹配目标、Rectified Flow、少步采样与 π0 风格动作专家"
+            },
+            {
+              "slug": "offline-rl-robot-conservatism",
+              "title": "离线 RL：数据之外的动作由谁负责",
+              "atoms": [
+                "core.rl.offline",
+                "core.rl.theory",
+                "core.mm.embodied"
+              ],
+              "focus": "分布偏移、Q 外推、CQL/IQL/AWAC、支持约束与机器人适用边界"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rl-control",
+      "title": "强化学习、运动控制与灵巧操作",
+      "description": "RL 能超过示教，但只在奖励、仿真、接触与安全边界都被认真对待时。",
+      "chapters": [
+        {
+          "id": "robot-rl",
+          "title": "机器人 RL 与并行仿真",
+          "pages": [
+            {
+              "slug": "robot-rl-mdp-reward-curriculum",
+              "title": "机器人 RL 的 MDP：奖励写对了，机器人才会“想”对",
+              "atoms": [
+                "core.rl.foundations",
+                "core.rl.algorithms",
+                "core.rl.theory"
+              ],
+              "focus": "状态/动作/奖励、稀疏/稠密、终止、塑形、课程与安全惩罚"
+            },
+            {
+              "slug": "ppo-sac-parallel-simulation",
+              "title": "PPO、SAC 与并行仿真：为什么机器人 RL 要靠吞吐",
+              "atoms": [
+                "core.rl.algorithms",
+                "core.rl.policy-gradient",
+                "sys.train.rl-infra"
+              ],
+              "focus": "on/off-policy、GAE/裁剪、熵、并行环境、归一化与随机种子"
+            },
+            {
+              "slug": "sim-curriculum-domain-randomization-rl",
+              "title": "课程、域随机化与安全探索：从“会”到“稳”",
+              "atoms": [
+                "core.rl.algorithms",
+                "core.mm.robot",
+                "fnd.ml.shift"
+              ],
+              "focus": "地形/负载课程、DR、终止条件、重启与真实安全"
+            }
+          ]
+        },
+        {
+          "id": "legged-whole-body",
+          "title": "腿足运动与全身控制",
+          "pages": [
+            {
+              "slug": "legged-locomotion-gait-balance",
+              "title": "腿足运动：平衡不是站住，而是不断修正",
+              "atoms": [
+                "core.mm.embodied",
+                "core.rl.theory",
+                "core.rl.algorithms"
+              ],
+              "focus": "步态/相位、足端落点、PD 目标、观测、地形与奖励"
+            },
+            {
+              "slug": "lipm-zmp-capture-point",
+              "title": "LIPM、ZMP 与捕获点：为什么走快了会“刹不住”",
+              "atoms": [
+                "core.mm.embodied",
+                "fnd.math.calculus",
+                "core.rl.theory"
+              ],
+              "focus": "线性倒立摆、ZMP、捕获点/DCM 与步行 MPC"
+            },
+            {
+              "slug": "whole-body-loco-manipulation",
+              "title": "全身移动操作：脚、手、底盘共享一个平衡约束",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.robot",
+                "core.rl.algorithms"
+              ],
+              "focus": "质心动力学、接触调度、任务优先级与 loco-manipulation"
+            },
+            {
+              "slug": "rl-mpc-wbc-hybrid-control",
+              "title": "RL + MPC + WBC：谁负责反应，谁负责保证",
+              "atoms": [
+                "core.mm.embodied",
+                "fnd.ml.optimization",
+                "core.rl.theory"
+              ],
+              "focus": "残差 RL、teacher-student、门控、安全过滤与延迟分工"
+            }
+          ]
+        },
+        {
+          "id": "dexterous-contact",
+          "title": "灵巧操作与触觉",
+          "pages": [
+            {
+              "slug": "grasp-planning-dexterous-hand",
+              "title": "抓取规划与灵巧手：接触越多，越不能靠开环",
+              "atoms": [
+                "core.mm.embodied",
+                "core.rl.offline",
+                "core.mm.vision"
+              ],
+              "focus": "抓取质量、力闭合、多指自由度、协同与在手操作"
+            },
+            {
+              "slug": "tactile-force-slip-detection",
+              "title": "触觉、力与滑移：看不见的接触怎么感知",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.vision",
+                "fnd.ml.representation"
+              ],
+              "focus": "视触觉/压阻/电容、标定、时延、滑移检测与触觉表征"
+            },
+            {
+              "slug": "contact-rich-manipulation-sim2real",
+              "title": "接触丰富操作与 Sim-to-Real：把“刚好”变成“可复现”",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.robot",
+                "core.rl.offline"
+              ],
+              "focus": "接触模型、柔顺、随机化、残差学习、真机微调与评测"
+            },
+            {
+              "slug": "constrained-rl-safe-exploration",
+              "title": "约束 RL 与安全探索：别让机器人用错误方式成功",
+              "atoms": [
+                "core.rl.theory",
+                "core.mm.embodied",
+                "ev.safe.agent"
+              ],
+              "focus": "CMDP、Lagrangian、安全 critic、shielding 与 IL+RL"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vla",
+      "title": "VLA 与具身基础模型",
+      "description": "从把 VLM 接到动作，到后训练、推理、泛化与跨形态：基础模型时代的能力与账单。",
+      "chapters": [
+        {
+          "id": "vla-architecture",
+          "title": "架构与动作表示",
+          "pages": [
+            {
+              "slug": "vla-architecture-action-expert",
+              "title": "VLA 架构：把视觉—语言模型接到动作上",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.vlm",
+                "core.mm.generation"
+              ],
+              "focus": "VLM 骨干、动作专家/头、融合、token 预算、联合/冻结与延迟"
+            },
+            {
+              "slug": "action-tokenization-continuous-generative",
+              "title": "动作表示：token、回归还是生成？",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.generation",
+                "fnd.dl.diffusion"
+              ],
+              "focus": "离散化、自回归、连续回归、扩散/流匹配、动作块与混合"
+            },
+            {
+              "slug": "multimodal-conditioning-observation-history",
+              "title": "多视角、历史与本体条件：策略到底需要知道什么",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.vlm",
+                "core.mm.video"
+              ],
+              "focus": "相机/历史/指令/本体/触觉条件、 dropout 与观测充分性"
+            }
+          ]
+        },
+        {
+          "id": "pretraining-posttraining",
+          "title": "预训练与后训练",
+          "pages": [
+            {
+              "slug": "robot-video-pretraining-cross-embodiment",
+              "title": "机器人/视频预训练：没有动作标签能学到什么",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.video",
+                "core.pretrain.mixture"
+              ],
+              "focus": "视频/机器人/仿真/互联网数据、目标、跨形态与数据混合"
+            },
+            {
+              "slug": "vla-posttraining-finetune-distill",
+              "title": "VLA 后训练：SFT、LoRA、蒸馏怎么排",
+              "atoms": [
+                "core.mm.embodied",
+                "core.posttrain.peft",
+                "core.posttrain.sft"
+              ],
+              "focus": "全参/LoRA、动作专家、SFT、蒸馏、DAgger/RL 与数据平衡"
+            },
+            {
+              "slug": "vla-posttraining-recipe-forgetting",
+              "title": "后训练配方与灾难遗忘：新任务会了，旧能力丢了吗",
+              "atoms": [
+                "core.mm.embodied",
+                "core.posttrain.sft",
+                "ev.eval.benchmarks"
+              ],
+              "focus": "遗忘、回放、正则、能力回退、配方与评测"
+            },
+            {
+              "slug": "embodied-reasoning-task-decomposition",
+              "title": "具身推理与任务分解：思考多久才值得",
+              "atoms": [
+                "core.mm.embodied",
+                "core.reasoning.cot",
+                "agt.found.planning"
+              ],
+              "focus": "空间/物理推理、CoT 忠实性与延迟、子任务分解与高低层接口"
+            }
+          ]
+        },
+        {
+          "id": "generalization-selection",
+          "title": "泛化、缩放与选型",
+          "pages": [
+            {
+              "slug": "open-world-generalization",
+              "title": "开放世界泛化：新杯子、新厨房、新指令",
+              "atoms": [
+                "core.mm.embodied",
+                "fnd.ml.shift",
+                "core.mm.vlm"
+              ],
+              "focus": "OOD 轴、覆盖与先验、增强、测试设计与缩放"
+            },
+            {
+              "slug": "embodiment-gap-scaling-laws",
+              "title": "形态差距与缩放律：同一模型能开不同机器人吗",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.unified",
+                "fnd.ml.shift"
+              ],
+              "focus": "形态差距、动作归一化、形态条件、缩放律与负迁移"
+            },
+            {
+              "slug": "vla-failure-recovery-long-horizon",
+              "title": "VLA 的失败恢复与长程执行：错了以后怎么办",
+              "atoms": [
+                "core.mm.embodied",
+                "agt.found.reflection",
+                "agt.found.memory"
+              ],
+              "focus": "失败检测、反思、重规划、记忆、恢复数据与人工接管"
+            },
+            {
+              "slug": "vla-model-selection-evaluation",
+              "title": "VLA 选型与评估：参数、吞吐与成功率怎么取舍",
+              "atoms": [
+                "core.mm.embodied",
+                "ev.eval.benchmarks",
+                "sys.inf.edge"
+              ],
+              "focus": "开源/闭源、基准/现场、延迟、适配成本与总拥有成本"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "world-planning",
+      "title": "世界模型、规划与长程自主",
+      "description": "预测、规划、记忆与失败恢复：让机器人从“会动作”走向“会完成任务”。",
+      "chapters": [
+        {
+          "id": "world-models",
+          "title": "世界模型",
+          "pages": [
+            {
+              "slug": "action-conditioned-world-model",
+              "title": "动作条件世界模型：想象“如果我推一下”",
+              "atoms": [
+                "core.mm.robot",
+                "core.mm.video",
+                "agt.found.world"
+              ],
+              "focus": "动作条件、潜空间/像素、动力学、RSSM 与 ELBO"
+            },
+            {
+              "slug": "latent-world-model-rssm-elbo",
+              "title": "潜空间世界模型：压缩什么，保留什么",
+              "atoms": [
+                "core.mm.robot",
+                "core.rl.theory",
+                "agt.found.world"
+              ],
+              "focus": "随机/确定性状态、重建 vs 奖励、Dreamer 与表征坍缩"
+            },
+            {
+              "slug": "video-world-model-control-utility",
+              "title": "视频世界模型：看得真不等于控得准",
+              "atoms": [
+                "core.mm.robot",
+                "core.mm.video",
+                "ev.eval.embodied"
+              ],
+              "focus": "视频扩散、保真/可控、物理伪影、长时漂移与评估"
+            }
+          ]
+        },
+        {
+          "id": "planning-control",
+          "title": "规划与模型预测控制",
+          "pages": [
+            {
+              "slug": "mpc-mppi-imagined-rollout",
+              "title": "MPC 与 MPPI：在模型里试 512 次，再动一次",
+              "atoms": [
+                "agt.found.world",
+                "core.mm.robot",
+                "core.rl.theory"
+              ],
+              "focus": "目标、采样、加权、时域、重规划与算力"
+            },
+            {
+              "slug": "world-model-error-compounding",
+              "title": "世界模型误差与闭环风险：预测越远，越可能自信地错",
+              "atoms": [
+                "core.mm.robot",
+                "agt.found.world",
+                "fnd.ml.shift"
+              ],
+              "focus": "复合误差、OOD 动作、幻觉、不确定性与悲观规划"
+            },
+            {
+              "slug": "task-motion-planning-skill-composition",
+              "title": "任务与运动规划：把“拿杯子”拆成可执行动作",
+              "atoms": [
+                "agt.found.planning",
+                "core.mm.embodied",
+                "agt.found.search"
+              ],
+              "focus": "TAMP、PDDL/HTN、技能库、碰撞、前置条件与重规划"
+            }
+          ]
+        },
+        {
+          "id": "long-horizon",
+          "title": "导航、记忆与长程执行",
+          "pages": [
+            {
+              "slug": "navigation-exploration-semantic-maps",
+              "title": "导航、探索与语义地图：不知道地图时怎么走",
+              "atoms": [
+                "core.mm.3d",
+                "agt.found.search",
+                "agt.found.memory"
+              ],
+              "focus": "定位、全局/局部规划、前沿、信息增益与动态地图"
+            },
+            {
+              "slug": "long-horizon-memory-replanning",
+              "title": "长程记忆与重规划：任务忘了、对象变了怎么办",
+              "atoms": [
+                "agt.found.memory",
+                "agt.found.reflection",
+                "core.mm.embodied"
+              ],
+              "focus": "工作/情景/空间记忆、状态追踪、目标漂移与恢复"
+            },
+            {
+              "slug": "world-model-evaluation-closed-loop",
+              "title": "世界模型怎样验收：重建好、规划好、闭环好",
+              "atoms": [
+                "core.mm.robot",
+                "ev.eval.embodied",
+                "agt.found.world"
+              ],
+              "focus": "用途分层指标、动作条件精度、规划成功率与 sim-real"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sim-deploy",
+      "title": "仿真、Sim-to-Real 与实时部署",
+      "description": "仿真不是“虚拟世界”，而是一套可辨识、可验证、可实时运行的工程假设。",
+      "chapters": [
+        {
+          "id": "sim2real",
+          "title": "仿真、辨识与迁移",
+          "pages": [
+            {
+              "slug": "physics-simulator-urdf-usd-parallel",
+              "title": "物理仿真器与并行环境：URDF、USD 与 GPU 吞吐",
+              "atoms": [
+                "core.mm.embodied",
+                "sys.train.rl-infra",
+                "core.mm.robot"
+              ],
+              "focus": "刚体/接触求解、URDF/MJCF/USD、GPU 并行、重置与确定性"
+            },
+            {
+              "slug": "system-identification-digital-twin",
+              "title": "系统辨识与数字孪生：让仿真“像这台机器”",
+              "atoms": [
+                "core.mm.robot",
+                "core.rl.theory",
+                "sys.hw.measure"
+              ],
+              "focus": "阶跃/扫频辨识、最小二乘、摩擦/回差/延迟、参数不确定性与漂移"
+            },
+            {
+              "slug": "domain-randomization-adaptation",
+              "title": "域随机化与域适应：随机不是乱来",
+              "atoms": [
+                "core.mm.robot",
+                "fnd.ml.shift",
+                "core.rl.algorithms"
+              ],
+              "focus": "参数分布、相关 DR、课程、覆盖/偏差与真机微调"
+            },
+            {
+              "slug": "sim2real-validation-fidelity",
+              "title": "Sim-to-Real 验证：仿真分数什么时候可信",
+              "atoms": [
+                "ev.eval.embodied",
+                "core.mm.robot",
+                "ev.res.experiment"
+              ],
+              "focus": "任务相关保真度、配对真机/仿真、差距分解、留出站点与预测效度"
+            }
+          ]
+        },
+        {
+          "id": "realtime",
+          "title": "实时推理与端侧运行",
+          "pages": [
+            {
+              "slug": "latency-budget-async-inference",
+              "title": "延迟预算与异步推理：120 ms 的动作到底“旧”了多少",
+              "atoms": [
+                "core.mm.embodied",
+                "sys.inf.edge",
+                "sys.hw.measure"
+              ],
+              "focus": "端到端延迟、观测年龄、动作块刷新、排队、抖动与 p95"
+            },
+            {
+              "slug": "quantization-distillation-edge-runtime",
+              "title": "量化、蒸馏与端侧运行时：把 VLA 塞进机器人",
+              "atoms": [
+                "sys.inf.quant",
+                "sys.inf.edge",
+                "core.mm.embodied"
+              ],
+              "focus": "PTQ/QAT、AWQ/GPTQ/FP8、蒸馏、动作头、GPU/NPU 与算子支持"
+            },
+            {
+              "slug": "runtime-watchdog-fallback-reliability",
+              "title": "运行时看门狗与降级：模型挂了，机器人不能挂",
+              "atoms": [
+                "sys.inf.reliability",
+                "sys.inf.edge",
+                "core.mm.embodied"
+              ],
+              "focus": "心跳、看门狗、降级技能、安全停机、状态机与版本回滚"
+            }
+          ]
+        },
+        {
+          "id": "engineering",
+          "title": "工程实践与调试",
+          "pages": [
+            {
+              "slug": "sim2real-debug-playbook",
+              "title": "Sim-to-Real 调试手册：先查哪三个地方",
+              "atoms": [
+                "core.mm.robot",
+                "ev.res.experiment",
+                "core.mm.embodied"
+              ],
+              "focus": "观测/数据、动作/时序、物理/接触三层定位与配对实验"
+            },
+            {
+              "slug": "realtime-debugging-latency-jitter",
+              "title": "实时调试：抖动比平均延迟更危险",
+              "atoms": [
+                "core.mm.embodied",
+                "sys.hw.measure",
+                "sys.inf.reliability"
+              ],
+              "focus": "延迟直方图、trace、时钟同步、优先级、GC、批处理与隔离"
+            },
+            {
+              "slug": "deployment-architecture-edge-cloud",
+              "title": "部署架构：云、边缘与机器人本体如何分工",
+              "atoms": [
+                "sys.inf.edge",
+                "sys.inf.reliability",
+                "core.mm.embodied"
+              ],
+              "focus": "边云分工、模型同步、机队配置、遥测、隐私、离线与 OTA"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eval-safety",
+      "title": "评估、物理安全、人机协作与规模化",
+      "description": "不能只在仿真里证明“会”，还要在统计上、安全上和组织上证明“可以上线”。",
+      "chapters": [
+        {
+          "id": "evaluation",
+          "title": "评估与失败归因",
+          "pages": [
+            {
+              "slug": "simulation-benchmarks-statistical-power",
+              "title": "仿真基准与统计功效：82% 和 79% 真的不同吗",
+              "atoms": [
+                "ev.eval.embodied",
+                "ev.eval.benchmarks",
+                "core.mm.embodied"
+              ],
+              "focus": "基准效度、任务套件、样本量、区间、配对种子与过拟合"
+            },
+            {
+              "slug": "real-world-evaluation-field-statistics",
+              "title": "真机与现场评估：72/100 的成功率说明了什么",
+              "atoms": [
+                "ev.eval.embodied",
+                "ev.eval.stats",
+                "ev.res.stats"
+              ],
+              "focus": "Wilson 区间、McNemar、聚类试验、HIL/自主、MTBF 与单位成功成本"
+            },
+            {
+              "slug": "generalization-robustness-safety-eval",
+              "title": "泛化、鲁棒性与安全评测：测试集之外还有什么",
+              "atoms": [
+                "ev.eval.embodied",
+                "ev.eval.safety",
+                "fnd.ml.shift"
+              ],
+              "focus": "物体/场景/视角/指令/人群/故障分轴、组合压力与安全指标"
+            },
+            {
+              "slug": "failure-attribution-ablation-repro",
+              "title": "失败归因与消融：是模型错，还是世界变了",
+              "atoms": [
+                "ev.res.experiment",
+                "ev.res.repro",
+                "ev.eval.embodied"
+              ],
+              "focus": "失败分类、竞争假设、消融、混杂、日志与可复现"
+            }
+          ]
+        },
+        {
+          "id": "physical-safety",
+          "title": "物理安全与人机协作",
+          "pages": [
+            {
+              "slug": "physical-safety-cbf-filter",
+              "title": "物理安全与 CBF：模型可以犯错，系统不能越界",
+              "atoms": [
+                "core.mm.robot",
+                "ev.safe.agent",
+                "core.rl.theory"
+              ],
+              "focus": "安全集、CBF、QP 过滤、停止距离、延迟/不确定性与无解"
+            },
+            {
+              "slug": "runtime-authorization-fault-injection",
+              "title": "运行时授权与故障注入：安全不是一次检查",
+              "atoms": [
+                "ev.safe.agent",
+                "core.mm.robot",
+                "sys.inf.reliability"
+              ],
+              "focus": "监控、授权、包络、急停、看门狗、故障注入与失效安全"
+            },
+            {
+              "slug": "human-robot-collaboration-safety-case",
+              "title": "人机协作与安全案例：人能不能相信这台机器",
+              "atoms": [
+                "ev.eval.embodied",
+                "core.mm.robot",
+                "ev.safe.governance"
+              ],
+              "focus": "可预测运动、意图沟通、接管、心理可接受性与标准/法规概念"
+            },
+            {
+              "slug": "safety-case-evidence-chain",
+              "title": "安全案例证据链：从“测了很多”到“有理由相信”",
+              "atoms": [
+                "ev.safe.governance",
+                "ev.eval.embodied",
+                "ev.res.artifact"
+              ],
+              "focus": "安全案例、claims-argument-evidence、FMEA/STPA、现场证据与残余风险"
+            }
+          ]
+        },
+        {
+          "id": "scale-governance",
+          "title": "发布、运营与规模化",
+          "pages": [
+            {
+              "slug": "fleet-deployment-operations",
+              "title": "机队部署与运营：一台能跑，一百台呢",
+              "atoms": [
+                "core.mm.embodied",
+                "sys.inf.reliability",
+                "ev.res.artifact"
+              ],
+              "focus": "机队、配置、版本、标定漂移、维护、遥测与成本"
+            },
+            {
+              "slug": "release-rollback-recalls",
+              "title": "发布、回滚与召回：坏版本什么时候能停下",
+              "atoms": [
+                "sys.inf.reliability",
+                "ev.eval.safety",
+                "ev.safe.governance"
+              ],
+              "focus": "风险分级门禁、金丝雀、影子模式、回滚、急停与召回"
+            },
+            {
+              "slug": "incident-response-postmortem",
+              "title": "事故响应与复盘：一次夹伤之后做什么",
+              "atoms": [
+                "ev.res.artifact",
+                "ev.eval.dynamic",
+                "sys.inf.reliability"
+              ],
+              "focus": "事件指挥、止损、数据取证、无责复盘与纠正措施"
+            },
+            {
+              "slug": "technical-judgment-prioritization",
+              "title": "技术判断与优先级：研究、商业与安全的三角",
+              "atoms": [
+                "ev.res.artifact",
+                "ev.res.method",
+                "core.mm.embodied"
+              ],
+              "focus": "取舍、可逆性、分阶段、停止规则与不确定性沟通"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "frontier",
+      "title": "前沿、面试与综合挑战",
+      "description": "把前九篇放进十个前沿争议、三类面试追问和两个综合挑战：在不确定中做可辩护的判断。",
+      "chapters": [
+        {
+          "id": "frontier-map",
+          "title": "研究前沿",
+          "pages": [
+            {
+              "slug": "frontier-map",
+              "title": "前沿地图：2026 年哪些进展已经可部署",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.robot",
+                "ev.eval.embodied",
+                "ev.safe.governance"
+              ],
+              "focus": "F1–F10 状态、证据等级、观察信号、部署与炒作边界"
+            },
+            {
+              "slug": "frontier-vla-generative-action",
+              "title": "VLA、生成式动作与跨形态：能力边界在哪里",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.vlm",
+                "fnd.dl.diffusion"
+              ],
+              "focus": "π0.5/GR00T/Gemini Robotics 证据、动作专家、数据缩放与开放问题"
+            },
+            {
+              "slug": "frontier-tactile-locomotion",
+              "title": "触觉、灵巧手与腿足全身：物理智能的下一道墙",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.robot",
+                "core.rl.algorithms"
+              ],
+              "focus": "触觉基础模型、分层灵巧、人形 loco-manipulation 与 RL/MPC 混合"
+            },
+            {
+              "slug": "frontier-sim2real-world-models-data",
+              "title": "Sim-to-Real、世界模型与数据引擎：闭环的三大杠杆",
+              "atoms": [
+                "core.mm.robot",
+                "agt.found.world",
+                "core.pretrain.mixture"
+              ],
+              "focus": "可微/神经仿真、世界模型、数据飞轮与跨形态配方"
+            },
+            {
+              "slug": "frontier-safety-evaluation-edge-deploy",
+              "title": "物理安全、评估与端侧部署：规模化前的门槛",
+              "atoms": [
+                "core.mm.robot",
+                "ev.eval.embodied",
+                "sys.inf.edge",
+                "ev.safe.governance"
+              ],
+              "focus": "运行时保证、安全案例、现场评估、端侧延迟与监管"
+            }
+          ]
+        },
+        {
+          "id": "interview",
+          "title": "面试体系",
+          "pages": [
+            {
+              "slug": "interview-foundations-derivations",
+              "title": "面试：基础推导 6 题",
+              "atoms": [
+                "fnd.math.linear",
+                "core.mm.embodied",
+                "core.rl.theory",
+                "fnd.ml.optimization"
+              ],
+              "focus": "旋转/雅可比/阻抗/动力学/CBF/数据题：手算与假设"
+            },
+            {
+              "slug": "interview-perception-control-sim2real",
+              "title": "面试：感知、控制与 Sim-to-Real 6 题",
+              "atoms": [
+                "core.mm.3d",
+                "core.mm.robot",
+                "ev.eval.embodied",
+                "sys.hw.measure"
+              ],
+              "focus": "标定、SLAM 漂移、6D 位姿、控制、Sim-to-Real 与延迟诊断"
+            },
+            {
+              "slug": "interview-vla-data-scenarios-design",
+              "title": "面试：VLA、数据与场景设计 6 题",
+              "atoms": [
+                "core.mm.embodied",
+                "core.mm.vlm",
+                "ev.res.experiment",
+                "ev.eval.embodied"
+              ],
+              "focus": "动作表示、后训练、遗忘、数据飞轮、故障归因与系统设计"
+            }
+          ]
+        },
+        {
+          "id": "capstones",
+          "title": "综合挑战与成长",
+          "pages": [
+            {
+              "slug": "capstone-deployment-investigation",
+              "title": "综合挑战一：现场成功率掉了 18 个点",
+              "atoms": [
+                "core.mm.embodied",
+                "ev.eval.embodied",
+                "ev.res.experiment",
+                "sys.inf.edge"
+              ],
+              "focus": "跨站点/形态/延迟/数据分布的系统排查与证据链"
+            },
+            {
+              "slug": "capstone-safety-case-release",
+              "title": "综合挑战二：发布评审与安全案例",
+              "atoms": [
+                "ev.safe.governance",
+                "core.mm.robot",
+                "ev.eval.safety",
+                "ev.res.artifact"
+              ],
+              "focus": "Go/No-Go、证据、残余风险、监控与召回条件"
+            },
+            {
+              "slug": "career-growth-embodied-ai",
+              "title": "成长为具身智能专家：研究方向、技术写作与跨团队",
+              "atoms": [
+                "core.mm.embodied",
+                "ev.res.artifact",
+                "ev.res.method",
+                "sys.inf.reliability"
+              ],
+              "focus": "能力阶梯、作品集、阅读方法、跨团队协作与持续更新"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

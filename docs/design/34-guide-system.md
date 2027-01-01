@@ -2,7 +2,7 @@
 
 评审入口：[README](../../README.md) · 维护契约：[CONTRIBUTING](../../CONTRIBUTING.md) · 内容规范：[src/content/guides/README.md](../../src/content/guides/README.md)
 
-更新于 2026-12-31 · 状态：通用系统完成，Agent Harness 工程师（10 篇 / 27 章 / 73 页）、Agent 应用工程师（10 篇 / 30 章 / 69 页）、Agent Infra 工程师（10 篇 / 23 章 / 80 页）、大模型预训练工程师（10 篇 / 22 章 / 86 页）、大模型数据工程师（10 篇 / 23 章 / 89 页）、大模型后训练工程师（10 篇 / 22 章 / 80 页）、强化学习工程师（10 篇 / 24 章 / 92 页）、大模型算法研究员（10 篇 / 21 章 / 92 页）、多模态算法工程师（10 篇 / 25 章 / 98 页）、AI Infra 工程师（10 篇 / 26 章 / 101 页）、推理优化工程师（10 篇 / 26 章 / 83 页）、RAG 与搜索算法工程师（10 篇 / 28 章 / 94 页）与 AI 评估与安全工程师（10 篇 / 24 章 / 100 页）与对齐与可解释性研究员（10 篇 / 28 章 / 100 页）十四本完整技术书上线
+更新于 2026-12-31 · 状态：通用系统完成，Agent Harness 工程师（10 篇 / 27 章 / 73 页）、Agent 应用工程师（10 篇 / 30 章 / 69 页）、Agent Infra 工程师（10 篇 / 23 章 / 80 页）、大模型预训练工程师（10 篇 / 22 章 / 86 页）、大模型数据工程师（10 篇 / 23 章 / 89 页）、大模型后训练工程师（10 篇 / 22 章 / 80 页）、强化学习工程师（10 篇 / 24 章 / 92 页）、大模型算法研究员（10 篇 / 21 章 / 92 页）、多模态算法工程师（10 篇 / 25 章 / 98 页）、AI Infra 工程师（10 篇 / 26 章 / 101 页）、推理优化工程师（10 篇 / 26 章 / 83 页）、RAG 与搜索算法工程师（10 篇 / 28 章 / 94 页）、AI 评估与安全工程师（10 篇 / 24 章 / 100 页）、对齐与可解释性研究员（10 篇 / 28 章 / 100 页）与具身智能算法工程师（10 篇 / 30 章 / 100 页）十五本完整技术书上线
 
 ## 1. 目标与问题
 
@@ -198,7 +198,7 @@ outcomes:
 | `src/pages/guides/[role]/index.astro` | 岗位落地页（已发布书籍 / 参考版） |
 | `src/pages/guides/[role]/[...page].astro` | 文章页静态生成与渲染 |
 | `src/styles/guide.css` | 独立 Guide 设计系统与响应式样式 |
-| `public/guides/harness-boundaries.svg`、`public/guides/pretraining-recipe.svg`、`public/guides/data-pipeline-atlas.svg`、`public/guides/posttrain-loop.svg`、`public/guides/rl-loop.svg`、`public/guides/researcher-loop.svg` | 指南文章使用的自制示意图 |
+| `public/guides/harness-boundaries.svg`、`public/guides/pretraining-recipe.svg`、`public/guides/data-pipeline-atlas.svg`、`public/guides/posttrain-loop.svg`、`public/guides/rl-loop.svg`、`public/guides/researcher-loop.svg`、`public/guides/alignment-map.svg`、`public/guides/embodied-map.svg` | 指南文章使用的自制示意图 |
 | `scripts/guide-report.mjs` | 全书质量与覆盖报告（`--role` 选择书籍）：逐页统计、组件检查、能力/主题/面试/前沿覆盖映射、章节一致性门禁 |
 
 清理内容：移除了旧 `/careers/` 岗位聚合大屏页面（改为重定向）；保留旧参考页面及其 `CareerNav/CareerMeta` 等组件，为参考手册服务，并在其顶部加入新版指南入口。
@@ -210,6 +210,8 @@ outcomes:
 > 2026-12-30 增补：大模型算法研究员技术书（10 篇 / 21 章 / 92 页，约 13.2 万汉字，57/57 能力、110/110 主题、36/36 面试题、10/10 前沿覆盖）已上线，八本书共用同一套 Guide 页面、组件、测试与报告机制。
 >
 > 2026-12-31 增补：AI Infra 工程师技术书（10 篇 / 26 章 / 101 页，198,501 汉字，55/55 能力、52/52 主题、36/36 面试题、10/10 前沿覆盖）已上线，十本书共用同一套 Guide 页面、组件、测试与报告机制。
+>
+> 2026-12-31 增补：具身智能算法工程师技术书（10 篇 / 30 章 / 100 页，168,821 汉字，53/53 能力、47/47 主题、36/36 面试题、10/10 前沿覆盖，配套 Tern Robotics / Project Harbor 贯穿案例与课程地图）已上线，十五本书共用同一套 Guide 页面、组件、测试与报告机制。
 >
 > 2026-12-30 增补：多模态算法工程师技术书（10 篇 / 25 章 / 98 页，约 19.9 万汉字，57/57 能力、100/100 主题、36/36 面试题、10/10 前沿覆盖）已上线，九本书共用同一套 Guide 页面、组件、测试与报告机制。
 >
@@ -449,7 +451,7 @@ outcomes:
 - `scripts/guide-report.mjs`：逐页统计、AtomRef/Term 原子校验、站内链接校验、各书能力/职业主题/面试题/前沿覆盖；`--strict` 作为收紧门禁。
 - `tests/catalog.test.mjs`：全站内部链接与锚点在根路径和项目路径下解析；Pagefind 页数、公式与代码、目录链接可达；JS 初始预算。
 - `tests/career*.test.mjs`：旧参考页面继续完整构建（不再要求旧 `/careers/` 聚合页）。
-- `tests/browser.mjs`：指南库、十四本书的落地页/文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；73/69/80/86/89/80/92/92/98/101/83/94/100/100 页目录读数与进度总数；原有学习记录、路径、参考页回归继续执行。
+- `tests/browser.mjs`：指南库、十五本书的落地页/文章、术语浮层、Mermaid、KaTeX、代码复制、阅读位置、进度/继续阅读/收藏、旧 `/careers/` 重定向、搜索筛选、320px 窄屏无横向溢出；73/69/80/86/89/80/92/92/98/101/83/94/100/100/100 页目录读数与进度总数；原有学习记录、路径、参考页回归继续执行。
 - 视觉检查：1440px 桌面浅/深色、390×844 移动端浅/深色（截图保存在忽略目录 `output/playwright/guides/`）。
 
 ## 10. 已知边界与后续

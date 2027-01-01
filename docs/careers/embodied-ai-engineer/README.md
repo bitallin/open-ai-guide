@@ -1,6 +1,17 @@
-# 具身智能算法工程师职业指南
+# 具身智能算法工程师职业指南与岗位指南
 
-本目录保存指南的执行计划、调研与验收记录。指南入口（构建后）：`/careers/embodied-ai-engineer/`；岗位路径：`/paths/embodied/`。
+本目录保存指南的执行计划、调研与验收记录。在线技术书入口（构建后）：`/guides/embodied-ai-engineer/`；参考手册：`/careers/embodied-ai-engineer/`；岗位路径：`/paths/embodied/`。
+
+## 岗位指南（Guide，2026-12-31）
+
+- 课程设计与执行计划：[guide-plan.md](guide-plan.md)
+- 统一创作简报：[guide-brief.md](guide-brief.md)
+- 二次调研记录：[guide-research.md](guide-research.md)
+- 建设进度：[guide-progress.md](guide-progress.md)
+- 覆盖报告：[guide-coverage.md](guide-coverage.md)
+- 验收报告：[guide-final-report.md](guide-final-report.md)
+
+## 参考手册与调研
 
 - 设计文档：[docs/design/32-embodied-ai-engineer-career-guide.md](../../design/32-embodied-ai-engineer-career-guide.md)
 - 调研证据：[research-log.md](research-log.md)
